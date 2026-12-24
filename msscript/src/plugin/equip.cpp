@@ -1434,12 +1434,12 @@ void MSEquip_PreThink(edict_t *pEdict)
 	{
 		MSItemModels_Hold(pEdict, Slot >= 0 ? Str(SlotKind(pPlayer, Slot)->Script) : NULL, Held);
 		if (s_pfnBladeWeight)
-			s_pfnBladeWeight(pEdict, Held == TSW_KATANA ? SlotKind(pPlayer, Slot)->BladeStamina : 0.0f) /* 0: no item's stand-in */;
+			s_pfnBladeWeight(pEdict, Held == TSW_KATANA || Held == TSW_SEALKNIFE || Held == TSW_COMBATKNIFE ? SlotKind(pPlayer, Slot)->BladeStamina : 0.0f) /* 0: no item's stand-in */;
 	}
 	// on a roleplay map only the gear's own blade stays: any other is TS's to throw
 	if (!(pEdict->v.button & IN_ATTACK2) || (!SlotsRule() && !(pPlayer && Held > TSW_KUNGFU && ((State(pPlayer)->Bound >> Held) & 1))))
 		return;
-	if (Held == TSW_KATANA && s_pfnBladeOn && s_pfnBladeOn())
+	if ((Held == TSW_KATANA || Held == TSW_SEALKNIFE || Held == TSW_COMBATKNIFE) && s_pfnBladeOn && s_pfnBladeOn())
 		return; // the right button is its guard, and the game throws nothing that is bound (reTS dlls/h9_blade.cpp)
 	if (Held == TSW_KATANA || Held == TSW_SEALKNIFE || Held == TSW_COMBATKNIFE)
 		pEdict->v.button &= ~IN_ATTACK2;
