@@ -3943,3 +3943,10 @@ Tried in the game on ts_dojo, 1280x720, team deathmatch, the scoreboard open: th
 
 - `engine/client/console.c` (`Con_DrawVersion`): `cl_h9_menuversion` 0, the default, hides the engine's version line everywhere, not in the main menu alone: it
   still came up for some seconds at the start, after Alt+Tab, and in screenshots. `cl_h9_menuversion 1` draws it in all of these, unless `scr_drawversion` is 0.
+
+### 2026-12-24 -- engine-h9-presence.patch, engine-h9-maptitles.patch (edited): the Duel mode has its name
+
+- `engine/client/cl_presence.c`: the mode "duel" (what `h9_presence.sma` says) and, with no word from the server, a map called `ts_duel_<name>` are
+  "Duel" on the Discord card. It said Deathmatch before.
+- `engine/common/con_utils.c`: the map list puts `ts_duel_` maps under Duel.
+- Nothing changes in the browser build beyond the map list's name.

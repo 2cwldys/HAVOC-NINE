@@ -90,7 +90,7 @@ new file mode 100644
 index 00000000..13ad8184
 --- /dev/null
 +++ b/engine/client/cl_presence.c
-@@ -0,0 +1,794 @@
+@@ -0,0 +1,796 @@
 +/*
 +cl_presence.c - Discord Rich Presence, sent by the engine itself
 +
@@ -167,6 +167,7 @@ index 00000000..13ad8184
 +	{ "assault",     "Assault" },
 +	{ "ctf",         "Capture the Flag" },
 +	{ "strategy",    "Strategy" },
++	{ "duel",        "Duel" },
 +	{ "legacy",      "Legacy Roleplay" }, // h9_rp_legacy 1: stock Apollo RP on any map (docs/LEGACY_ROLEPLAY.txt)
 +};
 +
@@ -183,6 +184,7 @@ index 00000000..13ad8184
 +	{ "h9_tdm_",   "Team Deathmatch" },
 +	{ "h9_ctb_",   "Capture the Briefcase" },
 +	{ "h9_ctf_",   "Capture the Flag" },
++	{ "ts_duel_",  "Duel" },
 +	{ "adv_",      "Adventure" },
 +};
 +
