@@ -138,9 +138,6 @@ private:
 	CH9LongText* m_pText;
 	float m_flLook; // the new look's scale the text was laid out for, 0 the stock look
 	void Fit();
-	void Place(int wide, int tall); // the window that big, in the middle of the screen
-	Label* m_pTitle;
-	CommandButton* m_pButton;
 };
 static CMessageWindowPanel* s_pLatest = nullptr; // the window made last
 
@@ -199,7 +196,6 @@ CMessageWindowPanel::CMessageWindowPanel(const char* szMOTD, const char* szTitle
 	pLabel->setBgColor(r, g, b, a);
 	pLabel->setContentAlignment(vgui::Label::a_west);
 	pLabel->setText("%s", szTitle);
-	m_pTitle = pLabel;
 
 	// Create the Scroll panel
 	ScrollPanel* pScrollPanel = new CH9LongScroll(LOOK, iXPos + XRES(16), iYPos + MOTD_TITLE_Y * 2 + YRES(16), iXSize - XRES(32), iYSize - (YRES(48) + BUTTON_SIZE_Y * 2));
@@ -229,48 +225,21 @@ CMessageWindowPanel::CMessageWindowPanel(const char* szMOTD, const char* szTitle
 	// You'll see a horizontal scroll bar if there is a single word that won't wrap in the
 	//  specified width.
 	m_flLook = LOOK.on() ? LOOK.frame().Scale() : 0.0f;
+	Fit();
 
 	CommandButton* pButton = new CTextWindowButton(CHudTextMessage::BufferedLocaliseTextString("#Menu_OK"), iXPos + XRES(16), iYPos + iYSize - YRES(16) - BUTTON_SIZE_Y, CMENU_SIZE_X, BUTTON_SIZE_Y);
 	pButton->addActionSignal(new CMenuHandler_TextWindow(HIDE_TEXTWINDOW));
 	pButton->setParent(this);
-	m_pButton = pButton;
-	Fit();
 	s_pLatest = this;
 }
 
 // The scroll bars are on when the text is measured, so that it is wrapped beside them; then they show when there is something to scroll
 void CMessageWindowPanel::Fit()
 {
-	const int most = XRES(424), high = MOTD_WINDOW_SIZE_Y, beside = XRES(32), around = YRES(48) + BUTTON_SIZE_Y * 2;
-	if (m_flLook > 0.0f) // the new look: as big as its text needs, up to the stock window's size
-	{
-		const int bar = m_pScroll->getVerticalScrollBar()->getWide() + 8;
-		Place(V_min(most, V_max((int)XRES(220), (int)m_pText->Longest() + bar + beside)), high);
-		m_pScroll->validate();
-		m_pText->Fit();
-		int wide, tall, words, lines;
-		m_pBackgroundPanel->getSize(wide, tall);
-		m_pText->getSize(words, lines);
-		Place(wide, V_min(high, V_max((int)YRES(150), lines + around + (int)YRES(8))));
-		m_pScroll->validate();
-	}
-	else
-		Place(most, high);
 	m_pText->Fit();
 	m_pScroll->setScrollBarAutoVisible(true, true);
 	m_pScroll->setScrollBarVisible(false, false);
 	m_pScroll->validate();
-}
-
-void CMessageWindowPanel::Place(int wide, int tall)
-{
-	const int x = wide == (int)XRES(424) ? (int)MOTD_WINDOW_X : (ScreenWidth - wide) / 2, y = tall == (int)MOTD_WINDOW_SIZE_Y ? (int)MOTD_WINDOW_Y : (ScreenHeight - tall) / 2;
-	m_pBackgroundPanel->setBounds(x, y, wide, tall);
-	m_pTitle->setPos(x + MOTD_TITLE_X, y + MOTD_TITLE_Y);
-	m_pScroll->setBounds(x + XRES(16), y + MOTD_TITLE_Y * 2 + YRES(16), wide - XRES(32), tall - (YRES(48) + BUTTON_SIZE_Y * 2));
-	m_pButton->setPos(x + XRES(16), y + tall - YRES(16) - BUTTON_SIZE_Y);
-	if (m_flLook > 0.0f) // from one side of the text to the other
-		m_pButton->setSize(wide - XRES(32), m_pButton->getTall());
 }
 
 void CMessageWindowPanel::Look()

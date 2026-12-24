@@ -108,20 +108,6 @@ public:
 		setSize(wide, tall);
 	}
 
-	// The widest of its lines before any is broken
-	float Longest()
-	{
-		float most = 0;
-		for (size_t i = 0; i < m_words.size();)
-		{
-			const size_t e = m_words.find('\n', i);
-			const std::string line = m_words.substr(i, (e == std::string::npos ? m_words.size() : e) - i);
-			most = fmaxf(most, (float)m_look.frame().TextW(line.substr(0, 255).c_str(), cmdui::F_BODY, longtext::TEXT_PX));
-			i = e == std::string::npos ? m_words.size() : e + 1;
-		}
-		return most;
-	}
-
 protected:
 	virtual void paint()
 	{
