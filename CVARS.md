@@ -375,7 +375,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_windows` | (empty) | "": every window in its own place | client library |
 | `cl_h9_wrist` | `1` | your left wrist comes up with its light, and you hear it, while a window or menu of Apollo RP is open (1); 0: your own view stays as it is, the others still see it on you. | client library |
 | `h9_attach_answer` | (empty) | The game library's answer to h9_attach (the held weapon's attachments), read by the plugin h9_attachments: ok and the weapon's attachments, or why not (off, noplayer, dead, nogun, busy). | server library |
-| `h9_blade` | `1` | 1: the katana cuts and guards in four directions (left, right, overhead, thrust), on every map but roleplay and adventure ones. | server library |
+| `h9_blade` | `1` | 1: the katana cuts and guards in four directions (left, right, overhead, thrust), in every mode, Roleplay and Adventure too. | server library |
 | `h9_blade_arc` | `120` | degrees in front of him a guard covers | server library |
 | `h9_blade_bot_parry` | `50` | percent of the blades raised at a bot that it guards against on the right side, when it guards | server library |
 | `h9_blade_bot_windup` | `0.3` | seconds a bot's blade is up at the least before it cuts, so that its side can be seen | server library |
@@ -437,6 +437,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_gore_shotgun_damage` | `40` | the damage at which h9_gore_shotgun holds | server library |
 | `h9_gore_shotgun_range` | `300` | units that count as close up | server library |
 | `h9_grenade_enemiesonly` | `1` | server: on roleplay and adventure maps (msscript's), TS's grenade, thrown by hand or by the key J, hurts enemies only (1, default): never the thrower, a player of his | server library |
+| `h9_healfx` | `1` | the light and the crosses about a player who is being healed; 0: none | server library |
 | `h9_heli_ceiling` | `0` | the height (z) above which a Strategy helicopter's lift thins, so that it tops out about 1,000 higher; 0: 1,300 under the sky over where each spawned (docs\STRATEGY.txt 8.11) | server library |
 | `h9_heli_fence` | `1` | 1: a Strategy helicopter is held inside the players' clip round the map (docs\STRATEGY.txt 8.11.2); 0: it flies on past it | server library |
 | `h9_heli_pilot` | `1` | 1: AI pilots fly Strategy's helicopters and gunships (docs\STRATEGY.txt 8.11.8); 0: they stay where they are | server library |

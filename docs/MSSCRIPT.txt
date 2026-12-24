@@ -221,6 +221,13 @@ An applyeffect without a blow (a cloud, a breath) takes hold, and its damage mee
 
 This is not the shield that the classes of the adventure have. setprop health with 0 goes past it: he dies whatever he has on.
 
+BLADES IN THE HAND (h9_blade 1; docs\COMMANDS.txt, KATANA). Every weapon that is swung as the katana has its four cuts, its held cut and its guard,
+with the damage of its own item. A guard stops a melee blow of a monster or soldier that comes from the side it covers: dodamage with a melee type
+(slash, blunt, pierce or generic, with a range and no area) then does nothing and PARAM1 of game_dodamage is 0. Arrows, spells and clouds go past it. What a block costs
+grows with the blow, and shrinks by 3 percent for each level of the skill the weapon uses, down to a quarter of the price. How heavy the weapon is
+to swing and guard with: const BLADE_STAMINA in its script (1 is the katana, 2 costs twice as much); without it, it follows MELEE_ENERGY. The weapon
+is never knocked out of the hand and never thrown. h9_blade 0: none of this, as before.
+
 A sound, sprite, model or script that is used later must be known as the map starts: precache FILE in the first block, or
 precachefile SCRIPT in { game_precache. What a tossprojectile names is loaded by itself.
 
