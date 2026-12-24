@@ -300,6 +300,7 @@ static void cmd_saveweapons()
 
 void H9SubBsp_Init(); // h9_subbsp.cpp
 void H9CtxAnim_Init(); // h9_ctxanim.cpp: the contextual animations, the command h9_anim
+void H9Heal_Init(); // h9_heal.cpp: the light about a player being healed, h9_healfx
 void H9Blade_Init(); // h9_blade.cpp: the katana's directional fight, the cvars h9_blade*
 void H9Gore_Init(); // h9_gore.cpp: what a blow takes off, the cvars h9_gore*
 void H9Factions_Init(); // h9_factions.cpp: factions that players make, the command h9_faction
@@ -324,6 +325,7 @@ void GameDLLInit()
 	H9Shielding_Init();
 	H9Gore_Init();
 	H9Blade_Init();
+	H9Heal_Init();
 	H9Attach_Init();
 	H9EntMover_Init();
 	H9SentryKit_Init();

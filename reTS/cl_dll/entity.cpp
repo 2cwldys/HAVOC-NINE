@@ -16,6 +16,7 @@
 #include "Exports.h"
 #include "ts_motionblur.h" // TS_UpdateMotionBlur (the TSMBlur ghost spawner)
 #include "h9_implantfx.h" // H9ImplantFx_CreateEntities (the Sandevistan's afterimages)
+#include "h9_healfx.h" // H9HealFx_CreateEntities (whoever is being healed)
 #include "h9_medpack_fx.h" // H9Medpack_CreateEntities (Strategy's heal beams and motes)
 #include "h9_chatbubble.h" // H9ChatBubble_HideEntity, H9ChatBubble_NoteEntity (the typing sprite over a player writing)
 #include "h9_stplates.h" // H9StPlates_HideIcon (Strategy: the class icon is in the name plate)
@@ -465,6 +466,7 @@ void DLLEXPORT HUD_CreateEntities()
 	H9ImplantFx_CreateEntities();
 	H9Para_CreateEntities(); // H9 Strategy: the parachutes over those who hang under one (h9_parachute_view.cpp)
 	H9VehCrew_CreateEntities(); // H9 Strategy: the people in the vehicles' seats (h9_vehcrew.cpp, cl_h9_veh_crew)
+	H9HealFx_CreateEntities(); // H9: the light and the crosses about whoever is being healed (h9_healfx.cpp)
 	H9Medpack_CreateEntities(); // H9 Strategy: the medpack's heal beams and motes (h9_medpack_fx.cpp)
 
 	GetClientVoiceMgr()->CreateEntities();

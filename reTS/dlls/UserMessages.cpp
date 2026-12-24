@@ -137,6 +137,8 @@ void LinkUserMessages()
 	H9Factions_Messages(); // H9Fac
 	gmsgH9Reserve = REG_USER_MSG("H9Reserve", 3); // H9: BYTE caliber, SHORT rounds (ts_gun.cpp)
 	H9Shielding_Messages(); // H9Shld
+	void H9Heal_Messages(); // h9_heal.cpp
+	H9Heal_Messages(); // H9Heal
 	H9Gore_Messages(); // H9Gore
 	H9QuickThrow_Messages(); // H9QThrow
 	H9Smart_Messages(); // TSSmart (the smart guns' bent shots, h9_smartlink.cpp)

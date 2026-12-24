@@ -3049,6 +3049,8 @@ void CBasePlayer::UpdatePlayerSound()
 
 void CBasePlayer::PostThink()
 {
+	void H9Heal_PostThink(CBasePlayer* p); // h9_heal.cpp
+	H9Heal_PostThink(this); // H9: what healed him since his last frame
 	H9RallyServerThink(this); // H9 rally mode: the player as a car (h9_rally_srv.cpp); nothing while h9_rally is 0
 
 	if (g_fGameOver)
@@ -3326,9 +3328,9 @@ edict_t* EntSelectSpawnPoint(CBaseEntity* pPlayer)
 
 void CBasePlayer::Spawn()
 {
+	H9Actor acts(edict()); // H9: his instance's alone (h9_instance.h)
 	m_flStartCharge = gpGlobals->time;
 	m_bIsSpawning = true;
-	H9Actor acts(edict()); // H9: his instance's alone (h9_instance.h)
 
 	//Make sure this gets reset even if somebody adds an early return or throws an exception.
 	const CallOnDestroy resetIsSpawning{[this]()
@@ -3807,9 +3809,9 @@ static edict_t* GiveNamedItem_Common(entvars_t* pev, const char* pszName)
 
 void CBasePlayer::GiveNamedItem(const char* szName)
 {
+	H9Actor acts(edict()); // H9
 	auto pent = GiveNamedItem_Common(pev, szName);
 
-	H9Actor acts(edict()); // H9
 	if (!pent)
 	{
 		return;
@@ -3820,9 +3822,9 @@ void CBasePlayer::GiveNamedItem(const char* szName)
 
 void CBasePlayer::GiveNamedItem(const char* szName, int defaultAmmo)
 {
+	H9Actor acts(edict()); // H9
 	auto pent = GiveNamedItem_Common(pev, szName);
 
-	H9Actor acts(edict()); // H9
 	if (!pent)
 	{
 		return;

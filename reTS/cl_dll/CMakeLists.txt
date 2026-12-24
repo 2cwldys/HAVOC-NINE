@@ -205,6 +205,8 @@ target_sources(client PRIVATE
 	h9_windows.cpp
 	h9_martial.cpp
 	h9_blade_hud.cpp
+	h9_healfx.cpp
+	h9_healfx.h
 	h9_blade_hud.h
 	h9_blade_marker.h
 	h9_buywindow.cpp

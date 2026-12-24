@@ -1016,6 +1016,8 @@ void ServerActivate(edict_t* pEdictList, int edictCount, int clientMax)
 	H9Vehicle_ServerActivate(); // H9: from here a vehicle spawns only where its assets were precached (h9_vehicle.cpp)
 	H9CtxAnim_MapStart();
 	H9Blade_MapStart();
+	void H9Heal_MapStart(); // h9_heal.cpp
+	H9Heal_MapStart();
 	H9Factions_MapStart();
 	H9Shielding_MapStart();
 	H9Gore_MapStart();

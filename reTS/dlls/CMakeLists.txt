@@ -105,6 +105,7 @@ target_sources(hl PRIVATE
 	h9_gore.cpp
 	h9_blade.cpp
 	h9_blade_srv.h
+	h9_heal.cpp
 	h9_instance.cpp
 	h9_instance.h
 	h9_quickthrow.cpp
