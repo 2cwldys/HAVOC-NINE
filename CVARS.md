@@ -393,6 +393,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_blade_cost_perfect` | `-8` | blocking just in time; below 0 it gives stamina back | server library |
 | `h9_blade_cost_quick` | `8` | stamina (of 100) a quick cut costs | server library |
 | `h9_blade_full` | `0.6` | seconds the key is held for the hardest cut | server library |
+| `h9_blade_kick_wait` | `3` | seconds from one jump kick that hits to the next, with a katana or a knife in the hands and h9_blade 1. | server library |
 | `h9_blade_log` | `0` | 1: every cut, block, clash and disarm in the server console | server library |
 | `h9_blade_perfect` | `0.2` | a guard raised no longer ago than this blocks for h9_blade_cost_perfect | server library |
 | `h9_blade_quick` | `0.2` | held no longer than this it is a quick cut | server library |

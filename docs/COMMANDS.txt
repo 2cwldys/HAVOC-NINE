@@ -10459,6 +10459,10 @@ st_side4_picture          ""         the same, side 4
                                       player's game picked (cl_h9_blade_block 3)
  h9_blade_rest             0.6        seconds after a cut before the stamina
                                       refills (15 a second, TS's own)
+ h9_blade_kick_wait        3          seconds from one jump kick that hits to the
+                                      next, with a katana or a knife in the hands
+                                      and h9_blade 1. 0: The Specialists' own 0.7.
+                                      Kicks with bare hands and jumps are as ever
  h9_blade_bot_parry        50         percent of the blades raised at a bot
                                       that it guards against on the right side,
                                       when it guards

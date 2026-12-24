@@ -30,6 +30,9 @@ rows.
                  is over (a draw). Who leaves the square brings BOTH back to their marks, health as it is: "Stay in the battle".
   Instances      every duel is by itself on the one server: its two see, hear and touch nobody else, nor anybody them. Up to 29 at once,
                  on servers of up to 128 players.
+  Arriving       who comes into the group room (a respawn there, out of his own instance, or after a duel), and both who are put into a
+                 duel, appear in the light of the Adventure gate, with its sound, once. Only their own instance sees and hears it. By
+                 himself nobody has it, and in the group room the same one has it again after 4 seconds at the soonest.
   Weapons        katana and fists, in a knife duel a combat knife and fists. Every other weapon is taken away and nothing can be bought. A katana that is dropped or
                  knocked away stays where it lies until the duel is over.
   Career         between two players signed in to havoc9.org a duel counts: duelXp for the winner, duelLossXp for the loser
@@ -77,7 +80,7 @@ rows.
     quick cut         8                 held cut           15
     your cut blocked  33                clash              10 each
     At 0 your guard falls and the next blow knocks your katana away. It is gone until the next duel or respawn, or until you pick it up: fists
-    and kicks still work, and a jump kick can disarm him.
+    and kicks still work, and a jump kick can disarm him. With a blade in the hands the next jump kick is 3 seconds away (h9_blade_kick_wait).
 
   Combat knives       hold attack to go on stabbing. Block (right mouse or R) and throw (right mouse + middle mouse) work as with the katana, one-handed. A guard stops a knife from any side.
                       A knife parries no katana: on the right side it takes its share off the blow, and the rest gets through.
