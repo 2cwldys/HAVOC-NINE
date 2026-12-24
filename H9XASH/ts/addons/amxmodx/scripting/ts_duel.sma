@@ -79,6 +79,7 @@ new const TAGS[][] = { "", "[No Duel] ", "[Players Only] " }
 #define USE_AT 110.0	// units: who may be asked with the use key
 
 new bool:g_on
+new g_cBotScores // duel_bot_scores
 new g_cOn, g_cBots, g_cCountdown, g_cAuto, g_cLimit, g_cBrawl, g_cSpar
 new g_type[MAX_PLAYERS + 1], Float:g_calm[MAX_PLAYERS + 1] // DUELIST and so on; nobody of the group room picks a fight with him until then
 new bool:g_asks[MAX_PLAYERS + 1] // the use key brought up his hidden menu
@@ -135,6 +136,7 @@ public plugin_init()
 	g_cBrawl = register_cvar("duel_brawlers", "0")	// how many more bots refuse duels and fight each other, and the players, in the group room
 	g_cSpar = register_cvar("duel_sparring", "0")	// how many more bots duel players only, never each other: always one free
 	g_cLimit = register_cvar("duel_limit", "180")	// seconds after which a duel is a draw, 0 never
+	g_cBotScores = register_cvar("duel_bot_scores", "0")	// 1: a duel with a bot in it goes on the scoreboard too, 0: only one between two players
 	register_cvar("duel_powerups", "0")	// 1: the players have The Specialists' powerups and slow motion on a Duel map; bots never
 	if (!g_on)
 		return
@@ -1582,10 +1584,15 @@ finish(winner, one, const why[])
 		new name[32], loser[32]
 		get_user_name(winner, name, charsmax(name))
 		get_user_name(winner == one ? two : one, loser, charsmax(loser))
-		g_wins[winner]++
-		g_losses[winner == one ? two : one]++
 		formatex(text, charsmax(text), "%s wins", name)
-		formatex(under, charsmax(under), "%d won, %d lost", g_wins[winner], g_losses[winner])
+		if (get_pcvar_num(g_cBotScores) || (!is_user_bot(one) && !is_user_bot(two)))
+		{
+			g_wins[winner]++
+			g_losses[winner == one ? two : one]++
+			formatex(under, charsmax(under), "%d won, %d lost", g_wins[winner], g_losses[winner])
+		}
+		else
+			copy(under, charsmax(under), "Against a bot: not counted")
 		for (new i = 1; i <= MaxClients; i++) // news for the lobby; who fights hears of nobody else
 			if (is_user_connected(i) && !is_user_bot(i) && (g_state[i] != FIGHTING || i == one || i == two))
 				client_print(i, print_chat, "[Duel] %s beats %s", name, loser)
