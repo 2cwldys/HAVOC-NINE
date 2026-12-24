@@ -4,6 +4,15 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.75b (2026-12-23)
 ------------------------
+  2026-12-23  e47fdb105  Icon with the shoulders and a thin outline, in the updater too; no engine version text in the corner
+  2026-12-23  babb05b8c  New icon for the game: the helmet with the glowing eyes, sharp in every size
+  2026-12-23  84d4b1054  RCBot (CHANGE 55): a player's model name of any length is read safely
+  2026-12-23  6fa90899a  Scoreboard: the new look in Roleplay and Adventure, with every faction
+  2026-12-23  0b9cdd698  Landing page: only how many are online, no servers and no names
+  2026-12-23  59b30934a  Hive: the vent recruiter's guard stands beside him under the duct, not under the ladder
+  2026-12-23  87d541c39  Test: the day's limit is tried inside one UTC day, whatever the hour
+  2026-12-23  c7112d81e  Deploy: stops when game files changed and the version is the live one still
+  2026-12-23  ee35b13af  Patch 1.75b: changelog (deployed 2026-12-23 23:06 UTC, verified 0 FAIL 0 WARN, game server updated)
   2026-12-23  cce1234d9  Downloads: the page and the file names carry the letter of a patch (Version 1.75b, H9XASH-1.75b.zip)
   2026-12-23  5076aa74e  Changelog and patch notes of 1.75b: the bot and the host setup
   2026-12-23  4a5a1dee1  Host setup: a service that did not stop cleanly is stopped once more, instead of giving the delivery up
@@ -18,6 +27,7 @@ Build 1.75b (2026-12-23)
   2026-12-23  94b96e7c2  The new look in Deathmatch, Team Deathmatch and Capture the Briefcase, one switch for all of it, and the phaser is a weapon
   2026-12-23  e78513cd8  Patches may have a letter, 1.75a, 1.75b, with patch notes of their own; no diagonal shade across the panels
   2026-12-23  63009572e  havoc9.org for search engines: robots.txt, a sitemap, and what the game is
+  2026-12-23  136c439fd  Bump ES from `8a88033` to `6ffbc2c`
 
 Build 1.75 (2026-12-23)
 -----------------------
