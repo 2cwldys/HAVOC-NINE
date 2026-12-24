@@ -6323,7 +6323,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  (a colour a player set stays). The menus and
                                  the scoreboard take 0's colours at the next
                                  start of the game, the rest at once, and 1 and 2
-                                 change at once. Saved. H9XASH's client.dll
+                                 change at once. With 1 and 2, in Roleplay and
+                                 Adventure, a line that a panel or a banner
+                                 shows as well stays out of the chat and the
+                                 event log (the console keeps it); with 0 it is
+                                 there as ever. Saved. H9XASH's client.dll
                                  (docs\H9_VGUI.txt 4j and 4l)
  cl_h9_marks 0|1                 the marks a server shows through the walls (1):
                                  Assault's capture points, Capture the
@@ -10392,13 +10396,15 @@ st_side4_picture          ""         the same, side 4
 
  Hold the attack key and let go: a cut, harder the longer it was held. Hold
  +attack2 or +reload: a guard, which stops a cut only from the side it faces. The
- purple arrow around the crosshair is a blow that comes: guard to that side. +alt1 (the
- middle mouse button) while on guard throws the katana. A raised cut and a guard
+ purple arrow around the crosshair is a blow that comes: guard to that side.
+ TO THROW THE KATANA: right mouse + middle mouse. Hold the guard (+attack2, the right
+ mouse button, or +reload, R) and press +alt1 (the middle mouse button); +alt1 alone
+ dives, as ever. With h9_blade 0 +attack2 alone throws it. A raised cut and a guard
  stop the stamina from refilling. With none left the guard falls, and the next
  blow takes the katana out of his hands. Punches and kicks go through a guard.
  A guard also stops a knife from any side. Only two katanas clash.
  The combat knife and the seal knife guard in the same way, with one hand: hold +attack2 or +reload, and
- +alt1 while on guard throws the knife. Hold the attack key to go on stabbing at The Specialists' own pace; a
+ +alt1 (the middle mouse button) while on guard throws the knife. Hold the attack key to go on stabbing at The Specialists' own pace; a
  knife has no held cut and no sides to its stabs. Against a katana a knife must guard the side the cut comes
  from, and still only takes off as much as the smaller blade is worth: a combat knife lets a third of the
  blow pass, a seal knife a little over half, without a parry. On the wrong side the whole blow lands.
@@ -10429,12 +10435,13 @@ st_side4_picture          ""         the same, side 4
                                       blocks for h9_blade_cost_perfect
  h9_blade_cost_quick       8          stamina (of 100) a quick cut costs
  h9_blade_cost_charged     15         stamina a held cut costs
- h9_blade_cost_guard       8          stamina raising the guard costs
- h9_blade_cost_hold        12         holding it, for each second
+ h9_blade_cost_guard       3          stamina raising the guard costs
+ h9_blade_cost_hold        5          holding it, for each second
  h9_blade_cost_feint       5          turning a raised cut into a guard
- h9_blade_cost_block       15         blocking a quick cut or a knife
- h9_blade_cost_block_charged  25      blocking a held cut
- h9_blade_cost_perfect     5          blocking just in time
+ h9_blade_cost_block       8          blocking a quick cut or a knife
+ h9_blade_cost_block_charged  14      blocking a held cut
+ h9_blade_cost_perfect     -8         blocking just in time; below 0 it gives stamina
+                                      back
  h9_blade_cost_blocked     33         to him whose cut was blocked, instead of
                                       the cut's own price
  h9_blade_cost_clash       10         to each of two whose cuts met, instead of
@@ -10470,7 +10477,7 @@ st_side4_picture          ""         the same, side 4
  Blades and fists only: no guns, no buy menu. Alone nobody can strike or be hurt. While you fight no
  duel a menu is open. "Begin a duel" puts the scoreboard up with the mouse free, everybody on it with
  the duels won and lost; a name in grey with DUEL beside it is fighting. Click a free name and choose:
- katana, hand to hand, or specialist (katana, and the kung fu powerup from the start). A bot says yes at
+ katana, hand to hand, specialist (katana, and the kung fu powerup from the start), or knife. A bot says yes at
  once, a player gets a window with ACCEPT and DECLINE (12 seconds). Click who is in a duel to watch it.
  Both are put on their marks and healed, held there while the seconds are counted down, and they fight
  until one falls.
@@ -10512,6 +10519,17 @@ st_side4_picture          ""         the same, side 4
                                       config sets duel_bots 9 and duel_auto 4: four
                                       duels and one bot free. One place on the server
                                       always stays open for a player
+ duel_brawlers             0          how many more bots live in the group room, with
+                                      "[No Duel]" before their names. They fight each
+                                      other and the players there, refuse duels asked
+                                      from the menu or the scoreboard and accept from
+                                      who stands before them and presses the use key
+                                      (E). The dojo's config: 3. The other bots are
+                                      never in the group room
+ duel_sparring             0          how many more bots duel players only, with
+                                      "[Players Only]" before their names. They never
+                                      duel another bot, so one is always free for you.
+                                      The dojo's config: 2
  duel_powerups             0          1: players may use The Specialists' powerups on
                                       a Duel map. Bots never do there, nor anywhere
                                       with nopowerup 1. The specialist duel has its

@@ -14,39 +14,82 @@ rows.
   The menu       M (arp_menu), or /duel in chat. A small window says so to everybody who comes in.
                    1  Begin a duel     the scoreboard comes up with the mouse free. Click a name. Grey with DUEL beside it: he is fighting,
                                        and a click watches him instead
-                   2  Watch a duel     a spectator inside that duel until it is over
-                   3  Group room       everybody who chose it sees everybody else there and may fight for practice; nothing of it counts
+                   2  Watch a duel     a spectator inside that duel until it is over: the free camera first,
+                                       the jump key goes on to the chase and the first person view
+                   3  Group room       everybody who chose it sees everybody else there and may fight for practice; nothing of it counts.
+                                       The use key (E) before somebody asks him for a duel. The [No Duel] bots fight each other and you
+                                       there, and take a duel only so. Who falls there, or had a duel, is back in the room
                    4  Attack and block how cuts and guards are aimed, and what is shown of them
                    0  Hide
                  In a duel 1, 2 and 3 are grey until it is over.
   Talking        say_team is heard in the same duel or room only, say by everybody.
   The question   a player gets a window with ACCEPT and DECLINE for 12 seconds; a bot says yes at once. /duel <part of a name> asks too.
-  The kinds      katana; hand to hand (no blade); specialist (katana, and the kung fu powerup from the start).
+  The kinds      katana; hand to hand (no blade); specialist (katana, and the kung fu powerup from the start); knife (one
+                 combat knife each: thrown, it is gone until it is picked up).
   The duel       both are put on their marks, healed and held while duel_countdown runs, then they fight until one falls or duel_limit
                  is over (a draw). Who leaves the square brings BOTH back to their marks, health as it is: "Stay in the battle".
   Instances      every duel is by itself on the one server: its two see, hear and touch nobody else, nor anybody them. Up to 29 at once,
                  on servers of up to 128 players.
-  Weapons        katana and fists. Every other weapon is taken away and nothing can be bought. A katana that is dropped or knocked away
-                 is gone until the next duel or respawn.
+  Weapons        katana and fists, in a knife duel a combat knife and fists. Every other weapon is taken away and nothing can be bought. A katana that is dropped or
+                 knocked away stays where it lies until the duel is over.
   Career         between two players signed in to havoc9.org a duel counts: duelXp for the winner, duelLossXp for the loser
                  (H9_COMPETITIVE.txt, 8a). A duel with a bot and the group room give nothing.
 
 
-2. THE KATANA IN SHORT
-----------------------
+2. HOW THE KATANA FIGHT WORKS
+-----------------------------
 
-  Hold attack    the blade goes up on the side the cut will come from; let go to cut. A quick click does 0.3 times the katana's damage, a cut
-                 held 0.6 seconds 1.6 times.
-  Hold guard     the right mouse button or R. It stops only what comes from the side it faces.
-  Guard + middle throws the katana. The middle mouse button alone dives, as ever.
-  The side       flick the mouse, or the movement keys: cl_h9_blade_dir in the menu's "Attack and block". Up or W is overhead, down or S a thrust.
-  The arrows     a purple arrow around the crosshair is a cut that comes: guard to that side, and it turns green. h9_duel_indicators 0 takes
-                 them away for everybody on the server.
-  Two at once    cuts that meet clash and hurt nobody.
-  Knives         hold attack to go on stabbing. Guard and throw work as with the katana, one-handed. A guard stops a knife from any side; a
-                 knife's guard, on the right side, only takes its share off a katana's blow, and the rest gets through.
-  Stamina        cuts, guards and blocks take it. With none left the guard falls, and the next blow knocks the katana away.
-  h9_blade 0     The Specialists' own katana and knives.
+  Two swordsmen trade cuts, blocks and clashes until one of them runs out of stamina or of health. Every cut and every guard has a side.
+
+  Choosing a side
+    Flick the mouse, or use the movement keys (W, A, S, D): M, 4 "Attack and block". The two can differ for cuts and guards.
+      left, right       flick that way, or A and D
+      overhead          flick up, or W
+      thrust            flick down, or S
+    A guard's side can also be picked for you, for a dearer block ("by itself").
+
+  Attacking
+    Hold attack       the blade goes up on the side the cut will come from, for everybody to see. Let go to cut.
+    Quick or held     a quick click does 0.3 times the katana's damage, a cut held 0.6 seconds 1.6 times.
+    In a jump         every side works. A quick cut from above is The Specialists' own jump attack.
+    Backing up        a quick click with no side chosen is The Specialists' sweep behind you.
+    Crouched          The Specialists' low cut.
+
+  Blocking
+    Hold block        the right mouse button or R, for as long as your stamina lasts. It takes stamina all the while.
+    Turning it        while you hold it, choose another side at any time. Bringing your aim back after a flick does not turn it.
+    The right side    a guard stops only what comes from the side it faces. The purple arrow around the crosshair shows where your opponent's
+                      cut comes from: block to that side and it turns green. Only the one you fight is shown, and nothing while you watch.
+    Perfect block     raise the guard on the right side within 0.2 seconds before the blow lands. It gives you a little stamina back. If the
+                      attacker had no stamina left for that cut, it knocks the katana out of his hands.
+    Thrown blades     a perfect block, facing it, strikes a thrown knife or katana down: it lies on the floor, and either of you can pick it up
+                      (E). A knife strikes down knives only.
+    Throwing          RIGHT MOUSE + MIDDLE MOUSE: hold block (the right mouse button, or R) and press the middle mouse button: the katana
+                      flies where you aim, for 150 damage. It is out of your hands then. The middle mouse button alone dives, as ever.
+                      Under other keys it is +attack2 or +reload, with +alt1. With h9_blade 0 the right mouse button alone throws, as in TS.
+
+  Parrying by a clash
+    Cut at the same time as he does and the blades meet: sparks, and nobody is hurt. Each pays a little stamina.
+
+  Stamina (of 100; it refills when you neither cut nor block)
+    raise the guard   3                 hold it            5 a second
+    block             8, a held cut 14  perfect block      gives 8 back
+    quick cut         8                 held cut           15
+    your cut blocked  33                clash              10 each
+    At 0 your guard falls and the next blow knocks your katana away. It is gone until the next duel or respawn, or until you pick it up: fists
+    and kicks still work, and a jump kick can disarm him.
+
+  Combat knives       hold attack to go on stabbing. Block (right mouse or R) and throw (right mouse + middle mouse) work as with the katana, one-handed. A guard stops a knife from any side.
+                      A knife parries no katana: on the right side it takes its share off the blow, and the rest gets through.
+  h9_blade 0          The Specialists' own katana and knives.
+
+  The bots
+    They come up to you, face you, cut from every side, block, clash and trade. Three kinds, by the name:
+      no tag            duels anybody, bots and players. Between duels by itself
+      [Players Only]    duels players and never another bot, so one is always free
+      [No Duel]         lives in the group room and fights whoever is there. Refuses a duel asked from the scoreboard; stand before it and
+                        press E, and it accepts
+    A bot that is disarmed fights on with its fists until it respawns or its duel is over.
 
 
 3. SETTINGS
@@ -57,6 +100,8 @@ rows.
   duel_enabled        (1)       1: Duel on maps called ts_duel_<name>. 2: on every map. 0: never. Read as a map loads, so set it in server.cfg
   duel_bots           (1, 9)    bots kept on the map while somebody plays. One place always stays open for a player
   duel_auto           (0, 4)    duels the bots keep going among themselves; each takes two of duel_bots
+  duel_brawlers       (0, 3)    that many more bots, [No Duel] before their names, fight in the group room and refuse duels asked from the menu
+  duel_sparring       (0, 2)    that many more bots, [Players Only] before their names, duel players and never another bot
   duel_countdown      (10)      seconds from the yes to the fight
   duel_limit          (180)     seconds until a draw, 0 never
   duel_powerups       (0)       1: players may use powerups and slow motion. Bots never do
@@ -116,7 +161,6 @@ rows.
       duel_countdown 10
       duel_limit 180
       duel_powerups 0
-      h9_blade 1
       h9_duel_indicators 1
       mp_teamplay 0
       mp_timelimit 0

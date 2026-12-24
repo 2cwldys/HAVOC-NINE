@@ -477,7 +477,7 @@ LATE JOINERS AND CLASS CHANGES  (ts_matchmode.amxx; tsm_latejoin, tsm_classchang
 
 DUEL  (ts_duel.amxx; the maps called ts_duel_<name>; DUEL.txt)
   One against one, over TS's deathmatch, not a mode of ts_matchmode. In the menu (M) a player picks an opponent on the
-  scoreboard and the kind: katana, hand to hand, or specialist. Every duel is in an instance of its own on the one server,
+  scoreboard and the kind: katana, hand to hand, specialist or knife. Every duel is in an instance of its own on the one server,
   others see, hear and touch nothing of it. A map needs four info_target entities: the two marks (h9_dojo_a, h9_dojo_b)
   and two corners of the square (h9_ring_a, h9_ring_b). DUEL.txt has the settings and how to make a map.
 

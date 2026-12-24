@@ -198,6 +198,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `_h9corpse` | `1` | His game says it draws a dead player's body with the look its player had (H9Corpse): the server sends the look to games that say 1 (reTS dlls\ts_deadcorpse.cpp). | client library |
 | `_h9f` | (empty) | a plain cvar of the key's name, so that config.cfg never keeps _h9f as a setinfo line | client library |
 | `_h9hive` | `1` | the server sends H9Go "hive" only to a game that says it reads it (ARP_H9Gate) | client library |
+| `_h9look` | (empty) | Frame: what the server may know of it (h9_uinfo.cpp puts it in the userinfo) | client library |
 | `_h9qt` | `1` | the server sends H9QThrow only to a game that says 1 | client library |
 | `_h9race` | `0` | the userinfo key through which the server learns whether this game draws the race HUD (set from cl_h9_racehud) | client library |
 | `_h9rage` | `1` | the server sends H9Rage (Spice's red rage haze) only to a game that says it knows it | client library |
@@ -381,15 +382,15 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_blade_bot_windup` | `0.3` | seconds a bot's blade is up at the least before it cuts, so that its side can be seen | server library |
 | `h9_blade_charge` | `1.6` | times the katana's damage that one does | server library |
 | `h9_blade_cost_auto` | `1.5` | times the price of a block whose side the player's game picked (cl_h9_blade_block 3) | server library |
-| `h9_blade_cost_block` | `15` | blocking a quick cut or a knife | server library |
-| `h9_blade_cost_block_charged` | `25` | blocking a held cut | server library |
+| `h9_blade_cost_block` | `8` | blocking a quick cut or a knife | server library |
+| `h9_blade_cost_block_charged` | `14` | blocking a held cut | server library |
 | `h9_blade_cost_blocked` | `33` | to him whose cut was blocked, instead of the cut's own price | server library |
 | `h9_blade_cost_charged` | `15` | stamina a held cut costs | server library |
 | `h9_blade_cost_clash` | `10` | to each of two whose cuts met, instead of the cut's own price | server library |
 | `h9_blade_cost_feint` | `5` | turning a raised cut into a guard | server library |
-| `h9_blade_cost_guard` | `8` | stamina raising the guard costs | server library |
-| `h9_blade_cost_hold` | `12` | holding it, for each second | server library |
-| `h9_blade_cost_perfect` | `5` | blocking just in time | server library |
+| `h9_blade_cost_guard` | `3` | stamina raising the guard costs | server library |
+| `h9_blade_cost_hold` | `5` | holding it, for each second | server library |
+| `h9_blade_cost_perfect` | `-8` | blocking just in time; below 0 it gives stamina back | server library |
 | `h9_blade_cost_quick` | `8` | stamina (of 100) a quick cut costs | server library |
 | `h9_blade_full` | `0.6` | seconds the key is held for the hardest cut | server library |
 | `h9_blade_log` | `0` | 1: every cut, block, clash and disarm in the server console | server library |
@@ -1453,16 +1454,18 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ts_duel
 
-`src/ts_duel.sma`. 6 cvars.
+`src/ts_duel.sma`. 8 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `duel_auto` | `0` | how many duels the bots keep going among themselves, each in an instance of its own (20 at most). |
 | `duel_bots` | `1` | how many bots RCBot keeps on a Duel map while somebody plays |
+| `duel_brawlers` | `0` | how many more bots live in the group room, with "[No Duel]" before their names. |
 | `duel_countdown` | `10` | seconds from the yes to the fight |
 | `duel_enabled` | `1` | 1: Duel on the maps called ts_duel_&lt;name&gt;, 2: on every map, 0: never. |
 | `duel_limit` | `180` | seconds after which a duel is a draw, 0 never |
 | `duel_powerups` | `0` | 1: players may use The Specialists' powerups on a Duel map. |
+| `duel_sparring` | `0` | how many more bots duel players only, with "[Players Only]" before their names. |
 
 #### ts_floatchat
 
