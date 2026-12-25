@@ -3,7 +3,7 @@
 release-check.mjs -- the places that state the build and the release, against the sources they come from.
 
     node tools\release-check.mjs                 check: exit 1 and say what is off
-    node tools\release-check.mjs --write         rewrite what is generated: the download page's "Version x" notes, the README's Latest update
+    node tools\release-check.mjs --write         rewrite what is generated: the download page's "Version x" notes
     node tools\release-check.mjs --ship         what goes out: the version's words must be there too, not only be listed as still to do
     node tools\release-check.mjs --root <dir>    another tree (the git copy); the default is this one
 
@@ -15,10 +15,9 @@ release-check.mjs -- the places that state the build and the release, against th
            file a release is bumped in. The game folder's copy (H9XASH/ts/h9_release.txt) and the plugins' (include/h9_release.inc,
            written by build.bat from that file) must carry the same word, or h9_presence logs PACKAGE MISMATCH and the server holds
            joiners to the plugins' release alone.
-  version  the patch with its letter (1.75c), else the build: the site must have patch notes for it, README.md tell of it as they do
-           (tools/readme-update.mjs), and H9XASH/CHANGELOG.txt begin with it. A bump comes before its notes, so these fail only with
-           --ship (pull requests, deploy-vps.ps1). The menu, the updater and the download page's letter read
-           h9_patch.txt themselves.
+  version  the patch with its letter (1.75c), else the build (tools/version.mjs): the site must have patch notes for it, and
+           H9XASH/CHANGELOG.txt begin with it. A bump comes before its notes, so these fail only with --ship (pull requests,
+           deploy-vps.ps1). The menu, the updater and the download page's letter read h9_patch.txt themselves.
 
 The GitHub workflow .github/workflows/preset-hash.yml runs this with --ship, and tools/preset-check.mjs.
 */
@@ -26,7 +25,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { amxxReleaseOfFile } from "./amxx-release.mjs";
-import { readme, version } from "./readme-update.mjs";
+import { version } from "./version.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -118,12 +117,11 @@ if (build && release && release !== build) {
   problems.push("the release (xash3d-h9-patches/overlay/ts/h9_release.txt) says " + release + " and the build is " + build + ": the join gate is the build (node tools/release-prepare.mjs --release makes it so, and every bump does)");
 }
 
-// ---- the version in words: the site's patch notes, README.md, the changelog
-if (release && canOpen(path.join(root, "README.md"))) {
+// ---- the version in words: the site's patch notes, the changelog
+if (release && canOpen(path.join(root, "H9XASH", "CHANGELOG.txt"))) {
   const v = version(root);
   const say = (t) => (argv.includes("--ship") ? problems.push(t) : notes.push("still to do before " + v + " goes out: " + t));
-  const wrong = readme(root, write);
-  if (wrong) say(wrong);
+  if (!canOpen(path.join(root, "h9web", "modules", "forum", "notes", v + ".json"))) say("there are no patch notes for " + v + " (node tools/player-notes.mjs)");
   const top = /^Build (\S+)/m.exec(read(path.join(root, "H9XASH", "CHANGELOG.txt")) || "");
   if (top && top[1] !== v) say("H9XASH/CHANGELOG.txt begins with " + top[1] + " and the version is " + v + " (node tools/changelog.mjs)");
 }
@@ -173,4 +171,4 @@ if (problems.length) {
   }
   process.exit(1);
 }
-console.log("release-check: build " + build + (release ? ", release " + release : "") + ": the download page, the game folder and the plugins agree" + (argv.includes("--ship") ? ", and the patch notes, the README and the changelog tell of it" : ""));
+console.log("release-check: build " + build + (release ? ", release " + release : "") + ": the download page, the game folder and the plugins agree" + (argv.includes("--ship") ? ", and the patch notes and the changelog tell of it" : ""));

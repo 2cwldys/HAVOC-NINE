@@ -14,7 +14,7 @@
     .\deploy-vps.ps1 -SameLetter     deliver changed game files under the version that is live already
 
   IT STOPS, before anything on the host is touched, when game files changed and the version is still the live one (tools\updater\letter_check.py):
-  such a patch would go out without a Discord post and patch notes. It stops too when the site's patch notes, README.md or the changelog do
+  such a patch would go out without a Discord post and patch notes. It stops too when the site's patch notes or the changelog do
   not tell of the version (tools\release-check.mjs --ship). node tools\patch-letter.mjs --next gives it a letter (docs\H9_RELEASE.txt, 2a).
 
   1. Builds: stage-h9xash.ps1 (the client ZIPs and the updater's files), make-vps-package.ps1 -Target windows (the host package, which
@@ -129,7 +129,7 @@ if ((Test-Path -LiteralPath $tsmSync) -and (Test-Path -LiteralPath 'D:\Downloads
     if ($LASTEXITCODE) { Fail "TSM is not in step with this git copy (above). Run python tools\tsm_sync.py --apply, export what TSM has newer, then deploy again." }
 }
 
-# The version is told of everywhere before it goes out: the site and its patch notes, README.md, the changelog, the game folder, the plugins
+# The version is told of everywhere before it goes out: the site and its patch notes, the changelog, the game folder, the plugins
 # (tools\release-check.mjs --ship). Asked before the build, and again after it, as a build can raise the number.
 function Assert-Version {
     & node (Join-Path $Here 'tools\release-check.mjs') --ship

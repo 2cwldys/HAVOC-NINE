@@ -17,7 +17,6 @@ commit must come back either under a line of the notes or as "internal" (nothing
 
     tools/player-notes/<version>.json             the lines, and which commits each stands for. Lines may be edited here by hand
     h9web/modules/forum/notes/<version>.json      what the site shows, made from it; goes to the server with the site's code
-    README.md                                     its Latest update, when it is the version of this tree (tools/readme-update.mjs)
 
 A commit is known by its subject and its author's date, so a rebase does not make it new. "Release-Note: skip" in a commit marks it
 internal; "Release-Note: <text>" is given to the writer as what to say.
@@ -28,7 +27,6 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { readme, version as current } from "./readme-update.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const VERSION_FILE = "src/include/h9_release.inc";
@@ -229,7 +227,6 @@ function main() {
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, JSON.stringify({ version, date: notes.date, title: notes.title, body: text }, null, 1) + "\n");
   say("written: " + path.relative(ROOT, out) + ", " + notes.lines.length + " lines, " + text.length + " characters" + (todo.length ? "; " + todo.length + " commits still not covered" : ""));
-  if (version === current(ROOT)) say(readme(ROOT, true) || "written: README.md, its Latest update");
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
