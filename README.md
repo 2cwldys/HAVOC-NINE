@@ -26,6 +26,7 @@
 </p>
 
 <p align="center">
+  <a href="https://havoc9.org/patchnotes/">Patch notes</a> &middot;
   <a href="#about">About</a> &middot;
   <a href="#game-modes">Modes</a> &middot;
   <a href="#whats-in-it">Features</a> &middot;
@@ -39,6 +40,72 @@
 </p>
 
 ---
+
+<!-- latest update: made by tools/readme-update.mjs -->
+## Latest update: 1.75c
+
+**Duel, and a new way to fight with the katana**
+
+- Duel is a new mode: one-on-one katana, knife or kung fu fights, or Specialist duels with the kung fu powerup, with bots, a group room and watching. M opens its menu; by default only player duels count.
+- The katana now fights in four directions in every mode: aimed cuts and stabs, quick or charged, held and perfect blocks, clashes, a feint, and a thrown blade that can be struck down. All of it costs stamina, and at zero you can lose the blade. h9_blade 0 on a server brings TS's own katana back.
+
+<details>
+<summary>Everything else in 1.75c</summary>
+
+**Strategy**
+
+- A teleporter kit is now a weapon: Combat Engineers spawn with two and others can get one at an Armory, which also hands out satchels and light rockets.
+
+**Roleplay and Adventure**
+
+- Roleplay and Adventure now have health, weapon and wheel panels in the new look, and the old panels can still be chosen.
+- In Adventure, a raised blade or combat knife now guards against the melee blows of creatures and soldiers.
+- In Roleplay and Adventure, a line already shown in a popup no longer repeats in the chat while the new panels are on.
+
+**Weapons and combat**
+
+- The combat knife and seal knife can now hold a guard in four directions with one hand, and can be thrown from that guard.
+- With a blade in your hands, you now have to wait 3 seconds between jump kicks.
+- In match modes, the Combat Engineer's turret and transporter pads are now weapons in hand: see where one will stand and click to place it.
+- Damaged turrets, sentries and pads now smoke and spark. E on your own turret or pad in match modes opens a menu, and Strategy's torch can mend teleporter pads.
+- In match modes, M now opens the packs, and the ammo pack fills only the guns you carry.
+
+**Bots**
+
+- Bots with a blade now throw it now and then, strike thrown ones down and no longer run in circles.
+- Bots now fire bursts at far targets, run from grenades, reload when things are calm, seek nearby safety and go after a team-mate's killer.
+
+**Menus and screen**
+
+- A new installation now starts with the healthy proletarian as its player model.
+
+**Graphics and sound**
+
+- Two tracks by GoatBoy now play in the main menu, as match music and on the radio.
+- Anyone being healed now has a cyan light and red crosses around them, in every mode but Strategy.
+- You can now hear when characters are out of breath, with a sound for men, women and droids each.
+
+**Fixes**
+
+- The hand no longer shows through the grip of the phaser.
+- The welcome window in Roleplay and Adventure now sits in the middle of the screen, in the new look, instead of down and to the right.
+- The welcome page now also shows in a second copy of the game running at the same time.
+
+**Servers and hosting**
+
+- On Windows servers, Metamod error messages now name the plugin in two more cases, and running short of memory is reported.
+
+**Website**
+
+- The website now presents Duel with a clip of a fight, and link previews count twelve more modes.
+- Mod authors can publish and update mods with simple menu scripts in the game's folder, even from another PC. You need a havoc9.org account; on Windows, link it to the game first (main menu, Link your Account).
+- Mods can bring their own ships and other maps in folders inside the maps folder, such as maps/ships, but cannot replace the game's own ships. Before, the game refused the whole mod.
+
+</details>
+
+All patch notes: [havoc9.org/patchnotes](https://havoc9.org/patchnotes/)
+
+<!-- /latest update -->
 
 ## About
 
