@@ -35,6 +35,7 @@ export function pathProblem(path) {
   if (!/^[A-Za-z0-9_\-.+()!'&, /]+$/.test(path)) return "The path may hold letters, digits, spaces and _ - . + ( ) ! ' & , only.";
   for (const part of path.split("/")) {
     if (!part || part === "." || part === "..") return "The path has an empty, . or .. part.";
+    if (part.startsWith(" ")) return "A part of the path begins with a space.";
     if (/[. ]$/.test(part)) return "A part of the path ends in a dot or a space.";
     if (DEVICE.test(part.split(".")[0].trim())) return "A part of the path is a name Windows keeps for itself.";
     if (/^\.?deltap(atcher|~1)$/i.test(part)) return "A part of the path is a name DeltaPatcher keeps for itself.";
@@ -47,6 +48,7 @@ export function pathProblem(path) {
   if (WHY[ext]) return WHY[ext];
   if (low === "maps/mapcycle.txt") return "A map cycle can carry server commands, so it is not allowed.";
   if (!low.includes("/")) return ext === ".wad" ? null : "Only .wad files may lie outside a folder.";
+  if (/^maps\/.*\//.test(low)) return "Maps and their texts lie in maps itself, not in a folder inside it."; // the game refuses them there
   const at = FOLDERS.find(([dir]) => low.startsWith(dir));
   if (!at) return "Mods hold files in maps, mapconfigs, models, sound, sprites, materials, gfx/env, gfx/h9maps and media only.";
   return at[1].includes(ext) ? null : "In " + at[0] + " only " + at[1].join(", ") + " files are allowed.";

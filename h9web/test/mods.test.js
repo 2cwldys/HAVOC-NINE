@@ -84,7 +84,7 @@ describe("the rules, without a site", () => {
   test("paths: content only, in its own folders, with names Windows and the game can hold", () => {
     for (const p of ["maps/night_market.bsp", "mapconfigs/night_market.cfg", "models/player/bob/bob.mdl", "sound/x/hit 1.wav", "gfx/env/dusk_up.tga", "media/song.mp3", "mytextures.wad"]) assert.equal(pathProblem(p), null, p);
     for (const p of ["", null, "/maps/a.bsp", "maps/../ts.rc", "maps\\a.bsp", "C:/a.bsp", "maps/a.bsp:x", "config.cfg", "maps/a.cfg", "mapconfigs/a.txt", "mapconfigs/sub/a.cfg", "mapconfigs/a.dll", "dlls/mp.dll", "models/a.dll", "maps/mapcycle.txt", "maps/a.bsp.", "maps/con.txt", "maps/%n.bsp",
-      "addons/x.txt", "materials/a.jpg", "sound/a.mdl", "maps/" + "a".repeat(60) + ".bsp", ".deltapatcher/x.wav", "maps/\u00e4.bsp", "maps//a.bsp"]) assert.ok(pathProblem(p), String(p));
+      "addons/x.txt", "maps/deep/a.bsp", "models/ a.mdl", "materials/a.jpg", "sound/a.mdl", "maps/" + "a".repeat(60) + ".bsp", ".deltapatcher/x.wav", "maps/\u00e4.bsp", "maps//a.bsp"]) assert.ok(pathProblem(p), String(p));
   });
 
   test("a manifest: twice the same name, a file that is a folder, the game's own maps, a missing name", () => {
