@@ -1,18 +1,18 @@
 {
  "format": 1,
- "builtAt": "2026-12-25T04:07:31.754Z",
+ "builtAt": "2026-12-25T23:22:32.986Z",
  "inputs": {
   "engine": "df6180906170ecccc080056f82fcdf381d8adca140612f11ad48021094f1212b",
-  "client": "9c527273efd4cb50e242d1345817b3936b6f6dcc851807656fd932d1a3ffa86e",
-  "patches": "b8fa7d12eb0118ac06e21b3bd6d466df7905476acb1e570c8efa1858b8022891",
+  "client": "db632aa2ee598fef5bf347b617408833d39579b7c4a4a648a92f62c0c573958b",
+  "patches": "5eb225d538c4df1fec15bef49101e37d160d9aab59e0e976d059a1ab2b88163a",
   "builder": "d58c32cf5bc52e59d0b776d46598b589da3666a76f3e7ef5fbd40289af556cff",
   "stager": "cff9063d608cbd6e41679cac2ac4d313f1a0eaa2d5c002a058c951a9400925aa",
   "pages": "58089c9f235ee12d711440d4c9ea29983382292f61fc99d436fa6a13c926e7d3"
  },
  "counts": {
   "engine": 7016,
-  "client": 1644,
-  "patches": 132
+  "client": 1645,
+  "patches": 137
  },
  "outputs": {
   "engine/xash.wasm": "01cb94d33f27",
@@ -23,9 +23,9 @@
  "smoke": {
   "ok": true,
   "checks": 6,
-  "at": "2026-12-25T04:07:31.763Z",
+  "at": "2026-12-25T23:22:33.006Z",
   "perf": {
-   "fps": 59.9,
+   "fps": 60,
    "frameMs": {
     "p50": 16.7,
     "p95": 16.8,
