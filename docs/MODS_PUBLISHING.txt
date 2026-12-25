@@ -32,8 +32,18 @@ WHAT TO DO:
 6. It tests the address, copies it, and opens havoc9.org. Paste the address there, press "Look at it", add a picture and a few words, and press
    "Send in". An admin looks at your first release, and then it is in the list.
 
-AN UPDATE: change the files in your folder and run the script again. It remembers your answers. On the page that opens: your mod, "New release",
+AN UPDATE: change the files in your folder, run the script again and choose "Update <your mod>". It remembers your answers. On the page that opens: your mod, "New release",
 "Look at it", "Send it out". Players get it at once, and nobody has to approve it again.
+
+FROM ANOTHER PC: bring your mod's folder and your signing key (signing-key.pem, see 3c below). Run the script there and choose "Update a mod I published
+from another PC". It asks for the key file and for your mod's address, which My mods shows under "New release", and finds the name and version by itself.
+
+LOST YOUR KEY OR ITS PASSPHRASE? Your mod stays where it is; no new entry is needed. Move the old signing-key.pem out of its folder, if it is still there,
+and the script makes a new one. Release with it and press "New release" as always: this once an admin has to approve it, and players keep the version they
+have until then. After that the new key counts, and updates go out at once again.
+
+HIDE OR REMOVE A MOD: choose "Hide, show or take down a mod". My mods opens on havoc9.org, with all the mods of your account. Hidden: nobody new can get it,
+and who has it keeps it. Taken down: players' games delete it the next time they are online, whether their updates are automatic or not.
 
 What else the script needs it brings along or offers to install: DeltaPatcher comes with the game on Windows (on Linux and macOS it is fetched once),
 and Windows' own OpenSSH is installed after you say yes. The Linux and macOS script cannot read the game's link: there you sign in on havoc9.org at
