@@ -10,7 +10,8 @@
 // ships under the same number and is part of that release. Only when the working tree's h9_release.txt already names another number (a release being
 // staged before its commit) do the commits after the last build commit get a section of their own, under that number. A patch with a letter
 // (1.75a, tools\patch-letter.mjs) has a section of its own above its build's: a commit that changes H9XASH\ts\h9_patch.txt makes it, as
-// h9_release.txt makes a build, and the newest patch's section goes on to HEAD. Merge commits and the commits of
+// h9_release.txt makes a build, and the newest patch's section goes on to HEAD. When the letter before it went out again after its own commit, the
+// new letter's "after <commit>" says with which one: up to there the changes stay under the letter they were handed out with. Merge commits and the commits of
 // the files the game and the build rewrite are left out. Only the subject lines, dates and short hashes are written: no authors, no bodies.
 import fs from "node:fs";
 import path from "node:path";
@@ -131,8 +132,9 @@ function build() {
     const r = rel[i];
     const patches = made[i];
     patches.forEach((p, n) => {
-      const from = n + 1 < patches.length ? patches[n + 1].hash : p.after || r.hash;
-      lines.push(...section("Build " + p.version + " (" + p.date + ")", commits(from + ".." + (n === 0 && i === 0 && !staging ? "HEAD" : p.hash))));
+      const from = p.after || (n + 1 < patches.length ? patches[n + 1].hash : r.hash);
+      const to = n === 0 ? (i === 0 && !staging ? "HEAD" : p.hash) : patches[n - 1].after || p.hash;
+      lines.push(...section("Build " + p.version + " (" + p.date + ")", commits(from + ".." + to)));
     });
     const end = patches.length ? patches.at(-1).after || r.hash : i === 0 && !staging ? "HEAD" : r.hash;
     const start = i + 1 < rel.length ? (made[i + 1][0] || rel[i + 1]).hash : r.hash + "~1";
