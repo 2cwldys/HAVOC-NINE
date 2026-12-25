@@ -5,7 +5,12 @@ PUBLISH A MOD: your maps, models and sounds in Browse Content
   publish_a_mod.sh      Linux and macOS: ./publish_a_mod.sh in a terminal
 
 It checks your folder, asks for a name and a version, signs the mod with your key, puts it on your own server or web space, and opens
-havoc9.org with the address copied. For an update, change your files and start it again: it remembers your answers.
+havoc9.org with the address copied. For an update, change your files, start it again and choose your mod: it remembers your answers.
+
+FROM ANOTHER PC: bring your mod's folder and your signing key (below), start it there and choose "Update a mod I published from another PC".
+
+HIDE OR REMOVE A MOD: "Hide, show or take down a mod" opens My mods on havoc9.org. Hidden, nobody new can get it and who has it keeps it.
+Taken down, players' games delete it the next time they are online.
 
 FIRST: link the game to your havoc9.org account ("Link your Account" in the main menu). The Windows script does not go on without it.
 On Linux and macOS you sign in on havoc9.org at the last step.

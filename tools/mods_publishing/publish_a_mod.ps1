@@ -27,15 +27,19 @@ $ServerRoot = '/var/www/mods'
 $Site = 'https://havoc9.org/mods/'
 
 function Say([string]$t = '') { Write-Host $t }
-function Head([string]$t) { Write-Host ''; Write-Host $t -ForegroundColor Magenta; Write-Host ('-' * $t.Length) -ForegroundColor Magenta }
+function Hint([string]$t) { Write-Host "  $t" -ForegroundColor DarkGray }
+function Head([string]$step, [string]$t) { Write-Host ''; Write-Host ''; if ($step) { Write-Host " $step " -NoNewline -ForegroundColor White -BackgroundColor DarkMagenta }; Write-Host "  $($t.ToUpperInvariant())" -ForegroundColor Magenta; Write-Host '' }
+# One line of a list to choose from: its number, what it is, and a word on it
+function Choice([string]$n, [string]$t, [string]$more = '') { Write-Host "    $n" -NoNewline -ForegroundColor Cyan; Write-Host "   $t" -NoNewline -ForegroundColor White; Write-Host "   $more" -ForegroundColor DarkGray }
+function Read-Line([string]$t) { Write-Host "  $t" -NoNewline -ForegroundColor Cyan; return Read-Host ' ' }
 function Good([string]$t) { Write-Host "  $t" -ForegroundColor Green }
 function Bad([string]$t) { Write-Host "  $t" -ForegroundColor Yellow }
-function Stop-Here([string]$t) { Write-Host ''; Write-Host $t -ForegroundColor Red; exit 1 }
+function Stop-Here([string]$t) { Write-Host ''; Write-Host "  $t" -ForegroundColor Red; exit 1 }
 
 # A question with the answer of last time in brackets: Enter takes it
 function Ask([string]$what, [string]$was = '') {
     while ($true) {
-        $a = Read-Host $(if ($was) { "$what [$was]" } else { $what })
+        $a = Read-Line $(if ($was) { "$what [$was]" } else { $what })
         if ($null -eq $a) { Stop-Here 'No answer: stopped.' }
         $a = $a.Trim().Trim('"')
         if (-not $a) { $a = $was }
@@ -112,7 +116,7 @@ function Test-Mod([string]$dir) {
     }
     if ($n -gt 40) { Say "  ... and $($n - 40) more" }
     if ($files.Count -gt 20000) { $n++; Bad 'More than 20000 files are too many for one mod.' }
-    if (-not $n) { Good ("{0} files, {1:N1} MB: everything in it is allowed." -f $files.Count, (($files | Measure-Object Size -Sum).Sum / 1MB)) }
+    if (-not $n) { Good ("{0} file{2}, {1:N1} MB: everything in it is allowed." -f $files.Count, (($files | Measure-Object Size -Sum).Sum / 1MB), $(if ($files.Count -ne 1) { "s" })) }
     return $n
 }
 
@@ -213,7 +217,7 @@ function Get-Trusted([string]$name, [string]$port) {
 }
 
 function Set-Server {
-    Say 'Your server needs a name that points at it, such as mods.example.net (its DNS record), and Ubuntu or Debian.'
+    Hint 'It needs Ubuntu or Debian, and a name that points at it, such as mods.example.net.'
     $set = $script:Set
     $set.host = (Ask 'The server''s name' $set.host).ToLowerInvariant() -replace '^https?://', '' -replace '/.*$', ''
     if ($set.host -notmatch '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$' -or $set.host -match '^[0-9.]+$') { Stop-Here 'That is no name such as mods.example.net. A bare IP address does not work here: https needs a name.' }
@@ -226,7 +230,8 @@ function Set-Server {
         if ($LASTEXITCODE) { Stop-Here 'The key for the server could not be made.' }
     }
     Say ''
-    if (Ask-Yes 'Is this server new for mods? Then it is set up now: web server, https, upload user') {
+    Hint 'A server that has no mods yet is set up for you now: web server, https and an upload user.'
+    if (Ask-Yes 'Is it new for mods?') {
         $admin = Ask 'The user you log in to the server with' 'root'
         if ($admin -notmatch '^[A-Za-z0-9_][A-Za-z0-9._-]*$') { Stop-Here 'That is no user name.' }
         $line = (& $script:Dp ssh pubkey --path $SshKey | Select-Object -Last 1).Trim()
@@ -234,7 +239,9 @@ function Set-Server {
         $b64 = { param($t) [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($t)) }
         $run = 'f=$(mktemp) && echo ' + (& $b64 $text) + ' | base64 -d > $f && s= && { [ $(id -u) = 0 ] || s=sudo; } && $s bash $f ' + $set.host + ' ' + (& $b64 $line) + '; r=$?; rm -f $f; exit $r'
         Say ''
-        Say 'Now the server asks for your password (nothing shows while you type). The first time it also shows its fingerprint: answer yes.'
+        Hint 'Your server asks for its password now. Nothing shows while you type.'
+        Hint 'The first time it also shows its fingerprint: answer yes.'
+        Say ''
         & ssh -t -p $set.port "$admin@$($set.host)" $run
         if ($LASTEXITCODE) { Stop-Here 'The server was not set up; what it said is above. You can start this again as often as you like.' }
     }
@@ -252,28 +259,112 @@ function Set-Server {
     foreach ($l in $keys) { if ($had -notcontains $l) { [IO.File]::AppendAllText($list, "$l`n") } }
     Invoke-Dp @('ssh', 'test', '--host', $set.host, '--port', $set.port, '--user', $ServerUser, '--key', $SshKey)
     if (-not $DpOk) {
-        Stop-Here "The upload user $ServerUser cannot log in there. Start this again and answer y to `"Is this server new for mods?`"."
+        Stop-Here "The upload user $ServerUser cannot log in there. Start this again and answer y to `"Is it new for mods?`"."
     }
 }
 
 # ---- one mod, step by step -----------------------------------------------------------------------------------------------------------
-Write-Host 'HAVOC 9: PUBLISH A MOD' -ForegroundColor Cyan
-Say 'From your folder to Browse Content. Enter takes what stands in [ ]. Ctrl+C stops; nothing is lost.'
-Say ''
-Bad 'ANTIVIRUS: some programs stop this script or put deltapatcher-cli.exe away. If this window closes by itself or a file is missing, turn'
-Bad 'yours off for as long as this takes, or allow this folder in it, and start again. Turn it on again afterwards.'
-
-Head 'Your havoc9.org account'
+Write-Host ''
+Write-Host '  HAVOC 9' -NoNewline -ForegroundColor White; Write-Host '   PUBLISH A MOD' -ForegroundColor Magenta
+Write-Host "  $('=' * 60)" -ForegroundColor DarkMagenta
 while (-not ($Account = Get-Account)) {
-    Say 'Start the game, choose "Link your Account" in the main menu, sign in on the page that opens and press LINK. Then close the game.'
-    [void](Read-Host 'Press Enter to look again')
+    Say ''
+    Say '  Link the game to your havoc9.org account first:'
+    Choice '1' 'Start the game and choose "Link your Account" in the main menu'
+    Choice '2' 'Sign in on the page that opens, and press LINK'
+    Choice '3' 'Close the game and come back here'
+    Say ''
+    [void](Read-Line 'Press Enter to look again')
 }
-Good "Signed in as $Account."
+Good "Signed in as $Account"
+Hint 'Enter takes the answer in [ ].  Ctrl+C stops, and nothing is lost.'
+Say ''
+Bad 'ANTIVIRUS: if yours stops this script or removes a file, turn it off for'
+Bad 'as long as this takes, and on again afterwards. More in README.txt.'
 
-Head 'Step 1 of 5: your folder'
+# The folders of the mods published from here, the newest first, each with what was answered for it
+$ListFile = Join-Path $Tools 'mods.txt'
+function Get-Published {
+    if (-not (Test-Path -LiteralPath $ListFile)) { return }
+    foreach ($d in [IO.File]::ReadAllLines($ListFile)) {
+        if (-not $d -or -not (Test-Path -LiteralPath $d -PathType Container) -or -not (Test-Path -LiteralPath "$d.publish.json")) { continue }
+        try { $was = [IO.File]::ReadAllText("$d.publish.json") | ConvertFrom-Json } catch { continue }
+        if ($was.name) { New-Object PSObject -Property @{ Dir = $d; Name = $was.name; Version = $was.version } }
+    }
+}
+
+# A mod that was published from another PC: its name and version as they are at its address, and the signing key it was signed with.
+# With another key or name the update would wait for a person, and with another address it would not be found
+function Get-Other {
+    Head '' 'A mod from another PC'
+    Say '  Bring two things from that PC:'
+    Choice '1' 'Your mod''s folder' 'maps, models, sound ...'
+    Choice '2' 'Your signing key' '%APPDATA%\DeltaPatcher\signing-key.pem'
+    Hint 'On Linux and macOS the key is ~/.config/deltapatcher/signing-key.pem.'
+    Say ''
+    if (Test-Path -LiteralPath $SignKey) {
+        Bad 'This PC has a signing key already, and it is used. If your mod was signed with'
+        Bad 'another one, a person has to look at the update before players get it.'
+    }
+    else {
+        while ($true) {
+            $k = Ask 'Drag the key file in here'
+            if ((Test-Path -LiteralPath $k -PathType Leaf) -and (Get-Item -LiteralPath $k).Length -lt 20KB -and [IO.File]::ReadAllText($k) -match '-----BEGIN [A-Z ]*PRIVATE KEY-----') { break }
+            Bad 'That is not a signing key. The file is called signing-key.pem.'
+        }
+        New-Item -ItemType Directory -Force -Path (Split-Path $SignKey) | Out-Null
+        Copy-Item -LiteralPath $k -Destination $SignKey
+        Good 'The key is on this PC now. Its passphrase is the same as before.'
+        Hint 'Delete the copy you brought it with, such as on a USB stick.'
+    }
+    Say ''
+    Hint 'The address: on havoc9.org under Mods, My mods, press "New release" beside your mod.'
+    while ($true) {
+        $u = Ask 'Address of your mod'
+        if ($u -notmatch '^https://[^/\s:?#@]+/([^\s?#]*)$') { Bad 'It begins with https:// and has no port in it.'; continue }
+        $u = ($u -replace 'manifest\.json$', '').TrimEnd('/') + '/'
+        try { $m = Invoke-RestMethod -UseBasicParsing -Uri ($u + 'manifest.json') -MaximumRedirection 0 -TimeoutSec 20 } catch { Bad "Nothing answers there: $($_.Exception.Message)"; continue }
+        if ($m -is [string]) { try { $m = $m | ConvertFrom-Json } catch { $m = $null } } # a host that does not say it is JSON
+        if ($m.name -and $m.version -and $m.files) { break }
+        Bad 'There is no mod at that address.'
+    }
+    Good "Found $($m.name) $($m.version)"
+    return @{ name = [string]$m.name; version = [string]$m.version; url = $u }
+}
+$There = $null
 if (-not $Folder) {
-    Say 'Drag your mod''s folder into this window and press Enter. It has folders such as maps, models and sound in it.'
-    Say 'No folder yet? Type a name for your mod, and an empty one is made for you.'
+    $mods = @(Get-Published | Select-Object -First 20)
+    Head '' 'What do you want to do?'
+    Choice '1' 'Publish a new mod'
+    Choice '2' 'Update a mod I published from another PC'
+    Choice '3' 'Hide, show or take down a mod' 'on havoc9.org'
+    for ($i = 0; $i -lt $mods.Count; $i++) { Choice ([string]($i + 4)) "Update $($mods[$i].Name)" "now $($mods[$i].Version)" }
+    Say ''
+    if (-not $mods.Count) { Hint 'Mods you publish from this PC are listed here afterwards, to update them.' }
+    while ($true) {
+        $n = Ask "1 to $($mods.Count + 3)"
+        if ($n -match '^\d{1,2}$' -and [int]$n -ge 1 -and [int]$n -le $mods.Count + 3) { break }
+    }
+    if ([int]$n -eq 2) { $There = Get-Other }
+    if ([int]$n -eq 3) {
+        Head '' 'Hide, show or take down'
+        Say '  "My mods" opens on havoc9.org, with all the mods of your account. Beside each:'
+        Choice 'Hide' 'nobody new can get it; who has it keeps it' 'you can show it again'
+        Choice 'Take down' 'it leaves the list, and players'' games delete it'
+        Say ''
+        Hint 'Your own folder and the files on your server stay. Delete those yourself, after taking the mod down.'
+        Start-Process ($Site + '?v=mine')
+        exit 0
+    }
+    if ([int]$n -gt 3) { $Folder = $mods[[int]$n - 4].Dir }
+}
+
+Head '1 of 5' 'Your folder'
+if (-not $Folder) {
+    Say '  Drag your mod''s folder into this window and press Enter.'
+    Hint 'It has folders such as maps, models and sound in it.'
+    Hint 'No folder yet? Type a name for your mod, and an empty one is made for you.'
+    Say ''
     $Folder = Ask 'Folder, or a new name'
 }
 if (-not (Test-Path -LiteralPath $Folder -PathType Container)) {
@@ -283,13 +374,15 @@ if (-not (Test-Path -LiteralPath $Folder -PathType Container)) {
     $Folder = Join-Path (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'HAVOC 9 mods') $slug
     foreach ($d in 'maps', 'mapconfigs', 'models', 'sound', 'sprites', 'materials', 'gfx\env', 'media') { New-Item -ItemType Directory -Force -Path (Join-Path $Folder $d) | Out-Null }
     Good "Made $Folder"
-    Say '  Put your files into its folders: a map into maps, models into models, sounds into sound, a .wad beside the folders.'
+    Say '  Put your files into its folders: maps into maps, models into models, sounds into sound.'
+    Hint 'A .wad goes beside the folders.'
     Start-Process explorer.exe -ArgumentList "`"$Folder`""
-    [void](Read-Host 'Press Enter when your files are in it')
+    [void](Read-Line 'Press Enter when your files are in it')
 }
 $Folder = (Get-Item -LiteralPath $Folder).FullName.TrimEnd('\')
 if ($Folder -match '^[A-Za-z]:$') { Stop-Here 'That is a whole drive. Make a folder for the mod.' }
-while (Test-Mod $Folder) { [void](Read-Host 'Put that right, then press Enter to look again') }
+Hint $Folder
+while (Test-Mod $Folder) { Say ''; [void](Read-Line 'Put that right, then press Enter to look again') }
 
 $slug = ((Split-Path $Folder -Leaf).ToLowerInvariant() -replace '[^a-z0-9]+', '-').Trim('-')
 if (-not $slug) { $slug = 'mod' }
@@ -300,49 +393,69 @@ if (Test-Path -LiteralPath $SetFile) {
     $was = [IO.File]::ReadAllText($SetFile) | ConvertFrom-Json
     foreach ($k in @($Set.Keys)) { if ($null -ne $was.$k) { $Set[$k] = $was.$k } }
 }
-function Save-Set { [IO.File]::WriteAllText($SetFile, ($script:Set | ConvertTo-Json), (New-Object Text.UTF8Encoding($false))) }
+if ($There) { $Set.name = $There.name; $Set.version = $There.version; $Set.url = $There.url; $Set.sent = $true }
+# a mod that has an address keeps it, whatever its folder is called on this PC
+if ($Set.url -match '^https://([^/]+)/(?:[^/]+/)*([A-Za-z0-9._-]+)/$') { $slug = $Matches[2]; if (-not $Set.host) { $Set.host = $Matches[1] } }
+function Save-Set {
+    [IO.File]::WriteAllText($SetFile, ($script:Set | ConvertTo-Json), (New-Object Text.UTF8Encoding($false)))
+    $others = if (Test-Path -LiteralPath $ListFile) { [IO.File]::ReadAllLines($ListFile) | Where-Object { $_ -and $_ -ne $Folder } }
+    [IO.File]::WriteAllLines($ListFile, [string[]](@($Folder) + @($others | Where-Object { $_ })))
+}
 
-Head 'Step 2 of 5: name and version'
-if ($Set.name) { Say "This mod is $($Set.name). The name stays, or players could not update it." }
+Head '2 of 5' 'Name and version'
+if ($Set.name) { Write-Host "  $($Set.name)" -NoNewline -ForegroundColor White; Write-Host "   now $($Set.version)" -ForegroundColor DarkGray }
 else {
+    Hint 'Players see the name. Choose it well: it stays the same for ever.'
     while ($true) {
-        $Set.name = Ask 'Name of the mod, as players see it (it stays the same for ever)'
+        $Set.name = Ask 'Name of the mod'
         if ($Set.name.Length -le 60 -and $Set.name -match '^[ -~]+$' -and $Set.name -notmatch '["%;^\\$]') { break }
         Bad 'At most 60 plain letters, digits and signs, without " % ; ^ \ and $.'
     }
 }
-if ($Set.version) { Say "The last version was $($Set.version). Enter keeps the number, for a quiet repair." }
+if ($Set.version) { Hint 'A new number for an update, or Enter to keep it for a quiet repair.' }
 while ($true) {
     $v = Ask 'Version' $(if ($Set.version) { $Set.version } else { '1.0' })
     if ($v -match '^[A-Za-z0-9._+-]{1,32}$') { $Set.version = $v; break }
     Bad 'Such as 1.0 or 1.2.'
 }
-$notes = Read-Host 'What is new, for players (one line; Enter for nothing)'
+$notes = Read-Line 'What is new, in one line (or just Enter)'
 
-Head 'Step 3 of 5: where players download it'
-Say '  1  My own server (a VPS). Everything is sent there for you, and it can be set up for you too'
-Say '  2  Ordinary web space with https. You upload one folder yourself, with your host''s file manager or FTP'
+Head '3 of 5' 'Where players download it'
+Choice '1' 'My own server (VPS)' 'everything is sent there for you'
+Choice '2' 'Ordinary web space' 'you upload one folder yourself'
+Say ''
 while ($true) { $Set.where = Ask '1 or 2' $Set.where; if ($Set.where -in '1', '2') { break }; $Set.where = '' }
 $Dp = Get-DeltaPatcher
 New-Item -ItemType Directory -Force -Path $Tools | Out-Null
 $env:DELTAPATCHER_CONFIG = Join-Path $Tools 'deltapatcher.ini' # its own settings: the app's projects are not touched
 if ($Set.where -eq '1') {
     Get-Ssh
-    if ($Set.host -and $Set.url -and (Ask-Yes "Send it to $($Set.host) as before?")) { }
-    else { Set-Server }
-    $Set.url = "https://$($Set.host)/$slug/"
+    if ($Set.host -and $Set.port -and $Set.url -and (Ask-Yes "Send it to $($Set.host) as before?")) { }
+    else {
+        if ($There) { Hint 'This PC has no login for your server yet. Answer y at "new for mods": it adds one, and changes nothing else there.' }
+        Set-Server
+    }
+    $u = "https://$($Set.host)/$slug/"
+    if ($Set.sent -and $Set.url -and $Set.url -ne $u) { Bad "Your mod gets another address: $u"; Bad 'Change it on havoc9.org too: My mods, Edit, before "New release".' }
+    $Set.url = $u
 }
 Save-Set
 
-Head 'Step 4 of 5: sign it and send it'
+Head '4 of 5' $(if ($Set.where -eq '1') { 'Sign it and send it' } else { 'Sign it' })
 if (-not (Test-Path -LiteralPath $SignKey)) {
-    Say 'You need a signing key, once for all your mods. It proves that a release comes from you. Choose a passphrase of 10 letters or more.'
+    Say '  First your signing key, once for all your mods. It proves that a release comes from you.'
+    Hint 'Choose a passphrase of 10 letters or more. Nothing shows while you type.'
+    Say ''
     Invoke-Dp @('sign', 'keygen', '--path', $SignKey)
     if (-not $DpOk) { Stop-Here 'No key was made.' }
-    Bad "KEEP A COPY of $SignKey somewhere safe, and remember its passphrase."
-    Bad 'Without the two you cannot update your mods. Give them to nobody: we never ask for them.'
+    Say ''
+    Bad 'KEEP A COPY of this file, and remember its passphrase:'
+    Write-Host "  $SignKey" -ForegroundColor White
+    Bad 'Without them you cannot update your mods. Give them to nobody: we never ask.'
+    Say ''
 }
-Say 'Type the passphrase of your signing key when it asks (nothing shows while you type).'
+Hint 'Type the passphrase of your signing key when it asks. Nothing shows while you type.'
+Say ''
 $notesFile = Join-Path $Tools 'notes.txt'
 [IO.File]::WriteAllText($notesFile, [string]$notes, (New-Object Text.UTF8Encoding($false)))
 $common = @('--name', $Set.name, '--version', $Set.version, '--notes-file', $notesFile, '--sign', $SignKey)
@@ -353,44 +466,59 @@ else { Invoke-Dp (@('publish', $Folder, $Out) + $common) }
 Remove-Item -LiteralPath $notesFile -Force -ErrorAction SilentlyContinue
 if (-not $DpOk) { Stop-Here 'It was not released; the reason is above. Start this again: your answers are kept.' }
 Save-Set
+Say ''
+Good $(if ($Set.where -eq '1') { 'Signed and sent.' } else { 'Signed.' })
 
 if ($Set.where -eq '2') {
     Say ''
-    Good "Your release: $Out"
-    Say "  On your web space make a folder $slug, and upload what is IN the release folder into it: blobs and sigs first, manifest.json LAST."
-    Say '  Never your maps and models themselves: they are in blobs already.'
+    Say '  Now upload it. The folder that opens holds your release:'
+    Choice '1' $(if ($Set.sent) { "Open the folder $slug on your web space" } else { "Make a folder $slug on your web space" })
+    Choice '2' 'Upload blobs and sigs into it first'
+    Choice '3' 'Upload manifest.json last'
+    Hint 'Not your maps and models themselves: they are in blobs already.'
+    Say ''
     Start-Process explorer.exe -ArgumentList "`"$Out`""
-    [void](Read-Host 'Press Enter when all of it is uploaded')
+    [void](Read-Line 'Press Enter when all of it is uploaded')
+    Hint "Its address looks like https://example.net/$slug/"
     while ($true) {
-        $u = Ask "The folder's address, such as https://example.net/$slug/" $Set.url
+        $u = Ask 'Address of that folder' $Set.url
         if ($u -match '^https://[^/\s:?#@]+/([^\s?#]*)$') { $Set.url = ($u -replace 'manifest\.json$', '').TrimEnd('/') + '/'; break }
         Bad 'It begins with https:// and has no port in it.'
     }
     Save-Set
 }
 
-Head 'Step 5 of 5: havoc9.org'
+Head '5 of 5' 'Show it on havoc9.org'
 while ($true) {
     $why = Test-Address $Set.url $(if ($Set.where -eq '2') { Join-Path $Out 'manifest.json' } else { '' })
     if (-not $why) { break }
     Bad $why
-    if ($Set.where -eq '1') { Say '  A new server needs a minute for its https certificate. Its name must point at it (DNS), and ports 80 and 443 must be open.' }
+    if ($Set.where -eq '1') { Hint 'A new server needs a minute for its https certificate. Its name must point at it (DNS), and ports 80 and 443 must be open.' }
     if (-not (Ask-Yes 'Look again?')) { Stop-Here "Start this again when $($Set.url)manifest.json opens in a browser." }
 }
-Good 'The internet can see your release.'
-try { Set-Clipboard -Value $Set.url; Good "Copied: $($Set.url)" } catch { Good "Its address: $($Set.url)" }
+Good 'Your release is online.'
+try { Set-Clipboard -Value $Set.url; Good "Address copied: $($Set.url)" } catch { Good "Its address: $($Set.url)" }
+Say ''
 if ($Set.sent) {
-    Say 'The page that opens now is My mods. Open your mod, press "New release", "Look at it", then "Send it out". Players get it at once.'
-    Say 'Is it not there? Then it was never sent in: use "Add a mod" on that page, with the address above.'
+    Say '  On the page that opens:'
+    Choice '1' 'Open your mod and press "New release"'
+    Choice '2' 'Press "Look at it"'
+    Choice '3' 'Press "Send it out"' 'players get it at once'
+    Say ''
+    Hint 'Is your mod not there? Then it was never sent in: use "Add a mod" on that page.'
     Start-Process ($Site + '?v=mine')
 }
 else {
-    Say 'The page that opens now is "Add a mod" (sign in first). Paste the address, press "Look at it", fill in the rest and press "Send in".'
-    Say 'A person looks at your first release. Later ones go out without waiting.'
+    Say '  On the page that opens:'
+    Choice '1' 'Sign in, if it asks'
+    Choice '2' 'Paste the address and press "Look at it"'
+    Choice '3' 'Add a picture and a few words, and press "Send in"'
+    Say ''
+    Hint 'A person looks at your first release. Updates go out without waiting.'
     $Set.sent = $true
     Start-Process ($Site + '?v=add')
 }
 Save-Set
 Say ''
-Say 'For an update: change the files in your folder and start this again. Everything else is remembered.'
+Good 'Done. For an update, change your files and start this again: your mod is in the list.'
 exit 0
