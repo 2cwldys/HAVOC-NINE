@@ -4,7 +4,7 @@ NOT BUILT and NOT in the patch chain. `../README.md` says why this is a folder r
 `.patch`. The web half of this change is already on `main` and is live-safe on its own: it
 recognises both the old and the new form, so there is no ordering requirement between them.
 
-All line numbers are against the current `D:\Downloads\TSM\xash3d-fwgs` tree.
+All line numbers are against the current `xash3d-fwgs` tree.
 
 ---
 
@@ -86,15 +86,16 @@ check one known value before trusting it:
 
 ```
 cl_h9_userid   0123456789abcdef0123456789abcdef
-server         151.243.93.27          (bytes 97 f3 5d 1b)
+server         203.0.113.10           (bytes cb 00 71 0a; an example address)
 
-old, 32 hex    21e7215375715a27ae2d8b907bd1dc33
-new, 7 base36  nyzfz1j
+old, 32 hex    6f25203910203f1f3c7e4f98e15fe7ae
+new, 7 base36  rd563a7
 ```
 
-`node -e "import('./h9web/lib/playerid.js').then(m=>console.log(m.serverClientId7('0123456789abcdef0123456789abcdef',[151,243,93,27])))"`
-already prints `nyzfz1j`. Connect a built client to that address and `h9_clientid` in its
-userinfo must read the same seven characters.
+`node -e "import('./h9web/lib/playerid.js').then(m=>console.log(m.serverClientId7('0123456789abcdef0123456789abcdef',[203,0,113,10])))"`
+already prints `rd563a7`. Then connect a built client to a real server, run the same command with
+the player's own id and that server's address, and `h9_clientid` in its userinfo must read the
+same seven characters.
 
 ---
 
