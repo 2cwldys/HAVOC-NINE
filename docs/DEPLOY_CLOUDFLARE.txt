@@ -120,6 +120,9 @@ in this file is a secret, and nothing in it may become one. The security design 
     * It leaves alone every address a program calls: the game, the updater, the server list, game servers, the API, the downloads. None
       of them is a browser, so none of them could pass. Those addresses are therefore NOT protected by it; their own limits and
       signatures are (h9web/README.txt).
+    * It never sees game.havoc9.org, which game servers use for presence, ranks and heartbeats: that name is DNS only (section 3), so its
+      requests do not pass through Cloudflare. The web server answers only those addresses there and 404 to everything else, and it
+      refuses a request for havoc9.org itself that did not come through Cloudflare, so neither is a way around the check. Keep both so.
     * It is not a login and does not replace one. It does not replace the lock on /admin/ either (section 3, Access).
 
   SETTING IT UP
@@ -160,7 +163,10 @@ and not cf.client.bot
     /.well-known/          certificate renewal
     robots.txt, sitemap.xml, cf.client.bot
                            search engines and other bots Cloudflare has verified
-    A new address that a program calls needs a line here BEFORE it ships, or the program gets the check instead of its answer.
+    A new page of the site needs nothing: it is checked from its first day. Two things need a line here BEFORE they ship:
+      * a new address that a program calls, outside the ones above, or the program gets the check instead of its answer
+      * a new page that the game opens in its own window, as it does /landing/ and /mods/
+    This file and Cloudflare do not know of each other: change both.
 
   LINK PREVIEWS
     If a chat service shows no preview for a link to the site, it is not on Cloudflare's list of verified bots. A line can let it in:
