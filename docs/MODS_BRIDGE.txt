@@ -242,14 +242,15 @@ H9XASH\ts_mods\
     local\<name>\maps\...    put in by hand, laid out as in ts\
 
 Allowed in a mod, everything else makes the game refuse the whole mod:
-    maps\                    .bsp .txt (not the name of one the game has), no folders in it
-    mapconfigs\              .cfg (not the name of one the game has), no folders in it; any command, run on the hosting PC when that map starts
+    maps\                    .bsp .txt (not one the game has); ships for the sub-BSP system in maps\ships\
+    mapconfigs\              .cfg (not one the game has); any command, run on the hosting PC when that map starts
     models\                  .mdl
     sound\                   .wav .mp3 .ogg
     sprites\                 .spr
     materials\ gfx\env\ gfx\h9maps\   .tga .png .bmp (the game reads no .jpg)
     media\                   .mp3 .ogg
     top level                .wad (not the name of one of the game)
+Folders inside these folders are free: the kind of a file decides, not the folder it is in.
 Previews are PNG, from the site at most 400 x 400, by hand at most 1024 x 1024. maps\mapcycle.txt is refused by name. Paths: at most 63 characters, letters, digits and
 _ - . + ( ) ! ' & , space; no part that is . or .., ends in a dot or space, or is a Windows
 device name (CON, NUL, COM1 ...); no two that differ only in upper and lower case.

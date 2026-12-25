@@ -126,7 +126,7 @@
   {
    "id": 24,
    "section": "Website",
-   "text": "The mods page now refuses maps in a folder inside the maps folder and names that begin with a space, which the game would not accept."
+   "text": "Mods can bring their own ships and other maps in folders inside the maps folder, such as maps/ships. Before, the game refused the whole mod."
   }
  ],
  "commits": {

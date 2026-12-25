@@ -96,7 +96,7 @@ Make a new, empty folder and lay it out as the game does:
 
 What may be in it:
 
-  maps\                             .bsp .txt         no folders inside; not the name of a map the game has
+  maps\                             .bsp .txt         not a map the game has; ships go in maps\ships\
   mapconfigs\                       .cfg              named after their map; not the name of one the game has
   models\                           .mdl
   sound\                            .wav .mp3 .ogg
@@ -104,6 +104,11 @@ What may be in it:
   materials\  gfx\env\  gfx\h9maps\  .tga .png .bmp    no .jpg: the game does not read it
   media\                            .mp3 .ogg
   beside the folders                .wad              not the name of one of the game's
+
+Make as many folders inside these as you like: only the kind of a file counts.
+
+A SHIP of your own (ARP_SHIPS.txt) is maps\ships\myship.bsp. The game loads it when the map you play lists it, so bring your own map with
+maps\<your map>_subbsp.txt, and in that file the line:  maps/ships/myship.bsp
 
 One wrong file and the whole mod is refused:
   * No programs (.dll, .exe, .so) and no server plugins (.amxx, .sma).
