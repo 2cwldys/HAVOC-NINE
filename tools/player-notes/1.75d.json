@@ -1,0 +1,42 @@
+{
+ "version": "1.75d",
+ "title": "Big maps: more frames, and room for all their textures",
+ "date": "",
+ "lines": [
+  {
+   "id": 1,
+   "section": "Graphics and sound",
+   "text": "Large open maps run much faster with the new renderer, on the biggest ones with up to about twice the frames. They look the same as before.",
+   "fixed": true
+  },
+  {
+   "id": 2,
+   "section": "Fixes",
+   "text": "The game's own files now state their version and maker, which helps against false positive flagging.",
+   "fixed": true
+  },
+  {
+   "id": 3,
+   "section": "Fixes",
+   "text": "Very big maps no longer end the game with a texture limit error: there is room for four times as many textures now.",
+   "fixed": true
+  }
+ ],
+ "commits": {
+  "8bb0fb60a6": 0,
+  "4379405fa2": 0,
+  "e58d41a441": 0,
+  "54e5ab1871": 0,
+  "0777593d0a": 0,
+  "b6a17ee3af": 0,
+  "8a6f92d4d7": 0,
+  "8fadf6c0c7": 0,
+  "302d83b82f": 0,
+  "a9f47132f7": 0,
+  "287261f12e": 1,
+  "276a02522a": 1,
+  "9fe09a78b8": 2,
+  "9f324303c9": 3,
+  "704f41ba4a": 0
+ }
+}

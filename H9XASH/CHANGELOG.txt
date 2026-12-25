@@ -2,8 +2,26 @@ HAVOC 9 -- changes by build
 
 Newest first. Each line is one change: its date, its commit and what it did. Written from the project's git history by tools\changelog.mjs.
 
+Build 1.75d (2026-12-25)
+------------------------
+  2026-12-25  35602277f  Changelog: what went out again as 1.75c stays under 1.75c
+  2026-12-25  a1bd85eb5  Web client: built again with room for 32768 textures
+  2026-12-25  f43d0d1f7  Docker and the Pterodactyl egg: 1.75d
+  2026-12-25  435e809b7  Game libraries: version details say 1.75d
+  2026-12-25  b5d1fcc93  Patch 1.75d: its letter
+  2026-12-25  b1104e5ac  ref_gl.dll with room for 32768 textures (issue 69)
+  2026-12-25  69fc364c8  Engine patch: room for 32768 textures, and large lightmap pages when a map needs them
+  2026-12-25  d1646954e  Docs: the human check, game servers and new pages
+  2026-12-25  d1c597c1c  Client id note: an example address in the worked example
+  2026-12-25  ba9f98a38  Docs: the human check in front of the site's pages
+  2026-12-25  d53074146  Release check: the game libraries must state the version that goes out
+  2026-12-25  fb8db7dce  Game libraries: version details filled in, against false positive flagging
+  2026-12-25  f9fdcdeed  Renderer: the shared face list is a gain on maps with many textures too, and doors and lamps cost less (ref_gl.dll)
+  2026-12-25  225038f8d  Renderer: the same picture in about half the time a frame on large open maps (three new links, ref_gl.dll)
+
 Build 1.75c (2026-12-24)
 ------------------------
+  2026-12-25  c35a9724b  1.75c notes: Docker and the Pterodactyl egg can download the server again
   2026-12-25  2b353de28  Release check: every place that names the version, Docker and the egg with its letter
   2026-12-25  90a093bd6  Docker and the Pterodactyl egg: download the server package by its version
   2026-12-25  058f84534  README: no patch notes in it
