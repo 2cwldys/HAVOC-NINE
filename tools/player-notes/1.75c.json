@@ -6,7 +6,7 @@
   {
    "id": 1,
    "section": "New",
-   "text": "Duel is a new mode: one-on-one fights with katana, knife or kung fu, with bots, a group room and free-camera watching. M opens its menu, and by default only duels between players count."
+   "text": "Duel is a new mode: one-on-one katana, knife or kung fu fights, or Specialist duels with the kung fu powerup, with bots, a group room and watching. M opens its menu; by default only player duels count."
   },
   {
    "id": 2,
@@ -116,6 +116,16 @@
    "id": 22,
    "section": "Website",
    "text": "The website now presents Duel with a clip of a fight, and link previews count twelve more modes."
+  },
+  {
+   "id": 23,
+   "section": "Website",
+   "text": "Mod authors can now publish to their own server or web space with scripts for Windows, Linux and macOS that come in the game's folder; the Windows one needs a linked havoc9.org account."
+  },
+  {
+   "id": 24,
+   "section": "Website",
+   "text": "The mods page now refuses maps in a folder inside the maps folder and names that begin with a space, which the game would not accept."
   }
  ],
  "commits": {
@@ -181,6 +191,12 @@
   "1729f36335": 0,
   "fbe6e2326b": 0,
   "e1ed51aca1": 0,
-  "2caebf881a": 0
+  "2caebf881a": 0,
+  "c9168e07a3": 1,
+  "9df0dd93c4": 0,
+  "f96f554d2d": 23,
+  "bb2716bdb5": 23,
+  "bd2fa055d2": 24,
+  "e2c6bb0c8e": 23
  }
 }
