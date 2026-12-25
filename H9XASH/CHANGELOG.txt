@@ -4,6 +4,9 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.75c (2026-12-24)
 ------------------------
+  2026-12-25  f1e375228  README: badges for the H9XASH version, the checks, the last commit, the platforms and the website
+  2026-12-25  2004722cc  Mod publishing scripts: DeltaPatcher 0.3.1
+  2026-12-24  3a5c5359c  1.75c notes: the changes since the last patch are covered
   2026-12-24  c80f937cf  Web client: built again after the mods' folders (nothing changes in it)
   2026-12-24  06a6852d5  Docs and 1.75c notes: a mod can bring its own ship
   2026-12-24  327169d1d  Mods page and publishing scripts: the kind of a file decides, not the folder it is in
