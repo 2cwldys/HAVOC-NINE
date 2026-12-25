@@ -1,10 +1,10 @@
 {
  "format": 1,
- "builtAt": "2026-12-24T11:04:28.848Z",
+ "builtAt": "2026-12-25T04:07:31.754Z",
  "inputs": {
   "engine": "df6180906170ecccc080056f82fcdf381d8adca140612f11ad48021094f1212b",
   "client": "9c527273efd4cb50e242d1345817b3936b6f6dcc851807656fd932d1a3ffa86e",
-  "patches": "094e37a97d99a8bba9d0d7c7d24f8217642791583b2f68d73de3cb445e013648",
+  "patches": "b8fa7d12eb0118ac06e21b3bd6d466df7905476acb1e570c8efa1858b8022891",
   "builder": "d58c32cf5bc52e59d0b776d46598b589da3666a76f3e7ef5fbd40289af556cff",
   "stager": "cff9063d608cbd6e41679cac2ac4d313f1a0eaa2d5c002a058c951a9400925aa",
   "pages": "58089c9f235ee12d711440d4c9ea29983382292f61fc99d436fa6a13c926e7d3"
@@ -12,7 +12,7 @@
  "counts": {
   "engine": 7016,
   "client": 1644,
-  "patches": 131
+  "patches": 132
  },
  "outputs": {
   "engine/xash.wasm": "01cb94d33f27",
@@ -23,14 +23,14 @@
  "smoke": {
   "ok": true,
   "checks": 6,
-  "at": "2026-12-24T11:04:28.858Z",
+  "at": "2026-12-25T04:07:31.763Z",
   "perf": {
-   "fps": 60,
+   "fps": 59.9,
    "frameMs": {
     "p50": 16.7,
     "p95": 16.8,
-    "p99": 18.2,
-    "max": 18.5
+    "p99": 16.8,
+    "max": 16.8
    },
    "longTasks": {
     "count": 0,

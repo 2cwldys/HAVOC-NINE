@@ -158,7 +158,7 @@ class Game(object):
         self.mods = os.path.join(folder, 'ts_mods')
         for d in ('ts/maps', 'valve', 'ts_mods/.job', 'ts_mods/local'):
             os.makedirs(os.path.join(folder, d))
-        for n in ('ts/maps/ts_lobby.bsp', 'ts/mapconfigs/ts_lobby.cfg', 'valve/halflife.wad', 'ts/keep.txt'):
+        for n in ('ts/maps/ts_lobby.bsp', 'ts/maps/ships/cargoship.bsp', 'ts/mapconfigs/ts_lobby.cfg', 'valve/halflife.wad', 'ts/keep.txt'):
             self.write(n, b'the game\'s own')
 
     def path(self, name):
@@ -205,7 +205,7 @@ def link(at, to):
         os.symlink(to, at)
 
 
-ONE = {'maps/valley.bsp': tga('map', 900000), 'maps/valley.txt': b'A valley.\n', 'models/rock.mdl': tga('rock'), 'valley.wad': tga('wad')}
+ONE = {'maps/valley.bsp': tga('map', 900000), 'maps/ships/barge.bsp': tga('ship'), 'maps/valley.txt': b'A valley.\n', 'models/rock.mdl': tga('rock'), 'valley.wad': tga('wad')}
 TWO = dict(ONE, **{'models/rock.mdl': tga('rock2'), 'sound/wind.wav': tga('wind', 60000)})
 del TWO['maps/valley.txt']
 
@@ -233,9 +233,9 @@ def test_refused(g):
     bad['manifest'] = bad['manifest'].replace('valley.bsp', 'walley.bsp')
     no('a file list changed after signing', bad, 'not signed the way')
     no('another mod of the same author', package(ONE, name='Three valleys'), 'another mod')
-    for path, sign in (('dlls/ts.dll', 'not a kind'), ('ts.rc', 'not a kind'), ('maps/a.cfg', 'not a kind'), ('mapconfigs/sub/a.cfg', 'not a kind'), ('mapconfigs/a.dll', 'not a kind'),
+    for path, sign in (('dlls/ts.dll', 'not a kind'), ('ts.rc', 'not a kind'), ('maps/a.cfg', 'not a kind'), ('mapconfigs/sub/a.txt', 'not a kind'), ('mapconfigs/a.dll', 'not a kind'),
                        ('mapconfigs/ts_lobby.cfg', 'the game has'), ('maps/mapcycle.txt', 'not a kind'),
-                       ('maps/sub/a.bsp', 'not a kind'), ('addons/amxmodx/plugins/a.amxx', 'not a kind'), ('maps/ts_lobby.bsp', 'the game has'),
+                       ('maps/ships/a.cfg', 'not a kind'), ('maps/ships/a.dll', 'not a kind'), ('maps/ships/CargoShip.bsp', 'the game has'), ('addons/amxmodx/plugins/a.amxx', 'not a kind'), ('maps/ts_lobby.bsp', 'the game has'),
                        ('HalfLife.wad', 'the game has'), ('models/' + 'a' * 60 + '.mdl', 'longer than 63'), ('models/a%s.mdl', 'not allowed'),
                        ('models/ a.mdl', 'not allowed'), ('.deltap~1/x.mdl', '')):
         no('a file %s' % path[:40], package({path: b'x'}), sign)
@@ -267,7 +267,7 @@ def test_life(g):
     print('install, update, going back')
     pack = package(ONE)
     s = g.go('check', pack, 3)
-    want = {'step': 'ask', 'id': '17', 'version': '3', 'name': 'Two valleys', 'label': '1.0', 'host': HOST, 'files': '4', 'older': '0',
+    want = {'step': 'ask', 'id': '17', 'version': '3', 'name': 'Two valleys', 'label': '1.0', 'host': HOST, 'files': str(len(ONE)), 'older': '0',
             'size': str(sum(map(len, ONE.values()))), 'fetch': str(sum(map(len, ONE.values())))}
     check(s == want and not ASKED and not os.path.lexists(g.path('ts_mods/17')), 'the check says what the question needs and fetches nothing', s)
     s = g.go('check', dict(pack, madeFor='1.75', worksTo='1.80', by='Tank'), 3)
@@ -276,7 +276,7 @@ def test_life(g):
     s = g.go('install', dict(pack, madeFor='1.75', by='Tank'), 3)
     check(g.read('ts_mods/17/3.txt').endswith(b'game 1.75\n'), 'noted with the release', g.read('ts_mods/17/3.txt'))
     check(s['step'] == 'done' and g.tree('ts_mods/17/3') == ONE, 'installed, file for file', s)
-    check(all(h == HOST for _p, _r, h in ASKED) and len(ASKED) == 4, 'only the files were asked for', ASKED)
+    check(all(h == HOST for _p, _r, h in ASKED) and len(ASKED) == len(ONE), 'only the files were asked for', ASKED)
     check(h9mods.read_lines(g.path('ts_mods/17/record.txt')) ==
           {'id': '17', 'version': '3', 'before': '0', 'auto': '0', 'name': 'Two valleys quit', 'maker': 'Tank', 'from': HOST}, 'record.txt', g.read('ts_mods/17/record.txt'))
     check(g.read('ts_mods/17/preview.png') == png(), 'the picture')

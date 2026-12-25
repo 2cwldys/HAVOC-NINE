@@ -1,8 +1,67 @@
 PUBLISHING A MOD -- how to put your maps, models and sounds into Browse Content
 ===============================================================================
 
-For authors. A step-by-step guide, from a folder on your PC to a mod that players install in the game. You need a VPS or a web host
-with https. Players need HAVOC 9 1.75 or newer. The mods page is https://havoc9.org/mods/.
+For authors: from a folder on your PC to a mod that players install in the game. A script does the work and asks you one question at a
+time. Players need HAVOC 9 1.75 or newer. The mods page is https://havoc9.org/mods/.
+
+
+The simple way: run the script
+------------------------------
+You need:
+
+  * HAVOC 9 (H9XASH), linked to your havoc9.org account: start the game, "Link your Account" in the main menu, sign in, press LINK. The script
+    asks havoc9.org whether you are signed in, and does not go on without it.
+  * A place for the files that players can reach over https: a small Linux server (a VPS with Ubuntu or Debian, and a name that points at it,
+    such as mods.example.net), or ordinary web space. The script can set up a new VPS for you.
+
+WHERE IT IS:
+
+  Windows             H9XASH\mods_publishing\publish_a_mod.bat           in your game's folder. Double-click it
+  Linux, macOS        H9XASH/mods_publishing/publish_a_mod.sh            in a terminal: ./publish_a_mod.sh
+  In the repository   tools/mods_publishing/                             the same files
+
+WHAT TO DO:
+
+1. Put your maps, models and sounds into one folder, laid out as in the game: maps, models, sound and so on. No folder yet? The script makes
+   an empty one for you.
+2. Double-click publish_a_mod.bat, or drop your folder on it. It looks through the folder first and says which file cannot be in a mod, and why.
+3. Answer its questions: the mod's name, its version, what is new, and where the files go (your server, or web space).
+4. The first time it makes your signing key, and you choose a passphrase. KEEP A COPY of the key it names, and remember the passphrase: without
+   them you cannot update your mod.
+5. It signs the mod and sends it to your server. With web space it opens a folder for you to upload instead.
+6. It tests the address, copies it, and opens havoc9.org. Paste the address there, press "Look at it", add a picture and a few words, and press
+   "Send in". An admin looks at your first release, and then it is in the list.
+
+AN UPDATE: change the files in your folder, run the script again and choose "Update <your mod>". It remembers your answers. On the page that opens: your mod, "New release",
+"Look at it", "Send it out". Players get it at once, and nobody has to approve it again.
+
+FROM ANOTHER PC: bring your mod's folder and your signing key (signing-key.pem, see 3c below). Run the script there and choose "Update a mod I published
+from another PC". It asks for the key file and for your mod's address, which My mods shows under "New release", and finds the name and version by itself.
+
+LOST YOUR KEY OR ITS PASSPHRASE? Your mod stays where it is; no new entry is needed. Move the old signing-key.pem out of its folder, if it is still there,
+and the script makes a new one. Release with it and press "New release" as always: this once an admin has to approve it, and players keep the version they
+have until then. After that the new key counts, and updates go out at once again.
+
+HIDE OR REMOVE A MOD: choose "Hide, show or take down a mod". My mods opens on havoc9.org, with all the mods of your account. Hidden: nobody new can get it,
+and who has it keeps it. Taken down: players' games delete it the next time they are online, whether their updates are automatic or not.
+
+What else the script needs it brings along or offers to install: DeltaPatcher comes with the game on Windows (on Linux and macOS it is fetched once),
+and Windows' own OpenSSH is installed after you say yes. The Linux and macOS script cannot read the game's link: there you sign in on havoc9.org at
+the last step.
+
+IF IT DOES NOT WORK:
+
+  * Your antivirus stops it, or deltapatcher-cli.exe is gone. Some antivirus programs do not trust small programs and scripts they have not seen
+    before. Turn yours off for as long as this takes, or allow the folder mods_publishing in it, and turn it on again afterwards. "Repair Game" in
+    the game's main menu brings a missing file back.
+  * "The upload user cannot log in". Start it again and answer y when it asks whether the server is new for mods.
+  * The address does not answer. A new server needs a minute for its certificate. Its name must point at it (DNS), and ports 80 and 443 must be open.
+  * A file is refused. The list of what may be in a mod is in step 2 of the original steps below.
+
+
+[[ The original steps: everything by hand, with DeltaPatcher's app or its command line (click to open) ]]
+
+This is the long way, for who wants to know what happens or has another kind of server. You need a VPS or a web host with https.
 
 
 1. How it works
@@ -37,7 +96,7 @@ Make a new, empty folder and lay it out as the game does:
 
 What may be in it:
 
-  maps\                             .bsp .txt         no folders inside; not the name of a map the game has
+  maps\                             .bsp .txt         not a map the game has; ships go in maps\ships\
   mapconfigs\                       .cfg              named after their map; not the name of one the game has
   models\                           .mdl
   sound\                            .wav .mp3 .ogg
@@ -45,6 +104,11 @@ What may be in it:
   materials\  gfx\env\  gfx\h9maps\  .tga .png .bmp    no .jpg: the game does not read it
   media\                            .mp3 .ogg
   beside the folders                .wad              not the name of one of the game's
+
+Make as many folders inside these as you like: only the kind of a file counts.
+
+A SHIP of your own (ARP_SHIPS.txt) is maps\ships\myship.bsp. The game loads it when the map you play lists it, so bring your own map with
+maps\<your map>_subbsp.txt, and in that file the line:  maps/ships/myship.bsp
 
 One wrong file and the whole mod is refused:
   * No programs (.dll, .exe, .so) and no server plugins (.amxx, .sma).
@@ -189,6 +253,9 @@ You make no folder for the mod: DeltaPatcher makes /var/www/mods/night-market at
 4b. Linux VPS: let DeltaPatcher upload
 --------------------------------------
 DeltaPatcher then does steps 3 and 4 in one go: it makes the release and sends it to the VPS, in the right order, only what is not there yet.
+
+DELTAPATCHER 0.3.0 ON WINDOWS 11 cannot do this with some servers: "Check host key" finds no key, or the upload ends with "blobs are still missing".
+The script of the simple way has a repaired one. Or copy the release to the VPS with an SFTP program, as in 4d.
 
 WITH THE APP, on the Release page:
   1. "Where players get it": choose "Your server (SSH)" and fill in:
@@ -412,3 +479,5 @@ again.
   * What we check by machine is names, types, sizes and signatures. Players install at their own risk, and the page says so.
   * More on DeltaPatcher: https://github.com/2cwldys/deltapatcher/wiki. What players see: MODS_INSTALLING.txt.
     How the page and the game talk to each other: MODS_BRIDGE.txt.
+
+[[ end ]]

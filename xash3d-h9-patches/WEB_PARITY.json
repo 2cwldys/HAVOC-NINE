@@ -79,6 +79,10 @@
     "engine-h9-winicon.patch": {
       "status": "native-only",
       "why": "The Windows window's icon, read from ts/h9_logo.ico. In a browser the tab's icon is the page's own."
+    },
+    "engine-h9-modfolders.patch": {
+      "status": "native-only",
+      "why": "Folders inside maps and mapconfigs of a mod in ts_mods (engine-h9-mods.patch). The browser build has no folder to put a mod in."
     }
   }
 }

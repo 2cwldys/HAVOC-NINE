@@ -286,21 +286,25 @@ def path_problem(path):
     if '/' not in low:
         return None if ext == '.wad' else _KIND
     for folder, types in _FOLDERS:
-        if low.startswith(folder) and ext in types and not (folder in ('maps/', 'mapconfigs/') and '/' in low[len(folder):]):
+        if low.startswith(folder) and ext in types:  # folders inside them are free: maps/ships holds ships
             return None
     return _KIND
 
 
 def own_names(game):
-    """The game's own maps, map texts, map configs and .wad files, in lower case: a mod may not take their place."""
+    """The game's own maps, map texts, map configs (those in folders inside too) and .wad files, in lower case: a mod may not take their
+    place."""
     out = set()
     for base in ('ts', 'valve'):
-        for folder, prefix, types in (('maps', 'maps/', ('.bsp', '.txt')), ('mapconfigs', 'mapconfigs/', ('.cfg',)), ('', '', ('.wad',))):
-            try:
-                names = os.listdir(os.path.join(game, base, folder))
-            except OSError:
-                continue
-            out.update(prefix + n.lower() for n in names if n.lower().endswith(types))
+        top = os.path.join(game, base)
+        for folder, types in (('maps', ('.bsp', '.txt')), ('mapconfigs', ('.cfg',))):
+            for root, _folders, names in os.walk(os.path.join(top, folder)):
+                inside = os.path.relpath(root, top).replace(os.sep, '/').lower() + '/'
+                out.update(inside + n.lower() for n in names if n.lower().endswith(types))
+        try:
+            out.update(n.lower() for n in os.listdir(top) if n.lower().endswith('.wad'))
+        except OSError:
+            pass
     return out
 
 

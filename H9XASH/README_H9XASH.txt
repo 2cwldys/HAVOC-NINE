@@ -73,6 +73,12 @@
  ts_mods\local yourself only when you say so. It touches ts_mods and nothing else.
  Or start the game once with  -nomods .
 
+ Putting your own maps, models and sounds on the mods page
+ ----------------------------------------------------------
+ mods_publishing\publish_a_mod.bat (publish_a_mod.sh on Linux) takes a folder of yours
+ to Browse Content, one question at a time. Link the game to your havoc9.org account
+ first (main menu). mods_publishing\README.txt says more.
+
  The port
  --------
  A server started here takes the port named by port= under [server] in

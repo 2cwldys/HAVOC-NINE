@@ -1,0 +1,82 @@
+diff --git a/engine/common/h9_mods.c b/engine/common/h9_mods.c
+--- a/engine/common/h9_mods.c
++++ b/engine/common/h9_mods.c
+@@ -377,7 +377,7 @@
+ 	const char *folder; // with its slash; "": the top level alone
+ 	const char *types;
+ 	kind_t     kind;
+-	qboolean   newname; // the game must not have a file of this name; no folders below it
++	qboolean   newname; // the game must not have a file of this name
+ } s_allowed[] =
+ {
+ 	{ "maps/",        " bsp ",         KIND_MAP,     true },
+@@ -427,26 +427,46 @@
+ 	return Q_stricmp( (const char *)a, (const char *)b );
+ }
+ 
++// the game's own files of these types in a folder ("": the top level alone) and in the folders below it, such as maps/ships
++static void Mods_ReadNames( const char *folder, const char *types, int depth )
++{
++	search_t *found = FS_Search( va( "%s*", folder ), true, false );
++	int      i;
++
++	if( !found )
++		return;
++	mods.own = Mem_Realloc( host.mempool, mods.own, ( mods.numown + found->numfilenames ) * sizeof( *mods.own ));
++	for( i = 0; i < found->numfilenames; i++ )
++	{
++		const char *ext = COM_FileExtension( found->filenames[i] );
++		char       type[16];
++
++		Q_snprintf( type, sizeof( type ), " %s ", ext );
++		if( ext[0] && Q_strlen( ext ) < 5 && Q_stristr( types, type ))
++			Q_strncpy( mods.own[mods.numown++], found->filenames[i], MODS_PATH );
++	}
++	// the search names folders as well: those without a dot, so "." and ".." are not among them
++	for( i = 0; folder[0] && depth < MODS_DEPTH && i < found->numfilenames; i++ )
++	{
++		char below[MODS_PATH];
++
++		if( Q_strchr( COM_FileWithoutPath( found->filenames[i] ), '.' ) || Q_strlen( found->filenames[i] ) > MODS_PATH - 2 )
++			continue;
++		Q_snprintf( below, sizeof( below ), "%s/", found->filenames[i] );
++		Mods_ReadNames( below, types, depth + 1 );
++	}
++	Mem_Free( found );
++}
++
+ // before any mod is there, or the game's own files could not be told from a mod's
+ static void Mods_ReadOwn( void )
+ {
+-	static const char *const what[] = { "maps/*.bsp", "maps/*.txt", "mapconfigs/*.cfg", "*.wad" };
+-	int i, j;
+-
+ 	if( mods.ownread )
+ 		return;
+ 	mods.ownread = true;
+-	for( i = 0; i < ARRAYSIZE( what ); i++ )
+-	{
+-		search_t *found = FS_Search( what[i], true, false );
+-
+-		if( !found )
+-			continue;
+-		mods.own = Mem_Realloc( host.mempool, mods.own, ( mods.numown + found->numfilenames ) * sizeof( *mods.own ));
+-		for( j = 0; j < found->numfilenames; j++ )
+-			Q_strncpy( mods.own[mods.numown++], found->filenames[j], MODS_PATH );
+-		Mem_Free( found );
+-	}
++	Mods_ReadNames( "maps/", " bsp txt ", 0 );
++	Mods_ReadNames( "mapconfigs/", " cfg ", 0 );
++	Mods_ReadNames( "", " wad ", 0 );
+ 	if( mods.numown )
+ 		qsort( mods.own, mods.numown, MODS_PATH, Mods_CmpPath );
+ }
+@@ -480,8 +500,6 @@
+ 		const char *folder = s_allowed[i].folder;
+ 
+ 		if( folder[0] ? Q_strnicmp( path, folder, Q_strlen( folder )) : Q_strchr( path, '/' ) != NULL )
+-			continue;
+-		if( s_allowed[i].newname && Q_strchr( path + Q_strlen( folder ), '/' ))
+ 			continue;
+ 		if( ext[0] && Q_strlen( ext ) < 5 && Q_stristr( s_allowed[i].types, type ))
+ 			break;

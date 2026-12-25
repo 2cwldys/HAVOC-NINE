@@ -100,7 +100,7 @@ The name of a map decides which game it plays; [docs/GAME_MODES.txt](docs/GAME_M
 | **Capture the Flag** | `h9_ctf_` | H9's own: each side has a flag on its pad. Take the enemy's, carry it to your own pad, and it scores. |
 | **Strategy** | `h9_st_` | Large-scale team war on a big wasteland, for humans, bots and AI soldiers together. Each side votes in a commander, who runs it from a top-down view in the command truck: refineries on the map's resource nodes fill the side's credits, and he spends them on buildings, defences, research and vehicles (buggies, APCs, tanks, artillery and the Mech walker). Everyone else fights as one of eight classes with a chosen kit and comes back with the side's next wave. There is no clock by default: a side wins by holding every node and zone, destroying the enemy's command truck and every enemy building. The first map is `h9_st_rustwater`. |
 | **Race and Rally** | `rc_` | A map with a `race_rules` entity runs a race: a countdown, checkpoints in order, laps and places. In rally mode each player is a rally car, picked and tuned in the car menu, with chase, bonnet, TV and interior views. The kill key puts the car back at the last checkpoint. The test stage is `rc_rally01`. |
-| **Duel** | `ts_duel_` | One against one in the dojo, with katanas, hand to hand, as specialists with the kung fu powerup, or with combat knives. In the menu (M) choose "Begin a duel" and click a name on the scoreboard, watch somebody else's duel, or meet and spar with the others in the group room. Each duel is in an instance of its own on the one server, so its two fighters see and hear nobody else. Cuts and blocks have four sides, by the mouse or W, A, S and D; blocking, cutting and holding a block cost stamina, a perfect block gives some back, and with none left you lose your katana. Bots say yes to a duel ([No Duel] ones only in the group room, with E), and a duel between two players counts for their career level. The first map is `ts_duel_katanadojo`. |
+| **Duel** | `ts_duel_` | One against one in the dojo, with katanas, combat knives or bare hands, and with any of the three as specialists, who have the kung fu powerup. In the menu (M) choose "Begin a duel" and click a name on the scoreboard, watch somebody else's duel, or meet and spar with the others in the group room. Each duel is in an instance of its own on the one server, so its two fighters see and hear nobody else. Cuts and blocks have four sides, by the mouse or W, A, S and D; blocking, cutting and holding a block cost stamina, a perfect block gives some back, and with none left you lose your katana. Bots say yes to a duel ([No Duel] ones only in the group room, with E), and a duel between two players counts for their career level. The first map is `ts_duel_katanadojo`. |
 | **The game as it ships** | `dm_`, `tdm_`, `ts_`, `h9_dm_`, `h9_tdm_`, `h9_ctb_`, `ctb_`, `ctf_` | The Specialists' own deathmatch, team deathmatch and Capture the Briefcase, left as TS plays them. A map with any other name plays the game as it ships too. |
 | **Roleplay** | `rp_`, `tsrp_` | Includes the Apollo RP scripts, played on the roleplay maps. It plays as normal Apollo RP or with H9's additions, by cvar. |
 | **Adventure** | `adv_` | Make a character and fight through a map of monsters, alone or with others: levels, skills, abilities and a recharging shield, locked arenas with waves, and a boss with a chest of rolled gear at the end. A fallen player comes back at the last checkpoint. The first strike is `adv_mars`. |
@@ -181,6 +181,27 @@ It runs after the plugins' own configs, so it can override them for that map. A 
 map's configs set things back. The shipped maps use it for settings such as `tsm_respawns` and `tsm_roundtime`. The order is the
 plugins' configs in `configs\` (with a preset in place, if you used one), then the map's cfg, which wins. This is a feature of the
 H9XASH engine, and `h9_autoconfig 0` turns it off without removing the files.
+
+## Adding your own content to the mods page
+
+Your maps, models and sounds can be on [havoc9.org/mods](https://havoc9.org/mods/), where players install them from the game's
+**Browse Content**. A script does the work and asks one question at a time.
+
+1. Link the game to your havoc9.org account: **Link your Account** in the main menu. The script does not go on without it.
+2. Put your files into one folder, laid out as in the game: `maps`, `models`, `sound` and so on.
+3. Double-click `H9XASH/mods_publishing/publish_a_mod.bat`, or drop the folder on it. On Linux and macOS run `publish_a_mod.sh`
+   in a terminal there. The same files are in [`tools/mods_publishing/`](tools/mods_publishing/).
+4. It checks the folder, makes your signing key, signs the mod and sends it to your own server, which it can set up for you
+   (Ubuntu or Debian), or prepares it for ordinary web space. The files stay on your address; havoc9.org hosts none of them.
+5. It opens havoc9.org with the address copied. Paste it, add a picture and a few words, and send it in. An admin looks at your
+   first release.
+
+For an update, change the files and run it again; updates go out without waiting. If an antivirus program stops the script, turn
+it off for as long as this takes, or allow the folder `mods_publishing` in it, and turn it on again afterwards.
+
+What may be in a mod, and every step by hand: [docs/MODS_PUBLISHING.txt](docs/MODS_PUBLISHING.txt), also on the
+[wiki](https://github.com/2cwldys/HAVOC-NINE/wiki/MODS_PUBLISHING). Installing mods:
+[docs/MODS_INSTALLING.txt](docs/MODS_INSTALLING.txt).
 
 ## Steam sign-in and networking.ini
 

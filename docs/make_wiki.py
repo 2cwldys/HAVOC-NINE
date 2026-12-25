@@ -15,6 +15,7 @@ pages come from. A plain-text doc is turned into Markdown as it is written in th
   - other lines run together into paragraphs;
   - indented blocks and lines with columns lined up by spaces (tables, commands, file trees) stay exactly as they are, in a box
     of fixed-width text;
+  - "[[ words ]]" on a line of its own begins a part that the page shows closed, with these words to click on; "[[ end ]]" ends it;
   - docs\\NAME.txt, docs/NAME.txt and NAME.txt, for a doc that has a page, become links to that page.
 
 Nothing is sent anywhere: the script only writes files. To put the wiki on GitHub (once):
@@ -162,6 +163,7 @@ def escaped(text):
 
 UNDER = re.compile(r'^\s*(=+|-+)\s*$')
 BULLET = re.compile(r'^(\s{0,3})([*-]|\d+\.)( {1,2})(\S.*)$')
+FOLD = re.compile(r'^\[\[ (.+) \]\]$')
 COLUMNS = re.compile(r'\S {3,}\S')
 
 
@@ -221,6 +223,17 @@ def convert_txt(text, me, rx, found):
     while i < len(lines):
         line = lines[i].rstrip()
         nxt = lines[i + 1].rstrip() if i + 1 < len(lines) else ''
+
+        # a part that is shown closed
+        m = FOLD.match(line)
+        if m:
+            flush_para()
+            flush_block()
+            if out and out[-1] is None:
+                out[-1] = ''
+            out.extend(['</details>', ''] if m.group(1) == 'end' else ['<details>', '<summary><b>%s</b></summary>' % plain(m.group(1)), ''])
+            i += 1
+            continue
 
         # a heading in a frame, and a line that only divides
         if UNDER.match(line) and len(line.strip()) >= 10 and (not line.startswith(' ') or i in closes or (not block and not line.startswith('    '))):

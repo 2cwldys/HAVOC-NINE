@@ -168,7 +168,8 @@ about the first kind:
 | 119 | `engine-h9-manylights.patch` | `ref/gl/gl_newrender.c` (`nr_maxspots` new; `nr_surface_fs`, `NR_BuildSurfaceProgram`, `NR_BuildPrograms`, `NR_SpotPick`, `NR_SpotSetUniforms`, the function that takes a light in) | ref_gl.dll. h9_newrenderer 1 draws up to 32 flashlights at once instead of 8. |
 | 120 | `engine-h9-hudshade.patch` | `ref/gl/gl_draw.c` (`R_Set2DMode`) | ref_gl.dll. A panel of the HUD or a menu that fades from corner to corner is drawn smoothly, not as two triangles of one colour each |
 | 121 | `mainui-h9-letter.patch` | `menus/Main.cpp` | menu.dll. The main menu's corner shows the letter of a patch, H9XASH 1.75a, when `ts/h9_patch.txt` names one |
-| 122 | `engine-h9-winicon.patch` | `engine/platform/sdl2/vid_sdl2.c` (`WIN_SetWindowIcon`, `WIN_SetWindowIconFromDisk` new, `VID_SetWindowIcon`) | xash.dll. The window's icon comes from `ts/h9_logo.ico`, the small and the big one each in its own size. The chain's last link |
+| 122 | `engine-h9-winicon.patch` | `engine/platform/sdl2/vid_sdl2.c` (`WIN_SetWindowIcon`, `WIN_SetWindowIconFromDisk` new, `VID_SetWindowIcon`) | xash.dll. The window's icon comes from `ts/h9_logo.ico`, the small and the big one each in its own size. |
+| 123 | `engine-h9-modfolders.patch` | `engine/common/h9_mods.c` (`Mods_ReadNames` new; `s_allowed`, `Mods_ReadOwn`, `Mods_CheckFile`) | xash.dll. A mod may have folders inside `maps` and `mapconfigs`, so it can bring ships in `maps/ships`. The game's own files are known in folders below as well. After `engine-h9-modfiles.patch`. The chain's last link |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3950,3 +3951,12 @@ Tried in the game on ts_dojo, 1280x720, team deathmatch, the scoreboard open: th
   "Duel" on the Discord card. It said Deathmatch before.
 - `engine/common/con_utils.c`: the map list puts `ts_duel_` maps under Duel.
 - Nothing changes in the browser build beyond the map list's name.
+
+### 2026-12-24 -- engine-h9-modfolders.patch: ships and other maps in folders (new)
+
+- `engine/common/h9_mods.c`: a mod's `.bsp` and `.txt` may lie in folders inside `maps`, its `.cfg` in folders inside `mapconfigs`. The kind of the file is what
+  counts, as in `models` and `sound`. The game refused the whole mod before, so nobody could bring a ship for the sub-BSP system (`maps/ships/<ship>.bsp`, listed in
+  `maps/<map>_subbsp.txt`).
+- `Mods_ReadNames`: the names of the game's own files are read from the folders below too, so a mod cannot take the place of `maps/ships/cargoship.bsp`.
+- The same rule is in tools/updater/h9mods.py, h9web/modules/mods/rules.js and tools/mods_publishing.
+- Nothing changes in the browser build.

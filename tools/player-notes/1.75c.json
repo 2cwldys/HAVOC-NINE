@@ -6,7 +6,7 @@
   {
    "id": 1,
    "section": "New",
-   "text": "Duel is a new mode: one-on-one fights with katana, knife or kung fu, with bots, a group room and free-camera watching. M opens its menu, and by default only duels between players count."
+   "text": "Duel is a new mode: one-on-one katana, knife or kung fu fights, or Specialist duels with the kung fu powerup, with bots, a group room and watching. M opens its menu; by default only player duels count."
   },
   {
    "id": 2,
@@ -116,6 +116,17 @@
    "id": 22,
    "section": "Website",
    "text": "The website now presents Duel with a clip of a fight, and link previews count twelve more modes."
+  },
+  {
+   "id": 23,
+   "section": "Website",
+   "text": "Mod authors can publish and update mods with simple menu scripts in the game's folder, even from another PC. You need a havoc9.org account; on Windows, link it to the game first (main menu, Link your Account).",
+   "fixed": true
+  },
+  {
+   "id": 24,
+   "section": "Website",
+   "text": "Mods can bring their own ships and other maps in folders inside the maps folder, such as maps/ships, but cannot replace the game's own ships. Before, the game refused the whole mod."
   }
  ],
  "commits": {
@@ -181,6 +192,22 @@
   "1729f36335": 0,
   "fbe6e2326b": 0,
   "e1ed51aca1": 0,
-  "2caebf881a": 0
+  "2caebf881a": 0,
+  "c9168e07a3": 1,
+  "9df0dd93c4": 0,
+  "f96f554d2d": 23,
+  "bb2716bdb5": 23,
+  "bd2fa055d2": 24,
+  "e2c6bb0c8e": 23,
+  "78429b05ef": 23,
+  "b643f056d4": 0,
+  "986c0c7fbe": 0,
+  "16c78ed0d1": 0,
+  "50fac3b9c5": 24,
+  "6cd82f77ba": 24,
+  "2fd3077725": 24,
+  "83f8f8a4d1": 0,
+  "c4306438c6": 0,
+  "dffe5973e4": 0
  }
 }
