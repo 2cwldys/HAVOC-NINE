@@ -20,7 +20,7 @@ release-check.mjs -- the places that state the build and the release, against th
            H9XASH/CHANGELOG.txt begin with it. A bump comes before its notes, so these fail only with --ship (pull requests,
            deploy-vps.ps1). The menu, the updater and the download page's letter read h9_patch.txt themselves.
   dlls     mp.dll and client.dll say in their version details which version they were built for (reTS/cmake/version_rc.cmake). One that
-           says none fails with --ship; an older one is only named, because a library that did not change is not built again.
+           says none, or another than the version, fails with --ship: after a new number or letter both are built again.
   places   every other file the number is written in: the table near the end. A new one belongs there.
 
 The GitHub workflow .github/workflows/preset-hash.yml runs this with --ship, and tools/preset-check.mjs.
@@ -136,8 +136,7 @@ if (release) {
     const p = path.join(root, f);
     if (!canOpen(p)) continue;
     const said = dllVersion(p), v = version(root);
-    if (!said) (argv.includes("--ship") ? problems : notes).push(f + " does not say its version (build it with reTS/scripts/build-win32-dropin.ps1, RETS_REBUILD=1)");
-    else if (said !== v) notes.push(f + " is the one built for " + said + ", and the version is " + v + ": right if it did not change since");
+    if (said !== v) (argv.includes("--ship") ? problems : notes).push(f + (said ? " says version " + said + " in its details, and the version is " + v : " does not say its version") + " (build it with reTS/scripts/build-win32-dropin.ps1, RETS_REBUILD=1)");
   }
 }
 

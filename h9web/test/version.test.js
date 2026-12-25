@@ -39,7 +39,7 @@ test("a new version must reach the patch notes and the changelog", (t) => {
   put("H9XASH/CHANGELOG.txt", "HAVOC 9\n\nBuild 1.75a (2026-12-24)\n");
   assert.equal(check(root, "--ship").status, 0);
 
-  // the game's libraries: one that says no version does not go out, one of an older version does
+  // the game's libraries: one that says no version, or an older one, does not go out
   const dll = (v) => put("H9XASH/ts/dlls/mp.dll", Buffer.from("FileVersion\0no\0VS_VERSION_INFO\0\0FileVersion\0\0" + v + "\0\0ProductName\0", "utf16le"));
   for (const v of ["0.0.0.0", "unknown", ""]) {
     dll(v);
@@ -48,10 +48,10 @@ test("a new version must reach the patch notes and the changelog", (t) => {
     assert.equal(check(root).status, 0);
   }
   dll("1.75");
-  assert.equal(check(root, "--ship").status, 0);
-  assert.match(check(root, "--ship").stdout, /mp\.dll is the one built for 1\.75, and the version is 1\.75a/);
+  assert.match(check(root, "--ship").stderr, /mp\.dll says version 1\.75 in its details, and the version is 1\.75a/);
+  assert.equal(check(root).status, 0);
   dll("1.75a");
-  assert.doesNotMatch(check(root, "--ship").stdout, /mp\.dll/);
+  assert.equal(check(root, "--ship").status, 0);
 
   put("H9XASH/ts/h9_patch.txt", "1.74c\n");                                    // left from an older build: counts as none
   assert.equal(version(root), "1.75");
