@@ -126,7 +126,7 @@
   {
    "id": 24,
    "section": "Website",
-   "text": "Mods can bring their own ships and other maps in folders inside the maps folder, such as maps/ships. Before, the game refused the whole mod."
+   "text": "Mods can bring their own ships and other maps in folders inside the maps folder, such as maps/ships, but cannot replace the game's own ships. Before, the game refused the whole mod."
   }
  ],
  "commits": {
@@ -202,6 +202,12 @@
   "78429b05ef": 23,
   "b643f056d4": 0,
   "986c0c7fbe": 0,
-  "16c78ed0d1": 0
+  "16c78ed0d1": 0,
+  "50fac3b9c5": 24,
+  "6cd82f77ba": 24,
+  "2fd3077725": 24,
+  "83f8f8a4d1": 0,
+  "c4306438c6": 0,
+  "dffe5973e4": 0
  }
 }

@@ -4,6 +4,12 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.75c (2026-12-24)
 ------------------------
+  2026-12-24  c80f937cf  Web client: built again after the mods' folders (nothing changes in it)
+  2026-12-24  06a6852d5  Docs and 1.75c notes: a mod can bring its own ship
+  2026-12-24  327169d1d  Mods page and publishing scripts: the kind of a file decides, not the folder it is in
+  2026-12-24  23289c8a3  Updater: mods may have folders inside maps and mapconfigs, and cannot replace the game's own ships
+  2026-12-24  7736cbf03  Mods may have folders inside maps and mapconfigs, such as ships in maps/ships (xash.dll)
+  2026-12-24  4c19a69bd  1.75c notes: say plainly who can publish mods
   2026-12-24  f8864705b  1.75c notes: the publishing scripts' menu
   2026-12-24  b3751b63e  Guide: updating a mod from another PC, a lost key, hiding and taking down
   2026-12-24  6c227d36b  Mod publishing scripts: a start menu, colours, and mods from another PC
