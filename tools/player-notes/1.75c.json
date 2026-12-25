@@ -120,7 +120,8 @@
   {
    "id": 23,
    "section": "Website",
-   "text": "Mod authors can publish and update mods on their own server or web space, even from another PC, with menu scripts in the game's folder; the Windows one needs a linked havoc9.org account."
+   "text": "Mod authors can publish and update mods with simple menu scripts in the game's folder, even from another PC. You need a havoc9.org account; on Windows, link it to the game first (main menu, Link your Account).",
+   "fixed": true
   },
   {
    "id": 24,
@@ -200,6 +201,7 @@
   "e2c6bb0c8e": 23,
   "78429b05ef": 23,
   "b643f056d4": 0,
-  "986c0c7fbe": 0
+  "986c0c7fbe": 0,
+  "16c78ed0d1": 0
  }
 }
