@@ -20,6 +20,11 @@
    "section": "Fixes",
    "text": "Very big maps no longer end the game with a texture limit error: there is room for four times as many textures now.",
    "fixed": true
+  },
+  {
+   "id": 4,
+   "section": "Fixes",
+   "text": "The menu's Update Game button now runs the newest updater, which also handles mods that have folders inside maps."
   }
  ],
  "commits": {
@@ -37,6 +42,8 @@
   "276a02522a": 1,
   "9fe09a78b8": 2,
   "9f324303c9": 3,
-  "704f41ba4a": 0
+  "704f41ba4a": 0,
+  "4e2bc568fb": 0,
+  "0251b3f3a7": 4
  }
 }
