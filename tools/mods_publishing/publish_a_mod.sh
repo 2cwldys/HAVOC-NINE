@@ -12,8 +12,8 @@ export LC_ALL=C
 HERE="$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 # DeltaPatcher's command line: this version and no other, by its SHA-256
-DP_VERSION=0.3.0
-DP_BASE="https://github.com/2cwldys/deltapatcher/releases/download/v$DP_VERSION/deltapatcher-$DP_VERSION-cli"
+DP_VERSION=0.3.1
+DP_BASE="https://github.com/2cwldys/deltapatcher/releases/download/v$DP_VERSION"
 TOOLS="${XDG_DATA_HOME:-$HOME/.local/share}/h9-mod-publisher"
 SIGN_KEY="${XDG_CONFIG_HOME:-$HOME/.config}/deltapatcher/signing-key.pem" # the same one DeltaPatcher's app makes and uses
 SSH_KEY="$HOME/.ssh/h9mods_ed25519"
@@ -129,8 +129,8 @@ need() {
 get_deltapatcher() {
 	local kind want got
 	case "$(uname -s)-$(uname -m)" in
-		Linux-x86_64) kind=linux-x64 want=e74c2b61d1beb6e7189a554ed865829c25506696369f52fb0d21b73c22177c52;;
-		Darwin-arm64) kind=macos-arm64 want=a5e8d6caa707b427d02ad4f0d9cfdfa391ae29f061182bd1e189df8e22efb77c;;
+		Linux-x86_64) kind=linux-x64 want=6e2f5ac5d4a39a2182e4d8a1aaba03054f1ed878ff1dcc2a8ca2881aefced0d6;;
+		Darwin-arm64) kind=macos-arm64 want=4e053b0026b4bf64a8dc4dedb5b7eab8fea43c35354f3477758b28f0791b150a;;
 		*) stop "there is no DeltaPatcher for this computer ($(uname -s) $(uname -m)): https://github.com/2cwldys/deltapatcher";;
 	esac
 	DP="$TOOLS/$DP_VERSION/deltapatcher-cli"
@@ -138,7 +138,9 @@ get_deltapatcher() {
 	need tar tar tar tar
 	mkdir -p "$TOOLS/$DP_VERSION"
 	hint "Fetching DeltaPatcher $DP_VERSION (once) ..."
-	curl -fL --proto '=https' --progress-bar -o "$TOOLS/dp.part" "$DP_BASE-$kind.tar.gz" || stop "it could not be downloaded"
+	# its releases name the file one way or the other
+	curl -fsL --proto '=https' -o "$TOOLS/dp.part" "$DP_BASE/deltapatcher-cli-$kind.tar.gz" ||
+		curl -fL --proto '=https' --progress-bar -o "$TOOLS/dp.part" "$DP_BASE/deltapatcher-$DP_VERSION-cli-$kind.tar.gz" || stop "it could not be downloaded"
 	got="$(sha "$TOOLS/dp.part")"
 	if [ "$got" != "$want" ]; then rm -f "$TOOLS/dp.part"; stop "what came is not the DeltaPatcher we expect, so it was deleted. Try again later"; fi
 	tar -xzf "$TOOLS/dp.part" -C "$TOOLS/$DP_VERSION" || stop "it could not be unpacked"
@@ -329,6 +331,10 @@ while :; do ask "1 or 2" "$S_WHERE"; case "$REPLY" in 1|2) S_WHERE="$REPLY"; bre
 need curl curl curl curl
 get_deltapatcher
 export DELTAPATCHER_CONFIG="$TOOLS/deltapatcher.ini" # its own settings: the app's projects are not touched
+# it says nothing of a newer DeltaPatcher: this script says which one is used
+if [ -f "$DELTAPATCHER_CONFIG" ]; then
+	sed 's/^check_updates *=.*/check_updates = no/' "$DELTAPATCHER_CONFIG" > "$TOOLS/ini.part" && mv "$TOOLS/ini.part" "$DELTAPATCHER_CONFIG"
+else printf '[window]\ncheck_updates = no\n' > "$DELTAPATCHER_CONFIG"; fi
 if [ "$S_WHERE" = 1 ]; then
 	if [ -n "$S_HOST" ] && [ -n "$S_PORT" ] && [ -n "$S_URL" ] && yes "Send it to $S_HOST as before?"; then :; else
 		[ -z "$T_URL" ] || hint 'This computer has no login for your server yet. Answer y at "new for mods": it adds one, and changes nothing else there.'
