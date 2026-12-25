@@ -4,6 +4,7 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.75d (2026-12-25)
 ------------------------
+  2026-12-25  48320987c  Patch notes and changelog of 1.75d: the updater
   2026-12-25  38e4bbbf3  Updater: the menu's Update Game button runs the newest one too
   2026-12-25  a68741d85  Patch notes and changelog of 1.75d
   2026-12-25  35602277f  Changelog: what went out again as 1.75c stays under 1.75c
