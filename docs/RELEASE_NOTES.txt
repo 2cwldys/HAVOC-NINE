@@ -104,7 +104,9 @@ the Claude plan of whoever runs it.
                                           "title" is the headline, "date" may stay empty
   h9web/modules/forum/notes/1.75.json     made from it, 40000 characters at most; the site's code carries it
 
-Before a ship: run it, read the lines, commit both files, then ship.
+
+Before a ship: run it, read the lines, commit the two files, then ship. A pull request whose site notes or
+changelog do not tell of its version fails (.github/workflows/preset-hash.yml), and deploy-vps.ps1 does not send it.
 
 A patch with a letter (1.75a: node tools/patch-letter.mjs --next, docs\H9_RELEASE.txt 2a) has files of its own, 1.75a.json, and an entry of
 its own on the site, a hotfix over its build's entry. It tells only what the notes of 1.75 and of the letters before it do not. The downloads

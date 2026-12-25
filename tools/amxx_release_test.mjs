@@ -71,6 +71,30 @@ ok("release-check: a file that is no .amxx is a note, a tree without the plugin 
   assert.equal(r2.status, 0, r2.stdout + r2.stderr);
 });
 
+ok("release-check: a patch's letter reaches the container image and the egg", () => {
+  const root = tree("letter", { build: "1.64", release: "1.64" });
+  const file = (name, data) => { const p = path.join(root, name); fs.mkdirSync(path.dirname(p), { recursive: true }); if (data) fs.writeFileSync(p, data); return fs.readFileSync(p, "utf8"); };
+  file("H9XASH/ts/h9_patch.txt", "1.64b after abc\r\n");
+  file("dockerfiles/VERSION", "1.64a");
+  file("dockerfiles/docker-compose.yml", "        H9_BUILD: ${H9_BUILD:-1.64a}\n    image: x:${H9_BUILD:-1.64a}\n");
+  file("dockerfiles/pterodactyl/egg-h9xash.json", '{ "description": "One.\\n\\nThis egg is generated for H9XASH build 1.64a." }\n');
+  file("src/include/h9_release.inc", '#define H9_RELEASE "1.64"\r\n');
+  const run = (...a) => { const r = spawnSync(process.execPath, [tool, "--root", root, ...a], { encoding: "utf8" }); return [r.status, r.stdout + r.stderr]; };
+  assert.equal(run()[0], 0, "before the patch goes out it is only listed");
+  assert.match(run()[1], /still to do before 1\.64b goes out: dockerfiles\/VERSION says 1\.64a/);
+  const [status, said] = run("--ship");
+  assert.equal(status, 1);
+  for (const name of ["VERSION", "docker-compose\\.yml", "pterodactyl\\/egg-h9xash\\.json"]) assert.match(said, new RegExp("dockerfiles\\/" + name + " says 1\\.64a and it is 1\\.64b"));
+  assert.equal(run("--write")[0], 0);
+  assert.equal(run("--ship")[0], 0);
+  assert.equal(file("dockerfiles/docker-compose.yml"), "        H9_BUILD: ${H9_BUILD:-1.64b}\n    image: x:${H9_BUILD:-1.64b}\n");
+  file("dockerfiles/VERSION", "1.63");
+  assert.equal(run()[0], 1, "another build is never only listed");
+  file("dockerfiles/VERSION", "1.64b");
+  file("src/include/h9_release.inc", '#define H9_RELEASE "1.63"\r\n');
+  assert.match(run()[1], /src\/include\/h9_release\.inc says 1\.63 and it is 1\.64/);
+});
+
 // the real plugin of this tree (when there is one): what the join gate holds joiners to is what the game folder says
 const real = path.join(here, "..", "H9XASH", "ts", "addons", "amxmodx", "plugins", "h9_presence.amxx");
 const gate = path.join(here, "..", "H9XASH", "ts", "h9_release.txt");

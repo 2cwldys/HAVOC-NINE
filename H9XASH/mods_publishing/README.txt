@@ -24,7 +24,6 @@ KEEP A COPY of your signing key, and remember its passphrase. Without them you c
   Linux and macOS     ~/.config/deltapatcher/signing-key.pem
 
 The other files: vps_setup.sh prepares an Ubuntu or Debian server (publish_a_mod sends it there when you say yes), gamenames.txt lists the
-names the game uses, and deltapatcher-cli.exe is DeltaPatcher (https://github.com/2cwldys/deltapatcher), version 0.3.0 with a repair for
-uploads from Windows 11.
+names the game uses, and deltapatcher-cli.exe is DeltaPatcher (https://github.com/2cwldys/deltapatcher), version 0.3.1.
 
 The guide, with every step by hand too: https://github.com/2cwldys/HAVOC-NINE/wiki/MODS_PUBLISHING

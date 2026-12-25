@@ -1,8 +1,9 @@
 name: Release metadata
 
 # The official preset's hashes (docs/H9_PRESENCE.txt, 4d) and the build and release that the download page, the game folder and the
-# plugins state (docs/H9_RELEASE.txt). A plugin, module or preset-list change that reaches the repository without its hash, or a build
-# bumped in the plugin and not on the download page, fails here. Nothing here uses a secret, so it runs for pull requests from forks too.
+# plugins state (docs/H9_RELEASE.txt), the container image and the Pterodactyl egg (docs/DOCKER.txt), with the version's patch notes and the changelog.
+# A plugin, module or preset-list change that reaches the repository without its hash, or a version that is not told of everywhere,
+# fails here. Nothing here uses a secret, so it runs for pull requests from forks too.
 # Importing the hashes into the site stays an admin's step (tools/preset-check.mjs says what to send).
 
 on:
@@ -14,13 +15,19 @@ on:
       - 'H9XASH/ts/addons/metamod/**'
       - 'H9XASH/presets/**'
       - 'H9XASH/ts/h9_release.txt'
+      - 'H9XASH/ts/h9_patch.txt'
+      - 'H9XASH/CHANGELOG.txt'
+      - 'h9web/modules/forum/notes/**'
+      - 'dockerfiles/**'
+      - 'VERSION.txt'
+      - '**/ts_matchmode.sma'
+      - '**/h9_release.inc'
       - 'xash3d-h9-patches/overlay/ts/h9_release.txt'
-      - 'src/ts_matchmode.sma'
-      - 'src/include/h9_release.inc'
       - 'havoc9.org/downloads/**'
       - 'h9web/modules/presence/bin/preset-seed.js'
       - 'tools/preset-check.mjs'
       - 'tools/release-check.mjs'
+      - 'tools/version.mjs'
       - '.github/workflows/preset-hash.yml'
   pull_request:
     paths:
@@ -29,13 +36,19 @@ on:
       - 'H9XASH/ts/addons/metamod/**'
       - 'H9XASH/presets/**'
       - 'H9XASH/ts/h9_release.txt'
+      - 'H9XASH/ts/h9_patch.txt'
+      - 'H9XASH/CHANGELOG.txt'
+      - 'h9web/modules/forum/notes/**'
+      - 'dockerfiles/**'
+      - 'VERSION.txt'
+      - '**/ts_matchmode.sma'
+      - '**/h9_release.inc'
       - 'xash3d-h9-patches/overlay/ts/h9_release.txt'
-      - 'src/ts_matchmode.sma'
-      - 'src/include/h9_release.inc'
       - 'havoc9.org/downloads/**'
       - 'h9web/modules/presence/bin/preset-seed.js'
       - 'tools/preset-check.mjs'
       - 'tools/release-check.mjs'
+      - 'tools/version.mjs'
       - '.github/workflows/preset-hash.yml'
 
 permissions:
@@ -56,9 +69,14 @@ jobs:
       - name: the committed preset holds the hash of every plugin, module and Metamod plugin
         id: preset
         run: node tools/preset-check.mjs
-      - name: the build, the release and the download page agree
+      - name: the version is the same everywhere (site, changelog, game folder, plugins, container image)
         if: ${{ !cancelled() }}
-        run: node tools/release-check.mjs
+        run: node tools/release-check.mjs --ship
+      - name: the Pterodactyl egg is made from the egg-h9xash.yml and install.sh beside it
+        if: ${{ !cancelled() }}
+        run: |
+          python3 -c 'import yaml' 2>/dev/null || { sudo apt-get update -q; sudo apt-get install -yq python3-yaml; }
+          python3 dockerfiles/pterodactyl/build-egg.py --check
       # Nothing here edits the repository: a red mark says what is off (an annotation on the file, a table on the run's summary page,
       # the commands to run), and the preset made from this commit is attached so it can be put in place by hand.
       - name: the preset made from this commit

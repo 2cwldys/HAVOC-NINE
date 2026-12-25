@@ -7,7 +7,7 @@
 #
 # Two sources, chosen by the H9_SOURCE variable in the egg:
 #
-#   release   the published H9XASH-linux-server.zip. Fast, about 300 MB, and it is the build the
+#   release   the published H9XASH-linux-server.zip. About 1.5 GB, and it is the build the
 #             servers on havoc9.org are running. This is the default.
 #   git       clone this repository and pull its LFS objects, then lay the published Linux
 #             binaries over it. Slower and about 2 GB, but it is the newest content there is.
@@ -22,7 +22,14 @@ die() { printf '\n\033[1m\033[31m[h9-install]\033[0m %s\n' "$*" >&2; exit 1; }
 SOURCE=${H9_SOURCE:-release}
 REPO=${H9_REPO:-https://github.com/2cwldys/HAVOC-NINE.git}
 BRANCH=${H9_BRANCH:-main}
-ZIP_URL=${H9_SERVER_ZIP_URL:-https://havoc9.org/downloads/H9XASH-linux-server.zip}
+ZIP_URL=${H9_SERVER_ZIP_URL:-}
+if [ -z "$ZIP_URL" ]; then
+    # the site keeps the package under its version, files/H9XASH-linux-server-1.75c.zip, and says here which that is
+    rel=$(curl -fsSL https://havoc9.org/downloads/release.json) || die "could not reach havoc9.org to ask for the version"
+    ver=$(printf '%s' "$rel" | sed -n 's/.*"build":"\([0-9.]*\)".*/\1/p')$(printf '%s' "$rel" | sed -n 's/.*"patch":"\([a-z]\)".*/\1/p')
+    [ -n "$ver" ] || die "havoc9.org/downloads/release.json names no version. Set H9_SERVER_ZIP_URL to a package you have."
+    ZIP_URL=https://havoc9.org/downloads/files/H9XASH-linux-server-$ver.zip
+fi
 
 mkdir -p /mnt/server
 cd /mnt/server
@@ -126,5 +133,5 @@ $pointers
 
 maps=$(find ./ts/maps -name '*.bsp' | wc -l)
 say "done: $maps map(s), engine $(ls -la ./xashds | awk '{print $5}') bytes"
-say "the join gate release is: $(head -n1 ./ts/h9_release.txt 2>/dev/null || echo 'unknown')"
+say "the join gate release is: $(head -n1 ./ts/h9_release.txt 2>/dev/null || echo 'unknown'), the version: $(head -n1 ./ts/h9_patch.txt 2>/dev/null || echo 'the same')"
 say "GoldSrc is UDP. The allocation for this server must be UDP or nothing can reach it."

@@ -50,7 +50,7 @@ then they are behind on purpose, and a report says so.
 
 tools\release-check.mjs says whether the build (VERSION in ts_matchmode.sma) and the release agree everywhere they
 are stated: the site's download page (--write puts the build there), the game folder's h9_release.txt and the plugins'
-include\h9_release.inc. build.bat and export.bat run it, and so does the GitHub workflow preset-hash.yml for every push
+include\h9_release.inc. With --ship the site's patch notes and the changelog must tell of the version as well. build.bat and export.bat run it, and with --ship so does the GitHub workflow preset-hash.yml for every push
 and pull request that touches them (with tools\preset-check.mjs, docs\H9_PRESENCE.txt 4d).
 
 Both sides read the same file: the client engine (cl_presence.c, CL_Presence_Init) sets its read-only cvar _h9rel
@@ -76,6 +76,8 @@ letter is the first word of H9XASH\ts\h9_patch.txt, "1.75a", which ships with th
                     on, the site puts them over 1.75's when the patch is handed out, at patchnotes\#1.75a (docs\RELEASE_NOTES.txt, 4)
   CHANGELOG.txt     a section "Build 1.75a" over the build's: what was committed since the patch before, up to the commit that
                     writes the new letter, so write it last
+                    A pull request or a deploy where the site's notes or the changelog do not tell of 1.75a fails: tools\release-check.mjs --ship
+  Docker, the egg   dockerfiles\VERSION, the image's own number and the Pterodactyl egg say 1.75a: node tools\release-check.mjs --write writes it
   the updater       manifest.json and downloads\release.json have "patch": "a"
   the downloads     the page says Version 1.75a and the files in downloads\files\ are named H9XASH-1.75a.zip ..., both from release.json
   the deploy        deploy-vps.ps1 stops when game files changed and the version is the live one (tools\updater\letter_check.py): --next first,
@@ -154,6 +156,8 @@ No new patch was added to xash.bat's chain (its xash.dll line has no room for on
       between writing the release files and compiling leaves the old release in the binary while every text file agrees, and the manifest must serve that file;
     * the join gate's release (h9_release.txt: the same number, section 2) and tools\release-check.mjs;
     * the download page's notes and VERSION.txt;
+    * the container image and the Pterodactyl egg (dockerfiles\, docs\DOCKER.txt, 8), and the copies of the plugin's source: the table of places in
+      tools\release-check.mjs, which --write puts right. Something new that names the version is added there;
     * the updater's manifest on the site (https://havoc9.org/files/manifest.json, "build") and the versioned downloads (H9XASH-1.64.zip and the others);
     * the host's build file (site\downloads\.build) and, FROM IT, THE SERVER LIST BOT'S ABOUT ME ("Serving H9XASH 1.64": the bot follows the file by itself, no restart,
       serverlist-bot\README.md "The build in the bio"; the check waits up to two minutes for the bot's log line "About Me now names H9XASH 1.64");

@@ -133,8 +133,8 @@ function main() {
     return fs.existsSync(f) ? (fs.readFileSync(f, "latin1").trim().split(/\s+/)[0] || "") : "";
   };
   // The git copy also has the Pterodactyl egg (dockerfiles/pterodactyl/egg-h9xash.json), which release-check requires for the build but
-  // does not write: build-egg.py makes it from dockerfiles/VERSION, which release-check --write does write. So, writing, a root that has
-  // build-egg.py gets release-check --write, then the egg, then the check -- a new build no longer stops here on its egg (1.72, 1.73).
+  // writes the number of: build-egg.py makes the rest of it, from egg-h9xash.yml and install.sh. So, writing, a root that has build-egg.py gets
+  // release-check --write, then the egg, then the check. build-egg.py needs PyYAML; without it the egg has its number all the same.
   const releaseCheck = (write) => {
     const roots = [ROOT].concat(repo ? [path.resolve(repo)] : []);
     for (const r of roots) {
@@ -142,7 +142,7 @@ function main() {
       if (write && fs.existsSync(egg)) {
         run(node, [path.join(HERE, "release-check.mjs"), "--write", "--root", r]);
         const py = run(process.platform === "win32" ? "python" : "python3", [egg], { cwd: r });
-        if (py.code !== 0) return { code: py.code, out: (py.out || "") + "\nbuild-egg.py failed in " + r + "\n" };
+        if (py.code !== 0) say("build-egg.py did not run in " + r + ", so the egg only got its number: " + (py.out || "").trim().split(/\r?\n/)[0]);
       }
       const rc = run(node, [path.join(HERE, "release-check.mjs"), ...(write ? ["--write"] : []), "--root", r]);
       if (rc.code !== 0) return rc;

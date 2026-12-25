@@ -16,9 +16,9 @@ $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
 
-# DeltaPatcher's command line comes with the game: this version and no other, by its SHA-256. Nothing is downloaded here: antivirus programs
+# DeltaPatcher's command line comes with the game: 0.3.1 as its author published it and no other, by its SHA-256. Nothing is downloaded here: antivirus programs
 # stop scripts that fetch a program and start it, and rightly so
-$DpSha = 'bc3f4523c0ffa100818e022e959af0194deba20a154f496b99e943763d10395d'
+$DpSha = '2983498149bfc874f73fa192a66ee009641b14735f3ea25f0c2515f861f78ade'
 $Tools = Join-Path $env:LOCALAPPDATA 'H9ModPublisher'
 $SignKey = Join-Path $env:APPDATA 'DeltaPatcher\signing-key.pem' # the same one DeltaPatcher's app makes and uses
 $SshKey = Join-Path $env:USERPROFILE '.ssh\h9mods_ed25519'
@@ -427,6 +427,9 @@ while ($true) { $Set.where = Ask '1 or 2' $Set.where; if ($Set.where -in '1', '2
 $Dp = Get-DeltaPatcher
 New-Item -ItemType Directory -Force -Path $Tools | Out-Null
 $env:DELTAPATCHER_CONFIG = Join-Path $Tools 'deltapatcher.ini' # its own settings: the app's projects are not touched
+# it says nothing of a newer DeltaPatcher: the game brings that one, and another one here would not be taken
+$ini = if (Test-Path -LiteralPath $env:DELTAPATCHER_CONFIG) { [IO.File]::ReadAllText($env:DELTAPATCHER_CONFIG) } else { "[window]`r`ncheck_updates = no`r`n" }
+[IO.File]::WriteAllText($env:DELTAPATCHER_CONFIG, ($ini -replace '(?m)^check_updates[ ]*=[^\r\n]*', 'check_updates = no'))
 if ($Set.where -eq '1') {
     Get-Ssh
     if ($Set.host -and $Set.port -and $Set.url -and (Ask-Yes "Send it to $($Set.host) as before?")) { }

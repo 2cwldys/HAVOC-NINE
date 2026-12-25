@@ -255,7 +255,7 @@ You make no folder for the mod: DeltaPatcher makes /var/www/mods/night-market at
 DeltaPatcher then does steps 3 and 4 in one go: it makes the release and sends it to the VPS, in the right order, only what is not there yet.
 
 DELTAPATCHER 0.3.0 ON WINDOWS 11 cannot do this with some servers: "Check host key" finds no key, or the upload ends with "blobs are still missing".
-The script of the simple way has a repaired one. Or copy the release to the VPS with an SFTP program, as in 4d.
+Use DeltaPatcher 0.3.1 or newer; the script of the simple way has it. Or copy the release to the VPS with an SFTP program, as in 4d.
 
 WITH THE APP, on the Release page:
   1. "Where players get it": choose "Your server (SSH)" and fill in:

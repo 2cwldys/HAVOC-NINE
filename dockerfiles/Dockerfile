@@ -33,11 +33,11 @@
 # "optimise" this to Alpine or to an older Debian.
 # ---------------------------------------------------------------------------------------------
 
-ARG H9_BUILD=dev
+ARG H9_BUILD=1.75c
 
 # Where the 32-bit binaries come from:
 #   download  fetch the published H9XASH-linux-server.zip and take its binaries (the default:
-#             it needs nothing of you but a network, and it is 44 MiB)
+#             it needs nothing of you but a network: a 1.5 GB package, of which 44 MiB is used)
 #   local     use the H9XASH-linux/ folder in this clone, for a maintainer who has built it
 #             with linux/build-linux.sh
 #
@@ -64,7 +64,11 @@ ARG H9_CONTENT=clone
 
 # =================================================================== the binaries, 44 MiB of them
 FROM debian:bookworm-slim AS bin-download
-ARG SERVER_ZIP_URL=https://havoc9.org/downloads/H9XASH-linux-server.zip
+# The published package. Empty: the version the site hands out now, by its own name
+# (downloads/release.json says which: files/H9XASH-linux-server-1.75c.zip).
+ARG SERVER_ZIP_URL=
+# named here so that a new version is downloaded anew and not taken from the build cache
+ARG H9_BUILD
 RUN apt-get update \
  && apt-get install -y --no-install-recommends curl ca-certificates unzip \
  && rm -rf /var/lib/apt/lists/*
@@ -88,6 +92,12 @@ RUN apt-get update \
 #   easy_http bits          the third-party module's licence and its certificate list (a clone's own clean list,
 #                           cacert_mozilla.pem, replaces the package's below)
 RUN set -eux; \
+    if [ -z "$SERVER_ZIP_URL" ]; then \
+        rel=$(curl -fsSL https://havoc9.org/downloads/release.json); \
+        ver=$(printf '%s' "$rel" | sed -n 's/.*"build":"\([0-9.]*\)".*/\1/p')$(printf '%s' "$rel" | sed -n 's/.*"patch":"\([a-z]\)".*/\1/p'); \
+        [ -n "$ver" ] || { echo "havoc9.org/downloads/release.json names no version: give SERVER_ZIP_URL"; exit 1; }; \
+        SERVER_ZIP_URL="https://havoc9.org/downloads/files/H9XASH-linux-server-$ver.zip"; \
+    fi; \
     curl -fsSL "$SERVER_ZIP_URL" -o /tmp/server.zip; \
     mkdir -p /bin-overlay /tmp/unzipped; \
     unzip -q /tmp/server.zip -d /tmp/unzipped; \
@@ -125,11 +135,21 @@ COPY H9XASH /srv/h9xash
 
 FROM debian:bookworm-slim AS content-release
 # No clone and no Git LFS: the published package carries the content as well as the binaries.
-ARG SERVER_ZIP_URL=https://havoc9.org/downloads/H9XASH-linux-server.zip
+# The published package. Empty: the version the site hands out now, by its own name
+# (downloads/release.json says which: files/H9XASH-linux-server-1.75c.zip).
+ARG SERVER_ZIP_URL=
+# named here so that a new version is downloaded anew and not taken from the build cache
+ARG H9_BUILD
 RUN apt-get update \
  && apt-get install -y --no-install-recommends curl ca-certificates unzip \
  && rm -rf /var/lib/apt/lists/*
 RUN set -eux; \
+    if [ -z "$SERVER_ZIP_URL" ]; then \
+        rel=$(curl -fsSL https://havoc9.org/downloads/release.json); \
+        ver=$(printf '%s' "$rel" | sed -n 's/.*"build":"\([0-9.]*\)".*/\1/p')$(printf '%s' "$rel" | sed -n 's/.*"patch":"\([a-z]\)".*/\1/p'); \
+        [ -n "$ver" ] || { echo "havoc9.org/downloads/release.json names no version: give SERVER_ZIP_URL"; exit 1; }; \
+        SERVER_ZIP_URL="https://havoc9.org/downloads/files/H9XASH-linux-server-$ver.zip"; \
+    fi; \
     curl -fsSL "$SERVER_ZIP_URL" -o /tmp/server.zip; \
     mkdir -p /tmp/unzipped /srv; \
     unzip -q /tmp/server.zip -d /tmp/unzipped; \

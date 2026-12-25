@@ -37,28 +37,39 @@ while [[ $STARTUP_EXPANDED =~ \{\{([A-Za-z_][A-Za-z0-9_]*)\}\} ]]; do
 done
 
 
-# ---- is this image behind? ----------------------------------------------------------------------
-# $H9_BUILD is baked in at build time; havoc9.org/downloads/.build is what the site serves now.
+# ---- is this server behind? ---------------------------------------------------------------------
+# Its version is what its game files say, 1.75 or a patch of it, 1.75c: they may be newer than the
+# image. havoc9.org/downloads/release.json is what the site hands out now.
 # This only reports. It never updates anything by itself: a boot script that rewrites a running
 # server's files without being asked is how a working server stops working.
 #   H9_VERSION_CHECK=0   skip it entirely (no network call at boot)
-#   H9_BUILD_URL=...     ask somewhere else
-if [ "${H9_VERSION_CHECK:-1}" != "0" ] && [ -n "${H9_BUILD:-}" ] && [ "${H9_BUILD}" != "dev" ]; then
-    build_url=${H9_BUILD_URL:-https://havoc9.org/downloads/.build}
+#   H9_BUILD_URL=...     ask somewhere else: such a file, or one line with the version
+first_word() { head -n 1 "$1" 2>/dev/null | tr -d '\r' | cut -d ' ' -f 1 || true; }
+version=$(first_word ts/h9_release.txt)
+patch=$(first_word ts/h9_patch.txt)
+case $patch in "$version"[a-z]) version=$patch ;; esac
+version=${version:-${H9_BUILD:-}}
+if [ "${H9_VERSION_CHECK:-1}" != "0" ] && [ -n "$version" ]; then
+    build_url=${H9_BUILD_URL:-https://havoc9.org/downloads/release.json}
     # -m 4: a slow or unreachable site must never hold up the server starting
     published=$(curl -fsSL -m 4 "$build_url" 2>/dev/null | head -n 1 | tr -d '\r\n' || true)
+    case $published in
+        "{"*) published=$(printf '%s' "$published" | sed -n 's/.*"build":"\([0-9.]*\)".*/\1/p')$(printf '%s' "$published" | sed -n 's/.*"patch":"\([a-z]\)".*/\1/p') ;;
+    esac
     if [ -z "$published" ]; then
-        printf '[h9] %s\n' "build         : $H9_BUILD (could not reach $build_url to compare)"
-    elif [ "$published" = "$H9_BUILD" ]; then
-        printf '[h9] %s\n' "build         : $H9_BUILD (up to date)"
+        printf '[h9] %s\n' "version       : $version (could not reach $build_url to compare)"
+    elif [ "$published" = "$version" ]; then
+        printf '[h9] %s\n' "version       : $version (up to date)"
     else
-        printf '[h9] %s\n' "build         : $H9_BUILD -- havoc9.org now serves $published"
+        printf '[h9] %s\n' "version       : $version -- havoc9.org now serves $published"
         if [ -x ./H9XASH-Updater ]; then
             printf '[h9] %s\n' "                to update this install in place:  ./H9XASH-Updater"
         else
-            printf '[h9] %s\n' "                pull a newer image, or run H9XASH-Updater from havoc9.org/downloads/"
+            printf '[h9] %s\n' "                Reinstall in the panel gets it; it writes over the game's own files, so save your configs first"
         fi
-        printf '[h9] %s\n' "                a server refuses a client of another release, so being behind matters"
+        if [ "${published%[a-z]}" != "${version%[a-z]}" ]; then
+            printf '[h9] %s\n' "                a server refuses a client of another release, so being behind matters"
+        fi
     fi
 fi
 
