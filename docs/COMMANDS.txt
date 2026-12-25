@@ -6876,6 +6876,24 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  Needs h9_world_batch 1 and, with
                                  h9_newrenderer 1, h9_nr_order 1.
                                  0: as before. Live; not saved. ref_gl.dll
+ h9_nr_sheet 0|1|2               1 (default): with h9_newrenderer 1 what each face
+                                 of the map has of its own (its lamps, shadows,
+                                 reflections) lies on the graphics card, and the
+                                 faces of a texture are drawn in one go: the same
+                                 picture, about half the time a frame on a large
+                                 open map. Only where a scene is large enough to
+                                 gain by it; 2: always. 0: as before.
+                                 Live; not saved. ref_gl.dll
+ h9_world_list 0|1               1 (default): the triangles of the map's plain
+                                 faces in view are listed once a frame, not once
+                                 for each pass: the same picture, less work.
+                                 Needs h9_world_flat 1. 0: as before.
+                                 Live; not saved. ref_gl.dll
+ h9_hud_fills 0|1                1 (default): the filled rectangles of the HUD
+                                 (radar, bars) are drawn without setting the
+                                 graphics card up again for each: the same
+                                 picture, less work. 0: as before.
+                                 Live; not saved. ref_gl.dll
  h9_studiocache 0|1              1 (default): the hit boxes of up to 512 models
                                  are kept between two shots or looks at them, so
                                  that a crowd costs less; the same boxes.

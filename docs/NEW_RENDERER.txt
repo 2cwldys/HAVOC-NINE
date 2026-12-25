@@ -165,6 +165,10 @@ The whole picture
                                          open map's hundreds of far models cost one drawing, not two (0 no limit)
   h9_nr_batch                1           1: a model goes to the graphics driver in whole meshes, and a setting the shader has
                                          already is not sent again: less work a frame where many models stand. 0: as before
+  h9_nr_sheet                1           1: what each face of the map has of its own lies in textures on the card and the faces
+                                         of a texture go in one draw call: the same picture, about half the time a
+                                         frame on a large open map. Taken only where a scene has enough draw calls to
+                                         gain by it (700); 2 always, 0 as before. engine-h9-nrsheet.patch
   h9_nr_water_mirror_dist    4096        h9_nr_water_reflect 2: only water this near gets the mirror (farther water
                                          the reflection probes), and models farther than twice this are left out of
                                          the mirror; a mirror is the whole scene drawn again (0 no limit)

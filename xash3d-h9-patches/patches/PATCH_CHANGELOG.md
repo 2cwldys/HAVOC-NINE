@@ -169,7 +169,10 @@ about the first kind:
 | 120 | `engine-h9-hudshade.patch` | `ref/gl/gl_draw.c` (`R_Set2DMode`) | ref_gl.dll. A panel of the HUD or a menu that fades from corner to corner is drawn smoothly, not as two triangles of one colour each |
 | 121 | `mainui-h9-letter.patch` | `menus/Main.cpp` | menu.dll. The main menu's corner shows the letter of a patch, H9XASH 1.75a, when `ts/h9_patch.txt` names one |
 | 122 | `engine-h9-winicon.patch` | `engine/platform/sdl2/vid_sdl2.c` (`WIN_SetWindowIcon`, `WIN_SetWindowIconFromDisk` new, `VID_SetWindowIcon`) | xash.dll. The window's icon comes from `ts/h9_logo.ico`, the small and the big one each in its own size. |
-| 123 | `engine-h9-modfolders.patch` | `engine/common/h9_mods.c` (`Mods_ReadNames` new; `s_allowed`, `Mods_ReadOwn`, `Mods_CheckFile`) | xash.dll. A mod may have folders inside `maps` and `mapconfigs`, so it can bring ships in `maps/ships`. The game's own files are known in folders below as well. After `engine-h9-modfiles.patch`. The chain's last link |
+| 123 | `engine-h9-modfolders.patch` | `engine/common/h9_mods.c` (`Mods_ReadNames` new; `s_allowed`, `Mods_ReadOwn`, `Mods_CheckFile`) | xash.dll. A mod may have folders inside `maps` and `mapconfigs`, so it can bring ships in `maps/ships`. The game's own files are known in folders below as well. After `engine-h9-modfiles.patch`. |
+| 124 | `engine-h9-nrsheet.patch` | `ref/gl/gl_newrender.c` (`NR_Sheet*`, `NR_WithSheet`, `NR_PickFaceShadows`, `NR_FaceShadowBox`, `NR_ShadowTile`, `NR_ShadowPlace`, `NR_LightVectors`, `NR_OrderedTexture` new; `nr_surface_vs`, `nr_surface_fs`, `NR_Compile`'s callers, `NR_SetFaceShadows`, `NR_SetLights`, `NR_DrawOrdered`, `NR_DrawList`, `R_NewRenderDrawWorld`) | ref_gl.dll. `h9_nr_sheet` (1, not saved). `h9_newrenderer`'s pass over the map: what each face has of its own lies in textures on the card, so a texture's faces go in one call. Taken only where a scene has enough draw calls to gain by it. After `engine-h9-nrpick.patch`, `engine-h9-manylights.patch` |
+| 125 | `engine-h9-worldlist.patch` | `ref/gl/gl_rsurf.c` (`WF_BuildList`, `WF_List`, `WF_ListTexture`, `WF_DrawPart`, `WF_DrawSegment` new; the passes of the plain faces), `gl_newrender.c` (`NR_SheetList` new; the order and the vertex buffer), `gl_local.h`, `gl_opengl.c` | ref_gl.dll. `h9_world_list` (1, not saved). The triangles of all plain faces in view are listed once a frame, for all passes. Needs `h9_world_flat` 1. After `engine-h9-worldflat.patch`, `engine-h9-nrsheet.patch` |
+| 126 | `engine-h9-hudfills.patch` | `ref/gl/gl_context.c` (`R_FillsEnd`, `Fills_*` new; `CL_FillRGBA`, the tables `gReffuncs`, `R_FillRenderAPI`, `R_FillTriAPI`), `gl_local.h`, `gl_opengl.c` | ref_gl.dll. `h9_hud_fills` (1, not saved). The card's settings stay from one filled rectangle of the HUD to the next. The chain's last link |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3960,3 +3963,31 @@ Tried in the game on ts_dojo, 1280x720, team deathmatch, the scoreboard open: th
 - `Mods_ReadNames`: the names of the game's own files are read from the folders below too, so a mod cannot take the place of `maps/ships/cargoship.bsp`.
 - The same rule is in tools/updater/h9mods.py, h9web/modules/mods/rules.js and tools/mods_publishing.
 - Nothing changes in the browser build.
+
+### 2026-12-25 -- engine-h9-nrsheet.patch, engine-h9-worldlist.patch, engine-h9-hudfills.patch: more frames, the same picture (new)
+
+What changed: see rows 124 to 126.
+
+- nrsheet: `h9_newrenderer`'s pass over the map set each face's lamps, seam, probes and shadow lamps between two draw calls, about 4,000 calls a frame on an open
+  Strategy map. Now they lie in a texture, a row for each kind of face, worked out when the map's order is (10 to 27 ms, at the start of a map). Each corner has
+  its kind's number, the shader reads the row, the probes are the layers of one cubemap array, and only the shadow lamps that changed are sent. Reading costs
+  the card about half a millisecond at 1920 x 1080 (GeForce RTX 5060 Ti), so the sheet is taken from 700 of the old way's draw calls on and until they fall under
+  450 (`NR_SHEET_FROM`, `NR_SHEET_UNTIL`); a small map or a room is drawn as before. `h9_nr_sheet 2` takes it always. A card without GLSL 1.30 or cubemap arrays, a
+  shader that does not compile, or a map too large for it: the old way, by itself.
+- worldlist: the plain faces' triangles were gathered again for each pass (textures, details, lightmaps, the new renderer's). Now once a frame, in one index
+  buffer all passes share. For both renderers.
+- hudfills: the HUD draws about 1,700 filled rectangles a frame, and each switched the texture off and the blending on and both back. Now the switching back waits for the first call that is
+  not another rectangle. **A new entry in `gReffuncs`, `R_FillRenderAPI` or `R_FillTriAPI` that draws or changes the card's settings must go through a `Fills_`
+  function too.**
+- Each has its cvar, 0 is the way before. `H9XASH/ref_gl.dll` is built with /d1trimfile and /PDBALTPATH, so it holds no folder names of the machine that built it.
+
+Verified, at 1920 x 1080, all three at 0 against all three at 1 in the same scene, with a renderer that also measures (ms a frame):
+h9_st_rustwater with bots: 19.4 to 9.4 (the Republic's base), 11.5 to 6.8 (the middle), 19.2 to 9.3 (the Insurrection's base); in snow at 1280 x 720 23.8 to 10.9; a battle that
+moves 24.6 to 13.4; with `h9_newrenderer 0` 11.1 to 8.0. h9_tsrp_newbyzantium in the town 60.3 to 36.6. rc_rally01 3.6 to 2.0. h9_mw_asteroid 4.3 to 2.8.
+h9_te_neuropolis 9.6 to 8.7 and 11.9 to 9.9. ts_dojo, ts_frigid, ts_neobaroque, xenoncity_final, adv_space_derelict_1: the same within the measurement.
+Pictures with the game paused: at most 3 of 255 apart on at most 0.013 % of the pixels where nothing moves by itself (rounding).
+In one start, four changes of map and each cvar here and of rows 108 to 111 switched in play: no new OpenGL error.
+h9chain: the links apply plain, and each builds.
+
+NOT verified: another make of graphics card; Linux; the browser build (its `gl2_shim` has no cubemap arrays, so nrsheet stays off there; the other two are to be
+tried when the browser build is made next).
