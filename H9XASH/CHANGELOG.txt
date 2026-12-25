@@ -4,6 +4,9 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.75c (2026-12-24)
 ------------------------
+  2026-12-24  b3751b63e  Guide: updating a mod from another PC, a lost key, hiding and taking down
+  2026-12-24  6c227d36b  Mod publishing scripts: a start menu, colours, and mods from another PC
+  2026-12-24  50732290e  1.75c notes: the specialist duels and the mod publishing scripts
   2026-12-24  3ea95beb3  The mod publishing scripts ship in the game's folder
   2026-12-24  bc4cba088  Docs and site: publishing a mod with the scripts
   2026-12-24  650a8bcc2  Scripts that publish a mod for its author

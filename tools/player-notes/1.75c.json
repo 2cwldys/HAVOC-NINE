@@ -120,7 +120,7 @@
   {
    "id": 23,
    "section": "Website",
-   "text": "Mod authors can now publish to their own server or web space with scripts for Windows, Linux and macOS that come in the game's folder; the Windows one needs a linked havoc9.org account."
+   "text": "Mod authors can publish and update mods on their own server or web space, even from another PC, with menu scripts in the game's folder; the Windows one needs a linked havoc9.org account."
   },
   {
    "id": 24,
@@ -197,6 +197,9 @@
   "f96f554d2d": 23,
   "bb2716bdb5": 23,
   "bd2fa055d2": 24,
-  "e2c6bb0c8e": 23
+  "e2c6bb0c8e": 23,
+  "78429b05ef": 23,
+  "b643f056d4": 0,
+  "986c0c7fbe": 0
  }
 }
