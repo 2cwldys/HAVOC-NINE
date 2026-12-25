@@ -4,6 +4,12 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.75c (2026-12-24)
 ------------------------
+  2026-12-25  2b353de28  Release check: every place that names the version, Docker and the egg with its letter
+  2026-12-25  90a093bd6  Docker and the Pterodactyl egg: download the server package by its version
+  2026-12-25  058f84534  README: no patch notes in it
+  2026-12-25  88695a542  Release check: a version must be told of everywhere before it goes out
+  2026-12-25  c0e5b84ca  README: a Latest update part, made from the patch notes
+  2026-12-25  b4cfa1ead  1.75c notes: the publishing scripts' new DeltaPatcher is covered
   2026-12-25  f1e375228  README: badges for the H9XASH version, the checks, the last commit, the platforms and the website
   2026-12-25  2004722cc  Mod publishing scripts: DeltaPatcher 0.3.1
   2026-12-24  3a5c5359c  1.75c notes: the changes since the last patch are covered

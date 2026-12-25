@@ -127,6 +127,11 @@
    "id": 24,
    "section": "Website",
    "text": "Mods can bring their own ships and other maps in folders inside the maps folder, such as maps/ships, but cannot replace the game's own ships. Before, the game refused the whole mod."
+  },
+  {
+   "id": 25,
+   "section": "Servers and hosting",
+   "text": "The Docker image and the Pterodactyl egg can download the server again, and the log says at each start when a newer version is out."
   }
  ],
  "commits": {
@@ -211,6 +216,12 @@
   "dffe5973e4": 0,
   "46e03a3f82": 23,
   "73de8280d1": 0,
-  "e5eb1d8ab4": 0
+  "e5eb1d8ab4": 0,
+  "b9a5a7a830": 0,
+  "a6cdd8f8f2": 0,
+  "30574a8d66": 0,
+  "a02a657ddb": 0,
+  "116357ef7d": 25,
+  "24cb9367d0": 0
  }
 }
