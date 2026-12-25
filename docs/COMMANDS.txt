@@ -6894,6 +6894,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  graphics card up again for each: the same
                                  picture, less work. 0: as before.
                                  Live; not saved. ref_gl.dll
+ h9_nr_slots 0|1                 1 (default): with h9_newrenderer 1 a door, a lamp
+                                 or another thing of the map goes through its own
+                                 textures only: the same picture, less work on a
+                                 map with many of them. 0: as before.
+                                 Live; not saved. ref_gl.dll
  h9_studiocache 0|1              1 (default): the hit boxes of up to 512 models
                                  are kept between two shots or looks at them, so
                                  that a crowd costs less; the same boxes.

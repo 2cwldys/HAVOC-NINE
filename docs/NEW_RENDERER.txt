@@ -169,6 +169,8 @@ The whole picture
                                          of a texture go in one draw call: the same picture, about half the time a
                                          frame on a large open map. Taken only where a scene has enough draw calls to
                                          gain by it (700); 2 always, 0 as before. engine-h9-nrsheet.patch
+  h9_nr_slots                1           1: a door, a lamp or another thing of the map goes through the textures it has, not through
+                                         all of the map's: the same picture, less work. 0 as before. engine-h9-nrslots.patch
   h9_nr_water_mirror_dist    4096        h9_nr_water_reflect 2: only water this near gets the mirror (farther water
                                          the reflection probes), and models farther than twice this are left out of
                                          the mirror; a mirror is the whole scene drawn again (0 no limit)

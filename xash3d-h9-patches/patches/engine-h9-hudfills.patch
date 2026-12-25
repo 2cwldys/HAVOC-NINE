@@ -459,10 +459,10 @@ index 853059f..4fe5da1 100644
  };
  
 diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
-index 955e08e..70611f1 100644
+index bd50159..12adbaf 100644
 --- a/ref/gl/gl_local.h
 +++ b/ref/gl/gl_local.h
-@@ -452,6 +452,7 @@ typedef struct
+@@ -451,6 +451,7 @@ typedef struct
  
  extern worldflat_t r_worldflat;
  extern convar_t h9_world_list;

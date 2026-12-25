@@ -171,8 +171,9 @@ about the first kind:
 | 122 | `engine-h9-winicon.patch` | `engine/platform/sdl2/vid_sdl2.c` (`WIN_SetWindowIcon`, `WIN_SetWindowIconFromDisk` new, `VID_SetWindowIcon`) | xash.dll. The window's icon comes from `ts/h9_logo.ico`, the small and the big one each in its own size. |
 | 123 | `engine-h9-modfolders.patch` | `engine/common/h9_mods.c` (`Mods_ReadNames` new; `s_allowed`, `Mods_ReadOwn`, `Mods_CheckFile`) | xash.dll. A mod may have folders inside `maps` and `mapconfigs`, so it can bring ships in `maps/ships`. The game's own files are known in folders below as well. After `engine-h9-modfiles.patch`. |
 | 124 | `engine-h9-nrsheet.patch` | `ref/gl/gl_newrender.c` (`NR_Sheet*`, `NR_WithSheet`, `NR_PickFaceShadows`, `NR_FaceShadowBox`, `NR_ShadowTile`, `NR_ShadowPlace`, `NR_LightVectors`, `NR_OrderedTexture` new; `nr_surface_vs`, `nr_surface_fs`, `NR_Compile`'s callers, `NR_SetFaceShadows`, `NR_SetLights`, `NR_DrawOrdered`, `NR_DrawList`, `R_NewRenderDrawWorld`) | ref_gl.dll. `h9_nr_sheet` (1, not saved). `h9_newrenderer`'s pass over the map: what each face has of its own lies in textures on the card, so a texture's faces go in one call. Taken only where a scene has enough draw calls to gain by it. After `engine-h9-nrpick.patch`, `engine-h9-manylights.patch` |
-| 125 | `engine-h9-worldlist.patch` | `ref/gl/gl_rsurf.c` (`WF_BuildList`, `WF_List`, `WF_ListTexture`, `WF_DrawPart`, `WF_DrawSegment` new; the passes of the plain faces), `gl_newrender.c` (`NR_SheetList` new; the order and the vertex buffer), `gl_local.h`, `gl_opengl.c` | ref_gl.dll. `h9_world_list` (1, not saved). The triangles of all plain faces in view are listed once a frame, for all passes. Needs `h9_world_flat` 1. After `engine-h9-worldflat.patch`, `engine-h9-nrsheet.patch` |
-| 126 | `engine-h9-hudfills.patch` | `ref/gl/gl_context.c` (`R_FillsEnd`, `Fills_*` new; `CL_FillRGBA`, the tables `gReffuncs`, `R_FillRenderAPI`, `R_FillTriAPI`), `gl_local.h`, `gl_opengl.c` | ref_gl.dll. `h9_hud_fills` (1, not saved). The card's settings stay from one filled rectangle of the HUD to the next. The chain's last link |
+| 125 | `engine-h9-worldlist.patch` | `ref/gl/gl_rsurf.c` (`WF_BuildList`, `WF_List`, `WF_ListTexture`, `WF_DrawPart`, `WF_GatherPart`, `WF_DrawSegment` new; the passes of the plain faces), `gl_newrender.c` (`NR_SheetList` new; the order and the vertex buffer), `gl_local.h`, `gl_opengl.c` | ref_gl.dll. `h9_world_list` (1, not saved). The triangles of all plain faces in view are listed once a frame, for all passes. Needs `h9_world_flat` 1. After `engine-h9-worldflat.patch`, `engine-h9-nrsheet.patch` |
+| 126 | `engine-h9-hudfills.patch` | `ref/gl/gl_context.c` (`R_FillsEnd`, `Fills_*` new; `CL_FillRGBA`, the tables `gReffuncs`, `R_FillRenderAPI`, `R_FillTriAPI`), `gl_local.h`, `gl_opengl.c` | ref_gl.dll. `h9_hud_fills` (1, not saved). The card's settings stay from one filled rectangle of the HUD to the next. |
+| 127 | `engine-h9-nrslots.patch` | `ref/gl/gl_newrender.c` (`NR_DrawList`) | ref_gl.dll. `h9_nr_slots` (1, not saved). For a door, a lamp or another thing of the map `h9_newrenderer` goes through the textures it has, not through all of the map's. After `engine-h9-nrsheet.patch`. The chain's last link |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3991,3 +3992,16 @@ h9chain: the links apply plain, and each builds.
 
 NOT verified: another make of graphics card; Linux; the browser build (its `gl2_shim` has no cubemap arrays, so nrsheet stays off there; the other two are to be
 tried when the browser build is made next).
+
+### 2026-12-25 -- engine-h9-worldlist.patch (again), engine-h9-nrslots.patch (new): maps with many textures
+
+- worldlist: its first version was slower than no list on a map with hundreds of textures (h9_tsrp_newbyzantium: 29.5 ms a frame against 26.9). Two reasons. The
+  lightmaps' pass made a draw call of every texture's part of a page: short parts now go together (`WF_GatherPart`). And a map that changes its light
+  once after it has loaded sent every face in view to the lightmaps' chains from then on, in every frame, as `h9_world_flat` alone still does: the list
+  has a face's lightmap brought up to date once for each change of its light and draws the face with the rest.
+- nrslots: `NR_DrawList` ran through all of the map's textures twice for every brush entity. `h9_nr_slots 0`: as before.
+
+Verified, in ms a frame at 1920 x 1080, the lightmaps' and textures' passes of h9_tsrp_newbyzantium together: 4.3 with the first version, 0.95 without the list, 0.25 now.
+A whole frame there: all four cvars 0 37.2, all 1 28.9. h9_st_rustwater, the Republic's base: 12.0 without the list, 8.4 with it. Doors and lamps on
+h9_tsrp_newbyzantium with nrslots: 8.0 to 5.1 in one run, 2.45 to 2.33 in another (the graphics driver shares its work out differently from start to start).
+Pictures with the game paused, on h9_tsrp_newbyzantium, h9_st_rustwater, ts_neobaroque, xenoncity_final and h9_te_neuropolis: at most 3 of 255 apart.

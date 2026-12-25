@@ -244,4 +244,5 @@ Built:    branch h9 at e8d773ea, Thu 12/24/2026  0:41:58.57
           and engine-h9-winicon.patch
 Built:    branch h9 at e8d773ea, Thu 12/24/2026 22:57:06.89
           engine-h9-winicon.patch, engine-h9-modfolders.patch
-          engine-h9-nrsheet.patch, engine-h9-worldlist.patch and engine-h9-hudfills.patch
+          engine-h9-nrsheet.patch, engine-h9-worldlist.patch, engine-h9-hudfills.patch
+          and engine-h9-nrslots.patch

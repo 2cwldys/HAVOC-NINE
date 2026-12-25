@@ -109,6 +109,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `h9_nr_shadows` | `1` | h9_newrenderer: shadow maps for every lamp the view can see, cast by the world and by players and models (0 off, 1 on; h9_nr_shadow_max caps them) | `engine-h9-newrenderer.patch` |
 | `h9_nr_sheet` | `1` | h9_newrenderer: the lamps, probes and shadow lamps of all the map's faces lie on the graphics card, and a texture's faces are drawn in one go: the same picture, far fewer draw calls (1 where a scene has enough of them to gain by ... | `engine-h9-nrsheet.patch` |
 | `h9_nr_ships` | `1` | h9_newrenderer: the map's light on ships, changing as they move, and their shade on the ground (0 off: drawn as baked, 1 on, between: part of it) | `engine-h9-shiplight.patch` |
+| `h9_nr_slots` | `1` | h9_newrenderer: 1: for a door, a lamp or another thing of the map only the textures it has are gone through (the same picture, less work on a map with many textures and many such things); 0: all of the map's, as before | `engine-h9-nrslots.patch` |
 | `h9_nr_specular` | `1` | h9_newrenderer: highlights from the map's lights (0 off, 1 normal, up to 3) | `engine-h9-newrenderer.patch` |
 | `h9_nr_ssr` | `1` | h9_newrenderer: screen-space reflections of what is on screen, over the probes (0 off, 1 on) | `engine-h9-newrenderer.patch` |
 | `h9_nr_tonemap` | `1` | h9_newrenderer: roll bright light off softly instead of clipping it to white (0 off, 1 on) | `engine-h9-newrenderer.patch` |

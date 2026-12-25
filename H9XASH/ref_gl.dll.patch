@@ -17,10 +17,10 @@ Rebuilt 2026-12-22 (night): engine-h9-worldflat.patch (new, the chain's last ref
 Rebuilt 2026-12-23: engine-h9-worldflat.patch again: on maps with many doors, lamps and other brush entities (most of The Specialists' own) the map itself was not drawn, on both renderers, depending on where one stood. Each brush entity's lightmap pass took all the world's plain faces in view with it (R_BlendLightmaps). Built with waf from the chain's materialized tree in a folder of its own. The sources are the chain's: xash3d-h9-patches/patches.
 Rebuilt 2026-12-23 (later): engine-h9-manylights.patch (new, the chain's last link): h9_newrenderer 1 draws up to 32 flashlights at once, the nearest first, instead of 8 (8 still on a graphics card that has no room for more). With client.dll item 376, which hands in the lights of all 128 player slots. Built with waf from the chain's materialized tree in a folder of its own. The sources are the chain's: xash3d-h9-patches/patches.
 Rebuilt 2026-12-23 (evening): engine-h9-hudshade.patch (new, the chain's last link): the HUD's and the menus' panels that fade from corner to corner are drawn smoothly; before, after a model or a beam was drawn, a diagonal edge went across them. Built with waf from the chain's materialized tree in a folder of its own. The sources are the chain's: xash3d-h9-patches/patches.
-Rebuilt 2026-12-25: engine-h9-nrsheet.patch, engine-h9-worldlist.patch and engine-h9-hudfills.patch (new, the chain's last links): the same picture in about half the time a frame on a large open map (h9_nr_sheet, h9_world_list, h9_hud_fills; 0 as before). Built with waf from the chain's materialized tree in a folder of its own, with /d1trimfile and /PDBALTPATH. The sources are the chain's: xash3d-h9-patches/patches.
-Size          : 1649152 bytes
-SHA256        : FF37318ADA313A99F4ED4A5611B79256DAD104B75E166EB0B58D93E4814B22AF
-MD5           : 09D80AC9B2C405A9C624DB40C8C4FB6A
+Rebuilt 2026-12-25: engine-h9-nrsheet.patch, engine-h9-worldlist.patch, engine-h9-hudfills.patch and engine-h9-nrslots.patch (new, the chain's last links): the same picture in about half the time a frame on a large open map (h9_nr_sheet, h9_world_list, h9_hud_fills, h9_nr_slots; 0 as before). Built with waf from the chain's materialized tree in a folder of its own, with /d1trimfile and /PDBALTPATH. The sources are the chain's: xash3d-h9-patches/patches.
+Size          : 1651200 bytes
+SHA256        : 92BD5E398E4B7F90BAEB2C8A497588AA1E19F05015F8F5512607C869D49A61E7
+MD5           : 574D957A7C82AA49A92B54384D6BBA20
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus an uncommitted change to ref/gl/gl_studio.c (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.

@@ -1,8 +1,8 @@
 diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
-index 87f5ebe..955e08e 100644
+index 87f5ebe..bd50159 100644
 --- a/ref/gl/gl_local.h
 +++ b/ref/gl/gl_local.h
-@@ -422,8 +422,19 @@ typedef struct
+@@ -422,8 +422,18 @@ typedef struct
  {
  	const texture_t	*texture;
  	int		first, end;	// its faces' places
@@ -16,13 +16,12 @@ index 87f5ebe..955e08e 100644
 +	int		at, num;		// this view's: their triangles in the list
 +	short		page;
 +	byte		up;
-+	byte		styled;		// their lightmaps may change
 +} worldflat_group_t;
 +
  typedef struct
  {
  	qboolean		active;		// this view has them
-@@ -433,9 +444,16 @@ typedef struct
+@@ -433,9 +443,16 @@ typedef struct
  	worldflat_seg_t	*segs;
  	int		numsegs;
  	msurface_t	**surf;		// by place
@@ -316,10 +315,26 @@ index 8e245c6..01b46fe 100644
  	gEngfuncs.Cvar_RegisterVariable( &r_studio_sort_textures );
  	gEngfuncs.Cvar_RegisterVariable( &r_studio_drawelements );
 diff --git a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
-index a7333bc..1fe7926 100644
+index a7333bc..eea5474 100644
 --- a/ref/gl/gl_rsurf.c
 +++ b/ref/gl/gl_rsurf.c
-@@ -1157,6 +1157,18 @@ static qboolean WB_FaceFits( const msurface_t *surf )
+@@ -60,6 +60,7 @@ static void WF_Free( void );
+ static void R_RenderFullbrightForSurface( msurface_t *fa, texture_t *t );
+ static void R_RenderDetailsForSurface( msurface_t *fa, texture_t *t );
+ static void R_RenderDecalsForSurface( msurface_t *fa, int cull_type );
++static qboolean R_CheckLightMap( msurface_t *fa );
+ static void R_RenderLightmapForSurface( msurface_t *fa );
+ static float r_h9_fogcull;
+ 
+@@ -1147,6 +1148,7 @@ static struct
+ 	qboolean	failed;
+ 	qboolean	active;		// R_DrawWorld is drawing, and the buffer is there
+ 	qboolean	arrays;		// the client arrays are on
++	qboolean	list;		// the list's index buffer is bound (WF_DrawPart)
+ } wb;
+ 
+ static qboolean WB_FaceFits( const msurface_t *surf )
+@@ -1157,6 +1159,18 @@ static qboolean WB_FaceFits( const msurface_t *surf )
  		&& !FBitSet( surf->flags|p->flags, SURF_DRAWSKY|SURF_DRAWTURB|SURF_DRAWTURB_QUADS|SURF_CONVEYOR|SURF_DRAWTILED );
  }
  
@@ -338,7 +353,7 @@ index a7333bc..1fe7926 100644
  void R_WorldBatchShutdown( void )
  {
  	if( wb.vbo )
-@@ -1234,14 +1246,8 @@ static qboolean WB_Ready( void )
+@@ -1234,14 +1248,8 @@ static qboolean WB_Ready( void )
  #endif
  }
  
@@ -354,24 +369,39 @@ index a7333bc..1fe7926 100644
  	if( !wb.arrays )
  	{
  		const GLsizei stride = VERTEXSIZE * sizeof( float );
-@@ -1255,7 +1261,16 @@ static void WB_Flush( void )
+@@ -1255,7 +1263,20 @@ static void WB_Flush( void )
  		pglTexCoordPointer( 2, GL_FLOAT, stride, (void *)( wb.texcoord * sizeof( float )));
  		wb.arrays = true;
  	}
 +}
-+
+ 
 +static void WB_Flush( void )
 +{
 +	if( !wb.numidx )
 +		return;
- 
++
++	if( wb.list )
++		pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, 0 );
++	wb.list = false;
++
 +	// a face's lightmap may have been brought up to date meanwhile, which binds its page
 +	GL_Bind( XASH_TEXTURE0, wb.texture );
 +	WB_Arrays();
  	pglDrawElements( GL_TRIANGLES, wb.numidx, GL_UNSIGNED_INT, wb.idx );
  	wb.numidx = 0;
  }
-@@ -1375,6 +1390,13 @@ static struct
+@@ -1265,6 +1286,10 @@ static void WB_End( void )
+ {
+ 	WB_Flush();
+ 
++	if( wb.list )
++		pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, 0 );
++	wb.list = false;
++
+ 	if( !wb.arrays )
+ 		return;
+ 	wb.arrays = false;
+@@ -1375,6 +1400,14 @@ static struct
  	int		style0;		// what the lightmaps were made with
  	struct { vec3_t origin; float dist2; } lights[MAX_DLIGHTS];
  	int		numlights;
@@ -379,13 +409,14 @@ index a7333bc..1fe7926 100644
 +	int		*trisat;		// where a place's begin
 +	uint		*out;		// this view's
 +	int		numout;
-+	uint		*styled, *decals;	// a bit a place, as r_worldflat.seen
++	uint		*styled, *decals;	// a bit a place, as r_worldflat.seen: it has other light styles than the first, a decal
++	uint		*dim;		// so: the first light style has changed since its lightmap was looked at
++	int		dimstyle0;	// the first light style's value then
 +	int		*detail;		// by segment: the detail texture it is drawn again with in this view, 0 none
-+	qboolean		listlight;	// the lightmaps' pass draws the list too
  } flat;
  
  static void WF_Free( void )
-@@ -1383,6 +1405,14 @@ static void WF_Free( void )
+@@ -1383,6 +1416,15 @@ static void WF_Free( void )
  	if( flat.vis ) Mem_Free( flat.vis );
  	if( flat.face ) Mem_Free( flat.face );
  	if( flat.segof ) Mem_Free( flat.segof );
@@ -393,6 +424,7 @@ index a7333bc..1fe7926 100644
 +	if( flat.trisat ) Mem_Free( flat.trisat );
 +	if( flat.out ) Mem_Free( flat.out );
 +	if( flat.styled ) Mem_Free( flat.styled );
++	if( flat.dim ) Mem_Free( flat.dim );
 +	if( flat.decals ) Mem_Free( flat.decals );
 +	if( flat.detail ) Mem_Free( flat.detail );
 +	if( r_worldflat.groups ) Mem_Free( r_worldflat.groups );
@@ -400,7 +432,7 @@ index a7333bc..1fe7926 100644
  	if( r_worldflat.seen ) Mem_Free( r_worldflat.seen );
  	if( r_worldflat.segs ) Mem_Free( r_worldflat.segs );
  	if( r_worldflat.surf ) Mem_Free( r_worldflat.surf );
-@@ -1517,6 +1547,243 @@ static void WF_Build( msurface_t **order, int serial )
+@@ -1517,6 +1559,280 @@ static void WF_Build( msurface_t **order, int serial )
  	}
  }
  
@@ -413,8 +445,9 @@ index a7333bc..1fe7926 100644
 +ran down the bits of those in view and wrote their triangles for the driver again, and the driver copied them again: on an open
 +map four times 45000 faces. Here the triangles of all plain faces are written once a map, in the order's places, those in view
 +are copied from there after the walk, into one index buffer, and a pass draws its parts of it: a texture's faces lie in a row, and in
-+it the groups with one lightmap page. A face whose lightmap may change, and one with a decal, still has that part
-+done on its own. Faces, state and order are the same. 0: each pass as before.
++it the groups with one lightmap page. A face whose lightmap may change is looked at, and one with a decal has that
++done on its own. Faces, state and order are the same. A face whose light style has changed has its lightmap brought up to date once,
++and is drawn with the list all the same: a map that changes its light once has no face of its own way after that. 0: each pass as before.
 +
 +=============================================================================
 +*/
@@ -425,6 +458,8 @@ index a7333bc..1fe7926 100644
 +
 +	flat.trisat = Mem_Malloc( r_temppool, sizeof( *flat.trisat ) * ( num + 1 ));
 +	flat.styled = Mem_Calloc( r_temppool, sizeof( *flat.styled ) * ( num / 32 + 1 ));
++	flat.dim = Mem_Calloc( r_temppool, sizeof( *flat.dim ) * ( num / 32 + 1 ));
++	flat.dimstyle0 = g_lightstylevalue[0];
 +	flat.decals = Mem_Calloc( r_temppool, sizeof( *flat.decals ) * ( num / 32 + 1 ));
 +	flat.detail = Mem_Calloc( r_temppool, sizeof( *flat.detail ) * Q_max( 1, r_worldflat.numsegs ));
 +
@@ -448,8 +483,13 @@ index a7333bc..1fe7926 100644
 +			*idx++ = f->first + k - 1;
 +			*idx++ = f->first + k;
 +		}
-+		if( f->styled )
-+			SetBits( flat.styled[r >> 5], 1u << ( r & 31 ));
++		for( int k = 0; f->verts && k < MAXLIGHTMAPS && r_worldflat.surf[r]->styles[k] != 255; k++ )
++		{
++			if( r_worldflat.surf[r]->styles[k] != 0 )
++				SetBits( flat.styled[r >> 5], 1u << ( r & 31 ));
++			else if( r_worldflat.surf[r]->cached_light[k] != flat.dimstyle0 )
++				SetBits( flat.dim[r >> 5], 1u << ( r & 31 ));
++		}
 +		if( f->decal )
 +			SetBits( flat.decals[r >> 5], 1u << ( r & 31 ));
 +	}
@@ -472,13 +512,12 @@ index a7333bc..1fe7926 100644
 +
 +				if( !f->verts )
 +					continue; // it has no triangles here, whatever group it lies in
-+				if( !g || g->page != f->page || g->up != up || g->styled != f->styled )
++				if( !g || g->page != f->page || g->up != up )
 +				{
 +					g = pass ? &r_worldflat.groups[n] : &one;
 +					g->first = r;
 +					g->page = f->page;
 +					g->up = up;
-+					g->styled = f->styled;
 +					n++;
 +				}
 +				g->end = r + 1;
@@ -507,6 +546,12 @@ index a7333bc..1fe7926 100644
 +		WF_BuildList();
 +	if( !r_worldflat.ibo )
 +		return;
++
++	if( r_dynamic->value && flat.dimstyle0 != g_lightstylevalue[0] )
++	{
++		flat.dimstyle0 = g_lightstylevalue[0];
++		memset( flat.dim, 0xff, sizeof( *flat.dim ) * ( flat.num / 32 + 1 ));
++	}
 +
 +	for( int i = 0; i < r_worldflat.numgroups; i++ )
 +	{
@@ -567,6 +612,8 @@ index a7333bc..1fe7926 100644
 +	r_worldflat.list = true;
 +}
 +
++#define WF_PART_ALONE 3072 // indices: a part this long goes to the driver by itself
++
 +// a part of the list with wb's arrays and wb's texture
 +static void WF_DrawPart( int texture, int at, int num )
 +{
@@ -576,9 +623,27 @@ index a7333bc..1fe7926 100644
 +	wb.texture = texture;
 +	GL_Bind( XASH_TEXTURE0, texture );
 +	WB_Arrays();
-+	pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, r_worldflat.ibo );
++	if( !wb.list )
++		pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, r_worldflat.ibo );
++	wb.list = true; // until WB_Flush or WB_End
 +	pglDrawElements( GL_TRIANGLES, num, GL_UNSIGNED_INT, (void *)( at * sizeof( uint )));
-+	pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, 0 );
++}
++
++// short parts of one texture wait for each other: a page's faces lie in as many places of the list as there are textures on it
++static void WF_GatherPart( int texture, int at, int num )
++{
++	if( num >= WF_PART_ALONE || num > wb.maxidx )
++	{
++		WF_DrawPart( texture, at, num );
++		return;
++	}
++	if( texture != wb.texture || wb.numidx + num > wb.maxidx )
++	{
++		WB_Flush();
++		wb.texture = texture;
++	}
++	memcpy( wb.idx + wb.numidx, flat.out + at, num * sizeof( *wb.idx ));
++	wb.numidx += num;
 +}
 +
 +static void WF_DrawSegment( const worldflat_seg_t *seg, int texture )
@@ -592,7 +657,7 @@ index a7333bc..1fe7926 100644
 +}
 +
 +// WF_DrawTexture from the list
-+static void WF_ListTexture( int num, qboolean slow )
++static void WF_ListTexture( int num )
 +{
 +	const worldflat_seg_t *seg = &r_worldflat.segs[flat.segof[num]];
 +	texture_t *t = WORLDMODEL->textures[num];
@@ -617,8 +682,8 @@ index a7333bc..1fe7926 100644
 +	{
 +		uint bits = r_worldflat.seen[w];
 +
-+		if( !t->fb_texturenum && !slow )
-+			bits &= flat.decals[w] | ( r_dynamic->value ? flat.styled[w] : 0 );
++		if( !t->fb_texturenum )
++			bits &= flat.decals[w] | ( r_dynamic->value ? flat.styled[w] | flat.dim[w] : 0 );
 +		if( w == seg->first >> 5 )
 +			bits &= ~0u << ( seg->first & 31 );
 +		if( w == ( seg->end - 1 ) >> 5 )
@@ -635,8 +700,12 @@ index a7333bc..1fe7926 100644
 +				if( !r_worldflat.surf[r]->pdecals )
 +					ClearBits( flat.decals[w], 1u << ( r & 31 ));
 +			}
-+			if( slow || ( r_dynamic->value && flat.face[r].styled ))
-+				R_RenderLightmapForSurface( r_worldflat.surf[r] );
++			if( r_dynamic->value && FBitSet( flat.styled[w] | flat.dim[w], 1u << ( r & 31 )))
++			{
++				// no light is near a plain face (WF_Face): its lightmap is in its page after this
++				if( !R_CheckLightMap( r_worldflat.surf[r] ))
++					ClearBits( flat.dim[w], 1u << ( r & 31 ));
++			}
 +		}
 +	}
 +}
@@ -644,7 +713,7 @@ index a7333bc..1fe7926 100644
  // before the walk: whether this view's plain faces are read flat, and everything ready for it
  static void WF_Begin( void )
  {
-@@ -1524,6 +1791,7 @@ static void WF_Begin( void )
+@@ -1524,6 +1840,7 @@ static void WF_Begin( void )
  	int serial = -1;
  
  	r_worldflat.active = false;
@@ -652,19 +721,19 @@ index a7333bc..1fe7926 100644
  	r_worldflat.count = 0;
  
  	if( h9_world_flat.value <= 0.0f || r_nocull.value || gl_wireframe.value || FBitSet( RI.rvp.flags, RF_DRAW_OVERVIEW )
-@@ -1628,6 +1896,11 @@ static void WF_DrawTexture( int num )
+@@ -1628,6 +1945,11 @@ static void WF_DrawTexture( int num )
  
  	if( flat.segof[num] < 0 )
  		return;
 +	if( r_worldflat.list )
 +	{
-+		WF_ListTexture( num, slow );
++		WF_ListTexture( num );
 +		return;
 +	}
  	seg = &r_worldflat.segs[flat.segof[num]];
  
  	for( int w = seg->first >> 5; w <= ( seg->end - 1 ) >> 5; w++ )
-@@ -1687,7 +1960,13 @@ void R_WorldFlatDecal( const msurface_t *surf )
+@@ -1687,7 +2009,13 @@ void R_WorldFlatDecal( const msurface_t *surf )
  	const ptrdiff_t num = surf - flat.surfaces;
  
  	if( flat.surfaces && num >= 0 && num < flat.num && flat.cull[num].rank >= 0 )
@@ -679,11 +748,11 @@ index a7333bc..1fe7926 100644
  }
  
  static qboolean R_HasLightmap( void )
-@@ -1730,6 +2009,20 @@ static void R_BlendLightmaps( void )
+@@ -1730,6 +2058,20 @@ static void R_BlendLightmaps( void )
  
  	// R_DrawBrushModel comes here too, for a door's own faces: the world's plain ones are R_DrawWorld's alone
  	const qboolean worldflat = r_worldflat.active && wb.active;
-+	const qboolean listed = worldflat && r_worldflat.list && flat.listlight;
++	const qboolean listed = worldflat && r_worldflat.list;
 +	byte listpage[MAX_LIGHTMAPS];
 +
 +	if( listed )
@@ -693,14 +762,14 @@ index a7333bc..1fe7926 100644
 +		{
 +			const worldflat_group_t *g = &r_worldflat.groups[i];
 +
-+			if( g->num && !( g->styled && r_dynamic->value ))
++			if( g->num)
 +				listpage[g->page] = true;
 +		}
 +	}
  
  	GL_SetupFogColorForSurfacesEx( r_detailtextures.value ? 3 : 2, 1.0f, true );
  
-@@ -1765,7 +2058,7 @@ static void R_BlendLightmaps( void )
+@@ -1765,7 +2107,7 @@ static void R_BlendLightmaps( void )
  	// render static lightmaps first
  	for( int i = 0; i < MAX_LIGHTMAPS; i++ )
  	{
@@ -709,7 +778,7 @@ index a7333bc..1fe7926 100644
  		{
  			GL_Bind( XASH_TEXTURE0, tr.lightmapTextures[i] );
  
-@@ -1779,6 +2072,23 @@ static void R_BlendLightmaps( void )
+@@ -1779,6 +2121,23 @@ static void R_BlendLightmaps( void )
  					WF_AddFace( &flat.face[r] );
  			}
  
@@ -719,21 +788,21 @@ index a7333bc..1fe7926 100644
 +				const int from = g->at;
 +				int end = g->at + g->num;
 +
-+				if( g->page != i || !g->num || ( g->styled && r_dynamic->value ))
++				if( g->page != i || !g->num)
 +					continue;
-+				while( k + 1 < r_worldflat.numgroups && g[1].page == i && !( g[1].styled && r_dynamic->value ))
++				while( k + 1 < r_worldflat.numgroups && g[1].page == i)
 +				{
 +					k++;
 +					g++;
 +					end = g->at + g->num;
 +				}
-+				WF_DrawPart( tr.lightmapTextures[i], from, end - from );
++				WF_GatherPart( tr.lightmapTextures[i], from, end - from );
 +			}
 +
  			for( msurface_t *surf = gl_lms.lightmap_surfaces[i]; surf != NULL; surf = surf->info->lightmapchain )
  			{
  				if( wb.active && WB_Add( surf, tr.lightmapTextures[i] ))
-@@ -1954,7 +2264,11 @@ static void R_RenderDetails( int passes )
+@@ -1954,7 +2313,11 @@ static void R_RenderDetails( int passes )
  	for( int i = draw_details.first; i <= draw_details.last; i++ )
  	{
  		mextrasurf_t *es = detail_surfaces[i];
@@ -746,7 +815,7 @@ index a7333bc..1fe7926 100644
  			continue;
  
  		GL_Bind( XASH_TEXTURE0, i );
-@@ -1964,6 +2278,24 @@ static void R_RenderDetails( int passes )
+@@ -1964,6 +2327,24 @@ static void R_RenderDetails( int passes )
  		if( wb.active )
  			WB_Begin( 3 );
  
@@ -771,7 +840,7 @@ index a7333bc..1fe7926 100644
  		for( mextrasurf_t *p = es; p; p = p->detailchain )
  		{
  			msurface_t *fa = p->surf;
-@@ -1998,7 +2330,8 @@ static void R_RenderDetails( int passes )
+@@ -1998,7 +2379,8 @@ static void R_RenderDetails( int passes )
  		}
  
  		detail_surfaces[i] = NULL;
@@ -781,19 +850,17 @@ index a7333bc..1fe7926 100644
  	}
  
  	pglDisable( GL_BLEND );
-@@ -2231,6 +2564,11 @@ static void R_DrawTextureChains( void )
+@@ -2231,6 +2613,9 @@ static void R_DrawTextureChains( void )
  	// a decal of a world that is not drawn plainly goes on its face at once: nothing may wait then
  	const qboolean batch = wb.active && RI.currententity->curstate.rendermode == kRenderNormal;
  
-+	// as WF_DrawTexture has it: the first light style off its usual value sends every face to the lightmaps' chains
-+	flat.listlight = !( r_dynamic->value && g_lightstylevalue[0] != flat.style0 );
 +	if( r_worldflat.list )
 +		memset( flat.detail, 0, sizeof( *flat.detail ) * Q_max( 1, r_worldflat.numsegs ));
 +
  	if( batch )
  		WB_Begin( 3 );
  
-@@ -4529,6 +4867,7 @@ void R_DrawWorld( void )
+@@ -4529,6 +4914,7 @@ void R_DrawWorld( void )
  		WF_Begin();
  		r_h9_fogcull = R_H9FogCullDist();
  		R_RecursiveWorldNode( WORLDMODEL->nodes, RI.frustum.clipFlags );
