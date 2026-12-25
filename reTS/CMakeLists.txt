@@ -176,8 +176,8 @@ endfunction()
 add_subdirectory(cl_dll)
 add_subdirectory(dlls)
 
-rets_version_resource(hl mp.dll "reTS server (The Specialists)")
-rets_version_resource(client client.dll "reTS client (The Specialists)")
+rets_version_resource(hl mp.dll "HAVOC NINE server game library")
+rets_version_resource(client client.dll "HAVOC NINE client game library")
 
 if(HALFLIFE_EMSCRIPTEN)
 	set_target_properties(hl PROPERTIES OUTPUT_NAME "hl_emscripten_wasm32")

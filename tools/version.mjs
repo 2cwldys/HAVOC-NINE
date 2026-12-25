@@ -10,3 +10,9 @@ export function version(root) {
   const build = word("h9_release.txt"), patch = word("h9_patch.txt");
   return build && patch.startsWith(build) && /^[a-z]?$/.test(patch.slice(build.length)) ? patch : build;
 }
+
+/** The version a Windows library says it has (its version resource, "File version" in Explorer): 1.75c. "" when it says none. */
+export function dllVersion(file) {
+  const said = /VS_VERSION_INFO\0[^]*?FileVersion\0+([^\0]*)/.exec(fs.readFileSync(file).toString("utf16le"));
+  return said && /^\d+(\.\d+){1,2}[a-z]?$/.test(said[1]) ? said[1] : "";
+}

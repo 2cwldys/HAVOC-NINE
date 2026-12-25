@@ -3563,3 +3563,9 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    ts_ammo.cpp OwnBreath: player\breathe2.wav for a woman's model instead of sound\h9\breath\woman.wav, which is gone. A man and a droid keep their own.
    INSTALLED 2026-12-24 (cmake Release, no game running): client.dll SHA256
    B78ACED2F7CC7B529F9FFBF72AC9A9754B179CBE50B44739220545A0C3AC1E93.
+
+385. Its version details say what it is (2026-12-25; branch dll-version-details; with mp.dll item 177, which tells the whole; built from the sources of item 384)
+   Version 1.75c with its commit, "HAVOC NINE client game library", and the credit and license of reTS, where 0.0.0.0 and "unknown" stood.
+   The source code is that of item 384, exports and imports the same; the compiler orders some unnamed functions by the build folder's name.
+   BUILT 2026-12-25 (4733440 bytes), not tried in the game: client.dll SHA256
+   860365763E678C9105A41529BBF738E233540B86B2B8FDD16D5035127F5E1CF7.

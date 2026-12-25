@@ -156,9 +156,9 @@ uses `dlls/hl-lld.def`.
 **Packages, versions, releases.** `scripts/package.sh` builds the patch for a stock TS 3.0 install
 (`dist/reTS-<version>.zip`, laid out by `scripts/assemble-dropin.sh`: TS's own file names, Linux libraries
 stripped, README and MANIFEST.tsv); `--debug` packages the Debug profile instead (not stripped, with PDBs).
-The version is the pushed `v*` tag (`cmake/Version.cmake`: `$RETS_VERSION`, else `git describe`, else the
-commit); Windows builds carry it in a version resource. Pushing a tag (`git tag v0.0.1 && git push origin
-v0.0.1`) runs `.github/workflows/release.yml`, which builds through `ci-cd.yml` and creates the GitHub
+Windows builds carry the version in a version resource (`cmake/version_rc.cmake`, run at every build): inside HAVOC NINE it is the
+game's own (`H9XASH/ts/h9_patch.txt`, `h9_release.txt`), else the pushed `v*` tag (`$RETS_VERSION`, else `git describe`).
+Pushing a tag (`git tag v0.0.1 && git push origin v0.0.1`) runs `.github/workflows/release.yml`, which builds through `ci-cd.yml` and creates the GitHub
 release with `reTS-<tag>.zip`. CI builds Debug only when run by hand with `debug` ticked.
 
 Always build deployables through the image, never natively (a native build on

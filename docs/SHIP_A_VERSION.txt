@@ -86,6 +86,8 @@ With no TSM folder and no D: drive, ship.ps1's plugin and export steps have noth
  b. reTS (client or game DLL) changed?  reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1 (PowerShell 7, ~20 s incremental). It OVERWRITES
     reTS\binaries\ts\...\client.dll.patch and mp.dll.patch with old release notes: save the notes first (D:\temp), restore after, then edit the client
     note (Size, SHA-256, a new numbered item) and copy client.dll + note to reTS\binaries, H9XASH\ts\cl_dlls in the master AND the git copy.
+    Both libraries carry the version (H9XASH\ts\h9_patch.txt, else h9_release.txt) of the moment they are built: for a new number or letter, build
+    them after it is set.
     The master's reTS and the git copy's reTS must be the same source before this (2026-11-15: the git copy held the rally mode, the master did not;
     compare with diff -rq reTS and merge by hand, never by time stamp: some files are newer in the git copy, some in the master).
  c. Plugins:  from D:\Downloads\TSM run
