@@ -21,6 +21,8 @@ release-check.mjs -- the places that state the build and the release, against th
            deploy-vps.ps1). The menu, the updater and the download page's letter read h9_patch.txt themselves.
   dlls     mp.dll and client.dll say in their version details which version they were built for (reTS/cmake/version_rc.cmake). One that
            says none, or another than the version, fails with --ship: after a new number or letter both are built again.
+  updater  H9XASH-Updater.exe and updater/h9xash-update.exe, which the menu's Update Game button runs, are the same program. Another
+           copy in one of them fails with --ship.
   places   every other file the number is written in: the table near the end. A new one belongs there.
 
 The GitHub workflow .github/workflows/preset-hash.yml runs this with --ship, and tools/preset-check.mjs.
@@ -138,6 +140,13 @@ if (release) {
     const said = dllVersion(p), v = version(root);
     if (said !== v) (argv.includes("--ship") ? problems : notes).push(f + (said ? " says version " + said + " in its details, and the version is " + v : " does not say its version") + " (build it with reTS/scripts/build-win32-dropin.ps1, RETS_REBUILD=1)");
   }
+}
+
+// ---- the updater: the one a player downloads and the one the game's menu runs
+{
+  const [a, b] = ["H9XASH/H9XASH-Updater.exe", "H9XASH/updater/h9xash-update.exe"].map((f) => path.join(root, f));
+  if (canOpen(a) && canOpen(b) && !fs.readFileSync(a).equals(fs.readFileSync(b)))
+    (argv.includes("--ship") ? problems : notes).push("H9XASH/updater/h9xash-update.exe is not the program H9XASH/H9XASH-Updater.exe is (copy the newly built one over both)");
 }
 
 // ---- everywhere else a number is written: the copies of the plugin's source, VERSION.txt (which names the packages), and the container
