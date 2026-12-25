@@ -44,11 +44,11 @@ export function pathProblem(path) {
   const dot = low.lastIndexOf(".");
   const ext = dot > low.lastIndexOf("/") ? low.slice(dot) : "";
   // a map's own config, run when that map starts in a game its player hosts: whatever is in it
-  if (/^mapconfigs\/[^/]+\.cfg$/.test(low)) return null;
+  if (/^mapconfigs\/.+\.cfg$/.test(low)) return null;
   if (WHY[ext]) return WHY[ext];
   if (low === "maps/mapcycle.txt") return "A map cycle can carry server commands, so it is not allowed.";
   if (!low.includes("/")) return ext === ".wad" ? null : "Only .wad files may lie outside a folder.";
-  if (/^maps\/.*\//.test(low)) return "Maps and their texts lie in maps itself, not in a folder inside it."; // the game refuses them there
+  // folders inside these are the maker's own business (maps/ships holds the ships of the sub-BSP system): the kind of file is what counts
   const at = FOLDERS.find(([dir]) => low.startsWith(dir));
   if (!at) return "Mods hold files in maps, mapconfigs, models, sound, sprites, materials, gfx/env, gfx/h9maps and media only.";
   return at[1].includes(ext) ? null : "In " + at[0] + " only " + at[1].join(", ") + " files are allowed.";
@@ -58,7 +58,7 @@ export const sha256 = (bytes) => crypto.createHash("sha256").update(bytes).diges
 
 /**
  * A release's manifest.json: { problems, more, files, bytes, replaces, name, version, published (unix seconds), notes, list }. problems is what must be mended
- * (none: it may be submitted), at most 50 of them, more is how many are not named. names: the game's own maps and .wad files, official:
+ * (none: it may be submitted), at most 50 of them, more is how many are not named. names: the game's own maps and .wad files (gamenames.txt), official:
  * every path of the game, both in lower case, or empty.
  */
 export function checkManifest(text, { names = new Set(), official = new Set() } = {}) {
@@ -93,8 +93,8 @@ export function checkManifest(text, { names = new Set(), official = new Set() } 
     if (seen.has(low)) problem(path, "It is in the release twice (upper and lower case count as the same).");
     seen.set(low, path);
     for (let i = low.indexOf("/"); i > 0; i = low.indexOf("/", i + 1)) folders.add(low.slice(0, i));
-    const base = low.slice(low.lastIndexOf("/") + 1);
-    if ((/^(maps|mapconfigs)\//.test(low) || low.endsWith(".wad")) && (names.has(base) || official.has(low))) {
+    const own = low.replace(/^(maps|mapconfigs)\//, ""); // as gamenames.txt has it: ts_lobby.bsp, ships/cargoship.bsp
+    if ((/^(maps|mapconfigs)\//.test(low) || low.endsWith(".wad")) && (names.has(own) || official.has(low))) {
       problem(path, "The game has a " + (low.endsWith(".bsp") ? "map" : low.endsWith(".wad") ? "texture file" : low.endsWith(".cfg") ? "map config" : "map text") + " of this name. Give yours another one, or players could no longer join servers.");
     } else if (official.has(low)) replaces++;
     bytes += Number.isSafeInteger(f.size) ? f.size : 0;

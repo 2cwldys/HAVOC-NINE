@@ -76,8 +76,8 @@ function Get-Problem([string]$path) {
     $base = $low.Substring($low.LastIndexOf('/') + 1)
     $dot = $base.LastIndexOf('.')
     $ext = if ($dot -ge 0) { $base.Substring($dot) } else { '' }
-    $ours = $GameNames.ContainsKey($base) -and ($low -match '^(maps|mapconfigs)/' -or $ext -eq '.wad')
-    if ($low -match '^mapconfigs/[^/]+\.cfg\z') { return $(if ($ours) { 'The game has a map config of this name. Give your map another name.' } else { '' }) }
+    $ours = $GameNames.ContainsKey(($low -replace '^(maps|mapconfigs)/', '')) -and ($low -match '^(maps|mapconfigs)/' -or $ext -eq '.wad')
+    if ($low -match '^mapconfigs/.+\.cfg\z') { return $(if ($ours) { 'The game has a map config of this name. Give your map another name.' } else { '' }) }
     if ($ext -in '.dll', '.exe', '.so') { return 'Programs are not allowed.' }
     if ($ext -in '.amxx', '.sma') { return 'Server plugins are not allowed.' }
     if ($ext -in '.cfg', '.rc') { return 'Config files go into mapconfigs, named after their map: mapconfigs/<map>.cfg.' }
@@ -87,7 +87,6 @@ function Get-Problem([string]$path) {
         if ($ext -ne '.wad') { return 'Only .wad files may lie outside a folder. Put it into maps, models, sound ...' }
         return $(if ($ours) { 'The game has a texture file of this name. Give yours another name.' } else { '' })
     }
-    if ($low -match '^maps/.*/') { return 'Maps and their texts lie in maps itself, not in a folder inside it.' }
     foreach ($f in $Folders) {
         if ($low.StartsWith($f[0])) {
             if ($f[1] -notcontains $ext) { return "In $($f[0]) only $($f[1] -join ', ') files are allowed." }

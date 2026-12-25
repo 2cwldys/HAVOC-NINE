@@ -82,19 +82,21 @@ class Host {
 
 describe("the rules, without a site", () => {
   test("paths: content only, in its own folders, with names Windows and the game can hold", () => {
-    for (const p of ["maps/night_market.bsp", "mapconfigs/night_market.cfg", "models/player/bob/bob.mdl", "sound/x/hit 1.wav", "gfx/env/dusk_up.tga", "media/song.mp3", "mytextures.wad"]) assert.equal(pathProblem(p), null, p);
-    for (const p of ["", null, "/maps/a.bsp", "maps/../ts.rc", "maps\\a.bsp", "C:/a.bsp", "maps/a.bsp:x", "config.cfg", "maps/a.cfg", "mapconfigs/a.txt", "mapconfigs/sub/a.cfg", "mapconfigs/a.dll", "dlls/mp.dll", "models/a.dll", "maps/mapcycle.txt", "maps/a.bsp.", "maps/con.txt", "maps/%n.bsp",
-      "addons/x.txt", "maps/deep/a.bsp", "models/ a.mdl", "materials/a.jpg", "sound/a.mdl", "maps/" + "a".repeat(60) + ".bsp", ".deltapatcher/x.wav", "maps/\u00e4.bsp", "maps//a.bsp"]) assert.ok(pathProblem(p), String(p));
+    for (const p of ["maps/night_market.bsp", "maps/ships/myship.bsp", "maps/deep/er/a.txt", "mapconfigs/sub/a.cfg", "mapconfigs/night_market.cfg", "models/player/bob/bob.mdl", "sound/x/hit 1.wav", "gfx/env/dusk_up.tga", "media/song.mp3", "mytextures.wad"]) assert.equal(pathProblem(p), null, p);
+    for (const p of ["", null, "/maps/a.bsp", "maps/../ts.rc", "maps\\a.bsp", "C:/a.bsp", "maps/a.bsp:x", "config.cfg", "maps/a.cfg", "mapconfigs/a.txt", "mapconfigs/sub/a.dll", "maps/ships/a.cfg", "maps/ships/a.dll", "mapconfigs/a.dll", "dlls/mp.dll", "models/a.dll", "maps/mapcycle.txt", "maps/a.bsp.", "maps/con.txt", "maps/%n.bsp",
+      "addons/x.txt", "models/ a.mdl", "materials/a.jpg", "sound/a.mdl", "maps/" + "a".repeat(60) + ".bsp", ".deltapatcher/x.wav", "maps/\u00e4.bsp", "maps//a.bsp"]) assert.ok(pathProblem(p), String(p));
   });
 
   test("a manifest: twice the same name, a file that is a folder, the game's own maps, a missing name", () => {
     const f = (p) => ({ path: p, sha256: "a".repeat(64), size: 1 });
-    const m = (files, o = {}) => checkManifest(JSON.stringify({ format: 1, name: "N", version: "1", published: "2026-12-22T10:00:00Z", files, ...o }), { names: new Set(["ts_lobby.bsp"]), official: new Set(["models/v_ak47.mdl"]) });
+    const m = (files, o = {}) => checkManifest(JSON.stringify({ format: 1, name: "N", version: "1", published: "2026-12-22T10:00:00Z", files, ...o }), { names: new Set(["ts_lobby.bsp", "ships/cargoship.bsp"]), official: new Set(["models/v_ak47.mdl"]) });
     assert.deepEqual(m([f("maps/a.bsp"), f("mapconfigs/a.cfg")]).problems, []);
     assert.match(checkManifest(JSON.stringify({ format: 1, name: "N", version: "1", published: "2026-12-22T10:00:00Z", files: [f("mapconfigs/h9_as_lift.cfg")] }), { names: new Set(["h9_as_lift.cfg"]) }).problems[0].message, /map config of this name/);
     assert.equal(m([f("models/v_AK47.mdl")]).replaces, 1);
     assert.equal(m([f("maps/a.bsp"), f("maps/A.bsp")]).problems.length, 1);
     assert.equal(m([f("maps/TS_Lobby.bsp")]).problems.length, 1);
+    assert.equal(m([f("maps/ships/Cargoship.bsp")]).problems.length, 1);
+    assert.deepEqual(m([f("maps/ships/myship.bsp"), f("maps/cargoship.bsp")]).problems, []);
     assert.equal(m([f("sound/a.wav"), f("sound/a.wav/b.wav")]).problems.length, 1);
     assert.equal(m([]).problems.length, 1);
     assert.equal(m([f("maps/a.bsp")], { name: 'x"; quit' }).problems.length, 1);

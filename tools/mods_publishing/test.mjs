@@ -27,15 +27,15 @@ for (const f of SHIPPED) check(text(path.join(HERE, f)) && text(path.join(HERE, 
 for (const f of SHIPPED) check(!/[^\x00-\x7f]/.test(text(path.join(HERE, f))), f + " is plain ASCII");
 
 const game = new Set(text(NAMES).split("\n").filter((l) => l && !l.startsWith("#")));
-const ourWad = [...game].find((n) => n.endsWith(".wad")), ourMap = [...game].find((n) => n.endsWith(".bsp")), ourCfg = [...game].find((n) => n.endsWith(".cfg"));
-const PATHS = ["maps/night_market.bsp", "maps/night_market.txt", "maps/deep/a.bsp", "maps/mapcycle.txt", "maps/a.wad", "maps/" + ourMap, "mapconfigs/night_market.cfg", "mapconfigs/deep/a.cfg",
+const ourWad = [...game].find((n) => n.endsWith(".wad")), ourMap = [...game].find((n) => n.endsWith(".bsp")), ourShip = [...game].find((n) => /^ships\/.+\.bsp$/.test(n)), ourCfg = [...game].find((n) => n.endsWith(".cfg"));
+const PATHS = ["maps/night_market.bsp", "maps/night_market.txt", "maps/ships/myship.bsp", "maps/deep/er/a.txt", "maps/ships/a.cfg", "maps/" + ourShip, "maps/deep/" + ourMap, "maps/mapcycle.txt", "maps/a.wad", "maps/" + ourMap, "mapconfigs/night_market.cfg", "mapconfigs/deep/a.cfg",
   "mapconfigs/a.txt", "mapconfigs/" + ourCfg, "models/a/stall.mdl", "models/a/STALL2.MDL", "models/a.dll", "models/readme.txt", "sound/a.wav", "sound/a.mp3", "sound/a.ogg", "sound/a.flac", "sprites/a.spr",
   "materials/a.tga", "materials/a.png", "materials/a.jpg", "gfx/env/nightup.tga", "gfx/h9maps/a.bmp", "gfx/other/a.tga", "media/a.mp3", "media/a.wav", "night.wad", ourWad, "notes.txt", "server.cfg",
   "addons/a.amxx", "addons/a.sma", "x.zip", "models/a.pak", "models/a.pk3", "sound/a.so", "sound/a.exe", "models/(new) it's a&b, c!+-_.mdl", "models/a%s.mdl", "models/a#.mdl", "models/a[1].mdl", "models/a=b.mdl",
   "models/deltapatcher/a.mdl", "models/a. b.mdl", "models/noend", "models/ a.mdl", "config.rc", "models/" + "a".repeat(52) + ".mdl", "models/" + "a".repeat(53) + ".mdl"];
 const wrong = (p) => {
-  const base = p.toLowerCase().split("/").pop();
-  return !!pathProblem(p) || (game.has(base) && (/^(maps|mapconfigs)\//i.test(p) || base.endsWith(".wad")));
+  const own = p.toLowerCase().replace(/^(maps|mapconfigs)\//, "");
+  return !!pathProblem(p) || (game.has(own) && (/^(maps|mapconfigs)\//i.test(p) || own.endsWith(".wad")));
 };
 const dir = fs.mkdtempSync(path.join(os.homedir(), ".h9modtest-"));
 try {

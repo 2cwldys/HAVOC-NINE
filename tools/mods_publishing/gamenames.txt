@@ -1,5 +1,5 @@
 # The names of the game's own maps, their .txt files, their configs (mapconfigs) and .wad files: a mod may not bring one of these (rules.js). One name on a line.
-# Made with: git ls-tree -r --name-only HEAD H9XASH, the .bsp and .txt files in maps folders, the .cfg files in ts\mapconfigs and every .wad. The H9XASH release's own
+# Made with: git ls-tree -r --name-only HEAD H9XASH, the .bsp and .txt files in maps folders, the .cfg files in ts\mapconfigs and every .wad; one in a folder inside has that folder too (ships/). The H9XASH release's own
 # manifest.json (moduleSettings.mods.gameManifest) adds what has come since.
 adv_mars.bsp
 adv_mars_doctors.txt
@@ -83,6 +83,7 @@ paradisecity_revival_final.bsp
 rc_rally01.bsp
 rc_rally01_mapinfo.txt
 schmung_readme.txt
+ships/cargoship.bsp
 specialists.wad
 tempdecal.wad
 the_betterthanbest_entmap.bsp
@@ -100,6 +101,9 @@ ts_central.txt
 ts_dietrich.bsp
 ts_dojo.bsp
 ts_dojo.txt
+ts_duel_katanadojo.bsp
+ts_duel_katanadojo.cfg
+ts_duel_katanadojo.txt
 ts_faculty.bsp
 ts_fall.bsp
 ts_frigid.bsp

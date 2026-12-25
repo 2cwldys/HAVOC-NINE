@@ -66,8 +66,7 @@ problem() {
 		case "$part" in deltapatcher|.deltapatcher|deltap~1|.deltap~1) say "DeltaPatcher keeps this name for itself."; return;; esac
 	done
 	case "$low" in
-		mapconfigs/*/*) ;;
-		mapconfigs/*.cfg) if ours "$base"; then say "The game has a map config of this name. Give your map another name."; fi; return;;
+		mapconfigs/*.cfg) if ours "${low#mapconfigs/}"; then say "The game has a map config of this name. Give your map another name."; fi; return;;
 	esac
 	case "$ext" in
 		.dll|.exe|.so) say "Programs are not allowed."; return;;
@@ -82,8 +81,7 @@ problem() {
 		*) say "Only .wad files may lie outside a folder. Put it into maps, models, sound ..."; return;;
 	esac
 	case "$low" in
-		maps/*/*) say "Maps and their texts lie in maps itself, not in a folder inside it.";;
-		maps/*) case "$ext" in .bsp|.txt) if ours "$base"; then say "The game has a map or map text of this name. Give yours another name."; fi;; *) say "In maps/ only .bsp, .txt files are allowed.";; esac;;
+		maps/*) case "$ext" in .bsp|.txt) if ours "${low#maps/}"; then say "The game has a map or map text of this name. Give yours another name."; fi;; *) say "In maps/ only .bsp, .txt files are allowed.";; esac;;
 		mapconfigs/*) say "In mapconfigs/ only .cfg files are allowed.";;
 		models/*) [ "$ext" = .mdl ] || say "In models/ only .mdl files are allowed.";;
 		sound/*) case "$ext" in .wav|.mp3|.ogg) ;; *) say "In sound/ only .wav, .mp3, .ogg files are allowed.";; esac;;
