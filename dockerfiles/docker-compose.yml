@@ -14,12 +14,12 @@ services:
       context: ..
       dockerfile: dockerfiles/Dockerfile
       args:
-        # The build this image carries. dockerfiles/VERSION holds it and release-prepare.mjs keeps
-        # it in step with every other place the number appears.
-        H9_BUILD: ${H9_BUILD:-dev}
+        # The version this image carries, which names it below too. tools/release-check.mjs --write
+        # keeps the number here in step with every other place it appears.
+        H9_BUILD: ${H9_BUILD:-1.75c}
 
         # Where the 32-bit binaries come from. They are build output and are NOT in git:
-        #   download  fetch the published H9XASH-linux-server.zip (44 MiB) -- the default
+        #   download  fetch the published H9XASH-linux-server.zip (1.5 GB, for its 44 MiB) -- the default
         #   local     use H9XASH-linux/ in this clone, if you built it yourself
         H9_BINARIES: ${H9_BINARIES:-download}
 
@@ -39,7 +39,7 @@ services:
         # beside the server says enabled=1. Costs about 60 MB.
         WITH_P2P: ${WITH_P2P:-0}
 
-    image: h9xash-server:${H9_BUILD:-dev}
+    image: h9xash-server:${H9_BUILD:-1.75c}
     container_name: h9xash
 
     # Without this the engine is PID 1, and PID 1 ignores the default signals: `docker stop` would

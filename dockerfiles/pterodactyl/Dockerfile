@@ -1,6 +1,6 @@
 # HAVOC 9 dedicated server, as a Pterodactyl / Pelican yolk image.
 #
-#   docker build -t ghcr.io/<you>/h9xash-server:1.66 --build-arg H9_BUILD=1.66 \
+#   docker build -t ghcr.io/<you>/h9xash-server:$(cat dockerfiles/VERSION) \
 #       -f dockerfiles/pterodactyl/Dockerfile dockerfiles/pterodactyl
 #
 # This is a SEPARATE image from ../Dockerfile, and it has to be, because the panel fixes three
@@ -17,7 +17,7 @@
 # and not Debian 11. See ../Dockerfile for the full explanation.
 FROM debian:bookworm-slim
 
-ARG H9_BUILD=dev
+ARG H9_BUILD=1.75c
 LABEL org.opencontainers.image.title="HAVOC 9 dedicated server (Pterodactyl)" \
       org.opencontainers.image.version="${H9_BUILD}" \
       org.opencontainers.image.source="https://github.com/2cwldys/HAVOC-NINE"
