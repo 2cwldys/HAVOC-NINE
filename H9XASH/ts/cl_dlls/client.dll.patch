@@ -3569,3 +3569,8 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    The source code is that of item 384, exports and imports the same; the compiler orders some unnamed functions by the build folder's name.
    BUILT 2026-12-25 (4733440 bytes), not tried in the game: client.dll SHA256
    860365763E678C9105A41529BBF738E233540B86B2B8FDD16D5035127F5E1CF7.
+
+386. Its version details say 1.75d (2026-12-25; with mp.dll item 178; built from the sources of item 385)
+   The source code is that of item 385; the compiler orders some unnamed functions by the build folder's name.
+   BUILT 2026-12-25 (4733440 bytes): client.dll SHA256
+   F37C09FD863B042F5849001B0485875A86C1B16FCFB2EA09708A3D02A6BC258F.
