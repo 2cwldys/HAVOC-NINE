@@ -422,9 +422,9 @@
     });
     show(el("div", { class: "mods-form" }, f, el("aside", { class: "mods-aside" }, el("h3", null, "How it works"), el("ol", null,
       el("li", null, "Put your files in a folder, laid out as in the game: maps, mapconfigs, models, sound, sprites, materials, gfx/env, media."),
-      el("li", null, "Release that folder with ", el("a", { href: "https://github.com/2cwldys/deltapatcher", target: "_blank", rel: "noopener" }, "DeltaPatcher"), ", with signing turned on. Keep a copy of the key it makes."),
-      el("li", null, "Upload what it made to your own web space (https)."), el("li", null, "Give us the address here.")),
-      el("p", null, el("a", { href: "https://github.com/2cwldys/HAVOC-NINE/wiki/MODS_PUBLISHING", target: "_blank", rel: "noopener" }, "The full guide, step by step"), ", with DeltaPatcher's app and its command line."),
+      el("li", null, "Run publish_a_mod.bat from the folder mods_publishing in your game (Linux and macOS: publish_a_mod.sh). It checks the folder, signs it with your key and puts it on your own server or web space (https). Keep a copy of the key."),
+      el("li", null, "Give us the address here. The script has copied it for you.")),
+      el("p", null, el("a", { href: "https://github.com/2cwldys/HAVOC-NINE/wiki/MODS_PUBLISHING", target: "_blank", rel: "noopener" }, "The full guide, step by step"), ", also for doing it by hand with ", el("a", { href: "https://github.com/2cwldys/deltapatcher", target: "_blank", rel: "noopener" }, "DeltaPatcher"), "."),
       el("h3", null, "What may be in it"), el("p", null, "Maps and their map configs, models, sounds, music, sprites and textures. No programs, plugins, other configs or archives. Maps and map configs need names that the game does not use."),
       el("h3", null, "Yours to share"), el("p", null, "Everything in it must belong to you. None of the mod files are hosted on our machines, and people download them at their own risk."), el("p", null, link("Read the terms", "./?v=terms")))));
   }

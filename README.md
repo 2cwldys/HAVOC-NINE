@@ -182,6 +182,27 @@ map's configs set things back. The shipped maps use it for settings such as `tsm
 plugins' configs in `configs\` (with a preset in place, if you used one), then the map's cfg, which wins. This is a feature of the
 H9XASH engine, and `h9_autoconfig 0` turns it off without removing the files.
 
+## Adding your own content to the mods page
+
+Your maps, models and sounds can be on [havoc9.org/mods](https://havoc9.org/mods/), where players install them from the game's
+**Browse Content**. A script does the work and asks one question at a time.
+
+1. Link the game to your havoc9.org account: **Link your Account** in the main menu. The script does not go on without it.
+2. Put your files into one folder, laid out as in the game: `maps`, `models`, `sound` and so on.
+3. Double-click `H9XASH/mods_publishing/publish_a_mod.bat`, or drop the folder on it. On Linux and macOS run `publish_a_mod.sh`
+   in a terminal there. The same files are in [`tools/mods_publishing/`](tools/mods_publishing/).
+4. It checks the folder, makes your signing key, signs the mod and sends it to your own server, which it can set up for you
+   (Ubuntu or Debian), or prepares it for ordinary web space. The files stay on your address; havoc9.org hosts none of them.
+5. It opens havoc9.org with the address copied. Paste it, add a picture and a few words, and send it in. An admin looks at your
+   first release.
+
+For an update, change the files and run it again; updates go out without waiting. If an antivirus program stops the script, turn
+it off for as long as this takes, or allow the folder `mods_publishing` in it, and turn it on again afterwards.
+
+What may be in a mod, and every step by hand: [docs/MODS_PUBLISHING.txt](docs/MODS_PUBLISHING.txt), also on the
+[wiki](https://github.com/2cwldys/HAVOC-NINE/wiki/MODS_PUBLISHING). Installing mods:
+[docs/MODS_INSTALLING.txt](docs/MODS_INSTALLING.txt).
+
 ## Steam sign-in and networking.ini
 
 How the game finds servers is set in one file, `networking.ini`, next to `h9xash.bat`. Edit it with any text editor and start the
