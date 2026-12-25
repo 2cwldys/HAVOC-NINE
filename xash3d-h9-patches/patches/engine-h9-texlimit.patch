@@ -1,0 +1,155 @@
+diff --git a/ref/gl/gl_image.c b/ref/gl/gl_image.c
+--- a/ref/gl/gl_image.c
++++ b/ref/gl/gl_image.c
+@@ -1236,11 +1236,14 @@ static gl_texture_t *GL_AllocTexture( const char *name, texFlags_t flags )
+ 	}
+ 	else texnum = tr.skyboxbasenum;
+ 
++	// H9: the last places are kept for the lightmaps, which come after everything else and which a map cannot do without
++	const uint limit = FBitSet( flags, TF_ATLAS_PAGE ) ? MAX_TEXTURES : MAX_TEXTURES - MAX_LIGHTMAPS - 1;
++
+ 	// try to match texture slot and texture handle because of buggy games
+-	if( texnum >= MAX_TEXTURES || gl_textures[texnum].texnum != 0 )
++	if( texnum >= limit || gl_textures[texnum].texnum != 0 )
+ 	{
+ 		// find a free texture_t slot
+-		for( uint i = 0; i < MAX_TEXTURES; i++ )
++		for( uint i = 0; i < limit; i++ )
+ 		{
+ 			if( gl_textures[i].texnum )
+ 				continue;
+@@ -1253,7 +1256,16 @@ static gl_texture_t *GL_AllocTexture( const char *name, texFlags_t flags )
+ 
+ 	if( tex == NULL )
+ 	{
+-		gEngfuncs.Host_Error( "%s: MAX_TEXTURES limit exceeds\n", __func__ );
++		// H9: no reason to end the game: what asked gets no texture (0) and is drawn with the default one
++		static double said = -10.0;
++
++		if( gEngfuncs.pfnTime() - said >= 10.0 )
++		{
++			said = gEngfuncs.pfnTime();
++			gEngfuncs.Con_Printf( S_ERROR "%s: all %u textures are in use, %s and what comes after it are not loaded\n", __func__, limit, name );
++		}
++		if( !skyboxhack )
++			pglDeleteTextures( 1, &texnum );
+ 		return NULL;
+ 	}
+ 
+@@ -1395,6 +1407,11 @@ int GL_LoadTexture( const char *name, const byte *buf, size_t size, int flags )
+ 
+ 	// allocate the new one
+ 	tex = GL_AllocTexture( name, flags );
++	if( !tex )
++	{
++		gEngfuncs.FS_FreeImage( pic ); // release source texture
++		return 0;
++	}
+ 	GL_ProcessImage( tex, pic );
+ 
+ 	if( !GL_UploadTexture( tex, pic ))
+@@ -1545,6 +1562,11 @@ int GL_LoadTextureArray( const char **names, int flags )
+ 
+ 	// allocate the new one
+ 	tex = GL_AllocTexture( name, flags );
++	if( !tex )
++	{
++		gEngfuncs.FS_FreeImage( pic ); // release source texture
++		return 0;
++	}
+ 	GL_ProcessImage( tex, pic );
+ 
+ 	if( !GL_UploadTexture( tex, pic ))
+@@ -1589,6 +1611,8 @@ int GL_LoadTextureFromBuffer( const char *name, rgbdata_t *pic, texFlags_t flags
+ 	{
+ 		// allocate the new one
+ 		tex = GL_AllocTexture( name, flags );
++		if( !tex )
++			return 0;
+ 	}
+ 
+ 	GL_ProcessImage( tex, pic );
+@@ -2050,7 +2074,7 @@ void R_TextureList_f( void )
+ 	}
+ 
+ 	gEngfuncs.Con_Printf( "---------------------------------------------------------\n" );
+-	gEngfuncs.Con_Printf( "%i total textures\n", texCount );
++	gEngfuncs.Con_Printf( "%i total textures (of %i)\n", texCount, MAX_TEXTURES );
+ 	gEngfuncs.Con_Printf( "%s total memory used\n", Q_memprint( bytes ));
+ 	gEngfuncs.Con_Printf( "\n" );
+ }
+diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
+--- a/ref/gl/gl_local.h
++++ b/ref/gl/gl_local.h
+@@ -59,7 +59,9 @@ void VGL_ShimEndFrame( void );
+ #define BLOCK_SIZE_DEFAULT	128		// for keep backward compatibility
+ #define BLOCK_SIZE_MAX	1024
+ 
+-#define MAX_TEXTURES            8192	// a1ba: increased by users request
++// H9: was 8192. H9's own models and sprites take 3,300 to 5,000, and a big map up to four for each of its textures (base, luma,
++// detail, normal map). No higher: decal_t::texture and cl.decal_index are signed shorts, so 32767 is the last number they hold
++#define MAX_TEXTURES            32768
+ #define MAX_DETAIL_TEXTURES	256
+ #define MAX_LIGHTMAPS	256
+ #define SUBDIVIDE_SIZE	64
+diff --git a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
+--- a/ref/gl/gl_rsurf.c
++++ b/ref/gl/gl_rsurf.c
+@@ -714,6 +714,8 @@ static void LM_UploadBlock( qboolean dynamic )
+ 		r_lightmap.flags = IMAGE_HAS_COLOR;
+ 		r_lightmap.buffer = gl_lms.lightmap_buffer;
+ 		tr.lightmapTextures[i] = GL_LoadTextureInternal( lmName, &r_lightmap, TF_NOMIPMAP|TF_ATLAS_PAGE );
++		if( !tr.lightmapTextures[i] )
++			gEngfuncs.Host_Error( "%s: no texture left for the lightmaps\n", __func__ );
+ 
+ 		if( ++gl_lms.current_lightmap_texture == MAX_LIGHTMAPS )
+ 			gEngfuncs.Host_Error( "%s: full\n", __func__ );
+@@ -4729,6 +4731,39 @@ void GL_RebuildLightmaps( void )
+ 	}
+ }
+ 
++/*
++==================
++GL_LightmapsNeedLarge
++
++H9: the faces of a big map do not fit into MAX_LIGHTMAPS pages of 128 x 128 ("LM_UploadBlock: full" ended the game). A map that
++needs more than half of them gets pages of 1024 x 1024, as r_large_lightmaps 1 gives every map
++==================
++*/
++static qboolean GL_LightmapsNeedLarge( void )
++{
++	size_t area = 0;
++
++	for( int i = 0; i < gp_cl->nummodels; i++ )
++	{
++		model_t *m = CL_ModelHandle( i + 1 );
++		if( m == NULL || m->name[0] == '*' || m->type != mod_brush || !m->lightdata )
++			continue;
++
++		for( int j = 0; j < m->numsurfaces; j++ )
++		{
++			msurface_t *surf = m->surfaces + j;
++
++			if( FBitSet( surf->flags, SURF_DRAWTILED ))
++				continue;
++
++			int sample_size = gEngfuncs.Mod_SampleSizeForFace( surf );
++			area += (size_t)(( surf->info->lightextents[0] / sample_size ) + 1 ) * (( surf->info->lightextents[1] / sample_size ) + 1 );
++		}
++	}
++
++	return area > (size_t)MAX_LIGHTMAPS * BLOCK_SIZE_DEFAULT * BLOCK_SIZE_DEFAULT / 2;
++}
++
+ /*
+ ==================
+ GL_BuildLightmaps
+@@ -4756,7 +4791,7 @@ void GL_BuildLightmaps( void )
+ 	memset( &RI, 0, sizeof( RI ));
+ 
+ 	// update the lightmap blocksize
+-	if( FBitSet( gp_host->features, ENGINE_LARGE_LIGHTMAPS ) || tr.world->version == QBSP2_VERSION || r_large_lightmaps.value )
++	if( FBitSet( gp_host->features, ENGINE_LARGE_LIGHTMAPS ) || tr.world->version == QBSP2_VERSION || r_large_lightmaps.value || GL_LightmapsNeedLarge( ))
+ 		tr.block_size = BLOCK_SIZE_MAX;
+ 	else tr.block_size = BLOCK_SIZE_DEFAULT;
+ 

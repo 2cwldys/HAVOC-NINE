@@ -169,7 +169,8 @@ about the first kind:
 | 120 | `engine-h9-hudshade.patch` | `ref/gl/gl_draw.c` (`R_Set2DMode`) | ref_gl.dll. A panel of the HUD or a menu that fades from corner to corner is drawn smoothly, not as two triangles of one colour each |
 | 121 | `mainui-h9-letter.patch` | `menus/Main.cpp` | menu.dll. The main menu's corner shows the letter of a patch, H9XASH 1.75a, when `ts/h9_patch.txt` names one |
 | 122 | `engine-h9-winicon.patch` | `engine/platform/sdl2/vid_sdl2.c` (`WIN_SetWindowIcon`, `WIN_SetWindowIconFromDisk` new, `VID_SetWindowIcon`) | xash.dll. The window's icon comes from `ts/h9_logo.ico`, the small and the big one each in its own size. |
-| 123 | `engine-h9-modfolders.patch` | `engine/common/h9_mods.c` (`Mods_ReadNames` new; `s_allowed`, `Mods_ReadOwn`, `Mods_CheckFile`) | xash.dll. A mod may have folders inside `maps` and `mapconfigs`, so it can bring ships in `maps/ships`. The game's own files are known in folders below as well. After `engine-h9-modfiles.patch`. The chain's last link |
+| 123 | `engine-h9-modfolders.patch` | `engine/common/h9_mods.c` (`Mods_ReadNames` new; `s_allowed`, `Mods_ReadOwn`, `Mods_CheckFile`) | xash.dll. A mod may have folders inside `maps` and `mapconfigs`, so it can bring ships in `maps/ships`. The game's own files are known in folders below as well. After `engine-h9-modfiles.patch` |
+| 124 | `engine-h9-texlimit.patch` | `ref/gl/gl_local.h` (`MAX_TEXTURES`), `ref/gl/gl_image.c` (`GL_AllocTexture`, `GL_LoadTexture`, `GL_LoadTextureArray`, `GL_LoadTextureFromBuffer`, `R_TextureList_f`), `ref/gl/gl_rsurf.c` (`GL_LightmapsNeedLarge` new; `GL_BuildLightmaps`, `LM_UploadBlock`) | ref_gl.dll. Room for 32768 textures, not 8192: a big map no longer ends in "GL_AllocTexture: MAX_TEXTURES limit exceeds" (issue 69). A map with too many faces for 256 lightmap pages of 128 x 128 gets pages of 1024 x 1024 by itself. After `engine-h9-worldflat.patch`. The chain's last link |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3960,3 +3961,26 @@ Tried in the game on ts_dojo, 1280x720, team deathmatch, the scoreboard open: th
 - `Mods_ReadNames`: the names of the game's own files are read from the folders below too, so a mod cannot take the place of `maps/ships/cargoship.bsp`.
 - The same rule is in tools/updater/h9mods.py, h9web/modules/mods/rules.js and tools/mods_publishing.
 - Nothing changes in the browser build.
+
+### 2026-12-25 -- engine-h9-texlimit.patch: big maps have room for their textures (new, issue 69)
+
+What a player saw (issue 69): a big map ended the game with "GL_AllocTexture: MAX_TEXTURES limit exceeds", and had not in 1.74.
+
+- Why: the renderer had 8192 places for textures, and every map, model and sprite shares them. HAVOC 9's own models and sprites take most of a third to more
+  than half before the map has any: counted with `texturelist`, 1.74 against 1.75c, ts_casa 3311 and 3436, h9_tsrp_hive 5483 and 5858. The new weapons, tools
+  and icons of 1.75 are the difference. `h9_newrenderer 1` makes a normal map for each of the map's textures, so the map's share doubles (the hive: 6439 and 6820),
+  and a change of map holds some of both maps for a moment. No texture is left behind by a change of map: ts_casa, the hive, ts_casa again came to 3488.
+  With `h9_newrenderer 1` up to 1536 normal maps of earlier maps are kept on purpose, so that going back is quick (4377 the second time); that was so in 1.74.
+- `ref/gl/gl_local.h`: `MAX_TEXTURES` is 32768. That is the most the number's narrowest holders can take, `decal_t::texture` and `cl.decal_index` (signed shorts).
+  The arrays of that size are `gl_textures`, its hash table, `fullbright_surfaces` and `detail_surfaces`: 9.6 MB more memory. No frame walks them whole.
+- `ref/gl/gl_image.c` (`GL_AllocTexture`): when even these are full the game goes on, says so in the console and leaves the texture out (0, drawn with the default one).
+  The last 257 places are kept for the lightmaps, which come last. `texturelist` says how many there is room for.
+- `ref/gl/gl_rsurf.c` (`GL_LightmapsNeedLarge`): the next limit such a map meets is 256 lightmap pages, "LM_UploadBlock: full". A map whose faces need more than half
+  of them at 128 x 128 gets pages of 1024 x 1024, as `r_large_lightmaps 1` gives every map.
+- No code of it is for one system alone, so WEB_PARITY.json has no entry for it; the browser build gets the same source with its next build.
+- `ref/soft` keeps its own 8192: it is not shipped.
+
+Tried in hidden games (GeForce RTX 5060 Ti, 1280x720), with maps made for it out of ts_casa. 4,904 textures: 1.74 ran it with 8,040 places taken, 1.75c ended with
+the error, this one runs it with 8,166, and with `h9_newrenderer 1` with 13,077. 31,104 textures: runs, with models left out and the console's line; those models stay
+bare on the next map too, until the game is started again. ts_casa with lightmaps 3.2 times finer: 1.75c ended with "LM_UploadBlock: full", this one has 5 pages.
+ts_casa, h9_st_rustwater and h9_tsrp_newbyzantium have the lightmap pages they had.
