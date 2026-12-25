@@ -33,7 +33,7 @@
 # "optimise" this to Alpine or to an older Debian.
 # ---------------------------------------------------------------------------------------------
 
-ARG H9_BUILD=1.75c
+ARG H9_BUILD=1.75d
 
 # Where the 32-bit binaries come from:
 #   download  fetch the published H9XASH-linux-server.zip and take its binaries (the default:
