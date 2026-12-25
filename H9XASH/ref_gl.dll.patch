@@ -17,9 +17,11 @@ Rebuilt 2026-12-22 (night): engine-h9-worldflat.patch (new, the chain's last ref
 Rebuilt 2026-12-23: engine-h9-worldflat.patch again: on maps with many doors, lamps and other brush entities (most of The Specialists' own) the map itself was not drawn, on both renderers, depending on where one stood. Each brush entity's lightmap pass took all the world's plain faces in view with it (R_BlendLightmaps). Built with waf from the chain's materialized tree in a folder of its own. The sources are the chain's: xash3d-h9-patches/patches.
 Rebuilt 2026-12-23 (later): engine-h9-manylights.patch (new, the chain's last link): h9_newrenderer 1 draws up to 32 flashlights at once, the nearest first, instead of 8 (8 still on a graphics card that has no room for more). With client.dll item 376, which hands in the lights of all 128 player slots. Built with waf from the chain's materialized tree in a folder of its own. The sources are the chain's: xash3d-h9-patches/patches.
 Rebuilt 2026-12-23 (evening): engine-h9-hudshade.patch (new, the chain's last link): the HUD's and the menus' panels that fade from corner to corner are drawn smoothly; before, after a model or a beam was drawn, a diagonal edge went across them. Built with waf from the chain's materialized tree in a folder of its own. The sources are the chain's: xash3d-h9-patches/patches.
-Size          : 1619968 bytes
-SHA256        : 4386BFE3516FCEF7C0C0575802B3241B5667741652731DA5FCC552FE8AFC0EB4
-MD5           : 7143B67634F7632CF57933D534F73E48
+Rebuilt 2026-12-25: engine-h9-nrsheet.patch, engine-h9-worldlist.patch, engine-h9-hudfills.patch and engine-h9-nrslots.patch (new, the chain's last links): the same picture in about half the time a frame on a large open map (h9_nr_sheet, h9_world_list, h9_hud_fills, h9_nr_slots; 0 as before). Built with waf from the chain's materialized tree in a folder of its own, with /d1trimfile and /PDBALTPATH. The sources are the chain's: xash3d-h9-patches/patches.
+Rebuilt 2026-12-25 (evening): engine-h9-texlimit.patch before those four: room for 32768 textures, and lightmap pages of 1024 x 1024 on a map that needs them.
+Size          : 1677824 bytes
+SHA256        : FD8898E7F6B068FCB7BDED766DC74E11046BF9C172CB87BC1F5AD84351907E1A
+MD5           : E593AA46DB43B73D8A9CA805A7961890
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus an uncommitted change to ref/gl/gl_studio.c (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
@@ -2595,6 +2597,140 @@ Lines of the previous diff that this build replaced, kept here:
 +			gEngfuncs.Con_Printf( S_ERROR "%s: all %d textures are in use, %s and what comes after it are not loaded\n", __func__, MAX_TEXTURES, name );
 Diff sha256 6eb7ebc5f695d23a5cc27cc00f443ad09974d55f593de8d41418b9b9a4e04941, the diff below.
 
+Generated Fri 12/25/2026, from the chain up to engine-h9-nrslots.patch (link 137) in a tree of its own, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M ref/gl/gl2_shim/fragment.glsl.inc
+ M ref/gl/gl2_shim/gl2_shim.c
+ M ref/gl/gl_backend.c
+ M ref/gl/gl_context.c
+ M ref/gl/gl_decals.c
+ M ref/gl/gl_draw.c
+ M ref/gl/gl_fbo.c
+ M ref/gl/gl_image.c
+ M ref/gl/gl_local.h
+ M ref/gl/gl_opengl.c
+ M ref/gl/gl_rmain.c
+ M ref/gl/gl_rpart.c
+ M ref/gl/gl_rsurf.c
+ M ref/gl/gl_sprite.c
+ M ref/gl/gl_studio.c
+ M ref/gl/gl_triapi.c
+ M ref/gl/gl_warp.c
+ M ref/gl/wscript
+?? ref/gl/gl_h9lod.c
+?? ref/gl/gl_h9lod.h
+?? ref/gl/gl_h9water.c
+?? ref/gl/gl_newrender.c
+?? ref/gl/gl_nrblood.c
+?? ref/gl/gl_nrblood.h
+?? ref/gl/gl_nrground.c
+?? ref/gl/gl_nrground.h
+?? ref/gl/gl_nruniform.c
+?? ref/gl/gl_nruniform.h
+?? ref/gl/gl_upscale.c
+Commits on h9 since upstream that touch these paths, oldest first:
+Lines of the previous diff that this build replaced, kept here:
++	"uniform samplerCube uEnv;\n"
++	"uniform vec4 uMode;\n"      // x glass (added on top), y alpha test, z a probe is bound, w a lightmap is bound
++	"uniform vec3 uProbePos;\n"
++	"uniform vec3 uBoxMin;\n"
++	"uniform vec3 uBoxMax;\n"
++	"uniform vec4 uLightShadow;\n" // per lamp of uLightPos: its place in the face's shadow lamps (0 to 7), -1 none
++	"uniform vec4 uBl;\n"            // x on, y one over the reach of a group
++	"uniform vec4 uLightShadow2;\n"  // uLightShadow of lamps 4 to 7
++	"uniform vec4 uLightShadow3;\n"  // and 8 to 11
++	"void probetap(samplerCube c, vec4 pp, vec3 lo, vec3 hi, float w, vec3 R, vec3 N, vec3 Nb, float bias, inout vec3 e, inout vec3 i, inout vec3 g, inout float sum)\n"
++	"	e += textureCube(c, dir, bias).rgb * w;\n"
++	"	i += textureCube(c, Nb, 9.0).rgb * w;\n"
++	"	g += textureCube(c, N, 9.0).rgb * w;\n"
++	"	for (int i = 0; i < NR_LAMPS; i++)\n"
++	"		if (uLightCol[i].a > 0.0)\n"
++	"			float isp = step(0.5, uLightPos[i].w);\n"
++	"			vec3 d = uLightPos[i].xyz - vPos * isp;\n"
++	"			wsum += lampw(i) * uLightCol[i].a / (isp * dot(d, d) + 4096.0);\n"
++	"	for (int i = 0; i < NR_LAMPS; i++)\n"
++	"		if (uLightCol[i].a > 0.0)\n"
++	"			float isp = step(0.5, uLightPos[i].w);\n"
++	"			vec3 d = uLightPos[i].xyz - vPos * isp;\n"
++	"			float share = (1.0 - gshare) * (lampw(i) * uLightCol[i].a / (isp * dist2 + 4096.0)) / max(wsum, 1.0e-6);\n"
++	"				sh = shadowAt(lampslot(i), uLightPos[i], vPos, N);\n"
++	"				float x = sqrt(dist2) / uLightPos[i].w;\n"
++	"			vec3 lc = mix(vec3(1.0), uLightCol[i].rgb, 0.6);\n"
++	"	for (int i = 0; i < NR_LAMPS; i++)\n"
++	"		if (uLightCol[i].a < 0.0)\n"
++	"			vec3 d = uLightPos[i].xyz - vPos;\n"
++	"			float x = dist / max(uLightPos[i].w, 1.0);\n"
++	"			vec3 ec = uLightCol[i].rgb * (-uLightCol[i].a * lampw(i) * win * win / (1.0 + 12.0 * x * x));\n"
++	"				vec2 she = shadowAt(lampslot(i), uLightPos[i], vPos, N);\n"
++	"	for (int k = 0; k < 8; k++)\n"
++	"		vec4 sl = uShadowL[k];\n"
++	"			env = textureCube(uEnv, dir, max(rr, rough * 0.6) * 7.0).rgb;\n"
++	"			irrt = textureCube(uEnv, Nb, 9.0).rgb;\n"
++	"			git = textureCube(uEnv, N, 9.0).rgb;\n"
++	if( defines && !Q_strncmp( source, version, sizeof( version ) - 1 ))
++	vs = NR_Compile( GL_VERTEX_SHADER_ARB, vsrc, NULL, log, sizeof( log ));
++	char def[160];
++	Q_snprintf( def, sizeof( def ), "#define NR_SPOTS %i\n%s%s", nr_maxspots, defines ? defines : "", NR_CanBlend() ? "#define NR_BLEND 1\n" : "" );
++	sp->uMode = pglGetUniformLocationARB( p, "uMode" );
++		nr.surfs[i].vfirst = -1;
++// the face's shadow lamps (those whose reach meets its box, the strongest NR_FACE_SHADOWS), uploaded when they or
++// the face's own lights change; uLightShadow tells which of its own lights has a map, and where in the list
++	int set[NR_FACE_SHADOWS], n = 0;
++	qboolean same, cached = false;
++	int own[NR_BLEND_LIGHTS];
++		if( bl )
++			VectorCopy( nrgroups[bl->group[0]].mins, mins );
++			VectorCopy( nrgroups[bl->group[0]].maxs, maxs );
++			for( int k = 1; k < bl->num; k++ )
++					mins[j] = Q_min( mins[j], nrgroups[bl->group[k]].mins[j] );
++					maxs[j] = Q_max( maxs[j], nrgroups[bl->group[k]].maxs[j] );
++		else if( grp )
++			VectorCopy( grp->mins, mins );
++			VectorCopy( grp->maxs, maxs );
++			VectorAdd( surf->info->mins, nr_faceoffset, mins );
++			VectorAdd( surf->info->maxs, nr_faceoffset, maxs );
++			lo[j] = (int)floorf( mins[j] / NR_SHGRID_CELL );
++			hi[j] = (int)floorf( maxs[j] / NR_SHGRID_CELL );
++			hi[j] = Q_min( hi[j], lo[j] + 3 );
++	same = n == nrsh_face_n;
++			const nr_shslot_t *slot = &nrsh.slots[nrsh.st[nrshl[set[i]].light].slot];
++			float face = (float)( 512 >> slot->cls );
++			st[i][0] = slot->x / (float)nrsh.size;
++			st[i][1] = slot->y / (float)nrsh.size;
++			st[i][2] = face / nrsh.size;
++			st[i][3] = ( nrshl[set[i]].needmodels && nrsh.st[nrshl[set[i]].light].lastdraw != nrsh.frame ) ? -face : face;
++			ls[i] = -1.0f;
++			for( int k = 0; k < n && own[i] >= 0 && own[i] < nrsh.numst; k++ )
++				if( set[k] == nrsh.kof[own[i]] )
++					ls[i] = (float)k;
++	memcpy( nrsh_face_set, set, sizeof( set ));
++		const nr_light_t *l;
++		if( index[i] < 0 || index[i] >= nr.numlights )
++		l = &nr.lights[index[i]];
++			Vector4Set( pos[i], -l->dir[0], -l->dir[1], -l->dir[2], 0.0f );
++			Vector4Set( col[i], l->color[0], l->color[1], l->color[2], l->intensity * 4096.0f / ( 300.0f * 300.0f + 4096.0f ));
++		else if( l->emit > 0.0f )
++			Vector4Set( pos[i], l->origin[0], l->origin[1], l->origin[2], Q_max( l->range, 64.0f ));
++			Vector4Set( col[i], l->color[0], l->color[1], l->color[2], -l->emit );
++			Vector4Set( pos[i], l->origin[0], l->origin[1], l->origin[2], Q_max( l->range, 64.0f ));
++			Vector4Set( col[i], l->color[0], l->color[1], l->color[2], l->intensity );
++	return ( h9_nr_probe_blend.value > 0.0f && !nrsub_cur && !nr_moved && nrblends && nr.cur->uBl >= 0 ) ? ns->blend : -1;
++	const qboolean blends = h9_nr_probe_blend.value > 0.0f && nrblends && nr.cur->uBl >= 0; // as NR_BlendOf
++	if( nrorder.surfaces == WORLDMODEL->surfaces && nrorder.num == num && nrorder.blends == blends )
++		f->up = s->plane && ( FBitSet( s->flags, SURF_PLANEBACK ) ? -s->plane->normal[2] : s->plane->normal[2] ) > 0.7f;
++		NR_SetMaterial( nt->mat, false, false );
++		NR_TextureFade( nt, nt->mat );
++		NR_SetMaterial( nt->floormat, false, false );
++		NR_TextureFade( nt, nt->floormat );
++	// chains per texture slot
++	if( nr.cur >= nr_ground && nr.cur < nr_ground + 2 )
++		nr.cur = NR_WithGround( &nr.split );
++		nr.cur = NR_WithGround( &nr.surf );
++		flat.face[flat.cull[num].rank].decal = true;
++		if( gl_lms.lightmap_surfaces[i] || ( worldflat && flat.page[i] >= 0 ))
+ 		es->detailchain = NULL;
+Diff sha256 d9c1270269846769947681e4ca9dc123de825041266853e213ea8590a01d28e1, the diff below.
+
 diff --git a/ref/gl/gl2_shim/fragment.glsl.inc b/ref/gl/gl2_shim/fragment.glsl.inc
 index 803bc2bf..8ecdcad1 100644
 --- a/ref/gl/gl2_shim/fragment.glsl.inc
@@ -2846,10 +2982,68 @@ index 144771cd..b9703e83 100644
  		return;
  
 diff --git a/ref/gl/gl_context.c b/ref/gl/gl_context.c
-index d32a4321..853059fa 100644
+index d32a4321..4fe5da16 100644
 --- a/ref/gl/gl_context.c
 +++ b/ref/gl/gl_context.c
-@@ -108,6 +108,8 @@ static void Mod_UnloadTextures( model_t *mod )
+@@ -44,17 +44,39 @@ static const byte *R_GetTextureOriginalBuffer( unsigned int idx )
+ =============
+ CL_FillRGBA
+ 
++H9 (engine-h9-hudfills.patch): a HUD draws a filled rectangle 1700 times a frame (a radar's rows, bars), nearly all of them one after
++another, and each switched the texture off and the blending on and both back again. They are drawn at once as before, but the switching
++back waits for the first call from outside that is not another rectangle: the tables at the end of this file send every one of
++those that touches the card's settings through R_FillsEnd.
+ =============
+ */
++static int r_fills; // the settings of a rectangle are on: 1 + (additive), 0 not
++
++static void R_FillsEnd( void )
++{
++	if( !r_fills )
++		return;
++
++	r_fills = 0;
++	pglEnable( GL_TEXTURE_2D );
++	pglDisable( GL_BLEND );
++}
++
+ static void CL_FillRGBA( int rendermode, float _x, float _y, float _w, float _h, byte r, byte g, byte b, byte a )
+ {
+-	pglDisable( GL_TEXTURE_2D );
+-	pglEnable( GL_BLEND );
+-	pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
+-	if( rendermode == kRenderTransAdd )
+-		pglBlendFunc( GL_SRC_ALPHA, GL_ONE );
+-	else
+-		pglBlendFunc( GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA );
++	const int kind = rendermode == kRenderTransAdd ? 2 : 1;
++
++	if( r_fills != kind )
++	{
++		pglDisable( GL_TEXTURE_2D );
++		pglEnable( GL_BLEND );
++		pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
++		if( rendermode == kRenderTransAdd )
++			pglBlendFunc( GL_SRC_ALPHA, GL_ONE );
++		else
++			pglBlendFunc( GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA );
++		r_fills = kind;
++	}
+ 	pglColor4ub( r, g, b, a );
+ 
+ 	pglBegin( GL_QUADS );
+@@ -64,8 +86,8 @@ static void CL_FillRGBA( int rendermode, float _x, float _y, float _w, float _h,
+ 		pglVertex2f( _x, _y + _h );
+ 	pglEnd ();
+ 
+-	pglEnable( GL_TEXTURE_2D );
+-	pglDisable( GL_BLEND );
++	if( h9_hud_fills.value <= 0.0f )
++		R_FillsEnd();
+ }
+ 
+ static qboolean Mod_LooksLikeWaterTexture( const char *name )
+@@ -108,6 +130,8 @@ static void Mod_UnloadTextures( model_t *mod )
  	switch( mod->type )
  	{
  	case mod_studio:
@@ -2858,7 +3052,7 @@ index d32a4321..853059fa 100644
  		Mod_StudioUnloadTextures( mod->cache.data );
  		break;
  	case mod_alias:
-@@ -400,6 +402,7 @@ static void R_NewMap( void )
+@@ -400,6 +424,7 @@ static void R_NewMap( void )
  	R_ClearDecals(); // clear all level decals
  
  	R_StudioResetPlayerModels();
@@ -2866,15 +3060,407 @@ index d32a4321..853059fa 100644
  
  	// clear out efrags in case the level hasn't been reloaded
  	for( int i = 0; i < WORLDMODEL->numleafs; i++ )
-@@ -432,6 +435,8 @@ static void R_NewMap( void )
+@@ -432,6 +457,243 @@ static void R_NewMap( void )
  
  	if( gEngfuncs.drawFuncs->R_NewMap != NULL )
  		gEngfuncs.drawFuncs->R_NewMap();
 +
 +	R_NewRenderPrepare();
++}
++
++// H9 (engine-h9-hudfills.patch): the calls from outside that touch the card's settings, for the tables below
++static void Fills_GL_ClearExtensions( void )
++{
++	R_FillsEnd();
++	GL_ClearExtensions();
++}
++
++static void Fills_R_BeginFrame( qboolean clearScene )
++{
++	R_FillsEnd();
++	R_BeginFrame( clearScene );
++}
++
++static void Fills_R_RenderScene( void )
++{
++	R_FillsEnd();
++	R_RenderScene();
++}
++
++static void Fills_R_EndFrame( void )
++{
++	R_FillsEnd();
++	R_EndFrame();
++}
++
++static void Fills_GL_BackendStartFrame( void )
++{
++	R_FillsEnd();
++	GL_BackendStartFrame();
++}
++
++static void Fills_GL_BackendEndFrame( void )
++{
++	R_FillsEnd();
++	GL_BackendEndFrame();
++}
++
++static void Fills_R_ClearScreen( void )
++{
++	R_FillsEnd();
++	R_ClearScreen();
++}
++
++static void Fills_R_AllowFog( qboolean allowed )
++{
++	R_FillsEnd();
++	R_AllowFog( allowed );
++}
++
++static void Fills_GL_SetRenderMode( int mode )
++{
++	R_FillsEnd();
++	GL_SetRenderMode( mode );
++}
++
++static void Fills_R_ShowTextures( void )
++{
++	R_FillsEnd();
++	R_ShowTextures();
++}
++
++static void Fills_GL_ProcessTexture( int texnum, float gamma, int topColor, int bottomColor )
++{
++	R_FillsEnd();
++	GL_ProcessTexture( texnum, gamma, topColor, bottomColor );
++}
++
++static void Fills_R_Set2DMode( qboolean enable )
++{
++	R_FillsEnd();
++	R_Set2DMode( enable );
++}
++
++static void Fills_R_DrawStretchPic( float x, float y, float w, float h, float s1, float t1, float s2, float t2, int texnum )
++{
++	R_FillsEnd();
++	R_DrawStretchPic( x, y, w, h, s1, t1, s2, t2, texnum );
++}
++
++static void Fills_CL_DrawParticles( double frametime, particle_t *particles, float partsize )
++{
++	R_FillsEnd();
++	CL_DrawParticles( frametime, particles, partsize );
++}
++
++static void Fills_CL_DrawTracers( double frametime, particle_t *tracers )
++{
++	R_FillsEnd();
++	CL_DrawTracers( frametime, tracers );
++}
++
++static void Fills_CL_DrawBeams( int fTrans, BEAM *beams )
++{
++	R_FillsEnd();
++	CL_DrawBeams( fTrans, beams );
++}
++
++static void Fills_GL_UpdateTexture( int texnum, int cols, int rows, int width, int height, const byte *buffer, pixformat_t fmt )
++{
++	R_FillsEnd();
++	GL_UpdateTexture( texnum, cols, rows, width, height, buffer, fmt );
++}
++
++static void Fills_GL_Bind( int tmu, unsigned int texnum )
++{
++	R_FillsEnd();
++	GL_Bind( tmu, texnum );
++}
++
++static void Fills_R_RenderFrame( const ref_viewpass_t *vp )
++{
++	R_FillsEnd();
++	R_RenderFrame( vp );
++}
++
++static void Fills_R_NewMap( void )
++{
++	R_FillsEnd();
++	R_NewMap();
++}
++
++static void Fills_TriRenderMode( int mode )
++{
++	R_FillsEnd();
++	TriRenderMode( mode );
++}
++
++static void Fills_TriBegin( int mode )
++{
++	R_FillsEnd();
++	TriBegin( mode );
++}
++
++static void Fills_TriCullFace( TRICULLSTYLE mode )
++{
++	R_FillsEnd();
++	TriCullFace( mode );
++}
++
++static void Fills_VGUI_SetupDrawing( qboolean rect )
++{
++	R_FillsEnd();
++	VGUI_SetupDrawing( rect );
++}
++
++static void Fills_GL_SelectTexture( int tmu )
++{
++	R_FillsEnd();
++	GL_SelectTexture( tmu );
++}
++
++static void Fills_GL_CleanUpTextureUnits( int last )
++{
++	R_FillsEnd();
++	GL_CleanUpTextureUnits( last );
++}
++
++static void Fills_GL_TexGen( unsigned int coord, unsigned int mode )
++{
++	R_FillsEnd();
++	GL_TexGen( coord, mode );
++}
++
++static void Fills_GL_TextureTarget( unsigned int target )
++{
++	R_FillsEnd();
++	GL_TextureTarget( target );
++}
++
++static void Fills_GL_LoadTexMatrixExt( const float *m )
++{
++	R_FillsEnd();
++	GL_LoadTexMatrixExt( m );
++}
++
++static void Fills_GL_LoadIdentityTexMatrix( void )
++{
++	R_FillsEnd();
++	GL_LoadIdentityTexMatrix();
++}
++
++static void Fills_GL_SetTexCoordArrayMode( unsigned int mode )
++{
++	R_FillsEnd();
++	GL_SetTexCoordArrayMode( mode );
++}
++
++static void Fills_DrawSingleDecal( decal_t *decal, msurface_t *fa )
++{
++	R_FillsEnd();
++	DrawSingleDecal( decal, fa );
++}
++
++static void Fills_CL_DrawParticlesExternal( const ref_viewpass_t *rvp, qboolean trans, float frametime )
++{
++	R_FillsEnd();
++	CL_DrawParticlesExternal( rvp, trans, frametime );
++}
++
++static void Fills_TriFog( float color[3], float start, float end, int on )
++{
++	R_FillsEnd();
++	TriFog( color, start, end, on );
++}
++
++static int Fills_GL_LoadTextureFromBuffer( const char *name, rgbdata_t *pic, texFlags_t flags, qboolean update )
++{
++	R_FillsEnd();
++	return GL_LoadTextureFromBuffer( name, pic, flags, update );
++}
++
++static int Fills_GL_CreateTexture( const char *name, int width, int height, const void *buffer, texFlags_t flags )
++{
++	R_FillsEnd();
++	return GL_CreateTexture( name, width, height, buffer, flags );
++}
++
++static int Fills_GL_LoadTexture( const char *name, const byte *buf, size_t size, int flags )
++{
++	R_FillsEnd();
++	return GL_LoadTexture( name, buf, size, flags );
++}
++
++static qboolean Fills_VID_ScreenShot( const char *filename, int shot_type )
++{
++	R_FillsEnd();
++	return VID_ScreenShot( filename, shot_type );
++}
++
++static qboolean Fills_VID_CubemapShot( const char *base, uint size, const float *vieworg, qboolean skyshot )
++{
++	R_FillsEnd();
++	return VID_CubemapShot( base, size, vieworg, skyshot );
  }
  
  static void R_FillRenderAPI( render_api_t *api )
+@@ -440,21 +702,21 @@ static void R_FillRenderAPI( render_api_t *api )
+ 	api->GetFrameTime             = R_GetFrameTime;
+ 	api->R_SetCurrentEntity       = R_SetCurrentEntity;
+ 	api->R_SetCurrentModel        = R_SetCurrentModel;
+-	api->GL_CreateTexture         = GL_CreateTexture;
++	api->GL_CreateTexture         = Fills_GL_CreateTexture;
+ 	api->GL_LoadTextureArray      = GL_LoadTextureArray;
+ 	api->GL_CreateTextureArray    = GL_CreateTextureArray;
+-	api->DrawSingleDecal          = DrawSingleDecal;
++	api->DrawSingleDecal          = Fills_DrawSingleDecal;
+ 	api->R_DecalSetupVerts        = R_DecalSetupVerts;
+ 	api->R_EntityRemoveDecals     = R_EntityRemoveDecals;
+-	api->GL_SelectTexture         = GL_SelectTexture;
+-	api->GL_LoadTextureMatrix     = GL_LoadTexMatrixExt;
+-	api->GL_TexMatrixIdentity     = GL_LoadIdentityTexMatrix;
+-	api->GL_CleanUpTextureUnits   = GL_CleanUpTextureUnits;
+-	api->GL_TexGen                = GL_TexGen;
+-	api->GL_TextureTarget         = GL_TextureTarget;
+-	api->GL_TexCoordArrayMode     = GL_SetTexCoordArrayMode;
++	api->GL_SelectTexture         = Fills_GL_SelectTexture;
++	api->GL_LoadTextureMatrix     = Fills_GL_LoadTexMatrixExt;
++	api->GL_TexMatrixIdentity     = Fills_GL_LoadIdentityTexMatrix;
++	api->GL_CleanUpTextureUnits   = Fills_GL_CleanUpTextureUnits;
++	api->GL_TexGen                = Fills_GL_TexGen;
++	api->GL_TextureTarget         = Fills_GL_TextureTarget;
++	api->GL_TexCoordArrayMode     = Fills_GL_SetTexCoordArrayMode;
+ 	api->GL_UpdateTexSize         = GL_UpdateTexSize;
+-	api->GL_DrawParticles         = CL_DrawParticlesExternal;
++	api->GL_DrawParticles         = Fills_CL_DrawParticlesExternal;
+ 	api->LightVec                 = R_LightVec;
+ 	api->StudioGetTexture         = R_StudioGetTexture;
+ 	api->GL_GetProcAddress        = R_GetProcAddress;
+@@ -463,7 +725,7 @@ static void R_FillRenderAPI( render_api_t *api )
+ static void R_FillTriAPI( triangleapi_t *api )
+ {
+ 	api->TexCoord2f    = TriTexCoord2f;
+-	api->Fog           = TriFog;
++	api->Fog           = Fills_TriFog;
+ 	api->ScreenToWorld = R_ScreenToWorld;
+ 	api->GetMatrix     = TriGetMatrix;
+ 	api->FogParams     = TriFogParams;
+@@ -478,39 +740,39 @@ const ref_interface_t gReffuncs =
+ 
+ 	GL_SetupAttributes,
+ 	GL_InitExtensions,
+-	GL_ClearExtensions,
++	Fills_GL_ClearExtensions,
+ 
+ 	R_GammaChanged,
+-	R_BeginFrame,
+-	R_RenderScene,
+-	R_EndFrame,
++	Fills_R_BeginFrame,
++	Fills_R_RenderScene,
++	Fills_R_EndFrame,
+ 	R_PushScene,
+ 	R_PopScene,
+-	GL_BackendStartFrame,
+-	GL_BackendEndFrame,
++	Fills_GL_BackendStartFrame,
++	Fills_GL_BackendEndFrame,
+ 
+-	R_ClearScreen,
+-	R_AllowFog,
+-	GL_SetRenderMode,
++	Fills_R_ClearScreen,
++	Fills_R_AllowFog,
++	Fills_GL_SetRenderMode,
+ 
+ 	R_AddEntity,
+ 	R_ProcessEntData,
+ 
+-	R_ShowTextures,
++	Fills_R_ShowTextures,
+ 
+ 	R_GetTextureOriginalBuffer,
+-	GL_LoadTextureFromBuffer,
+-	GL_ProcessTexture,
++	Fills_GL_LoadTextureFromBuffer,
++	Fills_GL_ProcessTexture,
+ 	R_SetupSky,
+ 
+-	R_Set2DMode,
++	Fills_R_Set2DMode,
+ 	R_Set2DOffset,
+-	R_DrawStretchPic,
++	Fills_R_DrawStretchPic,
+ 	CL_FillRGBA,
+ 	R_WorldToScreen,
+ 
+-	VID_ScreenShot,
+-	VID_CubemapShot,
++	Fills_VID_ScreenShot,
++	Fills_VID_CubemapShot,
+ 
+ 	R_LightPoint,
+ 
+@@ -532,46 +794,46 @@ const ref_interface_t gReffuncs =
+ 	Mod_ProcessRenderData,
+ 	Mod_StudioLoadTextures,
+ 
+-	CL_DrawParticles,
+-	CL_DrawTracers,
+-	CL_DrawBeams,
++	Fills_CL_DrawParticles,
++	Fills_CL_DrawTracers,
++	Fills_CL_DrawBeams,
+ 
+ 	GL_RefGetParm,
+ 
+ 	R_GetDetailScaleForTexture,
+ 	R_SetDetailScaleForTexture,
+ 
+-	GL_CreateTexture,
++	Fills_GL_CreateTexture,
+ 	GL_FindTexture,
+ 	GL_TextureName,
+ 	GL_TextureData,
+-	GL_LoadTexture,
++	Fills_GL_LoadTexture,
+ 	GL_FreeTexture,
+ 	R_OverrideTextureSourceSize,
+ 
+-	GL_UpdateTexture,
++	Fills_GL_UpdateTexture,
+ 
+-	GL_Bind,
++	Fills_GL_Bind,
+ 
+-	R_RenderFrame,
++	Fills_R_RenderFrame,
+ 	Mod_SetOrthoBounds,
+ 	R_SpeedsMessage,
+ 	Mod_GetCurrentVis,
+-	R_NewMap,
++	Fills_R_NewMap,
+ 	R_ClearScene,
+ 
+-	TriRenderMode,
+-	TriBegin,
++	Fills_TriRenderMode,
++	Fills_TriBegin,
+ 	TriEnd,
+ 	_TriColor4f,
+ 	_TriColor4ub,
+ 	TriVertex3fv,
+ 	TriVertex3f,
+-	TriCullFace,
++	Fills_TriCullFace,
+ 
+ 	R_FillRenderAPI,
+ 	R_FillTriAPI,
+ 
+-	VGUI_SetupDrawing,
++	Fills_VGUI_SetupDrawing,
+ };
+ 
 diff --git a/ref/gl/gl_decals.c b/ref/gl/gl_decals.c
 index 1b3fc6df..44b331fa 100644
 --- a/ref/gl/gl_decals.c
@@ -6430,7 +7016,7 @@ index fb0af14f..2159603f 100644
  		return true;
  
 diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
-index 1e4d23e9..0449315b 100644
+index 1e4d23e9..c46a39e2 100644
 --- a/ref/gl/gl_local.h
 +++ b/ref/gl/gl_local.h
 @@ -59,7 +59,9 @@ void VGL_ShimEndFrame( void );
@@ -6520,7 +7106,7 @@ index 1e4d23e9..0449315b 100644
  static inline void GL_BindWindowTarget( void ) { }
  static inline void GL_PresentScreenTarget( void ) { }
  static inline void GL_GetSceneTargetSize( int *width, int *height )
-@@ -367,6 +402,101 @@ static inline void GL_GetSceneTargetSize( int *width, int *height )
+@@ -367,6 +402,119 @@ static inline void GL_GetSceneTargetSize( int *width, int *height )
  }
  #endif // !XASH_GLES || !XASH_GL_STATIC
  
@@ -6546,7 +7132,17 @@ index 1e4d23e9..0449315b 100644
 +{
 +	const texture_t	*texture;
 +	int		first, end;	// its faces' places
++	int		group, numgroups;	// its groups (engine-h9-worldlist.patch)
 +} worldflat_seg_t;
++
++// H9 (engine-h9-worldlist.patch): the faces of a texture that lie on one lightmap page and as a floor does or not, places in a row
++typedef struct
++{
++	int		first, end;	// their places
++	int		at, num;		// this view's: their triangles in the list
++	short		page;
++	byte		up;
++} worldflat_group_t;
 +
 +typedef struct
 +{
@@ -6557,9 +7153,17 @@ index 1e4d23e9..0449315b 100644
 +	worldflat_seg_t	*segs;
 +	int		numsegs;
 +	msurface_t	**surf;		// by place
++	qboolean		list;		// this view's triangles are in the index buffer, group by group
++	GLuint		ibo;
++	worldflat_group_t	*groups;
++	int		numgroups;
 +} worldflat_t;
 +
 +extern worldflat_t r_worldflat;
++extern convar_t h9_world_list;
++extern convar_t h9_hud_fills; // H9 (engine-h9-hudfills.patch), gl_context.c
++int R_WorldBatchFirst( const msurface_t *surf );   // the face's first corner in the world's buffer, -1 it is not in it
++qboolean R_WorldBatchFits( const msurface_t *surf ); // it belongs in there
 +qboolean R_WorldFaceSeen( const msurface_t *surf ); // in a leaf this view sees: surf->visframe where the walk writes it
 +void R_WorldFlatDecal( const msurface_t *surf );    // it has a decal now
 +
@@ -6622,7 +7226,7 @@ index 1e4d23e9..0449315b 100644
  //
  // gl_draw.c
  //
-@@ -419,6 +549,7 @@ void R_FindViewLeaf( void );
+@@ -419,6 +567,7 @@ void R_FindViewLeaf( void );
  void R_PushScene( void );
  void R_PopScene( void );
  void R_DrawFog( void );
@@ -6630,7 +7234,7 @@ index 1e4d23e9..0449315b 100644
  int CL_FxBlend( cl_entity_t *e );
  
  //
-@@ -486,6 +617,7 @@ void R_AliasInit( void );
+@@ -486,6 +635,7 @@ void R_AliasInit( void );
  //
  void R_AddSkyBoxSurface( msurface_t *fa );
  void R_ClearSkyBox( void );
@@ -6638,7 +7242,7 @@ index 1e4d23e9..0449315b 100644
  void R_DrawSkyBox( void );
  void R_DrawClouds( void );
  void R_UnloadSkybox( void );
-@@ -678,6 +810,8 @@ typedef struct
+@@ -678,6 +828,8 @@ typedef struct
  	qboolean		stencilEnabled;
  	qboolean		in2DMode;
  	qboolean		sceneTargetDrawn;
@@ -6647,7 +7251,7 @@ index 1e4d23e9..0449315b 100644
  	vec2_t		offset2D;
  
  	polyoffset_state_t polyoffset_state[2];
-@@ -776,6 +910,9 @@ extern convar_t	gl_texture_lodbias;
+@@ -776,6 +928,9 @@ extern convar_t	gl_texture_lodbias;
  extern convar_t	gl_texture_nearest;
  extern convar_t	gl_lightmap_nearest;
  extern convar_t	gl_fbo_nearest;
@@ -6657,7 +7261,7 @@ index 1e4d23e9..0449315b 100644
  extern convar_t	gl_keeptjunctions;
  extern convar_t	gl_round_down;
  extern convar_t	gl_wireframe;
-@@ -797,6 +934,14 @@ extern convar_t	r_novis;
+@@ -797,6 +952,14 @@ extern convar_t	r_novis;
  extern convar_t	r_nocull;
  extern convar_t	r_lockpvs;
  extern convar_t	r_lockfrustum;
@@ -6672,7 +7276,7 @@ index 1e4d23e9..0449315b 100644
  extern convar_t	r_traceglow;
  extern convar_t	r_vbo;
  extern convar_t	r_vbo_dlightmode;
-@@ -811,6 +956,10 @@ extern convar_t r_ripple_updatetime;
+@@ -811,6 +974,10 @@ extern convar_t r_ripple_updatetime;
  extern convar_t r_ripple_spawntime;
  extern convar_t r_large_lightmaps;
  extern convar_t r_scene_scale;
@@ -6685,10 +7289,10 @@ index 1e4d23e9..0449315b 100644
  // engine shared convars
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
 new file mode 100644
-index 00000000..a529badb
+index 00000000..f155fe3f
 --- /dev/null
 +++ b/ref/gl/gl_newrender.c
-@@ -0,0 +1,11176 @@
+@@ -0,0 +1,12286 @@
 +/*
 +gl_newrender.c - h9_newrenderer: HAVOC 9's own lighting, materials, reflections and colour pass for every map
 +Copyright (C) 2026 Project HAVOC 9
@@ -6767,6 +7371,8 @@ index 00000000..a529badb
 +CVAR_DEFINE_AUTO( h9_nr_probes, "64", FCVAR_ARCHIVE, "h9_newrenderer: most reflection probes a map gets (0 none, up to 128)" );
 +CVAR_DEFINE_AUTO( h9_nr_probe_blend, "1", FCVAR_ARCHIVE, "h9_newrenderer: where two parts of one floor or wall meet, their reflections and lamps fade into each other (0 a hard line, 1 on)" );
 +CVAR_DEFINE_AUTO( h9_nr_order, "1", 0, "h9_newrenderer: the order the map's faces are drawn in is worked out once a map, not in every frame: the same picture, less work (0 as before)" );
++CVAR_DEFINE_AUTO( h9_nr_slots, "1", 0, "h9_newrenderer: 1: for a door, a lamp or another thing of the map only the textures it has are gone through (the same picture, less work on a map with many textures and many such things); 0: all of the map's, as before" );
++CVAR_DEFINE_AUTO( h9_nr_sheet, "1", 0, "h9_newrenderer: the lamps, probes and shadow lamps of all the map's faces lie on the graphics card, and a texture's faces are drawn in one go: the same picture, far fewer draw calls (1 where a scene has enough of them to gain by it, 2 always, 0 as before)" );
 +CVAR_DEFINE_AUTO( h9_nr_pick, "1", 0, "h9_newrenderer: which lamps' shadows can fall on a part of the map is looked up once a map, not in every frame (0 as before)" );
 +CVAR_DEFINE_AUTO( h9_nr_probe_size, "128", FCVAR_ARCHIVE, "h9_newrenderer: a probe cubemap's face size (32 to 512)" );
 +// H9 (engine-h9-viewdist.patch): shadow maps only for the lamps near the eye
@@ -6835,6 +7441,8 @@ index 00000000..a529badb
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_probes );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_probe_blend );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_order );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_sheet );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_slots );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_pick );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_probe_size );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_viewmodel );
@@ -7169,6 +7777,7 @@ index 00000000..a529badb
 +	qboolean active;   // its arrays bound for the list being drawn
 +	unsigned int *idx; // the run being gathered
 +	int numidx, maxidx;
++	int numverts;
 +	msurface_t **sort;
 +} nrvb;
 +
@@ -7321,6 +7930,9 @@ index 00000000..a529badb
 +*/
 +static const char nr_surface_vs[] =
 +	"#version 110\n"
++	"#ifdef NR_SHEET\n"
++	"#define varying out\n"
++	"#endif\n"
 +	"uniform mat4 uObj;\n"
 +	"varying vec2 vTc;\n"
 +	"varying vec2 vLm;\n"
@@ -7331,9 +7943,35 @@ index 00000000..a529badb
 +	"varying vec3 vT;\n"
 +	"uniform vec4 uShip;\n"
 +	"varying vec4 vShip;\n"
++	"#ifdef NR_SHEET\n"
++	"flat varying float vState;\n"
++	"flat varying vec4 vHead;\n"
++	"flat varying vec4 vPb0;\n"
++	"flat varying vec4 vPb1;\n"
++	"flat varying vec4 vPb2;\n"
++	"flat varying vec4 vShA;\n"
++	"flat varying vec4 vShB;\n"
++	"flat varying vec4 vShS;\n"
++	"uniform sampler2D uSheet;\n"
++	"uniform sampler2D uSheetNow;\n"
++	"#endif\n"
 +	"void main()\n"
 +	"{\n"
 +	"	gl_Position = ftransform();\n"
++	"#ifdef NR_SHEET\n"
++	"	vState = gl_MultiTexCoord6.x;\n"
++	"	int id = int(vState + 0.5);\n"
++	"	ivec2 at = ivec2((id & 31) * 64, id >> 5);\n"
++	"	vHead = texelFetch(uSheet, at, 0);\n"
++	"	vPb0 = texelFetch(uSheet, at + ivec2(44, 0), 0);\n"
++	"	vPb1 = texelFetch(uSheet, at + ivec2(48, 0), 0);\n"
++	"	vPb2 = texelFetch(uSheet, at + ivec2(52, 0), 0);\n"
++	"	at = ivec2((id & 255) * 8, id >> 8);\n"
++	"	vPb2.w = texelFetch(uSheetNow, at, 0).x;\n"
++	"	vShA = texelFetch(uSheetNow, at + ivec2(1, 0), 0);\n"
++	"	vShB = texelFetch(uSheetNow, at + ivec2(2, 0), 0);\n"
++	"	vShS = vPb2.w > 0.5 ? texelFetch(uSheetNow, at + ivec2(3, 0), 0) : vec4(-1.0);\n"
++	"#endif\n"
 +	"	vShip = uShip.x > 0.0 ? vec4(gl_MultiTexCoord4.xyz, gl_MultiTexCoord4.w * uShip.x) : vec4(gl_MultiTexCoord4.xyz, 0.0);\n"
 +	"	vTc = gl_MultiTexCoord0.xy;\n"
 +	"	vLm = gl_MultiTexCoord1.xy;\n"
@@ -7346,17 +7984,32 @@ index 00000000..a529badb
 +
 +static const char nr_surface_fs[] =
 +	"#version 110\n"
++	"#ifdef NR_SHEET\n"
++	"#define varying in\n"
++	"#endif\n"
 +	"uniform sampler2D uBase;\n"
 +	"uniform sampler2D uLight;\n"
 +	"uniform sampler2D uNorm;\n"
-+	"uniform samplerCube uEnv;\n"
++	// what a face has of its own (NR_PER) is a uniform, set between two draw calls; with NR_SHEET it is read from the sheet
++	// by the face's number (sheetload), and the probes are the layers of one texture
++	"#ifdef NR_SHEET\n"
++	"#define NR_PER\n"
++	"#define NR_CUBE float\n"
++	"#define NR_ENV(c, d, b) texture(uProbes, vec4(d, c), b)\n"
++	"uniform samplerCubeArray uProbes;\n"
++	"#else\n"
++	"#define NR_PER uniform\n"
++	"#define NR_CUBE samplerCube\n"
++	"#define NR_ENV(c, d, b) textureCube (c, d, b)\n"
++	"#endif\n"
++	"NR_PER NR_CUBE uEnv;\n"
 +	"uniform vec3 uEye;\n"
 +	"uniform vec4 uMatF0;\n"     // rgb a dielectric's F0, a roughness
 +	"uniform vec4 uMatA;\n"      // x metalness, y reflection, z highlights, w relief
 +	"uniform vec4 uMatTint;\n"   // rgb a metal's tint, a how far F0 goes to it
 +	"uniform vec4 uGlobal;\n"    // x lightmap scale, y highlights, z reflections, w relief
 +	"uniform vec4 uLight2;\n"    // x the lamps' own light (h9_nr_lighting), y bounce (h9_nr_bounce)
-+	"uniform vec4 uMode;\n"      // x glass (added on top), y alpha test, z a probe is bound, w a lightmap is bound
++	"NR_PER vec4 uMode;\n"      // x glass (added on top), y alpha test, z a probe is bound, w a lightmap is bound
 +	"uniform vec4 uLmTexel;\n"   // xy one luxel in the lightmap page, z the lightmap slope's share of the light
 +	"#ifndef NR_SPOTS\n"
 +	"#define NR_SPOTS 8\n"
@@ -7366,13 +8019,15 @@ index 00000000..a529badb
 +	"#else\n"
 +	"#define NR_LAMPS 4\n"
 +	"#endif\n"
++	"#ifndef NR_SHEET\n"
 +	"uniform vec4 uLightPos[NR_LAMPS];\n" // xyz a lamp's origin or the way to the sun; w the lamp's range, 0 for the sun
 +	"uniform vec4 uLightCol[NR_LAMPS];\n" // rgb the colour, a the brightness as the map gives it, 0 unused
++	"#endif\n"
 +	"uniform vec4 uDlPos[4];\n"  // xyz origin, w radius (0 unused)
 +	"uniform vec4 uDlCol[4];\n"
-+	"uniform vec3 uProbePos;\n"
-+	"uniform vec3 uBoxMin;\n"
-+	"uniform vec3 uBoxMax;\n"
++	"NR_PER vec3 uProbePos;\n"
++	"NR_PER vec3 uBoxMin;\n"
++	"NR_PER vec3 uBoxMax;\n"
 +	"uniform vec4 uFog;\n"       // x 0 none, 1 linear, 2 exp, 3 exp2; y density, z start, w end
 +	"uniform vec4 uDebug;\n"     // x h9_nr_debug, yzw the material's colour for view 3
 +	"uniform vec4 uEmit;\n"      // x h9_nr_emitters
@@ -7381,13 +8036,15 @@ index 00000000..a529badb
 +	"uniform mat4 uPrevVP;\n"
 +	"uniform vec4 uSSR;\n"       // x on, y near, z far of the frame before
 +	"uniform vec4 uRefBase;\n"   // x h9_nr_reflect_base, y indirect light (h9_nr_gi)
-+	"uniform vec4 uLightShadow;\n" // per lamp of uLightPos: its place in the face's shadow lamps (0 to 7), -1 none
++	"NR_PER vec4 uLightShadow;\n" // per lamp of uLightPos: its place in the face's shadow lamps (0 to 7), -1 none
 +	"uniform vec4 uShadowParm;\n"  // y how much a model's shadow takes from the lamp's share, w contact shadows
 +	"uniform vec4 uContact[8];\n"  // the models of the frame before: xy the middle, z the feet, w the radius (0 none)
++	"#ifndef NR_SHEET\n"
 +	"uniform vec4 uShadowL[8];\n"  // the shadow-mapped lamps: xyz origin, w range (0 none)
 +	"uniform vec4 uShadowI;\n"     // their brightness (lamps 0 to 3), as the face lights' uLightCol.a
 +	"uniform vec4 uShadowI2;\n"    // lamps 4 to 7
 +	"uniform vec4 uShadowT[8];\n"  // their tiles in the atlas: xy the slot's corner, z one face's size (0 to 1), w in texels (negative: models not drawn this frame)
++	"#endif\n"
 +	"uniform vec4 uSpotPos[NR_SPOTS];\n"  // the flashlights: xyz the lens, w the reach (0 none)
 +	"uniform vec4 uSpotDir[NR_SPOTS];\n"  // xyz the way it points, w the cosine of the cone's outer edge
 +	"uniform vec4 uSpotCol[NR_SPOTS];\n"  // rgb its light, a the cosine of the cone's inner edge
@@ -7406,6 +8063,53 @@ index 00000000..a529badb
 +	"varying vec4 vShip;\n"     // rgb the map's light here against the ship's baked average, a how much of it counts: 1 outside, 0 inside; a model's: rgb its light at this vertex, a 0
 +	"\n"
 +	NR_GROUND_DECL
++	// the face's row of the sheet (NR_SheetBuild) and its shadow lamps of this frame (NR_SheetState). What nearly every pixel needs comes from
++	// the vertex shader, the rest is read where it is used and only as much of it as the face has: copying all of it for every
++	// pixel cost more than the whole pass
++	"#ifdef NR_SHEET\n"
++	"flat varying float vState;\n"
++	"flat varying vec4 vHead;\n"
++	"flat varying vec4 vPb0;\n"
++	"flat varying vec4 vPb1;\n"
++	"flat varying vec4 vPb2;\n"
++	"flat varying vec4 vShA;\n"
++	"flat varying vec4 vShB;\n"
++	"flat varying vec4 vShS;\n"
++	"uniform sampler2D uSheet;\n"
++	"uniform sampler2D uSheetNow;\n"
++	"uniform sampler2D uSheetLamps;\n"
++	"uniform vec4 uModeU;\n"
++	"ivec2 sheetat;\n"
++	"int lamps, shadows;\n"
++	"ivec4 lampbits;\n"
++	"vec4 bits4(int b)\n"
++	"{\n"
++	"	return vec4((ivec4(b) >> ivec4(0, 1, 2, 3)) & 1);\n"
++	"}\n"
++	"vec4 sheet(int x)\n"
++	"{\n"
++	"	return texelFetch(uSheet, sheetat + ivec2(x, 0), 0);\n"
++	"}\n"
++	"vec4 shadowlamp(int k, int what)\n"
++	"{\n"
++	"	return texelFetch(uSheetLamps, ivec2(int(k < 4 ? vShA[k] : vShB[k - 4]), what), 0);\n"
++	"}\n"
++	"#define NR_LAMPNUM lamps\n"
++	"#define NR_EMITNUM (vHead.x > 1.5 ? lamps : 0)\n"
++	"#define NR_SHADOWNUM shadows\n"
++	"#define NR_LAMP(i) vec4 lamppos = sheet(4 + i), lampcol = sheet(16 + i);\n"
++	"#define NR_LPOS(i) lamppos\n"
++	"#define NR_LCOL(i) lampcol\n"
++	"#define NR_SHADOWL(k) shadowlamp(k, 0)\n"
++	"#else\n"
++	"#define NR_LAMPNUM NR_LAMPS\n"
++	"#define NR_EMITNUM NR_LAMPS\n"
++	"#define NR_SHADOWNUM 8\n"
++	"#define NR_LAMP(i)\n"
++	"#define NR_LPOS(i) uLightPos[i]\n"
++	"#define NR_LCOL(i) uLightCol[i]\n"
++	"#define NR_SHADOWL(k) uShadowL[k]\n"
++	"#endif\n"
 +	"float lum(vec3 c)\n"
 +	"{\n"
 +	"	return dot(c, vec3(0.2126, 0.7152, 0.0722));\n"
@@ -7415,13 +8119,16 @@ index 00000000..a529badb
 +	// it, each weighted by how near the pixel is to that group's box. The weight comes from the place alone, so both sides of a
 +	// seam get the same light
 +	"#if defined(NR_BLEND) && !defined(NR_MODEL)\n"
-+	"uniform vec4 uBl;\n"            // x on, y one over the reach of a group
++	"NR_PER vec4 uBl;\n"            // x on, y one over the reach of a group
++	"#ifndef NR_SHEET\n"
 +	"uniform vec4 uGrMin[8];\n"      // the groups' boxes; w 0 unused
 +	"uniform vec4 uGrMax[8];\n"
 +	"uniform vec4 uLightMask[NR_LAMPS];\n"  // per lamp: which of the first four groups it lights
 +	"uniform vec4 uLightMaskB[NR_LAMPS];\n" // and of the other four
-+	"uniform vec4 uLightShadow2;\n"  // uLightShadow of lamps 4 to 7
-+	"uniform vec4 uLightShadow3;\n"  // and 8 to 11
++	"#endif\n"
++	"NR_PER vec4 uLightShadow2;\n"  // uLightShadow of lamps 4 to 7
++	"NR_PER vec4 uLightShadow3;\n"  // and 8 to 11
++	"#ifndef NR_SHEET\n"
 +	"uniform vec4 uPbMask[4];\n"     // per probe: which of the groups have it
 +	"uniform vec4 uPbMaskB[4];\n"
 +	"uniform vec4 uPbPos[4];\n"      // the groups' probes; w 0 none
@@ -7430,6 +8137,7 @@ index 00000000..a529badb
 +	"uniform samplerCube uEnvB1;\n"
 +	"uniform samplerCube uEnvB2;\n"
 +	"uniform samplerCube uEnvB3;\n"
++	"#endif\n"
 +	"vec4 gw, gwb;\n"
 +	"float groupw(vec4 lo, vec4 hi)\n"
 +	"{\n"
@@ -7438,7 +8146,14 @@ index 00000000..a529badb
 +	"}\n"
 +	"float lampw(int i)\n"
 +	"{\n"
++	"#ifdef NR_SHEET\n"
++	"	if (uBl.x < 0.5)\n"
++	"		return 1.0;\n"
++	"	int b = lampbits[i / 3] >> ((i % 3) * 8);\n"
++	"	return dot(bits4(b), gw) + dot(bits4(b >> 4), gwb);\n"
++	"#else\n"
 +	"	return uBl.x > 0.5 ? dot(uLightMask[i], gw) + dot(uLightMaskB[i], gwb) : 1.0;\n"
++	"#endif\n"
 +	"}\n"
 +	"float lampslot(int i)\n"
 +	"{\n"
@@ -7449,7 +8164,7 @@ index 00000000..a529badb
 +	"	return dot(uLightShadow3, vec4(float(i == 8), float(i == 9), float(i == 10), float(i == 11)));\n"
 +	"}\n"
 +	// what one probe's room throws at the pixel: the mirrored room, the light round the relief's normal and round the face's
-+	"void probetap(samplerCube c, vec4 pp, vec3 lo, vec3 hi, float w, vec3 R, vec3 N, vec3 Nb, float bias, inout vec3 e, inout vec3 i, inout vec3 g, inout float sum)\n"
++	"void probetap(NR_CUBE c, vec4 pp, vec3 lo, vec3 hi, float w, vec3 R, vec3 N, vec3 Nb, float bias, inout vec3 e, inout vec3 i, inout vec3 g, inout float sum)\n"
 +	"{\n"
 +	"	vec3 dir = R;\n"
 +	"	if (hi.x > lo.x)\n"
@@ -7462,9 +8177,9 @@ index 00000000..a529badb
 +	"		dir = vPos + R * max(min(min(tf.x, tf.y), tf.z), 0.0) - pp.xyz;\n"
 +	"	}\n"
 +	"	w *= pp.w;\n"
-+	"	e += textureCube(c, dir, bias).rgb * w;\n"
-+	"	i += textureCube(c, Nb, 9.0).rgb * w;\n"
-+	"	g += textureCube(c, N, 9.0).rgb * w;\n"
++	"	e += NR_ENV(c, dir, bias).rgb * w;\n"
++	"	i += NR_ENV(c, Nb, 9.0).rgb * w;\n"
++	"	g += NR_ENV(c, N, 9.0).rgb * w;\n"
 +	"	sum += w;\n"
 +	"}\n"
 +	"#else\n"
@@ -7499,6 +8214,9 @@ index 00000000..a529badb
 +	"uniform sampler2D uShadowAtlas;\n"
 +	"vec4 shadowTile(float slot)\n"
 +	"{\n"
++	"#ifdef NR_SHEET\n"
++	"	return shadowlamp(int(slot + 0.5), 2);\n"
++	"#else\n"
 +	"	if (slot < 0.5) return uShadowT[0];\n"
 +	"	if (slot < 1.5) return uShadowT[1];\n"
 +	"	if (slot < 2.5) return uShadowT[2];\n"
@@ -7507,6 +8225,7 @@ index 00000000..a529badb
 +	"	if (slot < 5.5) return uShadowT[5];\n"
 +	"	if (slot < 6.5) return uShadowT[6];\n"
 +	"	return uShadowT[7];\n"
++	"#endif\n"
 +	"}\n"
 +	"\n"
 +	// a direction from the lamp to its cube face (GL's layout: +x -x +y -y +z -z, three across and two down in the
@@ -7627,8 +8346,41 @@ index 00000000..a529badb
 +	"	return vec3(0.0);\n"
 +	"}\n"
 +	"\n"
++	"#ifdef NR_SHEET\n"
++	"vec4 sheetgroups;\n"
++	"void sheetload()\n"
++	"{\n"
++	"	int id = int(vState + 0.5);\n"
++	"	sheetat = ivec2((id & 31) * 64, id >> 5);\n"
++	"	lamps = int(vHead.w);\n"
++	"	shadows = int(vPb2.w);\n"
++	"	uMode = vec4(uModeU.xy, fract(vHead.x * 0.5) * 2.0, uModeU.w * vHead.y);\n"
++	"	uBl = vec4(vHead.z, vHead.z > 0.5 ? NR_SHEET_REACH : 0.0, 0.0, 0.0);\n"
++	"	uProbePos = vPb0.xyz;\n"
++	"	uBoxMin = vPb1.xyz;\n"
++	"	uBoxMax = vPb2.xyz;\n"
++	"	uEnv = vPb1.w;\n"
++	"	uLightShadow = vShS;\n"
++	"	uLightShadow2 = uLightShadow3 = vec4(-1.0);\n"
++	"	if (uBl.x > 0.5)\n"
++	"	{\n"
++	"		lampbits = ivec4(sheet(1));\n"
++	"		sheetgroups = sheet(2);\n"
++	"		if (shadows > 0 && lamps > 4)\n"
++	"		{\n"
++	"			ivec2 at = ivec2((id & 255) * 8, id >> 8);\n"
++	"			uLightShadow2 = texelFetch(uSheetNow, at + ivec2(4, 0), 0);\n"
++	"			uLightShadow3 = texelFetch(uSheetNow, at + ivec2(5, 0), 0);\n"
++	"		}\n"
++	"	}\n"
++	"}\n"
++	"#endif\n"
++	"\n"
 +	"void main()\n"
 +	"{\n"
++	"#ifdef NR_SHEET\n"
++	"	sheetload();\n"
++	"#endif\n"
 +	"	vec4 base = texture2D(uBase, vTc);\n"
 +	"	if (uMode.y > 0.5 && base.a < 0.25)\n"
 +	"		discard;\n"
@@ -7711,21 +8463,32 @@ index 00000000..a529badb
 +	"	gwb = vec4(0.0);\n"
 +	"	if (uBl.x > 0.5)\n"
 +	"	{\n"
++	"#ifdef NR_SHEET\n"
++	"		int groups = int(sheetgroups.x);\n"
++	"		gw = gwb = vec4(0.0);\n"
++	"		for (int i = 0; i < groups; i++)\n"
++	"		{\n"
++	"			float w = groupw(sheet(28 + i), sheet(36 + i));\n"
++	"			if (i < 4) gw[i] = w; else gwb[i - 4] = w;\n"
++	"		}\n"
++	"#else\n"
 +	"		gw = vec4(groupw(uGrMin[0], uGrMax[0]), groupw(uGrMin[1], uGrMax[1]), groupw(uGrMin[2], uGrMax[2]), groupw(uGrMin[3], uGrMax[3]));\n"
 +	"		gwb = vec4(groupw(uGrMin[4], uGrMax[4]), groupw(uGrMin[5], uGrMax[5]), groupw(uGrMin[6], uGrMax[6]), groupw(uGrMin[7], uGrMax[7]));\n"
++	"#endif\n"
 +	"		float gs = 1.0 / max(dot(gw + gwb, vec4(1.0)), 1.0e-4);\n"
 +	"		gw *= gs;\n"
 +	"		gwb *= gs;\n"
 +	"	}\n"
 +	"#endif\n"
 +	"	float wsum = 0.0;\n"
-+	"	for (int i = 0; i < NR_LAMPS; i++)\n"
++	"	for (int i = 0; i < NR_LAMPNUM; i++)\n"
 +	"	{\n"
-+	"		if (uLightCol[i].a > 0.0)\n"
++	"		NR_LAMP(i)\n"
++	"		if (NR_LCOL(i).a > 0.0)\n"
 +	"		{\n"
-+	"			float isp = step(0.5, uLightPos[i].w);\n"
-+	"			vec3 d = uLightPos[i].xyz - vPos * isp;\n"
-+	"			wsum += lampw(i) * uLightCol[i].a / (isp * dot(d, d) + 4096.0);\n"
++	"			float isp = step(0.5, NR_LPOS(i).w);\n"
++	"			vec3 d = NR_LPOS(i).xyz - vPos * isp;\n"
++	"			wsum += lampw(i) * NR_LCOL(i).a / (isp * dot(d, d) + 4096.0);\n"
 +	"		}\n"
 +	"	}\n"
 +	"	float gshare = (wsum > 0.0) ? uLmTexel.z : 1.0;\n"
@@ -7735,19 +8498,20 @@ index 00000000..a529badb
 +	"	vec3 direct = vec3(0.0);\n"
 +	"	float bump = 0.0;\n"
 +	"	float dyn = 0.0;\n"
-+	"	for (int i = 0; i < NR_LAMPS; i++)\n"
++	"	for (int i = 0; i < NR_LAMPNUM; i++)\n"
 +	"	{\n"
-+	"		if (uLightCol[i].a > 0.0)\n"
++	"		NR_LAMP(i)\n"
++	"		if (NR_LCOL(i).a > 0.0)\n"
 +	"		{\n"
-+	"			float isp = step(0.5, uLightPos[i].w);\n"
-+	"			vec3 d = uLightPos[i].xyz - vPos * isp;\n"
++	"			float isp = step(0.5, NR_LPOS(i).w);\n"
++	"			vec3 d = NR_LPOS(i).xyz - vPos * isp;\n"
 +	"			float dist2 = dot(d, d);\n"
 +	"			vec3 l = normalize(d);\n"
-+	"			float share = (1.0 - gshare) * (lampw(i) * uLightCol[i].a / (isp * dist2 + 4096.0)) / max(wsum, 1.0e-6);\n"
++	"			float share = (1.0 - gshare) * (lampw(i) * NR_LCOL(i).a / (isp * dist2 + 4096.0)) / max(wsum, 1.0e-6);\n"
 +	"			vec2 sh = vec2(1.0);\n"
 +	"#ifndef NR_MODEL\n"
 +	"			if (isp > 0.5 && dot(N, l) > 0.0)\n"
-+	"				sh = shadowAt(lampslot(i), uLightPos[i], vPos, N);\n"
++	"				sh = shadowAt(lampslot(i), NR_LPOS(i), vPos, N);\n"
 +	"			dyn += share * max(sh.y - sh.x, 0.0);\n"
 +	"#endif\n"
 +	"			float nlf = dot(N, l);\n"
@@ -7766,11 +8530,11 @@ index 00000000..a529badb
 +	"			float att = 0.5;\n"
 +	"			if (isp > 0.5)\n"
 +	"			{\n"
-+	"				float x = sqrt(dist2) / uLightPos[i].w;\n"
++	"				float x = sqrt(dist2) / NR_LPOS(i).w;\n"
 +	"				float win = clamp(1.0 - x * x * x * x, 0.0, 1.0);\n"
 +	"				att = win * win / (1.0 + 6.0 * x * x);\n"
 +	"			}\n"
-+	"			vec3 lc = mix(vec3(1.0), uLightCol[i].rgb, 0.6);\n"
++	"			vec3 lc = mix(vec3(1.0), NR_LCOL(i).rgb, 0.6);\n"
 +	"			lc = lc / max(lum(lc), 0.2);\n"
 +	// a model is round: from the lit side to the one turned away without a step
 +	"#ifdef NR_MODEL\n"
@@ -7784,19 +8548,20 @@ index 00000000..a529badb
 +	// what glows: its own light, in its colour, whatever the map baked
 +	"	vec3 emis = vec3(0.0);\n"
 +	"	vec3 espec = vec3(0.0);\n"
-+	"	for (int i = 0; i < NR_LAMPS; i++)\n"
++	"	for (int i = 0; i < NR_EMITNUM; i++)\n"
 +	"	{\n"
-+	"		if (uLightCol[i].a < 0.0)\n"
++	"		NR_LAMP(i)\n"
++	"		if (NR_LCOL(i).a < 0.0)\n"
 +	"		{\n"
-+	"			vec3 d = uLightPos[i].xyz - vPos;\n"
++	"			vec3 d = NR_LPOS(i).xyz - vPos;\n"
 +	"			float dist = length(d);\n"
 +	"			vec3 l = d / max(dist, 1.0e-3);\n"
-+	"			float x = dist / max(uLightPos[i].w, 1.0);\n"
++	"			float x = dist / max(NR_LPOS(i).w, 1.0);\n"
 +	"			float win = clamp(1.0 - x * x * x * x, 0.0, 1.0);\n"
-+	"			vec3 ec = uLightCol[i].rgb * (-uLightCol[i].a * lampw(i) * win * win / (1.0 + 12.0 * x * x));\n"
++	"			vec3 ec = NR_LCOL(i).rgb * (-NR_LCOL(i).a * lampw(i) * win * win / (1.0 + 12.0 * x * x));\n"
 +	"#ifndef NR_MODEL\n"
 +	"			{\n"
-+	"				vec2 she = shadowAt(lampslot(i), uLightPos[i], vPos, N);\n"
++	"				vec2 she = shadowAt(lampslot(i), NR_LPOS(i), vPos, N);\n"
 +	"				dyn += clamp(lum(ec) / max(lum(lm) / uGlobal.x, 0.05), 0.0, 0.8) * max(she.y - she.x, 0.0);\n"
 +	"				ec *= she.x;\n"
 +	"			}\n"
@@ -7812,9 +8577,9 @@ index 00000000..a529badb
 +	"#ifndef NR_MODEL\n"
 +	// every shadow-mapped lamp this face's own light list does not hold: a model's shadow takes the lamp's share
 +	// out of the lightmap, the share estimated from its falloff against the face's lights
-+	"	for (int k = 0; k < 8; k++)\n"
++	"	for (int k = 0; k < NR_SHADOWNUM; k++)\n"
 +	"	{\n"
-+	"		vec4 sl = uShadowL[k];\n"
++	"		vec4 sl = NR_SHADOWL(k);\n"
 +	"		float fk = float(k);\n"
 +	"		if (sl.w < 1.0 || any(equal(uLightShadow, vec4(fk))))\n"
 +	"			continue;\n"
@@ -7828,8 +8593,12 @@ index 00000000..a529badb
 +	"		if (x >= 1.0 || dot(N, d) <= 0.0)\n"
 +	"			continue;\n"
 +	"		float win = clamp(1.0 - x * x * x * x, 0.0, 1.0);\n"
++	"#ifdef NR_SHEET\n"
++	"		float wk = shadowlamp(k, 1).x / (dist2 + 4096.0) * win * win;\n"
++	"#else\n"
 +	"		float wk = (k < 4 ? dot(uShadowI, vec4(float(k == 0), float(k == 1), float(k == 2), float(k == 3)))\n"
 +	"			: dot(uShadowI2, vec4(float(k == 4), float(k == 5), float(k == 6), float(k == 7)))) / (dist2 + 4096.0) * win * win;\n"
++	"#endif\n"
 +	"		float share = 0.7 * wk / (wsum + wk);\n"
 +	"		vec2 sh = shadowAt(fk, sl, vPos, N);\n"
 +	"		dyn += share * max(sh.y - sh.x, 0.0);\n"
@@ -7914,6 +8683,19 @@ index 00000000..a529badb
 +	"			float pb = max(rr, rough * 0.6) * 7.0;\n"
 +	"			irrt = vec3(0.0);\n"
 +	"			git = vec3(0.0);\n"
++	"#ifdef NR_SHEET\n"
++	"			int probes = int(sheetgroups.y);\n"
++	"			for (int i = 0; i < probes; i++)\n"
++	"			{\n"
++	"				vec4 pp = i > 0 ? sheet(44 + i) : vPb0;\n"
++	"				if (i > 0 && pp.w < 0.5)\n"
++	"					continue;\n"
++	"				vec4 plo = i > 0 ? sheet(48 + i) : vPb1;\n"
++	"				vec3 phi = i > 0 ? sheet(52 + i).xyz : vPb2.xyz;\n"
++	"				int b = int(sheetgroups[2 + i / 2]) >> ((i % 2) * 8);\n"
++	"				probetap(plo.w, pp, plo.xyz, phi, dot(bits4(b), gw) + dot(bits4(b >> 4), gwb), R, N, Nb, pb, env, irrt, git, ps);\n"
++	"			}\n"
++	"#else\n"
 +	"			probetap(uEnv, uPbPos[0], uPbMin[0].xyz, uPbMax[0].xyz, dot(uPbMask[0], gw) + dot(uPbMaskB[0], gwb), R, N, Nb, pb, env, irrt, git, ps);\n"
 +	"			if (uPbPos[1].w > 0.5)\n"
 +	"				probetap(uEnvB1, uPbPos[1], uPbMin[1].xyz, uPbMax[1].xyz, dot(uPbMask[1], gw) + dot(uPbMaskB[1], gwb), R, N, Nb, pb, env, irrt, git, ps);\n"
@@ -7921,6 +8703,7 @@ index 00000000..a529badb
 +	"				probetap(uEnvB2, uPbPos[2], uPbMin[2].xyz, uPbMax[2].xyz, dot(uPbMask[2], gw) + dot(uPbMaskB[2], gwb), R, N, Nb, pb, env, irrt, git, ps);\n"
 +	"			if (uPbPos[3].w > 0.5)\n"
 +	"				probetap(uEnvB3, uPbPos[3], uPbMin[3].xyz, uPbMax[3].xyz, dot(uPbMask[3], gw) + dot(uPbMaskB[3], gwb), R, N, Nb, pb, env, irrt, git, ps);\n"
++	"#endif\n"
 +	"			ps = 1.0 / max(ps, 1.0e-4);\n"
 +	"			env *= ps;\n"
 +	"			irrt *= ps;\n"
@@ -7929,9 +8712,9 @@ index 00000000..a529badb
 +	"		else\n"
 +	"#endif\n"
 +	"		{\n"
-+	"			env = textureCube(uEnv, dir, max(rr, rough * 0.6) * 7.0).rgb;\n"
-+	"			irrt = textureCube(uEnv, Nb, 9.0).rgb;\n"
-+	"			git = textureCube(uEnv, N, 9.0).rgb;\n"
++	"			env = NR_ENV(uEnv, dir, max(rr, rough * 0.6) * 7.0).rgb;\n"
++	"			irrt = NR_ENV(uEnv, Nb, 9.0).rgb;\n"
++	"			git = NR_ENV(uEnv, N, 9.0).rgb;\n"
 +	"		}\n"
 +	"		float sw = lum(f0 + (max(vec3(1.0 - rr), f0) - f0) * pow(1.0 - nv, 5.0)) * clamp(lum(lm) / uGlobal.x * 2.5, 0.15, 1.0)\n"
 +	"			* max(matRefl, 0.9 * rb) * uGlobal.z * clamp(1.3 - rr * 2.0, 0.0, 1.0);\n"
@@ -8367,7 +9150,12 @@ index 00000000..a529badb
 +	if( !shader )
 +		return 0;
 +
-+	if( defines && !Q_strncmp( source, version, sizeof( version ) - 1 ))
++	if( defines && !Q_strncmp( defines, "#version", 8 ))
++	{
++		const char *parts[2] = { defines, source + sizeof( version ) - 1 }; // the sheet's: a newer version in place of the source's
++		pglShaderSourceARB( shader, 2, parts, NULL );
++	}
++	else if( defines && !Q_strncmp( source, version, sizeof( version ) - 1 ))
 +	{
 +		const char *parts[3] = { version, defines, source + sizeof( version ) - 1 };
 +		pglShaderSourceARB( shader, 3, parts, NULL );
@@ -8400,7 +9188,7 @@ index 00000000..a529badb
 +	GLhandleARB vs, fs, program;
 +	GLint ok = 0;
 +
-+	vs = NR_Compile( GL_VERTEX_SHADER_ARB, vsrc, NULL, log, sizeof( log ));
++	vs = NR_Compile( GL_VERTEX_SHADER_ARB, vsrc, defines && !Q_strncmp( defines, "#version", 8 ) ? defines : NULL, log, sizeof( log ));
 +	if( !vs )
 +	{
 +		Q_snprintf( what, sizeof( what ), "the %s vertex shader did not compile", name );
@@ -8454,6 +9242,7 @@ index 00000000..a529badb
 +
 +static void NR_FreePane( void );
 +static qboolean NR_BuildPane( void );
++static void NR_SheetFreePrograms( void );
 +
 +// surf, split and model again with NR_GROUND, each made when a pass first asks for it
 +static nr_surface_program_t nr_ground[3];
@@ -8468,6 +9257,7 @@ index 00000000..a529badb
 +	}
 +	memset( nr_ground, 0, sizeof( nr_ground ));
 +	memset( nr_ground_failed, 0, sizeof( nr_ground_failed ));
++	NR_SheetFreePrograms();
 +	NR_FreePane();
 +	R_GroundFree();
 +	if( nr.surf.program )
@@ -8528,10 +9318,12 @@ index 00000000..a529badb
 +
 +static qboolean NR_BuildSurfaceProgram( nr_surface_program_t *sp, const char *name, const char *defines )
 +{
-+	char def[160];
++	const qboolean sheet = defines && Q_strstr( defines, "NR_SHEET" );
++	char def[320];
 +	GLhandleARB p;
 +
-+	Q_snprintf( def, sizeof( def ), "#define NR_SPOTS %i\n%s%s", nr_maxspots, defines ? defines : "", NR_CanBlend() ? "#define NR_BLEND 1\n" : "" );
++	Q_snprintf( def, sizeof( def ), "%s#define NR_SPOTS %i\n%s%s", sheet ? "#version 130\n#extension GL_ARB_texture_cube_map_array : require\n#define NR_SHEET_REACH ( 1.0 / 128.0 )\n" : "",
++		nr_maxspots, defines ? defines : "", NR_CanBlend() ? "#define NR_BLEND 1\n" : "" );
 +	p = NR_LinkEx( name, nr_surface_vs, nr_surface_fs, def );
 +
 +	if( !p )
@@ -8550,7 +9342,7 @@ index 00000000..a529badb
 +	sp->uMatTint = pglGetUniformLocationARB( p, "uMatTint" );
 +	sp->uGlobal = pglGetUniformLocationARB( p, "uGlobal" );
 +	sp->uLight2 = pglGetUniformLocationARB( p, "uLight2" );
-+	sp->uMode = pglGetUniformLocationARB( p, "uMode" );
++	sp->uMode = pglGetUniformLocationARB( p, sheet ? "uModeU" : "uMode" );
 +	sp->uLmTexel = pglGetUniformLocationARB( p, "uLmTexel" );
 +	sp->uLightPos = pglGetUniformLocationARB( p, "uLightPos" );
 +	sp->uLightCol = pglGetUniformLocationARB( p, "uLightCol" );
@@ -8614,6 +9406,8 @@ index 00000000..a529badb
 +
 +	return !nr_ground_failed[i];
 +}
++
++static qboolean nrsheet_on; // the pass drawn now reads the sheet (h9_nr_sheet)
 +
 +// the program for a pass: sp, or while something lies on the ground the one that draws it too
 +qboolean R_GroundDebug( int bit ); // gl_nrground.c: h9_nr_ground_debug
@@ -11027,8 +11821,11 @@ index 00000000..a529badb
 +	gEngfuncs.Con_Reportf( "h9_newrenderer: %d faces at seams, %d kinds\n", nrblend_faces, nrblend_num );
 +}
 +
++static void NR_SheetFree( void );
++
 +static void NR_FreeProbeTextures( void )
 +{
++	NR_SheetFree();
 +	for( int i = 0; i < nr.numprobes; i++ )
 +	{
 +		if( nr.probes[i].cube )
@@ -11693,6 +12490,7 @@ index 00000000..a529badb
 +{
 +	NR_FreeOrder();
 +	NR_PickFree();
++	NR_SheetFree();
 +	if( nrvb.vbo )
 +		pglDeleteBuffersARB( 1, &nrvb.vbo );
 +	if( nrvb.idx )
@@ -11735,11 +12533,17 @@ index 00000000..a529badb
 +	if( !GL_Support( GL_ARB_VERTEX_BUFFER_OBJECT_EXT ))
 +		return;
 +
-+	for( int i = 0; i < WORLDMODEL->numsurfaces; i++ )
++	// H9 (engine-h9-worldlist.patch): those of the world's own buffer first and in its order (gl_rsurf.c, WB_Ready), so that a plain
++	// face has the same corners there and here, and one list of triangles does for both
++	for( int k = 0; k < WORLDMODEL->numsurfaces * 2; k++ )
 +	{
++		const int i = k % WORLDMODEL->numsurfaces;
 +		msurface_t *surf = &WORLDMODEL->surfaces[i];
 +
-+		nr.surfs[i].vfirst = -1;
++		if( k < WORLDMODEL->numsurfaces )
++			nr.surfs[i].vfirst = -1;
++		if( R_WorldBatchFits( surf ) != ( k < WORLDMODEL->numsurfaces ))
++			continue;
 +		if( !surf->polys || surf->polys->next || !surf->plane || !surf->texinfo || surf->polys->numverts < 3 || FBitSet( surf->flags, SURF_DRAWSKY|SURF_DRAWTURB ))
 +			continue;
 +
@@ -11783,6 +12587,7 @@ index 00000000..a529badb
 +
 +		if( nr.surfs[i].vfirst < 0 )
 +			continue;
++		o = data + nr.surfs[i].vfirst * NR_VB_FLOATS;
 +
 +		VectorCopy( surf->plane->normal, normal );
 +		if( FBitSet( surf->flags, SURF_PLANEBACK ))
@@ -11801,6 +12606,7 @@ index 00000000..a529badb
 +		}
 +	}
 +
++	nrvb.numverts = numverts;
 +	pglGenBuffersARB( 1, &nrvb.vbo );
 +	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, nrvb.vbo );
 +	pglBufferDataARB( GL_ARRAY_BUFFER_ARB, sizeof( float ) * NR_VB_FLOATS * numverts, data, GL_STATIC_DRAW_ARB );
@@ -11809,11 +12615,14 @@ index 00000000..a529badb
 +}
 +
 +// the run gathered so far, in one call
++static int nr_runs; // draw calls of the buffer so far
++
 +static void NR_FlushRun( void )
 +{
 +	if( !nrvb.numidx )
 +		return;
 +
++	nr_runs++;
 +	pglDrawElements( GL_TRIANGLES, nrvb.numidx, GL_UNSIGNED_INT, nrvb.idx );
 +	nrvb.numidx = 0;
 +}
@@ -15110,18 +15919,52 @@ index 00000000..a529badb
 +	}
 +}
 +
-+// the face's shadow lamps (those whose reach meets its box, the strongest NR_FACE_SHADOWS), uploaded when they or
-+// the face's own lights change; uLightShadow tells which of its own lights has a map, and where in the list
-+static void NR_SetFaceShadows( msurface_t *surf, const nr_surface_t *ns, nr_blend_t *bl )
++// the box its shadow lamps go by, and the grid's cells it lies in
++static void NR_FaceShadowBox( const msurface_t *surf, const nr_surface_t *ns, const nr_blend_t *bl, vec3_t mins, vec3_t maxs, int *lo, int *hi )
 +{
-+	int set[NR_FACE_SHADOWS], n = 0;
++	const nr_group_t *grp = ( ns->group >= 0 && nrgroups && !nr_moved ) ? &nrgroups[ns->group] : NULL;
++
++	if( bl )
++	{
++		VectorCopy( nrgroups[bl->group[0]].mins, mins );
++		VectorCopy( nrgroups[bl->group[0]].maxs, maxs );
++		for( int k = 1; k < bl->num; k++ )
++		{
++			for( int j = 0; j < 3; j++ )
++			{
++				mins[j] = Q_min( mins[j], nrgroups[bl->group[k]].mins[j] );
++				maxs[j] = Q_max( maxs[j], nrgroups[bl->group[k]].maxs[j] );
++			}
++		}
++	}
++	else if( grp )
++	{
++		VectorCopy( grp->mins, mins );
++		VectorCopy( grp->maxs, maxs );
++	}
++	else
++	{
++		VectorAdd( surf->info->mins, nr_faceoffset, mins );
++		VectorAdd( surf->info->maxs, nr_faceoffset, maxs );
++	}
++	for( int j = 0; j < 3; j++ )
++	{
++		lo[j] = (int)floorf( mins[j] / NR_SHGRID_CELL );
++		hi[j] = (int)floorf( maxs[j] / NR_SHGRID_CELL );
++		hi[j] = Q_min( hi[j], lo[j] + 3 );
++	}
++}
++
++// the face's shadow lamps: those whose reach meets its box, the strongest NR_FACE_SHADOWS; own: its own lights
++static int NR_PickFaceShadows( const msurface_t *surf, const nr_surface_t *ns, nr_blend_t *bl, int *set, int *own )
++{
++	int n = 0;
 +	float score[NR_FACE_SHADOWS];
 +	vec3_t mins, maxs;
-+	qboolean same, cached = false;
++	qboolean cached = false;
 +	nr_group_t *grp = ( ns->group >= 0 && nrgroups && !nr_moved ) ? &nrgroups[ns->group] : NULL;
 +	int *shframe = bl ? &bl->shframe : grp ? &grp->shframe : NULL, *shn = bl ? &bl->shn : grp ? &grp->shn : NULL;
 +	int *shset = bl ? bl->shset : grp ? grp->shset : NULL;
-+	int own[NR_BLEND_LIGHTS];
 +
 +	// the lamps it is lit by: its own, or those of every group it fades between
 +	for( int i = 0; i < NR_BLEND_LIGHTS; i++ )
@@ -15139,36 +15982,7 @@ index 00000000..a529badb
 +	{
 +		int lo[3], hi[3];
 +
-+		if( bl )
-+		{
-+			VectorCopy( nrgroups[bl->group[0]].mins, mins );
-+			VectorCopy( nrgroups[bl->group[0]].maxs, maxs );
-+			for( int k = 1; k < bl->num; k++ )
-+			{
-+				for( int j = 0; j < 3; j++ )
-+				{
-+					mins[j] = Q_min( mins[j], nrgroups[bl->group[k]].mins[j] );
-+					maxs[j] = Q_max( maxs[j], nrgroups[bl->group[k]].maxs[j] );
-+				}
-+			}
-+		}
-+		else if( grp )
-+		{
-+			VectorCopy( grp->mins, mins );
-+			VectorCopy( grp->maxs, maxs );
-+		}
-+		else
-+		{
-+			VectorAdd( surf->info->mins, nr_faceoffset, mins );
-+			VectorAdd( surf->info->maxs, nr_faceoffset, maxs );
-+		}
-+		for( int j = 0; j < 3; j++ )
-+		{
-+			lo[j] = (int)floorf( mins[j] / NR_SHGRID_CELL );
-+			hi[j] = (int)floorf( maxs[j] / NR_SHGRID_CELL );
-+			hi[j] = Q_min( hi[j], lo[j] + 3 );
-+		}
-+
++		NR_FaceShadowBox( surf, ns, bl, mins, maxs, lo, hi );
 +		nrgridsh.stampid++;
 +
 +		// the face's own lights first: each has its map, or its kept twin's
@@ -15260,8 +16074,41 @@ index 00000000..a529badb
 +		*shn = n;
 +		memcpy( shset, set, sizeof( int ) * n );
 +	}
++	return n;
++}
 +
-+	same = n == nrsh_face_n;
++// a shadow lamp's tile in the atlas, as uShadowT has it
++static void NR_ShadowTile( int k, float *out )
++{
++	const nr_shslot_t *slot = &nrsh.slots[nrsh.st[nrshl[k].light].slot];
++	const float face = (float)( 512 >> slot->cls );
++
++	out[0] = slot->x / (float)nrsh.size;
++	out[1] = slot->y / (float)nrsh.size;
++	out[2] = face / nrsh.size;
++	out[3] = ( nrshl[k].needmodels && nrsh.st[nrshl[k].light].lastdraw != nrsh.frame ) ? -face : face;
++}
++
++// which of the face's own lights has a map, and where in its shadow lamps
++static float NR_ShadowPlace( int light, const int *set, int n )
++{
++	float at = -1.0f;
++
++	for( int k = 0; k < n && light >= 0 && light < nrsh.numst; k++ )
++	{
++		if( set[k] == nrsh.kof[light] )
++			at = (float)k;
++	}
++	return at;
++}
++
++// the face's shadow lamps, uploaded when they or the face's own lights change
++static void NR_SetFaceShadows( msurface_t *surf, const nr_surface_t *ns, nr_blend_t *bl )
++{
++	int set[NR_FACE_SHADOWS], own[NR_BLEND_LIGHTS];
++	const int n = NR_PickFaceShadows( surf, ns, bl, set, own );
++	qboolean same = n == nrsh_face_n;
++
 +	for( int i = 0; same && i < n; i++ )
 +		same = set[i] == nrsh_face_set[i];
 +	for( int i = 0; same && i < NR_BLEND_LIGHTS; i++ )
@@ -15279,25 +16126,15 @@ index 00000000..a529badb
 +		for( int i = 0; i < n; i++ )
 +		{
 +			const nr_light_t *l = &nr.lights[nrshl[set[i]].light];
-+			const nr_shslot_t *slot = &nrsh.slots[nrsh.st[nrshl[set[i]].light].slot];
-+			float face = (float)( 512 >> slot->cls );
 +
 +			sl[i][0] = l->origin[0]; sl[i][1] = l->origin[1]; sl[i][2] = l->origin[2];
 +			sl[i][3] = Q_max( l->range, 64.0f );
 +			si[i] = l->intensity;
-+			st[i][0] = slot->x / (float)nrsh.size;
-+			st[i][1] = slot->y / (float)nrsh.size;
-+			st[i][2] = face / nrsh.size;
-+			st[i][3] = ( nrshl[set[i]].needmodels && nrsh.st[nrshl[set[i]].light].lastdraw != nrsh.frame ) ? -face : face;
++			NR_ShadowTile( set[i], st[i] );
 +		}
 +		for( int i = 0; i < NR_BLEND_LIGHTS; i++ )
 +		{
-+			ls[i] = -1.0f;
-+			for( int k = 0; k < n && own[i] >= 0 && own[i] < nrsh.numst; k++ )
-+			{
-+				if( set[k] == nrsh.kof[own[i]] )
-+					ls[i] = (float)k;
-+			}
++			ls[i] = NR_ShadowPlace( own[i], set, n );
 +			nrsh_face_lights[i] = own[i];
 +		}
 +		pglUniform4fvARB( nr.cur->uShadowL, NR_FACE_SHADOWS, &sl[0][0] );
@@ -15312,7 +16149,7 @@ index 00000000..a529badb
 +	}
 +
 +	nrsh_face_n = n;
-+	memcpy( nrsh_face_set, set, sizeof( set ));
++	memcpy( nrsh_face_set, set, sizeof( *set ) * n );
 +}
 +
 +/*
@@ -15595,6 +16432,26 @@ index 00000000..a529badb
 +	pglColor4f( 1.0f, 1.0f, 1.0f, 1.0f );
 +}
 +
++static void NR_LightVectors( int index, float *pos, float *col )
++{
++	const nr_light_t *l;
++
++	Vector4Set( pos, 0.0f, 0.0f, 0.0f, 0.0f );
++	Vector4Set( col, 0.0f, 0.0f, 0.0f, 0.0f );
++	if( index < 0 || index >= nr.numlights )
++		return;
++
++	l = &nr.lights[index];
++	if( l->type == NR_LIGHT_SUN )
++	{
++		Vector4Set( pos, -l->dir[0], -l->dir[1], -l->dir[2], 0.0f );
++		Vector4Set( col, l->color[0], l->color[1], l->color[2], l->intensity * 4096.0f / ( 300.0f * 300.0f + 4096.0f ));
++		return;
++	}
++	Vector4Set( pos, l->origin[0], l->origin[1], l->origin[2], Q_max( l->range, 64.0f ));
++	Vector4Set( col, l->color[0], l->color[1], l->color[2], l->emit > 0.0f ? -l->emit : l->intensity );
++}
++
 +// up to four of the map's lights as the shaders take them: a sun by its way, a lamp by its origin and range, what glows
 +// with a negative weight (its own light, added whatever the map baked)
 +static void NR_SetLights( const int *index, int count )
@@ -15606,29 +16463,7 @@ index 00000000..a529badb
 +	memset( col, 0, sizeof( col ));
 +
 +	for( int i = 0; i < count && i < room; i++ )
-+	{
-+		const nr_light_t *l;
-+
-+		if( index[i] < 0 || index[i] >= nr.numlights )
-+			continue;
-+
-+		l = &nr.lights[index[i]];
-+		if( l->type == NR_LIGHT_SUN )
-+		{
-+			Vector4Set( pos[i], -l->dir[0], -l->dir[1], -l->dir[2], 0.0f );
-+			Vector4Set( col[i], l->color[0], l->color[1], l->color[2], l->intensity * 4096.0f / ( 300.0f * 300.0f + 4096.0f ));
-+		}
-+		else if( l->emit > 0.0f )
-+		{
-+			Vector4Set( pos[i], l->origin[0], l->origin[1], l->origin[2], Q_max( l->range, 64.0f ));
-+			Vector4Set( col[i], l->color[0], l->color[1], l->color[2], -l->emit );
-+		}
-+		else
-+		{
-+			Vector4Set( pos[i], l->origin[0], l->origin[1], l->origin[2], Q_max( l->range, 64.0f ));
-+			Vector4Set( col[i], l->color[0], l->color[1], l->color[2], l->intensity );
-+		}
-+	}
++		NR_LightVectors( index[i], pos[i], col[i] );
 +
 +	pglUniform4fvARB( nr.cur->uLightPos, room, &pos[0][0] );
 +	pglUniform4fvARB( nr.cur->uLightCol, room, &col[0][0] );
@@ -15713,7 +16548,7 @@ index 00000000..a529badb
 +// a face's entry in nrblends while seams are faded, -1 none
 +static int NR_BlendOf( const nr_surface_t *ns )
 +{
-+	return ( h9_nr_probe_blend.value > 0.0f && !nrsub_cur && !nr_moved && nrblends && nr.cur->uBl >= 0 ) ? ns->blend : -1;
++	return ( h9_nr_probe_blend.value > 0.0f && !nrsub_cur && !nr_moved && nrblends && ( nr.cur->uBl >= 0 || nrsheet_on )) ? ns->blend : -1;
 +}
 +
 +static void NR_DrawSurface( msurface_t *surf, int *cur_light, int *cur_probe, int *cur_lightmap, qboolean haslightmap )
@@ -15943,6 +16778,8 @@ index 00000000..a529badb
 +	int vfirst;            // nr_surface_t's
 +	int vcount;
 +	int state;             // the same number as the face before: the same page, seam, probe, lamps and shadows. -1 never the same
++	int sheet;             // its number on the sheet (h9_nr_sheet)
++	short page;            // its lightmap page, -1 it has none
 +	byte skip;             // sky and water
 +	byte up;               // it lies as a floor does
 +} nr_orderface_t;
@@ -15952,6 +16789,8 @@ index 00000000..a529badb
 +	const msurface_t *surfaces; // the world it was made of, NULL not made
 +	int num;
 +	qboolean blends;       // made with the seams' fading on
++	qboolean floors;       // a texture's faces that lie as a floor does come last, and in each half those with light styles (h9_world_list)
++	qboolean shared;       // the world's own buffer has a plain face's corners at the same places
 +	int *rank;             // a face's place in the order
 +	msurface_t **surf;     // by place, as all below
 +	nr_orderface_t *face;
@@ -15990,6 +16829,21 @@ index 00000000..a529badb
 +	return nrorder.surf;
 +}
 +
++static int NR_LiesUp( const msurface_t *s )
++{
++	return s->plane && ( FBitSet( s->flags, SURF_PLANEBACK ) ? -s->plane->normal[2] : s->plane->normal[2] ) > 0.7f;
++}
++
++static int NR_HasStyles( const msurface_t *s )
++{
++	for( int k = 0; k < MAXLIGHTMAPS && s->styles[k] != 255; k++ )
++	{
++		if( s->styles[k] != 0 )
++			return 1;
++	}
++	return 0;
++}
++
 +// NR_SurfOrder, the texture before it and the group behind it (a group has one pick of shadow lamps)
 +static int NR_WorldOrder( const void *a, const void *b )
 +{
@@ -15999,6 +16853,10 @@ index 00000000..a529badb
 +
 +	if( ta != tb )
 +		return (uintptr_t)ta < (uintptr_t)tb ? -1 : 1;
++	if( nrorder.floors && ( d = NR_LiesUp( sa ) - NR_LiesUp( sb )) != 0 )
++		return d;
++	if( nrorder.floors && ( d = NR_HasStyles( sa ) - NR_HasStyles( sb )) != 0 )
++		return d;
 +	if(( d = NR_SurfOrder( a, b )) != 0 )
 +		return d;
 +	if(( d = NR_SurfData( sa )->group - NR_SurfData( sb )->group ) != 0 )
@@ -16018,14 +16876,14 @@ index 00000000..a529badb
 +
 +static qboolean NR_OrderReady( void )
 +{
-+	const qboolean blends = h9_nr_probe_blend.value > 0.0f && nrblends && nr.cur->uBl >= 0; // as NR_BlendOf
++	const qboolean blends = h9_nr_probe_blend.value > 0.0f && nrblends && ( nr.cur->uBl >= 0 || nrsheet_on ); // as NR_BlendOf
 +	const int num = WORLDMODEL->numsurfaces;
 +	int state = 0;
 +
 +	if( h9_nr_order.value <= 0.0f || !nr_worldlist || nrsub_cur || nrship_cur || nr_moved )
 +		return false;
 +
-+	if( nrorder.surfaces == WORLDMODEL->surfaces && nrorder.num == num && nrorder.blends == blends )
++	if( nrorder.surfaces == WORLDMODEL->surfaces && nrorder.num == num && nrorder.blends == blends && nrorder.floors == ( h9_world_list.value > 0.0f ))
 +		return true;
 +
 +	NR_FreeOrder();
@@ -16036,6 +16894,8 @@ index 00000000..a529badb
 +	nrorder.num = num;
 +	nrorder.serial++;
 +	nrorder.blends = blends;
++	nrorder.floors = h9_world_list.value > 0.0f;
++	nrorder.shared = true;
 +	nrorder.rank = Mem_Malloc( r_temppool, sizeof( *nrorder.rank ) * num );
 +	nrorder.surf = Mem_Malloc( r_temppool, sizeof( *nrorder.surf ) * num );
 +	nrorder.face = Mem_Calloc( r_temppool, sizeof( *nrorder.face ) * num );
@@ -16058,8 +16918,11 @@ index 00000000..a529badb
 +		nrorder.rank[s - WORLDMODEL->surfaces] = r;
 +		f->vfirst = ns->vfirst;
 +		f->vcount = ns->vcount;
++		f->page = FBitSet( s->flags, SURF_DRAWTILED ) ? -1 : s->lightmaptexturenum;
 +		f->skip = FBitSet( s->flags, SURF_DRAWSKY|SURF_DRAWTURB ) != 0;
-+		f->up = s->plane && ( FBitSet( s->flags, SURF_PLANEBACK ) ? -s->plane->normal[2] : s->plane->normal[2] ) > 0.7f;
++		f->up = NR_LiesUp( s );
++		if( R_WorldBatchFirst( s ) >= 0 && R_WorldBatchFirst( s ) != ns->vfirst )
++			nrorder.shared = false;
 +		if( r && !NR_OrderSameState( nrorder.surf[r - 1], s ))
 +			state++;
 +		// a face of no group picks its shadow lamps by its own box
@@ -16068,9 +16931,830 @@ index 00000000..a529badb
 +	return true;
 +}
 +
++/*
++================
++the sheet (h9_nr_sheet)
++
++H9 (engine-h9-nrsheet.patch). What a face of the map has of its own (its lamps, the groups a seam fades between, its probes, its
++shadow lamps) was set as uniforms between two draw calls: on an open map 4000 draw calls a frame of a dozen faces each. Here
++it lies in a texture, one row a kind of face, worked out when the map's order is. Every corner in the vertex buffer has
++its face's number, the shader reads the row (sheetload) into what the uniforms held, and the probes' cubemaps are the
++layers of one texture, so a new draw call is only needed for another texture, material or lightmap page. The shadow lamps
++change from frame to frame: they have a texture of their own, of which only the rows that changed are sent. The faces, their order,
++the shader's sums and the values in them are the same, so is the picture. Only the world's own list; brush entities, models
++and ships go as before, and so does the map itself until its probes are all captured, or where the card has no
++GLSL 1.30 with cubemap arrays. 0 is the old way for everything.
++
++Reading the sheet costs the card a little for every pixel, a draw call costs both the card and the processor: with few of them (a room, a
++small map) the old way is the faster one. So the draw calls the old way needs, or would need, are counted, and the sheet is taken only
++from NR_SHEET_FROM on, until they fall under NR_SHEET_UNTIL. 2: always.
++================
++*/
++#ifndef GL_TEXTURE_CUBE_MAP_ARRAY
++#define GL_TEXTURE_CUBE_MAP_ARRAY 0x9009
++#endif
++#ifndef GL_SHADING_LANGUAGE_VERSION
++#define GL_SHADING_LANGUAGE_VERSION 0x8B8C
++#endif
++#define NR_SHEET_ROW    64 // texels a face's row is long, 32 rows side by side (sheetload)
++#define NR_SHEET_ACROSS 32
++#define NR_SHEETNOW_ROW 8  // and its shadow lamps', 256 side by side
++#define NR_SHEETNOW_ACROSS 256
++#define NR_SHEET_UNIT   NR_BLEND_UNIT // the seams' cubemaps have no use for their units here
++#define NR_SHEET_FROM   700
++#define NR_SHEET_UNTIL  450
++#define NR_SHEET_COORD  6  // the corners' texture coordinate that has the number
++
++typedef struct
++{
++	int blend, group, probe, tiled;
++	int light[NR_SURF_LIGHTS];
++	int own;          // a face of no group picks its shadow lamps by its own box: the face, else -1
++	int face;         // the first of its faces, by its place in the order
++	qboolean old;     // its shadow lamps are to be looked up again
++	int next;
++} nr_sheetkind_t;
++
++typedef struct
++{
++	int tex, page;
++	qboolean floor;
++	int first, num;
++	qboolean listed;  // of r_worldflat's list
++} nr_sheetrun_t;
++
++static struct
++{
++	nr_surface_program_t program[4]; // NR_SPLIT, and with 2 more NR_GROUND
++	GLint uSheet[4], uSheetNow[4], uSheetLamps[4], uProbes[4];
++	qboolean failed[4];
++	qboolean no;                     // this card can't, or the map is too large
++	GLuint tex, now, lamps, probes, vbo;
++	int serial;                      // nrorder's when it was made
++	qboolean reflections;
++	nr_sheetkind_t *kind;
++	int num;
++	int *lampof;                     // per light: the light whose map stands for it, -1 none (NR_SheetLamps)
++	int *kindsat, *kinds;            // per light: the kinds of faces its map can matter to
++	float *nowdata, *lampdata;
++	int dirtylo, dirtyhi;            // rows of now to send
++	nr_sheetrun_t *run;
++	int numruns;
++	int *left, numleft;              // faces that are not in the buffer
++	int *kindof;                     // by place: nr_orderface_t's sheet
++	qboolean lightmap;
++	nr_surface_program_t *base;      // the program it stands in for
++} nrsheet;
++
++static struct
++{
++	qboolean on[2];   // the draw calls of the frame before make it worth while. 1: in the water's mirror of the scene
++	int calls[2];     // counted without the sheet, reckoned with it
++	float share[2];   // how many draw calls a change of kind from face to face stood for when the sheet was taken, 0 not known
++	int now, kind;    // such changes in the list being drawn; the last face's kind
++} nrsheet_worth;
++
++static void NR_SheetCount( int kind )
++{
++	if( kind != nrsheet_worth.kind )
++		nrsheet_worth.now++;
++	nrsheet_worth.kind = kind;
++}
++
++// the ordered list is drawn: runs, its draw calls without the sheet
++static void NR_SheetWorth( int runs )
++{
++	const int mirror = R_H9WaterMirrorPass() ? 1 : 0;
++
++	if( !nrsheet_on )
++	{
++		nrsheet_worth.calls[mirror] = runs;
++		nrsheet_worth.share[mirror] = 0.0f;
++		return;
++	}
++	if( nrsheet_worth.share[mirror] <= 0.0f && nrsheet_worth.now > 0 )
++		nrsheet_worth.share[mirror] = nrsheet_worth.calls[mirror] > 0 ? nrsheet_worth.calls[mirror] / (float)nrsheet_worth.now : 1.0f;
++	nrsheet_worth.calls[mirror] = nrsheet_worth.now * nrsheet_worth.share[mirror];
++}
++
++static void NR_SheetFree( void )
++{
++	if( nrsheet.tex ) pglDeleteTextures( 1, &nrsheet.tex );
++	if( nrsheet.now ) pglDeleteTextures( 1, &nrsheet.now );
++	if( nrsheet.lamps ) pglDeleteTextures( 1, &nrsheet.lamps );
++	if( nrsheet.probes ) pglDeleteTextures( 1, &nrsheet.probes );
++	if( nrsheet.vbo ) pglDeleteBuffersARB( 1, &nrsheet.vbo );
++	if( nrsheet.kind ) Mem_Free( nrsheet.kind );
++	if( nrsheet.nowdata ) Mem_Free( nrsheet.nowdata );
++	if( nrsheet.lampdata ) Mem_Free( nrsheet.lampdata );
++	if( nrsheet.run ) Mem_Free( nrsheet.run );
++	if( nrsheet.left ) Mem_Free( nrsheet.left );
++	if( nrsheet.kindof ) Mem_Free( nrsheet.kindof );
++	if( nrsheet.lampof ) Mem_Free( nrsheet.lampof );
++	if( nrsheet.kindsat ) Mem_Free( nrsheet.kindsat );
++	if( nrsheet.kinds ) Mem_Free( nrsheet.kinds );
++	nrsheet.tex = nrsheet.now = nrsheet.lamps = nrsheet.probes = nrsheet.vbo = 0;
++	nrsheet.kind = NULL;
++	nrsheet.lampof = nrsheet.kindsat = nrsheet.kinds = NULL;
++	nrsheet.nowdata = nrsheet.lampdata = NULL;
++	nrsheet.run = NULL;
++	nrsheet.left = nrsheet.kindof = NULL;
++	nrsheet.num = nrsheet.serial = nrsheet.numruns = nrsheet.numleft = 0;
++	nrsheet.no = false;
++}
++
++static void NR_SheetFreePrograms( void )
++{
++	for( int i = 0; i < 4; i++ )
++	{
++		if( nrsheet.program[i].program )
++			pglDeleteObjectARB( nrsheet.program[i].program );
++	}
++	memset( nrsheet.program, 0, sizeof( nrsheet.program ));
++	memset( nrsheet.failed, 0, sizeof( nrsheet.failed ));
++}
++
++static qboolean NR_SheetProgram( int i )
++{
++	static const char *defines[4] = { "#define NR_SHEET 1\n", "#define NR_SHEET 1\n#define NR_SPLIT 1\n",
++		"#define NR_SHEET 1\n#define NR_GROUND 1\n", "#define NR_SHEET 1\n#define NR_GROUND 1\n#define NR_SPLIT 1\n" };
++	const qboolean failed = nr.failed;
++
++	if( nrsheet.program[i].program || nrsheet.failed[i] )
++		return !nrsheet.failed[i];
++
++	if( !NR_BuildSurfaceProgram( &nrsheet.program[i], "sheet", defines[i] ))
++	{
++		nr.failed = failed; // the pass goes on as before
++		nrsheet.failed[i] = true;
++		return false;
++	}
++	nrsheet.uSheet[i] = pglGetUniformLocationARB( nrsheet.program[i].program, "uSheet" );
++	nrsheet.uSheetNow[i] = pglGetUniformLocationARB( nrsheet.program[i].program, "uSheetNow" );
++	nrsheet.uSheetLamps[i] = pglGetUniformLocationARB( nrsheet.program[i].program, "uSheetLamps" );
++	nrsheet.uProbes[i] = pglGetUniformLocationARB( nrsheet.program[i].program, "uProbes" );
++	return true;
++}
++
++static void NR_SheetBind( int unit, GLenum target, GLuint tex )
++{
++	pglActiveTextureARB( GL_TEXTURE0_ARB + unit );
++	pglBindTexture( target, tex );
++	pglActiveTextureARB( GL_TEXTURE0_ARB + glState.activeTMU );
++}
++
++static GLuint NR_SheetTexture( int w, int h, const float *data )
++{
++	GLuint t = 0;
++
++	pglGenTextures( 1, &t );
++	pglActiveTextureARB( GL_TEXTURE0_ARB + NR_SHEET_UNIT );
++	pglBindTexture( GL_TEXTURE_2D, t );
++	pglTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA32F_ARB, w, h, 0, GL_RGBA, GL_FLOAT, data );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
++	pglBindTexture( GL_TEXTURE_2D, 0 );
++	pglActiveTextureARB( GL_TEXTURE0_ARB + glState.activeTMU );
++	return t;
++}
++
++// the captured cubemaps, every mipmap of them as it is, into the layers of one texture
++static void NR_SheetProbes( void )
++{
++	const int size = nr.probesize;
++	GLint bound = 0;
++	GLuint fbo = 0;
++
++	if( nr.numprobes <= 0 )
++		return;
++
++	pglGetIntegerv( GL_FRAMEBUFFER_BINDING, &bound );
++	pglGenTextures( 1, &nrsheet.probes );
++	pglGenFramebuffers( 1, &fbo );
++	pglBindFramebuffer( GL_FRAMEBUFFER, fbo );
++	pglActiveTextureARB( GL_TEXTURE0_ARB + NR_SHEET_UNIT );
++	pglBindTexture( GL_TEXTURE_CUBE_MAP_ARRAY, nrsheet.probes );
++	for( int l = 0; ( size >> l ) > 0; l++ )
++		pglTexImage3D( GL_TEXTURE_CUBE_MAP_ARRAY, l, GL_RGBA8, size >> l, size >> l, nr.numprobes * 6, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL );
++	pglTexParameteri( GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR );
++	pglTexParameteri( GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
++	pglTexParameteri( GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
++	pglTexParameteri( GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
++	pglTexParameteri( GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE );
++
++	for( int i = 0; i < nr.numprobes; i++ )
++	{
++		if( !nr.probes[i].cube )
++			continue;
++		for( int l = 0; ( size >> l ) > 0; l++ )
++		{
++			for( int f = 0; f < 6; f++ )
++			{
++				pglFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_X_ARB + f, nr.probes[i].cube, l );
++				pglCopyTexSubImage3D( GL_TEXTURE_CUBE_MAP_ARRAY, l, 0, 0, i * 6 + f, 0, 0, size >> l, size >> l );
++			}
++		}
++	}
++
++	pglBindTexture( GL_TEXTURE_CUBE_MAP_ARRAY, 0 );
++	pglActiveTextureARB( GL_TEXTURE0_ARB + glState.activeTMU );
++	pglBindFramebuffer( GL_FRAMEBUFFER, bound );
++	pglDeleteFramebuffers( 1, &fbo );
++}
++
++static void NR_SheetProbeRow( float *row, int k, int probe, qboolean *any )
++{
++	const nr_probe_t *p = ( probe != NR_NO_PROBE && probe >= 0 && probe < nr.numprobes ) ? &nr.probes[probe] : NULL;
++
++	if( !p || !p->captured || !p->cube || !nrsheet.reflections )
++		return;
++	Vector4Set( row + ( 44 + k ) * 4, p->origin[0], p->origin[1], p->origin[2], 1.0f );
++	Vector4Set( row + ( 48 + k ) * 4, p->boxmin[0], p->boxmin[1], p->boxmin[2], (float)probe );
++	Vector4Set( row + ( 52 + k ) * 4, p->boxmax[0], p->boxmax[1], p->boxmax[2], 0.0f );
++	*any = true;
++}
++
++// what NR_SetBlend, NR_SetLights and NR_SetProbe set for this kind of face
++static void NR_SheetRow( const nr_sheetkind_t *kind, float *row )
++{
++	const nr_blend_t *bl = kind->blend >= 0 ? &nrblends[kind->blend] : NULL;
++	const int count = bl ? NR_BLEND_LIGHTS : NR_SURF_LIGHTS;
++	qboolean any = false, emits = false;
++	int lamps = 0;
++
++	for( int i = 0; i < count; i++ )
++	{
++		const int light = bl ? bl->light[i] : kind->light[i];
++
++		NR_LightVectors( light, row + ( 4 + i ) * 4, row + ( 16 + i ) * 4 );
++		if( light >= 0 )
++			lamps = i + 1;
++		if( row[( 16 + i ) * 4 + 3] < 0.0f )
++			emits = true;
++	}
++
++	if( bl )
++	{
++		for( int i = 0; i < NR_BLEND_LIGHTS; i++ )
++			row[4 + i / 3] += (float)( bl->mask[i] << (( i % 3 ) * 8 ));
++		row[8] = (float)bl->num;
++		row[9] = (float)bl->numprobes;
++		for( int k = 0; k < NR_BLEND_PROBES; k++ )
++			row[10 + k / 2] += (float)( bl->pmask[k] << (( k % 2 ) * 8 ));
++		for( int k = 0; k < bl->num; k++ )
++		{
++			const nr_group_t *grp = &nrgroups[bl->group[k]];
++
++			Vector4Set( row + ( 28 + k ) * 4, grp->mins[0], grp->mins[1], grp->mins[2], 1.0f );
++			Vector4Set( row + ( 36 + k ) * 4, grp->maxs[0], grp->maxs[1], grp->maxs[2], 1.0f );
++		}
++		for( int k = 0; k < bl->numprobes && k < NR_BLEND_PROBES; k++ )
++			NR_SheetProbeRow( row, k, bl->probe[k], &any );
++	}
++	else NR_SheetProbeRow( row, 0, kind->probe, &any );
++
++	row[0] = ( any ? 1.0f : 0.0f ) + ( emits ? 2.0f : 0.0f );
++	row[1] = kind->tiled ? 0.0f : 1.0f;
++	row[2] = bl ? 1.0f : 0.0f;
++	row[3] = (float)lamps;
++}
++
++// the kinds of faces, a number for every corner and the textures
++static qboolean NR_SheetBuild( void )
++{
++	int size = 1024, *hash, rows, max = 0;
++	float *data;
++	double start = gEngfuncs.pfnTime();
++
++	NR_SheetFree();
++	nrsheet.serial = nrorder.serial;
++	nrsheet.reflections = h9_nr_reflections.value > 0.0f;
++	nrsheet.no = true;
++
++	while( size < nrorder.num * 2 )
++		size <<= 1;
++	hash = Mem_Malloc( r_temppool, sizeof( int ) * size );
++	memset( hash, 0xff, sizeof( int ) * size );
++	nrsheet.kind = Mem_Calloc( r_temppool, sizeof( *nrsheet.kind ) * nrorder.num );
++
++	for( int r = 0; r < nrorder.num; r++ )
++	{
++		const nr_surface_t *ns = NR_SurfData( nrorder.surf[r] );
++		nr_orderface_t *f = &nrorder.face[r];
++		nr_sheetkind_t kind;
++		unsigned int h = 2166136261u;
++		int k;
++
++		f->sheet = -1;
++		if( f->skip || f->vfirst < 0 )
++			continue;
++		memset( &kind, 0, sizeof( kind ));
++		kind.blend = NR_BlendOf( ns );
++		kind.group = kind.blend >= 0 ? -1 : ns->group;
++		kind.probe = kind.blend >= 0 ? -1 : ns->probe;
++		kind.tiled = f->page < 0;
++		for( int i = 0; i < NR_SURF_LIGHTS; i++ )
++			kind.light[i] = kind.blend >= 0 ? -1 : ns->light[i];
++		kind.own = ( kind.blend >= 0 || ns->group >= 0 ) ? -1 : r;
++		for( size_t i = 0; i < offsetof( nr_sheetkind_t, face ) / sizeof( int ); i++ )
++			h = ( h ^ (unsigned int)((const int *)&kind )[i] ) * 16777619u;
++		h = ( h ^ ( h >> 15 )) & ( size - 1 );
++		for( k = hash[h]; k >= 0 && memcmp( &nrsheet.kind[k], &kind, offsetof( nr_sheetkind_t, face )); k = nrsheet.kind[k].next );
++		if( k < 0 )
++		{
++			k = nrsheet.num++;
++			kind.face = r;
++			kind.next = hash[h];
++			kind.old = true;
++			hash[h] = k;
++			nrsheet.kind[k] = kind;
++		}
++		f->sheet = k;
++	}
++	Mem_Free( hash );
++
++	rows = ( nrsheet.num + NR_SHEET_ACROSS - 1 ) / NR_SHEET_ACROSS;
++	pglGetIntegerv( GL_MAX_TEXTURE_SIZE, &max );
++	if( !nrsheet.num || rows > max || NR_SHEET_ROW * NR_SHEET_ACROSS > max || nr.numlights > max || nrvb.numverts <= 0 )
++		return false;
++
++	pglGetError(); // an older error is not this one's
++	data = Mem_Calloc( r_temppool, sizeof( float ) * 4 * NR_SHEET_ROW * NR_SHEET_ACROSS * rows );
++	for( int k = 0; k < nrsheet.num; k++ )
++		NR_SheetRow( &nrsheet.kind[k], data + k * NR_SHEET_ROW * 4 );
++	nrsheet.tex = NR_SheetTexture( NR_SHEET_ROW * NR_SHEET_ACROSS, rows, data );
++	Mem_Free( data );
++
++	rows = ( nrsheet.num + NR_SHEETNOW_ACROSS - 1 ) / NR_SHEETNOW_ACROSS;
++	nrsheet.nowdata = Mem_Calloc( r_temppool, sizeof( float ) * 4 * NR_SHEETNOW_ROW * NR_SHEETNOW_ACROSS * rows );
++	nrsheet.now = NR_SheetTexture( NR_SHEETNOW_ROW * NR_SHEETNOW_ACROSS, rows, nrsheet.nowdata );
++	nrsheet.dirtylo = rows;
++	nrsheet.dirtyhi = -1;
++
++	nrsheet.lampdata = Mem_Calloc( r_temppool, sizeof( float ) * 4 * 3 * Q_max( 1, nr.numlights ));
++	for( int i = 0; i < nr.numlights; i++ )
++	{
++		const nr_light_t *l = &nr.lights[i];
++
++		Vector4Set( nrsheet.lampdata + i * 4, l->origin[0], l->origin[1], l->origin[2], Q_max( l->range, 64.0f ));
++		nrsheet.lampdata[( nr.numlights + i ) * 4] = l->intensity;
++	}
++	nrsheet.lamps = NR_SheetTexture( Q_max( 1, nr.numlights ), 3, nrsheet.lampdata );
++
++	data = Mem_Calloc( r_temppool, sizeof( float ) * nrvb.numverts );
++	for( int r = 0; r < nrorder.num; r++ )
++	{
++		const nr_orderface_t *f = &nrorder.face[r];
++
++		for( int k = 0; k < f->vcount && f->sheet >= 0; k++ )
++			data[f->vfirst + k] = (float)f->sheet;
++	}
++	pglGenBuffersARB( 1, &nrsheet.vbo );
++	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, nrsheet.vbo );
++	pglBufferDataARB( GL_ARRAY_BUFFER_ARB, sizeof( float ) * nrvb.numverts, data, GL_STATIC_DRAW_ARB );
++	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, 0 );
++	Mem_Free( data );
++
++	NR_SheetProbes();
++	nrsheet.kindof = Mem_Malloc( r_temppool, sizeof( int ) * nrorder.num );
++	for( int r = 0; r < nrorder.num; r++ )
++		nrsheet.kindof[r] = nrorder.face[r].sheet;
++	nrsheet.run = Mem_Malloc( r_temppool, sizeof( *nrsheet.run ) * ( nrorder.num * 2 + nr.numtex * 4 + 1 ));
++	nrsheet.left = Mem_Malloc( r_temppool, sizeof( *nrsheet.left ) * nrorder.num );
++
++	if( pglGetError() != GL_NO_ERROR )
++	{
++		gEngfuncs.Con_Reportf( "h9_newrenderer: no room for the sheet, the map's faces are drawn as before\n" );
++		return false;
++	}
++	nrsheet.no = false;
++	gEngfuncs.Con_Reportf( "h9_newrenderer: a sheet of %d kinds of faces in %.0f ms\n", nrsheet.num, ( gEngfuncs.pfnTime() - start ) * 1000.0 );
++	return true;
++}
++
++// which kinds of faces each lamp's map can matter to: those that have the lamp, and those in its reach (NR_PickFaceShadows)
++static void NR_SheetKinds( void )
++{
++	int total = 0;
++
++	nrsheet.lampof = Mem_Malloc( r_temppool, sizeof( int ) * nr.numlights );
++	nrsheet.kindsat = Mem_Calloc( r_temppool, sizeof( int ) * ( nr.numlights + 1 ));
++	memset( nrsheet.lampof, 0xff, sizeof( int ) * nr.numlights );
++
++	for( int pass = 0; pass < 2; pass++ )
++	{
++		for( int k = 0; k < nrsheet.num; k++ )
++		{
++			const nr_sheetkind_t *kind = &nrsheet.kind[k];
++			const msurface_t *surf = nrorder.surf[kind->face];
++			const nr_surface_t *ns = NR_SurfData( surf );
++			nr_blend_t *bl = kind->blend >= 0 ? &nrblends[kind->blend] : NULL;
++			const nr_picklist_t *list = &nrpick.list[bl ? nrpick.groups + kind->blend : ns->group >= 0 ? ns->group : nrpick.groups + nrpick.blends + (int)( ns - nr.surfs )];
++			vec3_t mins, maxs;
++			int lo[3], hi[3];
++
++			if( !pass && list->num < 0 && surf->info )
++			{
++				NR_FaceShadowBox( surf, ns, bl, mins, maxs, lo, hi );
++				NR_PickFind( (nr_picklist_t *)list, mins, maxs, lo, hi );
++			}
++			for( int i = 0; i < ( bl ? NR_BLEND_LIGHTS : NR_SURF_LIGHTS ) + Q_max( 0, list->num ); i++ )
++			{
++				const int own = bl ? NR_BLEND_LIGHTS : NR_SURF_LIGHTS;
++				const int l = i >= own ? nrpick.lamps[list->first + i - own] : bl ? bl->light[i] : ns->light[i];
++
++				if( l < 0 || l >= nr.numlights )
++					continue;
++				if( pass )
++					nrsheet.kinds[--nrsheet.kindsat[l]] = k;
++				else nrsheet.kindsat[l]++;
++			}
++		}
++		if( pass )
++			break;
++		for( int l = 0; l < nr.numlights; l++ )
++		{
++			total += nrsheet.kindsat[l];
++			nrsheet.kindsat[l] = total;
++		}
++		nrsheet.kindsat[nr.numlights] = total;
++		nrsheet.kinds = Mem_Malloc( r_temppool, sizeof( int ) * Q_max( 1, total ));
++	}
++}
++
++// a lamp got a map, lost it, or another one's stands for it: the kinds of faces it matters to look their shadow lamps up again.
++// What they find goes by the lamps alone, so all the others keep theirs
++static void NR_SheetLamps( void )
++{
++	if( !nrpick.list || nr.numlights <= 0 )
++	{
++		for( int k = 0; k < nrsheet.num; k++ )
++			nrsheet.kind[k].old = true;
++		return;
++	}
++	if( !nrsheet.lampof )
++		NR_SheetKinds();
++
++	for( int l = 0; l < nr.numlights; l++ )
++	{
++		const int k = ( nrshl_num && nrsh.kof && l < nrsh.numst ) ? nrsh.kof[l] : -1;
++		int as = -1;
++
++		if( k >= 0 && nrsh.st[nrshl[k].light].slot >= 0 && nrsh.st[nrshl[k].light].ready )
++			as = nrshl[k].light;
++		if( nrsheet.lampof[l] == as )
++			continue;
++		nrsheet.lampof[l] = as;
++		for( int i = nrsheet.kindsat[l]; i < nrsheet.kindsat[l + 1]; i++ )
++			nrsheet.kind[nrsheet.kinds[i]].old = true;
++	}
++}
++
++static qboolean NR_SheetSupported( void )
++{
++	static int can = -1;
++
++	if( can < 0 )
++	{
++		const char *version = (const char *)pglGetString( GL_SHADING_LANGUAGE_VERSION );
++
++		can = version && Q_atof( version ) >= 1.3f && glConfig.extensions_string && Q_strstr( glConfig.extensions_string, "GL_ARB_texture_cube_map_array" )
++			&& pglTexImage3D && pglCopyTexSubImage3D && GL_Support( GL_ARB_TEXTURE_FLOAT_EXT );
++	}
++	return can && glConfig.max_texture_coords > NR_SHEET_COORD && NR_CanBlend();
++}
++
++// the program that reads the sheet in place of sp, for the world's list; sp itself where there is none
++static nr_surface_program_t *NR_WithSheet( nr_surface_program_t *sp )
++{
++	const int mirror = R_H9WaterMirrorPass() ? 1 : 0;
++	int i;
++
++	nrsheet_on = false;
++	if( h9_nr_sheet.value <= 0.0f || nr.capturing || nr.probes_captured < nr.numprobes || !nrvb.vbo || !NR_SheetSupported( ))
++		return sp;
++
++	nr.cur = sp;
++	if( !NR_OrderReady( ))
++		return sp;
++	if( nrsheet.serial != nrorder.serial || nrsheet.reflections != ( h9_nr_reflections.value > 0.0f ))
++		NR_SheetBuild();
++	if( nrsheet.no )
++		return sp;
++
++	i = sp == &nr.split ? 1 : sp == &nr_ground[0] ? 2 : sp == &nr_ground[1] ? 3 : 0;
++	if( !NR_SheetProgram( i ))
++		return sp;
++
++	// everything is made by now, so the first frame that wants it does not wait
++	if( nrsheet_worth.calls[mirror] > NR_SHEET_FROM )
++		nrsheet_worth.on[mirror] = true;
++	else if( nrsheet_worth.calls[mirror] < NR_SHEET_UNTIL )
++		nrsheet_worth.on[mirror] = false;
++	nrsheet_worth.now = 0;
++	nrsheet_worth.kind = -1;
++	if( !nrsheet.lampof )
++		NR_SheetLamps();
++	if( !nrsheet_worth.on[mirror] && h9_nr_sheet.value < 2.0f )
++		return sp;
++
++	nrsheet.base = sp;
++	NR_SheetLamps();
++	nrsheet.numruns = nrsheet.numleft = 0;
++	nrsheet.lightmap = !r_fullbright->value && WORLDMODEL->lightdata;
++	nrsheet_on = true;
++	return &nrsheet.program[i];
++}
++
++// a kind of face that is in view: its shadow lamps of this frame
++static void NR_SheetState( nr_sheetkind_t *kind )
++{
++	const msurface_t *surf = nrorder.surf[kind->face];
++	float *row = nrsheet.nowdata + ( kind - nrsheet.kind ) * NR_SHEETNOW_ROW * 4;
++	int set[NR_FACE_SHADOWS], own[NR_BLEND_LIGHTS];
++	const int n = NR_PickFaceShadows( surf, NR_SurfData( surf ), kind->blend >= 0 ? &nrblends[kind->blend] : NULL, set, own );
++	float now[24] = { 0.0f };
++
++	kind->old = false;
++	now[0] = (float)n;
++	for( int i = 0; i < n; i++ )
++		now[4 + i] = (float)nrshl[set[i]].light;
++	for( int i = 0; i < NR_BLEND_LIGHTS; i++ )
++		now[12 + i] = NR_ShadowPlace( own[i], set, n );
++
++	if( !memcmp( row, now, sizeof( now )))
++		return;
++	memcpy( row, now, sizeof( now ));
++	{
++		const int y = (int)( kind - nrsheet.kind ) / NR_SHEETNOW_ACROSS;
++
++		nrsheet.dirtylo = Q_min( nrsheet.dirtylo, y );
++		nrsheet.dirtyhi = Q_max( nrsheet.dirtyhi, y );
++	}
++}
++
++static void NR_SheetFace( int r )
++{
++	const nr_orderface_t *f = &nrorder.face[r];
++	nr_sheetrun_t *run = &nrsheet.run[nrsheet.numruns - 1];
++	unsigned int *idx;
++
++	if( f->sheet < 0 )
++	{
++		if( nrorder.surf[r]->polys )
++			nrsheet.left[nrsheet.numleft++] = r;
++		return;
++	}
++	NR_SheetCount( f->sheet );
++	if( nrsheet.kind[f->sheet].old )
++		NR_SheetState( &nrsheet.kind[f->sheet] );
++
++	if( f->page >= 0 && f->page != run->page )
++	{
++		if( run->page >= 0 )
++		{
++			run[1] = run[0];
++			run++;
++			run->first = nrvb.numidx;
++			run->num = 0;
++			nrsheet.numruns++;
++		}
++		run->page = f->page;
++	}
++
++	idx = nrvb.idx + nrvb.numidx;
++	for( int k = 2; k < f->vcount; k++ )
++	{
++		*idx++ = f->vfirst;
++		*idx++ = f->vfirst + k - 1;
++		*idx++ = f->vfirst + k;
++	}
++	run->num += ( f->vcount - 2 ) * 3;
++	nrvb.numidx = idx - nrvb.idx;
++}
++
++// NR_DrawFlat from the list gl_rsurf.c made for all passes (h9_world_list)
++static void NR_SheetList( const worldflat_seg_t *seg, int up )
++{
++	nr_sheetrun_t *run = &nrsheet.run[nrsheet.numruns - 1];
++
++	for( int i = 0; i < seg->numgroups; i++ )
++	{
++		const worldflat_group_t *g = &r_worldflat.groups[seg->group + i];
++
++		if( !g->num || ( up >= 0 && g->up != up ))
++			continue;
++		if( run->num )
++		{
++			if( run->listed && run->page == g->page && run->first + run->num == g->at )
++			{
++				run->num += g->num;
++				continue;
++			}
++			run[1] = run[0];
++			run++;
++			nrsheet.numruns++;
++		}
++		run->page = g->page;
++		run->first = g->at;
++		run->num = g->num;
++		run->listed = true;
++	}
++
++	for( int w = seg->first >> 5; w <= ( seg->end - 1 ) >> 5; w++ )
++	{
++		unsigned int bits = r_worldflat.seen[w];
++
++		if( w == seg->first >> 5 )
++			bits &= ~0u << ( seg->first & 31 );
++		if( w == ( seg->end - 1 ) >> 5 )
++			bits &= ~0u >> ( 31 - (( seg->end - 1 ) & 31 ));
++		for( ; bits; bits &= bits - 1 )
++		{
++			nr_sheetkind_t *kind = &nrsheet.kind[nrsheet.kindof[( w << 5 ) + R_LowBit( bits )]];
++
++			NR_SheetCount( (int)( kind - nrsheet.kind ));
++			if( kind->old )
++				NR_SheetState( kind );
++		}
++	}
++
++	if( !run->num )
++		return;
++	// a face that is not plain goes on after them in a list of its own
++	run[1] = run[0];
++	run++;
++	nrsheet.numruns++;
++	run->page = -1;
++	run->first = nrvb.numidx;
++	run->num = 0;
++	run->listed = false;
++}
++
++static void NR_BindOrderedTexture( const nr_texture_t *nt, qboolean floor )
++{
++	const int mat = floor ? nt->floormat : nt->mat;
++
++	GL_Bind( XASH_TEXTURE0, nt->texture->gl_texturenum );
++	GL_Bind( XASH_TEXTURE2, nt->normalmap ? nt->normalmap : tr.grayTexture );
++	NR_SetMaterial( mat, false, false );
++	NR_TextureFade( nt, mat );
++}
++
++// the ordered list comes to the faces of this texture, or to those of them that lie as a floor does
++static void NR_OrderedTexture( int i, qboolean floor )
++{
++	nr_texture_t *nt = &nr.tex[i];
++
++	nt->seen = true;
++	if( nrsheet_on )
++	{
++		nr_sheetrun_t *run = &nrsheet.run[nrsheet.numruns++];
++
++		run->tex = i;
++		run->floor = floor;
++		run->page = -1;
++		run->first = nrvb.numidx;
++		run->num = 0;
++		run->listed = false;
++		return;
++	}
++	NR_FlushRun();
++	NR_BindOrderedTexture( nt, floor );
++}
++
++// what changed of the shadow lamps to the card
++static void NR_SheetSend( void )
++{
++	float *tiles = nrsheet.lampdata + nr.numlights * 4 * 2;
++	qboolean changed = false;
++
++	for( int k = 0; k < nrshl_num; k++ )
++	{
++		float tile[4], *was = tiles + nrshl[k].light * 4;
++
++		if( nrsh.st[nrshl[k].light].slot < 0 )
++			continue;
++		NR_ShadowTile( k, tile );
++		if( !memcmp( tile, was, sizeof( tile )))
++			continue;
++		memcpy( was, tile, sizeof( tile ));
++		changed = true;
++	}
++
++	pglActiveTextureARB( GL_TEXTURE0_ARB + NR_SHEET_UNIT + 2 );
++	pglBindTexture( GL_TEXTURE_2D, nrsheet.lamps );
++	if( changed )
++		pglTexSubImage2D( GL_TEXTURE_2D, 0, 0, 2, nr.numlights, 1, GL_RGBA, GL_FLOAT, tiles );
++	pglActiveTextureARB( GL_TEXTURE0_ARB + NR_SHEET_UNIT + 1 );
++	pglBindTexture( GL_TEXTURE_2D, nrsheet.now );
++	if( nrsheet.dirtyhi >= nrsheet.dirtylo )
++	{
++		pglTexSubImage2D( GL_TEXTURE_2D, 0, 0, nrsheet.dirtylo, NR_SHEETNOW_ROW * NR_SHEETNOW_ACROSS, nrsheet.dirtyhi - nrsheet.dirtylo + 1, GL_RGBA, GL_FLOAT,
++			nrsheet.nowdata + nrsheet.dirtylo * NR_SHEETNOW_ROW * NR_SHEETNOW_ACROSS * 4 );
++		nrsheet.dirtylo = 1 << 30;
++		nrsheet.dirtyhi = -1;
++	}
++	pglActiveTextureARB( GL_TEXTURE0_ARB + glState.activeTMU );
++}
++
++static void NR_ArraysBegin( void );
++static void NR_ArraysEnd( void );
++
++// the gathered runs, then the few faces that are not in the buffer with the program they had
++static void NR_SheetDraw( qboolean haslightmap )
++{
++	const int p = nr.cur - nrsheet.program;
++	const nr_sheetrun_t *last = NULL;
++	qboolean listed = false;
++
++	NR_SheetSend();
++	NR_SheetBind( NR_SHEET_UNIT, GL_TEXTURE_2D, nrsheet.tex );
++	NR_SheetBind( 3, GL_TEXTURE_CUBE_MAP_ARRAY, nrsheet.probes );
++	pglUniform1iARB( nrsheet.uSheet[p], NR_SHEET_UNIT );
++	pglUniform1iARB( nrsheet.uSheetNow[p], NR_SHEET_UNIT + 1 );
++	pglUniform1iARB( nrsheet.uSheetLamps[p], NR_SHEET_UNIT + 2 );
++	pglUniform1iARB( nrsheet.uProbes[p], 3 );
++
++	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, nrsheet.vbo );
++	pglClientActiveTextureARB( GL_TEXTURE0_ARB + NR_SHEET_COORD );
++	pglEnableClientState( GL_TEXTURE_COORD_ARRAY );
++	pglTexCoordPointer( 1, GL_FLOAT, 0, (void *)0 );
++	NR_ClientUnitBack();
++
++	for( int i = 0; i < nrsheet.numruns; i++ )
++	{
++		const nr_sheetrun_t *run = &nrsheet.run[i];
++
++		if( !run->num )
++			continue;
++		if( !last || last->tex != run->tex || last->floor != run->floor )
++			NR_BindOrderedTexture( &nr.tex[run->tex], run->floor );
++		last = run;
++		if( haslightmap && run->page >= 0 )
++			GL_Bind( XASH_TEXTURE1, tr.lightmapTextures[run->page] );
++		if( run->listed != listed )
++			pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, run->listed ? r_worldflat.ibo : 0 );
++		listed = run->listed;
++		pglDrawElements( GL_TRIANGLES, run->num, GL_UNSIGNED_INT, listed ? (void *)( run->first * sizeof( unsigned int )) : (void *)( nrvb.idx + run->first ));
++	}
++	if( listed )
++		pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, 0 );
++
++	pglClientActiveTextureARB( GL_TEXTURE0_ARB + NR_SHEET_COORD );
++	pglDisableClientState( GL_TEXTURE_COORD_ARRAY );
++	NR_ClientUnitBack();
++	nrvb.numidx = 0;
++	NR_ArraysEnd();
++	for( int i = 0; i < 3; i++ )
++		NR_SheetBind( NR_SHEET_UNIT + i, GL_TEXTURE_2D, 0 );
++	NR_SheetBind( 3, GL_TEXTURE_CUBE_MAP_ARRAY, 0 );
++	NR_EndPass();
++
++	nrsheet_on = false;
++	if( !nrsheet.numleft )
++		return;
++
++	{
++		int cur_light[3] = { -2, -2, -2 }, cur_probe = -1, cur_lightmap = -1;
++		matrix4x4 identity;
++
++		Matrix4x4_LoadIdentity( identity );
++		nr.cur = nrsheet.base;
++		pglUseProgramObjectARB( nr.cur->program );
++		NR_SetObjectMatrix( identity );
++		NR_BeginPass( false, false, haslightmap );
++		NR_SetShips();
++		if( nr.cur >= nr_ground && nr.cur < nr_ground + 2 )
++			R_GroundBind( nr.cur->program );
++		NR_ArraysBegin();
++		for( int i = 0; i < nrsheet.numleft; i++ )
++		{
++			const int r = nrsheet.left[i];
++			const int slot = NR_TextureSlot( nrorder.surf[r]->texinfo->texture );
++
++			if( slot < 0 )
++				continue;
++			NR_FlushRun();
++			NR_BindOrderedTexture( &nr.tex[slot], nrorder.face[r].up && nr.tex[slot].floormat != nr.tex[slot].mat );
++			NR_DrawSurface( nrorder.surf[r], cur_light, &cur_probe, &cur_lightmap, haslightmap );
++		}
++		NR_ArraysEnd();
++		NR_EndPass();
++	}
++}
++
 +static void NR_DrawOrdered( int r, int *cur_state, int *cur_light, int *cur_probe, int *cur_lightmap, qboolean haslightmap )
 +{
 +	const nr_orderface_t *f = &nrorder.face[r];
++
++	if( nrsheet_on )
++	{
++		NR_SheetFace( r );
++		return;
++	}
 +
 +	if( f->state >= 0 && f->state == *cur_state && f->vfirst >= 0 && nrvb.active && nrvb.numidx + ( f->vcount - 2 ) * 3 <= nrvb.maxidx )
 +	{
@@ -16095,6 +17779,11 @@ index 00000000..a529badb
 +// the walk's plain faces of one texture (r_worldflat). up: 1 only those that lie as a floor does, 0 only the others, -1 all
 +static void NR_DrawFlat( const worldflat_seg_t *seg, int up, int *cur_state, int *cur_light, int *cur_probe, int *cur_lightmap, qboolean haslightmap )
 +{
++	if( nrsheet_on && r_worldflat.list && nrorder.shared )
++	{
++		NR_SheetList( seg, up );
++		return;
++	}
 +	for( int w = seg->first >> 5; w <= ( seg->end - 1 ) >> 5; w++ )
 +	{
 +		unsigned int bits = r_worldflat.seen[w];
@@ -16194,12 +17883,7 @@ index 00000000..a529badb
 +		if( nrorder.head[i] < 0 && !seg )
 +			continue;
 +
-+		NR_FlushRun();
-+		nt->seen = true;
-+		GL_Bind( XASH_TEXTURE0, nt->texture->gl_texturenum );
-+		GL_Bind( XASH_TEXTURE2, nt->normalmap ? nt->normalmap : tr.grayTexture );
-+		NR_SetMaterial( nt->mat, false, false );
-+		NR_TextureFade( nt, nt->mat );
++		NR_OrderedTexture( i, false );
 +
 +		if( seg )
 +			NR_DrawFlat( seg, nt->floormat != nt->mat ? 0 : -1, &cur_state, cur_light, &cur_probe, &cur_lightmap, haslightmap );
@@ -16217,9 +17901,7 @@ index 00000000..a529badb
 +
 +		if( floors < 0 && ( !seg || nt->floormat == nt->mat ))
 +			continue;
-+		NR_FlushRun();
-+		NR_SetMaterial( nt->floormat, false, false );
-+		NR_TextureFade( nt, nt->floormat );
++		NR_OrderedTexture( i, true );
 +		if( seg && nt->floormat != nt->mat )
 +			NR_DrawFlat( seg, 1, &cur_state, cur_light, &cur_probe, &cur_lightmap, haslightmap );
 +		for( int r = floors; r >= 0; r = nrorder.next[r] )
@@ -16228,6 +17910,8 @@ index 00000000..a529badb
 +}
 +
 +// the collected faces, grouped by texture
++#define NR_LIST_SLOTS 64
++
 +static void NR_DrawList( int count, qboolean glass, qboolean alphatest )
 +{
 +	qboolean haslightmap = !r_fullbright->value && ( nrsub_cur ? nrsub_cur->model : WORLDMODEL )->lightdata;
@@ -16256,8 +17940,11 @@ index 00000000..a529badb
 +		count = nr.numframesurfs;
 +	}
 +
-+	// chains per texture slot
-+	for( int i = 0; i < nr.numtex; i++ )
++	// chains per texture slot. H9 (engine-h9-nrslots.patch): only the slots the list has are gone through, in their order, not all of the map's
++	// textures twice for every door and lamp (each chain is empty again when its slot is done). h9_nr_slots 0: all, as before
++	int used[NR_LIST_SLOTS], numused = h9_nr_slots.value > 0.0f ? 0 : NR_LIST_SLOTS + 1;
++
++	for( int i = 0; i < nr.numtex && numused; i++ )
 +		nr.tex[i].chain = NULL;
 +
 +	for( int i = count - 1; i >= 0 && !ordered; i-- )
@@ -16268,6 +17955,19 @@ index 00000000..a529badb
 +		if( slot < 0 )
 +			continue;
 +
++		if( !nr.tex[slot].chain )
++		{
++			if( numused < NR_LIST_SLOTS )
++			{
++				int at = numused;
++
++				for( ; at > 0 && used[at - 1] > slot; at-- )
++					used[at] = used[at - 1];
++				used[at] = slot;
++			}
++			numused++;
++		}
++
 +		// the texturechain field is free here: the old path has drawn and emptied its chains
 +		surf->texturechain = nr.tex[slot].chain;
 +		nr.tex[slot].chain = surf;
@@ -16275,15 +17975,28 @@ index 00000000..a529badb
 +
 +	NR_BeginPass( glass, alphatest, haslightmap );
 +	NR_SetShips();
-+	if( nr.cur >= nr_ground && nr.cur < nr_ground + 2 )
++	if(( nr.cur >= nr_ground && nr.cur < nr_ground + 2 ) || nr.cur == &nrsheet.program[2] || nr.cur == &nrsheet.program[3] )
 +		R_GroundBind( nr.cur->program );
 +	NR_ArraysBegin();
 +	if( ordered )
-+		NR_DrawWorldOrdered( count, haslightmap, flat );
-+
-+	for( int i = 0; i < nr.numtex; i++ )
 +	{
-+		nr_texture_t *nt = &nr.tex[i];
++		const int calls = nr_runs;
++
++		NR_DrawWorldOrdered( count, haslightmap, flat );
++		if( nr_worldlist )
++			NR_SheetWorth( nr_runs - calls );
++	}
++	if( nrsheet_on )
++	{
++		NR_SheetDraw( haslightmap );
++		return;
++	}
++
++	const qboolean every = numused > NR_LIST_SLOTS;
++
++	for( int i = 0; i < ( every ? nr.numtex : numused ); i++ )
++	{
++		nr_texture_t *nt = &nr.tex[every ? i : used[i]];
 +		int mat;
 +
 +		if( !nt->chain )
@@ -16753,7 +18466,7 @@ index 00000000..a529badb
 +	nr_worldlist = true;
 +	if( NR_ShadeBegin( ))
 +	{
-+		nr.cur = NR_WithGround( &nr.split );
++		nr.cur = NR_WithSheet( NR_WithGround( &nr.split ));
 +		pglUseProgramObjectARB( nr.cur->program );
 +		NR_SetObjectMatrix( identity );
 +		nr.splitpass = true;
@@ -16764,13 +18477,14 @@ index 00000000..a529badb
 +	}
 +	else
 +	{
-+		nr.cur = NR_WithGround( &nr.surf );
++		nr.cur = NR_WithSheet( NR_WithGround( &nr.surf ));
 +		pglUseProgramObjectARB( nr.cur->program );
 +		NR_SetObjectMatrix( identity );
 +		NR_DrawList( nr.numframesurfs, false, false );
 +		nr.cur = &nr.surf;
 +	}
 +	nr_worldlist = false;
++	nrsheet_on = false;
 +	nr.numframesurfs = 0;
 +
 +	NR_DrawHalos();
@@ -20398,7 +22112,7 @@ index 00000000..e3607453
 +
 +#endif // GL_NRUNIFORM_H
 diff --git a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
-index f05a3ddf..8e245c6d 100644
+index f05a3ddf..9171b8f1 100644
 --- a/ref/gl/gl_opengl.c
 +++ b/ref/gl/gl_opengl.c
 @@ -11,6 +11,8 @@ CVAR_DEFINE_AUTO( gl_texture_lodbias, "0.0", FCVAR_GLCONFIG, "LOD bias for mipma
@@ -20410,11 +22124,13 @@ index f05a3ddf..8e245c6d 100644
  CVAR_DEFINE_AUTO( gl_keeptjunctions, "1", FCVAR_GLCONFIG, "removing tjuncs causes blinking pixels" );
  CVAR_DEFINE_AUTO( gl_check_errors, "1", FCVAR_GLCONFIG, "ignore video engine errors" );
  CVAR_DEFINE_AUTO( gl_polyoffset, "2", FCVAR_GLCONFIG, "polygon offset for decals" );
-@@ -30,6 +32,14 @@ CVAR_DEFINE_AUTO( r_novis, "0", 0, "ignore vis information (perfomance test)" );
+@@ -30,6 +32,16 @@ CVAR_DEFINE_AUTO( r_novis, "0", 0, "ignore vis information (perfomance test)" );
  CVAR_DEFINE_AUTO( r_nocull, "0", 0, "ignore frustrum culling (perfomance test)" );
  CVAR_DEFINE_AUTO( r_lockpvs, "0", FCVAR_CHEAT, "lockpvs area at current point (pvs test)" );
  CVAR_DEFINE_AUTO( r_lockfrustum, "0", FCVAR_CHEAT, "lock frustrum area at current point (cull test)" );
 +// H9 (engine-h9-farcull.patch): the world and the models past a linear fog's opaque end are not drawn (gl_rmain.c R_H9FogCullDist)
++CVAR_DEFINE_AUTO( h9_hud_fills, "1", 0, "1: the settings of the graphics card stay from one filled rectangle of the HUD to the next (the same picture, less work a frame: radars and bars are hundreds of them); 0: set and put back for each, as before" );
++CVAR_DEFINE_AUTO( h9_world_list, "1", 0, "without gl_vbo: 1: the triangles of the world's faces in view are listed once a frame, on the graphics card, for the textures, the details, the lightmaps and h9_newrenderer's pass (the same picture, less work a frame on a large map; needs h9_world_flat 1); 0: each pass lists them itself, as before" );
 +CVAR_DEFINE_AUTO( h9_world_flat, "1", 0, "without gl_vbo: 1: what a frame needs of the world's plain faces lies side by side in the memory and is read once for all passes (the same picture, less work a frame on a large map; needs h9_world_batch 1, with h9_newrenderer also h9_nr_order 1); 0: as before" );
 +CVAR_DEFINE_AUTO( h9_world_batch, "1", 0, "without gl_vbo: 1: the world's faces with one texture go to the graphics driver in one call (the same picture, much less work a frame on a large map); 0: each on its own, as before" );
 +CVAR_DEFINE_AUTO( h9_r_speedslog, "0", 0, "once a second in the console: the frame rate (mean and slowest frame) and the world, model and sprite polygons and models drawn, a frame's mean (0 off)" );
@@ -20425,7 +22141,7 @@ index f05a3ddf..8e245c6d 100644
  CVAR_DEFINE_AUTO( r_traceglow, "0", FCVAR_GLCONFIG, "cull flares behind models" );
  CVAR_DEFINE_AUTO( gl_round_down, "2", FCVAR_GLCONFIG|FCVAR_READ_ONLY, "round texture sizes to nearest POT value" );
  CVAR_DEFINE( r_vbo, "gl_vbo", "0", FCVAR_GLCONFIG, "draw world using VBO (known to be glitchy)" );
-@@ -41,6 +51,12 @@ CVAR_DEFINE_AUTO( r_ripple_updatetime, "0.05", FCVAR_GLCONFIG, "how fast ripple
+@@ -41,6 +53,12 @@ CVAR_DEFINE_AUTO( r_ripple_updatetime, "0.05", FCVAR_GLCONFIG, "how fast ripple
  CVAR_DEFINE_AUTO( r_ripple_spawntime, "0.1", FCVAR_GLCONFIG, "how fast new ripples spawn" );
  CVAR_DEFINE_AUTO( r_large_lightmaps, "0", FCVAR_GLCONFIG|FCVAR_LATCH, "enable larger lightmap atlas textures (might break custom renderer mods)" );
  CVAR_DEFINE_AUTO( r_scene_scale, "1.0", FCVAR_GLCONFIG, "render the 3D scene at this fraction of the window resolution (0.1 to 8.0), HUD is unaffected" );
@@ -20438,7 +22154,7 @@ index f05a3ddf..8e245c6d 100644
  
  
  gl_globals_t	tr;
-@@ -793,6 +809,9 @@ static void GL_InitExtensionsGLES( void )
+@@ -793,6 +811,9 @@ static void GL_InitExtensionsGLES( void )
  #elif XASH_GLES3COMPAT
  	glConfig.context = CONTEXT_TYPE_GLES_2_X;
  	glConfig.wrapper = GLES_WRAPPER_NONE;
@@ -20448,7 +22164,7 @@ index f05a3ddf..8e245c6d 100644
  #else
  	#error "unknown gles wrapper"
  #endif
-@@ -1231,6 +1250,13 @@ static void GL_InitCommands( void )
+@@ -1231,6 +1252,15 @@ static void GL_InitCommands( void )
  	gEngfuncs.Cvar_RegisterVariable( &r_detailtextures );
  	gEngfuncs.Cvar_RegisterVariable( &r_lockpvs );
  	gEngfuncs.Cvar_RegisterVariable( &r_lockfrustum );
@@ -20459,10 +22175,12 @@ index f05a3ddf..8e245c6d 100644
 +	gEngfuncs.Cvar_RegisterVariable( &h9_r_speedslog );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_world_batch );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_world_flat );
++	gEngfuncs.Cvar_RegisterVariable( &h9_world_list );
++	gEngfuncs.Cvar_RegisterVariable( &h9_hud_fills );
  	gEngfuncs.Cvar_RegisterVariable( &r_traceglow );
  	gEngfuncs.Cvar_RegisterVariable( &r_studio_sort_textures );
  	gEngfuncs.Cvar_RegisterVariable( &r_studio_drawelements );
-@@ -1245,11 +1271,19 @@ static void GL_InitCommands( void )
+@@ -1245,11 +1275,19 @@ static void GL_InitCommands( void )
  	gEngfuncs.Cvar_RegisterVariable( &r_vbo_detail );
  	gEngfuncs.Cvar_RegisterVariable( &r_large_lightmaps );
  	gEngfuncs.Cvar_RegisterVariable( &r_scene_scale );
@@ -20482,7 +22200,7 @@ index f05a3ddf..8e245c6d 100644
  	gEngfuncs.Cvar_RegisterVariable( &gl_check_errors );
  	gEngfuncs.Cvar_RegisterVariable( &gl_texture_anisotropy );
  	gEngfuncs.Cvar_RegisterVariable( &gl_texture_lodbias );
-@@ -1365,6 +1399,7 @@ qboolean R_Init( void )
+@@ -1365,6 +1403,7 @@ qboolean R_Init( void )
  	R_CheckVBO();
  	R_InitImages();
  	R_StudioInit();
@@ -20490,7 +22208,7 @@ index f05a3ddf..8e245c6d 100644
  	R_AliasInit();
  	R_ClearDecals();
  	R_ClearScene();
-@@ -1383,7 +1418,11 @@ void R_Shutdown( void )
+@@ -1383,7 +1422,11 @@ void R_Shutdown( void )
  		return;
  
  	GL_RemoveCommands();
@@ -20905,10 +22623,10 @@ index 96b36fd6..377b117c 100644
  	pglDepthMask( GL_FALSE );
  
 diff --git a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
-index 18dea062..e53ca43d 100644
+index 18dea062..a0018823 100644
 --- a/ref/gl/gl_rsurf.c
 +++ b/ref/gl/gl_rsurf.c
-@@ -56,6 +56,12 @@ static gllightmapstate_t	gl_lms;
+@@ -56,6 +56,13 @@ static gllightmapstate_t	gl_lms;
  static void LM_UploadBlock( qboolean dynamic );
  static qboolean R_AddSurfToVBO( msurface_t *surf, qboolean buildlightmaps );
  static void R_DrawVBO( qboolean drawlightmaps, qboolean drawtextures );
@@ -20916,12 +22634,13 @@ index 18dea062..e53ca43d 100644
 +static void R_RenderFullbrightForSurface( msurface_t *fa, texture_t *t );
 +static void R_RenderDetailsForSurface( msurface_t *fa, texture_t *t );
 +static void R_RenderDecalsForSurface( msurface_t *fa, int cull_type );
++static qboolean R_CheckLightMap( msurface_t *fa );
 +static void R_RenderLightmapForSurface( msurface_t *fa );
 +static float r_h9_fogcull;
  
  static inline void R_AddToSeparatePass( separate_pass_t *sp, int num )
  {
-@@ -708,6 +714,8 @@ static void LM_UploadBlock( qboolean dynamic )
+@@ -708,6 +715,8 @@ static void LM_UploadBlock( qboolean dynamic )
  		r_lightmap.flags = IMAGE_HAS_COLOR;
  		r_lightmap.buffer = gl_lms.lightmap_buffer;
  		tr.lightmapTextures[i] = GL_LoadTextureInternal( lmName, &r_lightmap, TF_NOMIPMAP|TF_ATLAS_PAGE );
@@ -20930,7 +22649,7 @@ index 18dea062..e53ca43d 100644
  
  		if( ++gl_lms.current_lightmap_texture == MAX_LIGHTMAPS )
  			gEngfuncs.Host_Error( "%s: full\n", __func__ );
-@@ -1113,6 +1121,577 @@ static void DrawGLPolyChain( glpoly2_t *p, float soffset, float toffset, msurfac
+@@ -1113,6 +1122,904 @@ static void DrawGLPolyChain( glpoly2_t *p, float soffset, float toffset, msurfac
  	}
  }
  
@@ -20962,6 +22681,7 @@ index 18dea062..e53ca43d 100644
 +	qboolean	failed;
 +	qboolean	active;		// R_DrawWorld is drawing, and the buffer is there
 +	qboolean	arrays;		// the client arrays are on
++	qboolean	list;		// the list's index buffer is bound (WF_DrawPart)
 +} wb;
 +
 +static qboolean WB_FaceFits( const msurface_t *surf )
@@ -20970,6 +22690,18 @@ index 18dea062..e53ca43d 100644
 +
 +	return p && !p->next && !p->chain && p->numverts >= 3
 +		&& !FBitSet( surf->flags|p->flags, SURF_DRAWSKY|SURF_DRAWTURB|SURF_DRAWTURB_QUADS|SURF_CONVEYOR|SURF_DRAWTILED );
++}
++
++qboolean R_WorldBatchFits( const msurface_t *surf )
++{
++	return WB_FaceFits( surf );
++}
++
++int R_WorldBatchFirst( const msurface_t *surf )
++{
++	const ptrdiff_t num = surf - wb.surfaces;
++
++	return ( wb.first && num >= 0 && num < wb.numsurfaces ) ? wb.first[num] : -1;
 +}
 +
 +void R_WorldBatchShutdown( void )
@@ -21049,14 +22781,8 @@ index 18dea062..e53ca43d 100644
 +#endif
 +}
 +
-+static void WB_Flush( void )
++static void WB_Arrays( void )
 +{
-+	if( !wb.numidx )
-+		return;
-+
-+	// a face's lightmap may have been brought up to date meanwhile, which binds its page
-+	GL_Bind( XASH_TEXTURE0, wb.texture );
-+
 +	if( !wb.arrays )
 +	{
 +		const GLsizei stride = VERTEXSIZE * sizeof( float );
@@ -21070,7 +22796,20 @@ index 18dea062..e53ca43d 100644
 +		pglTexCoordPointer( 2, GL_FLOAT, stride, (void *)( wb.texcoord * sizeof( float )));
 +		wb.arrays = true;
 +	}
++}
 +
++static void WB_Flush( void )
++{
++	if( !wb.numidx )
++		return;
++
++	if( wb.list )
++		pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, 0 );
++	wb.list = false;
++
++	// a face's lightmap may have been brought up to date meanwhile, which binds its page
++	GL_Bind( XASH_TEXTURE0, wb.texture );
++	WB_Arrays();
 +	pglDrawElements( GL_TRIANGLES, wb.numidx, GL_UNSIGNED_INT, wb.idx );
 +	wb.numidx = 0;
 +}
@@ -21079,6 +22818,10 @@ index 18dea062..e53ca43d 100644
 +static void WB_End( void )
 +{
 +	WB_Flush();
++
++	if( wb.list )
++		pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, 0 );
++	wb.list = false;
 +
 +	if( !wb.arrays )
 +		return;
@@ -21190,6 +22933,14 @@ index 18dea062..e53ca43d 100644
 +	int		style0;		// what the lightmaps were made with
 +	struct { vec3_t origin; float dist2; } lights[MAX_DLIGHTS];
 +	int		numlights;
++	uint		*tris;		// every plain face's triangles, by place (h9_world_list)
++	int		*trisat;		// where a place's begin
++	uint		*out;		// this view's
++	int		numout;
++	uint		*styled, *decals;	// a bit a place, as r_worldflat.seen: it has other light styles than the first, a decal
++	uint		*dim;		// so: the first light style has changed since its lightmap was looked at
++	int		dimstyle0;	// the first light style's value then
++	int		*detail;		// by segment: the detail texture it is drawn again with in this view, 0 none
 +} flat;
 +
 +static void WF_Free( void )
@@ -21198,6 +22949,15 @@ index 18dea062..e53ca43d 100644
 +	if( flat.vis ) Mem_Free( flat.vis );
 +	if( flat.face ) Mem_Free( flat.face );
 +	if( flat.segof ) Mem_Free( flat.segof );
++	if( flat.tris ) Mem_Free( flat.tris );
++	if( flat.trisat ) Mem_Free( flat.trisat );
++	if( flat.out ) Mem_Free( flat.out );
++	if( flat.styled ) Mem_Free( flat.styled );
++	if( flat.dim ) Mem_Free( flat.dim );
++	if( flat.decals ) Mem_Free( flat.decals );
++	if( flat.detail ) Mem_Free( flat.detail );
++	if( r_worldflat.groups ) Mem_Free( r_worldflat.groups );
++	if( r_worldflat.ibo ) pglDeleteBuffersARB( 1, &r_worldflat.ibo );
 +	if( r_worldflat.seen ) Mem_Free( r_worldflat.seen );
 +	if( r_worldflat.segs ) Mem_Free( r_worldflat.segs );
 +	if( r_worldflat.surf ) Mem_Free( r_worldflat.surf );
@@ -21332,6 +23092,280 @@ index 18dea062..e53ca43d 100644
 +	}
 +}
 +
++/*
++=============================================================================
++
++  THE WORLD LISTED ONCE (h9_world_list)
++
++H9 (engine-h9-worldlist.patch). Each pass over the world's plain faces (the textures, the details, the lightmaps, h9_newrenderer's)
++ran down the bits of those in view and wrote their triangles for the driver again, and the driver copied them again: on an open
++map four times 45000 faces. Here the triangles of all plain faces are written once a map, in the order's places, those in view
++are copied from there after the walk, into one index buffer, and a pass draws its parts of it: a texture's faces lie in a row, and in
++it the groups with one lightmap page. A face whose lightmap may change is looked at, and one with a decal has that
++done on its own. Faces, state and order are the same. A face whose light style has changed has its lightmap brought up to date once,
++and is drawn with the list all the same: a map that changes its light once has no face of its own way after that. 0: each pass as before.
++
++=============================================================================
++*/
++static void WF_BuildList( void )
++{
++	const int num = flat.num;
++	int n = 0;
++
++	flat.trisat = Mem_Malloc( r_temppool, sizeof( *flat.trisat ) * ( num + 1 ));
++	flat.styled = Mem_Calloc( r_temppool, sizeof( *flat.styled ) * ( num / 32 + 1 ));
++	flat.dim = Mem_Calloc( r_temppool, sizeof( *flat.dim ) * ( num / 32 + 1 ));
++	flat.dimstyle0 = g_lightstylevalue[0];
++	flat.decals = Mem_Calloc( r_temppool, sizeof( *flat.decals ) * ( num / 32 + 1 ));
++	flat.detail = Mem_Calloc( r_temppool, sizeof( *flat.detail ) * Q_max( 1, r_worldflat.numsegs ));
++
++	for( int r = 0; r < num; r++ )
++	{
++		flat.trisat[r] = n;
++		n += Q_max( 0, flat.face[r].verts - 2 ) * 3; // 0 for a face that is not plain
++	}
++	flat.trisat[num] = n;
++	flat.tris = Mem_Malloc( r_temppool, sizeof( *flat.tris ) * Q_max( 1, n ));
++	flat.out = Mem_Malloc( r_temppool, sizeof( *flat.out ) * Q_max( 1, n ));
++
++	for( int r = 0; r < num; r++ )
++	{
++		const flat_face_t *f = &flat.face[r];
++		uint *idx = flat.tris + flat.trisat[r];
++
++		for( int k = 2; k < f->verts; k++ )
++		{
++			*idx++ = f->first;
++			*idx++ = f->first + k - 1;
++			*idx++ = f->first + k;
++		}
++		for( int k = 0; f->verts && k < MAXLIGHTMAPS && r_worldflat.surf[r]->styles[k] != 255; k++ )
++		{
++			if( r_worldflat.surf[r]->styles[k] != 0 )
++				SetBits( flat.styled[r >> 5], 1u << ( r & 31 ));
++			else if( r_worldflat.surf[r]->cached_light[k] != flat.dimstyle0 )
++				SetBits( flat.dim[r >> 5], 1u << ( r & 31 ));
++		}
++		if( f->decal )
++			SetBits( flat.decals[r >> 5], 1u << ( r & 31 ));
++	}
++
++	for( int pass = 0; pass < 2; pass++ )
++	{
++		n = 0;
++		for( int i = 0; i < r_worldflat.numsegs; i++ )
++		{
++			worldflat_seg_t *seg = &r_worldflat.segs[i];
++			worldflat_group_t *g = NULL;
++
++			seg->group = n;
++			for( int r = seg->first; r < seg->end; r++ )
++			{
++				const flat_face_t *f = &flat.face[r];
++				const mplane_t *p = r_worldflat.surf[r]->plane;
++				const qboolean up = p && ( FBitSet( r_worldflat.surf[r]->flags, SURF_PLANEBACK ) ? -p->normal[2] : p->normal[2] ) > 0.7f;
++				static worldflat_group_t one;
++
++				if( !f->verts )
++					continue; // it has no triangles here, whatever group it lies in
++				if( !g || g->page != f->page || g->up != up )
++				{
++					g = pass ? &r_worldflat.groups[n] : &one;
++					g->first = r;
++					g->page = f->page;
++					g->up = up;
++					n++;
++				}
++				g->end = r + 1;
++			}
++			seg->numgroups = n - seg->group;
++		}
++		if( !pass )
++		{
++			r_worldflat.groups = Mem_Calloc( r_temppool, sizeof( *r_worldflat.groups ) * Q_max( 1, n ));
++			r_worldflat.numgroups = n;
++		}
++	}
++
++	pglGenBuffersARB( 1, &r_worldflat.ibo );
++}
++
++// after the walk: the triangles in view, group by group
++static void WF_List( void )
++{
++	int n = 0;
++
++	r_worldflat.list = false;
++	if( !r_worldflat.active || r_worldflat.count <= 0 || h9_world_list.value <= 0.0f )
++		return;
++	if( !r_worldflat.ibo )
++		WF_BuildList();
++	if( !r_worldflat.ibo )
++		return;
++
++	if( r_dynamic->value && flat.dimstyle0 != g_lightstylevalue[0] )
++	{
++		flat.dimstyle0 = g_lightstylevalue[0];
++		memset( flat.dim, 0xff, sizeof( *flat.dim ) * ( flat.num / 32 + 1 ));
++	}
++
++	for( int i = 0; i < r_worldflat.numgroups; i++ )
++	{
++		worldflat_group_t *g = &r_worldflat.groups[i];
++		int from = -1;	// the run of places in view that is open
++
++		g->at = n;
++		for( int w = g->first >> 5; w <= ( g->end - 1 ) >> 5; w++ )
++		{
++			uint bits = r_worldflat.seen[w];
++
++			if( w == g->first >> 5 )
++				bits &= ~0u << ( g->first & 31 );
++			if( w == ( g->end - 1 ) >> 5 )
++				bits &= ~0u >> ( 31 - (( g->end - 1 ) & 31 ));
++
++			if( bits == ~0u )
++			{
++				if( from < 0 )
++					from = w << 5;
++				continue;
++			}
++			for( int b = 0; b < 32; )
++			{
++				uint rest = ( from < 0 ? bits : ~bits ) & ( ~0u << b );
++
++				if( !rest )
++					break;
++				b = R_LowBit( rest );
++				if( from < 0 )
++				{
++					from = ( w << 5 ) + b;
++					continue;
++				}
++
++				const int at = flat.trisat[from], num = flat.trisat[( w << 5 ) + b] - at;
++
++				memcpy( flat.out + n, flat.tris + at, num * sizeof( *flat.out ));
++				n += num;
++				from = -1;
++			}
++		}
++		if( from >= 0 )
++		{
++			const int at = flat.trisat[from], num = flat.trisat[(( g->end - 1 ) | 31 ) + 1 < flat.num ? (( g->end - 1 ) | 31 ) + 1 : flat.num] - at;
++			const int end = flat.trisat[g->end] - at;
++
++			memcpy( flat.out + n, flat.tris + at, Q_min( num, end ) * sizeof( *flat.out ));
++			n += Q_min( num, end );
++		}
++		g->num = n - g->at;
++	}
++	flat.numout = n;
++
++	pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, r_worldflat.ibo );
++	pglBufferDataARB( GL_ELEMENT_ARRAY_BUFFER_ARB, n * sizeof( *flat.out ), flat.out, GL_STREAM_DRAW_ARB );
++	pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, 0 );
++	r_worldflat.list = true;
++}
++
++#define WF_PART_ALONE 3072 // indices: a part this long goes to the driver by itself
++
++// a part of the list with wb's arrays and wb's texture
++static void WF_DrawPart( int texture, int at, int num )
++{
++	if( !num )
++		return;
++	WB_Flush();
++	wb.texture = texture;
++	GL_Bind( XASH_TEXTURE0, texture );
++	WB_Arrays();
++	if( !wb.list )
++		pglBindBufferARB( GL_ELEMENT_ARRAY_BUFFER_ARB, r_worldflat.ibo );
++	wb.list = true; // until WB_Flush or WB_End
++	pglDrawElements( GL_TRIANGLES, num, GL_UNSIGNED_INT, (void *)( at * sizeof( uint )));
++}
++
++// short parts of one texture wait for each other: a page's faces lie in as many places of the list as there are textures on it
++static void WF_GatherPart( int texture, int at, int num )
++{
++	if( num >= WF_PART_ALONE || num > wb.maxidx )
++	{
++		WF_DrawPart( texture, at, num );
++		return;
++	}
++	if( texture != wb.texture || wb.numidx + num > wb.maxidx )
++	{
++		WB_Flush();
++		wb.texture = texture;
++	}
++	memcpy( wb.idx + wb.numidx, flat.out + at, num * sizeof( *wb.idx ));
++	wb.numidx += num;
++}
++
++static void WF_DrawSegment( const worldflat_seg_t *seg, int texture )
++{
++	if( seg->numgroups )
++	{
++		const worldflat_group_t *a = &r_worldflat.groups[seg->group], *b = a + seg->numgroups - 1;
++
++		WF_DrawPart( texture, a->at, b->at + b->num - a->at );
++	}
++}
++
++// WF_DrawTexture from the list
++static void WF_ListTexture( int num )
++{
++	const worldflat_seg_t *seg = &r_worldflat.segs[flat.segof[num]];
++	texture_t *t = WORLDMODEL->textures[num];
++	const int s = flat.segof[num];
++	qboolean any = false;
++
++	flat.detail[s] = 0;
++	for( int i = 0; i < seg->numgroups && !any; i++ )
++		any = r_worldflat.groups[seg->group + i].num > 0;
++	if( !any )
++		return;
++
++	WF_DrawSegment( seg, t->gl_texturenum );
++
++	if( r_detailtextures.value && ( glState.isFogEnabled || t->dt_texturenum )) // R_RenderDetailsForSurface
++	{
++		flat.detail[s] = t->dt_texturenum ? t->dt_texturenum : tr.grayTexture;
++		R_AddToSeparatePass( &draw_details, flat.detail[s] );
++	}
++
++	for( int w = seg->first >> 5; w <= ( seg->end - 1 ) >> 5; w++ )
++	{
++		uint bits = r_worldflat.seen[w];
++
++		if( !t->fb_texturenum )
++			bits &= flat.decals[w] | ( r_dynamic->value ? flat.styled[w] | flat.dim[w] : 0 );
++		if( w == seg->first >> 5 )
++			bits &= ~0u << ( seg->first & 31 );
++		if( w == ( seg->end - 1 ) >> 5 )
++			bits &= ~0u >> ( 31 - (( seg->end - 1 ) & 31 ));
++
++		for( ; bits; bits &= bits - 1 )
++		{
++			const int r = ( w << 5 ) + R_LowBit( bits );
++
++			R_RenderFullbrightForSurface( r_worldflat.surf[r], t );
++			if( FBitSet( flat.decals[w], 1u << ( r & 31 )))
++			{
++				R_RenderDecalsForSurface( r_worldflat.surf[r], CULL_VISIBLE );
++				if( !r_worldflat.surf[r]->pdecals )
++					ClearBits( flat.decals[w], 1u << ( r & 31 ));
++			}
++			if( r_dynamic->value && FBitSet( flat.styled[w] | flat.dim[w], 1u << ( r & 31 )))
++			{
++				// no light is near a plain face (WF_Face): its lightmap is in its page after this
++				if( !R_CheckLightMap( r_worldflat.surf[r] ))
++					ClearBits( flat.dim[w], 1u << ( r & 31 ));
++			}
++		}
++	}
++}
++
 +// before the walk: whether this view's plain faces are read flat, and everything ready for it
 +static void WF_Begin( void )
 +{
@@ -21339,6 +23373,7 @@ index 18dea062..e53ca43d 100644
 +	int serial = -1;
 +
 +	r_worldflat.active = false;
++	r_worldflat.list = false;
 +	r_worldflat.count = 0;
 +
 +	if( h9_world_flat.value <= 0.0f || r_nocull.value || gl_wireframe.value || FBitSet( RI.rvp.flags, RF_DRAW_OVERVIEW )
@@ -21443,6 +23478,11 @@ index 18dea062..e53ca43d 100644
 +
 +	if( flat.segof[num] < 0 )
 +		return;
++	if( r_worldflat.list )
++	{
++		WF_ListTexture( num );
++		return;
++	}
 +	seg = &r_worldflat.segs[flat.segof[num]];
 +
 +	for( int w = seg->first >> 5; w <= ( seg->end - 1 ) >> 5; w++ )
@@ -21502,28 +23542,48 @@ index 18dea062..e53ca43d 100644
 +	const ptrdiff_t num = surf - flat.surfaces;
 +
 +	if( flat.surfaces && num >= 0 && num < flat.num && flat.cull[num].rank >= 0 )
-+		flat.face[flat.cull[num].rank].decal = true;
++	{
++		const int r = flat.cull[num].rank;
++
++		flat.face[r].decal = true;
++		if( flat.decals )
++			SetBits( flat.decals[r >> 5], 1u << ( r & 31 ));
++	}
 +}
 +
  static qboolean R_HasLightmap( void )
  {
  	if( r_fullbright->value || !WORLDMODEL->lightdata )
-@@ -1151,6 +1730,9 @@ static void R_BlendLightmaps( void )
+@@ -1151,6 +2058,23 @@ static void R_BlendLightmaps( void )
  	if( !R_HasLightmap() )
  		return;
  
 +	// R_DrawBrushModel comes here too, for a door's own faces: the world's plain ones are R_DrawWorld's alone
 +	const qboolean worldflat = r_worldflat.active && wb.active;
++	const qboolean listed = worldflat && r_worldflat.list;
++	byte listpage[MAX_LIGHTMAPS];
++
++	if( listed )
++	{
++		memset( listpage, 0, sizeof( listpage ));
++		for( int i = 0; i < r_worldflat.numgroups; i++ )
++		{
++			const worldflat_group_t *g = &r_worldflat.groups[i];
++
++			if( g->num)
++				listpage[g->page] = true;
++		}
++	}
 +
  	GL_SetupFogColorForSurfacesEx( r_detailtextures.value ? 3 : 2, 1.0f, true );
  
  	if( !r_lightmap->value )
-@@ -1185,14 +1767,29 @@ static void R_BlendLightmaps( void )
+@@ -1185,14 +2109,46 @@ static void R_BlendLightmaps( void )
  	// render static lightmaps first
  	for( int i = 0; i < MAX_LIGHTMAPS; i++ )
  	{
 -		if( gl_lms.lightmap_surfaces[i] )
-+		if( gl_lms.lightmap_surfaces[i] || ( worldflat && flat.page[i] >= 0 ))
++		if( gl_lms.lightmap_surfaces[i] || ( worldflat && flat.page[i] >= 0 ) || ( listed && listpage[i] ))
  		{
  			GL_Bind( XASH_TEXTURE0, tr.lightmapTextures[i] );
  
@@ -21535,6 +23595,23 @@ index 18dea062..e53ca43d 100644
 +				wb.texture = tr.lightmapTextures[i];
 +				for( int r = flat.page[i]; r >= 0; r = flat.face[r].next )
 +					WF_AddFace( &flat.face[r] );
++			}
++
++			for( int k = 0; listed && listpage[i] && k < r_worldflat.numgroups; k++ )
++			{
++				const worldflat_group_t *g = &r_worldflat.groups[k];
++				const int from = g->at;
++				int end = g->at + g->num;
++
++				if( g->page != i || !g->num)
++					continue;
++				while( k + 1 < r_worldflat.numgroups && g[1].page == i)
++				{
++					k++;
++					g++;
++					end = g->at + g->num;
++				}
++				WF_GatherPart( tr.lightmapTextures[i], from, end - from );
 +			}
 +
  			for( msurface_t *surf = gl_lms.lightmap_surfaces[i]; surf != NULL; surf = surf->info->lightmapchain )
@@ -21549,7 +23626,7 @@ index 18dea062..e53ca43d 100644
  		}
  	}
  
-@@ -1303,8 +1900,18 @@ static void R_RenderFullbrights( qboolean allow_vbo )
+@@ -1303,8 +2259,18 @@ static void R_RenderFullbrights( qboolean allow_vbo )
  
  		GL_Bind( XASH_TEXTURE0, i );
  
@@ -21568,7 +23645,17 @@ index 18dea062..e53ca43d 100644
  
  		fullbright_surfaces[i] = NULL;
  		es->lumachain = NULL;
-@@ -1354,13 +1961,44 @@ static void R_RenderDetails( int passes )
+@@ -1349,20 +2315,74 @@ static void R_RenderDetails( int passes )
+ 	for( int i = draw_details.first; i <= draw_details.last; i++ )
+ 	{
+ 		mextrasurf_t *es = detail_surfaces[i];
+-		if( !es )
++		qboolean listed = false;
++
++		for( int k = 0; k < r_worldflat.numsegs && wb.active && r_worldflat.list && !listed; k++ )
++			listed = flat.detail[k] == i;
++		if( !es && !listed )
+ 			continue;
  
  		GL_Bind( XASH_TEXTURE0, i );
  
@@ -21576,6 +23663,24 @@ index 18dea062..e53ca43d 100644
 +
 +		if( wb.active )
 +			WB_Begin( 3 );
++
++		for( int k = 0; k < r_worldflat.numsegs && listed; k++ )
++		{
++			if( flat.detail[k] != i )
++				continue;
++
++			gl_texture_t *glt = R_GetTexture( r_worldflat.segs[k].texture->gl_texturenum );
++			const qboolean plain = glt->xscale == 0.0f || glt->yscale == 0.0f;
++			const float x = plain ? 1.0f : glt->xscale, y = plain ? 1.0f : glt->yscale;
++
++			if( x != scale_x || y != scale_y )
++			{
++				WB_TextureScale( x, y );
++				scale_x = x;
++				scale_y = y;
++			}
++			WF_DrawSegment( &r_worldflat.segs[k], i );
++		}
 +
  		for( mextrasurf_t *p = es; p; p = p->detailchain )
  		{
@@ -21611,9 +23716,13 @@ index 18dea062..e53ca43d 100644
 +		}
 +
  		detail_surfaces[i] = NULL;
- 		es->detailchain = NULL;
+-		es->detailchain = NULL;
++		if( es )
++			es->detailchain = NULL;
  	}
-@@ -1511,6 +2149,10 @@ static void R_RenderBrushPoly( msurface_t *fa, int cull_type )
+ 
+ 	pglDisable( GL_BLEND );
+@@ -1511,6 +2531,10 @@ static void R_RenderBrushPoly( msurface_t *fa, int cull_type )
  
  	if( FBitSet( fa->flags, SURF_DRAWTURB ))
  	{
@@ -21624,7 +23733,7 @@ index 18dea062..e53ca43d 100644
  		// warp texture
  		EmitWaterPolys( fa, cull_type == CULL_BACKSIDE, R_UploadRipples( t ));
  
-@@ -1529,6 +2171,28 @@ static void R_RenderBrushPoly( msurface_t *fa, int cull_type )
+@@ -1529,6 +2553,28 @@ static void R_RenderBrushPoly( msurface_t *fa, int cull_type )
  	R_RenderLightmapForSurface( fa );
  }
  
@@ -21653,12 +23762,15 @@ index 18dea062..e53ca43d 100644
  /*
  ================
  R_DrawTextureChains
-@@ -1566,11 +2230,20 @@ static void R_DrawTextureChains( void )
+@@ -1566,11 +2612,23 @@ static void R_DrawTextureChains( void )
  
  	R_DrawVBO( !r_fullbright->value && !!WORLDMODEL->lightdata, true );
  
 +	// a decal of a world that is not drawn plainly goes on its face at once: nothing may wait then
 +	const qboolean batch = wb.active && RI.currententity->curstate.rendermode == kRenderNormal;
++
++	if( r_worldflat.list )
++		memset( flat.detail, 0, sizeof( *flat.detail ) * Q_max( 1, r_worldflat.numsegs ));
 +
 +	if( batch )
 +		WB_Begin( 3 );
@@ -21674,7 +23786,7 @@ index 18dea062..e53ca43d 100644
  		msurface_t *s = t->texturechain;
  
  		if( !s || ( i == tr.skytexturenum ))
-@@ -1589,9 +2262,16 @@ static void R_DrawTextureChains( void )
+@@ -1589,9 +2647,16 @@ static void R_DrawTextureChains( void )
  		}
  
  		for( ; s != NULL; s = s->texturechain )
@@ -21691,7 +23803,7 @@ index 18dea062..e53ca43d 100644
  }
  
  /*
-@@ -1687,6 +2367,10 @@ void R_DrawWaterSurfaces( void )
+@@ -1687,6 +2752,10 @@ void R_DrawWaterSurfaces( void )
  
  		for( ; s; s = s->texturechain )
  		{
@@ -21702,7 +23814,7 @@ index 18dea062..e53ca43d 100644
  			EmitWaterPolys( s, false, R_UploadRipples( t ));
  
  			if( Mod_HaveLightmappedWater( ))
-@@ -1843,6 +2527,72 @@ static int R_SortBrushModelSurfaces( cl_entity_t *e, model_t *clmodel, vec3_t mi
+@@ -1843,6 +2912,72 @@ static int R_SortBrushModelSurfaces( cl_entity_t *e, model_t *clmodel, vec3_t mi
  R_DrawBrushModel
  =================
  */
@@ -21775,7 +23887,7 @@ index 18dea062..e53ca43d 100644
  void R_DrawBrushModel( cl_entity_t *e )
  {
  	vec3_t mins, maxs;
-@@ -1944,6 +2694,17 @@ void R_DrawBrushModel( cl_entity_t *e )
+@@ -1944,6 +3079,17 @@ void R_DrawBrushModel( cl_entity_t *e )
  	R_RenderFullbrights( allow_vbo );
  	R_RenderDetails( allow_vbo ? 2 : 3 );
  
@@ -21793,7 +23905,7 @@ index 18dea062..e53ca43d 100644
  	if( gl_polyoffset_bmodels.value )
  		GL_PopPolygonOffset();
  
-@@ -1959,6 +2720,10 @@ void R_DrawBrushModel( cl_entity_t *e )
+@@ -1959,6 +3105,10 @@ void R_DrawBrushModel( cl_entity_t *e )
  	pglDisable( GL_BLEND );
  	pglDepthMask( GL_TRUE );
  
@@ -21804,7 +23916,7 @@ index 18dea062..e53ca43d 100644
  	if( r_showhull->value > 0.0f )
  	{
  		GL_PushPolygonOffset( 1.0f, 2.0f );
-@@ -3464,6 +4229,9 @@ qboolean R_AddSurfToVBO( msurface_t *surf, qboolean buildlightmap )
+@@ -3464,6 +4614,9 @@ qboolean R_AddSurfToVBO( msurface_t *surf, qboolean buildlightmap )
  
  =============================================================
  */
@@ -21814,7 +23926,7 @@ index 18dea062..e53ca43d 100644
  /*
  ================
  R_RecursiveWorldNode
-@@ -3493,14 +4261,26 @@ static void R_RecursiveWorldNode( mnode_t *node, uint clipflags )
+@@ -3493,14 +4646,26 @@ static void R_RecursiveWorldNode( mnode_t *node, uint clipflags )
  		}
  	}
  
@@ -21843,7 +23955,7 @@ index 18dea062..e53ca43d 100644
  
  		// deal with model fragments in this leaf
  		if( pleaf->efrags )
-@@ -3525,11 +4305,22 @@ static void R_RecursiveWorldNode( mnode_t *node, uint clipflags )
+@@ -3525,11 +4690,22 @@ static void R_RecursiveWorldNode( mnode_t *node, uint clipflags )
  	// draw stuff
  	for( int i = firstsurface; i < firstsurface + numsurfaces; i++ )
  	{
@@ -21866,7 +23978,7 @@ index 18dea062..e53ca43d 100644
  		if( surf->flags & SURF_DRAWSKY )
  		{
  			// make sky chain to right clip the skybox
-@@ -3685,6 +4476,25 @@ static void R_DrawWorldTopView( mnode_t *node, uint clipflags )
+@@ -3685,6 +4861,25 @@ static void R_DrawWorldTopView( mnode_t *node, uint clipflags )
  R_DrawWorld
  =============
  */
@@ -21892,7 +24004,7 @@ index 18dea062..e53ca43d 100644
  void R_DrawWorld( void )
  {
  	// paranoia issues: when gl_renderer is "0" we need have something valid for currententity
-@@ -3708,17 +4518,27 @@ void R_DrawWorld( void )
+@@ -3708,17 +4903,28 @@ void R_DrawWorld( void )
  	tr.blend = 1.0f;
  
  	R_ClearSkyBox ();
@@ -21910,6 +24022,7 @@ index 18dea062..e53ca43d 100644
 +		WF_Begin();
 +		r_h9_fogcull = R_H9FogCullDist();
 +		R_RecursiveWorldNode( WORLDMODEL->nodes, RI.frustum.clipFlags );
++		WF_List();
 +	}
  	double end = gEngfuncs.pfnTime();
  
@@ -21921,7 +24034,7 @@ index 18dea062..e53ca43d 100644
  	R_DrawTextureChains();
  
  	if( !ENGINE_GET_PARM( PARM_DEV_OVERVIEW ))
-@@ -3728,12 +4548,19 @@ void R_DrawWorld( void )
+@@ -3728,12 +4934,19 @@ void R_DrawWorld( void )
  		R_BlendLightmaps();
  		R_RenderFullbrights( R_HasEnabledVBO( ));
  		R_RenderDetails( R_HasEnabledVBO() ? 2 : 3 );
@@ -21942,7 +24055,7 @@ index 18dea062..e53ca43d 100644
  	end = gEngfuncs.pfnTime();
  
  	r_stats.t_world_draw = end - start;
-@@ -3866,6 +4693,8 @@ void GL_RebuildLightmaps( void )
+@@ -3866,6 +5079,8 @@ void GL_RebuildLightmaps( void )
  	if( !ENGINE_GET_PARM( PARM_CLIENT_ACTIVE ) )
  		return; // wait for worldmodel
  
@@ -21951,7 +24064,7 @@ index 18dea062..e53ca43d 100644
  	// release old lightmaps
  	for( int i = 0; i < MAX_LIGHTMAPS; i++ )
  	{
-@@ -3887,7 +4716,7 @@ void GL_RebuildLightmaps( void )
+@@ -3887,7 +5102,7 @@ void GL_RebuildLightmaps( void )
  		if( m == NULL )
  			continue;
  
@@ -21960,7 +24073,7 @@ index 18dea062..e53ca43d 100644
  			continue;
  
  		for( int j = 0; j < m->numsurfaces; j++ )
-@@ -3902,6 +4731,39 @@ void GL_RebuildLightmaps( void )
+@@ -3902,6 +5117,39 @@ void GL_RebuildLightmaps( void )
  	}
  }
  
@@ -22000,7 +24113,7 @@ index 18dea062..e53ca43d 100644
  /*
  ==================
  GL_BuildLightmaps
-@@ -3914,6 +4776,10 @@ void GL_BuildLightmaps( void )
+@@ -3914,6 +5162,10 @@ void GL_BuildLightmaps( void )
  {
  	int	nColinElim = 0;
  
@@ -22011,7 +24124,7 @@ index 18dea062..e53ca43d 100644
  	// release old lightmaps
  	for( int i = 0; i < MAX_LIGHTMAPS; i++ )
  	{
-@@ -3925,7 +4791,7 @@ void GL_BuildLightmaps( void )
+@@ -3925,7 +5177,7 @@ void GL_BuildLightmaps( void )
  	memset( &RI, 0, sizeof( RI ));
  
  	// update the lightmap blocksize
@@ -22020,7 +24133,7 @@ index 18dea062..e53ca43d 100644
  		tr.block_size = BLOCK_SIZE_MAX;
  	else tr.block_size = BLOCK_SIZE_DEFAULT;
  
-@@ -3950,7 +4816,7 @@ void GL_BuildLightmaps( void )
+@@ -3950,7 +5202,7 @@ void GL_BuildLightmaps( void )
  		if( m == NULL )
  			continue;
  

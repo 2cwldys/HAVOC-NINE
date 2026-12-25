@@ -1,0 +1,77 @@
+diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
+index e5dc83d..f155fe3 100644
+--- a/ref/gl/gl_newrender.c
++++ b/ref/gl/gl_newrender.c
+@@ -76,6 +76,7 @@ CVAR_DEFINE_AUTO( h9_nr_brushents, "1", FCVAR_ARCHIVE, "h9_newrenderer: the new
+ CVAR_DEFINE_AUTO( h9_nr_probes, "64", FCVAR_ARCHIVE, "h9_newrenderer: most reflection probes a map gets (0 none, up to 128)" );
+ CVAR_DEFINE_AUTO( h9_nr_probe_blend, "1", FCVAR_ARCHIVE, "h9_newrenderer: where two parts of one floor or wall meet, their reflections and lamps fade into each other (0 a hard line, 1 on)" );
+ CVAR_DEFINE_AUTO( h9_nr_order, "1", 0, "h9_newrenderer: the order the map's faces are drawn in is worked out once a map, not in every frame: the same picture, less work (0 as before)" );
++CVAR_DEFINE_AUTO( h9_nr_slots, "1", 0, "h9_newrenderer: 1: for a door, a lamp or another thing of the map only the textures it has are gone through (the same picture, less work on a map with many textures and many such things); 0: all of the map's, as before" );
+ CVAR_DEFINE_AUTO( h9_nr_sheet, "1", 0, "h9_newrenderer: the lamps, probes and shadow lamps of all the map's faces lie on the graphics card, and a texture's faces are drawn in one go: the same picture, far fewer draw calls (1 where a scene has enough of them to gain by it, 2 always, 0 as before)" );
+ CVAR_DEFINE_AUTO( h9_nr_pick, "1", 0, "h9_newrenderer: which lamps' shadows can fall on a part of the map is looked up once a map, not in every frame (0 as before)" );
+ CVAR_DEFINE_AUTO( h9_nr_probe_size, "128", FCVAR_ARCHIVE, "h9_newrenderer: a probe cubemap's face size (32 to 512)" );
+@@ -146,6 +147,7 @@ void R_NewRenderRegisterCvars( void )
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_probe_blend );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_order );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_sheet );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_slots );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_pick );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_probe_size );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_viewmodel );
+@@ -10613,6 +10615,8 @@ static void NR_DrawWorldOrdered( int count, qboolean haslightmap, qboolean flat
+ }
+ 
+ // the collected faces, grouped by texture
++#define NR_LIST_SLOTS 64
++
+ static void NR_DrawList( int count, qboolean glass, qboolean alphatest )
+ {
+ 	qboolean haslightmap = !r_fullbright->value && ( nrsub_cur ? nrsub_cur->model : WORLDMODEL )->lightdata;
+@@ -10641,8 +10645,11 @@ static void NR_DrawList( int count, qboolean glass, qboolean alphatest )
+ 		count = nr.numframesurfs;
+ 	}
+ 
+-	// chains per texture slot
+-	for( int i = 0; i < nr.numtex; i++ )
++	// chains per texture slot. H9 (engine-h9-nrslots.patch): only the slots the list has are gone through, in their order, not all of the map's
++	// textures twice for every door and lamp (each chain is empty again when its slot is done). h9_nr_slots 0: all, as before
++	int used[NR_LIST_SLOTS], numused = h9_nr_slots.value > 0.0f ? 0 : NR_LIST_SLOTS + 1;
++
++	for( int i = 0; i < nr.numtex && numused; i++ )
+ 		nr.tex[i].chain = NULL;
+ 
+ 	for( int i = count - 1; i >= 0 && !ordered; i-- )
+@@ -10653,6 +10660,19 @@ static void NR_DrawList( int count, qboolean glass, qboolean alphatest )
+ 		if( slot < 0 )
+ 			continue;
+ 
++		if( !nr.tex[slot].chain )
++		{
++			if( numused < NR_LIST_SLOTS )
++			{
++				int at = numused;
++
++				for( ; at > 0 && used[at - 1] > slot; at-- )
++					used[at] = used[at - 1];
++				used[at] = slot;
++			}
++			numused++;
++		}
++
+ 		// the texturechain field is free here: the old path has drawn and emptied its chains
+ 		surf->texturechain = nr.tex[slot].chain;
+ 		nr.tex[slot].chain = surf;
+@@ -10677,9 +10697,11 @@ static void NR_DrawList( int count, qboolean glass, qboolean alphatest )
+ 		return;
+ 	}
+ 
+-	for( int i = 0; i < nr.numtex; i++ )
++	const qboolean every = numused > NR_LIST_SLOTS;
++
++	for( int i = 0; i < ( every ? nr.numtex : numused ); i++ )
+ 	{
+-		nr_texture_t *nt = &nr.tex[i];
++		nr_texture_t *nt = &nr.tex[every ? i : used[i]];
+ 		int mat;
+ 
+ 		if( !nt->chain )
