@@ -8,9 +8,11 @@ Rebuilt 2026-12-23 (later): engine-h9-modcfg.patch: a mod may bring map configs 
 Rebuilt 2026-12-23 (last): engine-h9-modfiles.patch: h9_mod files lists a mod's files for the menu, h9_mod folder opens its folder, and which HAVOC 9 a mod is made for. Built with waf from the whole chain in a folder of its own.
 Rebuilt 2026-12-23 (night): engine-h9-winicon.patch: the window takes its icon from ts/h9_logo.ico, each size in its own picture. Built with waf from the whole chain in a folder of its own.
 Rebuilt 2026-12-23 (late night): engine-h9-menuversion.patch: no engine version text at the start, after Alt+Tab or in screenshots unless cl_h9_menuversion is 1.
-Size          : 4248064 bytes
-SHA256        : 818BB60A9DC912DF59869E77801E68C3136A71519809F4BBE27DA02F57797003
-MD5           : B86726FAB353062D9E73590EC5309625
+Rebuilt 2026-12-24: engine-h9-presence.patch and engine-h9-maptitles.patch: the Duel mode has its name on Discord's card and in the map list.
+Rebuilt 2026-12-24 (night): engine-h9-modfolders.patch: a mod may have folders inside maps and mapconfigs, so it can bring ships in maps/ships; the game's own files in folders cannot be replaced. Built with xash.bat engine from the whole chain.
+Size          : 4254208 bytes
+SHA256        : AE9E2EC194B10F6C0AABAB07EF6040FB65FD25B3D5C6EE3C2CCCA95EFC54482B
+MD5           : 8B36398A00E0CA68D42A537E4F21A4CC
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus uncommitted changes in engine/server (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
@@ -17171,6 +17173,123 @@ Lines of the previous diff that this build replaced, kept here:
 +		h9p.next_guest = 1;
 Diff sha256 7986cee9a8517ecfb9ec9a3908c619e20598271f83c8a1fa1a08d492beffd065, the diff below.
 
+Generated Thu 12/24/2026 22:57:07.29, from branch h9 at e8d773ea, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M common/const.h
+ M common/port.h
+ M common/xash3d_types.h
+ M engine/client/avi/avi_ffmpeg.c
+ M engine/client/avi/avi_ffmpeg.h
+ M engine/client/cl_custom.c
+ M engine/client/cl_frame.c
+ M engine/client/cl_main.c
+ M engine/client/cl_scrn.c
+ M engine/client/cl_sprite.c
+ M engine/client/cl_steam.c
+ M engine/client/cl_tent.c
+ M engine/client/cl_video.c
+ M engine/client/cl_view.c
+ M engine/client/client.h
+ M engine/client/console.c
+ M engine/client/dll_int/cl_game.c
+ M engine/client/dll_int/cl_gameui.c
+ M engine/client/dll_int/ref_common.c
+ M engine/client/identification.c
+ M engine/client/input/in_keys.c
+ M engine/client/input/input.c
+ M engine/client/parse/cl_parse.c
+ M engine/client/parse/cl_parse_gs.c
+ M engine/client/sound/s_load.c
+ M engine/client/sound/s_main.c
+ M engine/client/sound/s_stream.c
+ M engine/client/soundlib/snd_main.c
+ M engine/client/vgui/vgui_draw.c
+ M engine/common/cmd.c
+ M engine/common/common.h
+ M engine/common/con_utils.c
+ M engine/common/cvar.c
+ M engine/common/dedicated.c
+ M engine/common/filesystem_engine.c
+ M engine/common/host.c
+ M engine/common/host_state.c
+ M engine/common/http/net_http_tls.c
+ M engine/common/http/net_http_tls.h
+ M engine/common/http/net_http_xash.c
+ M engine/common/infostring.c
+ M engine/common/mod_bmodel.c
+ M engine/common/mod_local.h
+ M engine/common/mod_studio.c
+ M engine/common/model.c
+ M engine/common/net_buffer.c
+ M engine/common/net_chan.c
+ M engine/common/net_encode.c
+ M engine/common/net_ws.c
+ M engine/common/net_ws.h
+ M engine/common/protocol.h
+ M engine/common/soundlib/snd_utils.c
+ M engine/common/soundlib/soundlib.h
+ M engine/common/sys_con.c
+ M engine/common/system.c
+ M engine/menu_int.h
+ M engine/platform/platform.h
+ M engine/platform/posix/lib_posix.c
+ M engine/platform/sdl2/host_sdl2.c
+ M engine/platform/sdl2/in_sdl2.c
+ M engine/platform/sdl2/platform_sdl2.h
+ M engine/platform/sdl2/s_sdl2.c
+ M engine/platform/sdl2/vid_sdl2.c
+ M engine/server/server.h
+ M engine/server/sv_client.c
+ M engine/server/sv_filter.c
+ M engine/server/sv_frame.c
+ M engine/server/sv_game.c
+ M engine/server/sv_init.c
+ M engine/server/sv_main.c
+ M engine/server/sv_phys.c
+ M engine/studio.h
+ M engine/wscript
+?? engine/client/cl_avatar.c
+?? engine/client/cl_h9auth.c
+?? engine/client/cl_h9browse.c
+?? engine/client/cl_h9join.c
+?? engine/client/cl_h9link.c
+?? engine/client/cl_h9listen.c
+?? engine/client/cl_h9modget.c
+?? engine/client/cl_h9ships.c
+?? engine/client/cl_h9update.c
+?? engine/client/cl_h9warm.c
+?? engine/client/cl_idproof.c
+?? engine/client/cl_motd.c
+?? engine/client/cl_motd.h
+?? engine/client/cl_presence.c
+?? engine/client/cl_travel.c
+?? engine/client/soundlib/snd_http.c
+?? engine/common/h9_mods.c
+?? engine/common/h9_mods.h
+?? engine/common/h9_overflowlog.c
+?? engine/common/h9_release.c
+?? engine/common/msr_webauth.h
+?? engine/common/net_h9p2p.c
+?? engine/platform/emscripten/
+ M include/build.h
+ M include/buildenums.h
+ M include/library_suffix.h
+ M src/library_suffix.c
+Commits on h9 since upstream that touch these paths, oldest first:
+In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
+Lines of the previous diff that this build replaced, kept here:
++	qboolean   newname; // the game must not have a file of this name; no folders below it
++	static const char *const what[] = { "maps/*.bsp", "maps/*.txt", "mapconfigs/*.cfg", "*.wad" };
++	for( i = 0; i < ARRAYSIZE( what ); i++ )
++		search_t *found = FS_Search( what[i], true, false );
++		if( !found )
++		mods.own = Mem_Realloc( host.mempool, mods.own, ( mods.numown + found->numfilenames ) * sizeof( *mods.own ));
++		for( j = 0; j < found->numfilenames; j++ )
++			Q_strncpy( mods.own[mods.numown++], found->filenames[j], MODS_PATH );
++		Mem_Free( found );
++		if( s_allowed[i].newname && Q_strchr( path + Q_strlen( folder ), '/' ))
+Diff sha256 b03a0b68e7e9e5cb7d40c6795f0422e8f1b2690bb2927962afa8af60acf60386, the diff below.
+
 diff --git a/common/const.h b/common/const.h
 index f6189d03..68b2fcc5 100644
 --- a/common/const.h
@@ -32936,10 +33055,10 @@ index 9ed62eb2..d8270bd3 100644
  	Cmd_AddRestrictedCommand( "fs_find", FS_FindFile_f_, "find file across search pathes and show all occurences" );
 diff --git a/engine/common/h9_mods.c b/engine/common/h9_mods.c
 new file mode 100644
-index 00000000..3bbda91b
+index 00000000..b2df349d
 --- /dev/null
 +++ b/engine/common/h9_mods.c
-@@ -0,0 +1,1792 @@
+@@ -0,0 +1,1810 @@
 +/*
 +h9_mods.c - H9: mods in folders of their own, ts_mods\<mod>\
 +Copyright (C) 2026 HAVOC 9
@@ -33319,7 +33438,7 @@ index 00000000..3bbda91b
 +	const char *folder; // with its slash; "": the top level alone
 +	const char *types;
 +	kind_t     kind;
-+	qboolean   newname; // the game must not have a file of this name; no folders below it
++	qboolean   newname; // the game must not have a file of this name
 +} s_allowed[] =
 +{
 +	{ "maps/",        " bsp ",         KIND_MAP,     true },
@@ -33369,26 +33488,46 @@ index 00000000..3bbda91b
 +	return Q_stricmp( (const char *)a, (const char *)b );
 +}
 +
++// the game's own files of these types in a folder ("": the top level alone) and in the folders below it, such as maps/ships
++static void Mods_ReadNames( const char *folder, const char *types, int depth )
++{
++	search_t *found = FS_Search( va( "%s*", folder ), true, false );
++	int      i;
++
++	if( !found )
++		return;
++	mods.own = Mem_Realloc( host.mempool, mods.own, ( mods.numown + found->numfilenames ) * sizeof( *mods.own ));
++	for( i = 0; i < found->numfilenames; i++ )
++	{
++		const char *ext = COM_FileExtension( found->filenames[i] );
++		char       type[16];
++
++		Q_snprintf( type, sizeof( type ), " %s ", ext );
++		if( ext[0] && Q_strlen( ext ) < 5 && Q_stristr( types, type ))
++			Q_strncpy( mods.own[mods.numown++], found->filenames[i], MODS_PATH );
++	}
++	// the search names folders as well: those without a dot, so "." and ".." are not among them
++	for( i = 0; folder[0] && depth < MODS_DEPTH && i < found->numfilenames; i++ )
++	{
++		char below[MODS_PATH];
++
++		if( Q_strchr( COM_FileWithoutPath( found->filenames[i] ), '.' ) || Q_strlen( found->filenames[i] ) > MODS_PATH - 2 )
++			continue;
++		Q_snprintf( below, sizeof( below ), "%s/", found->filenames[i] );
++		Mods_ReadNames( below, types, depth + 1 );
++	}
++	Mem_Free( found );
++}
++
 +// before any mod is there, or the game's own files could not be told from a mod's
 +static void Mods_ReadOwn( void )
 +{
-+	static const char *const what[] = { "maps/*.bsp", "maps/*.txt", "mapconfigs/*.cfg", "*.wad" };
-+	int i, j;
-+
 +	if( mods.ownread )
 +		return;
 +	mods.ownread = true;
-+	for( i = 0; i < ARRAYSIZE( what ); i++ )
-+	{
-+		search_t *found = FS_Search( what[i], true, false );
-+
-+		if( !found )
-+			continue;
-+		mods.own = Mem_Realloc( host.mempool, mods.own, ( mods.numown + found->numfilenames ) * sizeof( *mods.own ));
-+		for( j = 0; j < found->numfilenames; j++ )
-+			Q_strncpy( mods.own[mods.numown++], found->filenames[j], MODS_PATH );
-+		Mem_Free( found );
-+	}
++	Mods_ReadNames( "maps/", " bsp txt ", 0 );
++	Mods_ReadNames( "mapconfigs/", " cfg ", 0 );
++	Mods_ReadNames( "", " wad ", 0 );
 +	if( mods.numown )
 +		qsort( mods.own, mods.numown, MODS_PATH, Mods_CmpPath );
 +}
@@ -33422,8 +33561,6 @@ index 00000000..3bbda91b
 +		const char *folder = s_allowed[i].folder;
 +
 +		if( folder[0] ? Q_strnicmp( path, folder, Q_strlen( folder )) : Q_strchr( path, '/' ) != NULL )
-+			continue;
-+		if( s_allowed[i].newname && Q_strchr( path + Q_strlen( folder ), '/' ))
 +			continue;
 +		if( ext[0] && Q_strlen( ext ) < 5 && Q_stristr( s_allowed[i].types, type ))
 +			break;

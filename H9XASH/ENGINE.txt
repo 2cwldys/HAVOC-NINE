@@ -242,3 +242,5 @@ Built:    branch h9 at e8d773ea, Thu 12/24/2026  0:41:58.57
           mainui-h9-modfiles.patch, engine-h9-manylights.patch
           engine-h9-hudshade.patch, mainui-h9-letter.patch
           and engine-h9-winicon.patch
+Built:    branch h9 at e8d773ea, Thu 12/24/2026 22:57:06.89
+          engine-h9-winicon.patch and engine-h9-modfolders.patch
