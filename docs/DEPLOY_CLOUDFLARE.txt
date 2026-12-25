@@ -167,6 +167,8 @@ and not cf.client.bot
       * a new address that a program calls, outside the ones above, or the program gets the check instead of its answer
       * a new page that the game opens in its own window, as it does /landing/ and /mods/
     This file and Cloudflare do not know of each other: change both.
+    The same goes for a script that looks whether the site is up: it asks for one of the addresses above. start-all.ps1, which ends
+    every deploy, asks for /landing/; the home page would answer it 403.
 
   LINK PREVIEWS
     If a chat service shows no preview for a link to the site, it is not on Cloudflare's list of verified bots. A line can let it in:
