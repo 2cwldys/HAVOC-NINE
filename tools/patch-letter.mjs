@@ -43,5 +43,5 @@ if (letter !== null) {
   if (letter) fs.writeFileSync(FILE, build + letter + (after ? " after " + after : "") + "\r\n");
   else fs.rmSync(FILE, { force: true });
   console.log("H9XASH/ts/h9_patch.txt: " + (letter ? build + letter : "none"));
-  console.log("Next: commit it, node tools/player-notes.mjs, node tools/changelog.mjs");
+  console.log("Next: commit it, node tools/release-check.mjs --write, node tools/player-notes.mjs, node tools/changelog.mjs");
 } else console.log(build + have);

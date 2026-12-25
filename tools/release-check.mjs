@@ -3,7 +3,8 @@
 release-check.mjs -- the places that state the build and the release, against the sources they come from.
 
     node tools\release-check.mjs                 check: exit 1 and say what is off
-    node tools\release-check.mjs --write         rewrite what is generated: the download page's "Version x" notes
+    node tools\release-check.mjs --write         rewrite what is generated: the download page's "Version x" notes, the
+                                                 numbers of the container image, the egg, VERSION.txt and the copies of the plugin's source
     node tools\release-check.mjs --ship         what goes out: the version's words must be there too, not only be listed as still to do
     node tools\release-check.mjs --root <dir>    another tree (the git copy); the default is this one
 
@@ -18,6 +19,7 @@ release-check.mjs -- the places that state the build and the release, against th
   version  the patch with its letter (1.75c), else the build (tools/version.mjs): the site must have patch notes for it, and
            H9XASH/CHANGELOG.txt begin with it. A bump comes before its notes, so these fail only with --ship (pull requests,
            deploy-vps.ps1). The menu, the updater and the download page's letter read h9_patch.txt themselves.
+  places   every other file the number is written in: the table near the end. A new one belongs there.
 
 The GitHub workflow .github/workflows/preset-hash.yml runs this with --ship, and tools/preset-check.mjs.
 */
@@ -126,31 +128,37 @@ if (release && canOpen(path.join(root, "H9XASH", "CHANGELOG.txt"))) {
   if (top && top[1] !== v) say("H9XASH/CHANGELOG.txt begins with " + top[1] + " and the version is " + v + " (node tools/changelog.mjs)");
 }
 
-// ---- the container image's build (docs/DOCKER.txt, 8)
-// dockerfiles/VERSION is what a Docker or Pterodactyl operator sees, and the Pterodactyl egg is
-// generated with it. A server refuses a player of another release, so an image left behind serves
-// players it will then refuse: the number has to move with every bump like the others.
-{
-  const dv = path.join(root, "dockerfiles", "VERSION");
-  if (build && canOpen(dv)) {
-    const carried = (read(dv) || "").trim().split(/\s+/)[0] || "";
-    if (carried !== build) {
-      if (write) {
-        fs.writeFileSync(dv, build, "latin1");
-        notes.push(rel(dv) + ": now says " + build);
-      } else {
-        problems.push(rel(dv) + " says " + (carried || "nothing") + " and the build is " + build +
-          " (node tools/release-check.mjs --write, then regenerate the egg: python dockerfiles/pterodactyl/build-egg.py)");
-      }
+// ---- everywhere else a number is written: the copies of the plugin's source, VERSION.txt (which names the packages), and the container
+// image and the Pterodactyl egg (docs/DOCKER.txt, 8), which name the version with its letter
+if (build) {
+  const v = release ? version(root) || build : build;
+  const scripting = ["AMXMODX/plugins", "H9XASH/ts/addons/amxmodx/scripting", "src", "ts/addons/amxmodx/scripting"];
+  const DEFINE = (name) => new RegExp("^(#define\\s+" + name + "\\s+\")([^\"]*)(\")", "gm");
+  const places = [
+    ...scripting.map((d) => [d + "/ts_matchmode.sma", DEFINE("VERSION"), build]),
+    ...scripting.map((d) => [d + "/include/h9_release.inc", DEFINE("H9_RELEASE"), release || build]),
+    ["VERSION.txt", /^(Build:\s+)(\S+)()/gm, build],
+    ["dockerfiles/VERSION", /^()(\S+)()/g, v],
+    ["dockerfiles/Dockerfile", /^(ARG H9_BUILD=)(\S+)()/gm, v],
+    ["dockerfiles/pterodactyl/Dockerfile", /^(ARG H9_BUILD=)(\S+)()/gm, v],
+    ["dockerfiles/docker-compose.yml", /(\$\{H9_BUILD:-)([^}]*)(\})/g, v],
+    ["dockerfiles/pterodactyl/egg-h9xash.json", /(This egg is generated for H9XASH build )([^"\\\s]+)(\.")/g, v],
+  ];
+  for (const [name, re, want] of places) {
+    const p = path.join(root, name), text = read(p);
+    if (text === null) continue;
+    const off = [...text.matchAll(re)].map((m) => m[2]);
+    if (!off.length) { problems.push(name + ": the line that says the version is gone"); continue; }
+    const wrong = off.filter((s) => s !== want);
+    if (!wrong.length) continue;
+    if (write) {
+      fs.writeFileSync(p, text.replace(re, (_all, a, _old, c) => a + want + c), "latin1");
+      notes.push(name + ": now says " + want);
+      continue;
     }
-    // The egg is generated FROM that file, so it goes stale the same way.
-    const egg = path.join(root, "dockerfiles", "pterodactyl", "egg-h9xash.json");
-    if (canOpen(egg) && !(read(egg) || "").includes("build " + build)) {
-      problems.push(rel(egg) + " was not generated for build " + build +
-        " (python dockerfiles/pterodactyl/build-egg.py)");
-    }
-  } else if (build) {
-    notes.push("(no dockerfiles/VERSION in this tree: the container image's build is not checked)");
+    const t = name + " says " + wrong[0] + " and it is " + want + " (node tools/release-check.mjs --write)";
+    if (want !== build && wrong.every((s) => s.replace(/[a-z]$/, "") === build) && !argv.includes("--ship")) notes.push("still to do before " + v + " goes out: " + t);
+    else problems.push(t);
   }
 }
 
@@ -171,4 +179,4 @@ if (problems.length) {
   }
   process.exit(1);
 }
-console.log("release-check: build " + build + (release ? ", release " + release : "") + ": the download page, the game folder and the plugins agree" + (argv.includes("--ship") ? ", and the patch notes and the changelog tell of it" : ""));
+console.log("release-check: build " + build + (release ? ", release " + release : "") + ": the download page, the game folder, the plugins, the container image and the egg agree" + (argv.includes("--ship") ? ", and the patch notes and the changelog tell of it" : ""));

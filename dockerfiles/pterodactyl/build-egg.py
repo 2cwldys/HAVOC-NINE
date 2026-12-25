@@ -134,14 +134,16 @@ def main() -> int:
         if not OUT.is_file():
             print("egg-h9xash.json is missing: run  python build-egg.py")
             return 1
-        if OUT.read_text(encoding="utf8") != text:
+        # the stamp is the last commit's time, so it is another one as soon as the egg is committed
+        same = [{**json.loads(t), "exported_at": ""} for t in (OUT.read_text(encoding="utf8"), text)]
+        if same[0] != same[1]:
             print("egg-h9xash.json is out of date with egg-h9xash.yml or install.sh.")
             print("Run  python build-egg.py  and commit the result.")
             return 1
         print(f"egg-h9xash.json is up to date (build {build})")
         return 0
 
-    OUT.write_text(text, encoding="utf8")
+    OUT.write_text(text, encoding="utf8", newline="\n")
     print(f"wrote {OUT.name}: build {build}, {len(egg['variables'])} variables, "
           f"{len(egg['scripts']['installation']['script'].splitlines())}-line install script")
     return 0
