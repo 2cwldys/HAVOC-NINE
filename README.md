@@ -10,6 +10,14 @@
 </p>
 
 <p align="center">
+  <a href="https://havoc9.org/patchnotes/"><img alt="The H9XASH version that is out now" src="https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fhavoc9.org%2Fdownloads%2Frelease.json&amp;search=%22build%22%3A%22%28%5B%5E%22%5D%2B%29%22%28%3F%3A.%2A%22patch%22%3A%22%28%5B%5E%22%5D%2B%29%22%29%3F&amp;replace=%241%242&amp;label=H9XASH&amp;color=8a2be2&amp;style=flat-square"></a>
+  <a href="https://github.com/2cwldys/HAVOC-NINE/actions/workflows/ci.yml"><img alt="Checks on the main branch" src="https://img.shields.io/github/actions/workflow/status/2cwldys/HAVOC-NINE/ci.yml?branch=main&amp;label=checks&amp;style=flat-square"></a>
+  <a href="https://github.com/2cwldys/HAVOC-NINE/commits"><img alt="Last commit" src="https://img.shields.io/github/last-commit/2cwldys/HAVOC-NINE?color=ff7a00&amp;style=flat-square"></a>
+  <a href="https://havoc9.org/downloads/"><img alt="Plays on Windows, Linux and in the browser" src="https://img.shields.io/badge/plays%20on-Windows%20%7C%20Linux%20%7C%20browser-8a2be2?style=flat-square"></a>
+  <a href="https://havoc9.org/"><img alt="Website: havoc9.org" src="https://img.shields.io/badge/website-havoc9.org-ff7a00?style=flat-square"></a>
+</p>
+
+<p align="center">
   <img alt="Plugins: GPLv3" src="https://img.shields.io/badge/plugins-GPLv3-8a2be2?style=flat-square">
   <img alt="Mod code: Half-Life SDK license" src="https://img.shields.io/badge/mod%20code-Half--Life%20SDK%20license-ff7a00?style=flat-square">
   <img alt="Engine: Xash3D FWGS" src="https://img.shields.io/badge/engine-Xash3D%20FWGS-8a2be2?style=flat-square">
