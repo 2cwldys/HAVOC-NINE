@@ -83,6 +83,14 @@
     "engine-h9-modfolders.patch": {
       "status": "native-only",
       "why": "Folders inside maps and mapconfigs of a mod in ts_mods (engine-h9-mods.patch). The browser build has no folder to put a mod in."
+    },
+    "engine-h9-menurepair.patch": {
+      "status": "native-only",
+      "why": "h9_update repair starts H9XASH-Updater (engine-h9-update.patch), which the browser build does not have."
+    },
+    "mainui-h9-menurepair.patch": {
+      "status": "native-only",
+      "why": "The repair of a game that is up to date or ahead, and its warning, belong to the main menu's update row (mainui-h9-update.patch), which the browser build does not show."
     }
   }
 }

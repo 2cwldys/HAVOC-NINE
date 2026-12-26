@@ -1,0 +1,90 @@
+diff --git a/engine/client/cl_h9update.c b/engine/client/cl_h9update.c
+index a9c535d3..01bae03b 100644
+--- a/engine/client/cl_h9update.c
++++ b/engine/client/cl_h9update.c
+@@ -59,15 +59,17 @@ works only for one.
+ cl_h9_site names a local test site as it does for the server list (cl_h9auth.c). The browser build has no
+ sockets for it and no updater: none of this is in it.
+ 
+-THE UPDATE. h9_update <game|hd|both> starts the updater from the game folder (the engine's own folder, its
++THE UPDATE. h9_update <game|hd|both|repair> starts the updater from the game folder (the engine's own folder, its
+ working directory) on its own: the copy every update keeps current, updater\h9xash-update.exe (Linux
+ updater/h9xash-update), and when the folder has none, H9XASH-Updater.exe in the folder itself (Linux
+ ./H9XASH-Updater), the one a ZIP brings and no update replaces. Either gets
+ 
+   --dir <the game folder> --yes --no-pause --skip-link --wait-pid <this game's process> --launch
+ 
+-and --no-hd (game), --hd-only (hd) or --hd (both), then this game quits: the updater waits for it to end,
+-updates, and starts the game again. Neither in the folder: nothing starts, and _h9upd_msg says so.
++and --no-hd (game), --hd-only (hd), --hd (both) or --no-hd --force --repair (repair: the
++published game files put back, whether this game is up to date or ahead of them, in a source checkout too, which the updater
++otherwise leaves alone, and every file read in full; the menu asks first), then this game quits: the updater waits for it to
++end, updates, and starts the game again. Neither in the folder: nothing starts, and _h9upd_msg says so.
+ */
+ 
+ #include <ctype.h>
+@@ -667,13 +669,14 @@ static qboolean H9Upd_Runnable( const char *path )
+ ==============
+ H9Upd_Run_f
+ 
+-h9_update <game|hd|both>: H9XASH-Updater from the game folder, on its own, then this game quits
++h9_update <game|hd|both|repair>: H9XASH-Updater from the game folder, on its own, then this game quits
+ ==============
+ */
+ static void H9Upd_Run_f( void )
+ {
+ 	const char *mode = Cmd_Argc() > 1 ? Cmd_Argv( 1 ) : "game";
+ 	const char *what;
++	const char *repair = NULL; // --repair, or "" for an updater that may not know it
+ 	char dir[MAX_SYSPATH], exe[MAX_SYSPATH + 32], args[MAX_SYSPATH + 160];
+ 	int pid;
+ 
+@@ -683,9 +686,14 @@ static void H9Upd_Run_f( void )
+ 		what = "--hd-only";
+ 	else if( !Q_stricmp( mode, "both" ))
+ 		what = "--hd";
++	else if( !Q_stricmp( mode, "repair" ))
++	{
++		what = "--no-hd";
++		repair = "--repair";
++	}
+ 	else
+ 	{
+-		Con_Printf( S_USAGE "h9_update <game|hd|both>\n" );
++		Con_Printf( S_USAGE "h9_update <game|hd|both|repair>\n" );
+ 		return;
+ 	}
+ 
+@@ -714,12 +722,14 @@ static void H9Upd_Run_f( void )
+ 			Con_Printf( "H9 UPDATE: neither %s%c%s nor %s is there\n", dir, H9UPD_SEP, H9UPD_MANAGED, exe );
+ 			return;
+ 		}
++		if( repair )
++			repair = ""; // the ZIP's own may be from before --repair, and would stop at it
+ 	}
+ 
+ 	H9Upd_StopFileCheck(); // its check never stands in the update's way
+ 	Con_Printf( "H9 UPDATE: starting %s (%s); the game closes and the updater starts it again\n", exe, mode );
+ #if XASH_WIN32
+-	Q_snprintf( args, sizeof( args ), "--dir \"%s\" --yes --no-pause --skip-link --wait-pid %d --launch %s", dir, pid, what );
++	Q_snprintf( args, sizeof( args ), "--dir \"%s\" --yes --no-pause --skip-link --wait-pid %d --launch %s%s%s", dir, pid, what, repair ? " --force " : "", repair ? repair : "" );
+ 	if( (INT_PTR)ShellExecuteA( NULL, "open", exe, args, dir, SW_SHOWNORMAL ) <= 32 )
+ 	{
+ 		H9Upd_Say( "The updater could not be started" );
+@@ -739,7 +749,7 @@ static void H9Upd_Run_f( void )
+ 		}
+ 		if( child == 0 )
+ 		{
+-			const char *argv[] = { exe, "--dir", dir, "--yes", "--no-pause", "--skip-link", "--wait-pid", spid, "--launch", what, NULL };
++			const char *argv[] = { exe, "--dir", dir, "--yes", "--no-pause", "--skip-link", "--wait-pid", spid, "--launch", what, repair ? "--force" : NULL, repair && repair[0] ? repair : NULL, NULL };
+ 			setsid();
+ 			execv( exe, (char **)argv );
+ 			_exit( 127 );
+@@ -769,6 +779,6 @@ void CL_H9Upd_Init( void )
+ 	Cvar_RegisterVariable( &cl_h9upd_info );
+ 	Cvar_DirectFullSet( &cl_h9upd_have, H9_Release(), 0 );
+ 	Cmd_AddRestrictedCommand( "h9_update_check", H9Upd_Check_f, "H9: h9_update_check [open]: ask havoc9.org which build it publishes, for the main menu's Update Game (the menu runs it; only a linked game asks)" );
+-	Cmd_AddRestrictedCommand( "h9_update", H9Upd_Run_f, "H9: h9_update <game|hd|both>: close the game and update it with the game folder's updater (updater\\h9xash-update.exe, else H9XASH-Updater.exe), which starts it again" );
++	Cmd_AddRestrictedCommand( "h9_update", H9Upd_Run_f, "H9: h9_update <game|hd|both|repair>: close the game and update it with the game folder's updater (updater\\h9xash-update.exe, else H9XASH-Updater.exe), which starts it again" );
+ #endif
+ }

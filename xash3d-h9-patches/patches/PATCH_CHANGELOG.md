@@ -174,7 +174,9 @@ about the first kind:
 | 125 | `engine-h9-nrsheet.patch` | `ref/gl/gl_newrender.c` (`NR_Sheet*`, `NR_WithSheet`, `NR_PickFaceShadows`, `NR_FaceShadowBox`, `NR_ShadowTile`, `NR_ShadowPlace`, `NR_LightVectors`, `NR_OrderedTexture` new; `nr_surface_vs`, `nr_surface_fs`, `NR_Compile`'s callers, `NR_SetFaceShadows`, `NR_SetLights`, `NR_DrawOrdered`, `NR_DrawList`, `R_NewRenderDrawWorld`) | ref_gl.dll. `h9_nr_sheet` (1, not saved). `h9_newrenderer`'s pass over the map: what each face has of its own lies in textures on the card, so a texture's faces go in one call. Taken only where a scene has enough draw calls to gain by it. After `engine-h9-nrpick.patch`, `engine-h9-manylights.patch` |
 | 126 | `engine-h9-worldlist.patch` | `ref/gl/gl_rsurf.c` (`WF_BuildList`, `WF_List`, `WF_ListTexture`, `WF_DrawPart`, `WF_GatherPart`, `WF_DrawSegment` new; the passes of the plain faces), `gl_newrender.c` (`NR_SheetList` new; the order and the vertex buffer), `gl_local.h`, `gl_opengl.c` | ref_gl.dll. `h9_world_list` (1, not saved). The triangles of all plain faces in view are listed once a frame, for all passes. Needs `h9_world_flat` 1. After `engine-h9-worldflat.patch`, `engine-h9-nrsheet.patch` |
 | 127 | `engine-h9-hudfills.patch` | `ref/gl/gl_context.c` (`R_FillsEnd`, `Fills_*` new; `CL_FillRGBA`, the tables `gReffuncs`, `R_FillRenderAPI`, `R_FillTriAPI`), `gl_local.h`, `gl_opengl.c` | ref_gl.dll. `h9_hud_fills` (1, not saved). The card's settings stay from one filled rectangle of the HUD to the next. |
-| 128 | `engine-h9-nrslots.patch` | `ref/gl/gl_newrender.c` (`NR_DrawList`) | ref_gl.dll. `h9_nr_slots` (1, not saved). For a door, a lamp or another thing of the map `h9_newrenderer` goes through the textures it has, not through all of the map's. After `engine-h9-nrsheet.patch`. The chain's last link |
+| 128 | `engine-h9-nrslots.patch` | `ref/gl/gl_newrender.c` (`NR_DrawList`) | ref_gl.dll. `h9_nr_slots` (1, not saved). For a door, a lamp or another thing of the map `h9_newrenderer` goes through the textures it has, not through all of the map's. After `engine-h9-nrsheet.patch` |
+| 129 | `engine-h9-menurepair.patch` | `engine/client/cl_h9update.c` (`H9Upd_Run_f`, `CL_H9Upd_Init`) | xash.dll. `h9_update repair`: the updater with `--no-hd --force --repair`. After `engine-h9-update.patch`, `engine-h9-tlsverify.patch` and `engine-h9-mods.patch` |
+| 130 | `mainui-h9-menurepair.patch` | `menus/Main.cpp` (`CMenuH9RepairDialog`, `CMenuMain::H9UpdateCb` new; `CMenuH9UpdateButton`) | menu.dll. Up to Date and Ahead of Update can be clicked: a warning with YES and NO, and YES runs `h9_update repair`. After `mainui-h9-update.patch`, `mainui-h9-tlsreason.patch` and `mainui-h9-letter.patch`. The chain's last link |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -4035,3 +4037,23 @@ Pictures with the game paused, on h9_tsrp_newbyzantium, h9_st_rustwater, ts_neob
 The two lines of work met here: the links apply after engine-h9-texlimit.patch without a change of theirs but the line numbers. `H9XASH/ref_gl.dll` is built from both.
 Verified again with it: h9_st_rustwater, the Republic's base, 20.7 to 9.3 ms a frame; h9_te_neuropolis with `r_large_lightmaps 1` (pages of 1024 x 1024, as texlimit
 gives a big map) 13.3 to 9.6; pictures with the game paused at most 3 of 255 apart.
+
+### 2026-12-26 -- engine-h9-menurepair.patch (new), mainui-h9-menurepair.patch (new): a game that is up to date, or ahead, can be repaired
+
+What changed: see rows 129 and 130.
+
+- Up to Date and Ahead of Update were grey. Now a click opens a warning that says what a repair does, with YES and NO; NO and Escape change nothing. YES runs
+  `h9_update repair`: the game closes, the updater puts back every game file that differs from the published one, and the game starts again. Files the player
+  added, settings and saves stay; the updater's `--rollback` undoes it.
+- `--repair` is new in the updater: every file is read in full. Without it a file whose size and time did not change since the last update is taken as
+  unchanged, so a file damaged that way still counted as up to date. The engine gives `--repair` only to `updater/h9xash-update.exe`, which every update keeps
+  current; the ZIP's own `H9XASH-Updater.exe` may be older and would stop at an option it does not know.
+- `--force` goes with it, because the updater leaves a game folder inside a source checkout alone without it, and Ahead of Update is what such a folder shows.
+- Update Game and Repair Game ask what they asked before. The hints of the row are shorter.
+
+Verified, with the real client on a desktop of its own and a stand-in for the site on 127.0.0.1: the row says Up to Date with build 1.75 there, Ahead of Update with 1.74
+and Update Game with 1.76; both warnings; NO closes the warning and nothing starts; YES starts the updater with `--no-hd --force --repair` and the game closes by itself 1.5
+seconds later. `tools/updater/test_updater.py`: a source checkout is refused without `--force`, repaired with it, an added file and config.cfg stay, `--rollback` brings
+the changed files back; a file damaged with its size and time as they were is found by `--repair` alone.
+
+NOT verified: the mouse (the test ignores it, the keys were used); Linux.

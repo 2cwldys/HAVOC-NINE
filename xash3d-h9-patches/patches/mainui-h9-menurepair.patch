@@ -1,0 +1,134 @@
+diff --git a/menus/Main.cpp b/menus/Main.cpp
+index 039f1ec..4b5bd7a 100644
+--- a/menus/Main.cpp
++++ b/menus/Main.cpp
+@@ -226,8 +226,8 @@ cl_h9_updatecheck, and the button stays hidden.
+ 
+ The button works only for a game linked to a havoc9.org account (_h9lnk 1, as Link your Account beside it reads it).
+ Not linked, it reads Link to Update, grey, and nothing is asked; it changes by itself once the game is linked. Linked,
+-it reads Checking for updates until the engine knows, then Up to Date (grey), Ahead of Update (grey: an experimental
+-build), Repair Game (the files differ: the same question, which puts the published files back), Update Game with a purple gauntleted hand
++it reads Checking for updates until the engine knows, then Up to Date or Ahead of Update (an experimental build), both
++of which can still be repaired: a warning first, then YES puts the published files back, Repair Game (the files differ: the same question, which puts the published files back), Update Game with a purple gauntleted hand
+ that waves beside it (gfx/vgui/h9_wave0.tga to h9_wave7.tga, tools\make_wave_hand.py), Unreachable (grey) or Updates
+ Off (grey), each with its hint in the menu's hint column. The menu runs h9_update_check every 5 seconds while it is up,
+ and h9_update_check open when it opens or the game is linked; the engine asks the site at most every ten minutes, a
+@@ -283,11 +283,36 @@ private:
+ 	CMenuPicButton hd, both;
+ };
+ 
++// Up to Date and Ahead of Update can be repaired too: a warning, and nothing happens but on YES
++class CMenuH9RepairDialog : public CMenuYesNoMessageBox
++{
++public:
++	CMenuH9RepairDialog() : CMenuYesNoMessageBox( false ) { }
++
++	void _Init() override
++	{
++		SetPositiveButton( L( "YES" ), PC_OK );
++		SetNegativeButton( L( "NO" ), PC_CANCEL );
++		onPositive.SetCommand( false, "h9_update repair\n" );
++		CMenuYesNoMessageBox::_Init();
++	}
++
++	void Ask( bool ahead )
++	{
++		SetMessage( ahead ?
++			L( "WARNING: REPAIR THE GAME?\n\nYour game is ahead of the one on havoc9.org.\nYES puts back every game file that differs.\nFiles you added, your settings and saves stay.\nThe game closes and starts again." ) :
++			L( "WARNING: REPAIR THE GAME?\n\nYour game is up to date.\nYES puts back every damaged or changed game file.\nFiles you added, your settings and saves stay.\nThe game closes and starts again." ));
++		Show();
++	}
++};
++
+ class CMenuH9UpdateButton : public CMenuPicButton
+ {
+ public:
+ 	enum { HIDDEN = -1, CHECKING, CURRENT, NEWER, UNREACHABLE, OFF, UNLINKED, AHEAD, REPAIR };
+ 
++	int State() const { return m_state; }
++
+ 	void Think() override
+ 	{
+ 		const int now = uiStatic.realTime;
+@@ -352,21 +377,21 @@ public:
+ 				SetNameAndStatus( L( "Link to Update" ), L( "Link your account to update the game from the menu" ));
+ 				break;
+ 			case CURRENT:
+-				SetNameAndStatus( L( "Up to Date" ), L( "This game is the build havoc9.org publishes" ));
++				SetNameAndStatus( L( "Up to Date" ), L( "Latest Build of HAVOC 9. You can still repair it." ));
+ 				break;
+ 			case NEWER:
+ 				if( m_info[0] )
+ 				{
+-					snprintf( m_hint, sizeof( m_hint ), L( "A patch is ready (%s): update the game, the HD textures or both" ), m_info );
++					snprintf( m_hint, sizeof( m_hint ), L( "Patch ready (%s): game, HD textures or both." ), m_info );
+ 					SetNameAndStatus( L( "Update Game" ), m_hint );
+ 				}
+-				else SetNameAndStatus( L( "Update Game" ), L( "A newer build is out: update the game, the HD textures or both" ));
++				else SetNameAndStatus( L( "Update Game" ), L( "Newer build ready: game, HD textures or both." ));
+ 				break;
+ 			case AHEAD:
+-				SetNameAndStatus( L( "Ahead of Update" ), L( "You are working with an experimental build of HAVOC 9." ));
++				SetNameAndStatus( L( "Ahead of Update" ), L( "Experimental Build of HAVOC 9. You can still repair it." ));
+ 				break;
+ 			case REPAIR:
+-				snprintf( m_hint, sizeof( m_hint ), L( "Your files differ from build %s (%s): put the published files back" ),
++				snprintf( m_hint, sizeof( m_hint ), L( "Files differ from build %s (%s). You can repair them." ),
+ 					EngFuncs::GetCvarString( "_h9upd_build" ), m_info[0] ? m_info : L( "files differ" ));
+ 				SetNameAndStatus( L( "Repair Game" ), m_hint );
+ 				break;
+@@ -390,7 +415,7 @@ public:
+ 				Hide();
+ 			else
+ 			{
+-				SetGrayed( state != NEWER && state != REPAIR );
++				SetGrayed( state != NEWER && state != REPAIR && state != AHEAD && state != CURRENT );
+ 				Show();
+ 			}
+ 		}
+@@ -488,6 +513,7 @@ private:
+ 	void HazardCourseCb();
+ #if !defined( __EMSCRIPTEN__ )
+ 	void H9LinkCb();
++	void H9UpdateCb();
+ 	void H9LinkPlace();
+ #endif
+ 
+@@ -538,6 +564,7 @@ private:
+ 	// H9: Update Game / Up to Date, and its question
+ 	CMenuH9UpdateButton h9update;
+ 	CMenuH9UpdateDialog h9updateDialog;
++	CMenuH9RepairDialog h9repairDialog;
+ #endif
+ 
+ 	bool bTrainMap;
+@@ -728,6 +755,17 @@ void CMenuMain::H9LinkCb()
+ 	dialog.Show();
+ }
+ 
++// H9: a game that is up to date or ahead gets the warning before a repair, any other what to update
++void CMenuMain::H9UpdateCb()
++{
++	const int state = h9update.State();
++
++	if( state == CMenuH9UpdateButton::AHEAD || state == CMenuH9UpdateButton::CURRENT )
++		h9repairDialog.Ask( state == CMenuH9UpdateButton::AHEAD );
++	else
++		h9updateDialog.Show();
++}
++
+ // H9: the column, as VidInit lays it out, makes room for Link your Account in the row above Quit,
+ // directly below Change Game, and for Update Game in the row above that: every button above those
+ // rows moves up one for each. An engine without the link (no _h9lnk) or without the update (no
+@@ -961,9 +999,10 @@ void CMenuMain::_Init( void )
+ 	// H9: Update Game / Up to Date (CMenuH9UpdateButton above); hidden until the engine says, placed by H9LinkPlace
+ 	h9update.SetNameAndStatus( L( "Checking for updates" ), L( "Asking havoc9.org which build it publishes" ));
+ 	h9update.iFlags |= QMF_NOTIFY;
+-	h9update.onReleased = h9updateDialog.MakeOpenEvent();
++	h9update.onReleased = VoidCb( &CMenuMain::H9UpdateCb );
+ 	h9update.Hide();
+ 	h9updateDialog.Link( this );
++	h9repairDialog.Link( this );
+ 	AddItem( h9update );
+ #endif
+ }
