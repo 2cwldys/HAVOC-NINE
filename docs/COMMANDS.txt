@@ -6080,25 +6080,33 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  havoc9.org which build it publishes when the
                                  menu opens, then every 10 minutes at most
                                  (a minute after a failure): Up to Date
-                                 (grey) when it is this game's build, Update
+                                 when it is this game's build, Update
                                  Game with a waving hand when it is another,
                                  Unreachable (grey) when havoc9.org did not
-                                 answer, Ahead of Update (grey) when this
+                                 answer, Ahead of Update when this
                                  game's build is newer than the published
                                  one, Repair Game when it is the published
                                  build but files are missing or changed;
                                  an update's hint says how big the patch is.
+                                 Up to Date and Ahead of Update can be
+                                 repaired too: a click warns, and YES runs
+                                 h9_update repair.
                                  Not linked: Link to Update (grey),
                                  nothing asked. 0 asks nothing: Updates Off.
                                  Saved. cl_h9_site applies
  h9_update_check [open]          the command behind it; the menu runs it
                                  (open when it opens: after a failure it
                                  asks again at once)
- h9_update game|hd|both          close the game and update it with the game
+ h9_update game|hd|both|repair   close the game and update it with the game
                                  folder's updater (updater\h9xash-update.exe,
                                  which every update keeps current, else
                                  H9XASH-Updater.exe): the game alone, the HD
-                                 textures alone, or both; the updater starts
+                                 textures alone, or both; repair reads every
+                                 file of the game and puts the published one
+                                 back where it is missing, damaged, changed
+                                 or ahead of it, in a source checkout too
+                                 (the updater's --rollback undoes it); the
+                                 updater starts
                                  the game again. With neither in the folder
                                  it starts nothing and the menu says so in
                                  red for a few seconds
@@ -6876,6 +6884,29 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  Needs h9_world_batch 1 and, with
                                  h9_newrenderer 1, h9_nr_order 1.
                                  0: as before. Live; not saved. ref_gl.dll
+ h9_nr_sheet 0|1|2               1 (default): with h9_newrenderer 1 what each face
+                                 of the map has of its own (its lamps, shadows,
+                                 reflections) lies on the graphics card, and the
+                                 faces of a texture are drawn in one go: the same
+                                 picture, about half the time a frame on a large
+                                 open map. Only where a scene is large enough to
+                                 gain by it; 2: always. 0: as before.
+                                 Live; not saved. ref_gl.dll
+ h9_world_list 0|1               1 (default): the triangles of the map's plain
+                                 faces in view are listed once a frame, not once
+                                 for each pass: the same picture, less work.
+                                 Needs h9_world_flat 1. 0: as before.
+                                 Live; not saved. ref_gl.dll
+ h9_hud_fills 0|1                1 (default): the filled rectangles of the HUD
+                                 (radar, bars) are drawn without setting the
+                                 graphics card up again for each: the same
+                                 picture, less work. 0: as before.
+                                 Live; not saved. ref_gl.dll
+ h9_nr_slots 0|1                 1 (default): with h9_newrenderer 1 a door, a lamp
+                                 or another thing of the map goes through its own
+                                 textures only: the same picture, less work on a
+                                 map with many of them. 0: as before.
+                                 Live; not saved. ref_gl.dll
  h9_studiocache 0|1              1 (default): the hit boxes of up to 512 models
                                  are kept between two shots or looks at them, so
                                  that a crowd costs less; the same boxes.
@@ -7068,7 +7099,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  team box and the health box in the lower
                                  left: 16 by default; 0 puts it where the
                                  chat lines end. Live; saved with the config.
-                                 The engine's (engine-h9-chatraise.patch)
+                                 The engine's (engine-h9-chatraise.patch).
+                                 Not used by the new look (h9_customvgui 1):
+                                 there the line stands right over the health
+                                 panel, whatever its size
  tsm_show_zones 0|1              the marks drawn on the world, through the
                                  walls, where the point is (1); 0 draws none
                                  there, and the row of marks under the top

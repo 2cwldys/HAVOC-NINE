@@ -18,6 +18,8 @@ StateDirectoryMode=0700
 UMask=0077
 NoNewPrivileges=true
 ProtectSystem=strict
+# the marks that admins set on the goldmine page; "-": also starts without them
+ReadWritePaths=-/var/www/havoc9.org/goldmine/goldmine-marks.json -/var/www/havoc9.org/goldmine/goldmine-hidden.txt
 ProtectHome=true
 PrivateTmp=true
 PrivateDevices=true

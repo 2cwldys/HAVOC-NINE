@@ -21,6 +21,8 @@
 #include "ms/weaponslots.h"    // MSSlots_HeldName, MSSlots_On
 #include "ms/abilityhud.h"     // MSAbilityHud_Shown
 #include "ms/implanthud.h"
+#include "ms/eventlog.h"       // MSEventLog_Top
+#include "h9_racehud.h"        // H9RaceHud_MapTall
 #include "h9_customvgui.h"     // NewLook
 #include "vgui_H9Panel.h"      // H9PanelV2_Arp, H9PanelV2_ArpFrame
 
@@ -131,6 +133,18 @@ bool H9StHud_StoryEdges(int& left, int& right, int& top)
 	left = (int)ui.S(28 + 430);
 	right = (int)ui.S(28 + 400);
 	top = ScreenHeight - (int)ui.S(28 + 104);
+	return true;
+}
+
+bool H9StHud_ChatFloor(int& left, int& top)
+{
+	if (!H9StHud_Parts())
+		return false;
+	const float vitals = HudFrame().S(28 + 104);
+	left = (int)HudFrame().S(28);
+	top = ScreenHeight - (int)fmaxf(vitals, H9MatchUi_On() ? H9RaceHud_MapTall() : 0.0f);
+	if (H9StHud_Story())
+		top = V_min(top - 12, MSEventLog_Top());
 	return true;
 }
 

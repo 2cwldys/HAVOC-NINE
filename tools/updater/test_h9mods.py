@@ -15,6 +15,7 @@ import json
 import os
 import shutil
 import socket
+import struct
 import subprocess
 import sys
 import threading
@@ -210,6 +211,15 @@ TWO = dict(ONE, **{'models/rock.mdl': tga('rock2'), 'sound/wind.wav': tga('wind'
 del TWO['maps/valley.txt']
 
 
+def model(bones=0):
+    """A GoldSrc model with nothing in it: the header, with this many bones said to be behind it."""
+    data = bytearray(244)
+    data[:8] = b'IDST' + struct.pack('<i', 10)
+    struct.pack_into('<i', data, 72, len(data))
+    struct.pack_into('<2i', data, 140, bones, len(data))
+    return bytes(data)
+
+
 def test_refused(g):
     print('what is not accepted')
     before = g.tree('ts_mods/local'), g.tree('ts')
@@ -259,6 +269,17 @@ def test_refused(g):
     MODE['answer'] = 'well'
     s = g.go('install', package({'models/a.mdl': b'MZ' + b'\0' * 500}))
     check(s['step'] == 'failed' and 'not what its name says' in s['why'] and not os.path.lexists(g.path('ts_mods/17')), 'a program named .mdl', s)
+    s = g.go('install', package({'models/a.mdl': model(bones=1 << 20), 'maps/a.txt': b'hello\n'}))
+    check(s['step'] == 'failed' and 'refused, and nothing was changed. models/a.mdl' in s['why'] and s['why'].endswith('Tell its author.')
+          and not os.path.lexists(g.path('ts_mods/17')), 'a model with a number that leads out of it', s)
+    from deltapatcher import clamav, filecheck
+    was = clamav.command, clamav.keep_fresh, filecheck.scan
+    clamav.command, clamav.keep_fresh = lambda: ['clamscan'], lambda log: None
+    filecheck.scan = lambda program, files, cancel: {f: 'Test.Thing' for f in files if open(f, 'rb').read() == ONE['models/rock.mdl']}
+    s = g.go('install', good)
+    check(s['step'] == 'failed' and 'models/rock.mdl (ClamAV: Test.Thing)' in s['why'] and not os.path.lexists(g.path('ts_mods/17')),
+          'a file ClamAV finds something in', s)
+    clamav.command, clamav.keep_fresh, filecheck.scan = was
     check(before == (g.tree('ts_mods/local'), g.tree('ts')), 'the game\'s own files are as they were')
     check(g.read('ts_mods/known.txt') is None, 'nothing of it was remembered')
 
@@ -401,6 +422,18 @@ def test_removed(g):
     check(os.path.exists(g.path('ts_mods/17/record.txt')), 'nothing was deleted by it')
 
 
+def test_clamav():
+    from deltapatcher import clamav
+    print('the submodule tools/clamav')
+    try:
+        said = subprocess.run(['git', '-C', HERE, 'ls-files', '-s', '--full-name', ':/tools/clamav'], capture_output=True, text=True, creationflags=0x08000000 if os.name == 'nt' else 0)
+    except OSError:
+        return print('  left out: no git')
+    if said.returncode or not said.stdout:
+        return print('  left out: this is no clone')
+    check(said.stdout.split()[:2] == ['160000', clamav.COMMIT], 'it is at the version DeltaPatcher fetches, %s' % clamav.VERSION, said.stdout)
+
+
 def test_program(g):
     print('through H9XASH-Updater')
     import h9xash_updater as up
@@ -427,6 +460,7 @@ def main():
     h9mods.h9tls._contexts = lambda: [Plain()]
     for n, test in enumerate((test_refused, test_life, test_cut, test_removed, test_program)):
         test(Game(os.path.join(work, 'game%d' % n)))
+    test_clamav()
     srv.shutdown()
     print('%d wrong' % len(FAILS) if FAILS else 'all well')
     if not FAILS:

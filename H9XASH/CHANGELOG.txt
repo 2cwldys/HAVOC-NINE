@@ -2,8 +2,54 @@ HAVOC 9 -- changes by build
 
 Newest first. Each line is one change: its date, its commit and what it did. Written from the project's git history by tools\changelog.mjs.
 
+Build 1.75d (2026-12-25)
+------------------------
+  2026-12-26  de39c616d  Main menu: Up to Date and Ahead of Update can be repaired (xash.dll and menu.dll)
+  2026-12-26  f8f740529  Updater: --repair reads every game file in full and puts back what is wrong
+  2026-12-26  e79e0e508  Patch notes and changelog of 1.75d: mods are checked before they are installed
+  2026-12-26  934716f56  Mod publishing scripts: DeltaPatcher 0.4.0, for Windows and Linux
+  2026-12-26  30dcef6da  Pull requests: ClamAV and DeltaPatcher's file check look at the changed files
+  2026-12-26  e7bc64e71  Updater: the files of a mod are looked into before they are in place
+  2026-12-26  d4998cdd9  ClamAV as a submodule: its source, at the version DeltaPatcher fetches
+  2026-12-26  e490c74ef  Patch notes and changelog of 1.75d: the goldmine's hidden models
+  2026-12-26  61375ec9b  Goldmine: NSFW and Hide buttons for admins at every model
+  2026-12-26  0fc819e58  Goldmine: a list of hidden models, one name a line
+  2026-12-26  1f512fb68  Linux server: EntMod and HookMod are in the package
+  2026-12-26  137bea9b7  Goldmine: new models are checked before they are drawn or given out
+  2026-12-26  421ed0140  Patch notes and changelog of 1.75d: the Models tab and the model goldmine
+  2026-12-26  ace5f5c70  Docs: what happens when a model leaves the archive, and what starts its Action
+  2026-12-26  4b78cc3ab  Mods: the Models tab gets its lists from h9web, past the human check
+  2026-12-26  ad9b67dbb  Goldmine: new models of the archive appear by themselves
+  2026-12-26  bf9c101e4  Site: the model goldmine has "Download all" and a dark scrollbar
+  2026-12-26  0581a4ed0  Mods: the Models tab, which installs player models from the goldmine in the game
+  2026-12-25  47443979a  Site: the model goldmine, a gallery of 1,913 player models
+  2026-12-25  e69a81841  Server: Hide-Goldmine-Model hides a model of the model gallery on the running site
+  2026-12-25  55778c277  Patch notes and changelog of 1.75d: the new look's chat box
+  2026-12-25  e5c3ba643  Web client: built again with the new look's chat box
+  2026-12-25  ebb6b903a  Chat: the line you type in has a box over the health panel
+  2026-12-25  0689ee9f3  Changelog of 1.75d as it shipped
+  2026-12-25  a43fd7507  Deploy: the host's check of the site asks for a page without the human check
+  2026-12-25  48320987c  Patch notes and changelog of 1.75d: the updater
+  2026-12-25  38e4bbbf3  Updater: the menu's Update Game button runs the newest one too
+  2026-12-25  a68741d85  Patch notes and changelog of 1.75d
+  2026-12-25  35602277f  Changelog: what went out again as 1.75c stays under 1.75c
+  2026-12-25  a1bd85eb5  Web client: built again with room for 32768 textures
+  2026-12-25  f43d0d1f7  Docker and the Pterodactyl egg: 1.75d
+  2026-12-25  435e809b7  Game libraries: version details say 1.75d
+  2026-12-25  b5d1fcc93  Patch 1.75d: its letter
+  2026-12-25  b1104e5ac  ref_gl.dll with room for 32768 textures (issue 69)
+  2026-12-25  69fc364c8  Engine patch: room for 32768 textures, and large lightmap pages when a map needs them
+  2026-12-25  d1646954e  Docs: the human check, game servers and new pages
+  2026-12-25  d1c597c1c  Client id note: an example address in the worked example
+  2026-12-25  ba9f98a38  Docs: the human check in front of the site's pages
+  2026-12-25  d53074146  Release check: the game libraries must state the version that goes out
+  2026-12-25  fb8db7dce  Game libraries: version details filled in, against false positive flagging
+  2026-12-25  f9fdcdeed  Renderer: the shared face list is a gain on maps with many textures too, and doors and lamps cost less (ref_gl.dll)
+  2026-12-25  225038f8d  Renderer: the same picture in about half the time a frame on large open maps (three new links, ref_gl.dll)
+
 Build 1.75c (2026-12-24)
 ------------------------
+  2026-12-25  c35a9724b  1.75c notes: Docker and the Pterodactyl egg can download the server again
   2026-12-25  2b353de28  Release check: every place that names the version, Docker and the egg with its letter
   2026-12-25  90a093bd6  Docker and the Pterodactyl egg: download the server package by its version
   2026-12-25  058f84534  README: no patch notes in it

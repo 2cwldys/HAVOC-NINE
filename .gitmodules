@@ -68,3 +68,13 @@
 	url = https://github.com/2cwldys/deltapatcher
 	ignore = dirty
 	# Pristine and pinned: H9XASH-Updater's --mods (tools/updater/h9mods.py) is built with its client. Faults in it are mended there.
+[submodule "tools/clamav"]
+	path = tools/clamav
+	url = https://github.com/Cisco-Talos/clamav.git
+	# ClamAV's source, pristine and pinned at the version DeltaPatcher fetches (tools/deltapatcher/deltapatcher/clamav.py, COMMIT);
+	# tools/updater/test_h9mods.py says when the two differ. Reference only: a program of its own under the GPLv2, never built,
+	# changed or shipped here. A clone leaves it out. To fetch it:  git submodule update --init --checkout tools/clamav
+	shallow = true
+	ignore = dirty
+	update = none
+	fetchRecurseSubmodules = false

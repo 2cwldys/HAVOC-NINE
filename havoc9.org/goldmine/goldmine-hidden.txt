@@ -1,0 +1,54 @@
+# Models that the Model Goldmine does not show and the game's Models tab does not install.
+# One name a line, as it stands under the model's picture; capitals do not matter. A line that begins with # is a note.
+# On the server, change this file and save it: the page has it the next time somebody loads it, no deploy is needed.
+
+# HAVOC 9 comes with a model of the same name
+A91B
+A91B_1
+A91B_2
+Agent
+blackops
+blackops2
+buisnesszombie
+CampisisTerror2
+Castor
+DGF_Mercenary01_v2
+DGF_Mercenary02_v2
+DGF_Mercenary03_v2
+Epsilon_Mutant1
+Epsilon_Mutant2
+Epsilon_Mutant3
+Epsilon_Mutant4
+Esperanza-resident
+Gordon
+HeavyTengu
+Hitman
+Laurence
+Legionnaire2
+Merc
+MGS_Guard
+RepuHeavy
+RepuHeavyM
+RepuHeavyW
+RepuTengu
+RepuTenguCH
+RepuTenguG
+RepuTenguMR
+RepuTenguO
+RepuTenguP
+RepuTenguR
+RepuTenguW
+RepuTenguW2
+RepuTenguY
+RepuTenguY_Fix
+scda_Spy02
+Seal
+spet-black
+SWAT
+t-ster1
+taliban
+XCCPmutant
+XCCPRurik
+XCCPsgg
+XCCPsgts
+XCCPSoldier-wartorn

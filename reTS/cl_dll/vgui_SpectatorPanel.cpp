@@ -23,6 +23,8 @@ Sets the location of the input for chat text
 ==========================
 */
 
+bool H9SayText_InputPosition(int* x, int* y); // saytext.cpp
+
 void DLLEXPORT HUD_ChatInputPosition(int* x, int* y)
 {
 	//	RecClChatInputPosition( x, y );
@@ -38,6 +40,8 @@ void DLLEXPORT HUD_ChatInputPosition(int* x, int* y)
 			*y = YRES_HD(gHUD.m_Spectator.m_OverviewData.insetWindowHeight + 5);
 		}
 	}
+	else
+		H9SayText_InputPosition(x, y); // the new look's vitals stand where the engine puts the line
 }
 
 //////////////////////////////////////////////////////////////////////

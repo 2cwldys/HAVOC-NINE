@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { version } from "../../tools/version.mjs";
+import { dllVersion, version } from "../../tools/version.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const check = (root, ...more) => spawnSync(process.execPath, [path.join(ROOT, "tools/release-check.mjs"), "--root", root, ...more], { encoding: "utf8", windowsHide: true });
@@ -37,6 +37,20 @@ test("a new version must reach the patch notes and the changelog", (t) => {
   assert.match(early.stdout, /still to do before 1\.75a goes out/);
   notes("1.75a", "**Fixes**\n- Three.\n");
   put("H9XASH/CHANGELOG.txt", "HAVOC 9\n\nBuild 1.75a (2026-12-24)\n");
+  assert.equal(check(root, "--ship").status, 0);
+
+  // the game's libraries: one that says no version, or an older one, does not go out
+  const dll = (v) => put("H9XASH/ts/dlls/mp.dll", Buffer.from("FileVersion\0no\0VS_VERSION_INFO\0\0FileVersion\0\0" + v + "\0\0ProductName\0", "utf16le"));
+  for (const v of ["0.0.0.0", "unknown", ""]) {
+    dll(v);
+    assert.equal(dllVersion(path.join(root, "H9XASH/ts/dlls/mp.dll")), "", v);
+    assert.match(check(root, "--ship").stderr, /mp\.dll does not say its version/);
+    assert.equal(check(root).status, 0);
+  }
+  dll("1.75");
+  assert.match(check(root, "--ship").stderr, /mp\.dll says version 1\.75 in its details, and the version is 1\.75a/);
+  assert.equal(check(root).status, 0);
+  dll("1.75a");
   assert.equal(check(root, "--ship").status, 0);
 
   put("H9XASH/ts/h9_patch.txt", "1.74c\n");                                    // left from an older build: counts as none

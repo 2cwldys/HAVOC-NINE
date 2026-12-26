@@ -209,8 +209,8 @@ $HostPkgRecord = Join-Path $Root 'etc\host-package.json'
 $HostPkgList = Join-Path $Root 'etc\host-package-files.txt'
 $SetupDir = 'C:\setup'
 $HostPkgDirs = @('h9web', 'serverlist', 'p2p', 'site', 'tools', 'services')
-# the delivery's own parts of site\ (the downloads, the updater's files, the web client), and Python's caches, as code-check.ps1 leaves them out
-$HostPkgSkip = @('site\downloads\', 'site\files\', 'site\webclient\')
+# the delivery's own parts of site\ (the downloads, the updater's files, the web client), the Model Goldmine's marks set on this host, and Python's caches, as code-check.ps1 leaves them out
+$HostPkgSkip = @('site\downloads\', 'site\files\', 'site\webclient\', 'site\goldmine\goldmine-marks.json', 'site\goldmine\goldmine-hidden.txt')
 # single files outside those folders that setup.ps1 writes from the package (etc\Caddyfile, from Caddyfile.template)
 $HostPkgExtra = @('etc\Caddyfile')
 

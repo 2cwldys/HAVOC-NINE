@@ -39,6 +39,9 @@ Options (H9XASH-Updater.exe --help lists them all):
 
   --dir <folder>     the H9XASH folder, without being asked
   --check            show what an update would change, and change nothing
+  --repair           read every file of the game in full and put back what is missing, damaged or changed; without it,
+                     a file whose size and time did not change since the last update is taken as unchanged. The main
+                     menu's Up to Date and Ahead of Update run it after a warning (h9_update repair)
   --rollback         undo the last update
   --status           what is installed, whether a rollback is possible, the account link
   --link             link the account now (also when it was skipped on the first run)
@@ -69,7 +72,8 @@ Options (H9XASH-Updater.exe --help lists them all):
   --mods check|install  for the game's Browse Content, started hidden by it with --dir <folder> --mod <number>
                      --mod-version <number> (and --mods-in-use, --game-pid): checks the release havoc9.org described in
                      ts_mods\.job\package.json (the approval of the mod, its author's signature, the names and kinds of its
-                     files), and with "install" fetches it from its author's host and puts it in ts_mods\<mod>\<release>.
+                     files), and with "install" fetches it from its author's host, looks into the files (DeltaPatcher's file check,
+                     and ClamAV where the PC has it) and puts it in ts_mods\<mod>\<release>.
                      --mods removed checks who signed the list of mods taken down (ts_mods\.job\removed.txt).
                      How it goes is in ts_mods\.job\state.txt. It asks nothing, the game has asked before, and it writes
                      nothing outside ts_mods. The download and the signatures are DeltaPatcher's, tools\deltapatcher; an exe

@@ -315,12 +315,18 @@ say "6. the site"
 rsync -a --delete --exclude='/deploy/' --exclude='/files/' --exclude='/webclient/engine/' --exclude='/webclient/manifest.json' \
   --exclude='/webclient/preload.json' --exclude='/webclient/DEPLOY.txt' --exclude='*.bak*' --exclude='.*' \
   --exclude='*.zip' --exclude='*.orig' --exclude='*~' --exclude='README.md' --exclude='HAVOC_NINE_MASTER_SERVER.txt' \
-  --exclude='/downloads/H9XASH-Updater.exe' --exclude='/downloads/files/' \
+  --exclude='/downloads/H9XASH-Updater.exe' --exclude='/downloads/files/' --exclude='/goldmine/goldmine-marks.json' --exclude='/goldmine/goldmine-hidden.txt' \
   "$SRC/havoc9.org/" "$SITE_ROOT/"
+# the marks set on this host (h9web/bin/goldmine.js)
+if [ -d "$SITE_ROOT/goldmine" ] && [ ! -f "$SITE_ROOT/goldmine/goldmine-marks.json" ]; then printf '{ "marks": {} }\n' > "$SITE_ROOT/goldmine/goldmine-marks.json"; fi
+# the names kept hidden, one a line: the first time from the site's files, from then on this host's own
+if [ -f "$SRC/havoc9.org/goldmine/goldmine-hidden.txt" ] && [ ! -f "$SITE_ROOT/goldmine/goldmine-hidden.txt" ]; then cp "$SRC/havoc9.org/goldmine/goldmine-hidden.txt" "$SITE_ROOT/goldmine/"; fi
 # the downloads' file index (README-VPS.txt step 13): its folder is kept; its links and
 # SHA256SUMS.txt are made again
 file_index
 chown -R root:root "$SITE_ROOT"
+# the page's admin buttons write these two files, and nothing else under the site (systemd/h9web.service names them too)
+for f in goldmine-marks.json goldmine-hidden.txt; do if [ -f "$SITE_ROOT/goldmine/$f" ]; then chown h9web:h9web "$SITE_ROOT/goldmine/$f"; fi; done
 find "$SITE_ROOT" -type d -exec chmod 755 {} + ; find "$SITE_ROOT" -type f -exec chmod 644 {} +
 note "$SITE_ROOT (the downloads there, the downloads' file index, H9XASH-Updater's files/ and the web client's files are kept)"
 

@@ -1,0 +1,492 @@
+diff --git a/ref/gl/gl_context.c b/ref/gl/gl_context.c
+index 853059f..4fe5da1 100644
+--- a/ref/gl/gl_context.c
++++ b/ref/gl/gl_context.c
+@@ -44,17 +44,39 @@ static const byte *R_GetTextureOriginalBuffer( unsigned int idx )
+ =============
+ CL_FillRGBA
+ 
++H9 (engine-h9-hudfills.patch): a HUD draws a filled rectangle 1700 times a frame (a radar's rows, bars), nearly all of them one after
++another, and each switched the texture off and the blending on and both back again. They are drawn at once as before, but the switching
++back waits for the first call from outside that is not another rectangle: the tables at the end of this file send every one of
++those that touches the card's settings through R_FillsEnd.
+ =============
+ */
++static int r_fills; // the settings of a rectangle are on: 1 + (additive), 0 not
++
++static void R_FillsEnd( void )
++{
++	if( !r_fills )
++		return;
++
++	r_fills = 0;
++	pglEnable( GL_TEXTURE_2D );
++	pglDisable( GL_BLEND );
++}
++
+ static void CL_FillRGBA( int rendermode, float _x, float _y, float _w, float _h, byte r, byte g, byte b, byte a )
+ {
+-	pglDisable( GL_TEXTURE_2D );
+-	pglEnable( GL_BLEND );
+-	pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
+-	if( rendermode == kRenderTransAdd )
+-		pglBlendFunc( GL_SRC_ALPHA, GL_ONE );
+-	else
+-		pglBlendFunc( GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA );
++	const int kind = rendermode == kRenderTransAdd ? 2 : 1;
++
++	if( r_fills != kind )
++	{
++		pglDisable( GL_TEXTURE_2D );
++		pglEnable( GL_BLEND );
++		pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
++		if( rendermode == kRenderTransAdd )
++			pglBlendFunc( GL_SRC_ALPHA, GL_ONE );
++		else
++			pglBlendFunc( GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA );
++		r_fills = kind;
++	}
+ 	pglColor4ub( r, g, b, a );
+ 
+ 	pglBegin( GL_QUADS );
+@@ -64,8 +86,8 @@ static void CL_FillRGBA( int rendermode, float _x, float _y, float _w, float _h,
+ 		pglVertex2f( _x, _y + _h );
+ 	pglEnd ();
+ 
+-	pglEnable( GL_TEXTURE_2D );
+-	pglDisable( GL_BLEND );
++	if( h9_hud_fills.value <= 0.0f )
++		R_FillsEnd();
+ }
+ 
+ static qboolean Mod_LooksLikeWaterTexture( const char *name )
+@@ -439,27 +461,262 @@ static void R_NewMap( void )
+ 	R_NewRenderPrepare();
+ }
+ 
++// H9 (engine-h9-hudfills.patch): the calls from outside that touch the card's settings, for the tables below
++static void Fills_GL_ClearExtensions( void )
++{
++	R_FillsEnd();
++	GL_ClearExtensions();
++}
++
++static void Fills_R_BeginFrame( qboolean clearScene )
++{
++	R_FillsEnd();
++	R_BeginFrame( clearScene );
++}
++
++static void Fills_R_RenderScene( void )
++{
++	R_FillsEnd();
++	R_RenderScene();
++}
++
++static void Fills_R_EndFrame( void )
++{
++	R_FillsEnd();
++	R_EndFrame();
++}
++
++static void Fills_GL_BackendStartFrame( void )
++{
++	R_FillsEnd();
++	GL_BackendStartFrame();
++}
++
++static void Fills_GL_BackendEndFrame( void )
++{
++	R_FillsEnd();
++	GL_BackendEndFrame();
++}
++
++static void Fills_R_ClearScreen( void )
++{
++	R_FillsEnd();
++	R_ClearScreen();
++}
++
++static void Fills_R_AllowFog( qboolean allowed )
++{
++	R_FillsEnd();
++	R_AllowFog( allowed );
++}
++
++static void Fills_GL_SetRenderMode( int mode )
++{
++	R_FillsEnd();
++	GL_SetRenderMode( mode );
++}
++
++static void Fills_R_ShowTextures( void )
++{
++	R_FillsEnd();
++	R_ShowTextures();
++}
++
++static void Fills_GL_ProcessTexture( int texnum, float gamma, int topColor, int bottomColor )
++{
++	R_FillsEnd();
++	GL_ProcessTexture( texnum, gamma, topColor, bottomColor );
++}
++
++static void Fills_R_Set2DMode( qboolean enable )
++{
++	R_FillsEnd();
++	R_Set2DMode( enable );
++}
++
++static void Fills_R_DrawStretchPic( float x, float y, float w, float h, float s1, float t1, float s2, float t2, int texnum )
++{
++	R_FillsEnd();
++	R_DrawStretchPic( x, y, w, h, s1, t1, s2, t2, texnum );
++}
++
++static void Fills_CL_DrawParticles( double frametime, particle_t *particles, float partsize )
++{
++	R_FillsEnd();
++	CL_DrawParticles( frametime, particles, partsize );
++}
++
++static void Fills_CL_DrawTracers( double frametime, particle_t *tracers )
++{
++	R_FillsEnd();
++	CL_DrawTracers( frametime, tracers );
++}
++
++static void Fills_CL_DrawBeams( int fTrans, BEAM *beams )
++{
++	R_FillsEnd();
++	CL_DrawBeams( fTrans, beams );
++}
++
++static void Fills_GL_UpdateTexture( int texnum, int cols, int rows, int width, int height, const byte *buffer, pixformat_t fmt )
++{
++	R_FillsEnd();
++	GL_UpdateTexture( texnum, cols, rows, width, height, buffer, fmt );
++}
++
++static void Fills_GL_Bind( int tmu, unsigned int texnum )
++{
++	R_FillsEnd();
++	GL_Bind( tmu, texnum );
++}
++
++static void Fills_R_RenderFrame( const ref_viewpass_t *vp )
++{
++	R_FillsEnd();
++	R_RenderFrame( vp );
++}
++
++static void Fills_R_NewMap( void )
++{
++	R_FillsEnd();
++	R_NewMap();
++}
++
++static void Fills_TriRenderMode( int mode )
++{
++	R_FillsEnd();
++	TriRenderMode( mode );
++}
++
++static void Fills_TriBegin( int mode )
++{
++	R_FillsEnd();
++	TriBegin( mode );
++}
++
++static void Fills_TriCullFace( TRICULLSTYLE mode )
++{
++	R_FillsEnd();
++	TriCullFace( mode );
++}
++
++static void Fills_VGUI_SetupDrawing( qboolean rect )
++{
++	R_FillsEnd();
++	VGUI_SetupDrawing( rect );
++}
++
++static void Fills_GL_SelectTexture( int tmu )
++{
++	R_FillsEnd();
++	GL_SelectTexture( tmu );
++}
++
++static void Fills_GL_CleanUpTextureUnits( int last )
++{
++	R_FillsEnd();
++	GL_CleanUpTextureUnits( last );
++}
++
++static void Fills_GL_TexGen( unsigned int coord, unsigned int mode )
++{
++	R_FillsEnd();
++	GL_TexGen( coord, mode );
++}
++
++static void Fills_GL_TextureTarget( unsigned int target )
++{
++	R_FillsEnd();
++	GL_TextureTarget( target );
++}
++
++static void Fills_GL_LoadTexMatrixExt( const float *m )
++{
++	R_FillsEnd();
++	GL_LoadTexMatrixExt( m );
++}
++
++static void Fills_GL_LoadIdentityTexMatrix( void )
++{
++	R_FillsEnd();
++	GL_LoadIdentityTexMatrix();
++}
++
++static void Fills_GL_SetTexCoordArrayMode( unsigned int mode )
++{
++	R_FillsEnd();
++	GL_SetTexCoordArrayMode( mode );
++}
++
++static void Fills_DrawSingleDecal( decal_t *decal, msurface_t *fa )
++{
++	R_FillsEnd();
++	DrawSingleDecal( decal, fa );
++}
++
++static void Fills_CL_DrawParticlesExternal( const ref_viewpass_t *rvp, qboolean trans, float frametime )
++{
++	R_FillsEnd();
++	CL_DrawParticlesExternal( rvp, trans, frametime );
++}
++
++static void Fills_TriFog( float color[3], float start, float end, int on )
++{
++	R_FillsEnd();
++	TriFog( color, start, end, on );
++}
++
++static int Fills_GL_LoadTextureFromBuffer( const char *name, rgbdata_t *pic, texFlags_t flags, qboolean update )
++{
++	R_FillsEnd();
++	return GL_LoadTextureFromBuffer( name, pic, flags, update );
++}
++
++static int Fills_GL_CreateTexture( const char *name, int width, int height, const void *buffer, texFlags_t flags )
++{
++	R_FillsEnd();
++	return GL_CreateTexture( name, width, height, buffer, flags );
++}
++
++static int Fills_GL_LoadTexture( const char *name, const byte *buf, size_t size, int flags )
++{
++	R_FillsEnd();
++	return GL_LoadTexture( name, buf, size, flags );
++}
++
++static qboolean Fills_VID_ScreenShot( const char *filename, int shot_type )
++{
++	R_FillsEnd();
++	return VID_ScreenShot( filename, shot_type );
++}
++
++static qboolean Fills_VID_CubemapShot( const char *base, uint size, const float *vieworg, qboolean skyshot )
++{
++	R_FillsEnd();
++	return VID_CubemapShot( base, size, vieworg, skyshot );
++}
++
+ static void R_FillRenderAPI( render_api_t *api )
+ {
+ 	api->GetExtraParmsForTexture  = R_GetExtraParmsForTexture;
+ 	api->GetFrameTime             = R_GetFrameTime;
+ 	api->R_SetCurrentEntity       = R_SetCurrentEntity;
+ 	api->R_SetCurrentModel        = R_SetCurrentModel;
+-	api->GL_CreateTexture         = GL_CreateTexture;
++	api->GL_CreateTexture         = Fills_GL_CreateTexture;
+ 	api->GL_LoadTextureArray      = GL_LoadTextureArray;
+ 	api->GL_CreateTextureArray    = GL_CreateTextureArray;
+-	api->DrawSingleDecal          = DrawSingleDecal;
++	api->DrawSingleDecal          = Fills_DrawSingleDecal;
+ 	api->R_DecalSetupVerts        = R_DecalSetupVerts;
+ 	api->R_EntityRemoveDecals     = R_EntityRemoveDecals;
+-	api->GL_SelectTexture         = GL_SelectTexture;
+-	api->GL_LoadTextureMatrix     = GL_LoadTexMatrixExt;
+-	api->GL_TexMatrixIdentity     = GL_LoadIdentityTexMatrix;
+-	api->GL_CleanUpTextureUnits   = GL_CleanUpTextureUnits;
+-	api->GL_TexGen                = GL_TexGen;
+-	api->GL_TextureTarget         = GL_TextureTarget;
+-	api->GL_TexCoordArrayMode     = GL_SetTexCoordArrayMode;
++	api->GL_SelectTexture         = Fills_GL_SelectTexture;
++	api->GL_LoadTextureMatrix     = Fills_GL_LoadTexMatrixExt;
++	api->GL_TexMatrixIdentity     = Fills_GL_LoadIdentityTexMatrix;
++	api->GL_CleanUpTextureUnits   = Fills_GL_CleanUpTextureUnits;
++	api->GL_TexGen                = Fills_GL_TexGen;
++	api->GL_TextureTarget         = Fills_GL_TextureTarget;
++	api->GL_TexCoordArrayMode     = Fills_GL_SetTexCoordArrayMode;
+ 	api->GL_UpdateTexSize         = GL_UpdateTexSize;
+-	api->GL_DrawParticles         = CL_DrawParticlesExternal;
++	api->GL_DrawParticles         = Fills_CL_DrawParticlesExternal;
+ 	api->LightVec                 = R_LightVec;
+ 	api->StudioGetTexture         = R_StudioGetTexture;
+ 	api->GL_GetProcAddress        = R_GetProcAddress;
+@@ -468,7 +725,7 @@ static void R_FillRenderAPI( render_api_t *api )
+ static void R_FillTriAPI( triangleapi_t *api )
+ {
+ 	api->TexCoord2f    = TriTexCoord2f;
+-	api->Fog           = TriFog;
++	api->Fog           = Fills_TriFog;
+ 	api->ScreenToWorld = R_ScreenToWorld;
+ 	api->GetMatrix     = TriGetMatrix;
+ 	api->FogParams     = TriFogParams;
+@@ -483,39 +740,39 @@ const ref_interface_t gReffuncs =
+ 
+ 	GL_SetupAttributes,
+ 	GL_InitExtensions,
+-	GL_ClearExtensions,
++	Fills_GL_ClearExtensions,
+ 
+ 	R_GammaChanged,
+-	R_BeginFrame,
+-	R_RenderScene,
+-	R_EndFrame,
++	Fills_R_BeginFrame,
++	Fills_R_RenderScene,
++	Fills_R_EndFrame,
+ 	R_PushScene,
+ 	R_PopScene,
+-	GL_BackendStartFrame,
+-	GL_BackendEndFrame,
++	Fills_GL_BackendStartFrame,
++	Fills_GL_BackendEndFrame,
+ 
+-	R_ClearScreen,
+-	R_AllowFog,
+-	GL_SetRenderMode,
++	Fills_R_ClearScreen,
++	Fills_R_AllowFog,
++	Fills_GL_SetRenderMode,
+ 
+ 	R_AddEntity,
+ 	R_ProcessEntData,
+ 
+-	R_ShowTextures,
++	Fills_R_ShowTextures,
+ 
+ 	R_GetTextureOriginalBuffer,
+-	GL_LoadTextureFromBuffer,
+-	GL_ProcessTexture,
++	Fills_GL_LoadTextureFromBuffer,
++	Fills_GL_ProcessTexture,
+ 	R_SetupSky,
+ 
+-	R_Set2DMode,
++	Fills_R_Set2DMode,
+ 	R_Set2DOffset,
+-	R_DrawStretchPic,
++	Fills_R_DrawStretchPic,
+ 	CL_FillRGBA,
+ 	R_WorldToScreen,
+ 
+-	VID_ScreenShot,
+-	VID_CubemapShot,
++	Fills_VID_ScreenShot,
++	Fills_VID_CubemapShot,
+ 
+ 	R_LightPoint,
+ 
+@@ -537,46 +794,46 @@ const ref_interface_t gReffuncs =
+ 	Mod_ProcessRenderData,
+ 	Mod_StudioLoadTextures,
+ 
+-	CL_DrawParticles,
+-	CL_DrawTracers,
+-	CL_DrawBeams,
++	Fills_CL_DrawParticles,
++	Fills_CL_DrawTracers,
++	Fills_CL_DrawBeams,
+ 
+ 	GL_RefGetParm,
+ 
+ 	R_GetDetailScaleForTexture,
+ 	R_SetDetailScaleForTexture,
+ 
+-	GL_CreateTexture,
++	Fills_GL_CreateTexture,
+ 	GL_FindTexture,
+ 	GL_TextureName,
+ 	GL_TextureData,
+-	GL_LoadTexture,
++	Fills_GL_LoadTexture,
+ 	GL_FreeTexture,
+ 	R_OverrideTextureSourceSize,
+ 
+-	GL_UpdateTexture,
++	Fills_GL_UpdateTexture,
+ 
+-	GL_Bind,
++	Fills_GL_Bind,
+ 
+-	R_RenderFrame,
++	Fills_R_RenderFrame,
+ 	Mod_SetOrthoBounds,
+ 	R_SpeedsMessage,
+ 	Mod_GetCurrentVis,
+-	R_NewMap,
++	Fills_R_NewMap,
+ 	R_ClearScene,
+ 
+-	TriRenderMode,
+-	TriBegin,
++	Fills_TriRenderMode,
++	Fills_TriBegin,
+ 	TriEnd,
+ 	_TriColor4f,
+ 	_TriColor4ub,
+ 	TriVertex3fv,
+ 	TriVertex3f,
+-	TriCullFace,
++	Fills_TriCullFace,
+ 
+ 	R_FillRenderAPI,
+ 	R_FillTriAPI,
+ 
+-	VGUI_SetupDrawing,
++	Fills_VGUI_SetupDrawing,
+ };
+ 
+diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
+index a047b7f..c46a39e 100644
+--- a/ref/gl/gl_local.h
++++ b/ref/gl/gl_local.h
+@@ -453,6 +453,7 @@ typedef struct
+ 
+ extern worldflat_t r_worldflat;
+ extern convar_t h9_world_list;
++extern convar_t h9_hud_fills; // H9 (engine-h9-hudfills.patch), gl_context.c
+ int R_WorldBatchFirst( const msurface_t *surf );   // the face's first corner in the world's buffer, -1 it is not in it
+ qboolean R_WorldBatchFits( const msurface_t *surf ); // it belongs in there
+ qboolean R_WorldFaceSeen( const msurface_t *surf ); // in a leaf this view sees: surf->visframe where the walk writes it
+diff --git a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
+index 01b46fe..9171b8f 100644
+--- a/ref/gl/gl_opengl.c
++++ b/ref/gl/gl_opengl.c
+@@ -33,6 +33,7 @@ CVAR_DEFINE_AUTO( r_nocull, "0", 0, "ignore frustrum culling (perfomance test)"
+ CVAR_DEFINE_AUTO( r_lockpvs, "0", FCVAR_CHEAT, "lockpvs area at current point (pvs test)" );
+ CVAR_DEFINE_AUTO( r_lockfrustum, "0", FCVAR_CHEAT, "lock frustrum area at current point (cull test)" );
+ // H9 (engine-h9-farcull.patch): the world and the models past a linear fog's opaque end are not drawn (gl_rmain.c R_H9FogCullDist)
++CVAR_DEFINE_AUTO( h9_hud_fills, "1", 0, "1: the settings of the graphics card stay from one filled rectangle of the HUD to the next (the same picture, less work a frame: radars and bars are hundreds of them); 0: set and put back for each, as before" );
+ CVAR_DEFINE_AUTO( h9_world_list, "1", 0, "without gl_vbo: 1: the triangles of the world's faces in view are listed once a frame, on the graphics card, for the textures, the details, the lightmaps and h9_newrenderer's pass (the same picture, less work a frame on a large map; needs h9_world_flat 1); 0: each pass lists them itself, as before" );
+ CVAR_DEFINE_AUTO( h9_world_flat, "1", 0, "without gl_vbo: 1: what a frame needs of the world's plain faces lies side by side in the memory and is read once for all passes (the same picture, less work a frame on a large map; needs h9_world_batch 1, with h9_newrenderer also h9_nr_order 1); 0: as before" );
+ CVAR_DEFINE_AUTO( h9_world_batch, "1", 0, "without gl_vbo: 1: the world's faces with one texture go to the graphics driver in one call (the same picture, much less work a frame on a large map); 0: each on its own, as before" );
+@@ -1259,6 +1260,7 @@ static void GL_InitCommands( void )
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_world_batch );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_world_flat );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_world_list );
++	gEngfuncs.Cvar_RegisterVariable( &h9_hud_fills );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_traceglow );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_studio_sort_textures );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_studio_drawelements );

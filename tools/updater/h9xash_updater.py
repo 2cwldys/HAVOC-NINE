@@ -1089,7 +1089,9 @@ def current_sha(path, size, owned):
     return sha256_file(path)
 
 
-def make_plan(release, install, state, rules):
+def make_plan(release, install, state, rules, full=False):
+    """What differs between the folder and the release. full (--repair): every file is read, also one whose size and
+    time still match what installed.json recorded, so one damaged without a new time is found."""
     plan = Plan()
     prog = Progress('comparing with your install')
     n = 0
@@ -1101,7 +1103,7 @@ def make_plan(release, install, state, rules):
         if not os.path.lexists(xp(target)):
             plan.add.append((rel, size, sha))
             continue
-        cur = current_sha(target, size, owned)
+        cur = current_sha(target, size, None if full else owned)
         if cur == sha:
             plan.same += 1
             continue
@@ -1114,7 +1116,7 @@ def make_plan(release, install, state, rules):
         target = os.path.join(install, owned[0])
         if not os.path.isfile(xp(target)):
             continue
-        if current_sha(target, None, owned) == owned[3]:
+        if current_sha(target, None, None if full else owned) == owned[3]:
             plan.remove.append((owned[0], owned[1], owned[3]))
         else:
             plan.kept_changed.append(owned[0])
@@ -1567,7 +1569,7 @@ def run_update(args, install, cache, state_dir, interactive):
     LOG.say('Release: %s, %d files' % (source.describe(), len(release)))
 
     state = State(state_dir)
-    plan = make_plan(release, install, state, rules)
+    plan = make_plan(release, install, state, rules, args.repair)
     fresh = not state.exists and plan.same == 0 and not plan.replace
     LOG.say()
     LOG.say('  new files      %5d  (%s)' % (len(plan.add), mb(sum(x[1] for x in plan.add))))
@@ -1801,7 +1803,7 @@ def hd_step(args, install, cache, state_dir, interactive):
     if not release:
         raise UpdaterError('%s lists no files' % hd_url_for(args))
     state = State(hd_dir)
-    plan = make_plan(release, install, state, rules)
+    plan = make_plan(release, install, state, rules, args.repair)
     LOG.say('  new %d, changed %d, removed %d, unchanged %d'
             % (len(plan.add), len(plan.replace), len(plan.remove), plan.same))
     for word, items in (('new', plan.add), ('changed', plan.replace), ('removed', plan.remove)):
@@ -1890,6 +1892,9 @@ def parse_args(argv):
                    help='for the game\'s menu: compare the folder with the published build and write the counts to FILE '
                         '(new, changed, removed files, the bytes to download, the build), changing nothing else; it asks '
                         'nothing, takes no lock and runs while the game does')
+    p.add_argument('--repair', action='store_true',
+                   help='read every file of the game in full and put back what is missing, damaged or changed (without '
+                        'it, a file whose size and time did not change since the last update is taken as unchanged)')
     p.add_argument('--rollback', action='store_true', help='undo the last update')
     p.add_argument('--status', action='store_true', help='show what is installed, and the account link')
     p.add_argument('--link', action='store_true', help='link this install to a havoc9.org account')

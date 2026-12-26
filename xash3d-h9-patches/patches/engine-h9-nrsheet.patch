@@ -1,0 +1,1716 @@
+diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
+index a529bad..82e4107 100644
+--- a/ref/gl/gl_newrender.c
++++ b/ref/gl/gl_newrender.c
+@@ -76,6 +76,7 @@ CVAR_DEFINE_AUTO( h9_nr_brushents, "1", FCVAR_ARCHIVE, "h9_newrenderer: the new
+ CVAR_DEFINE_AUTO( h9_nr_probes, "64", FCVAR_ARCHIVE, "h9_newrenderer: most reflection probes a map gets (0 none, up to 128)" );
+ CVAR_DEFINE_AUTO( h9_nr_probe_blend, "1", FCVAR_ARCHIVE, "h9_newrenderer: where two parts of one floor or wall meet, their reflections and lamps fade into each other (0 a hard line, 1 on)" );
+ CVAR_DEFINE_AUTO( h9_nr_order, "1", 0, "h9_newrenderer: the order the map's faces are drawn in is worked out once a map, not in every frame: the same picture, less work (0 as before)" );
++CVAR_DEFINE_AUTO( h9_nr_sheet, "1", 0, "h9_newrenderer: the lamps, probes and shadow lamps of all the map's faces lie on the graphics card, and a texture's faces are drawn in one go: the same picture, far fewer draw calls (1 where a scene has enough of them to gain by it, 2 always, 0 as before)" );
+ CVAR_DEFINE_AUTO( h9_nr_pick, "1", 0, "h9_newrenderer: which lamps' shadows can fall on a part of the map is looked up once a map, not in every frame (0 as before)" );
+ CVAR_DEFINE_AUTO( h9_nr_probe_size, "128", FCVAR_ARCHIVE, "h9_newrenderer: a probe cubemap's face size (32 to 512)" );
+ // H9 (engine-h9-viewdist.patch): shadow maps only for the lamps near the eye
+@@ -144,6 +145,7 @@ void R_NewRenderRegisterCvars( void )
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_probes );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_probe_blend );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_order );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_sheet );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_pick );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_probe_size );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_viewmodel );
+@@ -478,6 +480,7 @@ static struct
+ 	qboolean active;   // its arrays bound for the list being drawn
+ 	unsigned int *idx; // the run being gathered
+ 	int numidx, maxidx;
++	int numverts;
+ 	msurface_t **sort;
+ } nrvb;
+ 
+@@ -630,6 +633,9 @@ depth equals the old path's and an equal depth test keeps it to exactly the pixe
+ */
+ static const char nr_surface_vs[] =
+ 	"#version 110\n"
++	"#ifdef NR_SHEET\n"
++	"#define varying out\n"
++	"#endif\n"
+ 	"uniform mat4 uObj;\n"
+ 	"varying vec2 vTc;\n"
+ 	"varying vec2 vLm;\n"
+@@ -640,9 +646,35 @@ static const char nr_surface_vs[] =
+ 	"varying vec3 vT;\n"
+ 	"uniform vec4 uShip;\n"
+ 	"varying vec4 vShip;\n"
++	"#ifdef NR_SHEET\n"
++	"flat varying float vState;\n"
++	"flat varying vec4 vHead;\n"
++	"flat varying vec4 vPb0;\n"
++	"flat varying vec4 vPb1;\n"
++	"flat varying vec4 vPb2;\n"
++	"flat varying vec4 vShA;\n"
++	"flat varying vec4 vShB;\n"
++	"flat varying vec4 vShS;\n"
++	"uniform sampler2D uSheet;\n"
++	"uniform sampler2D uSheetNow;\n"
++	"#endif\n"
+ 	"void main()\n"
+ 	"{\n"
+ 	"	gl_Position = ftransform();\n"
++	"#ifdef NR_SHEET\n"
++	"	vState = gl_MultiTexCoord6.x;\n"
++	"	int id = int(vState + 0.5);\n"
++	"	ivec2 at = ivec2((id & 31) * 64, id >> 5);\n"
++	"	vHead = texelFetch(uSheet, at, 0);\n"
++	"	vPb0 = texelFetch(uSheet, at + ivec2(44, 0), 0);\n"
++	"	vPb1 = texelFetch(uSheet, at + ivec2(48, 0), 0);\n"
++	"	vPb2 = texelFetch(uSheet, at + ivec2(52, 0), 0);\n"
++	"	at = ivec2((id & 255) * 8, id >> 8);\n"
++	"	vPb2.w = texelFetch(uSheetNow, at, 0).x;\n"
++	"	vShA = texelFetch(uSheetNow, at + ivec2(1, 0), 0);\n"
++	"	vShB = texelFetch(uSheetNow, at + ivec2(2, 0), 0);\n"
++	"	vShS = vPb2.w > 0.5 ? texelFetch(uSheetNow, at + ivec2(3, 0), 0) : vec4(-1.0);\n"
++	"#endif\n"
+ 	"	vShip = uShip.x > 0.0 ? vec4(gl_MultiTexCoord4.xyz, gl_MultiTexCoord4.w * uShip.x) : vec4(gl_MultiTexCoord4.xyz, 0.0);\n"
+ 	"	vTc = gl_MultiTexCoord0.xy;\n"
+ 	"	vLm = gl_MultiTexCoord1.xy;\n"
+@@ -655,17 +687,32 @@ static const char nr_surface_vs[] =
+ 
+ static const char nr_surface_fs[] =
+ 	"#version 110\n"
++	"#ifdef NR_SHEET\n"
++	"#define varying in\n"
++	"#endif\n"
+ 	"uniform sampler2D uBase;\n"
+ 	"uniform sampler2D uLight;\n"
+ 	"uniform sampler2D uNorm;\n"
+-	"uniform samplerCube uEnv;\n"
++	// what a face has of its own (NR_PER) is a uniform, set between two draw calls; with NR_SHEET it is read from the sheet
++	// by the face's number (sheetload), and the probes are the layers of one texture
++	"#ifdef NR_SHEET\n"
++	"#define NR_PER\n"
++	"#define NR_CUBE float\n"
++	"#define NR_ENV(c, d, b) texture(uProbes, vec4(d, c), b)\n"
++	"uniform samplerCubeArray uProbes;\n"
++	"#else\n"
++	"#define NR_PER uniform\n"
++	"#define NR_CUBE samplerCube\n"
++	"#define NR_ENV(c, d, b) textureCube (c, d, b)\n"
++	"#endif\n"
++	"NR_PER NR_CUBE uEnv;\n"
+ 	"uniform vec3 uEye;\n"
+ 	"uniform vec4 uMatF0;\n"     // rgb a dielectric's F0, a roughness
+ 	"uniform vec4 uMatA;\n"      // x metalness, y reflection, z highlights, w relief
+ 	"uniform vec4 uMatTint;\n"   // rgb a metal's tint, a how far F0 goes to it
+ 	"uniform vec4 uGlobal;\n"    // x lightmap scale, y highlights, z reflections, w relief
+ 	"uniform vec4 uLight2;\n"    // x the lamps' own light (h9_nr_lighting), y bounce (h9_nr_bounce)
+-	"uniform vec4 uMode;\n"      // x glass (added on top), y alpha test, z a probe is bound, w a lightmap is bound
++	"NR_PER vec4 uMode;\n"      // x glass (added on top), y alpha test, z a probe is bound, w a lightmap is bound
+ 	"uniform vec4 uLmTexel;\n"   // xy one luxel in the lightmap page, z the lightmap slope's share of the light
+ 	"#ifndef NR_SPOTS\n"
+ 	"#define NR_SPOTS 8\n"
+@@ -675,13 +722,15 @@ static const char nr_surface_fs[] =
+ 	"#else\n"
+ 	"#define NR_LAMPS 4\n"
+ 	"#endif\n"
++	"#ifndef NR_SHEET\n"
+ 	"uniform vec4 uLightPos[NR_LAMPS];\n" // xyz a lamp's origin or the way to the sun; w the lamp's range, 0 for the sun
+ 	"uniform vec4 uLightCol[NR_LAMPS];\n" // rgb the colour, a the brightness as the map gives it, 0 unused
++	"#endif\n"
+ 	"uniform vec4 uDlPos[4];\n"  // xyz origin, w radius (0 unused)
+ 	"uniform vec4 uDlCol[4];\n"
+-	"uniform vec3 uProbePos;\n"
+-	"uniform vec3 uBoxMin;\n"
+-	"uniform vec3 uBoxMax;\n"
++	"NR_PER vec3 uProbePos;\n"
++	"NR_PER vec3 uBoxMin;\n"
++	"NR_PER vec3 uBoxMax;\n"
+ 	"uniform vec4 uFog;\n"       // x 0 none, 1 linear, 2 exp, 3 exp2; y density, z start, w end
+ 	"uniform vec4 uDebug;\n"     // x h9_nr_debug, yzw the material's colour for view 3
+ 	"uniform vec4 uEmit;\n"      // x h9_nr_emitters
+@@ -690,13 +739,15 @@ static const char nr_surface_fs[] =
+ 	"uniform mat4 uPrevVP;\n"
+ 	"uniform vec4 uSSR;\n"       // x on, y near, z far of the frame before
+ 	"uniform vec4 uRefBase;\n"   // x h9_nr_reflect_base, y indirect light (h9_nr_gi)
+-	"uniform vec4 uLightShadow;\n" // per lamp of uLightPos: its place in the face's shadow lamps (0 to 7), -1 none
++	"NR_PER vec4 uLightShadow;\n" // per lamp of uLightPos: its place in the face's shadow lamps (0 to 7), -1 none
+ 	"uniform vec4 uShadowParm;\n"  // y how much a model's shadow takes from the lamp's share, w contact shadows
+ 	"uniform vec4 uContact[8];\n"  // the models of the frame before: xy the middle, z the feet, w the radius (0 none)
++	"#ifndef NR_SHEET\n"
+ 	"uniform vec4 uShadowL[8];\n"  // the shadow-mapped lamps: xyz origin, w range (0 none)
+ 	"uniform vec4 uShadowI;\n"     // their brightness (lamps 0 to 3), as the face lights' uLightCol.a
+ 	"uniform vec4 uShadowI2;\n"    // lamps 4 to 7
+ 	"uniform vec4 uShadowT[8];\n"  // their tiles in the atlas: xy the slot's corner, z one face's size (0 to 1), w in texels (negative: models not drawn this frame)
++	"#endif\n"
+ 	"uniform vec4 uSpotPos[NR_SPOTS];\n"  // the flashlights: xyz the lens, w the reach (0 none)
+ 	"uniform vec4 uSpotDir[NR_SPOTS];\n"  // xyz the way it points, w the cosine of the cone's outer edge
+ 	"uniform vec4 uSpotCol[NR_SPOTS];\n"  // rgb its light, a the cosine of the cone's inner edge
+@@ -715,6 +766,53 @@ static const char nr_surface_fs[] =
+ 	"varying vec4 vShip;\n"     // rgb the map's light here against the ship's baked average, a how much of it counts: 1 outside, 0 inside; a model's: rgb its light at this vertex, a 0
+ 	"\n"
+ 	NR_GROUND_DECL
++	// the face's row of the sheet (NR_SheetBuild) and its shadow lamps of this frame (NR_SheetState). What nearly every pixel needs comes from
++	// the vertex shader, the rest is read where it is used and only as much of it as the face has: copying all of it for every
++	// pixel cost more than the whole pass
++	"#ifdef NR_SHEET\n"
++	"flat varying float vState;\n"
++	"flat varying vec4 vHead;\n"
++	"flat varying vec4 vPb0;\n"
++	"flat varying vec4 vPb1;\n"
++	"flat varying vec4 vPb2;\n"
++	"flat varying vec4 vShA;\n"
++	"flat varying vec4 vShB;\n"
++	"flat varying vec4 vShS;\n"
++	"uniform sampler2D uSheet;\n"
++	"uniform sampler2D uSheetNow;\n"
++	"uniform sampler2D uSheetLamps;\n"
++	"uniform vec4 uModeU;\n"
++	"ivec2 sheetat;\n"
++	"int lamps, shadows;\n"
++	"ivec4 lampbits;\n"
++	"vec4 bits4(int b)\n"
++	"{\n"
++	"	return vec4((ivec4(b) >> ivec4(0, 1, 2, 3)) & 1);\n"
++	"}\n"
++	"vec4 sheet(int x)\n"
++	"{\n"
++	"	return texelFetch(uSheet, sheetat + ivec2(x, 0), 0);\n"
++	"}\n"
++	"vec4 shadowlamp(int k, int what)\n"
++	"{\n"
++	"	return texelFetch(uSheetLamps, ivec2(int(k < 4 ? vShA[k] : vShB[k - 4]), what), 0);\n"
++	"}\n"
++	"#define NR_LAMPNUM lamps\n"
++	"#define NR_EMITNUM (vHead.x > 1.5 ? lamps : 0)\n"
++	"#define NR_SHADOWNUM shadows\n"
++	"#define NR_LAMP(i) vec4 lamppos = sheet(4 + i), lampcol = sheet(16 + i);\n"
++	"#define NR_LPOS(i) lamppos\n"
++	"#define NR_LCOL(i) lampcol\n"
++	"#define NR_SHADOWL(k) shadowlamp(k, 0)\n"
++	"#else\n"
++	"#define NR_LAMPNUM NR_LAMPS\n"
++	"#define NR_EMITNUM NR_LAMPS\n"
++	"#define NR_SHADOWNUM 8\n"
++	"#define NR_LAMP(i)\n"
++	"#define NR_LPOS(i) uLightPos[i]\n"
++	"#define NR_LCOL(i) uLightCol[i]\n"
++	"#define NR_SHADOWL(k) uShadowL[k]\n"
++	"#endif\n"
+ 	"float lum(vec3 c)\n"
+ 	"{\n"
+ 	"	return dot(c, vec3(0.2126, 0.7152, 0.0722));\n"
+@@ -724,13 +822,16 @@ static const char nr_surface_fs[] =
+ 	// it, each weighted by how near the pixel is to that group's box. The weight comes from the place alone, so both sides of a
+ 	// seam get the same light
+ 	"#if defined(NR_BLEND) && !defined(NR_MODEL)\n"
+-	"uniform vec4 uBl;\n"            // x on, y one over the reach of a group
++	"NR_PER vec4 uBl;\n"            // x on, y one over the reach of a group
++	"#ifndef NR_SHEET\n"
+ 	"uniform vec4 uGrMin[8];\n"      // the groups' boxes; w 0 unused
+ 	"uniform vec4 uGrMax[8];\n"
+ 	"uniform vec4 uLightMask[NR_LAMPS];\n"  // per lamp: which of the first four groups it lights
+ 	"uniform vec4 uLightMaskB[NR_LAMPS];\n" // and of the other four
+-	"uniform vec4 uLightShadow2;\n"  // uLightShadow of lamps 4 to 7
+-	"uniform vec4 uLightShadow3;\n"  // and 8 to 11
++	"#endif\n"
++	"NR_PER vec4 uLightShadow2;\n"  // uLightShadow of lamps 4 to 7
++	"NR_PER vec4 uLightShadow3;\n"  // and 8 to 11
++	"#ifndef NR_SHEET\n"
+ 	"uniform vec4 uPbMask[4];\n"     // per probe: which of the groups have it
+ 	"uniform vec4 uPbMaskB[4];\n"
+ 	"uniform vec4 uPbPos[4];\n"      // the groups' probes; w 0 none
+@@ -739,6 +840,7 @@ static const char nr_surface_fs[] =
+ 	"uniform samplerCube uEnvB1;\n"
+ 	"uniform samplerCube uEnvB2;\n"
+ 	"uniform samplerCube uEnvB3;\n"
++	"#endif\n"
+ 	"vec4 gw, gwb;\n"
+ 	"float groupw(vec4 lo, vec4 hi)\n"
+ 	"{\n"
+@@ -747,7 +849,14 @@ static const char nr_surface_fs[] =
+ 	"}\n"
+ 	"float lampw(int i)\n"
+ 	"{\n"
++	"#ifdef NR_SHEET\n"
++	"	if (uBl.x < 0.5)\n"
++	"		return 1.0;\n"
++	"	int b = lampbits[i / 3] >> ((i % 3) * 8);\n"
++	"	return dot(bits4(b), gw) + dot(bits4(b >> 4), gwb);\n"
++	"#else\n"
+ 	"	return uBl.x > 0.5 ? dot(uLightMask[i], gw) + dot(uLightMaskB[i], gwb) : 1.0;\n"
++	"#endif\n"
+ 	"}\n"
+ 	"float lampslot(int i)\n"
+ 	"{\n"
+@@ -758,7 +867,7 @@ static const char nr_surface_fs[] =
+ 	"	return dot(uLightShadow3, vec4(float(i == 8), float(i == 9), float(i == 10), float(i == 11)));\n"
+ 	"}\n"
+ 	// what one probe's room throws at the pixel: the mirrored room, the light round the relief's normal and round the face's
+-	"void probetap(samplerCube c, vec4 pp, vec3 lo, vec3 hi, float w, vec3 R, vec3 N, vec3 Nb, float bias, inout vec3 e, inout vec3 i, inout vec3 g, inout float sum)\n"
++	"void probetap(NR_CUBE c, vec4 pp, vec3 lo, vec3 hi, float w, vec3 R, vec3 N, vec3 Nb, float bias, inout vec3 e, inout vec3 i, inout vec3 g, inout float sum)\n"
+ 	"{\n"
+ 	"	vec3 dir = R;\n"
+ 	"	if (hi.x > lo.x)\n"
+@@ -771,9 +880,9 @@ static const char nr_surface_fs[] =
+ 	"		dir = vPos + R * max(min(min(tf.x, tf.y), tf.z), 0.0) - pp.xyz;\n"
+ 	"	}\n"
+ 	"	w *= pp.w;\n"
+-	"	e += textureCube(c, dir, bias).rgb * w;\n"
+-	"	i += textureCube(c, Nb, 9.0).rgb * w;\n"
+-	"	g += textureCube(c, N, 9.0).rgb * w;\n"
++	"	e += NR_ENV(c, dir, bias).rgb * w;\n"
++	"	i += NR_ENV(c, Nb, 9.0).rgb * w;\n"
++	"	g += NR_ENV(c, N, 9.0).rgb * w;\n"
+ 	"	sum += w;\n"
+ 	"}\n"
+ 	"#else\n"
+@@ -808,6 +917,9 @@ static const char nr_surface_fs[] =
+ 	"uniform sampler2D uShadowAtlas;\n"
+ 	"vec4 shadowTile(float slot)\n"
+ 	"{\n"
++	"#ifdef NR_SHEET\n"
++	"	return shadowlamp(int(slot + 0.5), 2);\n"
++	"#else\n"
+ 	"	if (slot < 0.5) return uShadowT[0];\n"
+ 	"	if (slot < 1.5) return uShadowT[1];\n"
+ 	"	if (slot < 2.5) return uShadowT[2];\n"
+@@ -816,6 +928,7 @@ static const char nr_surface_fs[] =
+ 	"	if (slot < 5.5) return uShadowT[5];\n"
+ 	"	if (slot < 6.5) return uShadowT[6];\n"
+ 	"	return uShadowT[7];\n"
++	"#endif\n"
+ 	"}\n"
+ 	"\n"
+ 	// a direction from the lamp to its cube face (GL's layout: +x -x +y -y +z -z, three across and two down in the
+@@ -936,8 +1049,41 @@ static const char nr_surface_fs[] =
+ 	"	return vec3(0.0);\n"
+ 	"}\n"
+ 	"\n"
++	"#ifdef NR_SHEET\n"
++	"vec4 sheetgroups;\n"
++	"void sheetload()\n"
++	"{\n"
++	"	int id = int(vState + 0.5);\n"
++	"	sheetat = ivec2((id & 31) * 64, id >> 5);\n"
++	"	lamps = int(vHead.w);\n"
++	"	shadows = int(vPb2.w);\n"
++	"	uMode = vec4(uModeU.xy, fract(vHead.x * 0.5) * 2.0, uModeU.w * vHead.y);\n"
++	"	uBl = vec4(vHead.z, vHead.z > 0.5 ? NR_SHEET_REACH : 0.0, 0.0, 0.0);\n"
++	"	uProbePos = vPb0.xyz;\n"
++	"	uBoxMin = vPb1.xyz;\n"
++	"	uBoxMax = vPb2.xyz;\n"
++	"	uEnv = vPb1.w;\n"
++	"	uLightShadow = vShS;\n"
++	"	uLightShadow2 = uLightShadow3 = vec4(-1.0);\n"
++	"	if (uBl.x > 0.5)\n"
++	"	{\n"
++	"		lampbits = ivec4(sheet(1));\n"
++	"		sheetgroups = sheet(2);\n"
++	"		if (shadows > 0 && lamps > 4)\n"
++	"		{\n"
++	"			ivec2 at = ivec2((id & 255) * 8, id >> 8);\n"
++	"			uLightShadow2 = texelFetch(uSheetNow, at + ivec2(4, 0), 0);\n"
++	"			uLightShadow3 = texelFetch(uSheetNow, at + ivec2(5, 0), 0);\n"
++	"		}\n"
++	"	}\n"
++	"}\n"
++	"#endif\n"
++	"\n"
+ 	"void main()\n"
+ 	"{\n"
++	"#ifdef NR_SHEET\n"
++	"	sheetload();\n"
++	"#endif\n"
+ 	"	vec4 base = texture2D(uBase, vTc);\n"
+ 	"	if (uMode.y > 0.5 && base.a < 0.25)\n"
+ 	"		discard;\n"
+@@ -1020,21 +1166,32 @@ static const char nr_surface_fs[] =
+ 	"	gwb = vec4(0.0);\n"
+ 	"	if (uBl.x > 0.5)\n"
+ 	"	{\n"
++	"#ifdef NR_SHEET\n"
++	"		int groups = int(sheetgroups.x);\n"
++	"		gw = gwb = vec4(0.0);\n"
++	"		for (int i = 0; i < groups; i++)\n"
++	"		{\n"
++	"			float w = groupw(sheet(28 + i), sheet(36 + i));\n"
++	"			if (i < 4) gw[i] = w; else gwb[i - 4] = w;\n"
++	"		}\n"
++	"#else\n"
+ 	"		gw = vec4(groupw(uGrMin[0], uGrMax[0]), groupw(uGrMin[1], uGrMax[1]), groupw(uGrMin[2], uGrMax[2]), groupw(uGrMin[3], uGrMax[3]));\n"
+ 	"		gwb = vec4(groupw(uGrMin[4], uGrMax[4]), groupw(uGrMin[5], uGrMax[5]), groupw(uGrMin[6], uGrMax[6]), groupw(uGrMin[7], uGrMax[7]));\n"
++	"#endif\n"
+ 	"		float gs = 1.0 / max(dot(gw + gwb, vec4(1.0)), 1.0e-4);\n"
+ 	"		gw *= gs;\n"
+ 	"		gwb *= gs;\n"
+ 	"	}\n"
+ 	"#endif\n"
+ 	"	float wsum = 0.0;\n"
+-	"	for (int i = 0; i < NR_LAMPS; i++)\n"
++	"	for (int i = 0; i < NR_LAMPNUM; i++)\n"
+ 	"	{\n"
+-	"		if (uLightCol[i].a > 0.0)\n"
++	"		NR_LAMP(i)\n"
++	"		if (NR_LCOL(i).a > 0.0)\n"
+ 	"		{\n"
+-	"			float isp = step(0.5, uLightPos[i].w);\n"
+-	"			vec3 d = uLightPos[i].xyz - vPos * isp;\n"
+-	"			wsum += lampw(i) * uLightCol[i].a / (isp * dot(d, d) + 4096.0);\n"
++	"			float isp = step(0.5, NR_LPOS(i).w);\n"
++	"			vec3 d = NR_LPOS(i).xyz - vPos * isp;\n"
++	"			wsum += lampw(i) * NR_LCOL(i).a / (isp * dot(d, d) + 4096.0);\n"
+ 	"		}\n"
+ 	"	}\n"
+ 	"	float gshare = (wsum > 0.0) ? uLmTexel.z : 1.0;\n"
+@@ -1044,19 +1201,20 @@ static const char nr_surface_fs[] =
+ 	"	vec3 direct = vec3(0.0);\n"
+ 	"	float bump = 0.0;\n"
+ 	"	float dyn = 0.0;\n"
+-	"	for (int i = 0; i < NR_LAMPS; i++)\n"
++	"	for (int i = 0; i < NR_LAMPNUM; i++)\n"
+ 	"	{\n"
+-	"		if (uLightCol[i].a > 0.0)\n"
++	"		NR_LAMP(i)\n"
++	"		if (NR_LCOL(i).a > 0.0)\n"
+ 	"		{\n"
+-	"			float isp = step(0.5, uLightPos[i].w);\n"
+-	"			vec3 d = uLightPos[i].xyz - vPos * isp;\n"
++	"			float isp = step(0.5, NR_LPOS(i).w);\n"
++	"			vec3 d = NR_LPOS(i).xyz - vPos * isp;\n"
+ 	"			float dist2 = dot(d, d);\n"
+ 	"			vec3 l = normalize(d);\n"
+-	"			float share = (1.0 - gshare) * (lampw(i) * uLightCol[i].a / (isp * dist2 + 4096.0)) / max(wsum, 1.0e-6);\n"
++	"			float share = (1.0 - gshare) * (lampw(i) * NR_LCOL(i).a / (isp * dist2 + 4096.0)) / max(wsum, 1.0e-6);\n"
+ 	"			vec2 sh = vec2(1.0);\n"
+ 	"#ifndef NR_MODEL\n"
+ 	"			if (isp > 0.5 && dot(N, l) > 0.0)\n"
+-	"				sh = shadowAt(lampslot(i), uLightPos[i], vPos, N);\n"
++	"				sh = shadowAt(lampslot(i), NR_LPOS(i), vPos, N);\n"
+ 	"			dyn += share * max(sh.y - sh.x, 0.0);\n"
+ 	"#endif\n"
+ 	"			float nlf = dot(N, l);\n"
+@@ -1075,11 +1233,11 @@ static const char nr_surface_fs[] =
+ 	"			float att = 0.5;\n"
+ 	"			if (isp > 0.5)\n"
+ 	"			{\n"
+-	"				float x = sqrt(dist2) / uLightPos[i].w;\n"
++	"				float x = sqrt(dist2) / NR_LPOS(i).w;\n"
+ 	"				float win = clamp(1.0 - x * x * x * x, 0.0, 1.0);\n"
+ 	"				att = win * win / (1.0 + 6.0 * x * x);\n"
+ 	"			}\n"
+-	"			vec3 lc = mix(vec3(1.0), uLightCol[i].rgb, 0.6);\n"
++	"			vec3 lc = mix(vec3(1.0), NR_LCOL(i).rgb, 0.6);\n"
+ 	"			lc = lc / max(lum(lc), 0.2);\n"
+ 	// a model is round: from the lit side to the one turned away without a step
+ 	"#ifdef NR_MODEL\n"
+@@ -1093,19 +1251,20 @@ static const char nr_surface_fs[] =
+ 	// what glows: its own light, in its colour, whatever the map baked
+ 	"	vec3 emis = vec3(0.0);\n"
+ 	"	vec3 espec = vec3(0.0);\n"
+-	"	for (int i = 0; i < NR_LAMPS; i++)\n"
++	"	for (int i = 0; i < NR_EMITNUM; i++)\n"
+ 	"	{\n"
+-	"		if (uLightCol[i].a < 0.0)\n"
++	"		NR_LAMP(i)\n"
++	"		if (NR_LCOL(i).a < 0.0)\n"
+ 	"		{\n"
+-	"			vec3 d = uLightPos[i].xyz - vPos;\n"
++	"			vec3 d = NR_LPOS(i).xyz - vPos;\n"
+ 	"			float dist = length(d);\n"
+ 	"			vec3 l = d / max(dist, 1.0e-3);\n"
+-	"			float x = dist / max(uLightPos[i].w, 1.0);\n"
++	"			float x = dist / max(NR_LPOS(i).w, 1.0);\n"
+ 	"			float win = clamp(1.0 - x * x * x * x, 0.0, 1.0);\n"
+-	"			vec3 ec = uLightCol[i].rgb * (-uLightCol[i].a * lampw(i) * win * win / (1.0 + 12.0 * x * x));\n"
++	"			vec3 ec = NR_LCOL(i).rgb * (-NR_LCOL(i).a * lampw(i) * win * win / (1.0 + 12.0 * x * x));\n"
+ 	"#ifndef NR_MODEL\n"
+ 	"			{\n"
+-	"				vec2 she = shadowAt(lampslot(i), uLightPos[i], vPos, N);\n"
++	"				vec2 she = shadowAt(lampslot(i), NR_LPOS(i), vPos, N);\n"
+ 	"				dyn += clamp(lum(ec) / max(lum(lm) / uGlobal.x, 0.05), 0.0, 0.8) * max(she.y - she.x, 0.0);\n"
+ 	"				ec *= she.x;\n"
+ 	"			}\n"
+@@ -1121,9 +1280,9 @@ static const char nr_surface_fs[] =
+ 	"#ifndef NR_MODEL\n"
+ 	// every shadow-mapped lamp this face's own light list does not hold: a model's shadow takes the lamp's share
+ 	// out of the lightmap, the share estimated from its falloff against the face's lights
+-	"	for (int k = 0; k < 8; k++)\n"
++	"	for (int k = 0; k < NR_SHADOWNUM; k++)\n"
+ 	"	{\n"
+-	"		vec4 sl = uShadowL[k];\n"
++	"		vec4 sl = NR_SHADOWL(k);\n"
+ 	"		float fk = float(k);\n"
+ 	"		if (sl.w < 1.0 || any(equal(uLightShadow, vec4(fk))))\n"
+ 	"			continue;\n"
+@@ -1137,8 +1296,12 @@ static const char nr_surface_fs[] =
+ 	"		if (x >= 1.0 || dot(N, d) <= 0.0)\n"
+ 	"			continue;\n"
+ 	"		float win = clamp(1.0 - x * x * x * x, 0.0, 1.0);\n"
++	"#ifdef NR_SHEET\n"
++	"		float wk = shadowlamp(k, 1).x / (dist2 + 4096.0) * win * win;\n"
++	"#else\n"
+ 	"		float wk = (k < 4 ? dot(uShadowI, vec4(float(k == 0), float(k == 1), float(k == 2), float(k == 3)))\n"
+ 	"			: dot(uShadowI2, vec4(float(k == 4), float(k == 5), float(k == 6), float(k == 7)))) / (dist2 + 4096.0) * win * win;\n"
++	"#endif\n"
+ 	"		float share = 0.7 * wk / (wsum + wk);\n"
+ 	"		vec2 sh = shadowAt(fk, sl, vPos, N);\n"
+ 	"		dyn += share * max(sh.y - sh.x, 0.0);\n"
+@@ -1223,6 +1386,19 @@ static const char nr_surface_fs[] =
+ 	"			float pb = max(rr, rough * 0.6) * 7.0;\n"
+ 	"			irrt = vec3(0.0);\n"
+ 	"			git = vec3(0.0);\n"
++	"#ifdef NR_SHEET\n"
++	"			int probes = int(sheetgroups.y);\n"
++	"			for (int i = 0; i < probes; i++)\n"
++	"			{\n"
++	"				vec4 pp = i > 0 ? sheet(44 + i) : vPb0;\n"
++	"				if (i > 0 && pp.w < 0.5)\n"
++	"					continue;\n"
++	"				vec4 plo = i > 0 ? sheet(48 + i) : vPb1;\n"
++	"				vec3 phi = i > 0 ? sheet(52 + i).xyz : vPb2.xyz;\n"
++	"				int b = int(sheetgroups[2 + i / 2]) >> ((i % 2) * 8);\n"
++	"				probetap(plo.w, pp, plo.xyz, phi, dot(bits4(b), gw) + dot(bits4(b >> 4), gwb), R, N, Nb, pb, env, irrt, git, ps);\n"
++	"			}\n"
++	"#else\n"
+ 	"			probetap(uEnv, uPbPos[0], uPbMin[0].xyz, uPbMax[0].xyz, dot(uPbMask[0], gw) + dot(uPbMaskB[0], gwb), R, N, Nb, pb, env, irrt, git, ps);\n"
+ 	"			if (uPbPos[1].w > 0.5)\n"
+ 	"				probetap(uEnvB1, uPbPos[1], uPbMin[1].xyz, uPbMax[1].xyz, dot(uPbMask[1], gw) + dot(uPbMaskB[1], gwb), R, N, Nb, pb, env, irrt, git, ps);\n"
+@@ -1230,6 +1406,7 @@ static const char nr_surface_fs[] =
+ 	"				probetap(uEnvB2, uPbPos[2], uPbMin[2].xyz, uPbMax[2].xyz, dot(uPbMask[2], gw) + dot(uPbMaskB[2], gwb), R, N, Nb, pb, env, irrt, git, ps);\n"
+ 	"			if (uPbPos[3].w > 0.5)\n"
+ 	"				probetap(uEnvB3, uPbPos[3], uPbMin[3].xyz, uPbMax[3].xyz, dot(uPbMask[3], gw) + dot(uPbMaskB[3], gwb), R, N, Nb, pb, env, irrt, git, ps);\n"
++	"#endif\n"
+ 	"			ps = 1.0 / max(ps, 1.0e-4);\n"
+ 	"			env *= ps;\n"
+ 	"			irrt *= ps;\n"
+@@ -1238,9 +1415,9 @@ static const char nr_surface_fs[] =
+ 	"		else\n"
+ 	"#endif\n"
+ 	"		{\n"
+-	"			env = textureCube(uEnv, dir, max(rr, rough * 0.6) * 7.0).rgb;\n"
+-	"			irrt = textureCube(uEnv, Nb, 9.0).rgb;\n"
+-	"			git = textureCube(uEnv, N, 9.0).rgb;\n"
++	"			env = NR_ENV(uEnv, dir, max(rr, rough * 0.6) * 7.0).rgb;\n"
++	"			irrt = NR_ENV(uEnv, Nb, 9.0).rgb;\n"
++	"			git = NR_ENV(uEnv, N, 9.0).rgb;\n"
+ 	"		}\n"
+ 	"		float sw = lum(f0 + (max(vec3(1.0 - rr), f0) - f0) * pow(1.0 - nv, 5.0)) * clamp(lum(lm) / uGlobal.x * 2.5, 0.15, 1.0)\n"
+ 	"			* max(matRefl, 0.9 * rb) * uGlobal.z * clamp(1.3 - rr * 2.0, 0.0, 1.0);\n"
+@@ -1676,7 +1853,12 @@ static GLhandleARB NR_Compile( GLenum type, const char *source, const char *defi
+ 	if( !shader )
+ 		return 0;
+ 
+-	if( defines && !Q_strncmp( source, version, sizeof( version ) - 1 ))
++	if( defines && !Q_strncmp( defines, "#version", 8 ))
++	{
++		const char *parts[2] = { defines, source + sizeof( version ) - 1 }; // the sheet's: a newer version in place of the source's
++		pglShaderSourceARB( shader, 2, parts, NULL );
++	}
++	else if( defines && !Q_strncmp( source, version, sizeof( version ) - 1 ))
+ 	{
+ 		const char *parts[3] = { version, defines, source + sizeof( version ) - 1 };
+ 		pglShaderSourceARB( shader, 3, parts, NULL );
+@@ -1709,7 +1891,7 @@ static GLhandleARB NR_LinkEx( const char *name, const char *vsrc, const char *fs
+ 	GLhandleARB vs, fs, program;
+ 	GLint ok = 0;
+ 
+-	vs = NR_Compile( GL_VERTEX_SHADER_ARB, vsrc, NULL, log, sizeof( log ));
++	vs = NR_Compile( GL_VERTEX_SHADER_ARB, vsrc, defines && !Q_strncmp( defines, "#version", 8 ) ? defines : NULL, log, sizeof( log ));
+ 	if( !vs )
+ 	{
+ 		Q_snprintf( what, sizeof( what ), "the %s vertex shader did not compile", name );
+@@ -1763,6 +1945,7 @@ static void NR_FreeFx( nr_fx_program_t *fx )
+ 
+ static void NR_FreePane( void );
+ static qboolean NR_BuildPane( void );
++static void NR_SheetFreePrograms( void );
+ 
+ // surf, split and model again with NR_GROUND, each made when a pass first asks for it
+ static nr_surface_program_t nr_ground[3];
+@@ -1777,6 +1960,7 @@ static void NR_FreePrograms( void )
+ 	}
+ 	memset( nr_ground, 0, sizeof( nr_ground ));
+ 	memset( nr_ground_failed, 0, sizeof( nr_ground_failed ));
++	NR_SheetFreePrograms();
+ 	NR_FreePane();
+ 	R_GroundFree();
+ 	if( nr.surf.program )
+@@ -1837,10 +2021,12 @@ static int nr_maxspots = 8; // how many flashlights the surface shader holds on
+ 
+ static qboolean NR_BuildSurfaceProgram( nr_surface_program_t *sp, const char *name, const char *defines )
+ {
+-	char def[160];
++	const qboolean sheet = defines && Q_strstr( defines, "NR_SHEET" );
++	char def[320];
+ 	GLhandleARB p;
+ 
+-	Q_snprintf( def, sizeof( def ), "#define NR_SPOTS %i\n%s%s", nr_maxspots, defines ? defines : "", NR_CanBlend() ? "#define NR_BLEND 1\n" : "" );
++	Q_snprintf( def, sizeof( def ), "%s#define NR_SPOTS %i\n%s%s", sheet ? "#version 130\n#extension GL_ARB_texture_cube_map_array : require\n#define NR_SHEET_REACH ( 1.0 / 128.0 )\n" : "",
++		nr_maxspots, defines ? defines : "", NR_CanBlend() ? "#define NR_BLEND 1\n" : "" );
+ 	p = NR_LinkEx( name, nr_surface_vs, nr_surface_fs, def );
+ 
+ 	if( !p )
+@@ -1859,7 +2045,7 @@ static qboolean NR_BuildSurfaceProgram( nr_surface_program_t *sp, const char *na
+ 	sp->uMatTint = pglGetUniformLocationARB( p, "uMatTint" );
+ 	sp->uGlobal = pglGetUniformLocationARB( p, "uGlobal" );
+ 	sp->uLight2 = pglGetUniformLocationARB( p, "uLight2" );
+-	sp->uMode = pglGetUniformLocationARB( p, "uMode" );
++	sp->uMode = pglGetUniformLocationARB( p, sheet ? "uModeU" : "uMode" );
+ 	sp->uLmTexel = pglGetUniformLocationARB( p, "uLmTexel" );
+ 	sp->uLightPos = pglGetUniformLocationARB( p, "uLightPos" );
+ 	sp->uLightCol = pglGetUniformLocationARB( p, "uLightCol" );
+@@ -1924,6 +2110,8 @@ static qboolean NR_BuildGround( int i )
+ 	return !nr_ground_failed[i];
+ }
+ 
++static qboolean nrsheet_on; // the pass drawn now reads the sheet (h9_nr_sheet)
++
+ // the program for a pass: sp, or while something lies on the ground the one that draws it too
+ qboolean R_GroundDebug( int bit ); // gl_nrground.c: h9_nr_ground_debug
+ 
+@@ -4336,8 +4524,11 @@ static void NR_BuildBlends( void )
+ 	gEngfuncs.Con_Reportf( "h9_newrenderer: %d faces at seams, %d kinds\n", nrblend_faces, nrblend_num );
+ }
+ 
++static void NR_SheetFree( void );
++
+ static void NR_FreeProbeTextures( void )
+ {
++	NR_SheetFree();
+ 	for( int i = 0; i < nr.numprobes; i++ )
+ 	{
+ 		if( nr.probes[i].cube )
+@@ -5002,6 +5193,7 @@ static void NR_FreeVBO( void )
+ {
+ 	NR_FreeOrder();
+ 	NR_PickFree();
++	NR_SheetFree();
+ 	if( nrvb.vbo )
+ 		pglDeleteBuffersARB( 1, &nrvb.vbo );
+ 	if( nrvb.idx )
+@@ -5110,6 +5302,7 @@ static void NR_BuildVBO( void )
+ 		}
+ 	}
+ 
++	nrvb.numverts = numverts;
+ 	pglGenBuffersARB( 1, &nrvb.vbo );
+ 	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, nrvb.vbo );
+ 	pglBufferDataARB( GL_ARRAY_BUFFER_ARB, sizeof( float ) * NR_VB_FLOATS * numverts, data, GL_STATIC_DRAW_ARB );
+@@ -5118,11 +5311,14 @@ static void NR_BuildVBO( void )
+ }
+ 
+ // the run gathered so far, in one call
++static int nr_runs; // draw calls of the buffer so far
++
+ static void NR_FlushRun( void )
+ {
+ 	if( !nrvb.numidx )
+ 		return;
+ 
++	nr_runs++;
+ 	pglDrawElements( GL_TRIANGLES, nrvb.numidx, GL_UNSIGNED_INT, nrvb.idx );
+ 	nrvb.numidx = 0;
+ }
+@@ -8419,18 +8615,52 @@ static void NR_PickFind( nr_picklist_t *list, const vec3_t mins, const vec3_t ma
+ 	}
+ }
+ 
+-// the face's shadow lamps (those whose reach meets its box, the strongest NR_FACE_SHADOWS), uploaded when they or
+-// the face's own lights change; uLightShadow tells which of its own lights has a map, and where in the list
+-static void NR_SetFaceShadows( msurface_t *surf, const nr_surface_t *ns, nr_blend_t *bl )
++// the box its shadow lamps go by, and the grid's cells it lies in
++static void NR_FaceShadowBox( const msurface_t *surf, const nr_surface_t *ns, const nr_blend_t *bl, vec3_t mins, vec3_t maxs, int *lo, int *hi )
++{
++	const nr_group_t *grp = ( ns->group >= 0 && nrgroups && !nr_moved ) ? &nrgroups[ns->group] : NULL;
++
++	if( bl )
++	{
++		VectorCopy( nrgroups[bl->group[0]].mins, mins );
++		VectorCopy( nrgroups[bl->group[0]].maxs, maxs );
++		for( int k = 1; k < bl->num; k++ )
++		{
++			for( int j = 0; j < 3; j++ )
++			{
++				mins[j] = Q_min( mins[j], nrgroups[bl->group[k]].mins[j] );
++				maxs[j] = Q_max( maxs[j], nrgroups[bl->group[k]].maxs[j] );
++			}
++		}
++	}
++	else if( grp )
++	{
++		VectorCopy( grp->mins, mins );
++		VectorCopy( grp->maxs, maxs );
++	}
++	else
++	{
++		VectorAdd( surf->info->mins, nr_faceoffset, mins );
++		VectorAdd( surf->info->maxs, nr_faceoffset, maxs );
++	}
++	for( int j = 0; j < 3; j++ )
++	{
++		lo[j] = (int)floorf( mins[j] / NR_SHGRID_CELL );
++		hi[j] = (int)floorf( maxs[j] / NR_SHGRID_CELL );
++		hi[j] = Q_min( hi[j], lo[j] + 3 );
++	}
++}
++
++// the face's shadow lamps: those whose reach meets its box, the strongest NR_FACE_SHADOWS; own: its own lights
++static int NR_PickFaceShadows( const msurface_t *surf, const nr_surface_t *ns, nr_blend_t *bl, int *set, int *own )
+ {
+-	int set[NR_FACE_SHADOWS], n = 0;
++	int n = 0;
+ 	float score[NR_FACE_SHADOWS];
+ 	vec3_t mins, maxs;
+-	qboolean same, cached = false;
++	qboolean cached = false;
+ 	nr_group_t *grp = ( ns->group >= 0 && nrgroups && !nr_moved ) ? &nrgroups[ns->group] : NULL;
+ 	int *shframe = bl ? &bl->shframe : grp ? &grp->shframe : NULL, *shn = bl ? &bl->shn : grp ? &grp->shn : NULL;
+ 	int *shset = bl ? bl->shset : grp ? grp->shset : NULL;
+-	int own[NR_BLEND_LIGHTS];
+ 
+ 	// the lamps it is lit by: its own, or those of every group it fades between
+ 	for( int i = 0; i < NR_BLEND_LIGHTS; i++ )
+@@ -8448,36 +8678,7 @@ static void NR_SetFaceShadows( msurface_t *surf, const nr_surface_t *ns, nr_blen
+ 	{
+ 		int lo[3], hi[3];
+ 
+-		if( bl )
+-		{
+-			VectorCopy( nrgroups[bl->group[0]].mins, mins );
+-			VectorCopy( nrgroups[bl->group[0]].maxs, maxs );
+-			for( int k = 1; k < bl->num; k++ )
+-			{
+-				for( int j = 0; j < 3; j++ )
+-				{
+-					mins[j] = Q_min( mins[j], nrgroups[bl->group[k]].mins[j] );
+-					maxs[j] = Q_max( maxs[j], nrgroups[bl->group[k]].maxs[j] );
+-				}
+-			}
+-		}
+-		else if( grp )
+-		{
+-			VectorCopy( grp->mins, mins );
+-			VectorCopy( grp->maxs, maxs );
+-		}
+-		else
+-		{
+-			VectorAdd( surf->info->mins, nr_faceoffset, mins );
+-			VectorAdd( surf->info->maxs, nr_faceoffset, maxs );
+-		}
+-		for( int j = 0; j < 3; j++ )
+-		{
+-			lo[j] = (int)floorf( mins[j] / NR_SHGRID_CELL );
+-			hi[j] = (int)floorf( maxs[j] / NR_SHGRID_CELL );
+-			hi[j] = Q_min( hi[j], lo[j] + 3 );
+-		}
+-
++		NR_FaceShadowBox( surf, ns, bl, mins, maxs, lo, hi );
+ 		nrgridsh.stampid++;
+ 
+ 		// the face's own lights first: each has its map, or its kept twin's
+@@ -8569,8 +8770,41 @@ static void NR_SetFaceShadows( msurface_t *surf, const nr_surface_t *ns, nr_blen
+ 		*shn = n;
+ 		memcpy( shset, set, sizeof( int ) * n );
+ 	}
++	return n;
++}
++
++// a shadow lamp's tile in the atlas, as uShadowT has it
++static void NR_ShadowTile( int k, float *out )
++{
++	const nr_shslot_t *slot = &nrsh.slots[nrsh.st[nrshl[k].light].slot];
++	const float face = (float)( 512 >> slot->cls );
++
++	out[0] = slot->x / (float)nrsh.size;
++	out[1] = slot->y / (float)nrsh.size;
++	out[2] = face / nrsh.size;
++	out[3] = ( nrshl[k].needmodels && nrsh.st[nrshl[k].light].lastdraw != nrsh.frame ) ? -face : face;
++}
++
++// which of the face's own lights has a map, and where in its shadow lamps
++static float NR_ShadowPlace( int light, const int *set, int n )
++{
++	float at = -1.0f;
++
++	for( int k = 0; k < n && light >= 0 && light < nrsh.numst; k++ )
++	{
++		if( set[k] == nrsh.kof[light] )
++			at = (float)k;
++	}
++	return at;
++}
++
++// the face's shadow lamps, uploaded when they or the face's own lights change
++static void NR_SetFaceShadows( msurface_t *surf, const nr_surface_t *ns, nr_blend_t *bl )
++{
++	int set[NR_FACE_SHADOWS], own[NR_BLEND_LIGHTS];
++	const int n = NR_PickFaceShadows( surf, ns, bl, set, own );
++	qboolean same = n == nrsh_face_n;
+ 
+-	same = n == nrsh_face_n;
+ 	for( int i = 0; same && i < n; i++ )
+ 		same = set[i] == nrsh_face_set[i];
+ 	for( int i = 0; same && i < NR_BLEND_LIGHTS; i++ )
+@@ -8588,25 +8822,15 @@ static void NR_SetFaceShadows( msurface_t *surf, const nr_surface_t *ns, nr_blen
+ 		for( int i = 0; i < n; i++ )
+ 		{
+ 			const nr_light_t *l = &nr.lights[nrshl[set[i]].light];
+-			const nr_shslot_t *slot = &nrsh.slots[nrsh.st[nrshl[set[i]].light].slot];
+-			float face = (float)( 512 >> slot->cls );
+ 
+ 			sl[i][0] = l->origin[0]; sl[i][1] = l->origin[1]; sl[i][2] = l->origin[2];
+ 			sl[i][3] = Q_max( l->range, 64.0f );
+ 			si[i] = l->intensity;
+-			st[i][0] = slot->x / (float)nrsh.size;
+-			st[i][1] = slot->y / (float)nrsh.size;
+-			st[i][2] = face / nrsh.size;
+-			st[i][3] = ( nrshl[set[i]].needmodels && nrsh.st[nrshl[set[i]].light].lastdraw != nrsh.frame ) ? -face : face;
++			NR_ShadowTile( set[i], st[i] );
+ 		}
+ 		for( int i = 0; i < NR_BLEND_LIGHTS; i++ )
+ 		{
+-			ls[i] = -1.0f;
+-			for( int k = 0; k < n && own[i] >= 0 && own[i] < nrsh.numst; k++ )
+-			{
+-				if( set[k] == nrsh.kof[own[i]] )
+-					ls[i] = (float)k;
+-			}
++			ls[i] = NR_ShadowPlace( own[i], set, n );
+ 			nrsh_face_lights[i] = own[i];
+ 		}
+ 		pglUniform4fvARB( nr.cur->uShadowL, NR_FACE_SHADOWS, &sl[0][0] );
+@@ -8621,7 +8845,7 @@ static void NR_SetFaceShadows( msurface_t *surf, const nr_surface_t *ns, nr_blen
+ 	}
+ 
+ 	nrsh_face_n = n;
+-	memcpy( nrsh_face_set, set, sizeof( set ));
++	memcpy( nrsh_face_set, set, sizeof( *set ) * n );
+ }
+ 
+ /*
+@@ -8904,6 +9128,26 @@ static void NR_EndPass( void )
+ 	pglColor4f( 1.0f, 1.0f, 1.0f, 1.0f );
+ }
+ 
++static void NR_LightVectors( int index, float *pos, float *col )
++{
++	const nr_light_t *l;
++
++	Vector4Set( pos, 0.0f, 0.0f, 0.0f, 0.0f );
++	Vector4Set( col, 0.0f, 0.0f, 0.0f, 0.0f );
++	if( index < 0 || index >= nr.numlights )
++		return;
++
++	l = &nr.lights[index];
++	if( l->type == NR_LIGHT_SUN )
++	{
++		Vector4Set( pos, -l->dir[0], -l->dir[1], -l->dir[2], 0.0f );
++		Vector4Set( col, l->color[0], l->color[1], l->color[2], l->intensity * 4096.0f / ( 300.0f * 300.0f + 4096.0f ));
++		return;
++	}
++	Vector4Set( pos, l->origin[0], l->origin[1], l->origin[2], Q_max( l->range, 64.0f ));
++	Vector4Set( col, l->color[0], l->color[1], l->color[2], l->emit > 0.0f ? -l->emit : l->intensity );
++}
++
+ // up to four of the map's lights as the shaders take them: a sun by its way, a lamp by its origin and range, what glows
+ // with a negative weight (its own light, added whatever the map baked)
+ static void NR_SetLights( const int *index, int count )
+@@ -8915,29 +9159,7 @@ static void NR_SetLights( const int *index, int count )
+ 	memset( col, 0, sizeof( col ));
+ 
+ 	for( int i = 0; i < count && i < room; i++ )
+-	{
+-		const nr_light_t *l;
+-
+-		if( index[i] < 0 || index[i] >= nr.numlights )
+-			continue;
+-
+-		l = &nr.lights[index[i]];
+-		if( l->type == NR_LIGHT_SUN )
+-		{
+-			Vector4Set( pos[i], -l->dir[0], -l->dir[1], -l->dir[2], 0.0f );
+-			Vector4Set( col[i], l->color[0], l->color[1], l->color[2], l->intensity * 4096.0f / ( 300.0f * 300.0f + 4096.0f ));
+-		}
+-		else if( l->emit > 0.0f )
+-		{
+-			Vector4Set( pos[i], l->origin[0], l->origin[1], l->origin[2], Q_max( l->range, 64.0f ));
+-			Vector4Set( col[i], l->color[0], l->color[1], l->color[2], -l->emit );
+-		}
+-		else
+-		{
+-			Vector4Set( pos[i], l->origin[0], l->origin[1], l->origin[2], Q_max( l->range, 64.0f ));
+-			Vector4Set( col[i], l->color[0], l->color[1], l->color[2], l->intensity );
+-		}
+-	}
++		NR_LightVectors( index[i], pos[i], col[i] );
+ 
+ 	pglUniform4fvARB( nr.cur->uLightPos, room, &pos[0][0] );
+ 	pglUniform4fvARB( nr.cur->uLightCol, room, &col[0][0] );
+@@ -9022,7 +9244,7 @@ static void NR_SetBlend( const nr_blend_t *bl )
+ // a face's entry in nrblends while seams are faded, -1 none
+ static int NR_BlendOf( const nr_surface_t *ns )
+ {
+-	return ( h9_nr_probe_blend.value > 0.0f && !nrsub_cur && !nr_moved && nrblends && nr.cur->uBl >= 0 ) ? ns->blend : -1;
++	return ( h9_nr_probe_blend.value > 0.0f && !nrsub_cur && !nr_moved && nrblends && ( nr.cur->uBl >= 0 || nrsheet_on )) ? ns->blend : -1;
+ }
+ 
+ static void NR_DrawSurface( msurface_t *surf, int *cur_light, int *cur_probe, int *cur_lightmap, qboolean haslightmap )
+@@ -9252,6 +9474,8 @@ typedef struct
+ 	int vfirst;            // nr_surface_t's
+ 	int vcount;
+ 	int state;             // the same number as the face before: the same page, seam, probe, lamps and shadows. -1 never the same
++	int sheet;             // its number on the sheet (h9_nr_sheet)
++	short page;            // its lightmap page, -1 it has none
+ 	byte skip;             // sky and water
+ 	byte up;               // it lies as a floor does
+ } nr_orderface_t;
+@@ -9327,7 +9551,7 @@ static qboolean NR_OrderSameState( const msurface_t *a, const msurface_t *b )
+ 
+ static qboolean NR_OrderReady( void )
+ {
+-	const qboolean blends = h9_nr_probe_blend.value > 0.0f && nrblends && nr.cur->uBl >= 0; // as NR_BlendOf
++	const qboolean blends = h9_nr_probe_blend.value > 0.0f && nrblends && ( nr.cur->uBl >= 0 || nrsheet_on ); // as NR_BlendOf
+ 	const int num = WORLDMODEL->numsurfaces;
+ 	int state = 0;
+ 
+@@ -9367,6 +9591,7 @@ static qboolean NR_OrderReady( void )
+ 		nrorder.rank[s - WORLDMODEL->surfaces] = r;
+ 		f->vfirst = ns->vfirst;
+ 		f->vcount = ns->vcount;
++		f->page = FBitSet( s->flags, SURF_DRAWTILED ) ? -1 : s->lightmaptexturenum;
+ 		f->skip = FBitSet( s->flags, SURF_DRAWSKY|SURF_DRAWTURB ) != 0;
+ 		f->up = s->plane && ( FBitSet( s->flags, SURF_PLANEBACK ) ? -s->plane->normal[2] : s->plane->normal[2] ) > 0.7f;
+ 		if( r && !NR_OrderSameState( nrorder.surf[r - 1], s ))
+@@ -9377,10 +9602,760 @@ static qboolean NR_OrderReady( void )
+ 	return true;
+ }
+ 
++/*
++================
++the sheet (h9_nr_sheet)
++
++H9 (engine-h9-nrsheet.patch). What a face of the map has of its own (its lamps, the groups a seam fades between, its probes, its
++shadow lamps) was set as uniforms between two draw calls: on an open map 4000 draw calls a frame of a dozen faces each. Here
++it lies in a texture, one row a kind of face, worked out when the map's order is. Every corner in the vertex buffer has
++its face's number, the shader reads the row (sheetload) into what the uniforms held, and the probes' cubemaps are the
++layers of one texture, so a new draw call is only needed for another texture, material or lightmap page. The shadow lamps
++change from frame to frame: they have a texture of their own, of which only the rows that changed are sent. The faces, their order,
++the shader's sums and the values in them are the same, so is the picture. Only the world's own list; brush entities, models
++and ships go as before, and so does the map itself until its probes are all captured, or where the card has no
++GLSL 1.30 with cubemap arrays. 0 is the old way for everything.
++
++Reading the sheet costs the card a little for every pixel, a draw call costs both the card and the processor: with few of them (a room, a
++small map) the old way is the faster one. So the draw calls the old way needs, or would need, are counted, and the sheet is taken only
++from NR_SHEET_FROM on, until they fall under NR_SHEET_UNTIL. 2: always.
++================
++*/
++#ifndef GL_TEXTURE_CUBE_MAP_ARRAY
++#define GL_TEXTURE_CUBE_MAP_ARRAY 0x9009
++#endif
++#ifndef GL_SHADING_LANGUAGE_VERSION
++#define GL_SHADING_LANGUAGE_VERSION 0x8B8C
++#endif
++#define NR_SHEET_ROW    64 // texels a face's row is long, 32 rows side by side (sheetload)
++#define NR_SHEET_ACROSS 32
++#define NR_SHEETNOW_ROW 8  // and its shadow lamps', 256 side by side
++#define NR_SHEETNOW_ACROSS 256
++#define NR_SHEET_UNIT   NR_BLEND_UNIT // the seams' cubemaps have no use for their units here
++#define NR_SHEET_FROM   700
++#define NR_SHEET_UNTIL  450
++#define NR_SHEET_COORD  6  // the corners' texture coordinate that has the number
++
++typedef struct
++{
++	int blend, group, probe, tiled;
++	int light[NR_SURF_LIGHTS];
++	int own;          // a face of no group picks its shadow lamps by its own box: the face, else -1
++	int face;         // the first of its faces, by its place in the order
++	qboolean old;     // its shadow lamps are to be looked up again
++	int next;
++} nr_sheetkind_t;
++
++typedef struct
++{
++	int tex, page;
++	qboolean floor;
++	int first, num;
++} nr_sheetrun_t;
++
++static struct
++{
++	nr_surface_program_t program[4]; // NR_SPLIT, and with 2 more NR_GROUND
++	GLint uSheet[4], uSheetNow[4], uSheetLamps[4], uProbes[4];
++	qboolean failed[4];
++	qboolean no;                     // this card can't, or the map is too large
++	GLuint tex, now, lamps, probes, vbo;
++	int serial;                      // nrorder's when it was made
++	qboolean reflections;
++	nr_sheetkind_t *kind;
++	int num;
++	int *lampof;                     // per light: the light whose map stands for it, -1 none (NR_SheetLamps)
++	int *kindsat, *kinds;            // per light: the kinds of faces its map can matter to
++	float *nowdata, *lampdata;
++	int dirtylo, dirtyhi;            // rows of now to send
++	nr_sheetrun_t *run;
++	int numruns;
++	int *left, numleft;              // faces that are not in the buffer
++	qboolean lightmap;
++	nr_surface_program_t *base;      // the program it stands in for
++} nrsheet;
++
++static struct
++{
++	qboolean on[2];   // the draw calls of the frame before make it worth while. 1: in the water's mirror of the scene
++	int calls[2];     // counted without the sheet, reckoned with it
++	float share[2];   // how many draw calls a change of kind from face to face stood for when the sheet was taken, 0 not known
++	int now, kind;    // such changes in the list being drawn; the last face's kind
++} nrsheet_worth;
++
++static void NR_SheetCount( int kind )
++{
++	if( kind != nrsheet_worth.kind )
++		nrsheet_worth.now++;
++	nrsheet_worth.kind = kind;
++}
++
++// the ordered list is drawn: runs, its draw calls without the sheet
++static void NR_SheetWorth( int runs )
++{
++	const int mirror = R_H9WaterMirrorPass() ? 1 : 0;
++
++	if( !nrsheet_on )
++	{
++		nrsheet_worth.calls[mirror] = runs;
++		nrsheet_worth.share[mirror] = 0.0f;
++		return;
++	}
++	if( nrsheet_worth.share[mirror] <= 0.0f && nrsheet_worth.now > 0 )
++		nrsheet_worth.share[mirror] = nrsheet_worth.calls[mirror] > 0 ? nrsheet_worth.calls[mirror] / (float)nrsheet_worth.now : 1.0f;
++	nrsheet_worth.calls[mirror] = nrsheet_worth.now * nrsheet_worth.share[mirror];
++}
++
++static void NR_SheetFree( void )
++{
++	if( nrsheet.tex ) pglDeleteTextures( 1, &nrsheet.tex );
++	if( nrsheet.now ) pglDeleteTextures( 1, &nrsheet.now );
++	if( nrsheet.lamps ) pglDeleteTextures( 1, &nrsheet.lamps );
++	if( nrsheet.probes ) pglDeleteTextures( 1, &nrsheet.probes );
++	if( nrsheet.vbo ) pglDeleteBuffersARB( 1, &nrsheet.vbo );
++	if( nrsheet.kind ) Mem_Free( nrsheet.kind );
++	if( nrsheet.nowdata ) Mem_Free( nrsheet.nowdata );
++	if( nrsheet.lampdata ) Mem_Free( nrsheet.lampdata );
++	if( nrsheet.run ) Mem_Free( nrsheet.run );
++	if( nrsheet.left ) Mem_Free( nrsheet.left );
++	if( nrsheet.lampof ) Mem_Free( nrsheet.lampof );
++	if( nrsheet.kindsat ) Mem_Free( nrsheet.kindsat );
++	if( nrsheet.kinds ) Mem_Free( nrsheet.kinds );
++	nrsheet.tex = nrsheet.now = nrsheet.lamps = nrsheet.probes = nrsheet.vbo = 0;
++	nrsheet.kind = NULL;
++	nrsheet.lampof = nrsheet.kindsat = nrsheet.kinds = NULL;
++	nrsheet.nowdata = nrsheet.lampdata = NULL;
++	nrsheet.run = NULL;
++	nrsheet.left = NULL;
++	nrsheet.num = nrsheet.serial = nrsheet.numruns = nrsheet.numleft = 0;
++	nrsheet.no = false;
++}
++
++static void NR_SheetFreePrograms( void )
++{
++	for( int i = 0; i < 4; i++ )
++	{
++		if( nrsheet.program[i].program )
++			pglDeleteObjectARB( nrsheet.program[i].program );
++	}
++	memset( nrsheet.program, 0, sizeof( nrsheet.program ));
++	memset( nrsheet.failed, 0, sizeof( nrsheet.failed ));
++}
++
++static qboolean NR_SheetProgram( int i )
++{
++	static const char *defines[4] = { "#define NR_SHEET 1\n", "#define NR_SHEET 1\n#define NR_SPLIT 1\n",
++		"#define NR_SHEET 1\n#define NR_GROUND 1\n", "#define NR_SHEET 1\n#define NR_GROUND 1\n#define NR_SPLIT 1\n" };
++	const qboolean failed = nr.failed;
++
++	if( nrsheet.program[i].program || nrsheet.failed[i] )
++		return !nrsheet.failed[i];
++
++	if( !NR_BuildSurfaceProgram( &nrsheet.program[i], "sheet", defines[i] ))
++	{
++		nr.failed = failed; // the pass goes on as before
++		nrsheet.failed[i] = true;
++		return false;
++	}
++	nrsheet.uSheet[i] = pglGetUniformLocationARB( nrsheet.program[i].program, "uSheet" );
++	nrsheet.uSheetNow[i] = pglGetUniformLocationARB( nrsheet.program[i].program, "uSheetNow" );
++	nrsheet.uSheetLamps[i] = pglGetUniformLocationARB( nrsheet.program[i].program, "uSheetLamps" );
++	nrsheet.uProbes[i] = pglGetUniformLocationARB( nrsheet.program[i].program, "uProbes" );
++	return true;
++}
++
++static void NR_SheetBind( int unit, GLenum target, GLuint tex )
++{
++	pglActiveTextureARB( GL_TEXTURE0_ARB + unit );
++	pglBindTexture( target, tex );
++	pglActiveTextureARB( GL_TEXTURE0_ARB + glState.activeTMU );
++}
++
++static GLuint NR_SheetTexture( int w, int h, const float *data )
++{
++	GLuint t = 0;
++
++	pglGenTextures( 1, &t );
++	pglActiveTextureARB( GL_TEXTURE0_ARB + NR_SHEET_UNIT );
++	pglBindTexture( GL_TEXTURE_2D, t );
++	pglTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA32F_ARB, w, h, 0, GL_RGBA, GL_FLOAT, data );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
++	pglTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
++	pglBindTexture( GL_TEXTURE_2D, 0 );
++	pglActiveTextureARB( GL_TEXTURE0_ARB + glState.activeTMU );
++	return t;
++}
++
++// the captured cubemaps, every mipmap of them as it is, into the layers of one texture
++static void NR_SheetProbes( void )
++{
++	const int size = nr.probesize;
++	GLint bound = 0;
++	GLuint fbo = 0;
++
++	if( nr.numprobes <= 0 )
++		return;
++
++	pglGetIntegerv( GL_FRAMEBUFFER_BINDING, &bound );
++	pglGenTextures( 1, &nrsheet.probes );
++	pglGenFramebuffers( 1, &fbo );
++	pglBindFramebuffer( GL_FRAMEBUFFER, fbo );
++	pglActiveTextureARB( GL_TEXTURE0_ARB + NR_SHEET_UNIT );
++	pglBindTexture( GL_TEXTURE_CUBE_MAP_ARRAY, nrsheet.probes );
++	for( int l = 0; ( size >> l ) > 0; l++ )
++		pglTexImage3D( GL_TEXTURE_CUBE_MAP_ARRAY, l, GL_RGBA8, size >> l, size >> l, nr.numprobes * 6, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL );
++	pglTexParameteri( GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR );
++	pglTexParameteri( GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR );
++	pglTexParameteri( GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE );
++	pglTexParameteri( GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE );
++	pglTexParameteri( GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE );
++
++	for( int i = 0; i < nr.numprobes; i++ )
++	{
++		if( !nr.probes[i].cube )
++			continue;
++		for( int l = 0; ( size >> l ) > 0; l++ )
++		{
++			for( int f = 0; f < 6; f++ )
++			{
++				pglFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_X_ARB + f, nr.probes[i].cube, l );
++				pglCopyTexSubImage3D( GL_TEXTURE_CUBE_MAP_ARRAY, l, 0, 0, i * 6 + f, 0, 0, size >> l, size >> l );
++			}
++		}
++	}
++
++	pglBindTexture( GL_TEXTURE_CUBE_MAP_ARRAY, 0 );
++	pglActiveTextureARB( GL_TEXTURE0_ARB + glState.activeTMU );
++	pglBindFramebuffer( GL_FRAMEBUFFER, bound );
++	pglDeleteFramebuffers( 1, &fbo );
++}
++
++static void NR_SheetProbeRow( float *row, int k, int probe, qboolean *any )
++{
++	const nr_probe_t *p = ( probe != NR_NO_PROBE && probe >= 0 && probe < nr.numprobes ) ? &nr.probes[probe] : NULL;
++
++	if( !p || !p->captured || !p->cube || !nrsheet.reflections )
++		return;
++	Vector4Set( row + ( 44 + k ) * 4, p->origin[0], p->origin[1], p->origin[2], 1.0f );
++	Vector4Set( row + ( 48 + k ) * 4, p->boxmin[0], p->boxmin[1], p->boxmin[2], (float)probe );
++	Vector4Set( row + ( 52 + k ) * 4, p->boxmax[0], p->boxmax[1], p->boxmax[2], 0.0f );
++	*any = true;
++}
++
++// what NR_SetBlend, NR_SetLights and NR_SetProbe set for this kind of face
++static void NR_SheetRow( const nr_sheetkind_t *kind, float *row )
++{
++	const nr_blend_t *bl = kind->blend >= 0 ? &nrblends[kind->blend] : NULL;
++	const int count = bl ? NR_BLEND_LIGHTS : NR_SURF_LIGHTS;
++	qboolean any = false, emits = false;
++	int lamps = 0;
++
++	for( int i = 0; i < count; i++ )
++	{
++		const int light = bl ? bl->light[i] : kind->light[i];
++
++		NR_LightVectors( light, row + ( 4 + i ) * 4, row + ( 16 + i ) * 4 );
++		if( light >= 0 )
++			lamps = i + 1;
++		if( row[( 16 + i ) * 4 + 3] < 0.0f )
++			emits = true;
++	}
++
++	if( bl )
++	{
++		for( int i = 0; i < NR_BLEND_LIGHTS; i++ )
++			row[4 + i / 3] += (float)( bl->mask[i] << (( i % 3 ) * 8 ));
++		row[8] = (float)bl->num;
++		row[9] = (float)bl->numprobes;
++		for( int k = 0; k < NR_BLEND_PROBES; k++ )
++			row[10 + k / 2] += (float)( bl->pmask[k] << (( k % 2 ) * 8 ));
++		for( int k = 0; k < bl->num; k++ )
++		{
++			const nr_group_t *grp = &nrgroups[bl->group[k]];
++
++			Vector4Set( row + ( 28 + k ) * 4, grp->mins[0], grp->mins[1], grp->mins[2], 1.0f );
++			Vector4Set( row + ( 36 + k ) * 4, grp->maxs[0], grp->maxs[1], grp->maxs[2], 1.0f );
++		}
++		for( int k = 0; k < bl->numprobes && k < NR_BLEND_PROBES; k++ )
++			NR_SheetProbeRow( row, k, bl->probe[k], &any );
++	}
++	else NR_SheetProbeRow( row, 0, kind->probe, &any );
++
++	row[0] = ( any ? 1.0f : 0.0f ) + ( emits ? 2.0f : 0.0f );
++	row[1] = kind->tiled ? 0.0f : 1.0f;
++	row[2] = bl ? 1.0f : 0.0f;
++	row[3] = (float)lamps;
++}
++
++// the kinds of faces, a number for every corner and the textures
++static qboolean NR_SheetBuild( void )
++{
++	int size = 1024, *hash, rows, max = 0;
++	float *data;
++	double start = gEngfuncs.pfnTime();
++
++	NR_SheetFree();
++	nrsheet.serial = nrorder.serial;
++	nrsheet.reflections = h9_nr_reflections.value > 0.0f;
++	nrsheet.no = true;
++
++	while( size < nrorder.num * 2 )
++		size <<= 1;
++	hash = Mem_Malloc( r_temppool, sizeof( int ) * size );
++	memset( hash, 0xff, sizeof( int ) * size );
++	nrsheet.kind = Mem_Calloc( r_temppool, sizeof( *nrsheet.kind ) * nrorder.num );
++
++	for( int r = 0; r < nrorder.num; r++ )
++	{
++		const nr_surface_t *ns = NR_SurfData( nrorder.surf[r] );
++		nr_orderface_t *f = &nrorder.face[r];
++		nr_sheetkind_t kind;
++		unsigned int h = 2166136261u;
++		int k;
++
++		f->sheet = -1;
++		if( f->skip || f->vfirst < 0 )
++			continue;
++		memset( &kind, 0, sizeof( kind ));
++		kind.blend = NR_BlendOf( ns );
++		kind.group = kind.blend >= 0 ? -1 : ns->group;
++		kind.probe = kind.blend >= 0 ? -1 : ns->probe;
++		kind.tiled = f->page < 0;
++		for( int i = 0; i < NR_SURF_LIGHTS; i++ )
++			kind.light[i] = kind.blend >= 0 ? -1 : ns->light[i];
++		kind.own = ( kind.blend >= 0 || ns->group >= 0 ) ? -1 : r;
++		for( size_t i = 0; i < offsetof( nr_sheetkind_t, face ) / sizeof( int ); i++ )
++			h = ( h ^ (unsigned int)((const int *)&kind )[i] ) * 16777619u;
++		h = ( h ^ ( h >> 15 )) & ( size - 1 );
++		for( k = hash[h]; k >= 0 && memcmp( &nrsheet.kind[k], &kind, offsetof( nr_sheetkind_t, face )); k = nrsheet.kind[k].next );
++		if( k < 0 )
++		{
++			k = nrsheet.num++;
++			kind.face = r;
++			kind.next = hash[h];
++			kind.old = true;
++			hash[h] = k;
++			nrsheet.kind[k] = kind;
++		}
++		f->sheet = k;
++	}
++	Mem_Free( hash );
++
++	rows = ( nrsheet.num + NR_SHEET_ACROSS - 1 ) / NR_SHEET_ACROSS;
++	pglGetIntegerv( GL_MAX_TEXTURE_SIZE, &max );
++	if( !nrsheet.num || rows > max || NR_SHEET_ROW * NR_SHEET_ACROSS > max || nr.numlights > max || nrvb.numverts <= 0 )
++		return false;
++
++	pglGetError(); // an older error is not this one's
++	data = Mem_Calloc( r_temppool, sizeof( float ) * 4 * NR_SHEET_ROW * NR_SHEET_ACROSS * rows );
++	for( int k = 0; k < nrsheet.num; k++ )
++		NR_SheetRow( &nrsheet.kind[k], data + k * NR_SHEET_ROW * 4 );
++	nrsheet.tex = NR_SheetTexture( NR_SHEET_ROW * NR_SHEET_ACROSS, rows, data );
++	Mem_Free( data );
++
++	rows = ( nrsheet.num + NR_SHEETNOW_ACROSS - 1 ) / NR_SHEETNOW_ACROSS;
++	nrsheet.nowdata = Mem_Calloc( r_temppool, sizeof( float ) * 4 * NR_SHEETNOW_ROW * NR_SHEETNOW_ACROSS * rows );
++	nrsheet.now = NR_SheetTexture( NR_SHEETNOW_ROW * NR_SHEETNOW_ACROSS, rows, nrsheet.nowdata );
++	nrsheet.dirtylo = rows;
++	nrsheet.dirtyhi = -1;
++
++	nrsheet.lampdata = Mem_Calloc( r_temppool, sizeof( float ) * 4 * 3 * Q_max( 1, nr.numlights ));
++	for( int i = 0; i < nr.numlights; i++ )
++	{
++		const nr_light_t *l = &nr.lights[i];
++
++		Vector4Set( nrsheet.lampdata + i * 4, l->origin[0], l->origin[1], l->origin[2], Q_max( l->range, 64.0f ));
++		nrsheet.lampdata[( nr.numlights + i ) * 4] = l->intensity;
++	}
++	nrsheet.lamps = NR_SheetTexture( Q_max( 1, nr.numlights ), 3, nrsheet.lampdata );
++
++	data = Mem_Calloc( r_temppool, sizeof( float ) * nrvb.numverts );
++	for( int r = 0; r < nrorder.num; r++ )
++	{
++		const nr_orderface_t *f = &nrorder.face[r];
++
++		for( int k = 0; k < f->vcount && f->sheet >= 0; k++ )
++			data[f->vfirst + k] = (float)f->sheet;
++	}
++	pglGenBuffersARB( 1, &nrsheet.vbo );
++	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, nrsheet.vbo );
++	pglBufferDataARB( GL_ARRAY_BUFFER_ARB, sizeof( float ) * nrvb.numverts, data, GL_STATIC_DRAW_ARB );
++	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, 0 );
++	Mem_Free( data );
++
++	NR_SheetProbes();
++	nrsheet.run = Mem_Malloc( r_temppool, sizeof( *nrsheet.run ) * ( nrorder.num + nr.numtex * 2 + 1 ));
++	nrsheet.left = Mem_Malloc( r_temppool, sizeof( *nrsheet.left ) * nrorder.num );
++
++	if( pglGetError() != GL_NO_ERROR )
++	{
++		gEngfuncs.Con_Reportf( "h9_newrenderer: no room for the sheet, the map's faces are drawn as before\n" );
++		return false;
++	}
++	nrsheet.no = false;
++	gEngfuncs.Con_Reportf( "h9_newrenderer: a sheet of %d kinds of faces in %.0f ms\n", nrsheet.num, ( gEngfuncs.pfnTime() - start ) * 1000.0 );
++	return true;
++}
++
++// which kinds of faces each lamp's map can matter to: those that have the lamp, and those in its reach (NR_PickFaceShadows)
++static void NR_SheetKinds( void )
++{
++	int total = 0;
++
++	nrsheet.lampof = Mem_Malloc( r_temppool, sizeof( int ) * nr.numlights );
++	nrsheet.kindsat = Mem_Calloc( r_temppool, sizeof( int ) * ( nr.numlights + 1 ));
++	memset( nrsheet.lampof, 0xff, sizeof( int ) * nr.numlights );
++
++	for( int pass = 0; pass < 2; pass++ )
++	{
++		for( int k = 0; k < nrsheet.num; k++ )
++		{
++			const nr_sheetkind_t *kind = &nrsheet.kind[k];
++			const msurface_t *surf = nrorder.surf[kind->face];
++			const nr_surface_t *ns = NR_SurfData( surf );
++			nr_blend_t *bl = kind->blend >= 0 ? &nrblends[kind->blend] : NULL;
++			const nr_picklist_t *list = &nrpick.list[bl ? nrpick.groups + kind->blend : ns->group >= 0 ? ns->group : nrpick.groups + nrpick.blends + (int)( ns - nr.surfs )];
++			vec3_t mins, maxs;
++			int lo[3], hi[3];
++
++			if( !pass && list->num < 0 && surf->info )
++			{
++				NR_FaceShadowBox( surf, ns, bl, mins, maxs, lo, hi );
++				NR_PickFind( (nr_picklist_t *)list, mins, maxs, lo, hi );
++			}
++			for( int i = 0; i < ( bl ? NR_BLEND_LIGHTS : NR_SURF_LIGHTS ) + Q_max( 0, list->num ); i++ )
++			{
++				const int own = bl ? NR_BLEND_LIGHTS : NR_SURF_LIGHTS;
++				const int l = i >= own ? nrpick.lamps[list->first + i - own] : bl ? bl->light[i] : ns->light[i];
++
++				if( l < 0 || l >= nr.numlights )
++					continue;
++				if( pass )
++					nrsheet.kinds[--nrsheet.kindsat[l]] = k;
++				else nrsheet.kindsat[l]++;
++			}
++		}
++		if( pass )
++			break;
++		for( int l = 0; l < nr.numlights; l++ )
++		{
++			total += nrsheet.kindsat[l];
++			nrsheet.kindsat[l] = total;
++		}
++		nrsheet.kindsat[nr.numlights] = total;
++		nrsheet.kinds = Mem_Malloc( r_temppool, sizeof( int ) * Q_max( 1, total ));
++	}
++}
++
++// a lamp got a map, lost it, or another one's stands for it: the kinds of faces it matters to look their shadow lamps up again.
++// What they find goes by the lamps alone, so all the others keep theirs
++static void NR_SheetLamps( void )
++{
++	if( !nrpick.list || nr.numlights <= 0 )
++	{
++		for( int k = 0; k < nrsheet.num; k++ )
++			nrsheet.kind[k].old = true;
++		return;
++	}
++	if( !nrsheet.lampof )
++		NR_SheetKinds();
++
++	for( int l = 0; l < nr.numlights; l++ )
++	{
++		const int k = ( nrshl_num && nrsh.kof && l < nrsh.numst ) ? nrsh.kof[l] : -1;
++		int as = -1;
++
++		if( k >= 0 && nrsh.st[nrshl[k].light].slot >= 0 && nrsh.st[nrshl[k].light].ready )
++			as = nrshl[k].light;
++		if( nrsheet.lampof[l] == as )
++			continue;
++		nrsheet.lampof[l] = as;
++		for( int i = nrsheet.kindsat[l]; i < nrsheet.kindsat[l + 1]; i++ )
++			nrsheet.kind[nrsheet.kinds[i]].old = true;
++	}
++}
++
++static qboolean NR_SheetSupported( void )
++{
++	static int can = -1;
++
++	if( can < 0 )
++	{
++		const char *version = (const char *)pglGetString( GL_SHADING_LANGUAGE_VERSION );
++
++		can = version && Q_atof( version ) >= 1.3f && glConfig.extensions_string && Q_strstr( glConfig.extensions_string, "GL_ARB_texture_cube_map_array" )
++			&& pglTexImage3D && pglCopyTexSubImage3D && GL_Support( GL_ARB_TEXTURE_FLOAT_EXT );
++	}
++	return can && glConfig.max_texture_coords > NR_SHEET_COORD && NR_CanBlend();
++}
++
++// the program that reads the sheet in place of sp, for the world's list; sp itself where there is none
++static nr_surface_program_t *NR_WithSheet( nr_surface_program_t *sp )
++{
++	const int mirror = R_H9WaterMirrorPass() ? 1 : 0;
++	int i;
++
++	nrsheet_on = false;
++	if( h9_nr_sheet.value <= 0.0f || nr.capturing || nr.probes_captured < nr.numprobes || !nrvb.vbo || !NR_SheetSupported( ))
++		return sp;
++
++	nr.cur = sp;
++	if( !NR_OrderReady( ))
++		return sp;
++	if( nrsheet.serial != nrorder.serial || nrsheet.reflections != ( h9_nr_reflections.value > 0.0f ))
++		NR_SheetBuild();
++	if( nrsheet.no )
++		return sp;
++
++	i = sp == &nr.split ? 1 : sp == &nr_ground[0] ? 2 : sp == &nr_ground[1] ? 3 : 0;
++	if( !NR_SheetProgram( i ))
++		return sp;
++
++	// everything is made by now, so the first frame that wants it does not wait
++	if( nrsheet_worth.calls[mirror] > NR_SHEET_FROM )
++		nrsheet_worth.on[mirror] = true;
++	else if( nrsheet_worth.calls[mirror] < NR_SHEET_UNTIL )
++		nrsheet_worth.on[mirror] = false;
++	nrsheet_worth.now = 0;
++	nrsheet_worth.kind = -1;
++	if( !nrsheet.lampof )
++		NR_SheetLamps();
++	if( !nrsheet_worth.on[mirror] && h9_nr_sheet.value < 2.0f )
++		return sp;
++
++	nrsheet.base = sp;
++	NR_SheetLamps();
++	nrsheet.numruns = nrsheet.numleft = 0;
++	nrsheet.lightmap = !r_fullbright->value && WORLDMODEL->lightdata;
++	nrsheet_on = true;
++	return &nrsheet.program[i];
++}
++
++// a kind of face that is in view: its shadow lamps of this frame
++static void NR_SheetState( nr_sheetkind_t *kind )
++{
++	const msurface_t *surf = nrorder.surf[kind->face];
++	float *row = nrsheet.nowdata + ( kind - nrsheet.kind ) * NR_SHEETNOW_ROW * 4;
++	int set[NR_FACE_SHADOWS], own[NR_BLEND_LIGHTS];
++	const int n = NR_PickFaceShadows( surf, NR_SurfData( surf ), kind->blend >= 0 ? &nrblends[kind->blend] : NULL, set, own );
++	float now[24] = { 0.0f };
++
++	kind->old = false;
++	now[0] = (float)n;
++	for( int i = 0; i < n; i++ )
++		now[4 + i] = (float)nrshl[set[i]].light;
++	for( int i = 0; i < NR_BLEND_LIGHTS; i++ )
++		now[12 + i] = NR_ShadowPlace( own[i], set, n );
++
++	if( !memcmp( row, now, sizeof( now )))
++		return;
++	memcpy( row, now, sizeof( now ));
++	{
++		const int y = (int)( kind - nrsheet.kind ) / NR_SHEETNOW_ACROSS;
++
++		nrsheet.dirtylo = Q_min( nrsheet.dirtylo, y );
++		nrsheet.dirtyhi = Q_max( nrsheet.dirtyhi, y );
++	}
++}
++
++static void NR_SheetFace( int r )
++{
++	const nr_orderface_t *f = &nrorder.face[r];
++	nr_sheetrun_t *run = &nrsheet.run[nrsheet.numruns - 1];
++	unsigned int *idx;
++
++	if( f->sheet < 0 )
++	{
++		if( nrorder.surf[r]->polys )
++			nrsheet.left[nrsheet.numleft++] = r;
++		return;
++	}
++	NR_SheetCount( f->sheet );
++	if( nrsheet.kind[f->sheet].old )
++		NR_SheetState( &nrsheet.kind[f->sheet] );
++
++	if( f->page >= 0 && f->page != run->page )
++	{
++		if( run->page >= 0 )
++		{
++			run[1] = run[0];
++			run++;
++			run->first = nrvb.numidx;
++			run->num = 0;
++			nrsheet.numruns++;
++		}
++		run->page = f->page;
++	}
++
++	idx = nrvb.idx + nrvb.numidx;
++	for( int k = 2; k < f->vcount; k++ )
++	{
++		*idx++ = f->vfirst;
++		*idx++ = f->vfirst + k - 1;
++		*idx++ = f->vfirst + k;
++	}
++	run->num += ( f->vcount - 2 ) * 3;
++	nrvb.numidx = idx - nrvb.idx;
++}
++
++static void NR_BindOrderedTexture( const nr_texture_t *nt, qboolean floor )
++{
++	const int mat = floor ? nt->floormat : nt->mat;
++
++	GL_Bind( XASH_TEXTURE0, nt->texture->gl_texturenum );
++	GL_Bind( XASH_TEXTURE2, nt->normalmap ? nt->normalmap : tr.grayTexture );
++	NR_SetMaterial( mat, false, false );
++	NR_TextureFade( nt, mat );
++}
++
++// the ordered list comes to the faces of this texture, or to those of them that lie as a floor does
++static void NR_OrderedTexture( int i, qboolean floor )
++{
++	nr_texture_t *nt = &nr.tex[i];
++
++	nt->seen = true;
++	if( nrsheet_on )
++	{
++		nr_sheetrun_t *run = &nrsheet.run[nrsheet.numruns++];
++
++		run->tex = i;
++		run->floor = floor;
++		run->page = -1;
++		run->first = nrvb.numidx;
++		run->num = 0;
++		return;
++	}
++	NR_FlushRun();
++	NR_BindOrderedTexture( nt, floor );
++}
++
++// what changed of the shadow lamps to the card
++static void NR_SheetSend( void )
++{
++	float *tiles = nrsheet.lampdata + nr.numlights * 4 * 2;
++	qboolean changed = false;
++
++	for( int k = 0; k < nrshl_num; k++ )
++	{
++		float tile[4], *was = tiles + nrshl[k].light * 4;
++
++		if( nrsh.st[nrshl[k].light].slot < 0 )
++			continue;
++		NR_ShadowTile( k, tile );
++		if( !memcmp( tile, was, sizeof( tile )))
++			continue;
++		memcpy( was, tile, sizeof( tile ));
++		changed = true;
++	}
++
++	pglActiveTextureARB( GL_TEXTURE0_ARB + NR_SHEET_UNIT + 2 );
++	pglBindTexture( GL_TEXTURE_2D, nrsheet.lamps );
++	if( changed )
++		pglTexSubImage2D( GL_TEXTURE_2D, 0, 0, 2, nr.numlights, 1, GL_RGBA, GL_FLOAT, tiles );
++	pglActiveTextureARB( GL_TEXTURE0_ARB + NR_SHEET_UNIT + 1 );
++	pglBindTexture( GL_TEXTURE_2D, nrsheet.now );
++	if( nrsheet.dirtyhi >= nrsheet.dirtylo )
++	{
++		pglTexSubImage2D( GL_TEXTURE_2D, 0, 0, nrsheet.dirtylo, NR_SHEETNOW_ROW * NR_SHEETNOW_ACROSS, nrsheet.dirtyhi - nrsheet.dirtylo + 1, GL_RGBA, GL_FLOAT,
++			nrsheet.nowdata + nrsheet.dirtylo * NR_SHEETNOW_ROW * NR_SHEETNOW_ACROSS * 4 );
++		nrsheet.dirtylo = 1 << 30;
++		nrsheet.dirtyhi = -1;
++	}
++	pglActiveTextureARB( GL_TEXTURE0_ARB + glState.activeTMU );
++}
++
++static void NR_ArraysBegin( void );
++static void NR_ArraysEnd( void );
++
++// the gathered runs, then the few faces that are not in the buffer with the program they had
++static void NR_SheetDraw( qboolean haslightmap )
++{
++	const int p = nr.cur - nrsheet.program;
++	const nr_sheetrun_t *last = NULL;
++
++	NR_SheetSend();
++	NR_SheetBind( NR_SHEET_UNIT, GL_TEXTURE_2D, nrsheet.tex );
++	NR_SheetBind( 3, GL_TEXTURE_CUBE_MAP_ARRAY, nrsheet.probes );
++	pglUniform1iARB( nrsheet.uSheet[p], NR_SHEET_UNIT );
++	pglUniform1iARB( nrsheet.uSheetNow[p], NR_SHEET_UNIT + 1 );
++	pglUniform1iARB( nrsheet.uSheetLamps[p], NR_SHEET_UNIT + 2 );
++	pglUniform1iARB( nrsheet.uProbes[p], 3 );
++
++	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, nrsheet.vbo );
++	pglClientActiveTextureARB( GL_TEXTURE0_ARB + NR_SHEET_COORD );
++	pglEnableClientState( GL_TEXTURE_COORD_ARRAY );
++	pglTexCoordPointer( 1, GL_FLOAT, 0, (void *)0 );
++	NR_ClientUnitBack();
++
++	for( int i = 0; i < nrsheet.numruns; i++ )
++	{
++		const nr_sheetrun_t *run = &nrsheet.run[i];
++
++		if( !run->num )
++			continue;
++		if( !last || last->tex != run->tex || last->floor != run->floor )
++			NR_BindOrderedTexture( &nr.tex[run->tex], run->floor );
++		last = run;
++		if( haslightmap && run->page >= 0 )
++			GL_Bind( XASH_TEXTURE1, tr.lightmapTextures[run->page] );
++		pglDrawElements( GL_TRIANGLES, run->num, GL_UNSIGNED_INT, nrvb.idx + run->first );
++	}
++
++	pglClientActiveTextureARB( GL_TEXTURE0_ARB + NR_SHEET_COORD );
++	pglDisableClientState( GL_TEXTURE_COORD_ARRAY );
++	NR_ClientUnitBack();
++	nrvb.numidx = 0;
++	NR_ArraysEnd();
++	for( int i = 0; i < 3; i++ )
++		NR_SheetBind( NR_SHEET_UNIT + i, GL_TEXTURE_2D, 0 );
++	NR_SheetBind( 3, GL_TEXTURE_CUBE_MAP_ARRAY, 0 );
++	NR_EndPass();
++
++	nrsheet_on = false;
++	if( !nrsheet.numleft )
++		return;
++
++	{
++		int cur_light[3] = { -2, -2, -2 }, cur_probe = -1, cur_lightmap = -1;
++		matrix4x4 identity;
++
++		Matrix4x4_LoadIdentity( identity );
++		nr.cur = nrsheet.base;
++		pglUseProgramObjectARB( nr.cur->program );
++		NR_SetObjectMatrix( identity );
++		NR_BeginPass( false, false, haslightmap );
++		NR_SetShips();
++		if( nr.cur >= nr_ground && nr.cur < nr_ground + 2 )
++			R_GroundBind( nr.cur->program );
++		NR_ArraysBegin();
++		for( int i = 0; i < nrsheet.numleft; i++ )
++		{
++			const int r = nrsheet.left[i];
++			const int slot = NR_TextureSlot( nrorder.surf[r]->texinfo->texture );
++
++			if( slot < 0 )
++				continue;
++			NR_FlushRun();
++			NR_BindOrderedTexture( &nr.tex[slot], nrorder.face[r].up && nr.tex[slot].floormat != nr.tex[slot].mat );
++			NR_DrawSurface( nrorder.surf[r], cur_light, &cur_probe, &cur_lightmap, haslightmap );
++		}
++		NR_ArraysEnd();
++		NR_EndPass();
++	}
++}
++
+ static void NR_DrawOrdered( int r, int *cur_state, int *cur_light, int *cur_probe, int *cur_lightmap, qboolean haslightmap )
+ {
+ 	const nr_orderface_t *f = &nrorder.face[r];
+ 
++	if( nrsheet_on )
++	{
++		NR_SheetFace( r );
++		return;
++	}
++
+ 	if( f->state >= 0 && f->state == *cur_state && f->vfirst >= 0 && nrvb.active && nrvb.numidx + ( f->vcount - 2 ) * 3 <= nrvb.maxidx )
+ 	{
+ 		unsigned int *idx = nrvb.idx + nrvb.numidx;
+@@ -9503,12 +10478,7 @@ static void NR_DrawWorldOrdered( int count, qboolean haslightmap, qboolean flat
+ 		if( nrorder.head[i] < 0 && !seg )
+ 			continue;
+ 
+-		NR_FlushRun();
+-		nt->seen = true;
+-		GL_Bind( XASH_TEXTURE0, nt->texture->gl_texturenum );
+-		GL_Bind( XASH_TEXTURE2, nt->normalmap ? nt->normalmap : tr.grayTexture );
+-		NR_SetMaterial( nt->mat, false, false );
+-		NR_TextureFade( nt, nt->mat );
++		NR_OrderedTexture( i, false );
+ 
+ 		if( seg )
+ 			NR_DrawFlat( seg, nt->floormat != nt->mat ? 0 : -1, &cur_state, cur_light, &cur_probe, &cur_lightmap, haslightmap );
+@@ -9526,9 +10496,7 @@ static void NR_DrawWorldOrdered( int count, qboolean haslightmap, qboolean flat
+ 
+ 		if( floors < 0 && ( !seg || nt->floormat == nt->mat ))
+ 			continue;
+-		NR_FlushRun();
+-		NR_SetMaterial( nt->floormat, false, false );
+-		NR_TextureFade( nt, nt->floormat );
++		NR_OrderedTexture( i, true );
+ 		if( seg && nt->floormat != nt->mat )
+ 			NR_DrawFlat( seg, 1, &cur_state, cur_light, &cur_probe, &cur_lightmap, haslightmap );
+ 		for( int r = floors; r >= 0; r = nrorder.next[r] )
+@@ -9584,11 +10552,22 @@ static void NR_DrawList( int count, qboolean glass, qboolean alphatest )
+ 
+ 	NR_BeginPass( glass, alphatest, haslightmap );
+ 	NR_SetShips();
+-	if( nr.cur >= nr_ground && nr.cur < nr_ground + 2 )
++	if(( nr.cur >= nr_ground && nr.cur < nr_ground + 2 ) || nr.cur == &nrsheet.program[2] || nr.cur == &nrsheet.program[3] )
+ 		R_GroundBind( nr.cur->program );
+ 	NR_ArraysBegin();
+ 	if( ordered )
++	{
++		const int calls = nr_runs;
++
+ 		NR_DrawWorldOrdered( count, haslightmap, flat );
++		if( nr_worldlist )
++			NR_SheetWorth( nr_runs - calls );
++	}
++	if( nrsheet_on )
++	{
++		NR_SheetDraw( haslightmap );
++		return;
++	}
+ 
+ 	for( int i = 0; i < nr.numtex; i++ )
+ 	{
+@@ -10062,7 +11041,7 @@ void R_NewRenderDrawWorld( void )
+ 	nr_worldlist = true;
+ 	if( NR_ShadeBegin( ))
+ 	{
+-		nr.cur = NR_WithGround( &nr.split );
++		nr.cur = NR_WithSheet( NR_WithGround( &nr.split ));
+ 		pglUseProgramObjectARB( nr.cur->program );
+ 		NR_SetObjectMatrix( identity );
+ 		nr.splitpass = true;
+@@ -10073,13 +11052,14 @@ void R_NewRenderDrawWorld( void )
+ 	}
+ 	else
+ 	{
+-		nr.cur = NR_WithGround( &nr.surf );
++		nr.cur = NR_WithSheet( NR_WithGround( &nr.surf ));
+ 		pglUseProgramObjectARB( nr.cur->program );
+ 		NR_SetObjectMatrix( identity );
+ 		NR_DrawList( nr.numframesurfs, false, false );
+ 		nr.cur = &nr.surf;
+ 	}
+ 	nr_worldlist = false;
++	nrsheet_on = false;
+ 	nr.numframesurfs = 0;
+ 
+ 	NR_DrawHalos();

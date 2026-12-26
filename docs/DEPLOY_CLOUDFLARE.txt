@@ -49,14 +49,15 @@ in this file is a secret, and nothing in it may become one. The security design 
              the pages and /webclient/ files can use the default (their nginx Cache-Control is already right).
   Speed:     turn OFF Rocket Loader, Auto Minify, Email Address Obfuscation, Mirage, Polish for this zone: they rewrite pages or bodies and
              break the strict CSP (script-src 'self') and the signed API bodies.
-  Security:  WAF managed rules ON. Then a Skip rule (WAF custom rule, action Skip: all managed rules, rate limiting, bot fight/super bot
-             fight) for:
+  Security:  WAF managed rules ON. Then a Skip rule (Security > Security rules > Create rule > Custom rules, action Skip: all managed
+             rules, rate limiting, Super Bot Fight Mode) for:
                URI path starts with /api/presence/   (the plugin's reports are HMAC-signed over the RAW body: nothing may rewrite it)
                URI path starts with /api/link/ , /api/community/ , /api/rank/ , /api/p2p/ , /serverlist/v1/heartbeat
                  (/api/p2p/ is the P2P relay's control plane: the helper is not a browser, signs its host calls and long-polls for 25 s.
                   The skip covers the two browser routes /api/p2p/public and /api/p2p/public/join as well; they have limits of their own)
              and a user-agent allow for the game plugins: h9_presence/*, h9_compete/*, h9_rank/*, h9_community/*, h9_p2p/* (they are not browsers).
-             Bot Fight Mode on for the rest. Security level Medium. Rate limits: Cloudflare in front of nginx's own limits, not instead.
+             Bot Fight Mode OFF: no rule can exempt a path from it, so it can stop the game's own programs. The human check for the
+             pages is section 9. Security level Medium. Rate limits: Cloudflare in front of nginx's own limits, not instead.
   Origin:    Authenticated Origin Pulls (mTLS) ON, if you want nginx to refuse any connection that is not Cloudflare's, on top of ufw.
   Access:    protect /admin/ (the admin page and /api/admin/*) with Cloudflare Access (your e-mail or a one-time PIN): a second lock in
              front of h9web's own role check. The API routes keep working for normal players.
@@ -106,3 +107,94 @@ in this file is a secret, and nothing in it may become one. The security design 
   public documents, CodeQL; block force pushes).  Settings > Emails (account): Keep my email addresses private, and Block command line
   pushes that expose my email; set the repository's author e-mail to the noreply address for new commits.
   After the workflows have run once on a branch, pin each `uses:` in .github/workflows to a commit SHA (Dependabot keeps them current).
+
+9. THE HUMAN CHECK ("verifying you are human") IN FRONT OF THE PAGES
+--------------------------------------------------------------------
+  One Cloudflare custom rule makes a browser prove itself before it gets a page of the site. It works on the free plan (5 custom rules)
+  and changes nothing on the VPS or in this repository. The names must be proxied (orange cloud, section 3).
+
+  WHAT IT DOES
+    * It covers every page, not only the landing page: whichever page is opened first asks. Most visitors only see it for a few seconds and
+      click nothing.
+    * Passing it sets a cookie in that browser, good for the whole site until it runs out (30 minutes unless you change it, below).
+    * It leaves alone every address a program calls: the game, the updater, the server list, game servers, the API, the downloads. None
+      of them is a browser, so none of them could pass. Those addresses are therefore NOT protected by it; their own limits and
+      signatures are (h9web/README.txt).
+    * It never sees game.havoc9.org, which game servers use for presence, ranks and heartbeats: that name is DNS only (section 3), so its
+      requests do not pass through Cloudflare. The web server answers only those addresses there and 404 to everything else, and it
+      refuses a request for havoc9.org itself that did not come through Cloudflare, so neither is a way around the check. Keep both so.
+    * It is not a login and does not replace one. It does not replace the lock on /admin/ either (section 3, Access).
+
+  SETTING IT UP
+    1. Cloudflare dashboard > havoc9.org > Security > Security rules. (Older guides call this page "WAF".)
+    2. Create rule > Custom rules. Rule name: Human check
+    3. Edit expression, and paste all of this:
+
+(http.host in {"havoc9.org" "www.havoc9.org"})
+and not starts_with(http.request.uri.path, "/api/")
+and not starts_with(http.request.uri.path, "/serverlist/")
+and not starts_with(http.request.uri.path, "/files/")
+and not (starts_with(http.request.uri.path, "/downloads/") and http.request.uri.path ne "/downloads/")
+and not starts_with(http.request.uri.path, "/webclient/game/")
+and not starts_with(http.request.uri.path, "/webclient/engine/")
+and http.request.uri.path ne "/webclient/relay"
+and not starts_with(http.request.uri.path, "/landing/")
+and not starts_with(http.request.uri.path, "/mods/")
+and not starts_with(http.request.uri.path, "/assets/")
+and not starts_with(http.request.uri.path, "/.well-known/")
+and not http.request.uri.path.extension in {"css" "js" "mjs" "png" "gif" "jpg" "jpeg" "webp" "svg" "ico" "woff" "woff2" "mp3" "mp4"}
+and not http.request.uri.path in {"/robots.txt" "/sitemap.xml"}
+and not cf.client.bot
+
+    4. Choose action: Managed Challenge. NOT Block, which would shut everybody out.
+    5. Deploy.
+
+  WHY EACH ADDRESS IS LEFT OUT
+    /api/                  h9web: the game, game servers, the P2P helper and the pages' own requests
+    /serverlist/           the in-game server list and the servers' heartbeats
+    /files/                the updater's files
+    /downloads/...         the packages and release.json (the page /downloads/ itself is checked)
+    /webclient/game/, /webclient/engine/, /webclient/relay
+                           the browser game's files and its connection (the page /webclient/ itself is checked)
+    /landing/, /mods/      pages the game opens in its own window, where a check may not be possible to pass
+    /assets/, and css, js, pictures, fonts and sound anywhere
+                           what those two pages are made of (styles.css and script.js are in the site's root), and link previews. Without
+                           this the game's window shows them without their style and pictures
+    /.well-known/          certificate renewal
+    robots.txt, sitemap.xml, cf.client.bot
+                           search engines and other bots Cloudflare has verified
+    A new page of the site needs nothing: it is checked from its first day. Two things need a line here BEFORE they ship:
+      * a new address that a program calls, outside the ones above, or the program gets the check instead of its answer
+      * a new page that the game opens in its own window, as it does /landing/ and /mods/
+    This file and Cloudflare do not know of each other: change both.
+    The same goes for a script that looks whether the site is up: it asks for one of the addresses above. start-all.ps1, which ends
+    every deploy, asks for /landing/; the home page would answer it 403.
+
+  LINK PREVIEWS
+    If a chat service shows no preview for a link to the site, it is not on Cloudflare's list of verified bots. A line can let it in:
+      and not http.user_agent contains "<PREVIEW-BOT>"
+    A program can claim any user agent, so whoever sends that name skips the check. Add it only if the previews matter to you, and keep the
+    name you chose out of this file: the repository is public.
+
+  HOW LONG A PASS LASTS
+    Security > Settings > Challenge passage. The default is 30 minutes and Cloudflare recommends 15 to 45. Longer means fewer checks for
+    regular visitors, and longer use of a pass that a bot obtained.
+    Another browser or device, a private window or cleared cookies ask again at once. Closing the tab does not.
+
+  TESTING IT (do all of it after each change to the rule)
+    * A private window on https://havoc9.org/ and on https://havoc9.org/forum/ shows the check, then the page. Sign in and post.
+    * From a command line, a page says "cf-mitigated: challenge" and the other addresses do not:
+        curl -s -o NUL -D - https://havoc9.org/
+        curl -s -o NUL -D - https://havoc9.org/api/servers
+        curl -s -o NUL -D - https://havoc9.org/downloads/release.json
+        curl -s -o NUL -D - https://havoc9.org/styles.css
+    * In the game: the server list, the welcome page on joining a server, Browse Content, the updater. On the site: PLAY in the browser.
+    * Security > Analytics > Events lists what the rule stopped. An address in it that a program calls is missing from the rule.
+
+  IF SOMETHING BREAKS
+    Turn the rule off in the Security rules list: everything answers as before at once. Then add the missing address and turn it on again.
+
+  DO NOT USE INSTEAD
+    * Bot Fight Mode: rules cannot skip it, so it also stops the game's own programs.
+    * Under Attack mode for the whole site, for the same reason. It is for an attack in progress, and the game's online parts may stop
+      working while it is on.

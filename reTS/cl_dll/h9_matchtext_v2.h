@@ -75,6 +75,22 @@ struct TextPainter
 
 	// ---- the chat ----
 	static constexpr float CHAT_H = 28, CHAT_PX = 20;
+	// The box behind the say: line, which the engine types in: solid as wide as the vitals, then fading, for a long line. tall: the engine's font's height.
+	static constexpr float TYPE_PAD = 6, TYPE_IN = 12, TYPE_GAP = 6;
+	float TypingH(int tall) { return tall + 2 * ui.S(TYPE_PAD); }
+	void TypingBox(float x, float y, float h)
+	{
+		const float w = ui.S(430), more = ui.S(560), hair = ui.Hair();
+		ui.Grad(x, y, w, h, cmdui::BG, 236, cmdui::BG, 236, true);
+		ui.Grad(x + w, y, more, h, cmdui::BG, 236, cmdui::BG, 0, true);
+		for (int k = 0; k < 2; k++)
+		{
+			const float ey = k ? y + h - hair : y;
+			ui.Grad(x, ey, w, hair, cmdui::PURPLE, 200, cmdui::EDGE, 220, true);
+			ui.Grad(x + w, ey, more, hair, cmdui::EDGE, 220, cmdui::EDGE, 0, true);
+		}
+		ui.Rect(x, y, fmaxf(2, ui.S(3)), h, cmdui::PURPLE, 255);
+	}
 	int ChatW(const char* s) { return ui.TextW(s, cmdui::F_BODY_BOLD, CHAT_PX); }
 	// name: the first part of the line, in the speaker's colour; "" none. more: a line that goes on from the one above has no gap.
 	void Chat(float x, float y, const char* name, cmdui::Rgb nc, const char* text, cmdui::Rgb tc)

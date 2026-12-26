@@ -97,7 +97,7 @@ component keeps its own license text beside it, and is not relicensed.
 | Apache 2.0 | **hyperframes**, HTML-to-video rendering (git submodule of [heygen-com/hyperframes](https://github.com/heygen-com/hyperframes)) | `hyperframes/LICENSE`, `THIRD_PARTY_LICENSES/hyperframes-Apache-2.0.txt` |
 | MIT | **ES**, the command line for Everything (git submodule of [voidtools/ES](https://github.com/voidtools/ES)) | `ES/LICENSE`, `THIRD_PARTY_LICENSES/ES-MIT.txt` |
 | MIT | **TripoSR**, code and weights (Tripo AI and Stability AI), the optional 3D guess of H9 Model Generator: NOT in the repository, fetched by `tools/model_generator/setup.cmd` / `setup.sh` only after a yes (see below) | `THIRD_PARTY_LICENSES/TripoSR-MIT.txt`, `THIRD_PARTY_LICENSES/H9_MODEL_GENERATOR_TRIPOSR.txt` |
-| MIT | **DeltaPatcher**, the download, checks and signatures of Browse Content's mods, inside H9XASH-Updater (git submodule of [2cwldys/deltapatcher](https://github.com/2cwldys/deltapatcher), v0.3.0) | `tools/deltapatcher/LICENSE`, `THIRD_PARTY_LICENSES/DeltaPatcher-MIT.txt` |
+| MIT | **DeltaPatcher**, the download, checks and signatures of Browse Content's mods, inside H9XASH-Updater (git submodule of [2cwldys/deltapatcher](https://github.com/2cwldys/deltapatcher), v0.3.1 and its file check) | `tools/deltapatcher/LICENSE`, `THIRD_PARTY_LICENSES/DeltaPatcher-MIT.txt` |
 | Apache 2.0 | **rust-blender-mcp**, an MCP server that drives a live Blender, for fixing an H9 Model Generator body by hand (git submodule of [EL4CTEO/rust-blender-mcp](https://github.com/EL4CTEO/rust-blender-mcp), v0.5.7) | `rust-blender-mcp/LICENSE`, `THIRD_PARTY_LICENSES/rust-blender-mcp-Apache-2.0.txt` |
 | CC0 1.0 | **MakeHuman's base body** (base mesh, targets, rig and weights from MPFB's assets), the start of H9 Model Generator's optional `--shape blender`: NOT in the repository, fetched by `setup.cmd` / `setup.sh --with-blender` (see below); MPFB's code (GPLv3) is not used | `THIRD_PARTY_LICENSES/MakeHuman-assets-CC0.md`, `THIRD_PARTY_LICENSES/H9_MODEL_GENERATOR_BLENDER.txt` |
 
@@ -127,6 +127,7 @@ their own permissive licenses, which ship in the Emscripten release that `build-
 | `Stripper2-GPLv2.txt` | Stripper2, the GoldSrc entity stripper (Stripper2/) | GPLv2 (or newer) |
 | `SMAK-MIT.txt` | SMAK, the map kit (git submodule of deoroot/SMAK) | MIT |
 | `ES-MIT.txt` | ES, the command line for Everything (git submodule of voidtools/ES) | MIT |
+| `ClamAV-GPLv2.txt` | ClamAV, the scanner of Cisco Talos (git submodule of Cisco-Talos/clamav, at `tools/clamav/`): its source for reference, a program of its own that is neither built nor shipped here | GPLv2 |
 | `DeltaPatcher-MIT.txt` | DeltaPatcher, the mod downloads of H9XASH-Updater (git submodule of 2cwldys/deltapatcher, at `tools/deltapatcher/`) | MIT |
 | `compts-MIT.md` | compts, the Elo plugin backend (compts/) | MIT |
 | `b2executable-GPLv3.txt` | b2executable, the batch-to-exe converter (git submodule of julianollivieira/b2executable, at `bat2exe/`) | GPLv3 |
@@ -209,7 +210,9 @@ their own permissive licenses, which ship in the Emscripten release that `build-
   `linux/LICENSE-*.txt`).
 - **Other GPL tools stay separate programs with their own terms**: **HLFC** (`HLFC/`, GPLv2) and the **SDHLT map
   compilers** (`export-map/compilers-xash/`, `export-map/sdhlt-goldsrc-net/`, GPL with the Valve SDK and id Software
-  terms their `LICENSE.md` names). They are run, never linked into the plugin code.
+  terms their `LICENSE.md` names). They are run, never linked into the plugin code. **ClamAV** (`tools/clamav/`, a git
+  submodule of [Cisco-Talos/clamav](https://github.com/Cisco-Talos/clamav), GPLv2) is not even that: only its source is named
+  here. H9XASH-Updater starts the ClamAV a player has installed, as a program of its own.
 - **Apollo RP** (`H9ApolloRP/`, and upstream itself unchanged as the git submodule `ApolloRP/`, pinned at the commit ORIGIN.txt
   names, from which Legacy Roleplay is built) is by the Apollo RP Team. Its repository had no license file when copied, and it ships
   here with its authors' agreement ([H9ApolloRP/ORIGIN.txt](H9ApolloRP/ORIGIN.txt)). Only what H9 added to it (`H9ApolloRP/`'s

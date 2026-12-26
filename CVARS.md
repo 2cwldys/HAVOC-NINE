@@ -44,6 +44,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `h9_autoconfig` | `1` | H9: exec mapconfigs/&lt;mapname&gt;.cfg once the map and its plugins are up | `engine-h9-autoconfig.patch` |
 | `h9_chatraise` | `16` | raise the chat input line by this many pixels, clear of the HUD in the lower left | `engine-h9-chatinput.patch` |
 | `h9_cursor` | `1` | H9: the mouse cursor of HAVOC 9 in menus and windows, from gfx/h9 (0: the system's own) | `engine-h9-cursor.patch` |
+| `h9_hud_fills` | `1` | 1: the settings of the graphics card stay from one filled rectangle of the HUD to the next (the same picture, less work a frame: radars and bars are hundreds of them); 0: set and put back for each, as before | `engine-h9-hudfills.patch` |
 | `h9_newrenderer` | `0` | HAVOC 9's own renderer: per-pixel lighting, materials, reflections and colour (0 the old renderer, 1 the new) | `engine-h9-newrenderer.patch` |
 | `h9_nr_ao` | `1` | h9_newrenderer: screen-space ambient occlusion in corners and edges (0 off, 1 normal, up to 2) | `engine-h9-newrenderer.patch` |
 | `h9_nr_ao_radius` | `24` | h9_newrenderer: how far ambient occlusion reaches, in map units (4 to 96) | `engine-h9-newrenderer.patch` |
@@ -106,7 +107,9 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `h9_nr_shadow_res` | `4096` | h9_nr_shadows: the shadow atlas's size (2048, 4096 or 8192; bigger holds more lamps at full size) | `engine-h9-newrenderer.patch` |
 | `h9_nr_shadow_self` | `1` | h9_nr_shadows: your own player casts a shadow in first person too (0 off, 1 on) | `engine-h9-newrenderer.patch` |
 | `h9_nr_shadows` | `1` | h9_newrenderer: shadow maps for every lamp the view can see, cast by the world and by players and models (0 off, 1 on; h9_nr_shadow_max caps them) | `engine-h9-newrenderer.patch` |
+| `h9_nr_sheet` | `1` | h9_newrenderer: the lamps, probes and shadow lamps of all the map's faces lie on the graphics card, and a texture's faces are drawn in one go: the same picture, far fewer draw calls (1 where a scene has enough of them to gain by ... | `engine-h9-nrsheet.patch` |
 | `h9_nr_ships` | `1` | h9_newrenderer: the map's light on ships, changing as they move, and their shade on the ground (0 off: drawn as baked, 1 on, between: part of it) | `engine-h9-shiplight.patch` |
+| `h9_nr_slots` | `1` | h9_newrenderer: 1: for a door, a lamp or another thing of the map only the textures it has are gone through (the same picture, less work on a map with many textures and many such things); 0: all of the map's, as before | `engine-h9-nrslots.patch` |
 | `h9_nr_specular` | `1` | h9_newrenderer: highlights from the map's lights (0 off, 1 normal, up to 3) | `engine-h9-newrenderer.patch` |
 | `h9_nr_ssr` | `1` | h9_newrenderer: screen-space reflections of what is on screen, over the probes (0 off, 1 on) | `engine-h9-newrenderer.patch` |
 | `h9_nr_tonemap` | `1` | h9_newrenderer: roll bright light off softly instead of clipping it to white (0 off, 1 on) | `engine-h9-newrenderer.patch` |
@@ -130,6 +133,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `h9_upscale_sharp` | `0.84` | how strongly h9_upscale sharpens (RCAS): 0 none, 1 the most, 0.84 is AMD's recommended 0.25 stops | `engine-h9-upscale.patch` |
 | `h9_world_batch` | `1` | without gl_vbo: 1: the world's faces with one texture go to the graphics driver in one call (the same picture, much less work a frame on a large map); 0: each on its own, as before | `engine-h9-worldbatch.patch` |
 | `h9_world_flat` | `1` | without gl_vbo: 1: what a frame needs of the world's plain faces lies side by side in the memory and is read once for all passes (the same picture, less work a frame on a large map; needs h9_world_batch 1, with h9_newrenderer ... | `engine-h9-worldflat.patch` |
+| `h9_world_list` | `1` | without gl_vbo: 1: the triangles of the world's faces in view are listed once a frame, on the graphics card, for the textures, the details, the lightmaps and h9_newrenderer's pass (the same picture, less work a frame on a large ... | `engine-h9-worldlist.patch` |
 | `sv_h9_relayonly` | `0` | H9: 1: nobody joins this game but its own player and those who come through havoc9.org's relay (a ship in open space; the roleplay plugins set it) | `engine-h9-ships.patch` |
 | `ts_intro` | `1` | play the intro video before the main menu | `engine-h9-intro.patch` |
 | `ts_intro_vol` | `1` | how loud the intro video is: 0 silent, 1 full | `engine-h9-intro.patch` |

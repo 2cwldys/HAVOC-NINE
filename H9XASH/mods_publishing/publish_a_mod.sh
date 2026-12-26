@@ -12,7 +12,7 @@ export LC_ALL=C
 HERE="$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 # DeltaPatcher's command line: this version and no other, by its SHA-256
-DP_VERSION=0.3.1
+DP_VERSION=0.4.0
 DP_BASE="https://github.com/2cwldys/deltapatcher/releases/download/v$DP_VERSION"
 TOOLS="${XDG_DATA_HOME:-$HOME/.local/share}/h9-mod-publisher"
 SIGN_KEY="${XDG_CONFIG_HOME:-$HOME/.config}/deltapatcher/signing-key.pem" # the same one DeltaPatcher's app makes and uses
@@ -127,20 +127,26 @@ need() {
 
 # ---- DeltaPatcher ----
 get_deltapatcher() {
-	local kind want got
+	local kind want got name file
 	case "$(uname -s)-$(uname -m)" in
-		Linux-x86_64) kind=linux-x64 want=6e2f5ac5d4a39a2182e4d8a1aaba03054f1ed878ff1dcc2a8ca2881aefced0d6;;
-		Darwin-arm64) kind=macos-arm64 want=4e053b0026b4bf64a8dc4dedb5b7eab8fea43c35354f3477758b28f0791b150a;;
+		Linux-x86_64) kind=linux-x64 want=4585d50f4b4b6d817085ca0e01001b83730fc22eb1416e97cfd56d31412d01d6;;
+		Darwin-arm64) kind=macos-arm64 want=bd7912601463759407c32965c2339e2e848906e395cd2b956fb98b26539272f3;;
 		*) stop "there is no DeltaPatcher for this computer ($(uname -s) $(uname -m)): https://github.com/2cwldys/deltapatcher";;
 	esac
 	DP="$TOOLS/$DP_VERSION/deltapatcher-cli"
 	[ ! -x "$DP" ] || return 0
 	need tar tar tar tar
 	mkdir -p "$TOOLS/$DP_VERSION"
-	hint "Fetching DeltaPatcher $DP_VERSION (once) ..."
-	# its releases name the file one way or the other
-	curl -fsL --proto '=https' -o "$TOOLS/dp.part" "$DP_BASE/deltapatcher-cli-$kind.tar.gz" ||
-		curl -fL --proto '=https' --progress-bar -o "$TOOLS/dp.part" "$DP_BASE/deltapatcher-$DP_VERSION-cli-$kind.tar.gz" || stop "it could not be downloaded"
+	name="deltapatcher-$DP_VERSION-cli-$kind.tar.gz"
+	rm -f "$TOOLS/dp.part"
+	# the one for Linux comes with the game; the one for macOS, or one that is missing here, is fetched
+	for file in "$HERE/$name" "$HERE/../../H9XASH/mods_publishing/$name"; do
+		if [ -f "$file" ] && [ "$(sha "$file")" = "$want" ]; then cp -- "$file" "$TOOLS/dp.part" || stop "it could not be copied"; break; fi
+	done
+	if [ ! -f "$TOOLS/dp.part" ]; then
+		hint "Fetching DeltaPatcher $DP_VERSION (once) ..."
+		curl -fL --proto '=https' --progress-bar -o "$TOOLS/dp.part" "$DP_BASE/$name" || stop "it could not be downloaded"
+	fi
 	got="$(sha "$TOOLS/dp.part")"
 	if [ "$got" != "$want" ]; then rm -f "$TOOLS/dp.part"; stop "what came is not the DeltaPatcher we expect, so it was deleted. Try again later"; fi
 	tar -xzf "$TOOLS/dp.part" -C "$TOOLS/$DP_VERSION" || stop "it could not be unpacked"

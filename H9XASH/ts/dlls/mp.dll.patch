@@ -1932,3 +1932,17 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    h9_blade_cost_feint 5 to 12.
    INSTALLED 2026-12-24 (cmake Release, no game running): mp.dll SHA256
    5E42548D34FEE8399150AC757FB75C7B00D932BCF53A08D06AD77699A656F84E.
+
+177. Its version details say what it is (2026-12-25; branch dll-version-details; with client.dll item 385; built from the sources of item 176)
+   They were missing: version 0.0.0.0, "unknown", and only reTS named. Now the game's version (1.75c, as a number 1.75.3.0), the commit it was built
+   from, "HAVOC NINE server game library", and the credit and license of reTS. Such details help against false positive flagging.
+   reTS\cmake\version_rc.cmake reads the version from H9XASH\ts\h9_patch.txt and h9_release.txt at every build; nobody types it.
+   Code, data, exports and imports are those of item 176, byte for byte (the same compiler; cmake -G "NMake Makefiles", Release).
+   tools\release-check.mjs --ship refuses a library that says no version.
+   BUILT 2026-12-25 (1686016 bytes), not tried in the game: mp.dll SHA256
+   C0DAF15CC39BC312ABC2C201186EFCEFD39AB587052289E1FE11C18D0EC974E2.
+
+178. Its version details say 1.75d (2026-12-25; with client.dll item 386; built from the sources of item 177)
+   Code, data and relocations are those of item 177, byte for byte.
+   BUILT 2026-12-25 (1686016 bytes): mp.dll SHA256
+   B82E74A86CEEB8C5420912B92794347C32B3CDB9EA9272FAB4C24F131FE0159B.

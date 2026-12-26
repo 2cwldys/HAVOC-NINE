@@ -1,0 +1,27 @@
+/* the Models tab (mods/models/index.html), on top of goldmine.css and mods.css */
+.models-say { margin-top: 1rem; padding: 0.8rem 1rem; border: 1px solid var(--border); background: var(--bg-card); }
+.gold-page .gold-lead { margin: 1rem 0 0; }
+.gold-page .gold-own { margin: 0.6rem 0 0; }
+.in-game .gold-find { top: 0; }
+.in-game #goldGet, .in-game #goldFolder { display: none; } /* the game's window opens no other site */
+
+.models-tools { display: flex; align-items: center; gap: 1.25rem; margin-left: auto; }
+.models-tools .btn { white-space: nowrap; }
+
+.gold-grid > li { position: relative; }
+.models-tick { position: absolute; top: 0; right: 0; width: 46px; height: 46px; border: 0; padding: 0; background: none; cursor: pointer; }
+.models-tick::before { content: ""; position: absolute; inset: 9px; border: 2px solid #fff; background: rgba(13, 7, 16, 0.6); }
+.models-tick:hover::before, .models-tick:focus-visible::before { border-color: var(--gold); }
+.models-tick:focus-visible { outline: 2px solid var(--gold); outline-offset: -4px; }
+.is-chosen .models-tick::before { background: var(--gold); border-color: var(--gold); }
+.is-chosen .models-tick::after { content: ""; position: absolute; left: 19px; top: 13px; width: 7px; height: 13px; border: solid #1a0f05; border-width: 0 3px 3px 0; transform: rotate(45deg); }
+.is-chosen .gold-card { border-color: var(--gold); }
+.models-has { position: absolute; left: 0; bottom: 0; z-index: 1; padding: 0.25rem 0.5rem; background: rgba(13, 7, 16, 0.85); color: var(--gold); font: 600 0.88rem/1.25 var(--font-body); pointer-events: none; }
+.models-tick[hidden], .models-has[hidden], .models-tools[hidden], .models-bar[hidden] { display: none; }
+
+.models-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.7rem 1.5rem; padding: 0.8rem 1.25rem; background: var(--bg-card); border-top: 2px solid var(--gold); }
+.models-bar p { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.models-bar .mods-do { margin: 0; }
+.has-models-bar .gold-grid { padding-bottom: 6rem; }
+
+@media (max-width: 760px) { .models-tools { margin-left: 0; flex-wrap: wrap; gap: 0.5rem 1rem; } }

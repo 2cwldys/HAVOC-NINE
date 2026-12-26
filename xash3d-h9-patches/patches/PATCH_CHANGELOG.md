@@ -169,7 +169,14 @@ about the first kind:
 | 120 | `engine-h9-hudshade.patch` | `ref/gl/gl_draw.c` (`R_Set2DMode`) | ref_gl.dll. A panel of the HUD or a menu that fades from corner to corner is drawn smoothly, not as two triangles of one colour each |
 | 121 | `mainui-h9-letter.patch` | `menus/Main.cpp` | menu.dll. The main menu's corner shows the letter of a patch, H9XASH 1.75a, when `ts/h9_patch.txt` names one |
 | 122 | `engine-h9-winicon.patch` | `engine/platform/sdl2/vid_sdl2.c` (`WIN_SetWindowIcon`, `WIN_SetWindowIconFromDisk` new, `VID_SetWindowIcon`) | xash.dll. The window's icon comes from `ts/h9_logo.ico`, the small and the big one each in its own size. |
-| 123 | `engine-h9-modfolders.patch` | `engine/common/h9_mods.c` (`Mods_ReadNames` new; `s_allowed`, `Mods_ReadOwn`, `Mods_CheckFile`) | xash.dll. A mod may have folders inside `maps` and `mapconfigs`, so it can bring ships in `maps/ships`. The game's own files are known in folders below as well. After `engine-h9-modfiles.patch`. The chain's last link |
+| 123 | `engine-h9-modfolders.patch` | `engine/common/h9_mods.c` (`Mods_ReadNames` new; `s_allowed`, `Mods_ReadOwn`, `Mods_CheckFile`) | xash.dll. A mod may have folders inside `maps` and `mapconfigs`, so it can bring ships in `maps/ships`. The game's own files are known in folders below as well. After `engine-h9-modfiles.patch` |
+| 124 | `engine-h9-texlimit.patch` | `ref/gl/gl_local.h` (`MAX_TEXTURES`), `ref/gl/gl_image.c` (`GL_AllocTexture`, `GL_LoadTexture`, `GL_LoadTextureArray`, `GL_LoadTextureFromBuffer`, `R_TextureList_f`), `ref/gl/gl_rsurf.c` (`GL_LightmapsNeedLarge` new; `GL_BuildLightmaps`, `LM_UploadBlock`) | ref_gl.dll. Room for 32768 textures, not 8192: a big map no longer ends in "GL_AllocTexture: MAX_TEXTURES limit exceeds" (issue 69). A map with too many faces for 256 lightmap pages of 128 x 128 gets pages of 1024 x 1024 by itself. After `engine-h9-worldflat.patch`. |
+| 125 | `engine-h9-nrsheet.patch` | `ref/gl/gl_newrender.c` (`NR_Sheet*`, `NR_WithSheet`, `NR_PickFaceShadows`, `NR_FaceShadowBox`, `NR_ShadowTile`, `NR_ShadowPlace`, `NR_LightVectors`, `NR_OrderedTexture` new; `nr_surface_vs`, `nr_surface_fs`, `NR_Compile`'s callers, `NR_SetFaceShadows`, `NR_SetLights`, `NR_DrawOrdered`, `NR_DrawList`, `R_NewRenderDrawWorld`) | ref_gl.dll. `h9_nr_sheet` (1, not saved). `h9_newrenderer`'s pass over the map: what each face has of its own lies in textures on the card, so a texture's faces go in one call. Taken only where a scene has enough draw calls to gain by it. After `engine-h9-nrpick.patch`, `engine-h9-manylights.patch` |
+| 126 | `engine-h9-worldlist.patch` | `ref/gl/gl_rsurf.c` (`WF_BuildList`, `WF_List`, `WF_ListTexture`, `WF_DrawPart`, `WF_GatherPart`, `WF_DrawSegment` new; the passes of the plain faces), `gl_newrender.c` (`NR_SheetList` new; the order and the vertex buffer), `gl_local.h`, `gl_opengl.c` | ref_gl.dll. `h9_world_list` (1, not saved). The triangles of all plain faces in view are listed once a frame, for all passes. Needs `h9_world_flat` 1. After `engine-h9-worldflat.patch`, `engine-h9-nrsheet.patch` |
+| 127 | `engine-h9-hudfills.patch` | `ref/gl/gl_context.c` (`R_FillsEnd`, `Fills_*` new; `CL_FillRGBA`, the tables `gReffuncs`, `R_FillRenderAPI`, `R_FillTriAPI`), `gl_local.h`, `gl_opengl.c` | ref_gl.dll. `h9_hud_fills` (1, not saved). The card's settings stay from one filled rectangle of the HUD to the next. |
+| 128 | `engine-h9-nrslots.patch` | `ref/gl/gl_newrender.c` (`NR_DrawList`) | ref_gl.dll. `h9_nr_slots` (1, not saved). For a door, a lamp or another thing of the map `h9_newrenderer` goes through the textures it has, not through all of the map's. After `engine-h9-nrsheet.patch` |
+| 129 | `engine-h9-menurepair.patch` | `engine/client/cl_h9update.c` (`H9Upd_Run_f`, `CL_H9Upd_Init`) | xash.dll. `h9_update repair`: the updater with `--no-hd --force --repair`. After `engine-h9-update.patch`, `engine-h9-tlsverify.patch` and `engine-h9-mods.patch` |
+| 130 | `mainui-h9-menurepair.patch` | `menus/Main.cpp` (`CMenuH9RepairDialog`, `CMenuMain::H9UpdateCb` new; `CMenuH9UpdateButton`) | menu.dll. Up to Date and Ahead of Update can be clicked: a warning with YES and NO, and YES runs `h9_update repair`. After `mainui-h9-update.patch`, `mainui-h9-tlsreason.patch` and `mainui-h9-letter.patch`. The chain's last link |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3960,3 +3967,93 @@ Tried in the game on ts_dojo, 1280x720, team deathmatch, the scoreboard open: th
 - `Mods_ReadNames`: the names of the game's own files are read from the folders below too, so a mod cannot take the place of `maps/ships/cargoship.bsp`.
 - The same rule is in tools/updater/h9mods.py, h9web/modules/mods/rules.js and tools/mods_publishing.
 - Nothing changes in the browser build.
+
+### 2026-12-25 -- engine-h9-texlimit.patch: big maps have room for their textures (new, issue 69)
+
+What a player saw (issue 69): a big map ended the game with "GL_AllocTexture: MAX_TEXTURES limit exceeds", and had not in 1.74.
+
+- Why: the renderer had 8192 places for textures, and every map, model and sprite shares them. HAVOC 9's own models and sprites take most of a third to more
+  than half before the map has any: counted with `texturelist`, 1.74 against 1.75c, ts_casa 3311 and 3436, h9_tsrp_hive 5483 and 5858. The new weapons, tools
+  and icons of 1.75 are the difference. `h9_newrenderer 1` makes a normal map for each of the map's textures, so the map's share doubles (the hive: 6439 and 6820),
+  and a change of map holds some of both maps for a moment. No texture is left behind by a change of map: ts_casa, the hive, ts_casa again came to 3488.
+  With `h9_newrenderer 1` up to 1536 normal maps of earlier maps are kept on purpose, so that going back is quick (4377 the second time); that was so in 1.74.
+- `ref/gl/gl_local.h`: `MAX_TEXTURES` is 32768. That is the most the number's narrowest holders can take, `decal_t::texture` and `cl.decal_index` (signed shorts).
+  The arrays of that size are `gl_textures`, its hash table, `fullbright_surfaces` and `detail_surfaces`: 9.6 MB more memory. No frame walks them whole.
+- `ref/gl/gl_image.c` (`GL_AllocTexture`): when even these are full the game goes on, says so in the console and leaves the texture out (0, drawn with the default one).
+  The last 257 places are kept for the lightmaps, which come last. `texturelist` says how many there is room for.
+- `ref/gl/gl_rsurf.c` (`GL_LightmapsNeedLarge`): the next limit such a map meets is 256 lightmap pages, "LM_UploadBlock: full". A map whose faces need more than half
+  of them at 128 x 128 gets pages of 1024 x 1024, as `r_large_lightmaps 1` gives every map.
+- No code of it is for one system alone, so WEB_PARITY.json has no entry for it; the browser build gets the same source with its next build.
+- `ref/soft` keeps its own 8192: it is not shipped.
+
+Tried in hidden games (GeForce RTX 5060 Ti, 1280x720), with maps made for it out of ts_casa. 4,904 textures: 1.74 ran it with 8,040 places taken, 1.75c ended with
+the error, this one runs it with 8,166, and with `h9_newrenderer 1` with 13,077. 31,104 textures: runs, with models left out and the console's line; those models stay
+bare on the next map too, until the game is started again. ts_casa with lightmaps 3.2 times finer: 1.75c ended with "LM_UploadBlock: full", this one has 5 pages.
+ts_casa, h9_st_rustwater and h9_tsrp_newbyzantium have the lightmap pages they had.
+
+### 2026-12-25 -- engine-h9-nrsheet.patch, engine-h9-worldlist.patch, engine-h9-hudfills.patch: more frames, the same picture (new)
+
+What changed: see rows 125 to 127.
+
+- nrsheet: `h9_newrenderer`'s pass over the map set each face's lamps, seam, probes and shadow lamps between two draw calls, about 4,000 calls a frame on an open
+  Strategy map. Now they lie in a texture, a row for each kind of face, worked out when the map's order is (10 to 27 ms, at the start of a map). Each corner has
+  its kind's number, the shader reads the row, the probes are the layers of one cubemap array, and only the shadow lamps that changed are sent. Reading costs
+  the card about half a millisecond at 1920 x 1080 (GeForce RTX 5060 Ti), so the sheet is taken from 700 of the old way's draw calls on and until they fall under
+  450 (`NR_SHEET_FROM`, `NR_SHEET_UNTIL`); a small map or a room is drawn as before. `h9_nr_sheet 2` takes it always. A card without GLSL 1.30 or cubemap arrays, a
+  shader that does not compile, or a map too large for it: the old way, by itself.
+- worldlist: the plain faces' triangles were gathered again for each pass (textures, details, lightmaps, the new renderer's). Now once a frame, in one index
+  buffer all passes share. For both renderers.
+- hudfills: the HUD draws about 1,700 filled rectangles a frame, and each switched the texture off and the blending on and both back. Now the switching back waits for the first call that is
+  not another rectangle. **A new entry in `gReffuncs`, `R_FillRenderAPI` or `R_FillTriAPI` that draws or changes the card's settings must go through a `Fills_`
+  function too.**
+- Each has its cvar, 0 is the way before. `H9XASH/ref_gl.dll` is built with /d1trimfile and /PDBALTPATH, so it holds no folder names of the machine that built it.
+
+Verified, at 1920 x 1080, all three at 0 against all three at 1 in the same scene, with a renderer that also measures (ms a frame):
+h9_st_rustwater with bots: 19.4 to 9.4 (the Republic's base), 11.5 to 6.8 (the middle), 19.2 to 9.3 (the Insurrection's base); in snow at 1280 x 720 23.8 to 10.9; a battle that
+moves 24.6 to 13.4; with `h9_newrenderer 0` 11.1 to 8.0. h9_tsrp_newbyzantium in the town 60.3 to 36.6. rc_rally01 3.6 to 2.0. h9_mw_asteroid 4.3 to 2.8.
+h9_te_neuropolis 9.6 to 8.7 and 11.9 to 9.9. ts_dojo, ts_frigid, ts_neobaroque, xenoncity_final, adv_space_derelict_1: the same within the measurement.
+Pictures with the game paused: at most 3 of 255 apart on at most 0.013 % of the pixels where nothing moves by itself (rounding).
+In one start, four changes of map and each cvar here and of rows 108 to 111 switched in play: no new OpenGL error.
+h9chain: the links apply plain, and each builds.
+
+NOT verified: another make of graphics card; Linux; the browser build (its `gl2_shim` has no cubemap arrays, so nrsheet stays off there; the other two are to be
+tried when the browser build is made next).
+
+### 2026-12-25 -- engine-h9-worldlist.patch (again), engine-h9-nrslots.patch (new): maps with many textures
+
+- worldlist: its first version was slower than no list on a map with hundreds of textures (h9_tsrp_newbyzantium: 29.5 ms a frame against 26.9). Two reasons. The
+  lightmaps' pass made a draw call of every texture's part of a page: short parts now go together (`WF_GatherPart`). And a map that changes its light
+  once after it has loaded sent every face in view to the lightmaps' chains from then on, in every frame, as `h9_world_flat` alone still does: the list
+  has a face's lightmap brought up to date once for each change of its light and draws the face with the rest.
+- nrslots: `NR_DrawList` ran through all of the map's textures twice for every brush entity. `h9_nr_slots 0`: as before.
+
+Verified, in ms a frame at 1920 x 1080, the lightmaps' and textures' passes of h9_tsrp_newbyzantium together: 4.3 with the first version, 0.95 without the list, 0.25 now.
+A whole frame there: all four cvars 0 37.2, all 1 28.9. h9_st_rustwater, the Republic's base: 12.0 without the list, 8.4 with it. Doors and lamps on
+h9_tsrp_newbyzantium with nrslots: 8.0 to 5.1 in one run, 2.45 to 2.33 in another (the graphics driver shares its work out differently from start to start).
+Pictures with the game paused, on h9_tsrp_newbyzantium, h9_st_rustwater, ts_neobaroque, xenoncity_final and h9_te_neuropolis: at most 3 of 255 apart.
+
+### 2026-12-25 -- the four links above, after engine-h9-texlimit.patch (merge of renderer-fps)
+
+The two lines of work met here: the links apply after engine-h9-texlimit.patch without a change of theirs but the line numbers. `H9XASH/ref_gl.dll` is built from both.
+Verified again with it: h9_st_rustwater, the Republic's base, 20.7 to 9.3 ms a frame; h9_te_neuropolis with `r_large_lightmaps 1` (pages of 1024 x 1024, as texlimit
+gives a big map) 13.3 to 9.6; pictures with the game paused at most 3 of 255 apart.
+
+### 2026-12-26 -- engine-h9-menurepair.patch (new), mainui-h9-menurepair.patch (new): a game that is up to date, or ahead, can be repaired
+
+What changed: see rows 129 and 130.
+
+- Up to Date and Ahead of Update were grey. Now a click opens a warning that says what a repair does, with YES and NO; NO and Escape change nothing. YES runs
+  `h9_update repair`: the game closes, the updater puts back every game file that differs from the published one, and the game starts again. Files the player
+  added, settings and saves stay; the updater's `--rollback` undoes it.
+- `--repair` is new in the updater: every file is read in full. Without it a file whose size and time did not change since the last update is taken as
+  unchanged, so a file damaged that way still counted as up to date. The engine gives `--repair` only to `updater/h9xash-update.exe`, which every update keeps
+  current; the ZIP's own `H9XASH-Updater.exe` may be older and would stop at an option it does not know.
+- `--force` goes with it, because the updater leaves a game folder inside a source checkout alone without it, and Ahead of Update is what such a folder shows.
+- Update Game and Repair Game ask what they asked before. The hints of the row are shorter.
+
+Verified, with the real client on a desktop of its own and a stand-in for the site on 127.0.0.1: the row says Up to Date with build 1.75 there, Ahead of Update with 1.74
+and Update Game with 1.76; both warnings; NO closes the warning and nothing starts; YES starts the updater with `--no-hd --force --repair` and the game closes by itself 1.5
+seconds later. `tools/updater/test_updater.py`: a source checkout is refused without `--force`, repaired with it, an added file and config.cfg stay, `--rollback` brings
+the changed files back; a file damaged with its size and time as they were is found by `--repair` alone.
+
+NOT verified: the mouse (the test ignores it, the keys were used); Linux.

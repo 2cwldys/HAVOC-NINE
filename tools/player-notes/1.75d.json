@@ -1,0 +1,110 @@
+{
+ "version": "1.75d",
+ "title": "Big maps: more frames, and room for all their textures",
+ "date": "",
+ "lines": [
+  {
+   "id": 1,
+   "section": "Graphics and sound",
+   "text": "Large open maps run much faster with the new renderer, on the biggest ones with up to about twice the frames. They look the same as before.",
+   "fixed": true
+  },
+  {
+   "id": 2,
+   "section": "Fixes",
+   "text": "The game's own files now state their version and maker, which helps against false positive flagging.",
+   "fixed": true
+  },
+  {
+   "id": 3,
+   "section": "Fixes",
+   "text": "Very big maps no longer end the game with a texture limit error: there is room for four times as many textures now.",
+   "fixed": true
+  },
+  {
+   "id": 4,
+   "section": "Fixes",
+   "text": "The menu's Update Game button now runs the newest updater, which also handles mods that have folders inside maps."
+  },
+  {
+   "id": 5,
+   "section": "Menus and screen",
+   "text": "In the new look, the chat line you type has its own purple box clear of the health panel, and chat in Roleplay and Adventure has dark plates behind its text."
+  },
+  {
+   "id": 6,
+   "section": "New",
+   "text": "Browse Content has a Models tab: with a HAVOC 9 account you can install any of 1,864 community player models in the game, one, several or all of them, and remove them again."
+  },
+  {
+   "id": 7,
+   "section": "Website",
+   "text": "The model goldmine shows more than 1,800 player models of The Specialists Archive. Each one turns all the way round, and you can search them or download all of them at once."
+  },
+  {
+   "id": 8,
+   "section": "New",
+   "text": "Browse Content looks into a mod's files before it installs them. A file that is not what its name says, or a damaged model or map, is refused, and nothing in your game changes."
+  },
+  {
+   "id": 9,
+   "section": "New",
+   "text": "The scripts to publish a mod bring DeltaPatcher 0.4.0 along, for Windows and for Linux."
+  },
+  {
+   "id": 10,
+   "section": "Servers and hosting",
+   "text": "The Linux server package has EntMod and HookMod now, as the Windows one does."
+  },
+  {
+   "id": 11,
+   "section": "Menus and screen",
+   "text": "Up to Date and Ahead of Update in the main menu can be clicked now to repair your game. A warning asks first, YES or NO, and then every damaged or changed game file is put back."
+  }
+ ],
+ "commits": {
+  "2529715434": 0,
+  "8bb0fb60a6": 0,
+  "4379405fa2": 0,
+  "e58d41a441": 0,
+  "54e5ab1871": 0,
+  "0777593d0a": 0,
+  "b6a17ee3af": 0,
+  "8a6f92d4d7": 0,
+  "8fadf6c0c7": 0,
+  "302d83b82f": 0,
+  "a9f47132f7": 0,
+  "287261f12e": 1,
+  "276a02522a": 1,
+  "9fe09a78b8": 2,
+  "9f324303c9": 3,
+  "704f41ba4a": 0,
+  "4e2bc568fb": 0,
+  "0251b3f3a7": 4,
+  "6564017fd9": 0,
+  "7f41dd2a66": 0,
+  "5594f1aafe": 5,
+  "75cf406e7a": 0,
+  "fe7964f066": 0,
+  "e4d4998e05": 0,
+  "e307a94a6f": 7,
+  "ebf91ad4bf": 6,
+  "f56ad75a47": 7,
+  "813bff96b9": 0,
+  "ee4cf08577": 6,
+  "0ff0bdd924": 0,
+  "e2b38dde84": 0,
+  "f754c3810b": 0,
+  "205c4170ca": 7,
+  "262b7b5791": 7,
+  "6c45278676": 10,
+  "1611fe2e40": 0,
+  "6a2d9581a5": 0,
+  "ab089a0f13": 8,
+  "1121701c70": 0,
+  "3cdbe6821a": 9,
+  "35de6ba384": 0,
+  "3d99505360": 0,
+  "f71976f84a": 11
+ }
+}

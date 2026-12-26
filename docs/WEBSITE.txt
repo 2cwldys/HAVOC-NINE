@@ -59,7 +59,8 @@
                            are. index.html, styles.css, script.js; a folder
                            for each page (play, servers, downloads, forum,
                            community, ladder, media, museum, join, credits,
-                           link, account, admin); assets\ (their scripts,
+                           link, account, admin, goldmine: the model gallery,
+                           docs\GOLDMINE.txt); assets\ (their scripts,
                            styles and pictures); webclient\ (the web client's
                            page and loader); deploy\ (the nginx and
                            certificate scripts of a Linux host, never served).
@@ -741,4 +742,7 @@
    vps\windows\README-WINDOWS.txt       a Windows server, step by step
    havoc9.org\webclient\DEPLOY.txt      the web client, nginx, backups on a VPS
    serverlist-bot\README.md             the server list
+   docs\GOLDMINE.txt                    the model gallery: mark a model as NSFW,
+                                        make its pictures, the Models tab in
+                                        the game
    docs\BUILDING.txt                    every other build

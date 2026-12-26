@@ -13,9 +13,10 @@ Rebuilt 2026-12-23: mainui-h9-mods.patch: Browse Content in place of Change game
 Rebuilt 2026-12-23 (later): mainui-h9-smokeall.patch: the smoke stays behind every screen of the menu. Built with waf from the whole chain in a folder of its own.
 Rebuilt 2026-12-23 (last): mainui-h9-modfiles.patch: the buttons Files and Open folder under Installed, and which HAVOC 9 a mod is made for. Built with waf from the whole chain in a folder of its own.
 Rebuilt 2026-12-23 (evening): mainui-h9-letter.patch: the corner shows the letter of a patch, H9XASH 1.75a, when ts/h9_patch.txt names one. Built with waf from the whole chain in a folder of its own; the source is those patches.
+Rebuilt 2026-12-26: mainui-h9-menurepair.patch: Up to Date and Ahead of Update can be clicked to repair the game, after a warning with YES and NO; the hints of the row are shorter. Built by xash.bat from the whole chain.
 Size          : 1402880 bytes
-SHA256        : 0574366812B0DDBA6442EB1EA609510CDB4EC0C5F30404FB791E8575187ADDC9
-MD5           : 7DCB8E048580AB5B81F9DD0E006EB452
+SHA256        : DA49E2589044560395978A51D2BE2131F6CCD25444E23A1CF90693BDA93F65DC
+MD5           : EF32295D250A88D4D56CB690A40D3AE7
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e. Below is the whole
 source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
@@ -41,6 +42,7 @@ mainui-h9-ships.patch (Board your ship in the server browser: the ships of the l
 mainui-h9-ships.patch (Board your ship in the server browser: the ships of the linked account, and starting a game for one in open space), mainui-h9-cursor.patch (a hand over what can be clicked, with h9_cursor 1), mainui-h9-mainmenu.patch (Resume game and Disconnect go when the game ends with the menu open), mainui-h9-windows.patch (Options: Reset windows), mainui-h9-update.patch (Update Game beside Link your Account, for a linked game; the build and the H9 helmet in the corner), mainui-h9-medal.patch (the server browser's ranked medal in place of [UNRANKED] in the name)
 mainui-h9-ships.patch (Board your ship in the server browser: the ships of the linked account, and starting a game for one in open space), mainui-h9-cursor.patch (a hand over what can be clicked, with h9_cursor 1), mainui-h9-mainmenu.patch (Resume game and Disconnect go when the game ends with the menu open), mainui-h9-windows.patch (Options: Reset windows), mainui-h9-update.patch (Update Game beside Link your Account, for a linked game; the build and the H9 helmet in the corner), mainui-h9-medal.patch (the server browser's ranked medal in place of [UNRANKED] in the name), mainui-h9-links.patch (GitHub, Discord and website buttons beside minimize and close, from ts\h9_links.ini, each asking first)
 2026-12-21: the newest history block and the diff below are the chain's own through mainui-h9-viewdist.patch (the View distance slider), the source the installed menu.dll was built from.
+mainui-h9-ships.patch (Board your ship in the server browser: the ships of the linked account, and starting a game for one in open space), mainui-h9-cursor.patch (a hand over what can be clicked, with h9_cursor 1), mainui-h9-mainmenu.patch (Resume game and Disconnect go when the game ends with the menu open), mainui-h9-windows.patch (Options: Reset windows), mainui-h9-update.patch (Update Game beside Link your Account, for a linked game; the build and the H9 helmet in the corner), mainui-h9-medal.patch (the server browser's ranked medal in place of [UNRANKED] in the name), mainui-h9-links.patch (GitHub, Discord and website buttons beside minimize and close, from ts\h9_links.ini, each asking first), mainui-h9-tlsreason.patch (the update line says why, when the site's certificate was refused), mainui-h9-menuhelm.patch (the website's helmet, whose eyes follow the mouse, HAVOC 9 beside it and smoke the mouse stirs, in the main menu; ui_menu_logo and ui_menu_smoke, both in Video options; ui_menu_smoke_strength), mainui-h9-mods.patch (Browse Content in place of Change game: Browse, the mods installed in ts_mods, and Full conversions, which is all of Change game), mainui-h9-menurepair.patch (Up to Date and Ahead of Update can be repaired, after a warning with YES and NO; shorter hints)
 == Patch history ==
 Generated Wed 10/21/2026 23:42:19.26, from branch h9 at 7129989e, upstream FWGS master e8d773ea:
 Working tree status for these paths (anything listed is not committed, and is in the diff):
@@ -1226,20 +1228,95 @@ Commits on h9 since upstream that touch these paths, oldest first:
 In 3rdparty/mainui, since its upstream commit bb47191cec4f26093503be9f976d6f087886c403:
 Diff sha256 d797519f8172488552411152a36d4427b450623d596118f3e866c57b93de6db7, the diff below.
 
+Generated Sat 12/26/2026  4:46:40.36, from branch h9 at e8d773ea, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M BaseMenu.cpp
+ M BaseMenu.h
+ M Utils.h
+ M controls/Action.h
+ M controls/BackgroundBitmap.cpp
+ M controls/BackgroundBitmap.h
+ M controls/BaseItem.h
+ M controls/CheckBox.h
+ M controls/DropDown.h
+ M controls/PicButton.h
+ M controls/Switch.h
+ M controls/Table.h
+ M enginecallback_menu.h
+ M menus/Configuration.cpp
+ M menus/ConnectionProgress.cpp
+ M menus/CreateGame.cpp
+ M menus/CustomGame.cpp
+ M menus/Main.cpp
+ M menus/PlayerSetup.cpp
+ M menus/ServerBrowser.cpp
+ M menus/VideoOptions.cpp
+ M sdk_includes/common/xash3d_types.h
+ M sdk_includes/engine/menu_int.h
+ M sdk_includes/public/build.h
+ M sdk_includes/public/buildenums.h
+?? controls/H9MenuLogo.cpp
+?? controls/H9MenuLogo.h
+?? controls/H9Mods.cpp
+?? controls/H9Mods.h
+?? menus/H9Ships.cpp
+?? menus/H9Ships.h
+Commits on h9 since upstream that touch these paths, oldest first:
+In 3rdparty/mainui, since its upstream commit bb47191cec4f26093503be9f976d6f087886c403:
+Lines of the previous diff that this build replaced, kept here:
++it reads Checking for updates until the engine knows, then Up to Date (grey), Ahead of Update (grey: an experimental
++build), Repair Game (the files differ: the same question, which puts the published files back), Update Game with a purple gauntleted hand
++				SetNameAndStatus( L( "Up to Date" ), L( "This game is the build havoc9.org publishes" ));
++					snprintf( m_hint, sizeof( m_hint ), L( "A patch is ready (%s): update the game, the HD textures or both" ), m_info );
++				else SetNameAndStatus( L( "Update Game" ), L( "A newer build is out: update the game, the HD textures or both" ));
++				SetNameAndStatus( L( "Ahead of Update" ), L( "You are working with an experimental build of HAVOC 9." ));
++				snprintf( m_hint, sizeof( m_hint ), L( "Your files differ from build %s (%s): put the published files back" ),
++				SetNameAndStatus( L( "Unreachable" ), L( "havoc9.org can't be reached to check for updates" ));
++				SetGrayed( state != NEWER && state != REPAIR );
++	h9update.onReleased = h9updateDialog.MakeOpenEvent();
++		snprintf( text, sizeof( text ), "H9XASH %s", have );
++	CMenuSlider	viewdist; // H9: cl_h9_viewdist, the view distance (mainui-h9-viewdist.patch)
++(1.73 x its sv_zmax, the far clip) or so many units, no nearer than 2048: the slider runs from 2,048 at the left to 62,000 at
++0.95 of its way, and its right end is 0. Written as it moves, as gamma is.
++#define H9_VD_NEAR	2048.0f
++	testImage.SetRect( 390, 225, 400, 375 ); // H9: smaller, the same shape: the view distance goes under it
+ 	int height = 280;
+ 	hudscale.SetCoord( 72, height );
+ 	height += 50;
++	smooth.SetCoord( 390, 690 );
++	bloom.SetCoord( 640, 690 );
++	// H9 (mainui-h9-viewdist.patch): the view distance, under the test picture
++	viewdist.szStatusText = L( "How far you see: past it nothing is drawn and the fog ends there. Right: as far as the server lets you" );
++	viewdist.SetCoord( 390, 625 );
+ 	SET_EVENT_MULTI( msgBox.onNegative,
+Diff sha256 812b336fe383e3e800486805e4bb5965e0f80d2aed7fa396bc4f28a2de2538da, the diff below.
+
 diff --git a/3rdparty/mainui/BaseMenu.cpp b/3rdparty/mainui/BaseMenu.cpp
-index c26d609..398edb1 100644
+index 7b727eb..cfa3303 100755
 --- a/3rdparty/mainui/BaseMenu.cpp
 +++ b/3rdparty/mainui/BaseMenu.cpp
-@@ -36,6 +36,8 @@ cvar_t		*ui_show_window_stack;
+@@ -27,6 +27,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+ #include "Btns.h"
+ #include "YesNoMessageBox.h"
+ #include "BackgroundBitmap.h"
++#include "H9MenuLogo.h"
+ #include "FontManager.h"
+ #include "cursor_type.h"
+ #include "utflib.h"
+@@ -36,7 +37,12 @@ cvar_t		*ui_show_window_stack;
  cvar_t		*ui_borderclip;
  cvar_t		*ui_prefer_won_background;
  cvar_t		*ui_background_stretch;
 +cvar_t		*ui_background_video;
 +cvar_t		*ui_background_video_file;
  cvar_t		*ui_logohorizontal;
++cvar_t		*ui_menu_logo;
++cvar_t		*ui_menu_smoke;
++cvar_t		*ui_menu_smoke_strength;
  
  uiStatic_t	uiStatic;
-@@ -52,7 +54,7 @@ const char	*uiSounds[] = {
+ static CMenuEntry	*s_pEntries = NULL;
+@@ -52,7 +58,7 @@ const char	*uiSounds[] = {
  	"media/launch_deny2.wav",
  	"media/launch_select1.wav",
  	"media/launch_deny1.wav",
@@ -1248,7 +1325,7 @@ index c26d609..398edb1 100644
  	""
  };
  
-@@ -496,6 +498,11 @@ int UI_DrawString( HFont font, int x, int y, int w, int h,
+@@ -496,6 +502,11 @@ int UI_DrawString( HFont font, int x, int y, int w, int h,
  	return maxX;
  }
  
@@ -1260,7 +1337,7 @@ index c26d609..398edb1 100644
  /*
  =================
  UI_DrawMouseCursor
-@@ -569,6 +576,12 @@ bool UI_StartBackGroundMap( void )
+@@ -569,6 +580,12 @@ bool UI_StartBackGroundMap( void )
  	if( CL_IsActive() || EngFuncs::GetCvarFloat( "cl_background" ) != 0.0f || gpGlobals->demoplayback )
  		return false;
  
@@ -1273,7 +1350,7 @@ index c26d609..398edb1 100644
  	int bgmapid = EngFuncs::RandomLong( 0, uiStatic.bgmaps.Count() - 1 );
  
  	char cmd[128];
-@@ -624,6 +637,29 @@ static bool UI_UpdateWindowInsets( void )
+@@ -624,6 +641,29 @@ static bool UI_UpdateWindowInsets( void )
  	return changed;
  }
  
@@ -1303,7 +1380,7 @@ index c26d609..398edb1 100644
  /*
  =================
  UI_UpdateMenu
-@@ -674,6 +710,28 @@ void UI_UpdateMenu( float flTime )
+@@ -674,6 +714,28 @@ void UI_UpdateMenu( float flTime )
  	if( uiStatic.client.IsActive( ))
  		uiStatic.client.Update();
  
@@ -1332,7 +1409,7 @@ index c26d609..398edb1 100644
  	if( !uiStatic.menu.IsActive( ))
  		return;
  
-@@ -693,7 +751,7 @@ void UI_UpdateMenu( float flTime )
+@@ -693,7 +755,7 @@ void UI_UpdateMenu( float flTime )
  				return;
  
  			// load background track
@@ -1341,7 +1418,7 @@ index c26d609..398edb1 100644
  				EngFuncs::PlayBackgroundTrack( "media/gamestartup", "media/gamestartup" );
  		}
  
-@@ -703,6 +761,10 @@ void UI_UpdateMenu( float flTime )
+@@ -703,10 +765,15 @@ void UI_UpdateMenu( float flTime )
  	// draw cursor
  	UI_DrawMouseCursor();
  
@@ -1352,7 +1429,12 @@ index c26d609..398edb1 100644
  	// background doesn't need to be drawn with transparency
  	bool enableAlphaFactor = uiStatic.enableAlphaFactor;
  	uiStatic.enableAlphaFactor = false;
-@@ -1179,6 +1241,11 @@ void UI_Init( void )
+ 	uiStatic.background->Draw();
++	UI_H9Backdrop(); // H9: the smoke
+ 	uiStatic.enableAlphaFactor = enableAlphaFactor;
+ 
+ 	uiStatic.menu.Update();
+@@ -1179,7 +1246,20 @@ void UI_Init( void )
  	ui_borderclip = EngFuncs::CvarRegister( "ui_borderclip", "0", FCVAR_ARCHIVE );
  	ui_prefer_won_background = EngFuncs::CvarRegister( "ui_prefer_won_background", "0", FCVAR_ARCHIVE );
  	ui_background_stretch = EngFuncs::CvarRegister( "ui_background_stretch", "0", FCVAR_ARCHIVE );
@@ -1362,23 +1444,36 @@ index c26d609..398edb1 100644
 +	// menu_bg_video_resolved.cfg (exec'd from userconfig.cfg)
 +	ui_background_video_file = EngFuncs::CvarRegister( "ui_background_video_file", "mainmenu_bg.avi", FCVAR_ARCHIVE );
  	ui_logohorizontal = EngFuncs::CvarRegister( "ui_logohorizontal", "0", FCVAR_ARCHIVE );
++	// H9: the main menu's helmet with the name, and its smoke (controls/H9MenuLogo.cpp); Video options has a switch for each
++	ui_menu_logo = EngFuncs::CvarRegister( "ui_menu_logo", "1", FCVAR_ARCHIVE );
++	ui_menu_smoke_strength = EngFuncs::CvarRegister( "ui_menu_smoke_strength", "1", FCVAR_ARCHIVE );
++#if defined( __EMSCRIPTEN__ )
++	ui_menu_smoke = EngFuncs::CvarRegister( "ui_menu_smoke", "0", FCVAR_ARCHIVE ); // not measured in a browser yet
++#else
++	ui_menu_smoke = EngFuncs::CvarRegister( "ui_menu_smoke", "1", FCVAR_ARCHIVE );
++#endif
  
  	// show cl_predict dialog
+ 	EngFuncs::CvarRegister( "menu_mp_firsttime2", "1", FCVAR_ARCHIVE );
 diff --git a/3rdparty/mainui/BaseMenu.h b/3rdparty/mainui/BaseMenu.h
-index 75525a5..8fca177 100644
+index ae05457..b7ef670 100755
 --- a/3rdparty/mainui/BaseMenu.h
 +++ b/3rdparty/mainui/BaseMenu.h
-@@ -61,6 +61,8 @@ extern cvar_t   *ui_show_window_stack;
+@@ -61,7 +61,12 @@ extern cvar_t   *ui_show_window_stack;
  extern cvar_t	*ui_borderclip;
  extern cvar_t	*ui_prefer_won_background;
  extern cvar_t	*ui_background_stretch;
 +extern cvar_t	*ui_background_video;
 +extern cvar_t	*ui_background_video_file;
  extern cvar_t	*ui_logohorizontal;
++extern cvar_t	*ui_menu_logo;  // H9: the main menu's helmet and name, controls/H9MenuLogo.cpp
++extern cvar_t	*ui_menu_smoke; // and its smoke
++extern cvar_t	*ui_menu_smoke_strength;
  
  enum EUISounds
+ {
 diff --git a/3rdparty/mainui/Utils.h b/3rdparty/mainui/Utils.h
-index 97b9b8b..0a20e7d 100644
+index 5630b3e..a684101 100644
 --- a/3rdparty/mainui/Utils.h
 +++ b/3rdparty/mainui/Utils.h
 @@ -64,6 +64,7 @@ void UI_ConnectionProgress_Precache( void );
@@ -1390,7 +1485,7 @@ index 97b9b8b..0a20e7d 100644
  // defined as exported to keep compatibility with old interface
  extern "C" EXPORT void AddTouchButtonToList( const char *name, const char *texture, const char *command, unsigned char *color, int flags );
 diff --git a/3rdparty/mainui/controls/Action.h b/3rdparty/mainui/controls/Action.h
-index f6bd068..37a6ccf 100644
+index 808bdb8..7bf223b 100644
 --- a/3rdparty/mainui/controls/Action.h
 +++ b/3rdparty/mainui/controls/Action.h
 @@ -24,6 +24,7 @@ public:
@@ -1402,7 +1497,7 @@ index f6bd068..37a6ccf 100644
  	void VidInit( void ) override;
  	bool KeyUp( int key ) override;
 diff --git a/3rdparty/mainui/controls/BackgroundBitmap.cpp b/3rdparty/mainui/controls/BackgroundBitmap.cpp
-index 1f865a0..fac6951 100644
+index 0b087a4..bc9d361 100644
 --- a/3rdparty/mainui/controls/BackgroundBitmap.cpp
 +++ b/3rdparty/mainui/controls/BackgroundBitmap.cpp
 @@ -23,6 +23,7 @@ GNU General Public License for more details.
@@ -1574,7 +1669,7 @@ index 1f865a0..fac6951 100644
  	{
  		Con_DPrintf( "%s: found %s background in %s directory\n", __func__, "steam", "game" );
 diff --git a/3rdparty/mainui/controls/BackgroundBitmap.h b/3rdparty/mainui/controls/BackgroundBitmap.h
-index 8fccd80..115fdbd 100644
+index 749845c..00f4e17 100644
 --- a/3rdparty/mainui/controls/BackgroundBitmap.h
 +++ b/3rdparty/mainui/controls/BackgroundBitmap.h
 @@ -35,6 +35,7 @@ public:
@@ -1619,7 +1714,7 @@ index 8fccd80..115fdbd 100644
  
  #endif // MENU_BACKGROUNDBITMAP_H
 diff --git a/3rdparty/mainui/controls/BaseItem.h b/3rdparty/mainui/controls/BaseItem.h
-index 511474f..9ef31c2 100644
+index dfff8f7..07ce3bf 100644
 --- a/3rdparty/mainui/controls/BaseItem.h
 +++ b/3rdparty/mainui/controls/BaseItem.h
 @@ -19,6 +19,9 @@ GNU General Public License for more details.
@@ -1633,7 +1728,7 @@ index 511474f..9ef31c2 100644
  class CMenuBaseItem
  {
 diff --git a/3rdparty/mainui/controls/CheckBox.h b/3rdparty/mainui/controls/CheckBox.h
-index 79193fc..e8872c0 100644
+index 3f2c2a2..f68dccd 100644
 --- a/3rdparty/mainui/controls/CheckBox.h
 +++ b/3rdparty/mainui/controls/CheckBox.h
 @@ -31,6 +31,7 @@ public:
@@ -1645,7 +1740,7 @@ index 79193fc..e8872c0 100644
  	bool KeyUp( int key ) override;
  	bool KeyDown( int key ) override;
 diff --git a/3rdparty/mainui/controls/DropDown.h b/3rdparty/mainui/controls/DropDown.h
-index a4d8d5f..913fcb7 100644
+index d514c21..b794414 100644
 --- a/3rdparty/mainui/controls/DropDown.h
 +++ b/3rdparty/mainui/controls/DropDown.h
 @@ -93,6 +93,7 @@ public:
@@ -1656,8 +1751,1557 @@ index a4d8d5f..913fcb7 100644
  
  	void Clear()
  	{
+diff --git a/3rdparty/mainui/controls/H9MenuLogo.cpp b/3rdparty/mainui/controls/H9MenuLogo.cpp
+new file mode 100644
+index 0000000..5414ae6
+--- /dev/null
++++ b/3rdparty/mainui/controls/H9MenuLogo.cpp
+@@ -0,0 +1,528 @@
++/*
++H9MenuLogo.cpp - H9: the helmet, the name and the smoke of the main menu (mainui-h9-menuhelm.patch)
++*/
++#include "extdll_menu.h"
++#include "BaseMenu.h"
++#include "Utils.h"
++#include "H9MenuLogo.h"
++#include <math.h>
++
++// assets/smoke.js
++#define SMOKE_BASE	0.042f	// how much light it adds at most when it is thin
++#define SMOKE_SWELL	0.026f	// and so much more in a swell
++#define SMOKE_FPS	30.0f
++#define SMOKE_GAIN	3.0f	// the menu's film is brighter and busier than the website's page: so much stronger to look the same
++#define DRIFT_TIME	10.0f	// seconds a layer of smoke drifts in; two take turns, or the drift would pull the smoke out of shape
++#define DRIFT_SPEED	0.05f	// screen heights a second at the edge
++#define WAKE_LIFE	2.8f	// seconds until the smoke has closed behind the mouse
++#define WAKE_STEP	0.035f	// a new place in the trail each time the mouse has gone so far
++#define SMOKE_NAME	"#h9_menu_smoke.tga"
++
++#define NAME_PAD	0.45f	// free room round the name for its glow, in letter heights (tools\make_menu_logo.py)
++#define EYE_LX		0.351f	// the lenses in the helmet's box (assets/home.css)
++#define EYE_LY		0.555f
++#define EYE_RX		0.693f
++#define EYE_RY		0.563f
++
++static const char *const s_pics[] =
++{
++	"gfx/vgui/h9_logo_helm.tga",
++	"gfx/vgui/h9_logo_lens.tga",
++	"gfx/vgui/h9_logo_glow.tga",
++	"gfx/vgui/h9_logo_name.tga"
++};
++
++// the same numbers in [0, 1) at every start, so the smoke needs no memory of its puffs
++static float Hash( int i, int k )
++{
++	unsigned int v = (unsigned int)( i * 7919 + k * 104729 + 17 );
++	v = ( v ^ ( v >> 13 )) * 1274126177u;
++	return (float)(( v ^ ( v >> 16 )) & 0xFFFF ) / 65536.0f;
++}
++
++static float Smoothstep( float a, float b, float v )
++{
++	v = bound( 0.0f, ( v - a ) / ( b - a ), 1.0f );
++	return v * v * ( 3.0f - 2.0f * v );
++}
++
++static float s_noise[256][256];
++
++// the website's own random numbers, so that it is the same smoke
++static float SmokeHash( float x, float y )
++{
++	x *= 123.34f;
++	y *= 456.21f;
++	x -= floorf( x );
++	y -= floorf( y );
++	const float d = x * ( x + 45.32f ) + y * ( y + 45.32f ), v = ( x + d ) * ( y + d );
++	return v - floorf( v );
++}
++
++static inline float Noise( float x, float y )
++{
++	const int fx = (int)x - ( x < 0.0f ), fy = (int)y - ( y < 0.0f );
++	const float *r0 = s_noise[fy & 255], *r1 = s_noise[( fy + 1 ) & 255];
++	const int i = fx & 255, j = ( fx + 1 ) & 255;
++
++	x -= fx;
++	y -= fy;
++	x = x * x * x * ( x * ( x * 6.0f - 15.0f ) + 10.0f );
++	y = y * y * y * ( y * ( y * 6.0f - 15.0f ) + 10.0f );
++	const float a = r0[i] + ( r0[j] - r0[i] ) * x, b = r1[i] + ( r1[j] - r1[i] ) * x;
++	return a + ( b - a ) * y;
++}
++
++static float Fbm( float x, float y, int octaves )
++{
++	float v = 0.0f, a = 0.5f;
++
++	for( int i = 0; i < octaves; i++ )
++	{
++		v += a * Noise( x, y );
++		const float nx = 1.6f * x - 1.2f * y + 7.1f;
++		y = 1.2f * x + 1.6f * y + 7.1f;
++		x = nx;
++		a *= 0.5f;
++	}
++	return v + a - 0.015625f; // the octaves left out, at their mean
++}
++
++static CMenuH9Logo *s_logo; // the main menu's, the one there is
++
++CMenuH9Logo::CMenuH9Logo() : CMenuBaseItem(), over( NULL ), m_helmX( 0 ), m_helmY( 0 ), m_helmW( 1 ), m_helmH( 1 ), m_em( 1 ),
++	m_wakes( 0 ), m_mouseX( 0 ), m_mouseY( 0 ), m_mouseIn( false ), m_seenX( 0 ), m_seenY( 0 ), m_everMoved( false ), m_moved( 0 ), m_last( 0 ),
++	m_smoke( 0 ), m_fade( 0 ), m_cols( 0 ), m_done( 0 ), m_due( 0 ), m_t( 0 ), m_swell( 0 ), m_glow( 0 ), m_gain( 0 ), m_pushes( 0 ), m_shown( 0 ), m_gazeX( -0.03f ), m_gazeY( -0.02f ), m_heat( 0 ), m_blink( 5 ), m_lit( 0.72f )
++{
++	m_here = false;
++	s_logo = this;
++	iFlags = QMF_INACTIVE; // decoration, takes neither the mouse nor the keyboard
++	memset( m_pic, 0, sizeof( m_pic ));
++	memset( m_looked, 0, sizeof( m_looked ));
++	memset( m_wake, 0, sizeof( m_wake ));
++	memset( m_even, 0, sizeof( m_even ));
++	memset( m_sum, 0, sizeof( m_sum ));
++}
++
++void CMenuH9Logo::VidInit()
++{
++	CMenuBaseItem::VidInit();
++	memset( m_looked, 0, sizeof( m_looked )); // another renderer or size: the old pictures are gone
++	m_smoke = 0;
++	m_wakes = 0;
++	m_mouseIn = false;
++	m_everMoved = false;
++}
++
++HIMAGE CMenuH9Logo::Pic( int i )
++{
++	if( !m_looked[i] )
++	{
++		m_looked[i] = true;
++		m_pic[i] = EngFuncs::FileExists( s_pics[i] ) ? EngFuncs::PIC_Load( s_pics[i] ) : 0;
++	}
++	return m_pic[i];
++}
++
++// once a frame, over the background and under every window of the menu: the smoke, whichever screen is open
++void UI_H9Backdrop( void )
++{
++	if( s_logo )
++		s_logo->Backdrop();
++}
++
++void CMenuH9Logo::Backdrop()
++{
++	const bool logo = ui_menu_logo->value != 0.0f, smoke = ui_menu_smoke->value != 0.0f;
++
++	if(( !logo && !smoke ) || uiStatic.lowmemory || CL_IsActive() || EngFuncs::ClientInGame() || ScreenHeight <= 0 )
++		return;
++
++	const float now = uiStatic.realTime * 0.001f;
++	float dt = now - m_last;
++	if( dt < 0.0f || dt > 0.1f )
++		dt = dt < 0.0f ? 0.0f : 0.1f;
++	m_last = now;
++
++	const bool eyes = m_here; // their light is on the smoke where the helmet stands: the main menu alone
++	m_here = false;
++	Mouse( now );
++	Eyes( now, dt );
++	if( smoke )
++		Smoke( now, dt, eyes );
++	else m_fade = 0.0f;
++}
++
++// the main menu's own: the helmet and the name
++void CMenuH9Logo::Draw()
++{
++	if( ui_menu_logo->value == 0.0f || uiStatic.lowmemory || CL_IsActive() || EngFuncs::ClientInGame() || ScreenHeight <= 0 )
++		return;
++
++	// 84 units to the letter, the helmet 1.62 of it, over the row given, with air between
++	const float k = uiStatic.scaleY;
++	m_em = 84.0f * k;
++	m_helmH = 1.62f * m_em;
++	m_helmW = m_helmH * 381.0f / 489.0f;
++	m_helmX = over ? over->GetRenderPosition().x + 1.0f * k : 113.0f * k;
++	m_helmY = ( over ? over->GetRenderPosition().y : 401.0f * k ) - 163.0f * k;
++
++	if( m_helmY >= 0.0f )
++	{
++		m_here = Pic( PIC_HELM ) != 0;
++		Logo();
++	}
++}
++
++// the mouse's way: a new place each time it has gone a little further, the last WAKES of them count
++void CMenuH9Logo::Mouse( float now )
++{
++	const float h = (float)ScreenHeight, x = uiStatic.cursorX / h, y = 1.0f - uiStatic.cursorY / h;
++
++	if( !uiStatic.mouseInRect )
++	{
++		m_mouseIn = false; // it comes back somewhere else: no trail to there
++		return;
++	}
++	if( !m_mouseIn )
++	{
++		m_mouseIn = true;
++		m_mouseX = m_seenX = x;
++		m_mouseY = m_seenY = y;
++		return;
++	}
++	const float sx = x - m_seenX, sy = y - m_seenY;
++	if( sx == 0.0f && sy == 0.0f )
++		return;
++	m_seenX = x;
++	m_seenY = y;
++	m_moved = now;
++	m_everMoved = true;
++
++	// the eyes flare as it moves near them
++	const float ex = x - ( m_helmX + m_helmW * 0.5f ) / h, ey = y - 1.0f + ( m_helmY + m_helmH * 0.5f ) / h;
++	const float away = sqrtf( ex * ex + ey * ey ) * h / m_helmH;
++	m_heat = Q_min( 1.0f, m_heat + sqrtf( sx * sx + sy * sy ) * 4.0f * Q_max( 0.0f, 1.5f - away ));
++
++	const float dx = x - m_mouseX, dy = y - m_mouseY, far_ = sqrtf( dx * dx + dy * dy );
++	if( far_ < WAKE_STEP )
++		return; // slow moves add up from the last place
++
++	const float k = Q_min( far_, 0.16f ) / far_ * 1.5f;
++	memmove( m_wake + 1, m_wake, sizeof( m_wake[0] ) * ( WAKES - 1 ));
++	m_wake[0].x = m_mouseX = x;
++	m_wake[0].y = m_mouseY = y;
++	m_wake[0].vx = dx * k;
++	m_wake[0].vy = dy * k;
++	m_wake[0].born = now;
++	m_wakes = Q_min( m_wakes + 1, (int)WAKES );
++}
++
++// assets/helm.js: the lenses breathe, flicker now and then and look towards the mouse, or wander when nobody moves it
++void CMenuH9Logo::Eyes( float now, float dt )
++{
++	float tx = sinf( now * 0.5f ) * 0.035f, ty = sinf( now * 0.37f + 1.0f ) * 0.016f;
++
++	if( m_everMoved && uiStatic.mouseInRect && now - m_moved < 20.0f )
++	{
++		const float dx = uiStatic.cursorX - m_helmX - m_helmW * 0.49f, dy = uiStatic.cursorY - m_helmY - m_helmH * 0.52f;
++		const float d = Q_max( 1.0f, sqrtf( dx * dx + dy * dy )), near_ = Q_min( 1.0f, d / m_helmW );
++		tx = dx / d * 0.05f * near_;
++		ty = dy / d * 0.03f * near_;
++	}
++	const float follow = 1.0f - expf( -dt * 5.0f );
++	m_gazeX += ( tx - m_gazeX ) * follow;
++	m_gazeY += ( ty - m_gazeY ) * follow;
++	m_heat *= expf( -dt * 1.3f );
++	m_blink -= dt;
++	if( m_blink < -0.45f )
++		m_blink = 6.0f + Hash( uiStatic.realTime, 3 ) * 8.0f;
++
++	const float drop = m_blink < 0.0f ? 0.55f * fabsf( sinf( m_blink * 21.0f )) : 0.0f;
++	m_lit = bound( 0.25f, Q_min( 1.0f, 0.72f + 0.16f * sinf( now * 1.5f ) + 0.3f * m_heat ) - drop, 1.0f );
++}
++
++// what the trail does at a place: it shifts the smoke along its way, turns it round and lights it a little
++void CMenuH9Logo::Push( float x, float y, float &px, float &py, float &lit ) const
++{
++	px = py = lit = 0.0f;
++	for( int i = 0; i < m_pushes; i++ )
++	{
++		const wake_t &w = m_push[i];
++		const float ax = x - w.x, ay = y - w.y, d = ( ax * ax + ay * ay ) * 42.0f;
++		if( d > 9.0f )
++			continue;
++		const float g = expf( -d ) * w.born, turn = w.vx > 0.0f ? 2.6f : -2.6f;
++		px += ( w.vx - ay * turn ) * g;
++		py += ( w.vy + ax * turn ) * g;
++		lit += g;
++	}
++}
++
++// how far the smoke has come in from a side by then, in screen heights: always inwards, now faster, now slower
++static float DriftIn( int side, float t )
++{
++	static const float pace[4] = { 1.25f, 1.1f, 0.9f, 1.0f }, turn[4] = { 0.23f, 0.31f, 0.19f, 0.27f }, start[4] = { 0.0f, 2.1f, 4.0f, 5.3f };
++	return DRIFT_SPEED * pace[side] * ( t + 0.6f / turn[side] * sinf( t * turn[side] + start[side] ));
++}
++
++// the next picture shows this moment
++void CMenuH9Logo::SmokeStart( bool eyes )
++{
++	const float t = m_last, h = (float)ScreenHeight;
++	const float s = 0.5f + 0.28f * sinf( t * 0.33f - 1.2f ) + 0.22f * sinf( t * 0.21f + 0.6f );
++
++	m_t = t;
++	m_swell = s * s * ( 3.0f - 2.0f * s );
++	m_cols = bound( 32, (int)( ROWS * ScreenWidth / h + 2.0f ) & ~3, (int)COLS );
++	m_done = 0;
++	memset( m_sum, 0, sizeof( m_sum ));
++	for( int l = 0; l < 2; l++ )
++	{
++		// a layer is in its true shape when it is at its strongest, and is new when it is gone
++		const float at = t / DRIFT_TIME + l * 0.5f, turn = floorf( at ), part = at - turn, mid = t + ( 0.5f - part ) * DRIFT_TIME;
++		m_mix[l] = Smoothstep( 0.0f, 1.0f, 1.0f - fabsf( part * 2.0f - 1.0f ));
++		m_seed[l] = Hash( (int)turn, 11 + l ) * 90.0f;
++		for( int k = 0; k < 4; k++ )
++			m_in[l][k] = DriftIn( k, t ) - DriftIn( k, mid );
++	}
++	const float strength = bound( 0.0f, ui_menu_smoke_strength->value, 4.0f );
++	m_gain = SMOKE_GAIN * strength;
++	m_glow = eyes ? 0.24f * ( m_lit + m_heat * 0.5f ) * strength : 0.0f;
++	m_eye[0][0] = ( m_helmX + EYE_LX * m_helmW ) / h;
++	m_eye[0][1] = 1.0f - ( m_helmY + EYE_LY * m_helmH ) / h;
++	m_eye[1][0] = ( m_helmX + EYE_RX * m_helmW ) / h;
++	m_eye[1][1] = 1.0f - ( m_helmY + EYE_RY * m_helmH ) / h;
++
++	m_pushes = 0;
++	for( int i = 0; i < m_wakes; i++ )
++	{
++		const float age = ( t - m_wake[i].born ) / WAKE_LIFE;
++		if( age >= 1.0f || age < 0.0f )
++			continue;
++		m_push[m_pushes] = m_wake[i];
++		m_push[m_pushes++].born = Smoothstep( 0.0f, 0.07f, age ) * ( 1.0f - age ) * ( 1.0f - age );
++	}
++}
++
++// the warp of the smoke: smooth, so every second row and column will do
++void CMenuH9Logo::SmokeCoarse( int row )
++{
++	const float t = m_t, wide = (float)ScreenWidth / ScreenHeight;
++	const float y = 1.0f - row * 2.0f / ROWS, up = y * y, down = ( 1.0f - y ) * ( 1.0f - y );
++
++	for( int i = 0; i <= m_cols / 2; i++ )
++	{
++		const float u = i * 2.0f / m_cols, x = u * wide, left = ( 1.0f - u ) * ( 1.0f - u ), right = u * u;
++		float sx, sy, lit;
++		Push( x, y, sx, sy, lit );
++
++		for( int l = 0; l < 2; l++ )
++		{
++			const float *in = m_in[l];
++			const float px = ( x - left * in[0] + right * in[1] ) * 1.7f + 11.3f + m_seed[l] - sx;
++			const float py = ( y - down * in[2] + up * in[3] ) * 1.7f + 4.7f + m_seed[l] * 0.7f - sy;
++
++			const float qx = Fbm( px + t * 0.035f, py + t * 0.035f, 4 ), qy = Fbm( px + 5.2f - t * 0.03f, py + 1.3f - t * 0.03f, 4 );
++			const float rx = Fbm( px + 2.0f * qx + 1.7f + t * 0.03f, py + 2.0f * qy + 9.2f + t * 0.03f, 4 );
++			const float ry = Fbm( px + 2.0f * qx + 8.3f - t * 0.035f, py + 2.0f * qy + 2.8f - t * 0.035f, 4 );
++			vec4_s &v = m_coarse[l][row][i];
++			v.x = px + 2.2f * rx;
++			v.y = py + 2.2f * ry;
++			v.z = qy;
++			v.w = rx;
++		}
++	}
++}
++
++void CMenuH9Logo::SmokeFine( int row )
++{
++	const float wide = (float)ScreenWidth / ScreenHeight, y = 1.0f - ( row + 0.5f ) / ROWS;
++	const float fy = ( row + 0.5f ) * 0.5f - ( row >> 1 );
++	const float low = 0.40f - 0.05f * m_swell, light = ( SMOKE_BASE + SMOKE_SWELL * m_swell ) * m_gain;
++	const float clear = 1.0f / sqrtf( m_mix[0] * m_mix[0] + m_mix[1] * m_mix[1] ); // two layers at once would be a flat haze
++	byte *out = m_tga + 18 + row * m_cols * 3;
++	unsigned int seed = (unsigned int)( m_t * 1000.0f ) * 2654435761u + row * 7919u;
++
++	// the parts of the screen above and below the row's middle, for m_even
++	const float zy = bound( 0.0f, ( row + 0.5f ) * ZY / ROWS - 0.5f, ZY - 1.001f );
++	const int zr = (int)zy;
++	float *sum = m_sum[row * ZY / ROWS];
++
++	for( int i = 0; i < m_cols; i++, out += 3 )
++	{
++		const float x = ( i + 0.5f ) / m_cols * wide, fx = ( i + 0.5f ) * 0.5f - ( i >> 1 );
++		float n = 0.0f, qy = 0.0f, rx = 0.0f;
++		for( int l = 0; l < 2; l++ )
++		{
++			if( m_mix[l] < 0.01f )
++				continue;
++			const vec4_s *a = m_coarse[l][row >> 1] + ( i >> 1 ), *b = m_coarse[l][( row >> 1 ) + 1] + ( i >> 1 );
++			#define MIX( m ) (( a[0].m + ( a[1].m - a[0].m ) * fx ) * ( 1.0f - fy ) + ( b[0].m + ( b[1].m - b[0].m ) * fx ) * fy )
++			n += ( Fbm( MIX( x ), MIX( y ), 5 ) - 0.5f ) * m_mix[l];
++			qy += MIX( z ) * m_mix[l];
++			rx += MIX( w ) * m_mix[l];
++			#undef MIX
++		}
++		const float zx = bound( 0.0f, ( i + 0.5f ) * ZX / m_cols - 0.5f, ZX - 1.001f );
++		const int zc = (int)zx;
++		const float *e0 = m_even[zr] + zc, *e1 = m_even[zr + 1] + zc, ex = zx - zc, ey = zy - zr;
++		n = 0.5f + n * clear + ( e0[0] + ( e0[1] - e0[0] ) * ex ) * ( 1.0f - ey ) + ( e1[0] + ( e1[1] - e1[0] ) * ex ) * ey;
++
++		float px, py, lit;
++		Push( x, y, px, py, lit );
++		lit = Q_min( lit, 1.0f );
++
++		const float own = Smoothstep( low, 0.90f, n ) * ( 0.75f + 0.5f * qy );
++		sum[i * ZX / m_cols] += own;
++		const float d = own + lit * 0.45f * Smoothstep( 0.25f, 0.7f, n );
++		const float k = bound( 0.0f, d * 1.35f, 1.0f ) * light, warm = Smoothstep( 0.35f, 0.75f, rx );
++		float r = k, g = k * ( 0.26f + 0.18f * warm ), l = k * ( 0.04f + 0.10f * warm );
++
++		// before the eyes it takes on their purple light
++		if( m_glow > 0.0f )
++		{
++			const float ax = x - m_eye[0][0], ay = y - m_eye[0][1], bx = x - m_eye[1][0], by = y - m_eye[1][1];
++			const float da = ( ax * ax + ay * ay ) * 38.0f, db = ( bx * bx + by * by ) * 38.0f;
++			if( Q_min( da, db ) < 9.0f )
++			{
++				const float e = ( expf( -da ) + expf( -db )) * ( Smoothstep( 0.30f, 0.72f, n ) * 0.8f + 0.12f + lit * 0.3f ) * m_glow;
++				r += 0.46f * e;
++				g += 0.12f * e;
++				l += e;
++			}
++		}
++
++		// half a step of noise on the screen, or the faint light would show in bands
++		seed = seed * 1664525u + 1013904223u;
++		const float grain = ( seed >> 16 ) / 65536.0f;
++		out[0] = (byte)bound( 0.0f, l * 255.0f + grain, 255.0f );
++		out[1] = (byte)bound( 0.0f, g * 255.0f + grain, 255.0f );
++		out[2] = (byte)bound( 0.0f, r * 255.0f + grain, 255.0f );
++	}
++}
++
++// large clouds would leave one side bare for a long time, or the whole screen: where there is too little, a little more
++// shows, and the other way round. How much is right for a part rises and falls slowly, each at its own time, so that it does not look flat.
++void CMenuH9Logo::SmokeEven()
++{
++	const float cells = (float)( ROWS * m_cols ) / ( ZX * ZY ), all = 0.17f + 0.12f * m_swell, rate = m_shown < 6 ? 0.4f : 0.07f;
++
++	for( int i = 0; i < ZX * ZY; i++ )
++	{
++		const float right_ = all * ( 1.0f + 0.3f * sinf( m_t * ( 0.17f + 0.16f * Hash( i, 21 )) + 6.283f * Hash( i, 22 )));
++		m_even[0][i] = bound( -0.3f, m_even[0][i] + ( right_ - m_sum[0][i] / cells ) * rate, 0.3f );
++	}
++	m_shown++;
++}
++
++// the picture is done: it takes the old one's place
++void CMenuH9Logo::SmokeShow()
++{
++	memset( m_tga, 0, 18 );
++	m_tga[2] = 2; // plain colour, 24 bits, the top row first
++	m_tga[12] = m_cols & 255;
++	m_tga[13] = m_cols >> 8;
++	m_tga[14] = ROWS;
++	m_tga[16] = 24;
++	m_tga[17] = 0x20;
++	EngFuncs::PIC_Free( SMOKE_NAME );
++	m_smoke = EngFuncs::PIC_Load( SMOKE_NAME, m_tga, 18 + ROWS * m_cols * 3, PIC_NOMIPMAP );
++}
++
++void CMenuH9Logo::Smoke( float now, float dt, bool eyes )
++{
++	const int rows = ROWS / 2 + 1 + ROWS;
++
++	static bool s_made;
++
++	if( !s_made )
++	{
++		for( int i = 0; i < 256 * 256; i++ )
++			s_noise[i >> 8][i & 255] = SmokeHash( (float)(signed char)( i & 255 ), (float)(signed char)( i >> 8 ));
++		s_made = true;
++	}
++	if( m_fade <= 0.0f )
++	{
++		SmokeStart( eyes );
++		m_due = rows; // the first one at once, even from the start: worked out a few times while it is still unseen
++		for( m_shown = 0; m_shown < 6; SmokeEven())
++		{
++			memset( m_sum, 0, sizeof( m_sum ));
++			for( int i = 0; i <= ROWS / 2 && !m_shown; i++ )
++				SmokeCoarse( i );
++			for( int i = 0; i < ROWS; i++ )
++				SmokeFine( i );
++		}
++		memset( m_sum, 0, sizeof( m_sum ));
++	}
++	else m_due += dt * SMOKE_FPS * rows;
++
++	for( ; m_done < rows && m_done < (int)m_due; m_done++ )
++	{
++		if( m_done <= ROWS / 2 )
++			SmokeCoarse( m_done );
++		else SmokeFine( m_done - ROWS / 2 - 1 );
++	}
++	if( m_done >= rows )
++	{
++		SmokeEven();
++		SmokeShow();
++		SmokeStart( eyes );
++		m_due = Q_min( m_due - rows, (float)rows ); // slower than the smoke's pictures: one in each frame
++	}
++	m_fade = Q_min( 1.0f, m_fade + Q_max( dt, 0.001f ));
++
++	if( m_smoke )
++	{
++		const int v = (int)( 255.0f * m_fade + 0.5f );
++		EngFuncs::PIC_Set( m_smoke, v, v, v );
++		EngFuncs::PIC_DrawAdditive( 0, 0, ScreenWidth, ScreenHeight );
++	}
++}
++
++// the lenses and their bright spots first, then the helmet, which has holes for them, then their light on it, then the name
++void CMenuH9Logo::Logo()
++{
++	const HIMAGE helm = Pic( PIC_HELM ), lens = Pic( PIC_LENS ), glow = Pic( PIC_GLOW ), name = Pic( PIC_NAME );
++	const float x = m_helmX, y = m_helmY, w = m_helmW, h = m_helmH;
++	const float eye[2][2] = {{ x + EYE_LX * w, y + EYE_LY * h }, { x + EYE_RX * w, y + EYE_RY * h }};
++	const int lit = (int)( 255.0f * m_lit );
++
++	if( helm && lens )
++	{
++		EngFuncs::PIC_Set( lens, lit, lit, lit );
++		EngFuncs::PIC_DrawTrans( (int)x, (int)y, (int)w, (int)h );
++		if( glow )
++		{
++			const int side = (int)( w * 0.192f );
++			for( int i = 0; i < 2; i++ )
++			{
++				EngFuncs::PIC_Set( glow, 240, 226, 255, lit );
++				EngFuncs::PIC_DrawTrans( (int)( eye[i][0] + m_gazeX * w ) - side / 2, (int)( eye[i][1] + m_gazeY * h ) - side / 2, side, side );
++			}
++		}
++	}
++	if( helm )
++	{
++		// the picture has the shoulders too: its left edge is 0.8373 of the box to the left (assets/home.css)
++		EngFuncs::PIC_Set( helm, 255, 255, 255 );
++		EngFuncs::PIC_DrawTrans( (int)( x - 0.8373f * w ), (int)y, (int)( 2.4672f * w ), (int)( 1.137f * h ));
++		if( lens && glow )
++		{
++			const int side = (int)( w * 0.46f );
++			for( int i = 0; i < 2; i++ )
++			{
++				EngFuncs::PIC_Set( glow, 122, 40, 255, lit / 2 );
++				EngFuncs::PIC_DrawAdditive( (int)eye[i][0] - side / 2, (int)eye[i][1] - side / 2, side, side );
++			}
++		}
++	}
++	if( name )
++	{
++		const float t = m_em * ( 1.08f + 2.0f * NAME_PAD );
++		EngFuncs::PIC_Set( name, 255, 255, 255 );
++		EngFuncs::PIC_DrawTrans( (int)( x + w + ( 0.1f - NAME_PAD ) * m_em ), (int)( y + 0.12f * m_em + ( 1.53f - 1.08f ) * 0.5f * m_em - NAME_PAD * m_em ),
++			(int)( t * EngFuncs::PIC_Width( name ) / Q_max( 1, EngFuncs::PIC_Height( name ))), (int)t );
++	}
++}
+diff --git a/3rdparty/mainui/controls/H9MenuLogo.h b/3rdparty/mainui/controls/H9MenuLogo.h
+new file mode 100644
+index 0000000..5718270
+--- /dev/null
++++ b/3rdparty/mainui/controls/H9MenuLogo.h
+@@ -0,0 +1,93 @@
++/*
++H9MenuLogo.h - H9: the helmet, the name and the smoke of the main menu (mainui-h9-menuhelm.patch)
++*/
++#ifndef H9MENULOGO_H
++#define H9MENULOGO_H
++
++#include "BaseItem.h"
++
++/*
++The website's header in the main menu: the H9 helmet whose eyes follow the mouse and HAVOC 9 beside it, over the first
++row of the menu, and smoke that drifts behind the writing and that the mouse stirs. The helmet and the name are an item of
++the main menu, before its others, so that they are drawn over it; the smoke is behind every screen of the menu (UI_H9Backdrop). Not drawn while a game runs.
++
++ui_menu_logo and ui_menu_smoke (saved, 1 by default; the smoke 0 in the browser build) turn the two off; what is off
++costs nothing. ui_menu_smoke_strength (saved, 1): how strong the smoke is, 0 to 4. The pictures are ts/gfx/vgui/h9_logo_*.tga (tools\make_menu_logo.py), loaded once after each video
++restart; what has no picture is left out. The smoke has no picture: it is the website's own formula (assets/smoke.js),
++but it drifts in from all four sides,
++each at its own changing pace, and no side keeps more of it than another. It is worked out 30 times a second on a small grid, a few rows in each frame, and drawn as one soft picture.
++*/
++class CMenuH9Logo : public CMenuBaseItem
++{
++public:
++	CMenuH9Logo();
++
++	void VidInit() override;
++	void Draw() override;
++	void Backdrop();
++
++	// the row the logo stands over
++	CMenuBaseItem *over;
++
++private:
++	enum { WAKES = 10, ROWS = 112, COLS = 272, ZX = 4, ZY = 3 };
++	enum { PIC_HELM, PIC_LENS, PIC_GLOW, PIC_NAME, PICS };
++
++	struct wake_t
++	{
++		float x, y, vx, vy; // where the mouse was and how it pushes, in screen heights from the bottom left
++		float born;
++	};
++
++	struct vec4_s { float x, y, z, w; };
++
++	HIMAGE Pic( int i );
++	void Mouse( float now );
++	void Eyes( float now, float dt );
++	void Smoke( float now, float dt, bool eyes );
++	void SmokeStart( bool eyes );
++	void SmokeCoarse( int row );
++	void SmokeFine( int row );
++	void SmokeShow();
++	void SmokeEven();
++	void Push( float x, float y, float &px, float &py, float &lit ) const;
++	void Logo();
++
++	HIMAGE m_pic[PICS];
++	bool m_looked[PICS];
++
++	float m_helmX, m_helmY, m_helmW, m_helmH; // the helmet's box in pixels, as the website lays it out
++	float m_em; // the name's letter height in pixels
++
++	wake_t m_wake[WAKES]; // newest first
++	int m_wakes;
++	float m_mouseX, m_mouseY; // the last place in the trail
++	bool m_mouseIn;
++	float m_seenX, m_seenY; // the mouse in the last frame
++	bool m_everMoved;
++	float m_moved; // when the mouse moved last
++	float m_last;
++
++	// the smoke: the picture on the screen, and the next one as far as it is done
++	HIMAGE m_smoke;
++	float m_fade; // it comes up in a second
++	int m_cols, m_done; // the grid's width; rows done of the coarse and then of the fine grid
++	float m_due; // rows that should be done by now
++	float m_t, m_swell, m_glow, m_gain; // the moment the picture shows
++	float m_eye[2][2];
++	wake_t m_push[WAKES]; // born: the strength
++	int m_pushes;
++	vec4_s m_coarse[2][ROWS / 2 + 1][COLS / 2 + 1];
++	float m_in[2][4], m_seed[2], m_mix[2]; // two layers in turn: how far each side has come in, the place in the noise, the weight
++	float m_even[ZY][ZX]; // a little more or less smoke in each part of the screen
++	float m_sum[ZY][ZX];
++	int m_shown; // pictures since the smoke began
++	byte m_tga[18 + ROWS * COLS * 3];
++
++	float m_gazeX, m_gazeY, m_heat, m_blink, m_lit;
++	bool m_here; // the helmet was drawn since the last picture
++};
++
++void UI_H9Backdrop( void );
++
++#endif // H9MENULOGO_H
+diff --git a/3rdparty/mainui/controls/H9Mods.cpp b/3rdparty/mainui/controls/H9Mods.cpp
+new file mode 100644
+index 0000000..481d61f
+--- /dev/null
++++ b/3rdparty/mainui/controls/H9Mods.cpp
+@@ -0,0 +1,744 @@
++/*
++H9Mods.cpp -- H9: the buttons and the list of mods of Browse Content (menus/CustomGame.cpp)
++Copyright (C) 2026 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++*/
++#include "extdll_menu.h"
++#include "BaseMenu.h"
++#include "Utils.h"
++#include "Scissor.h"
++#include "ItemsHolder.h"
++#include "H9Mods.h"
++
++#define SHOWN_FILE   "ts_mods/shown.txt"
++#define FILES_FILE   "ts_mods/files.txt"
++#define FILE_STEP    20
++#define ROW_HEIGHT   76
++#define ROW_STEP     82
++#define BAR_WIDTH    12
++#define BUTTON_LINE  18 // its letters' height
++
++/*
++==============================================================================
++
++DRAWING, laid out in the menu's 1024 x 768
++
++==============================================================================
++*/
++static int SX( int x ) { return ( x + uiStatic.xOffset ) * uiStatic.scaleX; }
++static int SY( int y ) { return ( y + uiStatic.yOffset ) * uiStatic.scaleY; }
++static int SW( int w ) { return w * uiStatic.scaleX; }
++static int SH( int h ) { return h * uiStatic.scaleY; }
++
++void UI_H9Size( double bytes, char *text, size_t size )
++{
++	if( bytes >= 1024.0 * 1024 * 1024 )
++		snprintf( text, size, "%.1f GB", bytes / ( 1024.0 * 1024 * 1024 ));
++	else if( bytes >= 1024.0 * 1024 )
++		snprintf( text, size, "%.0f MB", bytes / ( 1024.0 * 1024 ));
++	else snprintf( text, size, "%.0f KB", bytes > 0 ? Q_max( 1.0, bytes / 1024.0 ) : 0.0 );
++}
++
++// UI_DrawString with a shadow that suits small letters: its own is three units wide whatever their size
++static void H9_String( HFont font, int x, int y, int w, int h, const char *text, unsigned int color, int height, uint justify, uint flags )
++{
++	const int away = Q_max( 1, SH( 3 ) / 2 );
++
++	flags |= ETF_FORCECOL;
++	UI_DrawString( font, x + away, y + away, w, h, text, uiColorBlack, height, justify, flags );
++	UI_DrawString( font, x, y, w, h, text, color, height, justify, flags );
++}
++
++int UI_H9Text( int x, int y, int w, const char *text, unsigned int color, int height, bool bold, uint justify )
++{
++	const HFont font = bold ? uiStatic.hBoldFont : height > 22 ? uiStatic.hDefaultFont : uiStatic.hSmallFont;
++
++	H9_String( font, SX( x ), SY( y ), SW( w ), SH( height ), text, color, SH( height ), justify | QM_TOP, ETF_NO_WRAP );
++	return x + Q_min( w, (int)( g_FontMgr->GetTextWideScaled( font, text, SH( height )) / uiStatic.scaleX ) + 1 );
++}
++
++// breaks text into lines no wider than wide pixels; returns how many. A word wider than that has a line of its own and is cut when drawn.
++static int H9_Lines( HFont font, int tall, const char *text, int wide, char ( *lines )[256], int most )
++{
++	int count = 0;
++
++	while( *text && count < most )
++	{
++		char line[256];
++		int  len = 0, fits = 0;
++
++		while( *text == ' ' ) text++;
++		while( text[len] && text[len] != '\n' && len < (int)sizeof( line ) - 1 )
++		{
++			do line[len] = text[len], len++;
++			while( text[len] && text[len] != ' ' && text[len] != '\n' && len < (int)sizeof( line ) - 1 );
++			line[len] = 0;
++			if( fits && g_FontMgr->GetTextWideScaled( font, line, tall ) > wide )
++				break;
++			fits = len;
++		}
++		line[fits] = 0;
++		if( lines )
++			Q_strncpy( lines[count], line, sizeof( lines[count] ));
++		count++;
++		text += fits;
++		while( *text == ' ' ) text++;
++		if( *text == '\n' ) text++;
++	}
++	return count;
++}
++
++int UI_H9TextBox( int x, int y, int w, int h, const char *text, unsigned int color, int height )
++{
++	const HFont font = height > 22 ? uiStatic.hDefaultFont : uiStatic.hSmallFont;
++	const int   tall = SH( height ), room = Q_max( 1, h / height );
++	char        lines[12][256];
++	int         low, high = SW( w ), count, all, step, i;
++
++	// the narrowest width that needs no more lines than the whole one: that makes them even
++	all = H9_Lines( font, tall, text, high, NULL, ARRAYSIZE( lines ));
++	for( low = high / 3; low < high; )
++	{
++		const int mid = ( low + high ) / 2;
++
++		if( H9_Lines( font, tall, text, mid, NULL, ARRAYSIZE( lines ) + 1 ) <= all )
++			high = mid;
++		else low = mid + 1;
++	}
++	count = Q_min( H9_Lines( font, tall, text, high, lines, ARRAYSIZE( lines )), room );
++	step = count > 1 ? bound( height, ( h - height ) / ( count - 1 ), height * 12 / 10 ) : height;
++	for( i = 0; i < count; i++ )
++		H9_String( font, SX( x ), SY( y + i * step ), SW( w ), tall, lines[i], color, tall, QM_LEFT|QM_TOP, ETF_NO_WRAP );
++	return y + ( count - 1 ) * step + height;
++}
++
++void UI_H9Box( int x, int y, int w, int h, unsigned int fill, unsigned int line )
++{
++	UI_FillRect( SX( x ), SY( y ), SW( w ), SH( h ), fill );
++	if( line )
++		UI_DrawRectangleExt( SX( x ), SY( y ), SW( w ), SH( h ), line, Q_max( 1, SH( 1 )));
++}
++
++void UI_H9Picture( int x, int y, int w, int h, HIMAGE pic, bool dim )
++{
++	const int pw = pic ? EngFuncs::PIC_Width( pic ) : 0, ph = pic ? EngFuncs::PIC_Height( pic ) : 0;
++
++	if( pw < 1 || ph < 1 )
++	{
++		UI_H9Box( x, y, w, h, PackRGBA( 40, 24, 62, 255 ), H9_LINE );
++		UI_H9Text( x, y + h / 2 - 9, w, L( "no picture" ), uiColorHelp, 17, false, QM_CENTER );
++		return;
++	}
++
++	wrect_t part = { 0, pw, 0, ph };
++
++	if( pw * h > ph * w ) // it is wider than the box
++	{
++		const int keep = ph * w / h;
++		part.left = ( pw - keep ) / 2;
++		part.right = part.left + keep;
++	}
++	else
++	{
++		const int keep = pw * h / w;
++		part.top = ( ph - keep ) / 2;
++		part.bottom = part.top + keep;
++	}
++	EngFuncs::PIC_Set( pic, 255, 255, 255 );
++	EngFuncs::PIC_Draw( SX( x ), SY( y ), SW( w ), SH( h ), &part );
++	if( dim )
++		UI_FillRect( SX( x ), SY( y ), SW( w ), SH( h ), PackRGBA( 20, 10, 32, 150 ));
++	UI_DrawRectangleExt( SX( x ), SY( y ), SW( w ), SH( h ), H9_LINE, Q_max( 1, SH( 1 )));
++}
++
++/*
++==============================================================================
++
++A BUTTON
++
++==============================================================================
++*/
++CMenuH9Button::CMenuH9Button() : BaseClass(), tab( false ), open( false ), warn( false ), hotkey( 0 )
++{
++	SetCharSize( QM_BOLDFONT );
++	charSize = BUTTON_LINE;
++}
++
++void CMenuH9Button::Set( const char *name, const char *status, char key )
++{
++	SetNameAndStatus( name, status );
++	hotkey = key;
++}
++
++int CMenuH9Button::Width( void ) const
++{
++	return g_FontMgr->GetTextWideScaled( font, szName, charSize * uiStatic.scaleY ) / uiStatic.scaleX + ( tab ? 36 : 22 );
++}
++
++void CMenuH9Button::Place( int x, int y )
++{
++	SetRect( x, y, Width(), tab ? 36 : 32 );
++	CalcPosition();
++	CalcSizes();
++}
++
++void CMenuH9Button::Draw( void )
++{
++	const bool gray = FBitSet( iFlags, QMF_GRAYED ), focus = !gray && this == m_pParent->ItemAtCursor( );
++	const int line = Q_max( 1, SH( 1 ));
++	unsigned int letters = warn ? H9_RED : uiPromptTextColor;
++
++	if( focus || open )
++		letters = uiPromptFocusColor;
++	if( gray )
++		letters = PackRGB( 88, 70, 112 );
++
++	UI_FillRect( m_scPos, m_scSize, focus ? PackRGBA( 90, 50, 140, m_bPressed ? 160 : 240 ) : open ? PackRGBA( 63, 40, 94, 235 ) :
++		tab ? PackRGBA( 20, 10, 32, 190 ) : PackRGBA( 45, 26, 70, gray ? 140 : 235 ));
++	UI_DrawRectangleExt( m_scPos, m_scSize, focus || open ? uiPromptTextColor : gray ? PackRGB( 60, 42, 84 ) : PackRGB( 110, 70, 160 ), line );
++	// three units up: the letters stand low in their line
++	H9_String( font, m_scPos.x, m_scPos.y - SH( 3 ) - ( tab ? SH( 1 ) : 0 ), m_scSize.w, m_scSize.h, szName, letters, m_scChSize, QM_CENTER, ETF_NOSIZELIMIT );
++	if( open )
++		UI_FillRect( m_scPos.x, m_scPos.y + m_scSize.h - SH( 3 ), m_scSize.w, SH( 3 ), H9_ORANGE );
++}
++
++bool CMenuH9Button::KeyDown( int key )
++{
++	if( !UI::Key::IsEnter( key ) && !( UI::Key::IsLeftMouse( key ) && FBitSet( iFlags, QMF_HASMOUSEFOCUS )))
++		return false;
++	_Event( QM_PRESSED );
++	return true;
++}
++
++bool CMenuH9Button::KeyUp( int key )
++{
++	if( !UI::Key::IsEnter( key ) && !( UI::Key::IsLeftMouse( key ) && FBitSet( iFlags, QMF_HASMOUSEFOCUS )))
++	{
++		m_bPressed = false; // let go beside it
++		return false;
++	}
++	PlayLocalSound( uiStatic.sounds[SND_LAUNCH] );
++	_Event( QM_RELEASED );
++	return true;
++}
++
++bool CMenuH9Button::HotKey( int key )
++{
++	return hotkey && tolower( key ) == hotkey;
++}
++
++/*
++==============================================================================
++
++THE LIST
++
++==============================================================================
++*/
++CMenuH9ModsList::CMenuH9ModsList() : BaseClass(), pick( 0 ), scroll( 0 ), drag( -1 )
++{
++}
++
++char *UI_H9Word( char *p, char *text, size_t size )
++{
++	char token[1024];
++
++	if( p && ( p = EngFuncs::COM_ParseFile( p, token, sizeof( token ))) != NULL )
++		Q_strncpy( text, token, size );
++	else text[0] = 0;
++	return p;
++}
++
++void CMenuH9ModsList::Load( void )
++{
++	char *afile = (char *)EngFuncs::COM_LoadFile( SHOWN_FILE, NULL ), *p = afile;
++	char was[80] = "", n[32];
++	h9mod_t mod;
++
++	if( Picked( ))
++		Q_strncpy( was, Picked()->key, sizeof( was ));
++	mods.RemoveAll();
++
++	// the engine's Mods_Show writes it: a line of 19 quoted words for each mod
++	while( p )
++	{
++		memset( &mod, 0, sizeof( mod ));
++		if( !( p = UI_H9Word( p, mod.key, sizeof( mod.key ))) || !mod.key[0] )
++			break;
++		p = UI_H9Word( p, n, sizeof( n )); mod.id = atoi( n );
++		p = UI_H9Word( p, n, sizeof( n )); mod.state = atoi( n );
++		p = UI_H9Word( p, n, sizeof( n )); mod.mounted = atoi( n ) != 0;
++		p = UI_H9Word( p, mod.name, sizeof( mod.name ));
++		p = UI_H9Word( p, mod.label, sizeof( mod.label ));
++		p = UI_H9Word( p, mod.maker, sizeof( mod.maker ));
++		p = UI_H9Word( p, mod.from, sizeof( mod.from ));
++		p = UI_H9Word( p, n, sizeof( n )); mod.files = atoi( n );
++		p = UI_H9Word( p, n, sizeof( n )); mod.bytes = atof( n );
++		p = UI_H9Word( p, mod.holds, sizeof( mod.holds ));
++		p = UI_H9Word( p, mod.bad, sizeof( mod.bad ));
++		p = UI_H9Word( p, mod.clash, sizeof( mod.clash ));
++		p = UI_H9Word( p, n, sizeof( n )); mod.self = atoi( n ) != 0;
++		p = UI_H9Word( p, n, sizeof( n )); mod.before = atoi( n );
++		p = UI_H9Word( p, mod.beforelabel, sizeof( mod.beforelabel ));
++		p = UI_H9Word( p, mod.preview, sizeof( mod.preview ));
++		p = UI_H9Word( p, n, sizeof( n )); mod.newer = atoi( n );
++		p = UI_H9Word( p, mod.game, sizeof( mod.game ));
++		if( !p )
++			break; // cut off in the middle
++		if( mod.preview[0] )
++			mod.pic = EngFuncs::PIC_Load( mod.preview );
++		mods.AddToTail( mod );
++	}
++	if( afile )
++		EngFuncs::COM_FreeFile( afile );
++
++	pick = bound( 0, pick, Q_max( 0, mods.Count() - 1 ));
++	FOR_EACH_VEC( mods, i )
++		if( !strcmp( mods[i].key, was ))
++			pick = i;
++	Scroll( 0 );
++	if( was[0] )
++		Pick( pick );
++}
++
++int CMenuH9ModsList::Total( void ) const
++{
++	return mods.Count() * ROW_STEP - ( ROW_STEP - ROW_HEIGHT );
++}
++
++int CMenuH9ModsList::Most( void ) const
++{
++	return Q_max( 0, Total() - size.h );
++}
++
++void CMenuH9ModsList::Scroll( int by )
++{
++	scroll = bound( 0, scroll + by, Most( ));
++}
++
++void CMenuH9ModsList::Pick( int i )
++{
++	pick = bound( 0, i, Q_max( 0, mods.Count() - 1 ));
++	if( scroll > pick * ROW_STEP )
++		scroll = pick * ROW_STEP;
++	if( scroll < pick * ROW_STEP + ROW_HEIGHT - size.h )
++		scroll = pick * ROW_STEP + ROW_HEIGHT - size.h;
++	Scroll( 0 );
++}
++
++// the bar's place in the list; false when everything fits
++bool CMenuH9ModsList::Bar( int &y, int &h ) const
++{
++	const int most = Most();
++
++	if( most < 1 )
++		return false;
++	h = Q_max( 40, size.h * size.h / Total( ));
++	y = ( size.h - h ) * scroll / most;
++	return true;
++}
++
++int CMenuH9ModsList::Under( bool *box ) const
++{
++	const int x = ( uiStatic.cursorX - m_scPos.x ) / uiStatic.scaleX, y = ( uiStatic.cursorY - m_scPos.y ) / uiStatic.scaleY;
++	const int w = size.w - ( Most() ? BAR_WIDTH + 6 : 0 ), i = ( y + scroll ) / ROW_STEP;
++
++	*box = false;
++	if( x < 0 || x >= w || y < 0 || y >= size.h || !mods.IsValidIndex( i ) || ( y + scroll ) % ROW_STEP >= ROW_HEIGHT )
++		return -1;
++	*box = x < 44;
++	return i;
++}
++
++bool CMenuH9ModsList::MouseMove( int, int )
++{
++	if( drag < 0 && cursorDY ) // a finger on a touch screen
++	{
++		Scroll( -cursorDY / uiStatic.scaleY );
++		cursorDY = 0;
++	}
++	return true;
++}
++
++bool CMenuH9ModsList::KeyDown( int key )
++{
++	const int was = pick;
++	int y, h;
++
++	if( key == K_MWHEELUP || key == K_MWHEELDOWN )
++	{
++		if( !UI_CursorInRect( m_scPos, m_scSize ))
++			return false;
++		Scroll( key == K_MWHEELUP ? -ROW_STEP : ROW_STEP );
++		return true;
++	}
++	if( UI::Key::IsLeftMouse( key ))
++	{
++		if( !FBitSet( iFlags, QMF_HASMOUSEFOCUS ))
++			return false;
++
++		const int x = ( uiStatic.cursorX - m_scPos.x ) / uiStatic.scaleX, at = ( uiStatic.cursorY - m_scPos.y ) / uiStatic.scaleY;
++		if( Bar( y, h ) && x >= size.w - BAR_WIDTH )
++		{
++			if( at >= y && at < y + h )
++				drag = at - y;
++			else Scroll( at < y ? -size.h : size.h );
++		}
++		return true;
++	}
++	if( UI::Key::IsUpArrow( key ))
++		Pick( pick - 1 );
++	else if( UI::Key::IsDownArrow( key ))
++		Pick( pick + 1 );
++	else if( UI::Key::IsPageUp( key ))
++		Pick( pick - size.h / ROW_STEP );
++	else if( UI::Key::IsPageDown( key ))
++		Pick( pick + size.h / ROW_STEP );
++	else if( UI::Key::IsHome( key ))
++		Pick( 0 );
++	else if( UI::Key::IsEnd( key ))
++		Pick( mods.Count() - 1 );
++	else return UI::Key::IsEnter( key ) || UI::Key::IsDelete( key ); // done when the key comes up
++
++	// at its end the arrow goes on to the next item of the page
++	if( pick == was )
++		return false;
++	PlayLocalSound( uiStatic.sounds[SND_MOVE] );
++	_Event( QM_CHANGED );
++	return true;
++}
++
++bool CMenuH9ModsList::KeyUp( int key )
++{
++	bool box;
++
++	if( UI::Key::IsLeftMouse( key ))
++	{
++		const bool dragged = drag >= 0;
++
++		drag = -1;
++		if( dragged || !FBitSet( iFlags, QMF_HASMOUSEFOCUS ))
++			return dragged;
++
++		const int i = Under( &box );
++		if( i < 0 )
++			return true;
++		pick = i;
++		_Event( QM_CHANGED );
++		if( box && onToggle )
++			onToggle( this );
++		else PlayLocalSound( uiStatic.sounds[SND_KEY] );
++		return true;
++	}
++	if( !Picked( ))
++		return false;
++	if( UI::Key::IsEnter( key ) && onToggle )
++		onToggle( this );
++	else if( UI::Key::IsDelete( key ) && onDelete )
++		onDelete( this );
++	else return false;
++	return true;
++}
++
++void CMenuH9ModsList::DrawRow( const h9mod_t &mod, int x, int y, int w, bool picked, bool under )
++{
++	const bool on = mod.state == 1, fits = !mod.bad[0];
++	const unsigned int help = on ? uiColorHelp : PackRGB( 120, 106, 145 );
++	const bool small = w >= 520; // a narrow screen's row has no room for its little picture; the big one is beside the list
++	const int tx = x + ( small ? 172 : 48 ), tw = w - ( tx - x ) - 12;
++	char text[320], about[64];
++
++	UI_H9Box( x, y, w, ROW_HEIGHT, picked ? H9_ROW_PICKED : under ? PackRGBA( 56, 34, 84, 200 ) : H9_ROW, picked ? uiPromptTextColor : PackRGB( 70, 45, 105 ));
++
++	UI_H9Box( x + 12, y + 27, 22, 22, uiColorBlack, PackRGB( 120, 110, 130 ));
++	if( on )
++	{
++		// a cross, as in the menu's other boxes
++		for( int i = 0; i < 12; i++ )
++		{
++			UI_FillRect( SX( x + 17 + i ), SY( y + 32 + i ), SW( 2 ) + 1, SH( 2 ) + 1, H9_ORANGE );
++			UI_FillRect( SX( x + 28 - i ), SY( y + 32 + i ), SW( 2 ) + 1, SH( 2 ) + 1, H9_ORANGE );
++		}
++	}
++	if( small )
++		UI_H9Picture( x + 46, y + 6, 113, 64, mod.pic, !on );
++
++	UI_H9Size( mod.bytes, about, sizeof( about ));
++	if( mod.state != 2 ) // of one that is on its way out nothing is counted any more
++		UI_H9Text( tx, y + 6, tw, about, on ? (unsigned int)uiInputTextColor : H9_DIM, 20, false, QM_RIGHT );
++	UI_H9Text( tx, y + 5, tw - 84, mod.name, picked ? (unsigned int)uiPromptFocusColor : on ? (unsigned int)uiInputTextColor : H9_DIM, 22, true );
++
++	if( mod.id )
++		snprintf( about, sizeof( about ), "%s %s", L( "from" ), mod.from[0] ? mod.from : "havoc9.org" );
++	else Q_strncpy( about, L( "put in by hand" ), sizeof( about ));
++	snprintf( text, sizeof( text ), "%s%s%s%s%s%s", mod.label[0] ? L( "version" ) : "", mod.label[0] ? " " : "", mod.label, mod.label[0] ? "   " : "",
++		mod.holds, mod.holds[0] ? "   " : "" );
++	const int origin = g_FontMgr->GetTextWideScaled( uiStatic.hSmallFont, about, SH( 18 )) / uiStatic.scaleX + 2;
++	UI_H9Text( UI_H9Text( tx, y + 31, tw - origin, text, help, 18 ), y + 31, origin, about, help, 18 );
++
++	if( mod.state == 2 )
++		UI_H9Text( tx, y + 52, tw, L( "removed: its folder goes when the game is started again" ), H9_ORANGE, 18 );
++	else if( !fits )
++	{
++		snprintf( text, sizeof( text ), "%s: %s", L( "left out" ), mod.bad );
++		UI_H9Text( tx, y + 52, tw, text, H9_RED, 18 );
++	}
++	else if( on && mod.clash[0] )
++		UI_H9Text( tx, y + 52, tw, mod.clash, H9_ORANGE, 18 );
++	else UI_H9Text( tx, y + 52, tw, on ? mod.mounted ? L( "on" ) : L( "on from the next start" ) : mod.mounted ? L( "off from the next start" ) : L( "off" ), help, 18 );
++}
++
++void CMenuH9ModsList::Draw( void )
++{
++	bool box;
++	int y, h;
++	const bool bar = Bar( y, h );
++	const int w = size.w - ( bar ? BAR_WIDTH + 6 : 0 ), over = drag < 0 && FBitSet( iFlags, QMF_HASMOUSEFOCUS ) ? Under( &box ) : -1;
++
++	if( drag >= 0 && bar )
++	{
++		const int at = ( uiStatic.cursorY - m_scPos.y ) / uiStatic.scaleY - drag;
++		scroll = at * Most() / Q_max( 1, size.h - h );
++		Scroll( 0 );
++		Bar( y, h );
++	}
++
++	UI::Scissor::PushScissor( m_scPos, m_scSize );
++	FOR_EACH_VEC( mods, i )
++	{
++		const int top = i * ROW_STEP - scroll;
++		if( top + ROW_HEIGHT > 0 && top < size.h )
++			DrawRow( mods[i], pos.x, pos.y + top, w, i == pick, i == over );
++	}
++	UI::Scissor::PopScissor();
++
++	if( bar )
++	{
++		UI_FillRect( SX( pos.x + size.w - BAR_WIDTH ), SY( pos.y ), SW( BAR_WIDTH ), SH( size.h ), PackRGBA( 0, 0, 0, 140 ));
++		UI_FillRect( SX( pos.x + size.w - BAR_WIDTH + 2 ), SY( pos.y + y ), SW( BAR_WIDTH - 4 ), SH( h ), drag >= 0 ? uiPromptTextColor : uiInputFgColor );
++	}
++}
++
++/*
++==============================================================================
++
++THE FILES OF A MOD
++
++==============================================================================
++*/
++CMenuH9FileList::CMenuH9FileList() : BaseClass(), added( 0 ), changed( 0 ), removed( 0 ), scroll( 0 ), drag( -1 )
++{
++	against[0] = of[0] = 0;
++}
++
++void CMenuH9FileList::Load( const char *mod )
++{
++	char *afile = (char *)EngFuncs::COM_LoadFile( FILES_FILE, NULL ), *p = afile;
++	char n[32];
++	h9file_t f;
++
++	files.RemoveAll();
++	added = changed = removed = 0;
++	if( strcmp( of, mod ))
++		scroll = 0;
++	Q_strncpy( of, mod, sizeof( of ));
++
++	p = UI_H9Word( p, against, sizeof( against ));
++	p = UI_H9Word( p, n, sizeof( n )); added = atoi( n );
++	p = UI_H9Word( p, n, sizeof( n )); changed = atoi( n );
++	p = UI_H9Word( p, n, sizeof( n )); removed = atoi( n );
++	while( p )
++	{
++		p = UI_H9Word( p, n, sizeof( n )); f.mark = n[0];
++		p = UI_H9Word( p, n, sizeof( n )); f.bytes = atof( n );
++		p = UI_H9Word( p, n, sizeof( n )); f.was = atof( n );
++		p = UI_H9Word( p, f.path, sizeof( f.path ));
++		if( p )
++			files.AddToTail( f );
++	}
++	if( afile )
++		EngFuncs::COM_FreeFile( afile );
++	Scroll( 0 );
++}
++
++int CMenuH9FileList::Total( void ) const
++{
++	return files.Count() * FILE_STEP + 8;
++}
++
++void CMenuH9FileList::Scroll( int by )
++{
++	scroll = bound( 0, scroll + by, Most( ));
++}
++
++bool CMenuH9FileList::Bar( int &y, int &h ) const
++{
++	const int most = Most();
++
++	if( most < 1 )
++		return false;
++	h = Q_max( 30, (int)( (double)size.h * size.h / Total( )));
++	y = (int)( (double)( size.h - h ) * scroll / most );
++	return true;
++}
++
++int CMenuH9FileList::Head( int x, int y, int w ) const
++{
++	const struct { int n; const char *word; unsigned int color; } parts[] =
++		{ { added, L( "added" ), H9_GREEN }, { changed, L( "changed" ), H9_ORANGE }, { removed, L( "removed" ), H9_RED } };
++	char text[96];
++	int at;
++
++	if( !against[0] )
++		return y;
++	// on a narrow screen the version stands in the line above
++	snprintf( text, sizeof( text ), "%s %s:", L( "Against" ), against );
++	at = w < 420 ? x : UI_H9Text( x, y, w, text, uiColorHelp, 19 ) + 6;
++	for( int i = 0; i < 3; i++ )
++	{
++		if( !parts[i].n || at >= x + w )
++			continue;
++		snprintf( text, sizeof( text ), "%d %s", parts[i].n, parts[i].word );
++		at = UI_H9Text( at, y, x + w - at, text, parts[i].color, 19 ) + 10;
++	}
++	if( !added && !changed && !removed )
++		UI_H9Text( at, y, x + w - at, L( "the same files" ), uiInputTextColor, 19 );
++	return y + 24;
++}
++
++bool CMenuH9FileList::MouseMove( int, int )
++{
++	if( drag < 0 && cursorDY ) // a finger on a touch screen
++	{
++		Scroll( -cursorDY / uiStatic.scaleY );
++		cursorDY = 0;
++	}
++	return true;
++}
++
++bool CMenuH9FileList::KeyDown( int key )
++{
++	const int was = scroll;
++	int y, h;
++
++	if( key == K_MWHEELUP || key == K_MWHEELDOWN )
++	{
++		if( !UI_CursorInRect( m_scPos, m_scSize ))
++			return false;
++		Scroll( key == K_MWHEELUP ? -3 * FILE_STEP : 3 * FILE_STEP );
++		return true;
++	}
++	if( UI::Key::IsLeftMouse( key ))
++	{
++		if( !FBitSet( iFlags, QMF_HASMOUSEFOCUS ))
++			return false;
++
++		const int x = ( uiStatic.cursorX - m_scPos.x ) / uiStatic.scaleX, at = ( uiStatic.cursorY - m_scPos.y ) / uiStatic.scaleY;
++		if( Bar( y, h ) && x >= size.w - BAR_WIDTH )
++		{
++			if( at >= y && at < y + h )
++				drag = at - y;
++			else Scroll( at < y ? -size.h : size.h );
++		}
++		return true;
++	}
++	if( UI::Key::IsUpArrow( key ))
++		Scroll( -FILE_STEP );
++	else if( UI::Key::IsDownArrow( key ))
++		Scroll( FILE_STEP );
++	else if( UI::Key::IsPageUp( key ))
++		Scroll( -size.h );
++	else if( UI::Key::IsPageDown( key ))
++		Scroll( size.h );
++	else if( UI::Key::IsHome( key ))
++		Scroll( -Total( ));
++	else if( UI::Key::IsEnd( key ))
++		Scroll( Total( ));
++	else return false;
++	return scroll != was; // at its end the arrow goes on to the next item of the page
++}
++
++bool CMenuH9FileList::KeyUp( int key )
++{
++	const bool dragged = drag >= 0;
++
++	if( !UI::Key::IsLeftMouse( key ))
++		return false;
++	drag = -1;
++	return dragged;
++}
++
++// UI_H9Size is for whole mods; a file is often smaller
++static void H9_FileSize( double bytes, char *text, size_t size )
++{
++	if( bytes < 1024 )
++		snprintf( text, size, "%.0f B", bytes );
++	else if( bytes >= 1024.0 * 1024 && bytes < 10 * 1024.0 * 1024 )
++		snprintf( text, size, "%.1f MB", bytes / ( 1024.0 * 1024 ));
++	else UI_H9Size( bytes, text, size );
++}
++
++void CMenuH9FileList::Draw( void )
++{
++	int y, h;
++	const bool bar = Bar( y, h );
++	const int x = pos.x + 8, w = size.w - 16 - ( bar ? BAR_WIDTH : 0 );
++
++	if( drag >= 0 && bar )
++	{
++		const int at = ( uiStatic.cursorY - m_scPos.y ) / uiStatic.scaleY - drag;
++		scroll = (int)( (double)at * Most() / Q_max( 1, size.h - h ));
++		Scroll( 0 );
++		Bar( y, h );
++	}
++
++	UI_H9Box( pos.x, pos.y, size.w, size.h, PackRGBA( 12, 6, 20, 200 ), this == m_pParent->ItemAtCursor() ? uiPromptTextColor : H9_LINE );
++	UI::Scissor::PushScissor( m_scPos, m_scSize );
++	for( int i = scroll / FILE_STEP; i < files.Count( ); i++ )
++	{
++		const h9file_t &f = files[i];
++		const int top = pos.y + 4 + i * FILE_STEP - scroll;
++		const unsigned int color = f.mark == '+' ? H9_GREEN : f.mark == '~' ? H9_ORANGE : f.mark == '-' ? H9_RED : (unsigned int)uiInputTextColor;
++		const char *path = f.path;
++		char bytes[64], old[24], text[96], sign[2] = { f.mark, 0 };
++
++		if( top >= pos.y + size.h )
++			break;
++		H9_FileSize( f.bytes, bytes, sizeof( bytes ));
++		if( f.mark == '~' )
++		{
++			H9_FileSize( f.was, old, sizeof( old ));
++			if( strcmp( old, bytes ))
++			{
++				Q_strncpy( text, bytes, sizeof( text ));
++				snprintf( bytes, sizeof( bytes ), "%s -> %s", old, text );
++			}
++		}
++		UI_H9Text( x, top, w, bytes, color, 17, false, QM_RIGHT );
++
++		const int in = against[0] ? 14 : 0;
++		const int room = w - in - 12 - (int)( g_FontMgr->GetTextWideScaled( uiStatic.hSmallFont, bytes, SH( 17 )) / uiStatic.scaleX );
++		if( in && f.mark != '=' )
++			UI_H9Text( x, top, in, sign, color, 17 );
++		// of a path that is too long the end counts
++		Q_strncpy( text, path, sizeof( text ));
++		while( *path && g_FontMgr->GetTextWideScaled( uiStatic.hSmallFont, text, SH( 17 )) > SW( room ))
++			snprintf( text, sizeof( text ), "...%s", ++path );
++		UI_H9Text( x + in, top, room + 2, text, color, 17 );
++	}
++	UI::Scissor::PopScissor();
++
++	if( bar )
++	{
++		UI_FillRect( SX( pos.x + size.w - BAR_WIDTH ), SY( pos.y ), SW( BAR_WIDTH ), SH( size.h ), PackRGBA( 0, 0, 0, 140 ));
++		UI_FillRect( SX( pos.x + size.w - BAR_WIDTH + 2 ), SY( pos.y + y ), SW( BAR_WIDTH - 4 ), SH( h ), drag >= 0 ? uiPromptTextColor : uiInputFgColor );
++	}
++}
+diff --git a/3rdparty/mainui/controls/H9Mods.h b/3rdparty/mainui/controls/H9Mods.h
+new file mode 100644
+index 0000000..d916ef5
+--- /dev/null
++++ b/3rdparty/mainui/controls/H9Mods.h
+@@ -0,0 +1,160 @@
++/*
++H9Mods.h -- H9: the buttons and the list of mods of Browse Content (menus/CustomGame.cpp)
++Copyright (C) 2026 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++*/
++#ifndef H9MODS_H
++#define H9MODS_H
++
++#include "BaseItem.h"
++#include "FontManager.h"
++#include "utlvector.h"
++
++// the page's colours that are not in gfx/shell/colors.lst
++#define H9_ORANGE       PackRGB( 255, 120, 20 )
++#define H9_RED          PackRGB( 255, 90, 80 )
++#define H9_GREEN        PackRGB( 110, 215, 125 )
++#define H9_PANEL        PackRGBA( 20, 10, 32, 215 )
++#define H9_ROW          PackRGBA( 34, 20, 52, 200 )
++#define H9_ROW_PICKED   PackRGBA( 90, 50, 140, 170 )
++#define H9_LINE         PackRGB( 90, 60, 130 )
++#define H9_DIM          PackRGB( 140, 125, 165 )
++
++struct h9mod_t
++{
++	char key[80];          // what h9_mod knows it by: 17, or local/<folder>
++	int id;                // 0: put in by hand
++	int state;             // 0 off, 1 on, 2 goes at the next start
++	bool mounted;          // in this game now
++	char name[64];
++	char label[40];        // the author's version text
++	char maker[64];
++	char from[64];
++	int files;
++	double bytes;
++	char holds[160];       // "2 maps, 5 models"
++	char bad[192];         // why it is left out
++	char clash[192];       // which mod above it has the same file
++	bool self;             // it updates by itself
++	int before;            // the release before it, still on the disk; 0: none
++	char beforelabel[40];
++	char preview[128];
++	char game[24];         // which HAVOC 9 its author says it is for
++	int newer;             // a newer release that havoc9.org has; 0: none is known
++	HIMAGE pic;
++};
++
++void UI_H9Size( double bytes, char *text, size_t size );
++// the next word, or quoted words, of a text the engine has written; where it ends, NULL: there is none
++char *UI_H9Word( char *p, char *word, size_t size );
++
++// one line, cut with ... when it is wider than w; y is its top, all of it in the 1024 x 768 the menu is laid out in. Returns where it ends
++int UI_H9Text( int x, int y, int w, const char *text, unsigned int color, int height, bool bold = false, uint justify = QM_LEFT );
++// the same in several lines of a box
++// lines of about the same length, no last word alone on a line of its own; returns the y under them
++int UI_H9TextBox( int x, int y, int w, int h, const char *text, unsigned int color, int height );
++void UI_H9Box( int x, int y, int w, int h, unsigned int fill, unsigned int line );
++// the middle of the picture, as much of it as fits the box's shape
++void UI_H9Picture( int x, int y, int w, int h, HIMAGE pic, bool dim );
++
++// a button in a box, as wide as its text; also a tab
++class CMenuH9Button : public CMenuBaseItem
++{
++public:
++	typedef CMenuBaseItem BaseClass;
++
++	CMenuH9Button();
++	void Set( const char *name, const char *status, char key = 0 );
++	int Width( void ) const; // in the menu's 1024 x 768
++	void Place( int x, int y );
++
++	void Draw() override;
++	bool KeyDown( int key ) override;
++	bool KeyUp( int key ) override;
++	bool HotKey( int key ) override;
++	VGUI_DefaultCursor CursorAction() override { return UI_ClickCursor(); }
++
++	bool tab, open; // it is a tab; it is the open one
++	bool warn;      // red letters
++	char hotkey;
++};
++
++class CMenuH9ModsList : public CMenuBaseItem
++{
++public:
++	typedef CMenuBaseItem BaseClass;
++
++	CMenuH9ModsList();
++	void Load( void ); // from what h9_mod list has left
++	h9mod_t *Picked( void ) { return mods.IsValidIndex( pick ) ? &mods[pick] : NULL; }
++	void Pick( int i );
++	void Scroll( int by );
++
++	void Draw() override;
++	bool KeyDown( int key ) override;
++	bool KeyUp( int key ) override;
++	bool MouseMove( int x, int y ) override;
++
++	CUtlVector<h9mod_t> mods;
++	CEventCallback onToggle; // the box of the picked mod was clicked
++	CEventCallback onDelete;
++
++private:
++	int Total( void ) const;
++	int Most( void ) const;
++	bool Bar( int &y, int &h ) const;
++
++	int Under( bool *box ) const;
++	void DrawRow( const h9mod_t &mod, int x, int y, int w, bool picked, bool under );
++
++	int pick;
++	int scroll;   // in the menu's 768 lines
++	int drag;     // where the bar was taken hold of; -1: it is not
++};
++
++// the files of one mod with their sizes: green what its release has added, orange what it has changed, red what it has removed
++struct h9file_t
++{
++	char mark; // + ~ - =
++	double bytes, was;
++	char path[64];
++};
++
++class CMenuH9FileList : public CMenuBaseItem
++{
++public:
++	typedef CMenuBaseItem BaseClass;
++
++	CMenuH9FileList();
++	void Load( const char *mod ); // from what h9_mod files has left
++	void Scroll( int by );
++	int Head( int x, int y, int w ) const; // how many, and against which version; returns the y under it
++
++	void Draw() override;
++	bool KeyDown( int key ) override;
++	bool KeyUp( int key ) override;
++	bool MouseMove( int x, int y ) override;
++
++	CUtlVector<h9file_t> files;
++	char against[40]; // the version they are held against, "": there is none
++	int added, changed, removed;
++
++private:
++	int Total( void ) const;
++	int Most( void ) const { return Q_max( 0, Total() - size.h ); }
++	bool Bar( int &y, int &h ) const;
++
++	char of[80]; // the mod
++	int scroll, drag;
++};
++
++#endif // H9MODS_H
 diff --git a/3rdparty/mainui/controls/PicButton.h b/3rdparty/mainui/controls/PicButton.h
-index d99a56f..1ebf978 100644
+index abd475f..b00d95c 100644
 --- a/3rdparty/mainui/controls/PicButton.h
 +++ b/3rdparty/mainui/controls/PicButton.h
 @@ -34,6 +34,7 @@ public:
@@ -1669,7 +3313,7 @@ index d99a56f..1ebf978 100644
  	bool KeyDown( int key ) override;
  	void Draw( void ) override;
 diff --git a/3rdparty/mainui/controls/Switch.h b/3rdparty/mainui/controls/Switch.h
-index ab36bde..cd294fb 100644
+index ed6df12..7ad4039 100644
 --- a/3rdparty/mainui/controls/Switch.h
 +++ b/3rdparty/mainui/controls/Switch.h
 @@ -28,6 +28,7 @@ public:
@@ -1681,7 +3325,7 @@ index ab36bde..cd294fb 100644
  	bool KeyDown( int key ) override;
  	bool KeyUp( int key ) override;
 diff --git a/3rdparty/mainui/controls/Table.h b/3rdparty/mainui/controls/Table.h
-index f6e1624..e3bbf6b 100644
+index e38f09d..ea34e30 100644
 --- a/3rdparty/mainui/controls/Table.h
 +++ b/3rdparty/mainui/controls/Table.h
 @@ -58,6 +58,7 @@ public:
@@ -1693,7 +3337,7 @@ index f6e1624..e3bbf6b 100644
  	int GetSortingColumn( void ) { return m_iSortingColumn; }
  	bool IsAscend( void ) { return m_bAscend; }
 diff --git a/3rdparty/mainui/enginecallback_menu.h b/3rdparty/mainui/enginecallback_menu.h
-index 0a4cc56..c807492 100644
+index 36326cf..748aaf1 100644
 --- a/3rdparty/mainui/enginecallback_menu.h
 +++ b/3rdparty/mainui/enginecallback_menu.h
 @@ -508,6 +508,34 @@ public:
@@ -1732,7 +3376,7 @@ index 0a4cc56..c807492 100644
  	{
  		return textfuncs.pfnGetRenderers( num, sz1, s1, sz2, s2 ) != 0;
 diff --git a/3rdparty/mainui/menus/Configuration.cpp b/3rdparty/mainui/menus/Configuration.cpp
-index 81a353a..3e7c5a2 100644
+index 6e0a981..7211cdd 100644
 --- a/3rdparty/mainui/menus/Configuration.cpp
 +++ b/3rdparty/mainui/menus/Configuration.cpp
 @@ -38,6 +38,9 @@ public:
@@ -1756,17 +3400,21 @@ index 81a353a..3e7c5a2 100644
  	AddItem( banner );
  	AddButton( L( "Controls" ), L( "Change keyboard and mouse settings" ),
  		PC_CONTROLS, UI_Controls_Menu, QMF_NOTIFY );
-@@ -67,6 +74,8 @@ void CMenuOptions::_Init( void )
+@@ -65,8 +72,12 @@ void CMenuOptions::_Init( void )
+ 		PC_TOUCH, UI_Touch_Menu, QMF_NOTIFY, 't' );
+ 	AddButton( L( "GameUI_Joystick" ), L( "Change gamepad axis and button settings" ),
  		PC_GAMEPAD, UI_GamePad_Menu, QMF_NOTIFY, 'g' );
++#if !defined( __EMSCRIPTEN__ ) // H9: the browser's game is always the site's current build
  	AddButton( L( "Update" ), L( "Check for updates" ),
  		PC_UPDATE, msgBox.MakeOpenEvent(), QMF_NOTIFY );
++#endif
 +	AddButton( L( "Reset windows" ), L( "Put every HAVOC 9 window and panel you moved back in its own place" ),
 +		"gfx/shell/btn_h9_windows", windowsBox.MakeOpenEvent(), QMF_NOTIFY );
  	AddButton( L( "Done" ), L( "Go back to the Main menu" ),
  		PC_DONE, VoidCb( &CMenuOptions::Hide ), QMF_NOTIFY );
  }
 diff --git a/3rdparty/mainui/menus/ConnectionProgress.cpp b/3rdparty/mainui/menus/ConnectionProgress.cpp
-index 9b4bcd9..42e8720 100644
+index 3581908..d14d84e 100644
 --- a/3rdparty/mainui/menus/ConnectionProgress.cpp
 +++ b/3rdparty/mainui/menus/ConnectionProgress.cpp
 @@ -16,6 +16,23 @@ See the GNU General Public License for more details.
@@ -2540,7 +4188,7 @@ index 9b4bcd9..42e8720 100644
 +		menu_connectionprogress->Begin();
  }
 diff --git a/3rdparty/mainui/menus/CreateGame.cpp b/3rdparty/mainui/menus/CreateGame.cpp
-index 8dd532e..80c69cc 100644
+index 00deec5..a1e5623 100644
 --- a/3rdparty/mainui/menus/CreateGame.cpp
 +++ b/3rdparty/mainui/menus/CreateGame.cpp
 @@ -267,7 +267,7 @@ void CMenuCreateGame::_Init( void )
@@ -2552,6 +4200,1141 @@ index 8dd532e..80c69cc 100644
  		else if( players > MAX_CLIENTS )
  			self->SetBuffer( MAX_CLIENTS_STRING() );
  	});
+diff --git a/3rdparty/mainui/menus/CustomGame.cpp b/3rdparty/mainui/menus/CustomGame.cpp
+index 5237a13..f2a0378 100644
+--- a/3rdparty/mainui/menus/CustomGame.cpp
++++ b/3rdparty/mainui/menus/CustomGame.cpp
+@@ -24,9 +24,19 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+ #include "Action.h"
+ #include "Table.h"
+ #include "YesNoMessageBox.h"
++#include "CheckBox.h"
+ #include "keydefs.h"
++#include "H9Mods.h"
+ 
+ #define ART_BANNER		"gfx/shell/head_custom"
++#define ART_BANNER_H9	"gfx/shell/head_browse"
++
++// H9: "Browse Content" in place of "Change game", with three tabs. Full conversions is what Change game was, all of it. Installed
++// shows the mods in ts_mods, which the engine looks after (engine/common/h9_mods.c, command h9_mod): it writes what it finds into
++// ts_mods/shown.txt, and _h9mods_wait, _h9mods_note and _h9mods_told say what waits for the next start, why the mods are left out
++// and which mod was taken down. What fetches a mod is the engine's too (engine/client/cl_h9modget.c, command h9_modget): _h9modget says
++// how far it is, with everything its question to the player needs. An engine without h9_mod, another game than HAVOC 9 and the browser build have Full conversions
++// alone, under its old name.
+ 
+ enum
+ {
+@@ -82,7 +92,7 @@ struct mod_t
+ class CMenuModListModel : public CMenuBaseModel
+ {
+ public:
+-	CMenuModListModel() :  m_iSortingColumn(COLUMN_NAME) {}
++	CMenuModListModel() :  m_iSortingColumn(COLUMN_NAME), m_bAscend( true ) {}
+ 
+ 	void Update() override;
+ 	int GetColumns() const override { return 4; }
+@@ -106,10 +116,68 @@ private:
+ 	bool m_bAscend;
+ };
+ 
++void UI_H9Link_Open( void ); // menus/Main.cpp
++
++enum { WEB_CLOSED = 0, WEB_LOADING, WEB_THERE, WEB_FAILED, WEB_NOTYET, WEB_UNLINKED }; // cl_h9browse.c
++enum { TAB_BROWSE = 0, TAB_INSTALLED, TAB_FULL, TABS };
++
++// "Uninstall all": asked once, with the number and the size; those put in by hand only with their own tick
++class CMenuH9UninstallAll : public CMenuYesNoMessageBox
++{
++public:
++	CMenuH9UninstallAll() : CMenuYesNoMessageBox( false ), count( 0 ), hand( 0 ), bytes( 0 ), handbytes( 0 ) { }
++
++	void Open( const CMenuH9ModsList &list );
++	void Draw() override;
++
++	CMenuCheckBox tick;
++
++private:
++	void _Init() override;
++	void _VidInit() override;
++
++	int count, hand;
++	double bytes, handbytes;
++	char message[256], tickname[96];
++};
++
++// the engine's _h9modget: the mod that is being fetched
++struct h9get_t
++{
++	char step[16];         // "": none; asking: it is being looked at; ask: the player's Yes is needed; busy: it comes; failed
++	int id, version, percent;
++	bool older;
++	double size, fetch;
++	char name[64], label[40], have[40], host[256], text[200], game[24];
++};
++
++// "Install this mod?": all of it from what its author and we have signed, none of it from the page
++class CMenuH9GetBox : public CMenuYesNoMessageBox
++{
++public:
++	CMenuH9GetBox() : CMenuYesNoMessageBox( false ), get( NULL ) { }
++	void Draw() override;
++
++	const h9get_t *get;
++
++private:
++	void _Init() override;
++	void _VidInit() override;
++};
++
+ class CMenuCustomGame: public CMenuFramework
+ {
+ public:
+-	CMenuCustomGame() : CMenuFramework("CMenuCustomGame") { }
++	CMenuCustomGame() : CMenuFramework("CMenuCustomGame"), shown( TAB_BROWSE ), listed( false ), footEnd( 72 ), linked( -1 ), web( -1 ), asking( false ), getting( false ), answered( false )
++	{
++		at[0] = getsaid[0] = news[0] = 0;
++		memset( &get, 0, sizeof( get ));
++	}
++
++	void Show() override;
++	void Hide() override;
++	void Think() override;
++	void DrawPanel( void );
+ 
+ private:
+ 	void ShowDialog( void )
+@@ -120,9 +188,94 @@ private:
+ 	void Go2Site( void *pExtra );
+ 	void UpdateExtras( );
+ 	virtual void _Init( ) override;
++	virtual void _VidInit( ) override;
++
++	// H9
++	void OpenTab( int which );
++	void Tab0( void ) { OpenTab( TAB_BROWSE ); }
++	void Tab1( void ) { OpenTab( TAB_INSTALLED ); }
++	void Tab2( void ) { OpenTab( TAB_FULL ); }
++	void Mod( const char *what, bool picked = true );
++	void Refresh( void );
++	void Files( void );
++	void Folder( void );
++	void ListFiles( void ) { listed = !listed; Files(); Refresh(); }
++	void Picked( void ) { Files(); Refresh(); }
++	void Place( void );
++	int Details( int &w ) const;
++	int ListTop( void ) const;
++	const char *Note( void ) const;
++	void Toggle( void );
++	void Up( void ) { Mod( "up" ); }
++	void Down( void ) { Mod( "down" ); }
++	void Back( void ) { Mod( "back" ); }
++	void Self( void );
++	void AllOff( void ) { Mod( "alloff", false ); }
++	void AskRemove( void );
++	void Remove( void );
++	void AskRemoveAll( void ) { uninstallAll.Open( list ); }
++	void RemoveAll( void );
++	void AskRestart( void );
++	void Restart( void ) { EngFuncs::ClientCmd( false, "h9_mod restart\n" ); }
++
++	// Browse: havoc9.org's page in the game's window (engine/client/cl_h9browse.c)
++	void Web( void );
++	void WebOpen( void ) { EngFuncs::ClientCmd( true, "h9_browse open\n" ); }
++	void WebSite( void ) { EngFuncs::ShellExecute( "https://havoc9.org/mods/", NULL, false ); }
++	void WebAsk( const char *what );
++	void WebYes( void ) { asking = false; EngFuncs::ClientCmd( true, "h9_browse yes\n" ); }
++	void WebNo( void ) { asking = false; EngFuncs::ClientCmd( true, "h9_browse no\n" ); }
++
++	// a mod on its way here
++	void Get( void );
++	void GetYes( void ) { getting = false; answered = true; EngFuncs::ClientCmd( true, "h9_modget yes\n" ); }
++	void GetNo( void ) { getting = false; answered = true; EngFuncs::ClientCmd( true, "h9_modget no\n" ); }
++	void GetStop( void ) { EngFuncs::ClientCmd( true, "h9_modget stop\n" ); }
++	void GetSeen( void );
++	void Update( void );
+ 
+-	CMenuPicButton	*load;
+-	CMenuPicButton	*go2url;
++	class CPanel : public CMenuBaseItem
++	{
++	public:
++		CPanel() { iFlags |= QMF_INACTIVE; }
++		void Draw() override { ((CMenuCustomGame *)m_pParent )->DrawPanel(); }
++	} panel;
++
++	// where the page is: what comes to the game's own window there goes on to it
++	class CPage : public CMenuBaseItem
++	{
++	public:
++		void Draw() override { }
++		bool KeyDown( int key ) override;
++	} page;
++
++	CMenuH9Button tabs[TABS];
++	CMenuH9Button done, load, go2url;                       // Full conversions, and Done under all three
++	CMenuH9Button onoff, up, down, remove, back, self, update, showfiles; // of the picked mod
++	CMenuH9Button folder;                                   // the same, beside its name
++	CMenuH9Button stop;                                     // while one is being fetched
++	CMenuH9Button restart, alloff, removeall;
++	CMenuH9Button link;                                     // Browse, while the game is not linked
++	CMenuH9Button webopen, website;                         // Browse, while its page is not there
++	CMenuH9ModsList list;
++	CMenuH9FileList files;                                  // in place of the picture, when it is asked for
++	CMenuH9UninstallAll uninstallAll;
++	CMenuYesNoMessageBox ask, webask;
++	CMenuH9GetBox getbox;
++	h9get_t get;
++	char asked[320], backname[64];
++	mutable char failed[320];
++
++	int shown;
++	bool listed; // the picked mod's files are shown
++	int footEnd; // where the bottom row's buttons end
++	int linked;  // _h9lnk as the page was laid out for: -1 the engine has none, 0 no, 1 yes
++	int web;     // _h9browse as the page was laid out for: -1 the engine has no window for it, else WEB_...
++	bool asking; // the page's question is up
++	bool getting; // the question about a mod to fetch is up
++	bool answered; // and has its answer
++	char getsaid[1024], news[16]; // _h9modget and _h9mods_news as last read
++	char at[64]; // where the engine was last told to put the page
+ 
+ 	// prompt dialog
+ 	CMenuYesNoMessageBox msgBox;
+@@ -131,6 +284,16 @@ private:
+ 	CMenuModListModel modListModel;
+ };
+ 
++// H9: this engine and this game have mods of their own
++bool UI_H9Mods_Have( void )
++{
++#if defined( __EMSCRIPTEN__ )
++	return false;
++#else
++	return !stricmp( gMenu.m_gameinfo.gamefolder, "ts" ) && EngFuncs::GetCvarString( "_h9mods_wait" )[0];
++#endif
++}
++
+ void CMenuCustomGame::ChangeGame( void *pExtra )
+ {
+ 	char cmd[128];
+@@ -152,11 +315,10 @@ void CMenuCustomGame::UpdateExtras( )
+ 	if( !modListModel.mods.IsValidIndex( i ))
+ 		return;
+ 
+-	load->onReleased.pExtra = modListModel.mods[i].dir;
+-	load->SetGrayed( !stricmp( modListModel.mods[i].dir, gMenu.m_gameinfo.gamefolder ) );
++	load.SetGrayed( !stricmp( modListModel.mods[i].dir, gMenu.m_gameinfo.gamefolder ) );
+ 
+-	go2url->onReleased.pExtra = modListModel.mods[i].webSite;
+-	go2url->SetGrayed( modListModel.mods[i].webSite[0] == 0 );
++	go2url.onReleased.pExtra = modListModel.mods[i].webSite;
++	go2url.SetGrayed( modListModel.mods[i].webSite[0] == 0 );
+ 
+ 	msgBox.onPositive.pExtra = modListModel.mods[i].dir;
+ }
+@@ -235,6 +397,769 @@ bool CMenuModListModel::Sort(int column, bool ascend)
+ 	return false;
+ }
+ 
++/*
++=================
++H9: Uninstall all
++=================
++*/
++void CMenuH9UninstallAll::Open( const CMenuH9ModsList &list )
++{
++	count = hand = 0;
++	bytes = handbytes = 0;
++	FOR_EACH_VEC( list.mods, i )
++	{
++		const h9mod_t &mod = list.mods[i];
++		if( mod.state == 2 )
++			continue; // it is on its way out
++		( mod.id ? count : hand )++;
++		( mod.id ? bytes : handbytes ) += mod.bytes;
++	}
++	tick.bChecked = false;
++	Show();
++	tick.SetVisibility( hand > 0 );
++}
++
++void CMenuH9UninstallAll::_Init( void )
++{
++	SetPositiveButton( L( "Uninstall" ), PC_OK, 40 );
++	SetNegativeButton( L( "GameUI_Cancel" ), PC_CANCEL, 40 );
++	yes.colorBase = H9_RED; // as the button that opens this
++	tick.SetCharSize( QM_SMALLFONT );
++	CMenuYesNoMessageBox::_Init();
++	AddItem( tick );
++}
++
++void CMenuH9UninstallAll::_VidInit( void )
++{
++	char size[32];
++
++	UI_H9Size( handbytes, size, sizeof( size ));
++	snprintf( tickname, sizeof( tickname ), "%s (%d, %s)", L( "Also the mods put in by hand" ), hand, size );
++	tick.SetNameAndStatus( tickname, NULL );
++	tick.SetRect( 96, 156, 24, 24 );
++	CMenuYesNoMessageBox::_VidInit();
++}
++
++void CMenuH9UninstallAll::Draw( void )
++{
++	const int n = count + ( tick.bChecked ? hand : 0 );
++	char size[32];
++
++	UI_H9Size( bytes + ( tick.bChecked ? handbytes : 0 ), size, sizeof( size ));
++	if( n )
++		snprintf( message, sizeof( message ), "%s\n\n%d %s, %s.\n%s", L( "Uninstall all mods?" ), n, n == 1 ? L( "mod" ) : L( "mods" ), size,
++			L( "Their folders are deleted. No copy is kept." ));
++	else snprintf( message, sizeof( message ), "%s\n\n%s", L( "Uninstall all mods?" ), L( "There are none from havoc9.org." ));
++	SetMessage( message );
++	yes.SetGrayed( !n );
++	CMenuYesNoMessageBox::Draw();
++}
++
++/*
++=================
++H9: Install this mod?
++=================
++*/
++void CMenuH9GetBox::_Init( void )
++{
++	SetPositiveButton( L( "Install" ), PC_OK, 40 );
++	SetNegativeButton( L( "GameUI_Cancel" ), PC_CANCEL, 40 );
++	SetMessage( "" );
++	CMenuYesNoMessageBox::_Init();
++}
++
++void CMenuH9GetBox::_VidInit( void )
++{
++	CMenuYesNoMessageBox::_VidInit();
++	SetRect( DLG_X + 192, 218, 640, 332 );
++	pos.x += uiStatic.xOffset;
++	pos.y += uiStatic.yOffset;
++	CalcPosition();
++	CalcSizes();
++	CMenuPicButton *const both[] = { &yes, &no };
++	for( CMenuPicButton *b : both )
++	{
++		b->pos.y = 280;
++		b->CalcPosition();
++	}
++}
++
++void CMenuH9GetBox::Draw( void )
++{
++	const int x = pos.x + 28, w = 640 - 56;
++	char size[32], all[32], text[320];
++	int y = pos.y + 22;
++
++	CMenuYesNoMessageBox::Draw();
++	if( !get )
++		return;
++	if( get->older )
++		UI_H9Text( x, y, w, L( "This version is OLDER. Install it all the same?" ), H9_ORANGE, 30 );
++	else UI_H9Text( x, y, w, get->have[0] ? L( "Update this mod?" ) : L( "Install this mod?" ), uiPromptFocusColor, 30 );
++	UI_H9Text( x, y + 44, w, get->name, uiInputTextColor, 26, true );
++
++	UI_H9Size( get->fetch, size, sizeof( size ));
++	UI_H9Size( get->size, all, sizeof( all ));
++	const char *lines[3][2] = { { L( "Version" ), text }, { L( "Download" ), size }, { L( "From" ), get->host } };
++	y += 80;
++	for( int i = 0; i < 3; i++, y += 23 )
++	{
++		if( !i && get->have[0] )
++			snprintf( text, sizeof( text ), "%s (%s %s)", get->label, L( "you have" ), get->have );
++		else if( !i )
++			Q_strncpy( text, get->label, sizeof( text ));
++		else if( i == 1 && get->fetch < get->size )
++		{
++			if( get->fetch > 0 )
++				snprintf( text, sizeof( text ), "%s %s %s", size, L( "of" ), all );
++			else Q_strncpy( text, L( "nothing, it is still here" ), sizeof( text ));
++			lines[1][1] = text;
++		}
++		UI_H9Text( x, y, 120, lines[i][0], uiColorHelp, 21 );
++		UI_H9Text( x + 124, y, w - 124, lines[i][1], uiInputTextColor, 21 );
++	}
++	if( get->game[0] )
++	{
++		snprintf( text, sizeof( text ), "HAVOC 9 %s", get->game );
++		UI_H9Text( x, y, 120, L( "Made for" ), uiColorHelp, 21 );
++		UI_H9Text( x + 124, y, w - 124, text, uiInputTextColor, 21 );
++		y += 17;
++	}
++	UI_H9TextBox( x, y + ( get->game[0] ? 9 : 12 ), w, 110, L( "The files come from the author's own server, which sees your internet address. HAVOC 9 does not host them and cannot promise that they are safe: you download and use them at your own risk." ),
++		uiInputTextColor, 21 );
++}
++
++/*
++=================
++H9: the page
++=================
++*/
++void CMenuCustomGame::Show( void )
++{
++	CMenuFramework::Show();
++	if( !UI_H9Mods_Have( ))
++	{
++		OpenTab( TAB_FULL );
++		return;
++	}
++	OpenTab( shown );
++	if( shown != TAB_INSTALLED && ( EngFuncs::GetCvarString( "_h9mods_note" )[0] || EngFuncs::GetCvarString( "_h9mods_told" )[0] ))
++		OpenTab( TAB_INSTALLED ); // the mods were left out, or one was taken down: that comes first
++}
++
++void CMenuCustomGame::OpenTab( int which )
++{
++	const bool have = UI_H9Mods_Have();
++
++	if( shown == TAB_BROWSE && which != TAB_BROWSE && web > WEB_CLOSED )
++		EngFuncs::ClientCmd( true, "h9_browse close\n" );
++	if( shown == TAB_INSTALLED && which != TAB_INSTALLED )
++		GetSeen();
++	shown = which;
++	for( int i = 0; i < TABS; i++ )
++	{
++		tabs[i].open = i == which;
++		tabs[i].SetVisibility( have );
++	}
++	if( have )
++		SetCursorToItem( tabs[which], false );
++	banner.SetPicture( have ? ART_BANNER_H9 : ART_BANNER );
++
++	modList.SetVisibility( which == TAB_FULL );
++	load.SetVisibility( which == TAB_FULL );
++	go2url.SetVisibility( which == TAB_FULL );
++	if( which == TAB_INSTALLED )
++		Mod( "list", false );
++	else Refresh();
++	if( which == TAB_BROWSE && linked == 0 && web > WEB_CLOSED )
++		EngFuncs::ClientCmd( true, "h9_browse close\n" ); // unlinked meanwhile
++	// the terms were read before: straight to the list
++	if( have && which == TAB_BROWSE && linked == 1 && web == WEB_CLOSED && EngFuncs::GetCvarFloat( "_h9browse_terms" ) > 0 )
++		WebOpen();
++}
++
++void CMenuCustomGame::Hide( void )
++{
++	if( shown == TAB_INSTALLED )
++		GetSeen();
++	if( web > WEB_CLOSED )
++		EngFuncs::ClientCmd( true, "h9_browse close\n" );
++	CMenuFramework::Hide();
++}
++
++bool CMenuCustomGame::CPage::KeyDown( int key )
++{
++	const char *what = UI::Key::IsLeftMouse( key ) ? "click" : key == K_MWHEELUP ? "up" : key == K_MWHEELDOWN ? "down" : NULL;
++	char cmd[32];
++
++	if( !what )
++		return false;
++	snprintf( cmd, sizeof( cmd ), "h9_browse %s\n", what );
++	EngFuncs::ClientCmd( true, cmd );
++	return true;
++}
++
++// the page's place, as often as it changes, and what it asks the player for
++void CMenuCustomGame::Web( void )
++{
++	const char *state = EngFuncs::GetCvarString( "_h9browse" ), *what = EngFuncs::GetCvarString( "_h9browse_ask" );
++	const int now = state[0] ? atoi( state ) : -1;
++
++	if( now != web )
++	{
++		at[0] = 0;
++		Refresh();
++	}
++	if( asking && !webask.IsVisible( ))
++		WebNo(); // closed without an answer
++	else if( !asking && what[0] && shown == TAB_BROWSE )
++		WebAsk( what );
++
++	if( web != WEB_LOADING && web != WEB_THERE )
++		return;
++
++	int x = 73, y = 165, w = uiStatic.width - 146, h = 498;
++	char cmd[64];
++
++	UI_ScaleCoords( x, y, w, h );
++	snprintf( cmd, sizeof( cmd ), "h9_browse at %d %d %d %d %d\n", x, y, w, h, shown == TAB_BROWSE && uiStatic.menu.Current() == this );
++	if( strcmp( cmd, at ))
++	{
++		Q_strncpy( at, cmd, sizeof( at ));
++		EngFuncs::ClientCmd( true, cmd );
++	}
++}
++
++// how the engine gets on with a mod it fetches, and its question
++void CMenuCustomGame::Get( void )
++{
++	const char *said = EngFuncs::GetCvarString( "_h9modget" ), *now = EngFuncs::GetCvarString( "_h9mods_news" );
++
++	if( strcmp( now, news ))
++	{
++		Q_strncpy( news, now, sizeof( news ));
++		// an update may have brought another picture
++		FOR_EACH_VEC( list.mods, i )
++			if( get.id && list.mods[i].id == get.id && list.mods[i].preview[0] )
++				EngFuncs::PIC_Free( list.mods[i].preview );
++		if( shown == TAB_INSTALLED )
++			Mod( "list", false );
++	}
++	if( strcmp( said, getsaid ))
++	{
++		char text[1024], n[32], *p = text;
++
++		answered = false;
++		Q_strncpy( getsaid, said, sizeof( getsaid ));
++		Q_strncpy( text, said, sizeof( text ));
++		memset( &get, 0, sizeof( get ));
++		p = UI_H9Word( p, get.step, sizeof( get.step ));
++		p = UI_H9Word( p, n, sizeof( n )); get.id = p ? atoi( n ) : 0;
++		p = UI_H9Word( p, n, sizeof( n )); get.version = p ? atoi( n ) : 0;
++		p = UI_H9Word( p, n, sizeof( n )); get.percent = p ? atoi( n ) : 0;
++		p = UI_H9Word( p, n, sizeof( n )); get.older = p && n[0] == '1';
++		p = UI_H9Word( p, n, sizeof( n )); get.size = p ? atof( n ) : 0;
++		p = UI_H9Word( p, n, sizeof( n )); get.fetch = p ? atof( n ) : 0;
++		p = UI_H9Word( p, get.name, sizeof( get.name ));
++		p = UI_H9Word( p, get.label, sizeof( get.label ));
++		p = UI_H9Word( p, get.have, sizeof( get.have ));
++		p = UI_H9Word( p, get.host, sizeof( get.host ));
++		p = UI_H9Word( p, get.text, sizeof( get.text ));
++		if( p )
++			UI_H9Word( p, get.game, sizeof( get.game ));
++		if( !p )
++			memset( &get, 0, sizeof( get ));
++		Refresh();
++	}
++	if( getting && strcmp( get.step, "ask" ))
++	{
++		getting = false; // the engine has let go of it
++		getbox.Hide();
++	}
++	else if( getting && !getbox.IsVisible( ))
++		GetNo(); // closed without an answer
++	else if( !getting && !answered && !strcmp( get.step, "ask" ) && uiStatic.menu.Current() == this )
++	{
++		getting = true;
++		getbox.get = &get;
++		getbox.SetPositiveButton( get.have[0] && !get.older ? L( "Update" ) : L( "Install" ), PC_OK, 40 );
++		getbox.Show();
++	}
++}
++
++// the reason has been on the screen
++void CMenuCustomGame::GetSeen( void )
++{
++	if( !strcmp( get.step, "failed" ))
++		EngFuncs::ClientCmd( true, "h9_modget seen\n" );
++}
++
++void CMenuCustomGame::Update( void )
++{
++	char cmd[64];
++
++	if( !list.Picked() || !list.Picked()->newer )
++		return;
++	snprintf( cmd, sizeof( cmd ), "h9_modget get %d %d\n", list.Picked()->id, list.Picked()->newer );
++	EngFuncs::ClientCmd( true, cmd );
++}
++
++// "remove 17": the page names a number, everything else said here is the game's own record of that mod
++void CMenuCustomGame::WebAsk( const char *what )
++{
++	const int id = !strncmp( what, "remove ", 7 ) ? atoi( what + 7 ) : 0;
++
++	EngFuncs::ClientCmd( true, "h9_mod list\n" );
++	list.Load();
++	asking = true;
++	FOR_EACH_VEC( list.mods, i )
++	{
++		const h9mod_t &mod = list.mods[i];
++		char size[32];
++
++		if( !id || mod.id != id || mod.state == 2 )
++			continue;
++		UI_H9Size( mod.bytes, size, sizeof( size ));
++		snprintf( asked, sizeof( asked ), "%s\n\n%s\n\n%s %s. %s", L( "Uninstall this mod?" ), mod.name, L( "This frees" ), size,
++			mod.mounted ? L( "It is in use, so it goes when the game is started again." ) : L( "Its folder is deleted. No copy is kept." ));
++		webask.SetMessage( asked );
++		webask.Show();
++		return;
++	}
++	WebNo();
++}
++
++// one h9_mod command, and what it has changed
++void CMenuCustomGame::Mod( const char *what, bool picked )
++{
++	char cmd[160];
++
++	if( !picked )
++		snprintf( cmd, sizeof( cmd ), "h9_mod %s\n", what );
++	else if( list.Picked( ))
++		snprintf( cmd, sizeof( cmd ), "h9_mod %s \"%s\"\n", what, list.Picked()->key );
++	else return;
++	EngFuncs::ClientCmd( true, cmd );
++	list.Load();
++	Files();
++	Refresh();
++}
++
++// the picked mod's folder, in the system's file window
++void CMenuCustomGame::Folder( void )
++{
++	char cmd[160];
++
++	if( !list.Picked( ))
++		return;
++	snprintf( cmd, sizeof( cmd ), "h9_mod folder \"%s\"\n", list.Picked()->key );
++	EngFuncs::ClientCmd( true, cmd );
++}
++
++// the picked mod's files, read when they are looked at
++void CMenuCustomGame::Files( void )
++{
++	const h9mod_t *mod = list.Picked();
++	char cmd[160];
++
++	if( !listed || shown != TAB_INSTALLED || !mod || mod->state == 2 )
++		return;
++	snprintf( cmd, sizeof( cmd ), "h9_mod files \"%s\"\n", mod->key );
++	EngFuncs::ClientCmd( true, cmd );
++	files.Load( mod->key );
++}
++
++void CMenuCustomGame::Toggle( void )
++{
++	if( list.Picked( ))
++		Mod( list.Picked()->state == 1 ? "off" : "on" );
++}
++
++void CMenuCustomGame::Self( void )
++{
++	if( list.Picked( ))
++		Mod( list.Picked()->self ? "ask" : "auto" );
++}
++
++void CMenuCustomGame::AskRemove( void )
++{
++	const h9mod_t *mod = list.Picked();
++	char size[32];
++
++	if( !mod || !mod->id || mod->state == 2 )
++		return;
++	UI_H9Size( mod->bytes, size, sizeof( size ));
++	snprintf( asked, sizeof( asked ), "%s\n\n%s\n\n%s %s. %s", L( "Uninstall this mod?" ), mod->name, L( "This frees" ), size,
++		mod->mounted ? L( "It is in use, so it goes when the game is started again." ) : L( "Its folder is deleted. No copy is kept." ));
++	ask.SetMessage( asked );
++	ask.onPositive = VoidCb( &CMenuCustomGame::Remove );
++	ask.Show();
++}
++
++void CMenuCustomGame::Remove( void )
++{
++	char pic[128] = "";
++
++	if( list.Picked( ))
++		Q_strncpy( pic, list.Picked()->preview, sizeof( pic ));
++	Mod( "remove" );
++	// another one with this number may come later in this game
++	if( pic[0] && ( !list.Picked() || strcmp( list.Picked()->preview, pic )))
++		EngFuncs::PIC_Free( pic );
++}
++
++void CMenuCustomGame::RemoveAll( void )
++{
++	Mod( uninstallAll.tick.bChecked ? "removeall local" : "removeall", false );
++}
++
++void CMenuCustomGame::AskRestart( void )
++{
++	if( !CL_IsActive( ))
++	{
++		Restart();
++		return;
++	}
++	ask.SetMessage( L( "GameUI_ForceGameRestart" ));
++	ask.onPositive = VoidCb( &CMenuCustomGame::Restart );
++	ask.Show();
++}
++
++// what stands over the list: why the mods are left out, or which one was taken down
++const char *CMenuCustomGame::Note( void ) const
++{
++	const char *note = EngFuncs::GetCvarString( "_h9mods_note" );
++
++	if( !strcmp( get.step, "failed" ))
++	{
++		snprintf( failed, sizeof( failed ), "%s%s%s: %s", L( "Not fetched" ), get.name[0] ? ", " : "", get.name, get.text );
++		return failed;
++	}
++	return note[0] ? note : EngFuncs::GetCvarString( "_h9mods_told" );
++}
++
++int CMenuCustomGame::ListTop( void ) const
++{
++	const char *note = Note();
++
++	// the long ones take two lines on a narrow screen
++	return note[0] && g_FontMgr->GetTextWideScaled( uiStatic.hSmallFont, note, 18 * uiStatic.scaleY ) > ( uiStatic.width - 180 ) * uiStatic.scaleX ? 218 : 200;
++}
++
++// where the picked mod's side begins
++int CMenuCustomGame::Details( int &w ) const
++{
++	w = Q_min( 520, ( uiStatic.width - 168 ) * 435 / 1000 );
++	return uiStatic.width - 84 - w;
++}
++
++// which buttons there are, and what they say
++void CMenuCustomGame::Refresh( void )
++{
++	const h9mod_t *mod = list.Picked();
++	const bool in = shown == TAB_INSTALLED, there = in && mod && mod->state != 2;
++	const char *lnk = EngFuncs::GetCvarString( "_h9lnk" );
++
++	const char *state = EngFuncs::GetCvarString( "_h9browse" );
++
++	linked = lnk[0] ? lnk[0] == '1' : -1;
++	web = state[0] ? atoi( state ) : -1;
++	list.SetVisibility( in && list.mods.Count( ));
++	onoff.SetVisibility( there );
++	up.SetVisibility( there );
++	down.SetVisibility( there );
++	remove.SetVisibility( there && mod->id );
++	self.SetVisibility( there && mod->id );
++	back.SetVisibility( there && mod->id && mod->before );
++	update.SetVisibility( there && mod->newer && ( !get.step[0] || !strcmp( get.step, "failed" )));
++	showfiles.SetVisibility( there );
++	folder.SetVisibility( there );
++	files.SetVisibility( there && listed );
++	stop.SetVisibility( shown != TAB_FULL && !strcmp( get.step, "busy" ));
++	restart.SetVisibility( in );
++	alloff.SetVisibility( in );
++	removeall.SetVisibility( in );
++	link.SetVisibility( shown == TAB_BROWSE && !linked );
++	page.SetVisibility( shown == TAB_BROWSE && web == WEB_THERE );
++	webopen.SetVisibility( shown == TAB_BROWSE && linked == 1 && ( web == WEB_CLOSED || web == WEB_FAILED || web == WEB_UNLINKED ));
++	webopen.Set( web == WEB_CLOSED ? L( "Show the terms" ) : L( "Try again" ), L( "Opens havoc9.org's mods page here" ));
++	website.SetVisibility( shown == TAB_BROWSE && linked && ( web == WEB_FAILED || web < 0 ));
++
++	if( there )
++	{
++		const int at = mod - &list.mods[0];
++
++		onoff.Set( mod->state ? L( "Turn off" ) : L( "Turn on" ), L( "It counts from the next start of the game" ));
++		up.SetGrayed( at == 0 );
++		down.SetGrayed( at == list.mods.Count() - 1 );
++		self.Set( mod->self ? L( "Updates: automatic" ) : L( "Updates: ask first" ), L( "Whether a new version of this mod is fetched without asking" ));
++		snprintf( backname, sizeof( backname ), "%s %s", L( "Go back to" ), mod->beforelabel[0] ? mod->beforelabel : L( "the one before" ));
++		showfiles.open = listed;
++		showfiles.Set( L( "Files" ), L( "This mod's files and sizes, and what its last update added, changed and removed" ));
++		back.Set( backname, L( "The version you had before this one. It counts from the next start of the game" ));
++	}
++
++	int on = 0, left = 0;
++	FOR_EACH_VEC( list.mods, i )
++	{
++		on += list.mods[i].state == 1;
++		left += list.mods[i].state != 2;
++	}
++	restart.SetGrayed( EngFuncs::GetCvarFloat( "_h9mods_wait" ) < 1 && !EngFuncs::GetCvarString( "_h9mods_note" )[0] );
++	alloff.SetGrayed( !on );
++	removeall.SetGrayed( !left );
++	Place();
++
++	// the item under the keys may be gone now
++	if( ItemAtCursor() && !ItemAtCursor()->IsVisible( ))
++		SetCursorToItem( UI_H9Mods_Have() ? (CMenuBaseItem &)tabs[shown] : (CMenuBaseItem &)done, false );
++}
++
++void CMenuCustomGame::Place( void )
++{
++	const int W = uiStatic.width, top = ListTop();
++	int w, x = 72;
++
++	for( int i = 0; i < TABS; i++ )
++	{
++		tabs[i].Place( x, 128 );
++		x += tabs[i].size.w + 6;
++	}
++
++	const int side = Details( w );
++	list.SetRect( 84, top, side - 18 - 84, 636 - top );
++	list.CalcPosition();
++	list.CalcSizes();
++	list.Scroll( 0 );
++
++	// the picked mod's buttons, in as many rows as they need, the last one at the panel's bottom
++	CMenuH9Button *own[] = { &onoff, &up, &down, &remove, &self, &back, &showfiles, &update };
++	int rows = 1, at = side;
++	for( CMenuH9Button *b : own )
++	{
++		if( !b->IsVisible( ))
++			continue;
++		if( at > side && at + b->Width() > side + w )
++			rows++, at = side;
++		at += b->Width() + 6;
++	}
++	int y = 620 - ( rows - 1 ) * 38;
++	at = side;
++	for( CMenuH9Button *b : own )
++	{
++		if( !b->IsVisible( ))
++			continue;
++		if( at > side && at + b->Width() > side + w )
++			y += 38, at = side;
++		b->Place( at, y );
++		at += b->size.w + 6;
++	}
++
++	const int above = top + 32 + 24 + ( files.against[0] ? 24 : 0 ); // the name, how much it is, and what is new
++	files.SetRect( side, above, w, Q_max( 40, 620 - ( rows - 1 ) * 38 - 12 - above ));
++	files.CalcPosition();
++	files.CalcSizes();
++	files.Scroll( 0 );
++
++	CMenuH9Button *foot[] = { &done, &load, &go2url, &restart, &alloff, &removeall, &stop };
++	x = 72;
++	for( CMenuH9Button *b : foot )
++	{
++		if( !b->IsVisible( ))
++			continue;
++		b->Place( x, 676 );
++		x += b->size.w + 6;
++	}
++	footEnd = x;
++	link.Place( Q_max( 96, W / 2 - 330 ), 526 );
++	webopen.Place( Q_max( 96, W / 2 - 330 ), 526 );
++	website.Place( Q_max( 96, W / 2 - 330 ) + ( webopen.IsVisible() ? webopen.size.w + 6 : 0 ), 526 );
++	page.SetRect( 73, 165, W - 146, 498 );
++	page.CalcPosition();
++	page.CalcSizes();
++}
++
++void CMenuCustomGame::Think( void )
++{
++	const char *lnk = EngFuncs::GetCvarString( "_h9lnk" );
++
++	// the account was linked or unlinked while the page is open
++	if( shown == TAB_BROWSE && linked != ( lnk[0] ? lnk[0] == '1' : -1 ))
++		OpenTab( TAB_BROWSE );
++	if( UI_H9Mods_Have( ))
++	{
++		Web();
++		Get();
++	}
++	CMenuFramework::Think();
++}
++
++void CMenuCustomGame::DrawPanel( void )
++{
++	const int W = uiStatic.width;
++	char text[256], size[32];
++	int w;
++
++	UI_H9Box( 72, 164, W - 144, 500, H9_PANEL, uiInputFgColor );
++
++	if( shown == TAB_FULL )
++	{
++		if( UI_H9Mods_Have( ))
++			UI_H9Text( 90, 173, W - 180, L( "A full conversion is a game of its own. The game restarts into it, and HAVOC 9 servers are not listed there." ), H9_ORANGE, 18 );
++		snprintf( text, sizeof( text ), "%s %s", gMenu.m_gameinfo.title, L( "is running." ));
++		UI_H9Text( footEnd + 10, 682, W - footEnd - 82, text, uiColorHelp, 20 );
++		return;
++	}
++	const bool coming = !strcmp( get.step, "busy" ) || !strcmp( get.step, "asking" );
++	if( coming )
++	{
++		const int room = W - footEnd - 82;
++
++		if( get.step[0] == 'a' )
++			Q_strncpy( text, L( "Looking at the mod..." ), sizeof( text ));
++		else snprintf( text, sizeof( text ), "%s %d%%: %s", L( "Fetching" ), get.percent, get.name ); // a narrow screen cuts the name
++		UI_H9Text( footEnd + 10, 676, room, text, H9_ORANGE, 20 );
++		if( get.step[0] == 'b' )
++		{
++			UI_H9Box( footEnd + 10, 700, room, 7, PackRGBA( 12, 6, 20, 225 ), H9_LINE );
++			UI_H9Box( footEnd + 11, 701, ( room - 2 ) * bound( 0, get.percent, 100 ) / 100, 5, H9_ORANGE, 0 );
++		}
++	}
++	if( shown == TAB_BROWSE )
++	{
++		const int x = Q_max( 96, W / 2 - 330 ), wide = Q_min( 660, W - x - 96 );
++		int y;
++
++		if( web == WEB_THERE )
++			return; // the page itself
++		if( web == WEB_LOADING )
++		{
++			UI_H9Text( x, 300, wide, L( "Opening havoc9.org's mods page..." ), uiPromptFocusColor, 34 );
++			return;
++		}
++		if( linked && web != WEB_NOTYET )
++		{
++			const char *why = EngFuncs::GetCvarString( "_h9browse_text" );
++
++			UI_H9Text( x, 300, wide, web == WEB_FAILED ? L( "The mods page cannot be shown." ) : web == WEB_UNLINKED ? L( "havoc9.org does not know this game's link." ) :
++				web < 0 ? L( "The mods page opens in your web browser." ) : L( "First the terms." ), uiPromptFocusColor, 34 );
++			y = 18 + UI_H9TextBox( x, 352, wide, 90, web == WEB_FAILED ? why : web == WEB_UNLINKED ? L( "It may have been ended on your account page. Link your game again from the main menu, then come back." ) :
++				web < 0 ? L( "Installing from there needs HAVOC 9 for Windows. Mods you already have are under Installed." ) :
++				L( "Maps, models, sounds and textures made by players.\nhavoc9.org shows you its terms once. Say Yes there to see the list." ),
++				uiInputTextColor, 22 );
++			if( web == WEB_CLOSED )
++				UI_H9TextBox( x, y, wide, 90, L( "Staff look at every new mod before it appears.\nHAVOC 9 cannot promise that a mod is safe: you use it at your own risk." ), uiInputTextColor, 22 );
++			return;
++		}
++		UI_H9Text( x, 300, wide, web == WEB_NOTYET || web < 0 ? L( "The list is not open yet." ) : L( "The list needs your account." ), uiPromptFocusColor, 34 );
++		y = 18 + UI_H9TextBox( x, 352, wide, 60, L( "Maps, models, sounds and textures made by players." ), uiInputTextColor, 22 );
++		y = 18 + UI_H9TextBox( x, y, wide, 90, L( "Staff look at every new mod before it appears.\nHAVOC 9 cannot promise that a mod is safe: you use it at your own risk." ),
++			uiInputTextColor, 22 );
++		UI_H9TextBox( x, y, wide, 54, !linked ? L( "Link this game to your havoc9.org account to see the list." ) :
++			L( "Mods you already have are under Installed." ), uiColorHelp, 20 );
++		return;
++	}
++
++	// Installed
++	const char *note = Note();
++	int up = 24, end = 0; // the picture begins beside the line over the list, when that leaves it the room
++	if( note[0] )
++	{
++		UI_H9TextBox( 90, 173, W - 180, 40, note, H9_ORANGE, 18 );
++		up = 0;
++	}
++	else if( list.mods.Count( ))
++		end = UI_H9Text( 90, 173, W - 180, L( "In this order: what is higher wins when two mods hold the same file." ), uiColorHelp, 18 );
++
++	const int waiting = EngFuncs::GetCvarFloat( "_h9mods_wait" );
++	if( waiting > 0 && !coming )
++	{
++		snprintf( text, sizeof( text ), waiting == 1 ? L( "%d change waits for the next start of the game." ) : L( "%d changes wait for the next start of the game." ), waiting );
++		const int room = W - footEnd - 82;
++		if( g_FontMgr->GetTextWideScaled( uiStatic.hSmallFont, text, 20 * uiStatic.scaleY ) < room * uiStatic.scaleX )
++			UI_H9Text( footEnd + 10, 682, room, text, H9_ORANGE, 20 );
++		else UI_H9TextBox( footEnd + 10, 674, room, 38, text, H9_ORANGE, 18 );
++	}
++
++	if( !list.mods.Count( ))
++	{
++		const int x = Q_max( 96, W / 2 - 330 ), wide = Q_min( 660, W - x - 96 );
++
++		UI_H9Text( x, 300, wide, L( "You have no mods." ), uiPromptFocusColor, 34 );
++		UI_H9TextBox( x, 352, wide, 110, L( "To put one in by hand, make a folder with its name in ts_mods\\local\\ beside the game, and lay its files out in it as they lie in ts\\: maps, mapconfigs, models, sound, sprites. No programs, and no configs but in mapconfigs: the game leaves such a mod out." ),
++			uiInputTextColor, 22 );
++		return;
++	}
++
++	const h9mod_t *mod = list.Picked();
++	const int x = Details( w );
++	if( files.IsVisible( ))
++	{
++		if( !mod )
++			return;
++		const int y = ListTop();
++		folder.Place( x + w - folder.Width(), y - 1 );
++		UI_H9Text( x, y, w - folder.Width() - 8, mod->name, uiPromptFocusColor, 26, true );
++		UI_H9Size( mod->bytes, size, sizeof( size ));
++		snprintf( text, sizeof( text ), "%s, %d %s", size, files.files.Count() - files.removed, files.files.Count() - files.removed == 1 ? L( "file" ) : L( "files" ));
++		const int at = UI_H9Text( x, y + 32, w, text, uiInputTextColor, 19 );
++		if( w < 420 && files.against[0] )
++		{
++			snprintf( text, sizeof( text ), "%s %s:", L( "Against" ), files.against );
++			UI_H9Text( at + 12, y + 32, x + w - at - 12, text, uiColorHelp, 19 );
++		}
++		files.Head( x, y + 56, w );
++		return;
++	}
++	if( end > x - 12 )
++		up = 0;
++	const int top = ListTop() - up;
++	int y = onoff.IsVisible() && ( self.IsVisible() || back.IsVisible( )) ? onoff.pos.y : 620;
++	// the picture gets what the words and the buttons leave
++	const int ph = Q_min( w * 9 / 16, y - 14 - ( mod && mod->game[0] ? 5 : 4 ) * 21 - 34 - top );
++
++	if( !mod )
++		return;
++	UI_H9Picture( x, top, w, ph, mod->pic, mod->state != 1 );
++	if( mod->state != 2 && ( mod->bad[0] || ( mod->state && mod->clash[0] )))
++	{
++		// all of what the row had to cut
++		const char *why = mod->bad[0] ? mod->bad : mod->clash;
++		const int rows = Q_min( 4, 1 + (int)( g_FontMgr->GetTextWideScaled( uiStatic.hSmallFont, why, 18 * uiStatic.scaleY ) / uiStatic.scaleX ) / ( w - 60 ));
++
++		UI_H9Box( x + 1, top + ph - rows * 18 - 13, w - 2, rows * 18 + 12, PackRGBA( 12, 6, 20, 225 ), 0 );
++		UI_H9TextBox( x + 10, top + ph - rows * 18 - 8, w - 20, rows * 18 + 6, why, mod->bad[0] ? H9_RED : H9_ORANGE, 18 );
++	}
++	y = top + ph + 6;
++	folder.Place( x + w - folder.Width(), y );
++	UI_H9Text( x, y, folder.IsVisible() ? w - folder.Width() - 8 : w, mod->name, uiPromptFocusColor, 26, true );
++	y += 32;
++
++	UI_H9Size( mod->bytes, size, sizeof( size ));
++	snprintf( text, sizeof( text ), "%s, %d %s", size, mod->files, mod->files == 1 ? L( "file" ) : L( "files" ));
++	char game[40] = "";
++	if( mod->game[0] )
++		snprintf( game, sizeof( game ), "HAVOC 9 %s", mod->game );
++	const char *lines[][2] = {
++		{ L( "Version" ), mod->label },
++		{ L( "Made for" ), game },
++		{ L( "Made by" ), mod->maker },
++		{ L( "On the disk" ), mod->state != 2 ? text : "" },
++		{ L( "In it" ), mod->holds },
++	};
++	for( int i = 0; i < 5; i++ )
++	{
++		if( !lines[i][1][0] )
++			continue;
++		UI_H9Text( x, y, 110, lines[i][0], uiColorHelp, 19 );
++		UI_H9Text( x + 114, y, w - 114, lines[i][1], uiInputTextColor, 19 );
++		y += 21;
++	}
++
++	if( !mod->id )
++		UI_H9TextBox( x, y + 6, w, 44, L( "Put in by hand: to take it away, delete its folder in ts_mods\\local\\ yourself." ), uiColorHelp, 18 );
++}
++
+ /*
+ =================
+ UI_CustomGame_Init
+@@ -243,15 +1168,41 @@ UI_CustomGame_Init
+ void CMenuCustomGame::_Init( void )
+ {
+ 	banner.SetPicture( ART_BANNER );
++	banner.szName = L( "Browse Content" );
++	banner.SetRect( 72, 34, 518, 90 ); // over the tabs
+ 
+ 	msgBox.SetMessage( L( "GameUI_ForceGameRestart" ) );
+ 	msgBox.onPositive = MenuCb( &CMenuCustomGame::ChangeGame );
+ 	msgBox.Link( this );
++	ask.Link( this );
++	getbox.Link( this );
++	getbox.onPositive = VoidCb( &CMenuCustomGame::GetYes );
++	getbox.onNegative = VoidCb( &CMenuCustomGame::GetNo );
++	webask.Link( this );
++	webask.onPositive = VoidCb( &CMenuCustomGame::WebYes );
++	webask.onNegative = VoidCb( &CMenuCustomGame::WebNo );
++	uninstallAll.Link( this );
++	uninstallAll.onPositive = VoidCb( &CMenuCustomGame::RemoveAll );
+ 
++	AddItem( panel );
+ 	AddItem( banner );
+-	load = AddButton( L( "Activate" ), nullptr, PC_ACTIVATE, VoidCb( &CMenuCustomGame::ShowDialog ) );
+-	go2url = AddButton( L( "Visit web site" ), nullptr, PC_VISIT_WEB_SITE, MenuCb( &CMenuCustomGame::Go2Site ) );
+-	AddButton( L( "Done" ), nullptr, PC_DONE, VoidCb( &CMenuCustomGame::Hide ) );
++
++	tabs[TAB_BROWSE].Set( L( "Browse" ), L( "Mods made by players, on havoc9.org" ));
++	tabs[TAB_INSTALLED].Set( L( "Installed" ), L( "The mods you have: turn them on and off, put them in order, uninstall them" ));
++	tabs[TAB_FULL].Set( L( "Full conversions" ), L( "StringsList_530" ));
++	tabs[TAB_BROWSE].onReleased = VoidCb( &CMenuCustomGame::Tab0 );
++	tabs[TAB_INSTALLED].onReleased = VoidCb( &CMenuCustomGame::Tab1 );
++	tabs[TAB_FULL].onReleased = VoidCb( &CMenuCustomGame::Tab2 );
++	for( int i = 0; i < TABS; i++ )
++	{
++		tabs[i].tab = true;
++		AddItem( tabs[i] );
++	}
++
++	list.onChanged = VoidCb( &CMenuCustomGame::Picked );
++	list.onToggle = VoidCb( &CMenuCustomGame::Toggle );
++	list.onDelete = VoidCb( &CMenuCustomGame::AskRemove );
++	AddItem( list );
+ 
+ 	modList.onChanged = VoidCb( &CMenuCustomGame::UpdateExtras );
+ 	modList.SetupColumn( 0, L( "GameUI_Type" ), 0.20f );
+@@ -260,10 +1211,72 @@ void CMenuCustomGame::_Init( void )
+ 	modList.SetupColumn( 3, L( "Size" ), 0.15f );
+ 	modList.SetModel( &modListModel );
+ 	modList.bAllowSorting = true;
+-	modList.SetRect( 360, 230, -20, 465 );
+-
+ 	AddItem( modList );
+ 
++	onoff.onReleased = VoidCb( &CMenuCustomGame::Toggle );
++	up.Set( L( "Move up" ), L( "A mod that is higher wins when two hold the same file" ));
++	up.onReleased = VoidCb( &CMenuCustomGame::Up );
++	down.Set( L( "Move down" ), L( "A mod that is higher wins when two hold the same file" ));
++	down.onReleased = VoidCb( &CMenuCustomGame::Down );
++	remove.Set( L( "Uninstall" ), L( "Deletes this mod's folder, after asking" ));
++	remove.onReleased = VoidCb( &CMenuCustomGame::AskRemove );
++	remove.warn = true;
++	self.onReleased = VoidCb( &CMenuCustomGame::Self );
++	back.onReleased = VoidCb( &CMenuCustomGame::Back );
++	onoff.Set( L( "Turn off" ), NULL );
++	self.Set( L( "Updates: ask first" ), NULL );
++	back.Set( L( "Go back to" ), NULL );
++	AddItem( onoff );
++	AddItem( up );
++	AddItem( down );
++	AddItem( remove );
++	AddItem( self );
++	AddItem( back );
++	update.Set( L( "Update it" ), L( "havoc9.org has a newer version of this mod" ));
++	update.onReleased = VoidCb( &CMenuCustomGame::Update );
++	AddItem( update );
++	showfiles.Set( L( "Files" ), NULL );
++	showfiles.onReleased = VoidCb( &CMenuCustomGame::ListFiles );
++	AddItem( files );
++	AddItem( showfiles );
++	folder.Set( L( "Open folder" ), L( "Opens this mod's folder in the file explorer" ));
++	folder.onReleased = VoidCb( &CMenuCustomGame::Folder );
++	AddItem( folder );
++
++	link.Set( L( "Link your Account" ), L( "Link this game to your havoc9.org account" ));
++	link.onReleased = UI_H9Link_Open;
++	AddItem( link );
++	webopen.Set( L( "Show the terms" ), NULL );
++	webopen.onReleased = VoidCb( &CMenuCustomGame::WebOpen );
++	website.Set( L( "Open it in the web browser" ), L( "https://havoc9.org/mods/" ));
++	website.onReleased = VoidCb( &CMenuCustomGame::WebSite );
++	AddItem( webopen );
++	AddItem( website );
++	AddItem( page );
++
++	done.Set( L( "Done" ), NULL, 'd' );
++	done.onReleased = VoidCb( &CMenuCustomGame::Hide );
++	load.Set( L( "Activate" ), NULL, 'a' );
++	load.onReleased = VoidCb( &CMenuCustomGame::ShowDialog );
++	go2url.Set( L( "Visit web site" ), NULL, 'v' );
++	go2url.onReleased = MenuCb( &CMenuCustomGame::Go2Site );
++	restart.Set( L( "Restart now" ), L( "Starts the game again, with the mods as they stand here" ));
++	restart.onReleased = VoidCb( &CMenuCustomGame::AskRestart );
++	alloff.Set( L( "All mods off" ), L( "None is deleted" ));
++	alloff.onReleased = VoidCb( &CMenuCustomGame::AllOff );
++	removeall.Set( L( "Uninstall all" ), L( "Deletes the folders of all mods, after asking" ));
++	removeall.onReleased = VoidCb( &CMenuCustomGame::AskRemoveAll );
++	removeall.warn = true;
++	AddItem( done );
++	AddItem( load );
++	AddItem( go2url );
++	AddItem( restart );
++	AddItem( alloff );
++	AddItem( removeall );
++	stop.Set( L( "Stop" ), L( "What has come so far stays, and the next try goes on from there" ));
++	stop.onReleased = VoidCb( &CMenuCustomGame::GetStop );
++	AddItem( stop );
++
+ 	for( int i = 0; i < modListModel.GetRows(); i++ )
+ 	{
+ 		if( !stricmp( modListModel.mods[i].dir, gMenu.m_gameinfo.gamefolder ) )
+@@ -276,4 +1289,12 @@ void CMenuCustomGame::_Init( void )
+ 	}
+ }
+ 
++void CMenuCustomGame::_VidInit( void )
++{
++	const bool have = UI_H9Mods_Have();
++
++	modList.SetRect( 84, have ? 200 : 176, uiStatic.width - 168, have ? 452 : 476 );
++	Place();
++}
++
+ ADD_MENU( menu_customgame, CMenuCustomGame, UI_CustomGame_Menu )
 diff --git a/3rdparty/mainui/menus/H9Ships.cpp b/3rdparty/mainui/menus/H9Ships.cpp
 new file mode 100644
 index 0000000..0069367
@@ -2983,10 +5766,18 @@ index 0000000..630e4bc
 +void UI_H9Ships_Ask( void );
 +const char *UI_H9Ships_Why( void );
 diff --git a/3rdparty/mainui/menus/Main.cpp b/3rdparty/mainui/menus/Main.cpp
-index bc61be0..2e97ddd 100644
+index 4d1a382..4b5bd7a 100644
 --- a/3rdparty/mainui/menus/Main.cpp
 +++ b/3rdparty/mainui/menus/Main.cpp
-@@ -38,6 +38,420 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+@@ -30,6 +30,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+ #include "gameinfo.h"
+ #include "AnimatedBanner.h"
+ #include "MovieBanner.h"
++#include "H9MenuLogo.h"
+ 
+ #define ART_MINIMIZE_N	"gfx/shell/min_n"
+ #define ART_MINIMIZE_F	"gfx/shell/min_f"
+@@ -38,9 +39,459 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
  #define ART_CLOSEBTN_F	"gfx/shell/cls_f"
  #define ART_CLOSEBTN_D	"gfx/shell/cls_d"
  
@@ -3177,8 +5968,8 @@ index bc61be0..2e97ddd 100644
 +
 +The button works only for a game linked to a havoc9.org account (_h9lnk 1, as Link your Account beside it reads it).
 +Not linked, it reads Link to Update, grey, and nothing is asked; it changes by itself once the game is linked. Linked,
-+it reads Checking for updates until the engine knows, then Up to Date (grey), Ahead of Update (grey: an experimental
-+build), Repair Game (the files differ: the same question, which puts the published files back), Update Game with a purple gauntleted hand
++it reads Checking for updates until the engine knows, then Up to Date or Ahead of Update (an experimental build), both
++of which can still be repaired: a warning first, then YES puts the published files back, Repair Game (the files differ: the same question, which puts the published files back), Update Game with a purple gauntleted hand
 +that waves beside it (gfx/vgui/h9_wave0.tga to h9_wave7.tga, tools\make_wave_hand.py), Unreachable (grey) or Updates
 +Off (grey), each with its hint in the menu's hint column. The menu runs h9_update_check every 5 seconds while it is up,
 +and h9_update_check open when it opens or the game is linked; the engine asks the site at most every ten minutes, a
@@ -3234,10 +6025,35 @@ index bc61be0..2e97ddd 100644
 +	CMenuPicButton hd, both;
 +};
 +
++// Up to Date and Ahead of Update can be repaired too: a warning, and nothing happens but on YES
++class CMenuH9RepairDialog : public CMenuYesNoMessageBox
++{
++public:
++	CMenuH9RepairDialog() : CMenuYesNoMessageBox( false ) { }
++
++	void _Init() override
++	{
++		SetPositiveButton( L( "YES" ), PC_OK );
++		SetNegativeButton( L( "NO" ), PC_CANCEL );
++		onPositive.SetCommand( false, "h9_update repair\n" );
++		CMenuYesNoMessageBox::_Init();
++	}
++
++	void Ask( bool ahead )
++	{
++		SetMessage( ahead ?
++			L( "WARNING: REPAIR THE GAME?\n\nYour game is ahead of the one on havoc9.org.\nYES puts back every game file that differs.\nFiles you added, your settings and saves stay.\nThe game closes and starts again." ) :
++			L( "WARNING: REPAIR THE GAME?\n\nYour game is up to date.\nYES puts back every damaged or changed game file.\nFiles you added, your settings and saves stay.\nThe game closes and starts again." ));
++		Show();
++	}
++};
++
 +class CMenuH9UpdateButton : public CMenuPicButton
 +{
 +public:
 +	enum { HIDDEN = -1, CHECKING, CURRENT, NEWER, UNREACHABLE, OFF, UNLINKED, AHEAD, REPAIR };
++
++	int State() const { return m_state; }
 +
 +	void Think() override
 +	{
@@ -3303,26 +6119,32 @@ index bc61be0..2e97ddd 100644
 +				SetNameAndStatus( L( "Link to Update" ), L( "Link your account to update the game from the menu" ));
 +				break;
 +			case CURRENT:
-+				SetNameAndStatus( L( "Up to Date" ), L( "This game is the build havoc9.org publishes" ));
++				SetNameAndStatus( L( "Up to Date" ), L( "Latest Build of HAVOC 9. You can still repair it." ));
 +				break;
 +			case NEWER:
 +				if( m_info[0] )
 +				{
-+					snprintf( m_hint, sizeof( m_hint ), L( "A patch is ready (%s): update the game, the HD textures or both" ), m_info );
++					snprintf( m_hint, sizeof( m_hint ), L( "Patch ready (%s): game, HD textures or both." ), m_info );
 +					SetNameAndStatus( L( "Update Game" ), m_hint );
 +				}
-+				else SetNameAndStatus( L( "Update Game" ), L( "A newer build is out: update the game, the HD textures or both" ));
++				else SetNameAndStatus( L( "Update Game" ), L( "Newer build ready: game, HD textures or both." ));
 +				break;
 +			case AHEAD:
-+				SetNameAndStatus( L( "Ahead of Update" ), L( "You are working with an experimental build of HAVOC 9." ));
++				SetNameAndStatus( L( "Ahead of Update" ), L( "Experimental Build of HAVOC 9. You can still repair it." ));
 +				break;
 +			case REPAIR:
-+				snprintf( m_hint, sizeof( m_hint ), L( "Your files differ from build %s (%s): put the published files back" ),
++				snprintf( m_hint, sizeof( m_hint ), L( "Files differ from build %s (%s). You can repair them." ),
 +					EngFuncs::GetCvarString( "_h9upd_build" ), m_info[0] ? m_info : L( "files differ" ));
 +				SetNameAndStatus( L( "Repair Game" ), m_hint );
 +				break;
 +			case UNREACHABLE:
-+				SetNameAndStatus( L( "Unreachable" ), L( "havoc9.org can't be reached to check for updates" ));
++				// the engine's reason, when it was the site's certificate
++				if( m_info[0] )
++				{
++					snprintf( m_hint, sizeof( m_hint ), L( "%s. Download the update from the website" ), m_info );
++					SetNameAndStatus( L( "Unreachable" ), m_hint );
++				}
++				else SetNameAndStatus( L( "Unreachable" ), L( "havoc9.org can't be reached to check for updates" ));
 +				break;
 +			case OFF:
 +				SetNameAndStatus( L( "Updates Off" ), L( "The update check is off (cl_h9_updatecheck 0)" ));
@@ -3335,7 +6157,7 @@ index bc61be0..2e97ddd 100644
 +				Hide();
 +			else
 +			{
-+				SetGrayed( state != NEWER && state != REPAIR );
++				SetGrayed( state != NEWER && state != REPAIR && state != AHEAD && state != CURRENT );
 +				Show();
 +			}
 +		}
@@ -3404,10 +6226,18 @@ index bc61be0..2e97ddd 100644
 +};
 +#endif // !__EMSCRIPTEN__
 +
++bool UI_H9Mods_Have( void ); // menus/CustomGame.cpp
++
  class CMenuMain: public CMenuFramework
  {
  public:
-@@ -51,13 +465,19 @@ private:
++#if !defined( __EMSCRIPTEN__ )
++	void H9LinkOpenDialog() { h9linkDialog.Open(); } // H9: Browse Content has the same button
++#endif
+ 	CMenuMain() : CMenuFramework( "CMenuMain" ) { }
+ 
+ 	bool KeyDown( int key ) override;
+@@ -51,16 +502,24 @@ private:
  	void _Init() override;
  	void _VidInit( ) override;
  	void Think() override;
@@ -3422,12 +6252,17 @@ index bc61be0..2e97ddd 100644
  	void HazardCourseCb();
 +#if !defined( __EMSCRIPTEN__ )
 +	void H9LinkCb();
++	void H9UpdateCb();
 +	void H9LinkPlace();
 +#endif
  
  	CMenuAnimatedBanner animatedBanner;
  	CMenuMovieBanner movieBanner;
-@@ -77,10 +497,36 @@ private:
++	CMenuH9Logo h9logo; // H9: the helmet, the name and the smoke behind the items
+ 
+ 	CMenuPicButton	console;
+ 	CMenuPicButton	resumeGame;
+@@ -77,10 +536,37 @@ private:
  	// buttons on top right. Maybe should be drawn if fullscreen == 1?
  	CMenuBitmap	minimizeBtn;
  	CMenuBitmap	quitButton;
@@ -3459,12 +6294,13 @@ index bc61be0..2e97ddd 100644
 +	// H9: Update Game / Up to Date, and its question
 +	CMenuH9UpdateButton h9update;
 +	CMenuH9UpdateDialog h9updateDialog;
++	CMenuH9RepairDialog h9repairDialog;
 +#endif
 +
  	bool bTrainMap;
  	bool bCustomGame;
  };
-@@ -96,10 +542,140 @@ void CMenuMain::QuitDialogCb()
+@@ -96,10 +582,140 @@ void CMenuMain::QuitDialogCb()
  	dialog.Show();
  }
  
@@ -3606,7 +6442,7 @@ index bc61be0..2e97ddd 100644
  	CalcPosition();
  	CalcSizes();
  	VidInitItems();
-@@ -119,6 +695,54 @@ void CMenuMain::HazardCourseDialogCb()
+@@ -119,6 +735,65 @@ void CMenuMain::HazardCourseDialogCb()
  	dialog.Show();
  }
  
@@ -3628,6 +6464,17 @@ index bc61be0..2e97ddd 100644
 +	dialog.onPositive.SetCommand( false, "h9_unlink\n" );
 +	dialog.SetMessage( question );
 +	dialog.Show();
++}
++
++// H9: a game that is up to date or ahead gets the warning before a repair, any other what to update
++void CMenuMain::H9UpdateCb()
++{
++	const int state = h9update.State();
++
++	if( state == CMenuH9UpdateButton::AHEAD || state == CMenuH9UpdateButton::CURRENT )
++		h9repairDialog.Ask( state == CMenuH9UpdateButton::AHEAD );
++	else
++		h9updateDialog.Show();
 +}
 +
 +// H9: the column, as VidInit lays it out, makes room for Link your Account in the row above Quit,
@@ -3661,7 +6508,29 @@ index bc61be0..2e97ddd 100644
  /*
  =================
  CMenuMain::Key
-@@ -301,6 +925,28 @@ void CMenuMain::_Init( void )
+@@ -218,7 +893,9 @@ void CMenuMain::_Init( void )
+ 
+ 	saveRestore.iFlags |= QMF_NOTIFY;
+ 
+-	customGame.SetNameAndStatus( L( "GameUI_ChangeGame" ), L( "StringsList_530" ) );
++	if( UI_H9Mods_Have( )) // H9: the same page has the mods now (menus/CustomGame.cpp)
++		customGame.SetNameAndStatus( L( "Browse Content" ), L( "Mods and full conversions" ) );
++	else customGame.SetNameAndStatus( L( "GameUI_ChangeGame" ), L( "StringsList_530" ) );
+ 	customGame.SetPicture( PC_CUSTOM_GAME );
+ 	customGame.iFlags |= QMF_NOTIFY;
+ 	customGame.onReleased = UI_CustomGame_Menu;
+@@ -269,6 +946,10 @@ void CMenuMain::_Init( void )
+ 		newGame.SetGrayed( true );
+ 	}
+ 
++	// H9: before every other item, which are drawn over it; it stands over the row Console has with developer 1
++	h9logo.over = &console;
++	AddItem( h9logo );
++
+ 	if( FBitSet( gMenu.m_gameinfo.flags, GFL_ANIMATED_TITLE ))
+ 	{
+ 		if( animatedBanner.TryLoad())
+@@ -301,6 +982,29 @@ void CMenuMain::_Init( void )
  	AddItem( quit );
  	AddItem( minimizeBtn );
  	AddItem( quitButton );
@@ -3682,15 +6551,16 @@ index bc61be0..2e97ddd 100644
 +	// H9: Update Game / Up to Date (CMenuH9UpdateButton above); hidden until the engine says, placed by H9LinkPlace
 +	h9update.SetNameAndStatus( L( "Checking for updates" ), L( "Asking havoc9.org which build it publishes" ));
 +	h9update.iFlags |= QMF_NOTIFY;
-+	h9update.onReleased = h9updateDialog.MakeOpenEvent();
++	h9update.onReleased = VoidCb( &CMenuMain::H9UpdateCb );
 +	h9update.Hide();
 +	h9updateDialog.Link( this );
++	h9repairDialog.Link( this );
 +	AddItem( h9update );
 +#endif
  }
  
  /*
-@@ -312,6 +958,8 @@ void CMenuMain::VidInit( bool connected )
+@@ -312,6 +1016,8 @@ void CMenuMain::VidInit( bool connected )
  {
  	int hoffset = ( 70 / 640.0 ) * 1024.0;
  
@@ -3699,7 +6569,7 @@ index bc61be0..2e97ddd 100644
  	// in original menu Previews is located at specific point
  	int previews_voffset = ( 404 / 480.0 ) * 768.0;
  
-@@ -321,12 +969,19 @@ void CMenuMain::VidInit( bool connected )
+@@ -321,12 +1027,19 @@ void CMenuMain::VidInit( bool connected )
  	// statically positioned items
  	minimizeBtn.SetRect( uiStatic.width - 72, 13, 32, 32 );
  	quitButton.SetRect( uiStatic.width - 36, 13, 32, 32 );
@@ -3720,7 +6590,7 @@ index bc61be0..2e97ddd 100644
  
  	if( bCustomGame )
  	{
-@@ -339,8 +994,11 @@ void CMenuMain::VidInit( bool connected )
+@@ -339,8 +1052,11 @@ void CMenuMain::VidInit( bool connected )
  
  	bool single = gpGlobals->maxClients < 2;
  
@@ -3734,7 +6604,7 @@ index bc61be0..2e97ddd 100644
  
  	configuration.SetCoord( hoffset, yoffset );
  	yoffset -= ygap;
-@@ -351,8 +1009,11 @@ void CMenuMain::VidInit( bool connected )
+@@ -351,8 +1067,11 @@ void CMenuMain::VidInit( bool connected )
  		yoffset -= ygap;
  	}
  
@@ -3748,7 +6618,7 @@ index bc61be0..2e97ddd 100644
  
  	if( connected )
  	{
-@@ -371,6 +1032,9 @@ void CMenuMain::VidInit( bool connected )
+@@ -371,6 +1090,9 @@ void CMenuMain::VidInit( bool connected )
  
  	// now figure out what's visible
  	resumeGame.SetVisibility( connected );
@@ -3758,7 +6628,7 @@ index bc61be0..2e97ddd 100644
  	disconnect.SetVisibility( connected && !single );
  
  	if( connected && single )
-@@ -390,10 +1054,19 @@ void CMenuMain::VidInit( bool connected )
+@@ -390,10 +1112,19 @@ void CMenuMain::VidInit( bool connected )
  void CMenuMain::_VidInit()
  {
  	VidInit( CL_IsActive() );
@@ -3778,10 +6648,33 @@ index bc61be0..2e97ddd 100644
  	if( gpGlobals->developer )
  	{
  		if( !console.IsVisible( ))
-@@ -408,6 +1081,43 @@ void CMenuMain::Think()
+@@ -408,8 +1139,77 @@ void CMenuMain::Think()
  	CMenuFramework::Think();
  }
  
++// H9: this game's version for the corner: its build, or the build with the letter of the patch it has since (1.75a, 1.75b), as the
++// first word of ts/h9_patch.txt has it. A patch of another build, anything else there or no file: the build alone. Read once, an
++// update runs with the game closed
++static const char *H9_Version( const char *build )
++{
++	static char version[40];
++	static bool looked = false;
++	if( !looked )
++	{
++		looked = true;
++		int len = 0;
++		const int n = (int)strlen( build );
++		byte *data = EngFuncs::COM_LoadFile( "h9_patch.txt", &len );
++		if( data )
++		{
++			if( len > n && n < 32 && !strncmp( (const char *)data, build, n ) && data[n] >= 'a' && data[n] <= 'z' && ( len == n + 1 || data[n + 1] <= ' ' ))
++				snprintf( version, sizeof( version ), "%s%c", build, data[n] );
++			EngFuncs::COM_FreeFile( data );
++		}
++	}
++	return version[0] ? version : build;
++}
++
 +// H9: the game's build in the bottom right corner, over the background's video or pictures (cl_h9update.c's _h9upd_have),
 +// with the H9 helmet (gfx/vgui/h9_helmet.tga, tools\make_menu_helmet.py) to its left
 +void CMenuMain::Draw()
@@ -3796,7 +6689,7 @@ index bc61be0..2e97ddd 100644
 +		char text[64];
 +		const int h = uiStatic.hDefaultFont ? (int)( 20 * uiStatic.scaleY ) : 16;
 +		const int y = ScreenHeight - h - h / 2;
-+		snprintf( text, sizeof( text ), "H9XASH %s", have );
++		snprintf( text, sizeof( text ), "H9XASH %s", H9_Version( have ));
 +		UI_DrawString( uiStatic.hDefaultFont, 0, y, ScreenWidth - h, h, text, uiColorHelp, h, QM_RIGHT, ETF_SHADOW );
 +
 +		if( !looked )
@@ -3821,9 +6714,20 @@ index bc61be0..2e97ddd 100644
 +
  ADD_MENU( menu_main, CMenuMain, UI_Main_Menu );
  
++// H9: the dialog of Link your Account, from another page
++void UI_H9Link_Open( void )
++{
++#if !defined( __EMSCRIPTEN__ )
++	if( EngFuncs::GetCvarString( "_h9lnk" )[0] == '0' )
++		menu_main->H9LinkOpenDialog();
++#endif
++}
++
  /*
+ =================
+ UI_QuitDialog_f
 diff --git a/3rdparty/mainui/menus/PlayerSetup.cpp b/3rdparty/mainui/menus/PlayerSetup.cpp
-index b43817b..57debb0 100644
+index edcbe50..16cfb70 100644
 --- a/3rdparty/mainui/menus/PlayerSetup.cpp
 +++ b/3rdparty/mainui/menus/PlayerSetup.cpp
 @@ -255,6 +255,25 @@ void CMenuPlayerSetup::CLogosListModel::Update( )
@@ -3931,7 +6835,7 @@ index b43817b..57debb0 100644
  	{
  		ParseLogoColorCvar();
 diff --git a/3rdparty/mainui/menus/ServerBrowser.cpp b/3rdparty/mainui/menus/ServerBrowser.cpp
-index b641133..11ca87e 100644
+index 9656eb7..23ccfe5 100644
 --- a/3rdparty/mainui/menus/ServerBrowser.cpp
 +++ b/3rdparty/mainui/menus/ServerBrowser.cpp
 @@ -29,11 +29,21 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
@@ -4330,22 +7234,28 @@ index b641133..11ca87e 100644
  
  	// clear out server table
 diff --git a/3rdparty/mainui/menus/VideoOptions.cpp b/3rdparty/mainui/menus/VideoOptions.cpp
-index 22b5c39..517d1f3 100644
+index 69dd50a..e32fe47 100644
 --- a/3rdparty/mainui/menus/VideoOptions.cpp
 +++ b/3rdparty/mainui/menus/VideoOptions.cpp
-@@ -63,6 +63,11 @@ public:
+@@ -63,6 +63,17 @@ public:
  	CMenuCheckBox	filtering;
  	CMenuCheckBox	detailtex;
  	CMenuCheckBox	hudscale;
 +	CMenuCheckBox	smooth; // msr-web: r_scene_msaa
 +	CMenuCheckBox	bloom;  // msr-web: r_bloom
-+	CMenuSlider	viewdist; // H9: cl_h9_viewdist, the view distance (mainui-h9-viewdist.patch)
++	CMenuCheckBox	menusmoke; // H9: ui_menu_smoke and ui_menu_logo, the main menu's (controls/H9MenuLogo.cpp)
++	CMenuCheckBox	menulogo;
++	// H9: cl_h9_viewdist, the view distance (mainui-h9-viewdist.patch): a slider with its value written beside the bar
++	class CMenuViewDist : public CMenuSlider
++	{
++		void Draw() override;
++	} viewdist;
 +	void ViewDistGet();
 +	void ViewDistSet();
  	CMenuYesNoMessageBox	msgBox;
  
  	HIMAGE		hTestImage;
-@@ -95,6 +100,39 @@ void CMenuVidOptions::GetConfig( void )
+@@ -95,6 +106,56 @@ void CMenuVidOptions::GetConfig( void )
  	brightness.SetOriginalValue( val2 );
  }
  
@@ -4354,11 +7264,12 @@ index 22b5c39..517d1f3 100644
 +CMenuVidOptions::ViewDistGet / ViewDistSet
 +
 +H9 (mainui-h9-viewdist.patch): the view distance slider. client.dll's cl_h9_viewdist is 0 for "as far as the server lets you"
-+(1.73 x its sv_zmax, the far clip) or so many units, no nearer than 2048: the slider runs from 2,048 at the left to 62,000 at
-+0.95 of its way, and its right end is 0. Written as it moves, as gamma is.
++(1.73 x its sv_zmax, the far clip) or so many units, no nearer than 4096: the slider runs from 4,096 at the left to 62,000 at
++0.95 of its way, and its right end is 0. Written as it moves, as gamma is. Always enabled, in a game or not; client.dll applies it only
++on a map listed in ts/viewdistance_maps.ini, and never farther than the server allows.
 +=================
 +*/
-+#define H9_VD_NEAR	2048.0f
++#define H9_VD_NEAR	4096.0f
 +#define H9_VD_FAR	62000.0f
 +#define H9_VD_SERVER	0.95f
 +
@@ -4382,70 +7293,159 @@ index 22b5c39..517d1f3 100644
 +	else EngFuncs::CvarSetValue( "cl_h9_viewdist", floor( RemapVal( Q_min( pos, H9_VD_SERVER ), 0.0f, H9_VD_SERVER, H9_VD_NEAR, H9_VD_FAR ) / 1024.0f + 0.5f ) * 1024.0f );
 +}
 +
++void CMenuVidOptions::CMenuViewDist::Draw( void )
++{
++	float v = EngFuncs::GetCvarFloat( "cl_h9_viewdist" );
++	int units = (int)Q_max( v, H9_VD_NEAR );
++	char text[24];
++
++	CMenuSlider::Draw();
++
++	if( v <= 0.0f )
++		Q_strncpy( text, L( "Full" ), sizeof( text ));
++	else snprintf( text, sizeof( text ), "%d,%03d", units / 1000, units % 1000 );
++
++	UI_DrawString( font, m_scPos.x + m_scSize.w + 12 * uiStatic.scaleX, m_scPos.y + ( m_scSize.h - m_scChSize ) / 2, 110 * uiStatic.scaleX, m_scChSize,
++		text, uiColorWhite, m_scChSize, QM_LEFT, ETF_SHADOW | ETF_NOSIZELIMIT );
++}
++
  void CMenuVidOptions::SaveAndPopMenu( void )
  {
  #if LEGACY_VIEWSIZE
-@@ -106,6 +144,8 @@ void CMenuVidOptions::SaveAndPopMenu( void )
+@@ -106,6 +167,10 @@ void CMenuVidOptions::SaveAndPopMenu( void )
  	overbright.WriteCvar();
  	filtering.WriteCvar();
  	hudscale.WriteCvar();
 +	smooth.WriteCvar();
 +	bloom.WriteCvar();
++	menusmoke.WriteCvar();
++	menulogo.WriteCvar();
  	// gamma and brightness is already written
  
  	CMenuFramework::SaveAndPopMenu();
-@@ -166,7 +206,7 @@ void CMenuVidOptions::_Init( void )
+@@ -166,10 +231,11 @@ void CMenuVidOptions::_Init( void )
  	banner.SetPicture( ART_BANNER );
  
  	testImage.iFlags = QMF_INACTIVE;
 -	testImage.SetRect( 390, 225, 480, 450 );
-+	testImage.SetRect( 390, 225, 400, 375 ); // H9: smaller, the same shape: the view distance goes under it
++	testImage.SetRect( 390, 225, 400, 375 ); // H9: smaller, the same shape: three boxes go under it
  	testImage.SetPicture( ART_GAMMA );
  
- 	int height = 280;
-@@ -224,6 +264,20 @@ void CMenuVidOptions::_Init( void )
- 	hudscale.SetCoord( 72, height );
- 	height += 50;
+-	int height = 280;
++	// H9: the rows stand closer than Xash's 60 and 50: with the view distance in the column it still ends over the hint line at 720
++	int height = 268;
  
-+	// msr-web: the column is full: these two go under the test picture
-+	smooth.szName = L( "Smooth edges" );
-+	smooth.SetCoord( 390, 690 );
-+	bloom.szName = L( "Glow of magic" );
-+	bloom.SetCoord( 640, 690 );
+ #if LEGACY_VIEWSIZE
+ 	screenSize.szName = L( "Screen size" );
+@@ -185,44 +251,66 @@ void CMenuVidOptions::_Init( void )
+ 	gammaIntensity.Setup( 0.0, 1.0, 0.025 );
+ 	gammaIntensity.onChanged = VoidCb( &CMenuVidOptions::UpdateConfig );
+ 	gammaIntensity.onCvarGet = VoidCb( &CMenuVidOptions::GetConfig );
+-	height += 60;
++	height += 55;
+ 
+ 	brightness.SetCoord( 72, height );
+ 	brightness.szName = L( "GameUI_Brightness" );
+ 	brightness.Setup( 0, 1.0, 0.025 );
+ 	brightness.onChanged = VoidCb( &CMenuVidOptions::UpdateConfig );
+ 	brightness.onCvarGet = VoidCb( &CMenuVidOptions::GetConfig );
+-	height += 60;
++	height += 55;
 +
-+	// H9 (mainui-h9-viewdist.patch): the view distance, under the test picture
++	// H9 (mainui-h9-viewdist.patch): the view distance, under the brightness
 +	viewdist.szName = L( "View distance" );
-+	viewdist.szStatusText = L( "How far you see: past it nothing is drawn and the fog ends there. Right: as far as the server lets you" );
-+	viewdist.SetCoord( 390, 625 );
++	viewdist.szStatusText = L( "How far you see on very large maps. Less is faster." );
++	viewdist.SetCoord( 72, height );
 +	viewdist.Setup( 0.0f, 1.0f, 0.025f );
 +	viewdist.onChanged = VoidCb( &CMenuVidOptions::ViewDistSet );
 +	viewdist.onCvarGet = VoidCb( &CMenuVidOptions::ViewDistGet );
++	height += 55;
+ 
+ 	done.szName = L( "GameUI_OK" );
+ 	done.SetCoord( 72, height );
+ 	done.SetPicture( PC_DONE );
+ 	done.onReleased = VoidCb( &CMenuVidOptions::SaveAndPopMenu );
+-	height += 60;
++	height += 52;
+ 
+ 	detailtex.szName = L( "Detail textures" );
+ 	detailtex.SetCoord( 72, height );
+-	height += 50;
++	height += 44;
+ 
+ 	vbo.szName = L( "Use VBO" );
+ 	vbo.SetCoord( 72, height );
+-	height += 50;
++	height += 44;
+ 
+ 	swwater.szName = L( "Water ripples" );
+ 	swwater.SetCoord( 72, height );
+-	height += 50;
++	height += 44;
+ 
+ 	overbright.szName = L( "Overbrights" );
+ 	overbright.SetCoord( 72, height );
+-	height += 50;
++	height += 44;
+ 
+ 	filtering.szName = L( "Texture filtering" );
+ 	filtering.SetCoord( 72, height );
+-	height += 50;
++	height += 44;
+ 
+ 	hudscale.szName = L( "Auto scale HUD" );
+-	hudscale.SetCoord( 72, height );
+-	height += 50;
++	hudscale.SetCoord( 390, 614 ); // H9: the column is full with the view distance in it
 +
++	// msr-web: the column is full: these two go under the test picture
++	smooth.szName = L( "Smooth edges" );
++	smooth.SetCoord( 390, 658 );
++	bloom.szName = L( "Glow of magic" );
++	bloom.SetCoord( 640, 658 );
++
++	// H9 (mainui-h9-menuhelm.patch): the main menu's smoke and its helmet with the name
++	menusmoke.szName = L( "Menu smoke" );
++	menusmoke.szStatusText = L( "Smoke that drifts in the main menu and follows the mouse." );
++	menusmoke.SetCoord( 640, 614 );
++	menulogo.szName = L( "Menu logo" );
++	menulogo.szStatusText = L( "The helmet and the name in the main menu." );
++	menulogo.SetCoord( 859, 614 );
+ 
  	msgBox.SetMessage( L( "^1WARNING: This is an experimental option and turning it on might break mods!^7\n\nReload the game or reconnect to the server to apply the settings."));
  	msgBox.onNegative.pExtra = &hudscale;
- 	SET_EVENT_MULTI( msgBox.onNegative,
-@@ -283,6 +337,9 @@ void CMenuVidOptions::_Init( void )
+@@ -277,12 +365,17 @@ void CMenuVidOptions::_Init( void )
+ #endif
+ 	AddItem( gammaIntensity );
+ 	AddItem( brightness );
++	AddItem( viewdist );
+ 	AddItem( detailtex );
+ 	AddItem( vbo );
+ 	AddItem( swwater );
  	AddItem( overbright );
  	AddItem( filtering );
  	AddItem( hudscale );
 +	AddItem( smooth );
 +	AddItem( bloom );
-+	AddItem( viewdist );
++	AddItem( menusmoke );
++	AddItem( menulogo );
  	AddItem( testImage );
  
  #if LEGACY_VIEWSIZE
-@@ -298,6 +355,9 @@ void CMenuVidOptions::_Init( void )
+@@ -298,6 +391,11 @@ void CMenuVidOptions::_Init( void )
  	overbright.LinkCvar( "gl_overbright" );
  	// skip filtering.LinkCvar, different names in ref_gl and ref_soft
  	hudscale.LinkCvar( "hud_scale" );
 +	smooth.LinkCvar( "r_scene_msaa" );
 +	bloom.LinkCvar( "r_bloom" );
++	menusmoke.LinkCvar( "ui_menu_smoke" );
++	menulogo.LinkCvar( "ui_menu_logo" );
 +	viewdist.LinkCvar( "cl_h9_viewdist" );
  }
  
  void CMenuVidOptions::_VidInit()
 diff --git a/3rdparty/mainui/sdk_includes/common/xash3d_types.h b/3rdparty/mainui/sdk_includes/common/xash3d_types.h
-index 7855680..011bd37 100644
+index 9b98264..bed4c69 100644
 --- a/3rdparty/mainui/sdk_includes/common/xash3d_types.h
 +++ b/3rdparty/mainui/sdk_includes/common/xash3d_types.h
 @@ -17,8 +17,8 @@
@@ -4460,7 +7460,7 @@ index 7855680..011bd37 100644
  // platform-specific alignment for types, to not break ABI
  #if XASH_PSP
 diff --git a/3rdparty/mainui/sdk_includes/engine/menu_int.h b/3rdparty/mainui/sdk_includes/engine/menu_int.h
-index ff8dab0..dc52af4 100644
+index a83a58a..a7f52b1 100644
 --- a/3rdparty/mainui/sdk_includes/engine/menu_int.h
 +++ b/3rdparty/mainui/sdk_includes/engine/menu_int.h
 @@ -201,7 +201,7 @@ typedef struct
@@ -4487,7 +7487,7 @@ index ff8dab0..dc52af4 100644
  
  // deprecated export from old engine
 diff --git a/3rdparty/mainui/sdk_includes/public/build.h b/3rdparty/mainui/sdk_includes/public/build.h
-index bbbb243..807268f 100644
+index b92c51e..84d91a5 100644
 --- a/3rdparty/mainui/sdk_includes/public/build.h
 +++ b/3rdparty/mainui/sdk_includes/public/build.h
 @@ -62,6 +62,7 @@ Then you can use another oneliner to query all variables:
@@ -4508,7 +7508,7 @@ index bbbb243..807268f 100644
  		#define XASH_HURD 1
  	#else
 diff --git a/3rdparty/mainui/sdk_includes/public/buildenums.h b/3rdparty/mainui/sdk_includes/public/buildenums.h
-index c243b28..0181232 100644
+index c91f5e6..d02d86e 100644
 --- a/3rdparty/mainui/sdk_includes/public/buildenums.h
 +++ b/3rdparty/mainui/sdk_includes/public/buildenums.h
 @@ -48,7 +48,7 @@ For more information, please refer to <http://unlicense.org/>

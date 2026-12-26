@@ -1,7 +1,7 @@
 name: Release metadata
 
 # The official preset's hashes (docs/H9_PRESENCE.txt, 4d) and the build and release that the download page, the game folder and the
-# plugins state (docs/H9_RELEASE.txt), the container image and the Pterodactyl egg (docs/DOCKER.txt), with the version's patch notes and the changelog.
+# plugins state (docs/H9_RELEASE.txt), the version in the file details of the game's libraries (mp.dll, client.dll), the container image and the Pterodactyl egg (docs/DOCKER.txt), with the version's patch notes and the changelog.
 # A plugin, module or preset-list change that reaches the repository without its hash, or a version that is not told of everywhere,
 # fails here. Nothing here uses a secret, so it runs for pull requests from forks too.
 # Importing the hashes into the site stays an admin's step (tools/preset-check.mjs says what to send).
@@ -14,6 +14,8 @@ on:
       - 'H9XASH/ts/addons/amxmodx/modules/**'
       - 'H9XASH/ts/addons/metamod/**'
       - 'H9XASH/presets/**'
+      - 'H9XASH/ts/dlls/mp.dll'
+      - 'H9XASH/ts/cl_dlls/client.dll'
       - 'H9XASH/ts/h9_release.txt'
       - 'H9XASH/ts/h9_patch.txt'
       - 'H9XASH/CHANGELOG.txt'
@@ -35,6 +37,8 @@ on:
       - 'H9XASH/ts/addons/amxmodx/modules/**'
       - 'H9XASH/ts/addons/metamod/**'
       - 'H9XASH/presets/**'
+      - 'H9XASH/ts/dlls/mp.dll'
+      - 'H9XASH/ts/cl_dlls/client.dll'
       - 'H9XASH/ts/h9_release.txt'
       - 'H9XASH/ts/h9_patch.txt'
       - 'H9XASH/CHANGELOG.txt'

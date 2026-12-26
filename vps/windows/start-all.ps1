@@ -137,8 +137,9 @@ $code = Test-Http 'http://127.0.0.1:8081/v1/servers/ts'
 Row 'server list answers (this machine)' "HTTP $code" ($code -eq '200')
 $code = Test-Http 'http://127.0.0.1:8090/api/presence/servers/auth'
 Row 'presence answers (this machine)' "HTTP $code" ($code -eq '200')
-$code = Test-Http "https://$Domain/"
-Row "site over HTTPS (https://$Domain/)" "HTTP $code" ($code -eq '200')
+# not the home page: Cloudflare's human check answers a program 403 there (docs\DEPLOY_CLOUDFLARE.txt, section 9)
+$code = Test-Http "https://$Domain/landing/"
+Row "site over HTTPS (https://$Domain/landing/)" "HTTP $code" ($code -eq '200')
 $code = Test-Http "https://$Domain/serverlist/v1/servers/ts"
 Row 'server list over HTTPS' "HTTP $code" ($code -eq '200')
 

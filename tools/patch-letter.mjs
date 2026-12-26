@@ -6,7 +6,8 @@ patch-letter.mjs -- the letter of a patch: 1.75a, 1.75b ... for what goes out af
     node tools/patch-letter.mjs --next               the next letter: a after the plain build, then b, c ...
     node tools/patch-letter.mjs --set c              this letter
     node tools/patch-letter.mjs --none               no letter: the plain build again
-    ... --after <commit>                             with the first letter: the commit the last patch without a letter went out with
+    ... --after <commit>                             the commit the last patch before this one went out with, when that is not the one that
+                                                     wrote its letter (or it had none): the changelog keeps what it brought under it
 
 A letter is optional. It is written into H9XASH\ts\h9_patch.txt, which ships with the game: "1.75a", and nothing else decides it. The main
 menu's corner shows it, the site's patch notes and CHANGELOG.txt have a part of their own for it. The join gate does not look at it: 1.75 and
@@ -43,5 +44,5 @@ if (letter !== null) {
   if (letter) fs.writeFileSync(FILE, build + letter + (after ? " after " + after : "") + "\r\n");
   else fs.rmSync(FILE, { force: true });
   console.log("H9XASH/ts/h9_patch.txt: " + (letter ? build + letter : "none"));
-  console.log("Next: commit it, node tools/release-check.mjs --write, node tools/player-notes.mjs, node tools/changelog.mjs");
+  console.log("Next: build mp.dll and client.dll (their details say the version; reTS/scripts/build-win32-dropin.ps1, RETS_REBUILD=1), commit it, node tools/release-check.mjs --write, node tools/player-notes.mjs, node tools/changelog.mjs");
 } else console.log(build + have);

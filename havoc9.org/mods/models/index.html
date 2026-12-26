@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <title>Models · HAVOC 9</title>
+  <meta name="description" content="More than 1,800 player models for The Specialists, collected by The Specialists Archive. Turn any of them all the way round.">
+  <link rel="canonical" href="https://havoc9.org/goldmine/">
+  <meta name="theme-color" content="#ff4d00">
+  <link rel="icon" type="image/gif" href="../../h9helmet_glitch.gif">
+  <link rel="stylesheet" href="../../assets/fonts/fonts.css">
+  <link rel="stylesheet" href="../../styles.css?v=1267">
+  <link rel="stylesheet" href="../../forum/forum.css?v=1222">
+  <link rel="stylesheet" href="../../goldmine/goldmine.css?v=1282">
+  <link rel="stylesheet" href="../mods.css?v=1273">
+  <link rel="stylesheet" href="./models.css?v=1278">
+</head>
+<body>
+<nav class="nav" id="nav">
+    <div class="nav-inner">
+      <a href="../../index.html" class="logo">
+        <img src="../../h9helmet_glitch.gif" alt="Havoc9" class="logo-img">
+        <span class="logo-text">HAVOC<span class="orange">9</span></span>
+      </a>
+      <button class="nav-toggle" id="navToggle" aria-label="Menu">
+        <span></span><span></span><span></span>
+      </button>
+      <ul class="nav-links" id="navLinks">
+        <li><a href="../../index.html">Home</a></li>
+        <li><a href="../../webclient/index.html">Play</a></li>
+        <li><a href="../../downloads/index.html">Downloads</a></li>
+        <li><a href="../../servers/index.html">Servers</a></li>
+        <li><a href="../index.html" class="active">Mods</a></li>
+        <li><a href="../../forum/index.html">Forum</a></li>
+        <li><a href="../../community/index.html">Communities</a></li>
+        <li><a href="../../media/index.html">Media</a></li>
+        <li><a href="../../join/index.html">Join</a></li>
+        <li><a href="../../museum/index.html">Museum</a></li>
+        <li><a href="../../credits/index.html">Credits</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main class="page gold-page mods-page">
+    <div class="container">
+      <div class="mods-head">
+        <h1 class="section-title">Models</h1>
+        <nav class="mods-tabs" aria-label="Mods">
+          <a href="../">All mods</a>
+          <a href="./" class="active" aria-current="page">Models</a>
+          <a href="../?v=mine">My mods</a>
+          <a href="../?v=add">Add a mod</a>
+          <a href="../?v=terms">Terms</a>
+          <a href="../?v=claim">Takedown request</a>
+        </nav>
+      </div>
+      <p class="gold-lead">More than 1,800 player models for The Specialists, collected by The Specialists Archive. Move across a character to turn it round.</p>
+      <p class="gold-own">We do not claim ownership of any of these models. They belong to the people who made them; this page only makes them easier to find and use.</p>
+      <p class="models-say" id="modelsSay" role="status" hidden></p>
+
+      <div class="gold-find">
+        <label class="gold-search"><span class="gold-hidden">Find a model by name</span>
+          <input type="search" id="goldFind" class="forum-input" placeholder="Find a model by name" autocomplete="off" spellcheck="false"></label>
+        <p class="gold-count" id="goldCount" role="status">Loading&hellip;</p>
+        <div class="models-tools" id="modelsTools" hidden>
+          <label class="mods-check"><input type="checkbox" id="modelsMine"> <span id="modelsMineText">Only those in my game</span></label>
+          <button type="button" class="btn btn-ghost" id="modelsAll">Install all</button>
+        </div>
+      </div>
+      <noscript><p>This page needs JavaScript.</p></noscript>
+      <ul class="gold-grid" id="goldGrid"></ul>
+      <div id="goldMore" aria-hidden="true"></div>
+    </div>
+  </main>
+
+  <dialog class="gold-view" id="goldView" aria-labelledby="goldName">
+    <div class="gold-view-in">
+      <div class="gold-stage" id="goldStage" tabindex="0" role="img" aria-label="The model; the left and right arrow keys turn it"></div>
+      <div class="gold-side">
+        <h2 id="goldName"></h2>
+        <p class="gold-facts" id="goldFacts"></p>
+        <p class="gold-hint">Drag to turn it, or use the arrow keys.</p>
+        <div class="gold-do">
+          <button type="button" class="btn btn-primary" id="modelsOne" hidden></button>
+          <p class="gold-facts" id="modelsOneSay" hidden></p>
+          <a class="btn btn-primary" id="goldGet">Download model</a>
+          <a class="btn btn-ghost" id="goldFolder" target="_blank" rel="noopener">Its folder on GitHub</a>
+        </div>
+        <div class="gold-step">
+          <button type="button" class="btn btn-ghost" id="goldPrev">Previous</button>
+          <button type="button" class="btn btn-ghost" id="goldNext">Next</button>
+        </div>
+      </div>
+      <button type="button" class="gold-close" id="goldClose" aria-label="Close">&times;</button>
+    </div>
+  </dialog>
+
+  <div class="models-bar" id="modelsBar" hidden>
+    <p id="modelsBarText" role="status"></p>
+    <div class="mods-do">
+      <button type="button" class="btn btn-primary" id="modelsAdd">Install</button>
+      <button type="button" class="btn btn-ghost" id="modelsDrop">Remove</button>
+      <button type="button" class="btn btn-ghost" id="modelsClear">Clear</button>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-inner">
+        <div class="footer-logo">
+          <img src="../../h9helmet_glitch.gif" alt="Havoc9">
+          <span>HAVOC<span class="orange">9</span></span>
+        </div>
+        <p class="footer-tag">Open source · Inspired by the original Havoc9 community</p>
+        <p class="footer-copy">Non-commercial · See <a href="https://github.com/2cwldys/HAVOC-NINE/blob/main/NON_COMMERCIAL.MD" target="_blank" rel="noopener">NON_COMMERCIAL.MD</a></p>
+        <p class="footer-copy"><a href="../../privacy/index.html">Privacy</a> &middot; <a href="../../terms/index.html">Terms</a></p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="../../script.js?v=1222"></script>
+  <script src="../../assets/smoke.js?v=1251" defer></script>
+  <script src="../../assets/music.js?v=1254" defer></script>
+  <script src="../../assets/account.js?v=1268"></script>
+  <script src="../bridge.js?v=1260"></script>
+  <script src="./models.js?v=1279"></script>
+  <script src="../../goldmine/goldmine.js?v=1282"></script>
+</body>
+</html>
