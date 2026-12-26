@@ -17,42 +17,20 @@ import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
-import { hiddenNames } from "../modules/mods/goldmine.js";
+import { openMarks, MARKS_FILE, WORDS } from "../modules/mods/goldminemarks.js";
 
-export const MARKS_FILE = "goldmine-marks.json", HIDDEN_FILE = "goldmine-hidden.txt";
-const WORDS = ["show", "cover", "none", "hide"]; // a word's place is its number in models.json
+export { MARKS_FILE };
 const SAYS = { show: "shown", cover: "grey, with a \"Show it\" button", none: "grey, with no picture", hide: "hidden from the page", new: "new, not checked yet: grey, with a \"Show it\" button" };
-const stock = (m) => (m[5] === 3 ? "new" : WORDS[m[5]]); // what a model is without a mark
 
 export function openGoldmine(site, data = null) {
-  const dir = path.join(site, "goldmine"), file = path.join(dir, MARKS_FILE);
-  let models = JSON.parse(fs.readFileSync(path.join(dir, "models.json"), "utf8")).models;
-  // those that h9web found in the archive since (modules/mods/goldminenew.js) stand before, or in place of, the site's own
+  // those that h9web found in the archive since (modules/mods/goldminenew.js)
+  let more = [];
   if (data) {
-    let more = [];
     try { more = JSON.parse(fs.readFileSync(path.join(data, "modules", "mods", "goldmine-new", "new.json"), "utf8")).models; } catch (e) { if (e.code !== "ENOENT") throw e; }
-    more = more.filter((m) => !models.some((o) => o[0] === m[0] && o[3] === m[3]));
-    models = more.concat(models.filter((o) => !more.some((m) => m[0] === o[0])));
   }
-  // read again before every change, so a second window's marks are not lost; a broken file stops it instead of being replaced
-  function read() {
-    let text;
-    try { text = fs.readFileSync(file, "utf8"); } catch (e) { if (e.code === "ENOENT") return {}; throw e; }
-    const marks = JSON.parse(text).marks;
-    if (!marks || typeof marks !== "object" || Array.isArray(marks)) throw new Error(`${file} is not a list of marks`);
-    return marks;
-  }
-  function write(marks) {
-    const sorted = Object.fromEntries(Object.entries(marks).sort((a, b) => (a[0].toLowerCase() < b[0].toLowerCase() ? -1 : 1)));
-    fs.writeFileSync(file + ".new", JSON.stringify({ marks: sorted }, null, 1) + "\n");
-    fs.renameSync(file + ".new", file);
-  }
-  function listed() {
-    try { return new Set(hiddenNames(fs.readFileSync(path.join(dir, HIDDEN_FILE), "utf8"))); } catch (e) { if (e.code === "ENOENT") return new Set(); throw e; }
-  }
-  const state = (m, marks = read()) => (listed().has(m[0].toLowerCase()) ? "hide" : Object.hasOwn(marks, m[0]) ? marks[m[0]] : stock(m));
+  const store = openMarks(path.join(site, "goldmine"), more), { file, read, state, models, mark } = store;
   return {
-    file, read, state,
+    file, read, state, mark,
     unchecked: () => { const marks = read(); return models.filter((m) => state(m, marks) === "new"); },
     // the models a typed name means: the one with that name, else every one that has the words in it
     find(typed) {
@@ -62,16 +40,6 @@ export function openGoldmine(site, data = null) {
       if (exact.length) return exact;
       const words = t.split(/[\s_-]+/).filter(Boolean);
       return words.length ? models.filter((m) => words.every((w) => m[0].toLowerCase().includes(w))) : [];
-    },
-    // marks a model and the others that are the same file; returns their names
-    mark(m, word) {
-      if (!WORDS.includes(word)) throw new Error(`${word}: not one of ${WORDS.join(", ")}`);
-      if (word !== "hide" && listed().has(m[0].toLowerCase())) throw new Error(`${m[0]} is in ${HIDDEN_FILE}. Take its line out of that file to show it.`);
-      if (stock(m) === "none" && (word === "show" || word === "cover")) throw new Error(`${m[0]} has no picture on the site to show. docs/GOLDMINE.txt, section 6, says how to make one.`);
-      const marks = read(), all = models.filter((o) => o === m || (m[3] && o[3] === m[3]));
-      for (const o of all) { if (stock(o) === word) delete marks[o[0]]; else marks[o[0]] = word; }
-      write(marks);
-      return all.map((o) => o[0]);
     },
   };
 }

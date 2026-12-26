@@ -20,13 +20,11 @@ import { fileURLToPath } from "node:url";
 import { authorText, publicOf, sign } from "./signed.js";
 import { sha256 } from "./rules.js";
 import { createNew } from "./goldminenew.js";
+import { hiddenNames, openMarks } from "./goldminemarks.js";
 
 export const ID = 2000000000;
 const KEEP = 30; // releases of one account; a second PC may still have an old one
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-
-/** The names in a goldmine-hidden.txt, in lower case: one a line, # begins a note. */
-export const hiddenNames = (text) => String(text ?? "").replace(/^\uFEFF/, "").split(/\r?\n/).map((l) => l.trim().toLowerCase()).filter((l) => l && !l.startsWith("#"));
 
 export function createGoldmine({ db, dataDir, keys, settings, log, now, get }) {
   const catalog = JSON.parse(fs.readFileSync(path.join(HERE, "goldmine.json"), "utf8"));
@@ -94,6 +92,14 @@ export function createGoldmine({ db, dataDir, keys, settings, log, now, get }) {
   function siteFile(name) {
     try { return marksFile ? fs.readFileSync(path.join(path.dirname(marksFile), name)) : null; } catch (e) { return null; }
   }
+  /** The page's admin buttons: { name, hidden } or { name, nsfw }. Returns what is so now, as openMarks().now(); null: no such model. */
+  function mark({ name, hidden: hide, nsfw }) {
+    const marks = openMarks(path.dirname(marksFile), all().news), m = marks.models.find((x) => x[0] === name);
+    if (!m) return null;
+    if (typeof hide === "boolean") marks.hide(m, hide);
+    if (typeof nsfw === "boolean") marks.nsfw(m, nsfw);
+    return marks.now(m);
+  }
   const offered = (m, gone) => !!m && !m[2] && !gone.has(m[0].toLowerCase());
 
   /** The models of a release of this account, without those that are not offered any more; null when it has no such release. */
@@ -107,7 +113,8 @@ export function createGoldmine({ db, dataDir, keys, settings, log, now, get }) {
   const label = (version) => new Date(version * 1000).toISOString().slice(0, 16).replace("T", " ");
 
   return {
-    fresh, siteFile,
+    fresh, siteFile, mark,
+    get marked() { return !!marksFile; },
     /** For the page: the models it does not have yet, as rows of its models.json. */
     news: () => ({ commit: fresh.list().commit, models: all().news }),
     get ready() { return !!(key && keys.signer); },

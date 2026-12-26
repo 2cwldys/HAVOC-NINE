@@ -20,8 +20,24 @@
 
  1. HIDE A MODEL ON THE LIVE SITE
  ---------------------------------------------------------------------------
- On the server, no deploy needed. Windows: on the desktop, right-click
- Hide-Goldmine-Model, Run as administrator. Linux:
+ ON THE PAGE
+
+ Sign in on havoc9.org as an admin and open the goldmine. Every model has two
+ buttons, under its card and in its large view:
+
+   NSFW    grey, until the visitor presses "Show it"; press again to show it
+   Hide    off the page and out of the game's Models tab; press again (it says
+           "Hidden" then) to put it back
+
+ A press counts at once, for everybody who loads the page after it. A new model
+ nobody has checked (section 4) has a third button, OK, which shows it. "Hidden
+ models" beside the search lists those that are hidden. Moderators do not have
+ the buttons; the admin panel's log says who pressed what.
+
+ ON THE SERVER
+
+ No deploy needed. Windows: on the desktop, right-click Hide-Goldmine-Model,
+ Run as administrator. Linux:
 
    sudo node /opt/h9web/bin/goldmine.js
 
@@ -45,7 +61,7 @@
  right-click Goldmine-Hidden-Models, Run as administrator; it opens the list in
  Notepad. Linux: /var/www/havoc9.org/goldmine/goldmine-hidden.txt. Save it, and
  the page has it the next time somebody loads it. To show a model again, take its
- line out.
+ line out. The page's Hide button writes into this same list.
 
  It begins with the 49 models that HAVOC 9 has one of its own of, under the same
  name.
@@ -115,7 +131,8 @@
    havoc9.org\mods\models\             the Models tab (section 5)
    h9web\modules\mods\goldmine.js      its server part, with goldmine.json, the
                                         models that can be installed, and
-                                        goldminenew.js, the new ones
+                                        goldminenew.js, the new ones, and
+                                        goldminemarks.js, the marks
    h9web\bin\goldmine.js               the server's script of section 1
 
 

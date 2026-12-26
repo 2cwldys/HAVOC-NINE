@@ -519,6 +519,10 @@ $hidden = Join-Path $Site 'goldmine\goldmine-hidden.txt'; $hiddenFrom = Join-Pat
 if ((Test-Path -LiteralPath $hiddenFrom) -and -not (Test-Path -LiteralPath $hidden)) {
     Step "$hidden" { Copy-Item -LiteralPath $hiddenFrom -Destination $hidden }
 }
+# the page's admin buttons write these two files, and nothing else under the site: h9web runs as LocalService, which only reads the rest
+Step "h9web may write the goldmine's marks" {
+    foreach ($f in @($marks, $hidden)) { if (Test-Path -LiteralPath $f) { Invoke-Native 'icacls.exe' @($f, '/grant', '*S-1-5-19:(R,W)', '/Q') | Out-Null } }
+}
 if ($NoFileIndex) { Note "the downloads' file index: left to the delivery, which runs setup.ps1 -FileIndex once its downloads are in place" } else { Sync-Downloads }
 if ($WebClientStage) {
     foreach ($f in @('manifest.json', 'preload.json', 'engine\xash.js', 'engine\xash.wasm')) { if (-not (Test-Path -LiteralPath (Join-Path $WebClientStage $f))) { Fail "-WebClientStage: no $f in $WebClientStage" } }

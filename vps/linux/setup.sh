@@ -325,6 +325,8 @@ if [ -f "$SRC/havoc9.org/goldmine/goldmine-hidden.txt" ] && [ ! -f "$SITE_ROOT/g
 # SHA256SUMS.txt are made again
 file_index
 chown -R root:root "$SITE_ROOT"
+# the page's admin buttons write these two files, and nothing else under the site (systemd/h9web.service names them too)
+for f in goldmine-marks.json goldmine-hidden.txt; do if [ -f "$SITE_ROOT/goldmine/$f" ]; then chown h9web:h9web "$SITE_ROOT/goldmine/$f"; fi; done
 find "$SITE_ROOT" -type d -exec chmod 755 {} + ; find "$SITE_ROOT" -type f -exec chmod 644 {} +
 note "$SITE_ROOT (the downloads there, the downloads' file index, H9XASH-Updater's files/ and the web client's files are kept)"
 

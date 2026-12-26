@@ -526,6 +526,22 @@ export function createMods(ctx) {
     rc.json(200, { id: GOLDMINE, version: p.version });
   }));
 
+  // the gallery's buttons for admins (havoc9.org/goldmine/goldmine.js): NSFW and hidden, on the running site at once
+  r.post("/api/mods/goldmine/mark", admin(async (rc) => {
+    const b = await rc.body({ maxBytes: 4096 }), flag = (v) => typeof v === "boolean";
+    if (typeof b.name !== "string" || flag(b.hidden) === flag(b.nsfw)) throw bad("Say which model, and hidden or nsfw.");
+    if (!goldmine.marked) throw new HttpError(503, "not_ready", "This server has no goldmine folder.");
+    let now;
+    try { now = goldmine.mark(b); } catch (e) {
+      log.warn("mods.goldmine_mark", { error: e.message });
+      if (e.code === "EACCES" || e.code === "EPERM") throw new HttpError(503, "not_ready", "The server may not write its list of marks yet. The next deploy of the site gives it the permission.");
+      throw e.code ? e : new HttpError(409, "refused", e.message);
+    }
+    if (!now) throw new HttpError(404, "not_found", "There is no such model. Load the page again.");
+    audit.record({ actor: rc.account, action: "mods.goldmine." + (flag(b.hidden) ? (b.hidden ? "hide" : "unhide") : b.nsfw ? "nsfw" : "sfw"), subject: "model " + b.name });
+    rc.json(200, { models: now });
+  }));
+
   r.get("/api/mods/list", member((rc) => {
     const words = cleanLine(rc.query.get("q") || "").slice(0, 60).toLowerCase().split(" ").filter(Boolean);
     const type = rc.query.get("type") || "", shelf = rc.query.get("shelf") || "", sort = rc.query.get("sort") || "new";

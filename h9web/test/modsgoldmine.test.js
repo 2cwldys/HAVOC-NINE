@@ -7,7 +7,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { startApp, request, signup } from "./helpers.js";
-import { ID, hiddenNames } from "../modules/mods/goldmine.js";
+import { ID } from "../modules/mods/goldmine.js";
+import { hiddenNames } from "../modules/mods/goldminemarks.js";
 import { createNew, readNew } from "../modules/mods/goldminenew.js";
 import { checkManifest, checkMakerSignature, storeAddress } from "../modules/mods/rules.js";
 
@@ -115,6 +116,43 @@ describe("picking", () => {
     assert.match(got.text, /# not /);
     fs.rmSync(list);
     assert.equal((await pick(tank, { from: 0, add: [free[5]] })).status, 200);
+  });
+
+  test("an admin's buttons: hidden and NSFW are two things, and only admins have them", async () => {
+    const list = path.join(dir, "goldmine-hidden.txt"), row = (n, pic, cover = 0) => [n, "models/player/" + n, n + ".mdl", pic, 1, cover];
+    const mark = (who, body) => request(t.base, "POST", "/api/mods/goldmine/mark", { body, cookie: who.cookie });
+    fs.writeFileSync(path.join(dir, "models.json"), JSON.stringify({ models: [row(free[7], "aa"), row(free[8], "aa"), row(free[9], "bb", 1), row(free[10], "", 2)] }));
+    fs.writeFileSync(list, "# mine\r\n" + free[9]);
+    let r = await mark(tank, { name: free[7], nsfw: true });
+    assert.equal(r.status, 200, r.text);
+    assert.deepEqual(r.json.models, [{ name: free[7], hidden: false, cover: 1 }, { name: free[8], hidden: false, cover: 1 }]); // the same file twice
+    r = await mark(tank, { name: free[7], hidden: true });
+    assert.deepEqual(r.json.models.map((m) => [m.hidden, m.cover]), [[true, 1], [true, 1]]);
+    assert.equal(fs.readFileSync(list, "utf8"), "# mine\r\n" + [free[9], free[7], free[8]].join("\n") + "\n");
+    assert.equal((await pick(tank, { from: 0, add: [free[7]] })).status, 400);
+    r = await mark(tank, { name: free[7], hidden: false });
+    assert.deepEqual(r.json.models.map((m) => [m.hidden, m.cover]), [[false, 1], [false, 1]]);
+    await mark(tank, { name: free[7], nsfw: false });
+    assert.deepEqual(JSON.parse(fs.readFileSync(marks, "utf8")).marks, {});
+    // hidden by the desktop's script: NSFW leaves it hidden, and showing it shows it
+    fs.writeFileSync(marks, JSON.stringify({ marks: { [free[7]]: "hide", [free[8]]: "hide" } }));
+    r = await mark(tank, { name: free[7], nsfw: true });
+    assert.deepEqual(r.json.models.map((m) => [m.hidden, m.cover]), [[true, 1], [true, 1]]);
+    fs.writeFileSync(marks, JSON.stringify({ marks: { [free[7]]: "hide" } }));
+    r = await mark(tank, { name: free[7], hidden: false });
+    assert.deepEqual(r.json.models[0], { name: free[7], hidden: false, cover: 0 });
+    assert.equal(fs.readFileSync(list, "utf8"), "# mine\r\n" + free[9] + "\n");
+    assert.equal((await mark(tank, { name: free[10], nsfw: false })).status, 409); // no picture to show
+    for (const body of [{}, { name: free[7] }, { name: 5, hidden: true }, { name: free[7], hidden: "yes" }, { name: free[7], hidden: true, nsfw: true }]) assert.equal((await mark(tank, body)).status, 400, JSON.stringify(body));
+    assert.equal((await mark(tank, { name: "../nobody", hidden: true })).status, 404);
+    const who = t.app.accounts.getByUsername("Trinity").id;
+    t.app.accounts.setRole(who, "moderator");
+    const before = fs.readFileSync(list, "utf8");
+    assert.equal((await mark(trinity, { name: free[7], hidden: true })).status, 403);
+    assert.equal((await mark({}, { name: free[7], hidden: true })).status, 401);
+    assert.equal(fs.readFileSync(list, "utf8"), before);
+    t.app.accounts.setRole(who, "admin");
+    for (const f of [list, marks, path.join(dir, "models.json")]) fs.rmSync(f);
   });
 
   test("the list this site begins with is that of the models the game has", () => {
