@@ -12,6 +12,9 @@ bool H9StHud_Parts();
 // What the clusters take of a story map's screen, for what TS's boxes had beside them: the vitals' right edge from the left, the weapon's
 // left edge from the right, and the y both start at. False (and nothing written) where TS's own boxes are.
 bool H9StHud_StoryEdges(int& left, int& right, int& top);
+// Where the chat ends in the new look: the left edge and the top of what stands in the lower left (the vitals, a race's map, a story map's shield
+// bar and event log). False with the old look.
+bool H9StHud_ChatFloor(int& left, int& top);
 // A thin bar over the health box (the class shield, a player's shielding): over the vitals there. Leaves x, y, w alone elsewhere.
 void H9StHud_OverVitals(int& x, int& y, int& w, int h);
 // The scoreboard is up in the new look: it covers the screen, so the clusters and the radar stay away.

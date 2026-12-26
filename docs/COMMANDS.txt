@@ -7091,7 +7091,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  team box and the health box in the lower
                                  left: 16 by default; 0 puts it where the
                                  chat lines end. Live; saved with the config.
-                                 The engine's (engine-h9-chatraise.patch)
+                                 The engine's (engine-h9-chatraise.patch).
+                                 Not used by the new look (h9_customvgui 1):
+                                 there the line stands right over the health
+                                 panel, whatever its size
  tsm_show_zones 0|1              the marks drawn on the world, through the
                                  walls, where the point is (1); 0 draws none
                                  there, and the row of marks under the top

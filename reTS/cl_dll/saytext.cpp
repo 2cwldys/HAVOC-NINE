@@ -38,6 +38,7 @@ extern float* GetClientColor(int clientIndex);
 #include "h9_cmdui_engine.h"
 #include "h9_matchtext_v2.h"
 #include "h9_sthud.h"
+#include "vgui_H9Panel.h" // H9PanelV2_ArpFrame
 
 #define MAX_LINES 5
 #define MAX_CHARS_PER_LINE 256 /* it can be less than this, depending on char size */
@@ -55,6 +56,67 @@ static float flScrollTime = 0; // the time at which the lines next scroll up
 
 static int Y_START = 0;
 static int line_height = 0;
+
+// H9, the new look (h9_customvgui 1): the engine's say: line stands in a box right over the panel in the lower left (HUD_ChatInputPosition), and
+// while it is open the chat's lines end over it. The old look's is where the engine puts it.
+static float s_flTyping = -1; // when the engine last asked where the say: line goes: every frame it is open
+static bool s_bTypingBox;     // it asked since the last frame, in the new look: its box is to be drawn
+
+// The chat's lines on plates: the match modes, and Roleplay and Adventure (there in the player's colour and size of its windows)
+static bool ChatPlates() { return H9MatchUi_On() || H9StHud_Story(); }
+static cmdui::Ui& ChatUi() { return H9StHud_Story() ? H9PanelV2_ArpFrame() : H9CmdUi_Frame(); }
+
+static int TypingTall()
+{
+	int w = 0, h = 0;
+	GetConsoleStringSize("say:", &w, &h);
+	return h;
+}
+
+// What the chat's lines leave free over the panel: the say: line's height while it is open.
+static int TypingRoom(int gap)
+{
+	const float since = gHUD.m_flTime - s_flTyping;
+	if (s_flTyping < 0 || since < 0 || since >= 0.1f)
+		return 0;
+	return H9StHud_Parts() ? (int)h9match::TextPainter(ChatUi()).TypingH(TypingTall()) + gap : 0;
+}
+
+// In the new look: the foot of the chat over what stands under it.
+static float ChatFoot(int top) { return top - ChatUi().S(H9StHud_Story() ? 4 : 12); }
+
+static int LinesFilled()
+{
+	int filled = 0;
+	while (filled < MAX_LINES && '\0' != *g_szLineBuffer[filled])
+		filled++;
+	return filled;
+}
+
+bool H9SayText_InputPosition(int* x, int* y)
+{
+	int left, top;
+	if (!H9StHud_ChatFloor(left, top))
+		return false;
+	s_flTyping = gHUD.m_flTime;
+	cmdui::Ui& ui = ChatUi();
+	s_bTypingBox = true;
+	gHUD.m_SayText.m_iFlags |= HUD_ACTIVE; // so that it is drawn with no line on the screen
+	*x = left + ui.Si(h9match::TextPainter::TYPE_IN);
+	*y = V_max(0, (int)(ChatFoot(top) - ui.S(h9match::TextPainter::TYPE_PAD)) - TypingTall());
+	return true;
+}
+
+static void DrawTypingBox()
+{
+	int left, top;
+	if (!s_bTypingBox || !H9StHud_ChatFloor(left, top))
+		return;
+	s_bTypingBox = false;
+	h9match::TextPainter p(ChatUi());
+	const float h = p.TypingH(TypingTall());
+	p.TypingBox(left, ChatFoot(top) - h, h);
+}
 
 DECLARE_MESSAGE(m_SayText, SayText);
 
@@ -110,17 +172,21 @@ int ScrollTextUp()
 	return 1;
 }
 
-// H9, the match modes' new look: the same lines on plates, the last one over the vitals (h9_matchtext_v2.h).
+// H9, the new look of the match modes, Roleplay and Adventure: the same lines on plates, the last one over the vitals (h9_matchtext_v2.h).
 static void DrawMatchChat()
 {
-	cmdui::Ui& ui = H9CmdUi_Frame();
+	int left, top;
+	if (!H9StHud_ChatFloor(left, top)) // the vitals, a race's map, the event log
+		return;
+	cmdui::Ui& ui = ChatUi();
 	h9match::TextPainter p(ui);
 	// a player's own con_color holds; the engine's orange is the new look's white
 	cmdui::Rgb text = cmdui::TEXT;
 	cvar_t* con = gEngfuncs.pfnGetCvarPointer("con_color");
 	if (int r, g, b; con && sscanf(con->string, "%i %i %i", &r, &g, &b) == 3 && !(r == 255 && g == 180 && b == 30))
 		text = {(uint8_t)r, (uint8_t)g, (uint8_t)b};
-	const float step = ui.S(h9match::TextPainter::CHAT_H), y = ScreenHeight - fmaxf(ui.S(28 + 104), H9RaceHud_MapTall()) - ui.S(12) - MAX_LINES * step; // and over a race's map
+	const float step = ui.S(h9match::TextPainter::CHAT_H), foot = ChatFoot(top);
+	const float y = fminf(foot - MAX_LINES * step, foot - TypingRoom(ui.Si(h9match::TextPainter::TYPE_GAP)) - LinesFilled() * step);
 	const bool entmod = H9MatchUi_EntMod();
 	for (int i = 0; i < MAX_LINES; i++)
 	{
@@ -150,11 +216,11 @@ static void DrawMatchChat()
 static void ChatSize(const char* s, int* w, int* h)
 {
 	GetConsoleStringSize(s, w, h);
-	if (H9MatchUi_On())
+	if (ChatPlates())
 	{
 		char t[MAX_CHARS_PER_LINE];
 		h9match::Clean(t, sizeof(t), s);
-		*w = h9match::TextPainter(H9CmdUi_Frame()).ChatW(t);
+		*w = h9match::TextPainter(ChatUi()).ChatW(t);
 	}
 }
 
@@ -162,18 +228,18 @@ bool CHudSayText::Draw(float flTime)
 {
 	int y = Y_START;
 
+	DrawTypingBox();
 	if (gViewPort && !gViewPort->AllowedToPrintText())
 		return true;
 
 	// H9 adventure: msscript's event log stands at the bottom left (ms/eventlog.cpp); while it shows, the chat's lines move up over it
 	{
-		int filled = 0;
-		while (filled < MAX_LINES && '\0' != *g_szLineBuffer[filled])
-			filled++;
-		int top = MSEventLog_Top(), left, right, vitals;
-		if (H9StHud_StoryEdges(left, right, vitals)) // and over the new look's vitals and a shield's bar on them
-			top = V_min(top, vitals - 12);
-		const int over = Y_START + filled * line_height - (top - 4);
+		int left, top;
+		if (H9StHud_ChatFloor(left, top)) // and over the new look's vitals, a shield's bar on them and the say: line
+			top -= TypingRoom(ChatUi().Si(16));
+		else
+			top = MSEventLog_Top();
+		const int over = Y_START + LinesFilled() * line_height - (top - 4);
 		if (over > 0)
 			y -= over;
 	}
@@ -205,7 +271,7 @@ bool CHudSayText::Draw(float flTime)
 		gEngfuncs.pfnDrawSetTextColor(r / 255.0f, g / 255.0f, b / 255.0f);
 	}
 
-	if (H9MatchUi_On())
+	if (ChatPlates())
 	{
 		DrawMatchChat();
 		return true;

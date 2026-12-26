@@ -3574,3 +3574,15 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    The source code is that of item 385; the compiler orders some unnamed functions by the build folder's name.
    BUILT 2026-12-25 (4733440 bytes): client.dll SHA256
    F37C09FD863B042F5849001B0485875A86C1B16FCFB2EA09708A3D02A6BC258F.
+387. The new look's chat (h9_customvgui 1): the line you type say and say_team in has a box over the health panel, and Roleplay's
+   and Adventure's chat stands on plates (2026-12-25).
+   The report: the line was drawn through the health panel. The new look draws its chat itself, so the engine
+   (engine-h9-chatinput.patch) saw no chat lines and put the line at its fixed place, 60 pixels over the screen's foot.
+   HUD_ChatInputPosition (cl_dll\vgui_SpectatorPanel.cpp) now asks H9SayText_InputPosition (saytext.cpp): the line stands right
+   over what H9StHud_ChatFloor (h9_sthud.cpp) says is there: the vitals at any size, a race's map, a story map's shield bar and
+   event log. DrawTypingBox draws the purple box behind it (h9_matchtext_v2.h TypingBox), and while it is open the chat's lines
+   end over it. Roleplay and Adventure use the match modes' chat plates (DrawMatchChat), in the player's colour and size of his
+   windows. The old look and a watching player are as before.
+   Seen in a hidden game: Capture the Flag, Strategy, Roleplay, Adventure, the old look; 1280x720 to 1920x1080. Not seen: a race.
+   BUILT 2026-12-25 (4736512 bytes): client.dll SHA256
+   FA46FE395BDB12049FBD077B52C113458C4FC3ED74137A5D84A58381E9F815D8.
