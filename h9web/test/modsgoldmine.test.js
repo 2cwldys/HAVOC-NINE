@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { startApp, request, signup } from "./helpers.js";
-import { ID } from "../modules/mods/goldmine.js";
+import { ID, hiddenNames } from "../modules/mods/goldmine.js";
 import { createNew, readNew } from "../modules/mods/goldminenew.js";
 import { checkManifest, checkMakerSignature, storeAddress } from "../modules/mods/rules.js";
 
@@ -103,6 +103,24 @@ describe("picking", () => {
     assert.deepEqual(checkManifest((await fetchIt(tank, v)).json.manifest).name, "Model goldmine (1 model)");
     assert.equal((await pick(tank, { from: 0, add: [free[3]] })).status, 400);
     fs.rmSync(marks);
+  });
+
+  test("a name in goldmine-hidden.txt is hidden too, whatever its capitals", async () => {
+    const list = path.join(dir, "goldmine-hidden.txt"), r = await pick(tank, { from: 0, add: free.slice(5, 7) });
+    fs.writeFileSync(list, "\ufeff# not " + free[6] + "\r\n\r\n  " + free[5].toUpperCase() + "  \r\n");
+    assert.deepEqual((await state(tank, r.json.version)).have, [free[6]]);
+    assert.equal((await pick(tank, { from: 0, add: [free[5]] })).status, 400);
+    const got = await request(t.base, "GET", "/api/mods/goldmine/goldmine-hidden.txt", {});
+    assert.equal(got.status, 200);
+    assert.match(got.text, /# not /);
+    fs.rmSync(list);
+    assert.equal((await pick(tank, { from: 0, add: [free[5]] })).status, 200);
+  });
+
+  test("the list this site begins with is that of the models the game has", () => {
+    const names = hiddenNames(fs.readFileSync(path.join(HERE, "..", "..", "havoc9.org", "goldmine", "goldmine-hidden.txt"), "utf8"));
+    assert.deepEqual(own.filter((n) => !names.includes(n.toLowerCase())), []);
+    assert.deepEqual(names.filter((n) => !catalog.models.some((m) => m[0].toLowerCase() === n)), []);
   });
 
   test("the gallery's lists are to be had where Cloudflare asks nothing, and nothing else of the site is", async () => {

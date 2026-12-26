@@ -11,13 +11,15 @@
 //
 // The marks are in <site>/goldmine/goldmine-marks.json, { "marks": { "<model>": "hide" } }. The page reads them on top of its own
 // list; the setup scripts and deliveries leave the file alone, so a mark outlives an update. docs/GOLDMINE.txt is the guide.
+// goldmine-hidden.txt beside it is a list kept by hand, one name a line: those are hidden whatever their mark.
 
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
+import { hiddenNames } from "../modules/mods/goldmine.js";
 
-export const MARKS_FILE = "goldmine-marks.json";
+export const MARKS_FILE = "goldmine-marks.json", HIDDEN_FILE = "goldmine-hidden.txt";
 const WORDS = ["show", "cover", "none", "hide"]; // a word's place is its number in models.json
 const SAYS = { show: "shown", cover: "grey, with a \"Show it\" button", none: "grey, with no picture", hide: "hidden from the page", new: "new, not checked yet: grey, with a \"Show it\" button" };
 const stock = (m) => (m[5] === 3 ? "new" : WORDS[m[5]]); // what a model is without a mark
@@ -45,7 +47,10 @@ export function openGoldmine(site, data = null) {
     fs.writeFileSync(file + ".new", JSON.stringify({ marks: sorted }, null, 1) + "\n");
     fs.renameSync(file + ".new", file);
   }
-  const state = (m, marks = read()) => (Object.hasOwn(marks, m[0]) ? marks[m[0]] : stock(m));
+  function listed() {
+    try { return new Set(hiddenNames(fs.readFileSync(path.join(dir, HIDDEN_FILE), "utf8"))); } catch (e) { if (e.code === "ENOENT") return new Set(); throw e; }
+  }
+  const state = (m, marks = read()) => (listed().has(m[0].toLowerCase()) ? "hide" : Object.hasOwn(marks, m[0]) ? marks[m[0]] : stock(m));
   return {
     file, read, state,
     unchecked: () => { const marks = read(); return models.filter((m) => state(m, marks) === "new"); },
@@ -61,6 +66,7 @@ export function openGoldmine(site, data = null) {
     // marks a model and the others that are the same file; returns their names
     mark(m, word) {
       if (!WORDS.includes(word)) throw new Error(`${word}: not one of ${WORDS.join(", ")}`);
+      if (word !== "hide" && listed().has(m[0].toLowerCase())) throw new Error(`${m[0]} is in ${HIDDEN_FILE}. Take its line out of that file to show it.`);
       if (stock(m) === "none" && (word === "show" || word === "cover")) throw new Error(`${m[0]} has no picture on the site to show. docs/GOLDMINE.txt, section 6, says how to make one.`);
       const marks = read(), all = models.filter((o) => o === m || (m[3] && o[3] === m[3]));
       for (const o of all) { if (stock(o) === word) delete marks[o[0]]; else marks[o[0]] = word; }

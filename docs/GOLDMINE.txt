@@ -37,8 +37,24 @@
  server has marked. Enter on an empty line ends. The page
  has the change the next time somebody loads it.
 
+ SEVERAL AT ONCE, AS A LIST
+
+ goldmine-hidden.txt, beside the marks, is a list of models that are hidden: one
+ name on each line, as it stands under the model's picture. Capitals do not
+ matter, and a line that begins with # is a note. Windows: on the desktop,
+ right-click Goldmine-Hidden-Models, Run as administrator; it opens the list in
+ Notepad. Linux: /var/www/havoc9.org/goldmine/goldmine-hidden.txt. Save it, and
+ the page has it the next time somebody loads it. To show a model again, take its
+ line out.
+
+ It begins with the 49 models that HAVOC 9 has one of its own of, under the same
+ name.
+
  Good to know:
 
+ * The list too is this server's own: updates and deploys leave it alone. The
+   repository's havoc9.org\goldmine\goldmine-hidden.txt is only what a new server
+   begins with.
  * The marks are in goldmine\goldmine-marks.json in the server's site folder
    (Windows: C:\havoc9\site). Updates and deploys leave that file alone. The
    daily backup does not hold it.
@@ -191,9 +207,9 @@
    there; the Action of section 4 makes it. Without it nothing can be
    installed. Do not move the archive to Git LFS: the game could not download
    from it.
- * 49 models have the name of a model that HAVOC 9 comes with. They are shown
-   as "Comes with the game" and are never installed, so none of the game's own
-   models is replaced.
+ * 49 models have the name of a model that HAVOC 9 comes with. They are never
+   installed, so none of the game's own models is replaced. The list of section 1
+   hides them; without it they are shown as "Comes with the game".
  * It follows the rest of the mods pages: a linked account, the terms, and the
    site part "mods". While that is closed, only admins can install.
  * An account's picks are in h9web's database (the table mods_goldmine); the

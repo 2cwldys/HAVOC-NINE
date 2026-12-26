@@ -25,6 +25,9 @@ export const ID = 2000000000;
 const KEEP = 30; // releases of one account; a second PC may still have an old one
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
+/** The names in a goldmine-hidden.txt, in lower case: one a line, # begins a note. */
+export const hiddenNames = (text) => String(text ?? "").replace(/^\uFEFF/, "").split(/\r?\n/).map((l) => l.trim().toLowerCase()).filter((l) => l && !l.startsWith("#"));
+
 export function createGoldmine({ db, dataDir, keys, settings, log, now, get }) {
   const catalog = JSON.parse(fs.readFileSync(path.join(HERE, "goldmine.json"), "utf8"));
   const fresh = createNew({ dir: path.join(dataDir, "goldmine-new"), store: catalog.store, get, log, every: settings.goldmineNew === false ? 0 : undefined });
@@ -77,19 +80,21 @@ export function createGoldmine({ db, dataDir, keys, settings, log, now, get }) {
   // ---- models the owner has hidden on this server since (bin/goldmine.js) ----
 
   const marksFile = settings.goldmineMarks || [path.join(HERE, "..", "..", "..", "site"), "/var/www/havoc9.org"].map((d) => path.join(d, "goldmine", "goldmine-marks.json")).find((f) => fs.existsSync(path.dirname(f)));
+  // in lower case: those marked "hide", and the names in goldmine-hidden.txt beside the marks
   function hidden() {
+    const names = new Set(hiddenNames(siteFile("goldmine-hidden.txt")));
     try {
-      return new Set(Object.entries(JSON.parse(fs.readFileSync(marksFile, "utf8")).marks).filter(([, word]) => word === "hide").map(([name]) => name));
+      for (const [name, word] of Object.entries(JSON.parse(fs.readFileSync(marksFile, "utf8")).marks)) if (word === "hide") names.add(name.toLowerCase());
     } catch (e) {
       if (marksFile && e.code !== "ENOENT") log.warn("mods.goldmine_marks", { error: e.message });
-      return new Set();
     }
+    return names;
   }
-  /** The page's own list or the marks, as they lie in the site's folder; null when there is none. */
+  /** The page's own list, the marks or the hidden names, as they lie in the site's folder; null when there is none. */
   function siteFile(name) {
     try { return marksFile ? fs.readFileSync(path.join(path.dirname(marksFile), name)) : null; } catch (e) { return null; }
   }
-  const offered = (m, gone) => !!m && !m[2] && !gone.has(m[0]);
+  const offered = (m, gone) => !!m && !m[2] && !gone.has(m[0].toLowerCase());
 
   /** The models of a release of this account, without those that are not offered any more; null when it has no such release. */
   function picked(account, version) {

@@ -66,6 +66,14 @@ test("goldmine: with arguments, an unknown name changes nothing", (t) => {
   assert.match(run(dir, ["list"]).stdout, /Neo: hidden from the page/);
 });
 
+test("goldmine: a name in goldmine-hidden.txt is hidden, and showing it says where it stands", (t) => {
+  const dir = site(t);
+  fs.writeFileSync(path.join(dir, "goldmine", "goldmine-hidden.txt"), "# the game has it\nneo\n");
+  assert.match(run(dir, [], "neo\n4\n\n").stdout, /Neo is hidden from the page[^]*Neo is in goldmine-hidden\.txt/);
+  assert.equal(fs.existsSync(path.join(dir, "goldmine", MARKS_FILE)), false);
+  assert.equal(run(dir, ["Maya", "show"]).status, 0);
+});
+
 test("goldmine: a broken marks file is reported and kept", (t) => {
   const dir = site(t), file = path.join(dir, "goldmine", MARKS_FILE);
   fs.writeFileSync(file, "{ half");

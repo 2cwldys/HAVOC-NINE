@@ -8,6 +8,7 @@
 // come first, and take the place of a row of the same name.
 // goldmine-marks.json (h9web/bin/goldmine.js writes it on the server; no deploy touches it): { marks: { name: "hide" | "none" | "cover" | "show" } },
 // on top of those covers
+// goldmine-hidden.txt (kept by hand on the server, no deploy touches it either): the names of models that are not shown, one a line
 //
 // The game's Models tab (mods/models/) shows this same gallery and adds what installs. It sets window.goldExtra before this runs: ready() the
 // list is there, keep(m) whether a model is listed, card(li, m) a new card, show(m) the one shown large. This puts list, every model, and
@@ -154,15 +155,17 @@
   });
 
   // the Models tab reads the lists from the server: Cloudflare's human check stands before this folder, and the game's window cannot pass it
-  function get(file, options, none) {
-    if (!extra) return ask(HOME + file, options, none);
-    return ask(API + file.replace(/\?.*/, ""), options, none).catch(function () { return ask(HOME + file, options, none); });
+  function get(file, options, none, text) {
+    if (!extra) return ask(HOME + file, options, none, text);
+    return ask(API + file.replace(/\?.*/, ""), options, none, text).catch(function () { return ask(HOME + file, options, none, text); });
   }
-  function ask(url, options, none) { return fetch(url, options).then(function (r) { if (r.status === 404 && none) return none; if (!r.ok) throw new Error(r.status); return r.json(); }); }
+  function ask(url, options, none, text) { return fetch(url, options).then(function (r) { if (r.status === 404 && none !== undefined) return none; if (!r.ok) throw new Error(r.status); return text ? r.text() : r.json(); }); }
   Promise.all([get("models.json?v=1277"), get("goldmine-marks.json", { cache: "no-cache" }, { marks: {} }),
+    get("goldmine-hidden.txt", { cache: "no-cache" }, "", true),
     // without the server the page still has its own list
     fetch(API + "new").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })]).then(function (got) {
-    var marks = got[1].marks, fresh = got[2] && Array.isArray(got[2].models) ? got[2] : { models: [] }, names = {};
+    var marks = got[1].marks, fresh = got[3] && Array.isArray(got[3].models) ? got[3] : { models: [] }, names = {}, hidden = {};
+    got[2].split(/\r?\n/).forEach(function (l) { l = l.replace(/^\uFEFF/, "").trim(); if (l && l[0] !== "#") hidden["$" + l.toLowerCase()] = true; });
     data = got[0];
     fresh.models.forEach(function (m) { m.commit = fresh.commit; names["$" + m[0]] = true; });
     data.models = fresh.models.concat(data.models.filter(function (m) { return !names["$" + m[0]]; }));
@@ -170,7 +173,7 @@
       var mark = Object.prototype.hasOwnProperty.call(marks, m[0]) ? marks[m[0]] : "";
       // a model without a picture stays grey, whatever its mark
       if (mark === "none" || (m[5] !== 2 && (mark === "show" || mark === "cover"))) m[5] = { show: 0, cover: 1, none: 2 }[mark];
-      return mark !== "hide";
+      return mark !== "hide" && !hidden["$" + m[0].toLowerCase()];
     });
     if (extra) { extra.list = data.models; extra.refresh = filter; extra.ready(); }
     filter();

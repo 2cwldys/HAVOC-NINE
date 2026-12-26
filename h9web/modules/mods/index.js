@@ -16,7 +16,7 @@
 //                        POST /api/mods/claim                     a takedown request: { about, work, contact, mod }; also while the page is closed
 //                        GET  /api/mods/removed                   the signed list of taken-down mods
 //                        GET  /api/mods/goldmine/new, /api/mods/goldmine/pics/:name      models that are new in the archive (goldminenew.js);
-//                             /api/mods/goldmine/models.json, goldmine-marks.json      the gallery's own lists
+//                             /api/mods/goldmine/models.json, goldmine-marks.json, goldmine-hidden.txt      the gallery's own lists
 //                        GET  /api/mods/updates?ids=17,23         { "17": 4 }: numbers only
 // A linked game          POST /api/mods/ticket                    Authorization: Bearer <link token>; so do the next three
 //                        POST /api/mods/package/:id/:n, /api/mods/releases, /api/mods/installed
@@ -435,13 +435,13 @@ export function createMods(ctx) {
     limit("read", ctx.limits.ipKey(rc.ip));
     rc.send(200, JSON.stringify(goldmine.news()), "application/json; charset=utf-8", { "Cache-Control": "public, max-age=300" });
   });
-  // The gallery's own two lists once more: Cloudflare's human check stands before /goldmine/, and the game's window cannot pass it
+  // The gallery's own lists once more: Cloudflare's human check stands before /goldmine/, and the game's window cannot pass it
   // (docs/DEPLOY_CLOUDFLARE.txt, section 9)
-  for (const [name, age] of [["models.json", 3600], ["goldmine-marks.json", 0]]) r.get("/api/mods/goldmine/" + name, async (req, res, rc) => {
+  for (const [name, age] of [["models.json", 3600], ["goldmine-marks.json", 0], ["goldmine-hidden.txt", 0]]) r.get("/api/mods/goldmine/" + name, async (req, res, rc) => {
     limit("read", ctx.limits.ipKey(rc.ip));
     const file = goldmine.siteFile(name);
     if (!file) throw new HttpError(404, "not_found", "There is no such list.");
-    rc.send(200, file, "application/json; charset=utf-8", { "Cache-Control": age ? "public, max-age=" + age : "no-cache" });
+    rc.send(200, file, (name.endsWith(".txt") ? "text/plain" : "application/json") + "; charset=utf-8", { "Cache-Control": age ? "public, max-age=" + age : "no-cache" });
   });
   r.get("/api/mods/goldmine/pics/:name", async (req, res, rc) => {
     limit("read", ctx.limits.ipKey(rc.ip));

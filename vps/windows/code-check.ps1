@@ -34,7 +34,7 @@ $Dirs = @('h9web', 'site', 'serverlist', 'p2p', 'tools', 'services', 'game')
 #
 # Skipped. A change to either shows up in the delivery that produced it.
 # the Model Goldmine's marks: the owner sets them on this host at any time (h9web\bin\goldmine.js)
-$SkipPrefixes = @('game\ts\materials\', 'site\webclient\', 'site\goldmine\goldmine-marks.json')
+$SkipPrefixes = @('game\ts\materials\', 'site\webclient\', 'site\goldmine\goldmine-marks.json', 'site\goldmine\goldmine-hidden.txt')
 
 # Content-addressed stores: every file is NAMED by its own SHA-256, so hashing one to work out
 # its hash is circular. The name is recorded instead, which still notices a blob going missing
