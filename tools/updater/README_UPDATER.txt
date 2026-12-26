@@ -39,6 +39,9 @@ Options (H9XASH-Updater.exe --help lists them all):
 
   --dir <folder>     the H9XASH folder, without being asked
   --check            show what an update would change, and change nothing
+  --repair           read every file of the game in full and put back what is missing, damaged or changed; without it,
+                     a file whose size and time did not change since the last update is taken as unchanged. The main
+                     menu's Up to Date and Ahead of Update run it after a warning (h9_update repair)
   --rollback         undo the last update
   --status           what is installed, whether a rollback is possible, the account link
   --link             link the account now (also when it was skipped on the first run)

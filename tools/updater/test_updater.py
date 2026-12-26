@@ -475,12 +475,37 @@ def main():
         updater(wcommon + ['--check-json', cj], cmd, 0, '--check-json in a source checkout (the game says Ahead of Update)')
         with open(cj, 'r', encoding='ascii') as f:
             got = json.load(f)
-        os.rmdir(os.path.join(winst, '.git'))
         check(got.get('ok') == '1' and got.get('dev') == '1' and got.get('changed') == '1',
               '--check-json: a folder in a git checkout is compared and marked dev')
+        # Ahead of Update, YES (h9_update repair): --no-hd --force --repair puts the published files back there too
+        write(os.path.join(winst, 'ts/maps/mine.bsp'), b'my own map')
+        out = updater(wcommon + ['--no-hd'], cmd, 1, 'a git checkout without --force')
+        check('git checkout' in out and read(os.path.join(winst, 'ts/liblist.gam')) == b'game "TS" edited\r\n',
+              'a git checkout is left alone without --force')
+        updater(wcommon + ['--no-hd', '--force', '--repair'], cmd, 0, 'back to the published game (--no-hd --force --repair)')
+        check(read(os.path.join(winst, 'ts/new.txt')) == b'new in 2\r\n' and read(os.path.join(winst, 'ts/liblist.gam')) ==
+              b'game "TS" web2\r\n', 'the published files are back')
+        check(read(os.path.join(winst, 'ts/maps/mine.bsp')) == b'my own map' and
+              read(os.path.join(winst, 'ts/config.cfg')) == b'name "me"\r\n', 'an added file and the settings stay')
+        updater(wcommon + ['--rollback', '--force'], cmd, 0, 'and back again (--rollback)')
+        check(read(os.path.join(winst, 'ts/liblist.gam')) == b'game "TS" edited\r\n' and
+              not os.path.exists(os.path.join(winst, 'ts/new.txt')), '--rollback brings the changed files back')
+        os.remove(os.path.join(winst, 'ts/maps/mine.bsp'))
+        os.rmdir(os.path.join(winst, '.git'))
         updater(wcommon, cmd, 0, 'repair: the missing and the edited file put back')
         check(read(os.path.join(winst, 'ts/new.txt')) == b'new in 2\r\n' and read(os.path.join(winst, 'ts/liblist.gam')) ==
               b'game "TS" web2\r\n', 'repaired')
+        # damaged with its size and time as they were: only --repair, which reads every file, sees it (Up to Date, YES)
+        liblist = os.path.join(winst, 'ts/liblist.gam')
+        st = os.stat(liblist)
+        write(liblist, b'game "TS" wEb2\r\n')
+        os.utime(liblist, ns=(st.st_atime_ns, st.st_mtime_ns))
+        out = updater(wcommon + ['--no-hd'], cmd, 0, 'an update over a file damaged without a new time')
+        check('up to date' in out and read(liblist) == b'game "TS" wEb2\r\n', 'it is taken as unchanged')
+        updater(wcommon + ['--no-hd', '--repair'], cmd, 0, '--repair over the same file')
+        check(read(liblist) == b'game "TS" web2\r\n', '--repair finds it and puts it back')
+        out = updater(wcommon + ['--no-hd', '--repair'], cmd, 0, '--repair with nothing wrong')
+        check('up to date' in out, 'nothing wrong: nothing changed')
 
         print('web v3: a download cut short goes on from where it stopped')
         big3 = bytes(rnd.getrandbits(8) for _ in range(3 * 1048576))
