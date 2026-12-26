@@ -4,6 +4,11 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.75d (2026-12-25)
 ------------------------
+  2026-12-26  61375ec9b  Goldmine: NSFW and Hide buttons for admins at every model
+  2026-12-26  0fc819e58  Goldmine: a list of hidden models, one name a line
+  2026-12-26  1f512fb68  Linux server: EntMod and HookMod are in the package
+  2026-12-26  137bea9b7  Goldmine: new models are checked before they are drawn or given out
+  2026-12-26  421ed0140  Patch notes and changelog of 1.75d: the Models tab and the model goldmine
   2026-12-26  ace5f5c70  Docs: what happens when a model leaves the archive, and what starts its Action
   2026-12-26  4b78cc3ab  Mods: the Models tab gets its lists from h9web, past the human check
   2026-12-26  ad9b67dbb  Goldmine: new models of the archive appear by themselves

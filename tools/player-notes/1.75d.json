@@ -39,7 +39,7 @@
   {
    "id": 7,
    "section": "Website",
-   "text": "The model goldmine shows 1,913 player models of The Specialists Archive. Each one turns all the way round, and you can search them or download all of them at once."
+   "text": "The model goldmine shows more than 1,800 player models of The Specialists Archive. Each one turns all the way round, and you can search them or download all of them at once."
   }
  ],
  "commits": {
@@ -71,6 +71,11 @@
   "ebf91ad4bf": 6,
   "f56ad75a47": 7,
   "813bff96b9": 0,
-  "ee4cf08577": 6
+  "ee4cf08577": 6,
+  "0ff0bdd924": 0,
+  "e2b38dde84": 0,
+  "f754c3810b": 0,
+  "205c4170ca": 7,
+  "262b7b5791": 7
  }
 }
