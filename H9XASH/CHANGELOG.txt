@@ -4,6 +4,9 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.75d (2026-12-25)
 ------------------------
+  2026-12-26  de39c616d  Main menu: Up to Date and Ahead of Update can be repaired (xash.dll and menu.dll)
+  2026-12-26  f8f740529  Updater: --repair reads every game file in full and puts back what is wrong
+  2026-12-26  e79e0e508  Patch notes and changelog of 1.75d: mods are checked before they are installed
   2026-12-26  934716f56  Mod publishing scripts: DeltaPatcher 0.4.0, for Windows and Linux
   2026-12-26  30dcef6da  Pull requests: ClamAV and DeltaPatcher's file check look at the changed files
   2026-12-26  e7bc64e71  Updater: the files of a mod are looked into before they are in place

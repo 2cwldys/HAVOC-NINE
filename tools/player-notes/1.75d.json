@@ -55,6 +55,11 @@
    "id": 10,
    "section": "Servers and hosting",
    "text": "The Linux server package has EntMod and HookMod now, as the Windows one does."
+  },
+  {
+   "id": 11,
+   "section": "Menus and screen",
+   "text": "Up to Date and Ahead of Update in the main menu can be clicked now to repair your game. A warning asks first, YES or NO, and then every damaged or changed game file is put back."
   }
  ],
  "commits": {
@@ -97,6 +102,9 @@
   "6a2d9581a5": 0,
   "ab089a0f13": 8,
   "1121701c70": 0,
-  "3cdbe6821a": 9
+  "3cdbe6821a": 9,
+  "35de6ba384": 0,
+  "3d99505360": 0,
+  "f71976f84a": 11
  }
 }
