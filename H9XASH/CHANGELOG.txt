@@ -4,6 +4,14 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.75d (2026-12-25)
 ------------------------
+  2026-12-26  ace5f5c70  Docs: what happens when a model leaves the archive, and what starts its Action
+  2026-12-26  4b78cc3ab  Mods: the Models tab gets its lists from h9web, past the human check
+  2026-12-26  ad9b67dbb  Goldmine: new models of the archive appear by themselves
+  2026-12-26  bf9c101e4  Site: the model goldmine has "Download all" and a dark scrollbar
+  2026-12-26  0581a4ed0  Mods: the Models tab, which installs player models from the goldmine in the game
+  2026-12-25  47443979a  Site: the model goldmine, a gallery of 1,913 player models
+  2026-12-25  e69a81841  Server: Hide-Goldmine-Model hides a model of the model gallery on the running site
+  2026-12-25  55778c277  Patch notes and changelog of 1.75d: the new look's chat box
   2026-12-25  e5c3ba643  Web client: built again with the new look's chat box
   2026-12-25  ebb6b903a  Chat: the line you type in has a box over the health panel
   2026-12-25  0689ee9f3  Changelog of 1.75d as it shipped

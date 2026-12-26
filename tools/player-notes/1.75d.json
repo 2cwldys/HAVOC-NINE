@@ -30,6 +30,16 @@
    "id": 5,
    "section": "Menus and screen",
    "text": "In the new look, the chat line you type has its own purple box clear of the health panel, and chat in Roleplay and Adventure has dark plates behind its text."
+  },
+  {
+   "id": 6,
+   "section": "New",
+   "text": "Browse Content has a Models tab: with a HAVOC 9 account you can install any of 1,864 community player models in the game, one, several or all of them, and remove them again."
+  },
+  {
+   "id": 7,
+   "section": "Website",
+   "text": "The model goldmine shows 1,913 player models of The Specialists Archive. Each one turns all the way round, and you can search them or download all of them at once."
   }
  ],
  "commits": {
@@ -54,6 +64,13 @@
   "6564017fd9": 0,
   "7f41dd2a66": 0,
   "5594f1aafe": 5,
-  "75cf406e7a": 0
+  "75cf406e7a": 0,
+  "fe7964f066": 0,
+  "e4d4998e05": 0,
+  "e307a94a6f": 7,
+  "ebf91ad4bf": 6,
+  "f56ad75a47": 7,
+  "813bff96b9": 0,
+  "ee4cf08577": 6
  }
 }
