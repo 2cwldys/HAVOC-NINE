@@ -13,7 +13,7 @@
     1. Hide a model on the live site
     2. Mark a model for good, in the repository
     3. The files
-    4. New models, or make the pictures again
+    4. New models
     5. The Models tab in the game
 
 
@@ -32,7 +32,8 @@
    3    grey, "NSFW", until the visitor presses "Show it"
    4    show it again
 
- "list" shows what this server has marked. Enter on an empty line ends. The page
+ "new" lists new models nobody has checked (section 4), "list" shows what this
+ server has marked. Enter on an empty line ends. The page
  has the change the next time somebody loads it.
 
  Good to know:
@@ -90,41 +91,69 @@
    havoc9.org\goldmine\lineup.webp      the group picture, also on the
                                         downloads page
    tools\goldmine\                      covered.json (the marks), cover.mjs,
-                                        render.mjs, encode.py, catalog.py
+                                        render.mjs, encode.py, catalog.py, update.py
+                                        (new models), archive-workflow.yml
    havoc9.org\mods\models\             the Models tab (section 5)
    h9web\modules\mods\goldmine.js      its server part, with goldmine.json, the
-                                        models that can be installed
+                                        models that can be installed, and
+                                        goldminenew.js, the new ones
    h9web\bin\goldmine.js               the server's script of section 1
 
 
- 4. NEW MODELS, OR MAKE THE PICTURES AGAIN
+ 4. NEW MODELS
  ---------------------------------------------------------------------------
- New models in the archive do not appear by themselves. The site shows one fixed
- state of it, so nothing is on the page before somebody has looked at it.
- Needed when the archive has new models, or to show a model whose pictures were
- deleted. It needs the archive (about 2.5 GB), the smak\ folder of this
- repository, Node.js, and Python with Pillow. ARCHIVE and WORK are two folders
- of your own, outside the repository.
+ Push a model to the archive (models\player\NAME\NAME.mdl on its main branch)
+ and it appears by itself, without a deploy:
+
+ 1. The archive's GitHub Action "Goldmine" draws the new models and lists them on
+    the archive's branch goldmine-store. A few minutes.
+ 2. h9web looks at that branch every half hour and keeps the list and the
+    pictures.
+ 3. The models stand first on the page and in the game's Models tab, and can be
+    installed. The page's ZIP, "Download all", is GitHub's own and always has
+    them.
+
+ Nobody has looked at such a model yet. So it is grey, "New, Not checked yet",
+ until the visitor presses "Show it". To check them, run the script of section
+ 1: it names those that wait. Type a name, then 4 to show it or 1 to hide it.
+
+ A model whose file changes is new again. One that is a copy of a model marked
+ "none" or "hide" in section 2 is treated like that one, whatever its name.
+ A name the game cannot take (signs other than letters, digits, spaces and
+ _ - . + ( ) ! ' & , or a path of more than 63 letters) is shown and cannot be
+ installed.
+
+ Good to know:
+
+ * To do it by hand: on GitHub, in the archive, Actions, Goldmine, Run workflow.
+   Do that too after "hide" or "none" of section 2 has been pushed for a model
+   that is still new.
+ * The Action takes the tools and the list of known models from the main branch
+   of HAVOC NINE. Its file is .github\workflows\goldmine.yml in the archive;
+   the master copy is tools\goldmine\archive-workflow.yml here.
+ * On the server the new models are in <dataDir>\modules\mods\goldmine-new\.
+   "goldmineNew": false in moduleSettings.mods stops the looking.
+ * A model that is taken out of the archive stays on the page until the pictures
+   are made again as below. Hide it with section 1.
+
+ Make all pictures again
+ .......................
+ Not needed for new models. It takes them over into this repository, where the
+ marks of section 2 work for them, and it brings back pictures that were
+ deleted. It needs the archive (about 2.5 GB), the SMAK submodule, Node.js, and
+ Python with Pillow. ARCHIVE and WORK are two folders of your own, outside the
+ repository.
 
    git clone --depth 1 https://github.com/The-Specialists-Archive/ts-model-goldmine ARCHIVE
    node tools/goldmine/render.mjs --repo ARCHIVE --work WORK
    python tools/goldmine/encode.py --work WORK --repo ARCHIVE
+   python tools/goldmine/catalog.py --repo ARCHIVE
 
  render.mjs draws every model from 16 sides on four processor cores, and keeps
  the pictures that WORK already has. encode.py makes the site's small files and
- its list from them, and follows the marks of section 2.
-
- Look at the new models and mark those that need it (section 2). Then make the
- list of what the game can install, and the branch it downloads from:
-
-   python tools/goldmine/catalog.py --repo ARCHIVE
-   python tools/goldmine/catalog.py --repo ARCHIVE --store-branch goldmine-store
-   git -C ARCHIVE push --force origin goldmine-store
-
- Push the branch first, then deploy the pages and h9web (docs\WEBSITE.txt,
- section 6). Run catalog.py also after "hide" or "show" of section 2 changed
- which models are on the page. The branch is made new each time, which is why
- the push needs --force; it replaces that branch only.
+ its list from them, and follows the marks of section 2. catalog.py lists what
+ the game can install. Commit, deploy the pages and h9web (docs\WEBSITE.txt,
+ section 6), and run the Action once by hand when it is on main.
 
 
  5. THE MODELS TAB IN THE GAME
@@ -144,8 +173,9 @@
    the files it does not have. Removing downloads nothing.
  * The files come from the branch goldmine-store of the archive on GitHub. It
    has the archive's own files under their SHA-256, so it takes no extra space
-   there. Without that branch nothing can be installed. Do not move the archive
-   to Git LFS: the game could not download from it.
+   there; the Action of section 4 makes it. Without it nothing can be
+   installed. Do not move the archive to Git LFS: the game could not download
+   from it.
  * 49 models have the name of a model that HAVOC 9 comes with. They are shown
    as "Comes with the game" and are never installed, so none of the game's own
    models is replaced.

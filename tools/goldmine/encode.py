@@ -13,14 +13,11 @@ covered.json, beside this file, names the marked models (cover.mjs changes it):
 """
 import argparse, json, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
-from PIL import Image
+from common import SIDE, webp
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "..", "havoc9.org", "goldmine")
 REPO = "https://github.com/The-Specialists-Archive/ts-model-goldmine"
-SIDE = 4
-# lighter than the game shows them: most of them wear black, on a dark page. The ground, (22, 11, 28), becomes goldmine.css's #26152f
-LIFT = [round(255 * min(1, v / 255 * 1.35) ** 0.88) for v in range(256)] * 3
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--work", required=True); ap.add_argument("--repo", required=True); ap.add_argument("--quality", type=int, default=55)
@@ -58,13 +55,8 @@ for m in models:
     rows.append([folder if names[folder] == 1 else folder + " / " + m["file"][:-4], m["dir"], m["file"], m["sha"] if have or c == 2 else "", m["bytes"], c])
 
 pics = os.path.join(OUT, "pics"); os.makedirs(pics, exist_ok=True)
-def one(item):
-    sha, src = item
-    im = Image.open(src).convert("RGB").point(LIFT); w = im.width // SIDE; h = im.height // SIDE
-    im.save(os.path.join(pics, sha + "_s.webp"), quality=a.quality, method=6)
-    im.crop((0, 0, w, h)).save(os.path.join(pics, sha + ".webp"), quality=70, method=6)
 with ThreadPoolExecutor(4) as ex:
-    list(ex.map(one, want.items()))
+    list(ex.map(lambda x: webp(x[1], pics, x[0], a.quality), want.items()))
 for f in os.listdir(pics):
     if f.removesuffix(".webp").removesuffix("_s") not in want:
         os.remove(os.path.join(pics, f))

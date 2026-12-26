@@ -15,6 +15,7 @@
 // Without an account     GET  /api/mods/terms                     { version, agreed, account, open }: what the page asks first
 //                        POST /api/mods/claim                     a takedown request: { about, work, contact, mod }; also while the page is closed
 //                        GET  /api/mods/removed                   the signed list of taken-down mods
+//                        GET  /api/mods/goldmine/new, /api/mods/goldmine/pics/:name      models that are new in the archive (goldminenew.js)
 //                        GET  /api/mods/updates?ids=17,23         { "17": 4 }: numbers only
 // A linked game          POST /api/mods/ticket                    Authorization: Bearer <link token>; so do the next three
 //                        POST /api/mods/package/:id/:n, /api/mods/releases, /api/mods/installed
@@ -40,7 +41,7 @@
 //
 // settings (config.json, moduleSettings.mods): approvalKey, the public half (base64) of an approval key that is kept elsewhere; listKeyFile and listKeyText, the
 // list key and its signed LISTKEY text, in <dataDir>/modules/mods/ by default; gameManifest, the H9XASH release's manifest.json, for the
-// game's version and "replaces N of the game's files"; goldmineMarks, the site's goldmine-marks.json when it is not where vps/ puts it; approveOwn, whether an admin may approve their own mod (true). Without the keys the
+// game's version and "replaces N of the game's files"; goldmineMarks, the site's goldmine-marks.json when it is not where vps/ puts it; goldmineNew, false: do not look for new models on GitHub; approveOwn, whether an admin may approve their own mod (true). Without the keys the
 // page works, but nothing can be approved and the list of taken-down mods answers 503.
 
 import fs from "node:fs";
@@ -148,7 +149,7 @@ export function createMods(ctx) {
   // ---- the keys, and the signed list of taken-down mods ----------------------------------------------------------------------------
 
   const keys = openKeys({ settings, dataDir: ctx.dataDir, log });
-  const goldmine = createGoldmine({ db, dataDir: ctx.dataDir, keys, settings, log, now });
+  const goldmine = createGoldmine({ db, dataDir: ctx.dataDir, keys, settings, log, now, get: (url, max) => outside.store.file(url, max) });
   const looks = createLooks({ store: () => outside.store });
 
   // The list is signed again when what it says has changed, or the key; its number only goes up.
@@ -427,6 +428,18 @@ export function createMods(ctx) {
     for (const id of new Set(ids.map(number))) if (visible(q.item.get(id))) out[id] = q.current.get(id).n;
     rc.json(200, out);
   }));
+
+  // The goldmine's new models and their pictures. Open to everybody, like the page itself, which is no part of the mods pages.
+  r.get("/api/mods/goldmine/new", async (req, res, rc) => {
+    limit("read", ctx.limits.ipKey(rc.ip));
+    rc.send(200, JSON.stringify(goldmine.news()), "application/json; charset=utf-8", { "Cache-Control": "public, max-age=300" });
+  });
+  r.get("/api/mods/goldmine/pics/:name", async (req, res, rc) => {
+    limit("read", ctx.limits.ipKey(rc.ip));
+    const pic = goldmine.fresh.picture(String(rc.params.name));
+    if (!pic) throw new HttpError(404, "not_found", "There is no such picture.");
+    rc.send(200, pic, "image/webp", { "Cache-Control": "public, max-age=604800, immutable" });
+  });
 
   // ---- a linked game ---------------------------------------------------------------------------------------------------------------------------------
 
@@ -853,6 +866,7 @@ export function createMods(ctx) {
     stop() {
       ctx.events.off("account-deleted", onDeleted);
       visits.stop();
+      goldmine.fresh.stop();
       looks.stop();
     },
   };

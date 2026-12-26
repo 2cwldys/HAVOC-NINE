@@ -6,7 +6,7 @@
 
   const $ = (id) => document.getElementById(id);
   const game = window.h9mods, cards = new Map(), chosen = new Set();
-  let inGame = false, usable = false, state = { id: 0, own: [], have: [], bytes: 0 }, have = new Set(), own = new Set(), waiting = false, large = null, asked = "";
+  let inGame = false, usable = false, state = { id: 0, own: [], have: [], bytes: 0 }, have = new Set(), own = new Set(), no = new Set(), waiting = false, large = null, asked = "";
 
   const mb = (n) => (n >= 1073741824 ? (n / 1073741824).toFixed(1) + " GB" : Math.max(0.1, n / 1048576).toFixed(n < 10485760 ? 1 : 0) + " MB");
   const many = (n) => n.toLocaleString("en") + (n === 1 ? " model" : " models");
@@ -31,7 +31,7 @@
     li.classList.toggle("is-chosen", chosen.has(name));
     label.textContent = own.has(name) ? "Comes with the game" : have.has(name) ? "In your game" : "";
     label.hidden = !label.textContent;
-    tick.hidden = !usable || own.has(name);
+    tick.hidden = !usable || own.has(name) || no.has(name);
     tick.setAttribute("aria-pressed", String(chosen.has(name)));
   }
   function choose(m) {
@@ -65,7 +65,7 @@
     $("modelsClear").hidden = !still || !list.length;
     $("modelsAll").disabled = !still;
     $("modelsMineText").textContent = "Only those in my game (" + have.size + ")";
-    const left = (window.goldExtra.list || []).filter((x) => !have.has(x[0]) && !own.has(x[0])).length;
+    const left = (window.goldExtra.list || []).filter((x) => !have.has(x[0]) && !own.has(x[0]) && !no.has(x[0])).length;
     $("modelsAll").textContent = left ? "Install all (" + mb(state.bytes) + ")" : "You have them all";
     if (!left) $("modelsAll").disabled = true;
   }
@@ -90,12 +90,12 @@
 
   function one(m) {
     large = m;
-    const b = $("modelsOne"), p = $("modelsOneSay"), mine = own.has(m[0]);
+    const b = $("modelsOne"), p = $("modelsOneSay"), mine = own.has(m[0]) || no.has(m[0]);
     b.hidden = !usable || mine;
     b.disabled = busy();
     b.textContent = have.has(m[0]) ? "Remove" : "Install";
     p.hidden = !mine;
-    p.textContent = "The game comes with a model of this name.";
+    p.textContent = own.has(m[0]) ? "The game comes with a model of this name." : "The game cannot take a model of this name.";
   }
   $("modelsOne").addEventListener("click", () => {
     const m = large;
@@ -147,6 +147,7 @@
     }
     have = new Set(state.have);
     own = new Set(state.own);
+    no = new Set(state.no);
     $("modelsTools").hidden = !usable;
     if ($("modelsMine").checked) window.goldExtra.refresh();
     repaint();

@@ -72,3 +72,15 @@ test("goldmine: a broken marks file is reported and kept", (t) => {
   assert.equal(run(dir, ["Neo", "hide"]).status, 1);
   assert.equal(fs.readFileSync(file, "utf8"), "{ half");
 });
+
+test("goldmine: new models from the archive are listed, shown and hidden like the others", (t) => {
+  const dir = site(t), at = path.join(dir, "data", "modules", "mods", "goldmine-new");
+  fs.mkdirSync(at, { recursive: true });
+  fs.writeFileSync(path.join(at, "new.json"), JSON.stringify({ models: [row("Seraph", "f1", 3), row("Neo", "f2", 3), row("NeoReloaded", "cc", 3)] }));
+  const go = (...args) => run(dir, ["--data", path.join(dir, "data"), ...args]);
+  assert.match(go("new").stdout, /^  Seraph\n  Neo\nLook/); // NeoReloaded is the file the site has already
+  assert.equal(go("Seraph", "show").status, 0);
+  assert.equal(go("Neo", "hide").status, 0);
+  assert.deepEqual(marks(dir), { Neo: "hide", Seraph: "show" });
+  assert.match(go("new").stdout, /No new models are waiting/);
+});

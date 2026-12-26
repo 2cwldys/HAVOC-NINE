@@ -8,6 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { startApp, request, signup } from "./helpers.js";
 import { ID } from "../modules/mods/goldmine.js";
+import { createNew, readNew } from "../modules/mods/goldminenew.js";
 import { checkManifest, checkMakerSignature, storeAddress } from "../modules/mods/rules.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -108,5 +109,72 @@ describe("picking", () => {
     assert.equal((await request(t.base, "POST", "/api/mods/goldmine", { body: { add: [free[0]] } })).status, 503); // closed: only admins are answered
     t.app.db.exec("DELETE FROM account_terms");
     assert.equal((await pick(tank, { from: 0, add: [free[0]] })).json.error, "terms");
+  });
+});
+
+describe("models that are new in the archive", () => {
+  const webp = Buffer.from("RIFF1234WEBPVP8 "), sha = (c) => c.repeat(64), pic = (c) => c.repeat(12), COMMIT = "a".repeat(40), STORE = "https://x.example/s/";
+  const row = (name, c, { cover = 3, note = 0, to = name, picture = pic(c) } = {}) => [name, "models/player/" + name, name + ".mdl", picture, 1000, cover, [["models/player/" + to + "/" + to + ".mdl", 1000, sha(c)]], note];
+  const list = (...models) => JSON.stringify({ format: 1, commit: COMMIT, models });
+  const quiet = { info() {}, warn(...a) { quiet.said.push(a); }, error() {}, said: [] };
+  const first = catalog.models.find((m) => !m[2]), taken = catalog.models.filter((m) => !m[2])[1];
+  let dir;
+  before(() => { dir = fs.mkdtempSync(path.join(HERE, "..", ".goldmine-new-")); });
+  after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  test("the list and its pictures are fetched once, count together, and go when they are not named any more", async () => {
+    const host = new Map(), asked = [], at = path.join(dir, "a");
+    const make = () => createNew({ dir: at, store: STORE, every: 0, log: quiet, get: async (url) => { asked.push(url.slice(STORE.length)); return host.get(url.slice(STORE.length)) ?? null; } });
+    let n = make();
+    assert.equal(await n.refresh(), false); // the branch is not there
+    host.set("new/new.json", Buffer.from(list(row("Zion", "b"))));
+    host.set("new/pics/" + pic("b") + ".webp", webp);
+    assert.equal(await n.refresh(), false); // a picture is missing
+    assert.equal(n.list().models.length, 0);
+    host.set("new/pics/" + pic("b") + "_s.webp", webp);
+    assert.equal(await n.refresh(), true);
+    assert.deepEqual(n.picture(pic("b") + ".webp"), webp);
+    asked.length = 0;
+    assert.equal(await n.refresh(), false);
+    assert.deepEqual(asked, ["new/new.json"]);
+    n = make(); // a restart
+    assert.equal(n.list().models[0][0], "Zion");
+    host.set("new/new.json", Buffer.from("{}"));
+    assert.equal(await n.refresh(), false); // nonsense changes nothing
+    assert.equal(n.list().models.length, 1);
+    host.set("new/new.json", Buffer.from(list()));
+    assert.equal(await n.refresh(), true);
+    assert.equal(n.picture(pic("b") + ".webp"), null);
+    for (const name of ["../new.json", "new.json", "x.webp"]) assert.equal(n.picture(name), null, name);
+  });
+
+  test("what is not such a list is refused", () => {
+    readNew(list(row("Zion", "b"), row("Bad#Name", "c", { note: 2 })));
+    const evil = (f) => { const m = row("Zion", "b"); f(m); return list(m); };
+    for (const l of ["[]", "null", list(row("A", "b"), row("A", "c")), list(row("Bad#Name", "c")), evil((m) => { m[1] = "models/player/../../x"; }), evil((m) => { m[2] = "a/b.mdl"; }), evil((m) => { m[3] = "../x"; }),
+      evil((m) => { m[5] = 0; }), evil((m) => { m[6] = []; }), evil((m) => { m[6][0][0] = "dlls/mp.dll"; }), evil((m) => { m[6][0][0] = "maps/a.bsp"; }), evil((m) => { m[6][0][2] = "x"; })]) assert.throws(() => readNew(l), undefined, l.slice(0, 200));
+  });
+
+  test("the page gets them without an account, and the game can install them", async () => {
+    const data = path.join(dir, "data"), at = path.join(data, "modules", "mods", "goldmine-new");
+    fs.mkdirSync(at, { recursive: true });
+    const same = [first[0], "models/player/x", "x.mdl", pic("d"), first[1][0][1], 3, first[1].map((f) => f.slice(0, 3)), 0];
+    fs.writeFileSync(path.join(at, "new.json"), list(row("Zion", "b"), row("Bad#Name", "c", { note: 2 }), same, row("Thief", "e", { to: taken[0] })));
+    fs.writeFileSync(path.join(at, pic("b") + ".webp"), webp);
+    const t = await startApp({ dataDir: data, modules: ["mods"], moduleSettings: { mods: { goldmineNew: false } } }, { modulesDir: MODULES });
+    try {
+      const news = (await request(t.base, "GET", "/api/mods/goldmine/new", {})).json;
+      assert.deepEqual([news.commit, news.models.map((m) => m[0])], [COMMIT, ["Zion", "Bad#Name", "Thief"]]); // one that the site has already is not new
+      assert.equal(news.models[0].length, 6);
+      assert.equal((await request(t.base, "GET", "/api/mods/goldmine/pics/" + pic("b") + ".webp", {})).status, 200);
+      assert.equal((await request(t.base, "GET", "/api/mods/goldmine/pics/new.json", {})).status, 404);
+      const cookie = await signup(t.base, "Tank");
+      t.app.accounts.setRole(t.app.accounts.getByUsername("Tank").id, "admin");
+      const s = (await request(t.base, "GET", "/api/mods/goldmine", { cookie })).json;
+      assert.deepEqual(s.no, ["Bad#Name", "Thief"]); // the second would take another model's place
+      const r = await request(t.base, "POST", "/api/mods/goldmine", { body: { add: ["Zion"] }, cookie });
+      assert.equal(r.status, 200, r.text);
+      assert.equal((await request(t.base, "POST", "/api/mods/goldmine", { body: { add: ["Thief"] }, cookie })).status, 400);
+    } finally { await t.close(); }
   });
 });

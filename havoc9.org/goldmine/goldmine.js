@@ -3,7 +3,9 @@
 //
 // models.json (tools/goldmine/encode.py writes it, docs/GOLDMINE.txt): { repo, commit, angles, models: [[name, folder, file, picture, bytes, cover]] }
 //   picture  the name of pics/<picture>.webp and pics/<picture>_s.webp; "" there is none
-//   cover    0 shown; 1 grey until the visitor asks to see it; 2 grey, and there is no picture (tools/goldmine/cover.mjs sets it)
+//   cover    0 shown; 1 grey until the visitor asks to see it; 2 grey, and there is no picture (tools/goldmine/cover.mjs sets it); 3 as 1, new
+// /api/mods/goldmine/new (h9web's goldminenew.js): rows of the same kind, models that came into the archive after this list was made. They
+// come first, and take the place of a row of the same name.
 // goldmine-marks.json (h9web/bin/goldmine.js writes it on the server; no deploy touches it): { marks: { name: "hide" | "none" | "cover" | "show" } },
 // on top of those covers
 //
@@ -14,13 +16,14 @@
   "use strict";
   var grid = document.getElementById("goldGrid"), count = document.getElementById("goldCount"), find = document.getElementById("goldFind");
   var more = document.getElementById("goldMore"), view = document.getElementById("goldView"), stage = document.getElementById("goldStage");
-  var STEP = 60, SIDE = 4, extra = window.goldExtra || null, HOME = new URL(".", document.currentScript.src).href;
+  var STEP = 60, SIDE = 4, extra = window.goldExtra || null, HOME = new URL(".", document.currentScript.src).href, API = new URL("../api/mods/goldmine/", HOME).href;
   var data = null, shown = [], drawn = 0, open = -1, shownAnyway = {};
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
-  function sheet(m) { return HOME + "pics/" + m[3] + "_s.webp"; }
+  function pics(m) { return (m.commit ? API : HOME) + "pics/" + m[3]; }
+  function sheet(m) { return pics(m) + "_s.webp"; }
   function covered(m) { return m[5] && !shownAnyway[m[0]]; }
-  function link(m, kind) { return data.repo + "/" + kind + "/" + data.commit + "/" + (m[1] + (kind === "tree" ? "" : "/" + m[2])).split("/").map(encodeURIComponent).join("/"); }
+  function link(m, kind) { return data.repo + "/" + kind + "/" + (m.commit || data.commit) + "/" + (m[1] + (kind === "tree" ? "" : "/" + m[2])).split("/").map(encodeURIComponent).join("/"); }
 
   // the sheet behind an element: loaded once, then moved so that one of its pictures is seen
   function Turn(box) { this.box = box; this.at = 0; this.ready = false; this.src = ""; }
@@ -45,8 +48,8 @@
 
   function cover(m) {
     var c = el("span", "gold-cover");
-    c.appendChild(el("b", "", "NSFW"));
-    c.appendChild(el("span", "", m[5] === 2 ? "No preview" : "Covered"));
+    c.appendChild(el("b", "", m[5] === 3 ? "New" : "NSFW"));
+    c.appendChild(el("span", "", m[5] === 3 ? (m[3] ? "Not checked yet" : "No preview") : m[5] === 2 ? "No preview" : "Covered"));
     return c;
   }
 
@@ -57,7 +60,7 @@
     else if (m[3]) {
       var img = el("img"), turn = new Turn(pic);
       img.loading = "lazy"; img.decoding = "async"; img.width = 192; img.height = 288; img.alt = "";
-      img.src = HOME + "pics/" + m[3] + ".webp";
+      img.src = pics(m) + ".webp";
       pic.appendChild(img);
       // across the card is once round; a finger turns it by moving sideways and still scrolls the page up and down
       pic.addEventListener("pointerenter", function () { turn.load(sheet(m)); });
@@ -116,7 +119,7 @@
     } else {
       var c = m[5] ? cover(m) : el("span", "gold-cover");
       if (!m[5]) c.appendChild(el("span", "", "No preview"));
-      if (m[5] === 1) {
+      if (m[5] === 1 || (m[5] === 3 && m[3])) {
         var b = el("button", "btn btn-ghost", "Show it");
         b.type = "button";
         b.addEventListener("click", function () {
@@ -151,9 +154,13 @@
   });
 
   function get(file, options, none) { return fetch(HOME + file, options).then(function (r) { if (r.status === 404 && none) return none; if (!r.ok) throw new Error(r.status); return r.json(); }); }
-  Promise.all([get("models.json?v=1277"), get("goldmine-marks.json", { cache: "no-cache" }, { marks: {} })]).then(function (both) {
-    var marks = both[1].marks;
-    data = both[0];
+  Promise.all([get("models.json?v=1277"), get("goldmine-marks.json", { cache: "no-cache" }, { marks: {} }),
+    // without the server the page still has its own list
+    fetch(API + "new").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })]).then(function (got) {
+    var marks = got[1].marks, fresh = got[2] && Array.isArray(got[2].models) ? got[2] : { models: [] }, names = {};
+    data = got[0];
+    fresh.models.forEach(function (m) { m.commit = fresh.commit; names["$" + m[0]] = true; });
+    data.models = fresh.models.concat(data.models.filter(function (m) { return !names["$" + m[0]]; }));
     data.models = data.models.filter(function (m) {
       var mark = Object.prototype.hasOwnProperty.call(marks, m[0]) ? marks[m[0]] : "";
       // a model without a picture stays grey, whatever its mark

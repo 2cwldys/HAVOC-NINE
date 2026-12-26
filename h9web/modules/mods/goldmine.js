@@ -6,6 +6,8 @@
 // signed with a key of its own. A release's number is the time it was made, so a later one is newer in every game. The files themselves come
 // from The Specialists Archive's repository on GitHub, by their SHA-256; none is stored here.
 //
+// New models of the archive come on top (goldminenew.js).
+//
 // goldmine.json (tools/goldmine/catalog.py): { store, commit, models: [[name, [[path, size, sha256], ...], 1?]] }
 //   after a SHA-256: the file's path in the archive, when it is not the one it is installed at
 //   1 at the end: the game comes with a model of that name, so this one is not installed
@@ -17,15 +19,34 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { authorText, publicOf, sign } from "./signed.js";
 import { sha256 } from "./rules.js";
+import { createNew } from "./goldminenew.js";
 
 export const ID = 2000000000;
 const KEEP = 30; // releases of one account; a second PC may still have an old one
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
-export function createGoldmine({ db, dataDir, keys, settings, log, now }) {
+export function createGoldmine({ db, dataDir, keys, settings, log, now, get }) {
   const catalog = JSON.parse(fs.readFileSync(path.join(HERE, "goldmine.json"), "utf8"));
-  const byName = new Map(catalog.models.map((m) => [m[0], m]));
-  const own = catalog.models.filter((m) => m[2]).map((m) => m[0]);
+  const fresh = createNew({ dir: path.join(dataDir, "goldmine-new"), store: catalog.store, get, log, every: settings.goldmineNew === false ? 0 : undefined });
+
+  // The models of the release and the new ones. One that is new there and here already, with the same file, is no longer new; two may not take
+  // the same path, or the game would refuse all of them.
+  let merged = null;
+  function all() {
+    const list = fresh.list();
+    if (merged?.of === list) return merged;
+    const byName = new Map(catalog.models.map((m) => [m[0], m])), news = [];
+    const at = new Map(catalog.models.flatMap((m) => m[1].map((f) => [f[0].toLowerCase(), m[0]])));
+    for (const m of list.models) {
+      const [name, , , , , , files, note] = m, was = byName.get(name);
+      if (was && was[1][0][2] === files[0][2]) continue;
+      const free = files.every((f) => (at.get(f[0].toLowerCase()) ?? name) === name);
+      if (free && !note) for (const f of files) at.set(f[0].toLowerCase(), name);
+      byName.set(name, [name, files, ...(note || !free ? [note || 2] : [])]);
+      news.push(m.slice(0, 6));
+    }
+    return (merged = { of: list, byName, models: [...byName.values()], news });
+  }
   const preview = fs.readFileSync(path.join(HERE, "goldmine.png")).toString("base64");
   const q = {
     one: db.prepare("SELECT picks FROM mods_goldmine WHERE account_id = ? AND version = ?"),
@@ -40,9 +61,12 @@ export function createGoldmine({ db, dataDir, keys, settings, log, now }) {
   let key = null;
   const file = path.join(dataDir, "goldmine-key.pem");
   try {
-    if (!fs.existsSync(file)) {
-      fs.mkdirSync(dataDir, { recursive: true });
+    fs.mkdirSync(dataDir, { recursive: true });
+    try {
+      // wx: never over one that is there
       fs.writeFileSync(file, crypto.generateKeyPairSync("ed25519").privateKey.export({ format: "pem", type: "pkcs8" }), { mode: 0o600, flag: "wx" });
+    } catch (e) {
+      if (e.code !== "EEXIST") throw e;
     }
     key = crypto.createPrivateKey(fs.readFileSync(file));
   } catch (e) {
@@ -67,27 +91,30 @@ export function createGoldmine({ db, dataDir, keys, settings, log, now }) {
   function picked(account, version) {
     const row = q.one.get(account.id, version);
     if (!row) return null;
-    const gone = hidden();
+    const gone = hidden(), { byName } = all();
     return JSON.parse(zlib.inflateSync(row.picks).toString()).map((n) => byName.get(n)).filter((m) => offered(m, gone));
   }
   const title = (n) => "Model goldmine (" + n + (n === 1 ? " model)" : " models)");
   const label = (version) => new Date(version * 1000).toISOString().slice(0, 16).replace("T", " ");
 
   return {
+    fresh,
+    /** For the page: the models it does not have yet, as rows of its models.json. */
+    news: () => ({ commit: fresh.list().commit, models: all().news }),
     get ready() { return !!(key && keys.signer); },
-    /** For the page. own: the models the game comes with; bytes: what all the others take; known is false when the game's release is not one of this account (it was picked with another). */
+    /** For the page. own: the models the game comes with; no: those it cannot install; bytes: what all the others take; known is false when the game's release is not one of this account (it was picked with another). */
     state(account, version) {
       const list = version ? picked(account, version) : [];
-      const gone = hidden(), all = new Map(catalog.models.filter((m) => offered(m, gone)).flatMap((m) => m[1]).map(([, size, sha]) => [sha, size]));
-      return { id: ID, own, known: !!list, have: (list || []).map((m) => m[0]), bytes: [...all.values()].reduce((a, b) => a + b, 0) };
+      const gone = hidden(), { models } = all(), sizes = new Map(models.filter((m) => offered(m, gone)).flatMap((m) => m[1]).map(([, size, sha]) => [sha, size]));
+      return { id: ID, own: models.filter((m) => m[2] === 1).map((m) => m[0]), no: models.filter((m) => m[2] === 2).map((m) => m[0]), known: !!list, have: (list || []).map((m) => m[0]), bytes: [...sizes.values()].reduce((a, b) => a + b, 0) };
     },
     /**
      * A new release: that of the version `from` with some models more and some less. add: names, or "all". Returns { version }, { same: true }
      * when nothing would change, { empty: true } when no model would be left, { unknown: name }.
      */
     pick(account, { from, add, remove }) {
-      const gone = hidden(), was = new Set((from && picked(account, from) || []).map((m) => m[0])), is = new Set(was);
-      if (add === "all") for (const m of catalog.models) { if (offered(m, gone)) is.add(m[0]); }
+      const gone = hidden(), { byName, models } = all(), was = new Set((from && picked(account, from) || []).map((m) => m[0])), is = new Set(was);
+      if (add === "all") for (const m of models) { if (offered(m, gone)) is.add(m[0]); }
       else {
         for (const name of add) {
           const m = byName.get(name);

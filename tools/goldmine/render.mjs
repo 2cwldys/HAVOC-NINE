@@ -58,7 +58,7 @@ if (!isMainThread) {
   const repo = arg("repo"), work = arg("work");
   if (!repo || !work) { console.error("usage: render.mjs --repo <checkout> --work <folder>"); process.exit(1); }
   const [W, H] = arg("size", "192x288").split("x").map(Number), N = Number(arg("angles", 16)), jobs = Number(arg("jobs", 4));
-  const smak = path.resolve(arg("smak", path.join(ROOT, "smak"))), only = (arg("only", "") || "").split(",").filter(Boolean);
+  const smak = path.resolve(arg("smak", path.join(ROOT, "SMAK"))), only = (arg("only", "") || "").split(",").filter(Boolean);
   fs.mkdirSync(work, { recursive: true });
   const covered = JSON.parse(fs.readFileSync(path.join(HERE, "covered.json"), "utf8"));
   const none = new Set(Object.entries(covered.models).filter(([, v]) => v !== "cover").map(([k]) => k.toLowerCase()));
