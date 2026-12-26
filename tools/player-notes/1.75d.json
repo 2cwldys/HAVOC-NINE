@@ -25,9 +25,15 @@
    "id": 4,
    "section": "Fixes",
    "text": "The menu's Update Game button now runs the newest updater, which also handles mods that have folders inside maps."
+  },
+  {
+   "id": 5,
+   "section": "Menus and screen",
+   "text": "In the new look, the chat line you type has its own purple box clear of the health panel, and chat in Roleplay and Adventure has dark plates behind its text."
   }
  ],
  "commits": {
+  "2529715434": 0,
   "8bb0fb60a6": 0,
   "4379405fa2": 0,
   "e58d41a441": 0,
@@ -44,6 +50,10 @@
   "9f324303c9": 3,
   "704f41ba4a": 0,
   "4e2bc568fb": 0,
-  "0251b3f3a7": 4
+  "0251b3f3a7": 4,
+  "6564017fd9": 0,
+  "7f41dd2a66": 0,
+  "5594f1aafe": 5,
+  "75cf406e7a": 0
  }
 }

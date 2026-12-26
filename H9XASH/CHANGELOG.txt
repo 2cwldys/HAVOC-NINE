@@ -4,6 +4,10 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.75d (2026-12-25)
 ------------------------
+  2026-12-25  e5c3ba643  Web client: built again with the new look's chat box
+  2026-12-25  ebb6b903a  Chat: the line you type in has a box over the health panel
+  2026-12-25  0689ee9f3  Changelog of 1.75d as it shipped
+  2026-12-25  a43fd7507  Deploy: the host's check of the site asks for a page without the human check
   2026-12-25  48320987c  Patch notes and changelog of 1.75d: the updater
   2026-12-25  38e4bbbf3  Updater: the menu's Update Game button runs the newest one too
   2026-12-25  a68741d85  Patch notes and changelog of 1.75d

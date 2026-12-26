@@ -2,5 +2,5 @@
  "version": "1.75d",
  "date": "",
  "title": "Big maps: more frames, and room for all their textures",
- "body": "**Graphics and sound**\n- Large open maps run much faster with the new renderer, on the biggest ones with up to about twice the frames. They look the same as before.\n\n**Fixes**\n- The game's own files now state their version and maker, which helps against false positive flagging.\n- Very big maps no longer end the game with a texture limit error: there is room for four times as many textures now.\n- The menu's Update Game button now runs the newest updater, which also handles mods that have folders inside maps.\n"
+ "body": "**Menus and screen**\n- In the new look, the chat line you type has its own purple box clear of the health panel, and chat in Roleplay and Adventure has dark plates behind its text.\n\n**Graphics and sound**\n- Large open maps run much faster with the new renderer, on the biggest ones with up to about twice the frames. They look the same as before.\n\n**Fixes**\n- The game's own files now state their version and maker, which helps against false positive flagging.\n- Very big maps no longer end the game with a texture limit error: there is room for four times as many textures now.\n- The menu's Update Game button now runs the newest updater, which also handles mods that have folders inside maps.\n"
 }
