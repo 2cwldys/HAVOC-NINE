@@ -40,6 +40,21 @@
    "id": 7,
    "section": "Website",
    "text": "The model goldmine shows more than 1,800 player models of The Specialists Archive. Each one turns all the way round, and you can search them or download all of them at once."
+  },
+  {
+   "id": 8,
+   "section": "New",
+   "text": "Browse Content looks into a mod's files before it installs them. A file that is not what its name says, or a damaged model or map, is refused, and nothing in your game changes."
+  },
+  {
+   "id": 9,
+   "section": "New",
+   "text": "The scripts to publish a mod bring DeltaPatcher 0.4.0 along, for Windows and for Linux."
+  },
+  {
+   "id": 10,
+   "section": "Servers and hosting",
+   "text": "The Linux server package has EntMod and HookMod now, as the Windows one does."
   }
  ],
  "commits": {
@@ -76,6 +91,12 @@
   "e2b38dde84": 0,
   "f754c3810b": 0,
   "205c4170ca": 7,
-  "262b7b5791": 7
+  "262b7b5791": 7,
+  "6c45278676": 10,
+  "1611fe2e40": 0,
+  "6a2d9581a5": 0,
+  "ab089a0f13": 8,
+  "1121701c70": 0,
+  "3cdbe6821a": 9
  }
 }

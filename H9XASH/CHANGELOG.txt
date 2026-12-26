@@ -4,6 +4,11 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.75d (2026-12-25)
 ------------------------
+  2026-12-26  934716f56  Mod publishing scripts: DeltaPatcher 0.4.0, for Windows and Linux
+  2026-12-26  30dcef6da  Pull requests: ClamAV and DeltaPatcher's file check look at the changed files
+  2026-12-26  e7bc64e71  Updater: the files of a mod are looked into before they are in place
+  2026-12-26  d4998cdd9  ClamAV as a submodule: its source, at the version DeltaPatcher fetches
+  2026-12-26  e490c74ef  Patch notes and changelog of 1.75d: the goldmine's hidden models
   2026-12-26  61375ec9b  Goldmine: NSFW and Hide buttons for admins at every model
   2026-12-26  0fc819e58  Goldmine: a list of hidden models, one name a line
   2026-12-26  1f512fb68  Linux server: EntMod and HookMod are in the package
