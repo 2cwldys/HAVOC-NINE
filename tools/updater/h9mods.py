@@ -20,7 +20,8 @@ its resume and its checks are the code of that repository. Here is only what is 
   - whose mod this number is: the AUTHOR text, which havoc9.org gives for a mod that an admin approved there, names the author's key and
     the mod's name; the manifest has to be signed by that key and carry that name;
   - a release older than the newest one accepted here is offered as OLDER, never as an update;
-  - which files a mod may hold and what they may be called;
+  - which files a mod may hold and what they may be called (what is in them is DeltaPatcher's file check: a model or a map made to lead
+    out of itself, and what ClamAV finds where the player's PC has it);
   - the author's host: https, a public address, no redirect;
   - the folders: ts_mods/.job/<id>-<version>/ while it is built, then ts_mods/<id>/<version>/ in one step. The release in use stays as it
     is until then, and after it, for going back. Nothing outside ts_mods/ is written, and no link is followed.
@@ -701,8 +702,10 @@ class Job(object):
             pass  # the next one says it
 
     def update(self, folder, watch, check_only=False):
-        return deltapatcher()[0].update(self.store, folder, source=make_source(self.store, self.raw, self.sig), trust_key=self.key,
-                                        check_only=check_only, progress=self.progress, log=self.log, cancel=watch.cancel)
+        client = deltapatcher()[0]
+        from deltapatcher import filecheck  # what is in the files, before one is in place; ClamAV looks too where this PC has it
+        return client.update(self.store, folder, source=make_source(self.store, self.raw, self.sig), trust_key=self.key, check_only=check_only,
+                             progress=self.progress, log=self.log, cancel=watch.cancel, check=None if check_only else filecheck.Check('auto'))
 
     def install(self):
         client, _manifest, _signing, source = deltapatcher()
@@ -785,6 +788,9 @@ class Job(object):
 def say(e):
     """DeltaPatcher's reason, for the player."""
     text = str(e)
+    bad = re.search(r'refused, and nothing was changed: (.+?)\. Tell its publisher\.', text)
+    if bad:
+        return game_text('This mod is refused, and nothing was changed. ' + bad.group(1), 180).rstrip('.') + '. Tell its author.'
     for sign, words in (('free space', 'There is not enough free space on the disk.'),
                         ('does not match its SHA-256', 'The author\'s host sent other files than the author released. Nothing was changed.'),
                         ('longer than the manifest', 'The author\'s host sent other files than the author released. Nothing was changed.'),

@@ -37,7 +37,11 @@ download.
 Before it asks you, the game checks that the release is signed by the author HAVOC 9 approved for this mod, that it is not an old release sent
 again, and that it holds only maps, settings for its own maps (mapconfigs), models, sounds, music, sprites and textures. Programs, plugins and
 other configs are refused, and with them the whole mod. A mod's map config runs when you host that map. While it downloads it checks every
-file against the signed list. Nothing is put in place before all of it is right.
+file against the signed list. Then it looks into the files: a program under another name, or a model, a map or a texture file that is made to
+lead the game out of the file, refuses the whole mod. Nothing is put in place before all of it is right, and the version you had stays.
+
+ClamAV, a free scanner for malware (https://www.clamav.net), looks at the files too if your PC has it. The game does not bring it. To add
+it: DeltaPatcher (https://github.com/2cwldys/deltapatcher), Settings, "Install ClamAV", about 330 MB. The game finds it by itself.
 
 A person looks at each mod before it first appears. That is no promise that it is safe or good: you use it at your own risk.
 

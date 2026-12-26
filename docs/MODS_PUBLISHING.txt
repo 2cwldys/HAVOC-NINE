@@ -57,6 +57,8 @@ IF IT DOES NOT WORK:
   * "The upload user cannot log in". Start it again and answer y when it asks whether the server is new for mods.
   * The address does not answer. A new server needs a minute for its certificate. Its name must point at it (DNS), and ports 80 and 443 must be open.
   * A file is refused. The list of what may be in a mod is in step 2 of the original steps below.
+  * "This mod is refused" in the game, with a file and a reason: that model or map is damaged, or made to lead out of the file. Export or compile
+    it again, and release the mod anew.
 
 
 [[ The original steps: everything by hand, with DeltaPatcher's app or its command line (click to open) ]]
