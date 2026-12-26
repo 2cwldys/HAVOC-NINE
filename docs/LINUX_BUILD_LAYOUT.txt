@@ -98,11 +98,21 @@
 
      ts\gameinfo.txt                    adds gamedll_linux "addons/metamod/dlls/metamod.so"
      ts\liblist.gam                     points gamedll_linux at Metamod
-     ts\addons\metamod\plugins.ini      adds the linux lines (AMX Mod X, RCBot)
+     ts\addons\metamod\plugins.ini      adds the linux lines (AMX Mod X, RCBot);
+                                        EntMod and HookMod have theirs in
+                                        H9XASH's own list
 
-   COPIED from linux\ by assemble:
+   COPIED by assemble:
 
-     h9xash_server.sh                   the dedicated server's launcher
+     h9xash_server.sh                   the dedicated server's launcher, from
+                                        linux\
+     ts\addons\EntMod\dlls\EntMod_i386.so, ts\addons\HookMod\dlls\HookMod_i386.so
+                                        with their .patch notes, from H9XASH:
+                                        the entity tools and the grappling
+                                        hook. They are built with their Windows
+                                        libraries (EntMod4\src\build-linux.sh),
+                                        and the packer leaves H9XASH's own .so
+                                        files out
 
    WRITTEN by the build:
 

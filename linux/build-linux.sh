@@ -289,12 +289,23 @@ step_assemble() {
 	tr -d '\r' < "$G/liblist.gam" | sed 's|^gamedll_linux.*|gamedll_linux "addons/metamod/dlls/metamod.so"|' > "$OUT/ts/liblist.gam"
 	grep -q 'metamod.so' "$OUT/ts/liblist.gam" || die "ts/liblist.gam has no gamedll_linux line to point at Metamod"
 
+	# EntMod and HookMod are built with their Windows libraries (EntMod4/src/build-linux.sh) and kept in H9XASH; the
+	# packer leaves H9XASH's own .so files out, so they are laid down here
+	local e
+	for e in EntMod HookMod; do
+		[ -f "$G/addons/$e/dlls/${e}_i386.so" ] || die "no $G/addons/$e/dlls/${e}_i386.so"
+		mkdir -p "$OUT/ts/addons/$e/dlls"
+		install -m 755 "$G/addons/$e/dlls/${e}_i386.so" "$OUT/ts/addons/$e/dlls/"
+		install -m 644 "$G/addons/$e/dlls/${e}_i386.so.patch" "$OUT/ts/addons/$e/dlls/"
+	done
+
 	# Metamod's plugin list: H9's, with a linux line beside each win32 one. msscript (the adventure mode) is Windows
-	# only for now (docs/LINUX_SUPPORT.txt): its win32 line is kept and gets no linux line
+	# only for now (docs/LINUX_SUPPORT.txt): its win32 line is kept and gets no linux line. EntMod and HookMod have
+	# their own linux line in H9's list
 	local P="$SRC/H9XASH/ts/addons/metamod/plugins.ini"
 	[ -f "$P" ] || die "no $P"
 	tr -d '\r' < "$P" | awk '
-		/^win32[ \t].*msscript_mm\.dll/ { print; next }
+		/^win32[ \t].*(msscript_mm|EntMod_MM|HookMod_MM)\.dll/ { print; next }
 		/^win32[ \t]/ { print; l=$0; sub(/^win32/, "linux", l); gsub(/\\/, "/", l)
 			sub(/amxmodx_bl_mm\.dll/, "amxmodx_bl_mm_i386.so", l); sub(/amxmodx_mm\.dll/, "amxmodx_mm_i386.so", l); sub(/\.dll/, ".so", l); print l; next }
 		{ print }' > "$OUT/ts/addons/metamod/plugins.ini"
