@@ -1,7 +1,7 @@
 # publish_a_mod.ps1 -- from a folder with maps, models and sounds to a mod in HAVOC 9's Browse Content (docs\MODS_PUBLISHING.txt).
 #
 # Started by publish_a_mod.bat. It checks the folder, makes the signing key, makes and signs the release with DeltaPatcher's
-# command line (deltapatcher-cli.exe beside this file), sends it to a server (which it can set up, with vps_setup.sh) or leaves it in a folder to upload, looks whether the internet
+# command line (deltapatcher-0.4.0-cli-windows-x64.exe beside this file), sends it to a server (which it can set up, with vps_setup.sh) or leaves it in a folder to upload, looks whether the internet
 # can see it, and opens the page of havoc9.org where the address goes.
 #
 #   -Folder <path>    the mod's folder; asked when it is left out
@@ -16,9 +16,10 @@ $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
 
-# DeltaPatcher's command line comes with the game: 0.3.1 as its author published it and no other, by its SHA-256. Nothing is downloaded here: antivirus programs
+# DeltaPatcher's command line comes with the game: 0.4.0 as its author published it and no other, by its SHA-256. Nothing is downloaded here: antivirus programs
 # stop scripts that fetch a program and start it, and rightly so
-$DpSha = '2983498149bfc874f73fa192a66ee009641b14735f3ea25f0c2515f861f78ade'
+$DpName = 'deltapatcher-0.4.0-cli-windows-x64.exe'
+$DpSha = '5314ca22cf9b4beffb07c11ed35411e40864143c62cfd9ad408352a6cb72fcc8'
 $Tools = Join-Path $env:LOCALAPPDATA 'H9ModPublisher'
 $SignKey = Join-Path $env:APPDATA 'DeltaPatcher\signing-key.pem' # the same one DeltaPatcher's app makes and uses
 $SshKey = Join-Path $env:USERPROFILE '.ssh\h9mods_ed25519'
@@ -165,10 +166,10 @@ function Get-Account {
 function Get-Sha([string]$file) { return (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant() }
 
 function Get-DeltaPatcher {
-    foreach ($exe in (Join-Path $Here 'deltapatcher-cli.exe'), (Join-Path $Here '..\..\H9XASH\mods_publishing\deltapatcher-cli.exe')) {
+    foreach ($exe in (Join-Path $Here $DpName), (Join-Path $Here "..\..\H9XASH\mods_publishing\$DpName")) {
         if ((Test-Path -LiteralPath $exe) -and (Get-Sha $exe) -eq $DpSha) { return (Resolve-Path -LiteralPath $exe).Path }
     }
-    Stop-Here ("deltapatcher-cli.exe is not beside this script, or it is not the one that belongs here. Your antivirus may have put it away:`n" +
+    Stop-Here ("$DpName is not beside this script, or it is not the one that belongs here. Your antivirus may have put it away:`n" +
         "turn it off for as long as this takes, or allow this folder in it, and on again afterwards.`n" +
         'The game brings it back: Repair Game in the main menu, or H9XASH-Updater.exe.')
 }

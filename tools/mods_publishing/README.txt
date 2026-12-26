@@ -15,8 +15,8 @@ Taken down, players' games delete it the next time they are online.
 FIRST: link the game to your havoc9.org account ("Link your Account" in the main menu). The Windows script does not go on without it.
 On Linux and macOS you sign in on havoc9.org at the last step.
 
-ANTIVIRUS: some programs stop scripts and small programs they have not seen before. If it does not start, or deltapatcher-cli.exe is
-gone, turn yours off for as long as this takes, or allow this folder in it, and turn it on again afterwards. Repair Game in the main
+ANTIVIRUS: some programs stop scripts and small programs they have not seen before. If it does not start, or the deltapatcher
+program is gone, turn yours off for as long as this takes, or allow this folder in it, and turn it on again afterwards. Repair Game in the main
 menu brings a missing file back.
 
 KEEP A COPY of your signing key, and remember its passphrase. Without them you cannot update your mods. We never ask for them.
@@ -24,6 +24,7 @@ KEEP A COPY of your signing key, and remember its passphrase. Without them you c
   Linux and macOS     ~/.config/deltapatcher/signing-key.pem
 
 The other files: vps_setup.sh prepares an Ubuntu or Debian server (publish_a_mod sends it there when you say yes), gamenames.txt lists the
-names the game uses, and deltapatcher-cli.exe is DeltaPatcher (https://github.com/2cwldys/deltapatcher), version 0.3.1.
+names the game uses, and the two deltapatcher-0.4.0-cli files are DeltaPatcher (https://github.com/2cwldys/deltapatcher) for Windows and for
+Linux. On macOS the script fetches its own.
 
 The guide, with every step by hand too: https://github.com/2cwldys/HAVOC-NINE/wiki/MODS_PUBLISHING

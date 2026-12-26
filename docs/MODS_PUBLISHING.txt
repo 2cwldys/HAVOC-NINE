@@ -45,13 +45,13 @@ have until then. After that the new key counts, and updates go out at once again
 HIDE OR REMOVE A MOD: choose "Hide, show or take down a mod". My mods opens on havoc9.org, with all the mods of your account. Hidden: nobody new can get it,
 and who has it keeps it. Taken down: players' games delete it the next time they are online, whether their updates are automatic or not.
 
-What else the script needs it brings along or offers to install: DeltaPatcher comes with the game on Windows (on Linux and macOS it is fetched once),
+What else the script needs it brings along or offers to install: DeltaPatcher comes with the game on Windows and Linux (on macOS it is fetched once),
 and Windows' own OpenSSH is installed after you say yes. The Linux and macOS script cannot read the game's link: there you sign in on havoc9.org at
 the last step.
 
 IF IT DOES NOT WORK:
 
-  * Your antivirus stops it, or deltapatcher-cli.exe is gone. Some antivirus programs do not trust small programs and scripts they have not seen
+  * Your antivirus stops it, or the deltapatcher program is gone. Some antivirus programs do not trust small programs and scripts they have not seen
     before. Turn yours off for as long as this takes, or allow the folder mods_publishing in it, and turn it on again afterwards. "Repair Game" in
     the game's main menu brings a missing file back.
   * "The upload user cannot log in". Start it again and answer y when it asks whether the server is new for mods.
@@ -133,7 +133,7 @@ H9XASH\ts_mods\local\night-market\maps\night_market.bsp. Start the game and play
 Get it from https://github.com/2cwldys/deltapatcher/releases/latest
 
   The app, Windows              DeltaPatcher-<version>-setup.exe, or ...-portable.exe, which needs no installing
-  The command line, Windows     deltapatcher-cli-windows-x64.exe
+  The command line, Windows     deltapatcher-<version>-cli-windows-x64.exe
   Linux and macOS               both are there too (.AppImage, .dmg, .tar.gz)
 
 
