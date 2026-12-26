@@ -85,6 +85,10 @@ export function createGoldmine({ db, dataDir, keys, settings, log, now, get }) {
       return new Set();
     }
   }
+  /** The page's own list or the marks, as they lie in the site's folder; null when there is none. */
+  function siteFile(name) {
+    try { return marksFile ? fs.readFileSync(path.join(path.dirname(marksFile), name)) : null; } catch (e) { return null; }
+  }
   const offered = (m, gone) => !!m && !m[2] && !gone.has(m[0]);
 
   /** The models of a release of this account, without those that are not offered any more; null when it has no such release. */
@@ -98,7 +102,7 @@ export function createGoldmine({ db, dataDir, keys, settings, log, now, get }) {
   const label = (version) => new Date(version * 1000).toISOString().slice(0, 16).replace("T", " ");
 
   return {
-    fresh,
+    fresh, siteFile,
     /** For the page: the models it does not have yet, as rows of its models.json. */
     news: () => ({ commit: fresh.list().commit, models: all().news }),
     get ready() { return !!(key && keys.signer); },

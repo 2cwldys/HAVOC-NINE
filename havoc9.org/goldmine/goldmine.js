@@ -153,7 +153,12 @@
     still(); big.show(big.at + (e.key === "ArrowRight" ? 1 : -1)); e.preventDefault();
   });
 
-  function get(file, options, none) { return fetch(HOME + file, options).then(function (r) { if (r.status === 404 && none) return none; if (!r.ok) throw new Error(r.status); return r.json(); }); }
+  // the Models tab reads the lists from the server: Cloudflare's human check stands before this folder, and the game's window cannot pass it
+  function get(file, options, none) {
+    if (!extra) return ask(HOME + file, options, none);
+    return ask(API + file.replace(/\?.*/, ""), options, none).catch(function () { return ask(HOME + file, options, none); });
+  }
+  function ask(url, options, none) { return fetch(url, options).then(function (r) { if (r.status === 404 && none) return none; if (!r.ok) throw new Error(r.status); return r.json(); }); }
   Promise.all([get("models.json?v=1277"), get("goldmine-marks.json", { cache: "no-cache" }, { marks: {} }),
     // without the server the page still has its own list
     fetch(API + "new").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })]).then(function (got) {

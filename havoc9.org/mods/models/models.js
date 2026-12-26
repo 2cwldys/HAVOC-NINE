@@ -66,7 +66,7 @@
     $("modelsAll").disabled = !still;
     $("modelsMineText").textContent = "Only those in my game (" + have.size + ")";
     const left = (window.goldExtra.list || []).filter((x) => !have.has(x[0]) && !own.has(x[0]) && !no.has(x[0])).length;
-    $("modelsAll").textContent = left ? "Install all (" + mb(state.bytes) + ")" : "You have them all";
+    $("modelsAll").textContent = left || !window.goldExtra.list ? "Install all (" + mb(state.bytes) + ")" : "You have them all";
     if (!left) $("modelsAll").disabled = true;
   }
 

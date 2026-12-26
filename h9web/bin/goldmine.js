@@ -61,7 +61,7 @@ export function openGoldmine(site, data = null) {
     // marks a model and the others that are the same file; returns their names
     mark(m, word) {
       if (!WORDS.includes(word)) throw new Error(`${word}: not one of ${WORDS.join(", ")}`);
-      if (stock(m) === "none" && (word === "show" || word === "cover")) throw new Error(`${m[0]} has no picture on the site to show. docs/GOLDMINE.txt, section 4, says how to make one.`);
+      if (stock(m) === "none" && (word === "show" || word === "cover")) throw new Error(`${m[0]} has no picture on the site to show. docs/GOLDMINE.txt, section 6, says how to make one.`);
       const marks = read(), all = models.filter((o) => o === m || (m[3] && o[3] === m[3]));
       for (const o of all) { if (stock(o) === word) delete marks[o[0]]; else marks[o[0]] = word; }
       write(marks);

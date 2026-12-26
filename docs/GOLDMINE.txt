@@ -15,6 +15,7 @@
     3. The files
     4. New models
     5. The Models tab in the game
+    6. Make all pictures again
 
 
  1. HIDE A MODEL ON THE LIVE SITE
@@ -71,7 +72,7 @@
  Good to know:
 
  * "none" and "hide" delete the model's pictures. To show it again after that,
-   make the pictures again (section 4).
+   make the pictures again (section 6).
  * Some models are in the archive twice under different names. They share one
    picture and are marked together.
  * The marks are kept in tools\goldmine\covered.json. Use the command and do
@@ -91,8 +92,9 @@
    havoc9.org\goldmine\lineup.webp      the group picture, also on the
                                         downloads page
    tools\goldmine\                      covered.json (the marks), cover.mjs,
-                                        render.mjs, encode.py, catalog.py, update.py
-                                        (new models), archive-workflow.yml
+                                        render.mjs, encode.py, catalog.py,
+                                        common.py; for new models update.py and
+                                        archive-workflow.yml
    havoc9.org\mods\models\             the Models tab (section 5)
    h9web\modules\mods\goldmine.js      its server part, with goldmine.json, the
                                         models that can be installed, and
@@ -134,26 +136,7 @@
  * On the server the new models are in <dataDir>\modules\mods\goldmine-new\.
    "goldmineNew": false in moduleSettings.mods stops the looking.
  * A model that is taken out of the archive stays on the page until the pictures
-   are made again as below. Hide it with section 1.
-
- Make all pictures again
- .......................
- Not needed for new models. It takes them over into this repository, where the
- marks of section 2 work for them, and it brings back pictures that were
- deleted. It needs the archive (about 2.5 GB), the SMAK submodule, Node.js, and
- Python with Pillow. ARCHIVE and WORK are two folders of your own, outside the
- repository.
-
-   git clone --depth 1 https://github.com/The-Specialists-Archive/ts-model-goldmine ARCHIVE
-   node tools/goldmine/render.mjs --repo ARCHIVE --work WORK
-   python tools/goldmine/encode.py --work WORK --repo ARCHIVE
-   python tools/goldmine/catalog.py --repo ARCHIVE
-
- render.mjs draws every model from 16 sides on four processor cores, and keeps
- the pictures that WORK already has. encode.py makes the site's small files and
- its list from them, and follows the marks of section 2. catalog.py lists what
- the game can install. Commit, deploy the pages and h9web (docs\WEBSITE.txt,
- section 6), and run the Action once by hand when it is on main.
+   are made again (section 6). Hide it with section 1.
 
 
  5. THE MODELS TAB IN THE GAME
@@ -184,3 +167,26 @@
  * An account's picks are in h9web's database (the table mods_goldmine); the
    key that signs is goldmine-key.pem in <dataDir>\modules\mods\. If the key is
    lost, a new one is made at the next start and nothing else has to be done.
+ * Cloudflare's human check stands before /goldmine/ and not before /mods/ and
+   /api/ (docs\DEPLOY_CLOUDFLARE.txt, section 9): the game's window cannot pass
+   it. So the tab gets the gallery's lists from h9web, /api/mods/goldmine/.
+
+
+ 6. MAKE ALL PICTURES AGAIN
+ ---------------------------------------------------------------------------
+ Not needed for new models. It takes them over into this repository, where the
+ marks of section 2 work for them, and it brings back pictures that were
+ deleted. It needs the archive (about 2.5 GB), the SMAK submodule, Node.js, and
+ Python with Pillow. ARCHIVE and WORK are two folders of your own, outside the
+ repository.
+
+   git clone --depth 1 https://github.com/The-Specialists-Archive/ts-model-goldmine ARCHIVE
+   node tools/goldmine/render.mjs --repo ARCHIVE --work WORK
+   python tools/goldmine/encode.py --work WORK --repo ARCHIVE
+   python tools/goldmine/catalog.py --repo ARCHIVE
+
+ render.mjs draws every model from 16 sides on four processor cores, and keeps
+ the pictures that WORK already has. encode.py makes the site's small files and
+ its list from them, and follows the marks of section 2. catalog.py lists what
+ the game can install. Commit, deploy the pages and h9web (docs\WEBSITE.txt,
+ section 6), and run the Action once by hand when it is on main.

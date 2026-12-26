@@ -54,5 +54,5 @@ const rows = data.models.filter((m) => m[5] !== 3);
 fs.writeFileSync(LIST, `{"repo":${JSON.stringify(data.repo)},"commit":"${data.commit}","angles":${data.angles},"models":[\n${rows.map((m) => JSON.stringify(m)).join(",\n")}\n]}\n`);
 for (const p of gone) if (/^[0-9a-f]+$/.test(p) && !rows.some((m) => m[3] === p && m[5] < 2)) for (const e of [".webp", "_s.webp"]) fs.rmSync(path.join(SITE, "pics", p + e), { force: true });
 for (const s of say) console.log(s);
-if (redraw.length) console.log(`Marked, but the page needs the pictures made again first (docs/GOLDMINE.txt, section 4): ${redraw.join(", ")}`);
+if (redraw.length) console.log(`Marked, but the page needs the pictures made again first (docs/GOLDMINE.txt, section 6): ${redraw.join(", ")}`);
 console.log("The site changes when the pages are deployed.");

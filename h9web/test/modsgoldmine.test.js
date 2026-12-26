@@ -105,6 +105,17 @@ describe("picking", () => {
     fs.rmSync(marks);
   });
 
+  test("the gallery's lists are to be had where Cloudflare asks nothing, and nothing else of the site is", async () => {
+    const get = (p) => request(t.base, "GET", "/api/mods/goldmine/" + p, {});
+    assert.equal((await get("models.json")).status, 404);
+    fs.writeFileSync(path.join(dir, "models.json"), '{"models":[]}');
+    fs.writeFileSync(marks, '{"marks":{}}');
+    assert.deepEqual((await get("models.json")).json, { models: [] });
+    assert.deepEqual((await get("goldmine-marks.json")).json, { marks: {} });
+    for (const p of ["index.html", "..%2fconfig.json", "goldmine.css"]) assert.equal((await get(p)).status, 404, p);
+    fs.rmSync(marks);
+  });
+
   test("without an account, or without a yes to the terms, there is nothing", async () => {
     assert.equal((await request(t.base, "POST", "/api/mods/goldmine", { body: { add: [free[0]] } })).status, 503); // closed: only admins are answered
     t.app.db.exec("DELETE FROM account_terms");
