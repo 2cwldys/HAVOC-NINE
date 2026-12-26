@@ -69,6 +69,8 @@ jobs:
         run: python3 tools/st_models_check.py --self-test && python3 tools/st_models_check.py
       - name: no raw AMX Mod X text left on a Strategy map (tools/st_hudtext_check.py, STRATEGY.txt 15.10c)
         run: python3 tools/st_hudtext_check.py --self-test && python3 tools/st_hudtext_check.py
+      - name: the check of new goldmine models (tools/goldmine/test_check.py)
+        run: python3 tools/goldmine/test_check.py
 
   dependencies:
     name: dependency audit

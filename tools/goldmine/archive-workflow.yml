@@ -1,6 +1,8 @@
 # The GitHub Action of github.com/The-Specialists-Archive/ts-model-goldmine, as .github/workflows/goldmine.yml there. This is its master copy.
 # After each push that changes models it makes the new ones ready for havoc9.org and the game, and puts them on the branch goldmine-store
 # (HAVOC NINE's tools/goldmine/update.py and docs/GOLDMINE.txt). Actions > Goldmine > Run workflow does the same by hand.
+# Each new model is checked first, and ClamAV looks at its files; the run stops when it cannot. The key that may write to this repository is
+# there in the last step only, when all work with the models is done.
 name: Goldmine
 on:
   push:
@@ -13,16 +15,17 @@ concurrency:
   group: goldmine
 jobs:
   update:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: archive
-      - uses: actions/setup-node@v4
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - name: HAVOC NINE's tools
@@ -34,10 +37,22 @@ jobs:
           git sparse-checkout set --no-cone /.gitmodules /tools/goldmine/ /h9web/modules/mods/goldmine.json /havoc9.org/goldmine/models.json
           git checkout -q
           git submodule update -q --init --depth 1 SMAK
-          python -m pip install -q pillow
+          echo "pillow==13.0.0 --hash=sha256:5f56499c1a74d2b862beb0c33b8016f99d095858455df9d21583bbbc1c15b582" > pillow.txt
+          python -m pip install -q --require-hashes --only-binary :all: -r pillow.txt
+      - name: ClamAV
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -q -y clamav
+          sudo systemctl stop clamav-freshclam || true
+          for i in 1 2 3; do sudo freshclam --quiet && break; sleep 30; done
+          clamscan --version
       - name: What is on the branch now
         run: git -C archive fetch -q --depth 1 origin goldmine-store:refs/remotes/origin/goldmine-store || echo "there is no goldmine-store yet"
       - name: The new models
-        run: python h9/tools/goldmine/update.py --repo archive
+        run: python h9/tools/goldmine/update.py --repo archive --clamscan clamscan
       - name: Publish
-        run: git -C archive push -q --force origin goldmine-store
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          git -C archive push -q --force origin goldmine-store

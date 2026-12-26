@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """update.py -- models that are new in the archive, made ready for the site and the game (docs/GOLDMINE.txt, section 4).
 
-    python tools/goldmine/update.py --repo <checkout of ts-model-goldmine> [--smak <folder>] [--jobs 4]
+    python tools/goldmine/update.py --repo <checkout of ts-model-goldmine> [--smak <folder>] [--jobs 4] [--clamscan <program>]
 
 The archive's GitHub Action runs it after each push that changes models (archive-workflow.yml), and pushes what it makes: the branch
 goldmine-store of that checkout, with
@@ -14,16 +14,20 @@ h9web looks at new/new.json by itself (modules/mods/goldminenew.js), so a new mo
 has looked at it then: its picture is grey, "New", until the visitor asks to see it, or the owner says on the server what it should be.
 What is hidden or has no picture here (covered.json) stays so, also under another name.
 
+Each new model is checked before anything is made of it: check.py follows it to its ends, and with --clamscan ClamAV looks at its files. One that
+fails is left out: no picture, not on the list, its files not on the branch. When ClamAV cannot do its work this stops and changes nothing.
+
 The branch is made new each time, from what is in git already. Files it had stay in it, so a player's picks go on working when the archive drops
 a model. Needs git, Node.js, Pillow and the SMAK submodule.
 """
 import argparse, collections, json, os, shutil, subprocess, tempfile
 from concurrent.futures import ThreadPoolExecutor
+from check import check, infected
 from common import HERE, ROOT, allowed, digest, files_of, install_as, shipped, webp
 
 BRANCH = "goldmine-store"
 ap = argparse.ArgumentParser()
-ap.add_argument("--repo", required=True); ap.add_argument("--smak", default=os.path.join(ROOT, "SMAK")); ap.add_argument("--jobs", type=int, default=4)
+ap.add_argument("--repo", required=True); ap.add_argument("--smak", default=os.path.join(ROOT, "SMAK")); ap.add_argument("--jobs", type=int, default=4); ap.add_argument("--clamscan")
 a = ap.parse_args()
 
 
@@ -74,6 +78,24 @@ for folder, file, blob in models:
         base = os.path.basename(folder)
         new.append((was[0] if was else base if folders[base] == 1 and base not in page else base + " / " + file[:-4], folder, file, blob))
 print("%d models in the archive, %d new" % (len(models), len(new)))
+
+# ---- are they safe ----
+
+def paths(m):
+    folder = os.path.join(a.repo, m[1])
+    return [os.path.join(folder, f) for f in os.listdir(folder) if f.lower() in (m[2].lower(), m[2][:-4].lower() + "t.mdl")]
+
+
+with ThreadPoolExecutor(a.jobs) as ex:
+    wrong = {m[1:3]: why for m, why in zip(new, ex.map(lambda m: check(os.path.join(a.repo, m[1], m[2])), new)) if why}
+if a.clamscan:
+    found = infected([p for m in new if m[1:3] not in wrong for p in paths(m)], a.clamscan)
+    wrong.update({m[1:3]: "ClamAV: " + found[p] for m in new for p in paths(m) if p in found})
+for name, folder, file, _ in new:
+    if (folder, file) in wrong:
+        # GitHub shows a line that begins like this on the run's own page
+        print("%s%s/%s is left out: %s" % ("::warning::" if os.environ.get("GITHUB_ACTIONS") else "  ", folder, file, wrong[folder, file]))
+new = [m for m in new if m[1:3] not in wrong]
 
 # ---- the pictures: those an earlier run made are taken from the branch ----
 

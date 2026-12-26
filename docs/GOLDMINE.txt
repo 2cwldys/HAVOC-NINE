@@ -93,7 +93,8 @@
                                         downloads page
    tools\goldmine\                      covered.json (the marks), cover.mjs,
                                         render.mjs, encode.py, catalog.py,
-                                        common.py; for new models update.py and
+                                        common.py; for new models update.py,
+                                        check.py (test_check.py tests it) and
                                         archive-workflow.yml
    havoc9.org\mods\models\             the Models tab (section 5)
    h9web\modules\mods\goldmine.js      its server part, with goldmine.json, the
@@ -107,8 +108,8 @@
  Push a model to the archive (models\player\NAME\NAME.mdl on its main branch)
  and it appears by itself, without a deploy:
 
- 1. The archive's GitHub Action "Goldmine" draws the new models and lists them on
-    the archive's branch goldmine-store. A few minutes.
+ 1. The archive's GitHub Action "Goldmine" checks the new models, draws them and
+    lists them on the archive's branch goldmine-store. A few minutes.
  2. h9web looks at that branch every half hour and keeps the list and the
     pictures.
  3. The models stand first on the page and in the game's Models tab, and can be
@@ -124,6 +125,20 @@
  A name the game cannot take (signs other than letters, digits, spaces and
  _ - . + ( ) ! ' & , or a path of more than 63 letters) is shown and cannot be
  installed.
+
+ HOW A NEW MODEL IS CHECKED
+
+ * tools\goldmine\check.py follows everything in the file to its end, as the
+   game would: tables, animations, triangles and textures. A model with a number
+   that leads out of the file, or that asks for more than the game has room for,
+   is left out.
+ * ClamAV looks at the files of every new model. When it cannot do its work, the
+   run stops and nothing changes on the branch.
+ * A model that is left out has no picture, is not on the list, and its files are
+   not on the branch. The run's page on GitHub says which one and why.
+ * This finds damaged and disguised files. It does not say whether a model looks
+   right or is fit to show: that is what "Not checked yet" is about.
+ * To check files yourself: python tools/goldmine/check.py FILE.mdl
 
  Good to know:
 
