@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <title>Model goldmine · HAVOC 9</title>
+  <meta name="description" content="1,900 player models for The Specialists, collected by The Specialists Archive. Turn any of them all the way round.">
+  <link rel="canonical" href="https://havoc9.org/goldmine/">
+  <!-- link preview (Open Graph) -->
+  <meta property="og:site_name" content="havoc9.org">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://havoc9.org/goldmine/">
+  <meta property="og:title" content="Model goldmine · HAVOC 9">
+  <meta property="og:description" content="1,900 player models for The Specialists, collected by The Specialists Archive. Turn any of them all the way round.">
+  <meta property="og:image" content="https://havoc9.org/assets/og-card.jpg?v=3">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="HAVOC 9: play free, right in your browser">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://havoc9.org/assets/og-card.jpg?v=3">
+  <meta property="og:image:secure_url" content="https://havoc9.org/assets/og-card.jpg?v=3">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta name="theme-color" content="#ff4d00">
+  <link rel="icon" type="image/gif" href="../h9helmet_glitch.gif">
+  <link rel="stylesheet" href="../assets/fonts/fonts.css">
+  <link rel="stylesheet" href="../styles.css?v=1267">
+  <link rel="stylesheet" href="../forum/forum.css?v=1222">
+  <link rel="stylesheet" href="./goldmine.css?v=1277">
+</head>
+<body>
+<nav class="nav" id="nav">
+    <div class="nav-inner">
+      <a href="../index.html" class="logo">
+        <img src="../h9helmet_glitch.gif" alt="Havoc9" class="logo-img">
+        <span class="logo-text">HAVOC<span class="orange">9</span></span>
+      </a>
+      <button class="nav-toggle" id="navToggle" aria-label="Menu">
+        <span></span><span></span><span></span>
+      </button>
+      <ul class="nav-links" id="navLinks">
+        <li><a href="../index.html">Home</a></li>
+        <li><a href="../webclient/index.html">Play</a></li>
+        <li><a href="../downloads/index.html" class="active">Downloads</a></li>
+        <li><a href="../servers/index.html">Servers</a></li>
+        <li><a href="../mods/index.html">Mods</a></li>
+        <li><a href="../forum/index.html">Forum</a></li>
+        <li><a href="../community/index.html">Communities</a></li>
+        <li><a href="../media/index.html">Media</a></li>
+        <li><a href="../join/index.html">Join</a></li>
+        <li><a href="../museum/index.html">Museum</a></li>
+        <li><a href="../credits/index.html">Credits</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main class="page gold-page">
+    <div class="container">
+      <header class="gold-head">
+        <div class="gold-head-text">
+          <p class="gold-back"><a href="../downloads/index.html">Back to Downloads</a></p>
+          <h1 class="section-title">Model goldmine</h1>
+          <p class="gold-lead">More than 1,900 player models for The Specialists, collected by The Specialists Archive. Move across a character to turn it round.</p>
+          <a class="btn btn-ghost" href="https://github.com/The-Specialists-Archive/ts-model-goldmine" target="_blank" rel="noopener">The archive on GitHub</a>
+          <p class="gold-own">We do not claim ownership of any of these models. They belong to the people who made them; this page only makes them easier to find and use.</p>
+        </div>
+        <img class="gold-head-pic" src="./lineup.webp" width="1360" height="720" alt="" decoding="async">
+      </header>
+
+      <div class="gold-find">
+        <label class="gold-search"><span class="gold-hidden">Find a model by name</span>
+          <input type="search" id="goldFind" class="forum-input" placeholder="Find a model by name" autocomplete="off" spellcheck="false"></label>
+        <p class="gold-count" id="goldCount" role="status">Loading&hellip;</p>
+      </div>
+      <noscript><p>This page needs JavaScript.</p></noscript>
+      <ul class="gold-grid" id="goldGrid"></ul>
+      <div id="goldMore" aria-hidden="true"></div>
+    </div>
+  </main>
+
+  <dialog class="gold-view" id="goldView" aria-labelledby="goldName">
+    <div class="gold-view-in">
+      <div class="gold-stage" id="goldStage" tabindex="0" role="img" aria-label="The model; the left and right arrow keys turn it"></div>
+      <div class="gold-side">
+        <h2 id="goldName"></h2>
+        <p class="gold-facts" id="goldFacts"></p>
+        <p class="gold-hint">Drag to turn it, or use the arrow keys.</p>
+        <div class="gold-do">
+          <a class="btn btn-primary" id="goldGet">Download model</a>
+          <a class="btn btn-ghost" id="goldFolder" target="_blank" rel="noopener">Its folder on GitHub</a>
+        </div>
+        <div class="gold-step">
+          <button type="button" class="btn btn-ghost" id="goldPrev">Previous</button>
+          <button type="button" class="btn btn-ghost" id="goldNext">Next</button>
+        </div>
+      </div>
+      <button type="button" class="gold-close" id="goldClose" aria-label="Close">&times;</button>
+    </div>
+  </dialog>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-inner">
+        <div class="footer-logo">
+          <img src="../h9helmet_glitch.gif" alt="Havoc9">
+          <span>HAVOC<span class="orange">9</span></span>
+        </div>
+        <p class="footer-tag">Open source · Inspired by the original Havoc9 community</p>
+        <p class="footer-copy">Non-commercial · See <a href="https://github.com/2cwldys/HAVOC-NINE/blob/main/NON_COMMERCIAL.MD" target="_blank" rel="noopener">NON_COMMERCIAL.MD</a></p>
+        <p class="footer-copy"><a href="../privacy/index.html">Privacy</a> &middot; <a href="../terms/index.html">Terms</a></p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="../script.js?v=1222"></script>
+  <script src="../assets/smoke.js?v=1251" defer></script>
+  <script src="../assets/music.js?v=1254" defer></script>
+  <script src="../assets/account.js?v=1268"></script>
+  <script src="./goldmine.js?v=1277"></script>
+</body>
+</html>

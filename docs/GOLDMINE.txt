@@ -1,0 +1,107 @@
+===============================================================================
+ THE MODEL GOLDMINE -- the gallery at havoc9.org/goldmine/, and how to mark a
+ model as NSFW
+===============================================================================
+
+ The gallery shows the player models of The Specialists Archive's collection,
+ https://github.com/The-Specialists-Archive/ts-model-goldmine. The downloads
+ page links to it. Each model has a small picture that turns all the way round.
+ The models themselves are not on our site: "Download model" goes to the
+ archive on GitHub, at the commit the pictures were made from.
+
+ CONTENTS
+    1. Hide a model on the live site
+    2. Mark a model for good, in the repository
+    3. The files
+    4. Make the pictures again
+
+
+ 1. HIDE A MODEL ON THE LIVE SITE
+ ---------------------------------------------------------------------------
+ On the server, no deploy needed. Windows: on the desktop, right-click
+ Hide-Goldmine-Model, Run as administrator. Linux:
+
+   sudo node /opt/h9web/bin/goldmine.js
+
+ Type the name that stands under the model's picture and press Enter; part of
+ the name is enough. Then choose:
+
+   1    hide it from the page (Enter alone takes this)
+   2    grey, "NSFW", with no picture
+   3    grey, "NSFW", until the visitor presses "Show it"
+   4    show it again
+
+ "list" shows what this server has marked. Enter on an empty line ends. The page
+ has the change the next time somebody loads it.
+
+ Good to know:
+
+ * The marks are in goldmine\goldmine-marks.json in the server's site folder
+   (Windows: C:\havoc9\site). Updates and deploys leave that file alone. The
+   daily backup does not hold it.
+ * This hides a model on the page. Its small picture stays on the server, and
+   somebody who has the picture's own address can still open it. Section 2 with
+   "none" or "hide" deletes the picture too.
+ * Models the repository leaves out ("hide" in section 2) are not known here.
+
+
+ 2. MARK A MODEL FOR GOOD, IN THE REPOSITORY
+ ---------------------------------------------------------------------------
+ In the repository's folder, with the name that stands under the picture:
+
+   node tools/goldmine/cover.mjs Maya cover
+
+ The last word says what happens to it:
+
+   cover    grey, "NSFW", until the visitor presses "Show it"
+   none     grey, "NSFW", and there is no picture to show
+   hide     not on the page at all
+   show     no cover: takes a mark off again
+
+ Several models at once:         node tools/goldmine/cover.mjs Maya Motoko cover
+ A name with a space in it:      node tools/goldmine/cover.mjs "css urban" cover
+ What is marked now:             node tools/goldmine/cover.mjs
+
+ Then commit what changed and deploy the pages (docs\WEBSITE.txt, section 6).
+
+ Good to know:
+
+ * "none" and "hide" delete the model's pictures. To show it again after that,
+   make the pictures again (section 4).
+ * Some models are in the archive twice under different names. They share one
+   picture and are marked together.
+ * The marks are kept in tools\goldmine\covered.json. Use the command and do
+   not edit that file alone: the page reads its own list, models.json, and the
+   command changes both.
+
+
+ 3. THE FILES
+ ---------------------------------------------------------------------------
+   havoc9.org\goldmine\index.html       the page, with goldmine.css and
+                                        goldmine.js
+   havoc9.org\goldmine\models.json      its list of models
+   havoc9.org\goldmine\pics\ID.webp     a model from the front, 2 to 3 KB;
+                                        loaded when it is scrolled to
+   havoc9.org\goldmine\pics\ID_s.webp   from 16 sides, about 28 KB; loaded when
+                                        somebody turns it
+   havoc9.org\goldmine\lineup.webp      the group picture, also on the
+                                        downloads page
+   tools\goldmine\                      covered.json (the marks), cover.mjs,
+                                        render.mjs, encode.py
+   h9web\bin\goldmine.js               the server's script of section 1
+
+
+ 4. MAKE THE PICTURES AGAIN
+ ---------------------------------------------------------------------------
+ Needed when the archive has new models, or to show a model whose pictures were
+ deleted. It needs the archive (about 2.5 GB), the smak\ folder of this
+ repository, Node.js, and Python with Pillow. ARCHIVE and WORK are two folders
+ of your own, outside the repository.
+
+   git clone --depth 1 https://github.com/The-Specialists-Archive/ts-model-goldmine ARCHIVE
+   node tools/goldmine/render.mjs --repo ARCHIVE --work WORK
+   python tools/goldmine/encode.py --work WORK --repo ARCHIVE
+
+ render.mjs draws every model from 16 sides on four processor cores, and keeps
+ the pictures that WORK already has. encode.py makes the site's small files and
+ its list from them, and follows the marks of section 2.
