@@ -23,6 +23,8 @@
 // Signed in, terms       GET  /api/mods/list?q=&type=&shelf=&fits=&sort=&in=&page=
 //                        GET  /api/mods/mod/:id, /api/mods/picture/:id/:hash/:size (large, small), /api/mods/mod/:id/files/:n?since= (its files, against an earlier release)
 //                        POST /api/mods/mod/:id/report { kind, text }
+//                        GET  /api/mods/goldmine?from=            the Model Goldmine in the game (goldmine.js): which models the release `from` has
+//                        POST /api/mods/goldmine { from, add: [names] | "all", remove: [names] }    a new release of it: { id, version }
 //                        POST /api/mods/look { store }            reads a release and says what would be refused
 //                        POST /api/mods/submit                    a new mod
 // The author             GET  /api/mods/mine
@@ -38,7 +40,7 @@
 //
 // settings (config.json, moduleSettings.mods): approvalKey, the public half (base64) of an approval key that is kept elsewhere; listKeyFile and listKeyText, the
 // list key and its signed LISTKEY text, in <dataDir>/modules/mods/ by default; gameManifest, the H9XASH release's manifest.json, for the
-// game's version and "replaces N of the game's files"; approveOwn, whether an admin may approve their own mod (true). Without the keys the
+// game's version and "replaces N of the game's files"; goldmineMarks, the site's goldmine-marks.json when it is not where vps/ puts it; approveOwn, whether an admin may approve their own mod (true). Without the keys the
 // page works, but nothing can be approved and the list of taken-down mods answers 503.
 
 import fs from "node:fs";
@@ -55,6 +57,7 @@ import { openKeys } from "./keys.js";
 import { createLooks } from "./look.js";
 import { createStore, StoreError } from "./store.js";
 import { createVisits } from "./visits.js";
+import { createGoldmine, ID as GOLDMINE } from "./goldmine.js";
 
 export const REPORT_KINDS = Object.freeze({ stolen: "It is somebody else's work", harmful: "It does harm", broken: "It does not work", other: "Something else" });
 const WINDOWS = { day: 86400, week: 7 * 86400, month: 30 * 86400, year: 365 * 86400 };
@@ -71,6 +74,7 @@ const LIMITS = {
   release: { max: 12, windowSeconds: 86400, blockSeconds: 3600, maxBlockSeconds: 86400 }, // per mod
   look: { max: 30, windowSeconds: 3600, blockSeconds: 600, maxBlockSeconds: 3600 }, // reading a release from its host, per account
   edit: { max: 120, windowSeconds: 3600, blockSeconds: 300, maxBlockSeconds: 3600 },
+  goldmine: { max: 300, windowSeconds: 3600, blockSeconds: 60, maxBlockSeconds: 600 }, // changes of the picked models, per account
   report: { max: 10, windowSeconds: 3600, blockSeconds: 1800, maxBlockSeconds: 86400 },
   claim: { max: 2, windowSeconds: 86400, blockSeconds: 86400, maxBlockSeconds: 7 * 86400 }, // per address; CLAIMS_A_DAY for all together
   read: { max: 900, windowSeconds: 60, blockSeconds: 30, maxBlockSeconds: 600 }, // per address
@@ -144,6 +148,7 @@ export function createMods(ctx) {
   // ---- the keys, and the signed list of taken-down mods ----------------------------------------------------------------------------
 
   const keys = openKeys({ settings, dataDir: ctx.dataDir, log });
+  const goldmine = createGoldmine({ db, dataDir: ctx.dataDir, keys, settings, log, now });
   const looks = createLooks({ store: () => outside.store });
 
   // The list is signed again when what it says has changed, or the key; its number only goes up.
@@ -445,6 +450,11 @@ export function createMods(ctx) {
     return fn(rc);
   });
   r.post("/api/mods/package/:id/:n", withTerms((rc) => {
+    if (number(rc.params.id) === GOLDMINE) {
+      const p = goldmine.ready ? goldmine.package(rc.account, number(rc.params.n)) : null, build = game().build;
+      if (!p) throw nothing();
+      return rc.json(200, { ...p, madeFor: build, worksTo: build });
+    }
     const item = q.item.get(number(rc.params.id)), v = item ? q.release.get(item.id, number(rc.params.n)) : null;
     if (!visible(item) || !v || v.state !== "out" || v.key !== item.author_key || v.name !== item.author_name) throw nothing();
     const small = q.preview.get(item.id)?.small;
@@ -452,14 +462,17 @@ export function createMods(ctx) {
   }), game_);
 
   r.post("/api/mods/releases", withTerms(async (rc) => {
-    const item = q.item.get(number((await rc.body()).id));
+    const id = number((await rc.body()).id), item = q.item.get(id);
+    if (id === GOLDMINE) return rc.json(200, { releases: goldmine.releases(rc.account) });
     if (!visible(item)) throw nothing();
     rc.json(200, { releases: q.releases.all(item.id).filter((v) => v.state === "out" && v.key === item.author_key && v.name === item.author_name).slice(0, 10).map((v) => ({ version: v.n, label: v.label, date: iso(v.published) })) });
   }), game_);
 
   // What is counted: a mod that is in place, once for each account, mod and release. Not an update, and not the author's own.
   r.post("/api/mods/installed", withTerms(async (rc) => {
-    const b = await rc.body(), item = q.item.get(number(b.id)), v = item ? q.release.get(item.id, number(b.version)) : null;
+    const b = await rc.body();
+    if (number(b.id) === GOLDMINE) return rc.json(200, { ok: true }); // who picked what is not counted
+    const item = q.item.get(number(b.id)), v = item ? q.release.get(item.id, number(b.version)) : null;
     if (!visible(item) || !v || v.state !== "out") throw nothing();
     if (b.update !== true && item.owner_id !== rc.account.id) q.install.run(ctx.dataKey.index(rc.account.id + ":" + item.id + ":" + v.n, "mods-installs"), item.id, v.n, now());
     rc.json(200, { ok: true });
@@ -471,6 +484,24 @@ export function createMods(ctx) {
     if ((await rc.body()).version !== terms.version) throw bad("The terms have changed. Load the page again and read them.", "old_terms");
     terms.agree(rc.account.id, now());
     rc.json(200, { ok: true });
+  }));
+
+  const goldmineReady = () => { if (!goldmine.ready) throw new HttpError(503, "not_ready", "Models cannot be installed from here at the moment."); };
+  r.get("/api/mods/goldmine", member((rc) => {
+    goldmineReady();
+    rc.json(200, goldmine.state(rc.account, number(rc.query.get("from"))));
+  }));
+  r.post("/api/mods/goldmine", member(async (rc) => {
+    goldmineReady();
+    const b = await rc.body({ maxBytes: 128 * 1024 }), names = (l) => Array.isArray(l) && l.length <= 5000 && l.every((n) => typeof n === "string");
+    const from = b.from ? number(b.from) : 0, add = b.add ?? [], remove = b.remove ?? [];
+    if ((b.from && !from) || from > now() + 86400 || !(add === "all" || names(add)) || !names(remove)) throw bad("Choose the models again.");
+    limit("goldmine", rc.account.id);
+    const p = goldmine.pick(rc.account, { from, add, remove });
+    if (p.unknown !== undefined) throw bad("One of these models is not offered any more. Load the page again.");
+    if (p.same) throw bad("The game has these models already.", "same");
+    if (p.empty) throw bad("No model would be left.", "empty");
+    rc.json(200, { id: GOLDMINE, version: p.version });
   }));
 
   r.get("/api/mods/list", member((rc) => {

@@ -2,7 +2,7 @@ HAVOC 9 mods: the site's side (havoc9.org/mods/ and h9web's module "mods")
 ==========================================================================
 
 How the page and the game talk to each other is docs\MODS_BRIDGE.txt. This file is for whoever runs the site, checks mods or changes the
-code. What an author has to do: docs\MODS_PUBLISHING.txt. State: on havoc9.org since 23 Dec 2026, CLOSED (admins only); not tried in a game.
+code. What an author has to do: docs\MODS_PUBLISHING.txt. State: on havoc9.org since 23 Dec 2026, open.
 
 
 1. What it is
@@ -13,7 +13,8 @@ manifest.json with its signature. No file of a mod is ever on this server.
 
   h9web\modules\mods\   index.js (the API; its head lists every route), rules.js (what a mod may hold), store.js (reads a release from its
                         host), signed.js (the signed texts), visits.js (the game's window), migrations.js, gamenames.txt, bin\mods-key.js
-  havoc9.org\mods\      the page: index.html, mods.js, bridge.js, mods.css (the terms: havoc9.org\terms\index.html)
+  havoc9.org\mods\      the page: index.html, mods.js, bridge.js, mods.css (the terms: havoc9.org\terms\index.html); models\, the Models tab
+                        (docs\GOLDMINE.txt, section 5; its server part is goldmine.js of the module)
   havoc9.org\admin\mods.js   the admin panel's Mods tab
 
 Who sees it: somebody with a havoc9.org account who has said Yes to the terms, on the website and in the game's window. The API refuses
@@ -43,9 +44,10 @@ the certificate checked. So whoever breaks into the server, or gets hold of an a
 
 Other settings in moduleSettings.mods:
   gameManifest   path of the H9XASH release's manifest.json on the server: the game's version, and "replaces N files of the game". Optional.
+  goldmineMarks  path of the site's goldmine-marks.json, when it is not where vps\ puts it. Optional.
   approveOwn     false: somebody else must approve an admin's own mod. true is the default: an admin may do it.
   listKeyFile, listKeyText   other places for the two files.
-  limits         submit, release, look, edit, report, claim, read (index.js, LIMITS).
+  limits         submit, release, look, edit, goldmine, report, claim, read (index.js, LIMITS).
 
 
 4. Checking a mod (the mods page's Admin tab, or the admin panel, Mods: the same screen)

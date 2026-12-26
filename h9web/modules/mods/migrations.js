@@ -16,6 +16,7 @@
 //                   log's 90 days
 //   mods_barred     accounts that may send in nothing more
 //   (which version of the terms an account said yes to is core's: account_terms, lib/terms.js)
+//   mods_goldmine   goldmine.js: the models an account picked, as a deflated list of their names; version is when, in unix seconds
 //   mods_removed    one row: the signed list of taken-down mods as it is served, and its rising number
 
 export const MIGRATIONS = [
@@ -138,6 +139,20 @@ export const MIGRATIONS = [
           key_id TEXT NOT NULL,
           body TEXT NOT NULL,
           signed TEXT NOT NULL
+        );
+      `);
+    },
+  },
+  {
+    version: 2,
+    description: "the models an account picked from the goldmine",
+    up(db) {
+      db.exec(`
+        CREATE TABLE mods_goldmine (
+          account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+          version INTEGER NOT NULL,
+          picks BLOB NOT NULL,
+          PRIMARY KEY (account_id, version)
         );
       `);
     },

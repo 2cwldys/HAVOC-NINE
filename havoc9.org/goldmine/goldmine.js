@@ -6,15 +6,19 @@
 //   cover    0 shown; 1 grey until the visitor asks to see it; 2 grey, and there is no picture (tools/goldmine/cover.mjs sets it)
 // goldmine-marks.json (h9web/bin/goldmine.js writes it on the server; no deploy touches it): { marks: { name: "hide" | "none" | "cover" | "show" } },
 // on top of those covers
+//
+// The game's Models tab (mods/models/) shows this same gallery and adds what installs. It sets window.goldExtra before this runs: ready() the
+// list is there, keep(m) whether a model is listed, card(li, m) a new card, show(m) the one shown large. This puts list, every model, and
+// refresh() into it.
 (function () {
   "use strict";
   var grid = document.getElementById("goldGrid"), count = document.getElementById("goldCount"), find = document.getElementById("goldFind");
   var more = document.getElementById("goldMore"), view = document.getElementById("goldView"), stage = document.getElementById("goldStage");
-  var STEP = 60, SIDE = 4;
+  var STEP = 60, SIDE = 4, extra = window.goldExtra || null, HOME = new URL(".", document.currentScript.src).href;
   var data = null, shown = [], drawn = 0, open = -1, shownAnyway = {};
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
-  function sheet(m) { return "pics/" + m[3] + "_s.webp"; }
+  function sheet(m) { return HOME + "pics/" + m[3] + "_s.webp"; }
   function covered(m) { return m[5] && !shownAnyway[m[0]]; }
   function link(m, kind) { return data.repo + "/" + kind + "/" + data.commit + "/" + (m[1] + (kind === "tree" ? "" : "/" + m[2])).split("/").map(encodeURIComponent).join("/"); }
 
@@ -53,7 +57,7 @@
     else if (m[3]) {
       var img = el("img"), turn = new Turn(pic);
       img.loading = "lazy"; img.decoding = "async"; img.width = 192; img.height = 288; img.alt = "";
-      img.src = "pics/" + m[3] + ".webp";
+      img.src = HOME + "pics/" + m[3] + ".webp";
       pic.appendChild(img);
       // across the card is once round; a finger turns it by moving sideways and still scrolls the page up and down
       pic.addEventListener("pointerenter", function () { turn.load(sheet(m)); });
@@ -67,6 +71,7 @@
     b.appendChild(el("span", "gold-label", m[0]));
     b.addEventListener("click", function () { show(i); });
     li.appendChild(b);
+    if (extra) extra.card(li, m);
     return li;
   }
 
@@ -78,9 +83,9 @@
 
   function filter() {
     var words = find.value.toLowerCase().split(/[\s_-]+/).filter(Boolean);
-    shown = data.models.filter(function (m) { var n = m[0].toLowerCase(); return words.every(function (w) { return n.indexOf(w) >= 0; }); });
+    shown = data.models.filter(function (m) { var n = m[0].toLowerCase(); return words.every(function (w) { return n.indexOf(w) >= 0; }) && (!extra || extra.keep(m)); });
     drawn = 0; grid.textContent = "";
-    if (!shown.length) grid.appendChild(el("li", "gold-none", "No model has that name. Try a shorter word."));
+    if (!shown.length) grid.appendChild(el("li", "gold-none", find.value ? "No model has that name. Try a shorter word." : "No models here yet."));
     count.textContent = shown.length.toLocaleString("en") + (shown.length === 1 ? " model" : " models");
     fill();
   }
@@ -101,6 +106,7 @@
     document.getElementById("goldFolder").href = link(m, "tree");
     document.getElementById("goldPrev").disabled = i === 0;
     document.getElementById("goldNext").disabled = i === shown.length - 1;
+    if (extra) extra.show(m);
     var seen = m[3] && !covered(m);
     document.querySelector(".gold-hint").hidden = !seen;
     if (seen) {
@@ -144,7 +150,7 @@
     still(); big.show(big.at + (e.key === "ArrowRight" ? 1 : -1)); e.preventDefault();
   });
 
-  function get(file, options, none) { return fetch(file, options).then(function (r) { if (r.status === 404 && none) return none; if (!r.ok) throw new Error(r.status); return r.json(); }); }
+  function get(file, options, none) { return fetch(HOME + file, options).then(function (r) { if (r.status === 404 && none) return none; if (!r.ok) throw new Error(r.status); return r.json(); }); }
   Promise.all([get("models.json?v=1277"), get("goldmine-marks.json", { cache: "no-cache" }, { marks: {} })]).then(function (both) {
     var marks = both[1].marks;
     data = both[0];
@@ -154,6 +160,7 @@
       if (mark === "none" || (m[5] !== 2 && (mark === "show" || mark === "cover"))) m[5] = { show: 0, cover: 1, none: 2 }[mark];
       return mark !== "hide";
     });
+    if (extra) { extra.list = data.models; extra.refresh = filter; extra.ready(); }
     filter();
     find.addEventListener("input", filter);
     addEventListener("scroll", fill, { passive: true }); addEventListener("resize", fill);

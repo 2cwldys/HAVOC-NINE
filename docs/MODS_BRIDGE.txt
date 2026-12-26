@@ -82,6 +82,8 @@ the file says. New terms: the site asks again and then sends 2. A missing or bro
 id and version are whole numbers from 1 to 2147483647, not texts ("17" is refused).
 version is the release number: the site counts each release of a mod, 1, 2, 3 ... It is never the
 author's own version text ("1.2"), which may stay the same (a shadow patch) or go down (a roll back).
+The id 2000000000 is no listing: it is the models a player picked in the Models tab (GOLDMINE.txt, section 5).
+Its releases are made for one account, their number is the time in unix seconds, and updates (4.) never names it.
 A message is at most 256 characters, and only these fields: anything else, and any other
 form, is dropped without an answer. One question at a time: while the game asks the player
 or installs, a further install, update or remove is dropped; the state shows "busy".

@@ -743,5 +743,6 @@
    havoc9.org\webclient\DEPLOY.txt      the web client, nginx, backups on a VPS
    serverlist-bot\README.md             the server list
    docs\GOLDMINE.txt                    the model gallery: mark a model as NSFW,
-                                        make its pictures
+                                        make its pictures, the Models tab in
+                                        the game
    docs\BUILDING.txt                    every other build

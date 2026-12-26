@@ -1,0 +1,118 @@
+// The Model Goldmine in the game's Browse Content (docs/GOLDMINE.txt, section 5): the player picks models on /mods/models/ and the game installs
+// them the way it installs any mod.
+//
+// The game holds 256 mods at most and the goldmine has far more models than that, so all of it is one mod to the game, with a number of its own
+// (ID) that no listing ever reaches. What is in that mod is what this account picked: each change of the picks is a release of it, made here and
+// signed with a key of its own. A release's number is the time it was made, so a later one is newer in every game. The files themselves come
+// from The Specialists Archive's repository on GitHub, by their SHA-256; none is stored here.
+//
+// goldmine.json (tools/goldmine/catalog.py): { store, commit, models: [[name, [[path, size, sha256], ...], 1?]] }
+//   after a SHA-256: the file's path in the archive, when it is not the one it is installed at
+//   1 at the end: the game comes with a model of that name, so this one is not installed
+
+import fs from "node:fs";
+import path from "node:path";
+import zlib from "node:zlib";
+import crypto from "node:crypto";
+import { fileURLToPath } from "node:url";
+import { authorText, publicOf, sign } from "./signed.js";
+import { sha256 } from "./rules.js";
+
+export const ID = 2000000000;
+const KEEP = 30; // releases of one account; a second PC may still have an old one
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+
+export function createGoldmine({ db, dataDir, keys, settings, log, now }) {
+  const catalog = JSON.parse(fs.readFileSync(path.join(HERE, "goldmine.json"), "utf8"));
+  const byName = new Map(catalog.models.map((m) => [m[0], m]));
+  const own = catalog.models.filter((m) => m[2]).map((m) => m[0]);
+  const preview = fs.readFileSync(path.join(HERE, "goldmine.png")).toString("base64");
+  const q = {
+    one: db.prepare("SELECT picks FROM mods_goldmine WHERE account_id = ? AND version = ?"),
+    last: db.prepare("SELECT coalesce(max(version), 0) AS v FROM mods_goldmine WHERE account_id = ?"),
+    list: db.prepare("SELECT version, picks FROM mods_goldmine WHERE account_id = ? ORDER BY version DESC LIMIT 10"),
+    add: db.prepare("INSERT INTO mods_goldmine (account_id, version, picks) VALUES (?, ?, ?)"),
+    prune: db.prepare("DELETE FROM mods_goldmine WHERE account_id = ? AND version <> ? AND version NOT IN (SELECT version FROM mods_goldmine WHERE account_id = ? ORDER BY version DESC LIMIT ?)"),
+  };
+
+  // ---- the key that signs these releases, made at the first start. Another one later does no harm: the AUTHOR text names it ----
+
+  let key = null;
+  const file = path.join(dataDir, "goldmine-key.pem");
+  try {
+    if (!fs.existsSync(file)) {
+      fs.mkdirSync(dataDir, { recursive: true });
+      fs.writeFileSync(file, crypto.generateKeyPairSync("ed25519").privateKey.export({ format: "pem", type: "pkcs8" }), { mode: 0o600, flag: "wx" });
+    }
+    key = crypto.createPrivateKey(fs.readFileSync(file));
+  } catch (e) {
+    log.error("mods.goldmine_key", { error: e.message });
+  }
+  const pub = key && publicOf(key);
+
+  // ---- models the owner has hidden on this server since (bin/goldmine.js) ----
+
+  const marksFile = settings.goldmineMarks || [path.join(HERE, "..", "..", "..", "site"), "/var/www/havoc9.org"].map((d) => path.join(d, "goldmine", "goldmine-marks.json")).find((f) => fs.existsSync(path.dirname(f)));
+  function hidden() {
+    try {
+      return new Set(Object.entries(JSON.parse(fs.readFileSync(marksFile, "utf8")).marks).filter(([, word]) => word === "hide").map(([name]) => name));
+    } catch (e) {
+      if (marksFile && e.code !== "ENOENT") log.warn("mods.goldmine_marks", { error: e.message });
+      return new Set();
+    }
+  }
+  const offered = (m, gone) => !!m && !m[2] && !gone.has(m[0]);
+
+  /** The models of a release of this account, without those that are not offered any more; null when it has no such release. */
+  function picked(account, version) {
+    const row = q.one.get(account.id, version);
+    if (!row) return null;
+    const gone = hidden();
+    return JSON.parse(zlib.inflateSync(row.picks).toString()).map((n) => byName.get(n)).filter((m) => offered(m, gone));
+  }
+  const title = (n) => "Model goldmine (" + n + (n === 1 ? " model)" : " models)");
+  const label = (version) => new Date(version * 1000).toISOString().slice(0, 16).replace("T", " ");
+
+  return {
+    get ready() { return !!(key && keys.signer); },
+    /** For the page. own: the models the game comes with; bytes: what all the others take; known is false when the game's release is not one of this account (it was picked with another). */
+    state(account, version) {
+      const list = version ? picked(account, version) : [];
+      const gone = hidden(), all = new Map(catalog.models.filter((m) => offered(m, gone)).flatMap((m) => m[1]).map(([, size, sha]) => [sha, size]));
+      return { id: ID, own, known: !!list, have: (list || []).map((m) => m[0]), bytes: [...all.values()].reduce((a, b) => a + b, 0) };
+    },
+    /**
+     * A new release: that of the version `from` with some models more and some less. add: names, or "all". Returns { version }, { same: true }
+     * when nothing would change, { empty: true } when no model would be left, { unknown: name }.
+     */
+    pick(account, { from, add, remove }) {
+      const gone = hidden(), was = new Set((from && picked(account, from) || []).map((m) => m[0])), is = new Set(was);
+      if (add === "all") for (const m of catalog.models) { if (offered(m, gone)) is.add(m[0]); }
+      else {
+        for (const name of add) {
+          const m = byName.get(name);
+          if (!offered(m, gone)) return { unknown: name };
+          is.add(m[0]);
+        }
+      }
+      for (const name of remove) is.delete(name);
+      if (!is.size) return { empty: true };
+      if (is.size === was.size && [...is].every((n) => was.has(n))) return { same: true };
+      const version = Math.max(now(), q.last.get(account.id).v + 1, from + 1);
+      q.add.run(account.id, version, zlib.deflateSync(JSON.stringify([...is].sort())));
+      q.prune.run(account.id, from, account.id, KEEP);
+      return { version };
+    },
+    /** What the game asks for before it installs, or null. */
+    package(account, version) {
+      const list = picked(account, version);
+      if (!list || !list.length) return null;
+      const name = title(list.length);
+      const files = list.flatMap((m) => m[1]).map(([p, size, sha]) => ({ path: p, sha256: sha, size })).sort((a, b) => (a.path < b.path ? -1 : 1));
+      const manifest = JSON.stringify({ format: 1, name, version: label(version), published: new Date(version * 1000).toISOString().replace(".000", ""), files }) + "\n";
+      const signature = JSON.stringify({ format: 1, alg: "ed25519", key: "ed25519:" + pub.text, manifest_sha256: sha256(Buffer.from(manifest)), signature: crypto.sign(null, Buffer.from(manifest), key).toString("base64") }) + "\n";
+      return { store: catalog.store, author: sign(authorText({ mod: ID, serial: 1, name, key: pub }), keys.signer), manifest, signature, title: name, by: "The Specialists Archive", preview };
+    },
+    releases: (account) => q.list.all(account.id).map((r) => ({ version: r.version, label: label(r.version), date: new Date(r.version * 1000).toISOString() })),
+  };
+}
