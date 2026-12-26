@@ -73,6 +73,8 @@ Checks, before a commit or a release
                                 no gun too easy                               docs\ARP_CRAFTING.txt
   tools\patch-notes-check.mjs   every built DLL has its .patch note           docs\PATCH_NOTES_CHECK.txt
   tools\secret-scan.mjs         no password or key is in what is committed
+  tools\pr_files_check.py       the files a pull request changes: DeltaPatcher's file check and ClamAV (.github\workflows\clamav.yml);
+                                --base origin/main looks at this branch's
   tools\preset-check.mjs        the trusted plugin lists                      docs\AMX_PRESETS.txt
   tools\h9chain                 the engine's patch chain                      docs\PATCH_CHAIN_HARNESS.txt
   tools\webclient-test          the game in the browser                       docs\BUILDING.txt

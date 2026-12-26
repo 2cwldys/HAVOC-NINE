@@ -1,0 +1,48 @@
+# Looks into the files a pull request adds or changes: DeltaPatcher's file check, the one that looks at mods on a player's PC, and ClamAV
+# (tools/pr_files_check.py). ClamAV is fetched from its makers by DeltaPatcher, at the version and SHA-256 written there (the submodule
+# tools/clamav is its source). Only the changed files come from Git LFS. The signatures are kept between runs, so that a run fetches what is new.
+name: ClamAV
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clamav-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  files:
+    name: changed files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      DELTAPATCHER_CONFIG: /home/runner/clam/settings.ini
+      BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          lfs: false
+          fetch-depth: 2
+          persist-credentials: false
+      - name: DeltaPatcher, for its file check
+        run: git submodule update --init --depth 1 tools/deltapatcher
+      - name: the check itself
+        run: python3 tools/pr_files_check.py --self-test
+      - name: today
+        id: day
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /home/runner/clam
+          key: clamav-${{ hashFiles('tools/deltapatcher/deltapatcher/clamav.py') }}-${{ steps.day.outputs.day }}
+          restore-keys: clamav-${{ hashFiles('tools/deltapatcher/deltapatcher/clamav.py') }}-
+      - name: the commit before this push
+        if: github.event_name == 'push'
+        run: git fetch -q --depth 1 origin "$BASE"
+      - name: look into the changed files
+        run: python3 tools/pr_files_check.py --base "$BASE" --fetch-clamav
