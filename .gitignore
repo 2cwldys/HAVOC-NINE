@@ -155,6 +155,8 @@ havoc9.org/webclient/engine/
 havoc9.org/webclient/game/
 havoc9.org/webclient/manifest.json
 havoc9.org/webclient/preload.json
+# the marks a running site keeps for itself (h9web/bin/goldmine.js)
+havoc9.org/goldmine/goldmine-marks.json
 webclient-build/
 
 # Python writes these beside any script it runs: never source.

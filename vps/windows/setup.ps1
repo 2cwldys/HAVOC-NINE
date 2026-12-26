@@ -507,7 +507,12 @@ Say '5. the site'
 # What robocopy leaves out it also leaves alone: the downloads (the ZIPs, H9XASH-Updater.exe), the
 # downloads' file index (downloads\files) and H9XASH-Updater's files\ are kept.
 Step "the site into $Site" {
-    $null = Copy-Mirror (Join-Path $Src 'havoc9.org') $Site @('deploy', 'engine', '.git', 'files') @('DEPLOY.txt', 'manifest.json', 'preload.json', '*.bak*', '*.zip', '*.orig', 'README.md', 'HAVOC_NINE_MASTER_SERVER.txt', '.*', 'H9XASH-Updater.exe')
+    $null = Copy-Mirror (Join-Path $Src 'havoc9.org') $Site @('deploy', 'engine', '.git', 'files') @('DEPLOY.txt', 'manifest.json', 'preload.json', '*.bak*', '*.zip', '*.orig', 'README.md', 'HAVOC_NINE_MASTER_SERVER.txt', '.*', 'H9XASH-Updater.exe', 'goldmine-marks.json')
+}
+# the marks the owner sets on this host (Hide-Goldmine-Model, h9web\bin\goldmine.js); the mirror above leaves the file alone
+$marks = Join-Path $Site 'goldmine\goldmine-marks.json'
+if ((Test-Path -LiteralPath (Join-Path $Src 'havoc9.org\goldmine')) -and -not (Test-Path -LiteralPath $marks)) {
+    Step "an empty $marks" { [IO.File]::WriteAllText($marks, "{ `"marks`": {} }`n", (New-Object Text.ASCIIEncoding)) }
 }
 if ($NoFileIndex) { Note "the downloads' file index: left to the delivery, which runs setup.ps1 -FileIndex once its downloads are in place" } else { Sync-Downloads }
 if ($WebClientStage) {
@@ -537,6 +542,8 @@ if (Test-Path -LiteralPath $desk) {
             $text = "@echo off`r`nrem $($c[2]) Right-click, Run as administrator.`r`npowershell -NoProfile -ExecutionPolicy Bypass -File `"$Root\$($c[1])`"`r`npause`r`n"
             [IO.File]::WriteAllText((Join-Path $desk $c[0]), $text, (New-Object Text.ASCIIEncoding))
         }
+        $text = "@echo off`r`nrem Asks for a model of the Model Goldmine and hides it on the site. Right-click, Run as administrator.`r`n`"$Node`" `"$H9web\bin\goldmine.js`" --site `"$Site`" %*`r`npause`r`n"
+        [IO.File]::WriteAllText((Join-Path $desk 'Hide-Goldmine-Model.cmd'), $text, (New-Object Text.ASCIIEncoding))
         $l = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $desk 'HAVOC9 Backups.lnk'))
         $l.TargetPath = Join-Path $H9Data 'backups'
         $l.Description = 'h9web backups: daily at 03:30, the newest 14 kept; log: logs\backup.log'
