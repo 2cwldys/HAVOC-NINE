@@ -176,7 +176,8 @@ about the first kind:
 | 127 | `engine-h9-hudfills.patch` | `ref/gl/gl_context.c` (`R_FillsEnd`, `Fills_*` new; `CL_FillRGBA`, the tables `gReffuncs`, `R_FillRenderAPI`, `R_FillTriAPI`), `gl_local.h`, `gl_opengl.c` | ref_gl.dll. `h9_hud_fills` (1, not saved). The card's settings stay from one filled rectangle of the HUD to the next. |
 | 128 | `engine-h9-nrslots.patch` | `ref/gl/gl_newrender.c` (`NR_DrawList`) | ref_gl.dll. `h9_nr_slots` (1, not saved). For a door, a lamp or another thing of the map `h9_newrenderer` goes through the textures it has, not through all of the map's. After `engine-h9-nrsheet.patch` |
 | 129 | `engine-h9-menurepair.patch` | `engine/client/cl_h9update.c` (`H9Upd_Run_f`, `CL_H9Upd_Init`) | xash.dll. `h9_update repair`: the updater with `--no-hd --force --repair`. After `engine-h9-update.patch`, `engine-h9-tlsverify.patch` and `engine-h9-mods.patch` |
-| 130 | `mainui-h9-menurepair.patch` | `menus/Main.cpp` (`CMenuH9RepairDialog`, `CMenuMain::H9UpdateCb` new; `CMenuH9UpdateButton`) | menu.dll. Up to Date and Ahead of Update can be clicked: a warning with YES and NO, and YES runs `h9_update repair`. After `mainui-h9-update.patch`, `mainui-h9-tlsreason.patch` and `mainui-h9-letter.patch`. The chain's last link |
+| 130 | `mainui-h9-menurepair.patch` | `menus/Main.cpp` (`CMenuH9RepairDialog`, `CMenuMain::H9UpdateCb` new; `CMenuH9UpdateButton`) | menu.dll. Up to Date and Ahead of Update can be clicked: a warning with YES and NO, and YES runs `h9_update repair`. After `mainui-h9-update.patch`, `mainui-h9-tlsreason.patch` and `mainui-h9-letter.patch`. |
+| 131 | `engine-h9-hiddencheck.patch` | `engine/client/cl_h9update.c` (`CL_H9Upd_ShowChecks` new; `H9Upd_StartFileCheck`), `engine/client/cl_h9modget.c` (`H9Get_Start`), `engine/client/client.h` | xash.dll. The updater the game starts by itself (`--check-json`, `--mods`) is hidden in its start information too, or has a window when `updater.ini` says `game_checks = 1` under `[window]`. After `engine-h9-update.patch`, `engine-h9-mods.patch` and `engine-h9-menurepair.patch`. The chain's last link |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -4057,3 +4058,14 @@ seconds later. `tools/updater/test_updater.py`: a source checkout is refused wit
 the changed files back; a file damaged with its size and time as they were is found by `--repair` alone.
 
 NOT verified: the mouse (the test ignores it, the keys were used); Linux.
+
+### 2026-12-27 -- engine-h9-hiddencheck.patch (new): the updater's window stays away when the game only looks
+
+What changed: see row 131.
+
+- The report: the updater's window came up when the game was started. The game does start it then, to compare the files, without a window (`CREATE_NO_WINDOW`). But a
+  security program that looks at a new, unknown file starts it again in its own way, and then it had a window like any console program.
+- The updater hides a console window of its own when it runs for the game (`tools/updater/h9xash_updater.py`, `hide_own_console`). A console the command was typed in
+  stays. The start information says hidden too (`STARTF_USESHOWWINDOW`, `SW_HIDE`), for whoever starts it again with it.
+- `updater.ini` in the game folder, `[window]` `game_checks = 1`: the game's checks have a window, which closes by itself. `updater.ini.example` explains it.
+- Update Game and Repair Game are started as before: their window is seen.

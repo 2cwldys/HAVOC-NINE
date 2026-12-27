@@ -2118,20 +2118,50 @@ def run(args):
         return rc
 
 
+def shows_checks(install):
+    """updater.ini, [window] game_checks: a number that is not 0 shows the game's background checks in a window."""
+    try:
+        return int(str(prefs_get(install, 'window', 'game_checks', '0')).strip()) != 0
+    except ValueError:
+        return False
+
+
+def hide_own_console():
+    """Hides the console window when it is this program's own. The game starts its background checks without a window, but
+    a program that starts them again its own way (a security program looking at a new file) gives them one. A console the
+    player typed the command in has that shell in it as well, and stays."""
+    if os.name != 'nt':
+        return False
+    try:
+        k, u = ctypes.windll.kernel32, ctypes.windll.user32
+        k.GetConsoleWindow.restype = ctypes.c_void_p
+        window = k.GetConsoleWindow()
+        # the one-file exe is two processes: the one that unpacks it, and this one
+        own = 2 if getattr(sys, 'frozen', False) else 1
+        if not window or k.GetConsoleProcessList((ctypes.c_ulong * 8)(), 8) > own:
+            return False
+        u.ShowWindow(ctypes.c_void_p(window), 0)  # SW_HIDE
+        return True
+    except (AttributeError, OSError):
+        return False
+
+
 LAUNCH_PAUSE = 15
 
 
 def main(argv=None):
     if hasattr(sys.stdout, 'reconfigure'):
         sys.stdout.reconfigure(errors='replace')
-    if os.name == 'nt':
+    argv = sys.argv[1:] if argv is None else argv
+    pause = not argv and getattr(sys, 'frozen', False)
+    args = parse_args(argv)
+    if (args.check_json or args.mods) and not (args.dir and shows_checks(os.path.abspath(args.dir))):
+        hide_own_console()
+    elif os.name == 'nt':
         try:
             ctypes.windll.kernel32.SetConsoleTitleW('H9XASH Updater')
         except (AttributeError, OSError):
             pass
-    argv = sys.argv[1:] if argv is None else argv
-    pause = not argv and getattr(sys, 'frozen', False)
-    args = parse_args(argv)
     h9color.enable(not args.no_color)
     pause = pause and not args.no_pause
     install_for_launch = None

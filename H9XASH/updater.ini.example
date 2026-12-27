@@ -21,3 +21,11 @@
 # --hd-remove takes them off again. Once they are installed they are kept up to date like any
 # other file, and this setting is not consulted.
 offer = 1
+
+[window]
+# Whether the checks the running game starts by itself show a window: the look for an update when the
+# main menu opens, and a mod being checked or fetched for Browse Content.
+#   0  hidden (the default when there is no updater.ini at all)
+#   1  shown, in a window that closes by itself when the check is over
+# Update Game and Repair Game always show their window, whatever this says. Windows only.
+game_checks = 0

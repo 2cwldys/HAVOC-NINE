@@ -1,0 +1,98 @@
+diff --git a/engine/client/cl_h9modget.c b/engine/client/cl_h9modget.c
+index 36cbe90..5e5310a 100644
+--- a/engine/client/cl_h9modget.c
++++ b/engine/client/cl_h9modget.c
+@@ -90,15 +90,17 @@ THE UPDATER
+ 
+ ==============================================================================
+ */
+-// hidden and at low priority, as cl_h9update.c starts it to compare the files
++// hidden (unless updater.ini says otherwise) and at low priority, as cl_h9update.c starts it to compare the files
+ static qboolean H9Get_Start( const char *what )
+ {
+ 	char                dir[MAX_SYSPATH], exe[MAX_SYSPATH + 32], line[MAX_SYSPATH * 2 + 1024], loaded[256];
+ 	STARTUPINFOA        si;
+ 	PROCESS_INFORMATION pi;
++	qboolean            show;
+ 
+ 	if( !CL_H9Upd_Updater( dir, sizeof( dir ), exe, sizeof( exe )))
+ 		return false;
++	show = CL_H9Upd_ShowChecks( dir );
+ 	H9Mods_JobDrop( "state.txt" );
+ 	H9Mods_JobDrop( "stop" );
+ 	H9Mods_Loaded( get.id, loaded, sizeof( loaded ));
+@@ -106,8 +108,13 @@ static qboolean H9Get_Start( const char *what )
+ 		exe, dir, what, get.id, get.version, loaded, GetCurrentProcessId( ));
+ 	memset( &si, 0, sizeof( si ));
+ 	si.cb = sizeof( si );
++	if( !show )
++	{
++		si.dwFlags = STARTF_USESHOWWINDOW;
++		si.wShowWindow = SW_HIDE;
++	}
+ 	memset( &pi, 0, sizeof( pi ));
+-	if( !CreateProcessA( exe, line, NULL, NULL, FALSE, CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS, NULL, dir, &si, &pi ))
++	if( !CreateProcessA( exe, line, NULL, NULL, FALSE, ( show ? CREATE_NEW_CONSOLE : CREATE_NO_WINDOW ) | BELOW_NORMAL_PRIORITY_CLASS, NULL, dir, &si, &pi ))
+ 	{
+ 		Con_Reportf( "mods: the updater could not start (%lu)\n", GetLastError( ));
+ 		return false;
+diff --git a/engine/client/cl_h9update.c b/engine/client/cl_h9update.c
+index 01bae03..5192aed 100644
+--- a/engine/client/cl_h9update.c
++++ b/engine/client/cl_h9update.c
+@@ -322,6 +322,19 @@ qboolean CL_H9Upd_Updater( char *dir, size_t dirsize, char *exe, size_t size )
+ 	return H9Upd_GameDir( dir, dirsize ) && H9Upd_Updater( dir, exe, size );
+ }
+ 
++// updater.ini in the game folder, [window] game_checks 1: a check the game starts by itself has a window. Hidden without it
++qboolean CL_H9Upd_ShowChecks( const char *dir )
++{
++#if XASH_WIN32
++	char ini[MAX_SYSPATH + 16];
++
++	Q_snprintf( ini, sizeof( ini ), "%s\\updater.ini", dir );
++	return GetPrivateProfileIntA( "window", "game_checks", 0, ini ) != 0;
++#else
++	return false;
++#endif
++}
++
+ static qboolean H9Upd_Checking( void )
+ {
+ #if XASH_WIN32
+@@ -363,6 +376,7 @@ static void H9Upd_StartFileCheck( void )
+ #if XASH_WIN32
+ 	{
+ 		char line[MAX_SYSPATH * 3 + 96];
++		const qboolean show = CL_H9Upd_ShowChecks( dir );
+ 		STARTUPINFOA si;
+ 		PROCESS_INFORMATION pi;
+ 
+@@ -372,8 +386,14 @@ static void H9Upd_StartFileCheck( void )
+ 		Q_snprintf( line, sizeof( line ), "\"%s\" --dir \"%s\" --check-json \"%s\" --no-color", exe, dir, out );
+ 		memset( &si, 0, sizeof( si ));
+ 		si.cb = sizeof( si );
++		if( !show )
++		{
++			// a program that starts it again in its own way (a security program looking at a new file) finds it hidden too
++			si.dwFlags = STARTF_USESHOWWINDOW;
++			si.wShowWindow = SW_HIDE;
++		}
+ 		memset( &pi, 0, sizeof( pi ));
+-		if( !CreateProcessA( exe, line, NULL, NULL, FALSE, CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS, NULL, dir, &si, &pi ))
++		if( !CreateProcessA( exe, line, NULL, NULL, FALSE, ( show ? CREATE_NEW_CONSOLE : CREATE_NO_WINDOW ) | BELOW_NORMAL_PRIORITY_CLASS, NULL, dir, &si, &pi ))
+ 		{
+ 			Con_Reportf( "H9 UPDATE: the updater's check could not start (%lu)\n", GetLastError( ));
+ 			return;
+diff --git a/engine/client/client.h b/engine/client/client.h
+index 36172ee..2f093d1 100644
+--- a/engine/client/client.h
++++ b/engine/client/client.h
+@@ -817,6 +817,7 @@ void CL_Escape_f( void );
+ void CL_H9Srv_Init( void ); // H9: the server browser's chain (cl_h9auth.c)
+ void CL_H9Upd_Init( void ); // H9: the main menu's Update Game (cl_h9update.c)
+ qboolean CL_H9Upd_Updater( char *dir, size_t dirsize, char *exe, size_t size ); // H9: the game's folder and its updater; false: it has none
++qboolean CL_H9Upd_ShowChecks( const char *dir ); // H9: the player wants to see the updater's window during a check (updater.ini)
+ void CL_H9Ships_Init( void ); // H9: boarding a ship of the central roleplay store (cl_h9ships.c)
+ void CL_H9Ships_Frame( void );
+ const char *CL_H9Ships_Who( void );

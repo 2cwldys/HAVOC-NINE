@@ -69,6 +69,8 @@ Options (H9XASH-Updater.exe --help lists them all):
                      patch's size beside Update Game, Repair Game when the build is current but files differ, or an
                      update that did not finish. An older updater that does not know the option fails, and the menu
                      goes by the build alone.
+                     Hidden, this and --mods: a console window of their own is hidden at once, a console the command was
+                     typed in stays. updater.ini, [window] game_checks = 1, shows them (Windows; updater.ini.example).
   --mods check|install  for the game's Browse Content, started hidden by it with --dir <folder> --mod <number>
                      --mod-version <number> (and --mods-in-use, --game-pid): checks the release havoc9.org described in
                      ts_mods\.job\package.json (the approval of the mod, its author's signature, the names and kinds of its
