@@ -292,7 +292,8 @@ of the blood without a game).
                 under its trunk, which follows the body while it falls, then spreads fast and slows,
                 about half its size in a second and all of it by 20 seconds. A man shot dead ends in
                 one about 90 units across; a burst head, a lost limb, more wounds or a bigger body
-                (a monster, by its size) make it bigger. It goes as far as the floor goes (not
+                (a monster, by its size) make it bigger; a mutant's is three quarters of a person's of
+                its size. It goes as far as the floor goes (not
                 through a wall, not over an edge), and dries from the outline in. A burst head
                 and a cut limb leave their own small pools, which run into the body's where they
                 meet it. A body keeps its pool and its blood for as long as it lies there.
