@@ -580,7 +580,8 @@ the name of the player's model (`cl_dll/ts_ammo.cpp`, OwnBreath); `modelling/mak
 ### The light about whoever is healed: h9_healfx (server cvar, default 1; server and client)
 
 TS shows nothing when a player gains health. `dlls/h9_heal.cpp` sends `H9Heal` to the H9 clients that can see him, `cl_dll/h9_healfx.cpp` draws
-it. Not on Strategy maps. `h9_healfx 0` is TS's way. 2026-12-24.
+it. Not on Strategy maps. `h9_healfx 0` is TS's way. 2026-12-24. An NPC of msscript's has it when a player heals it: the plugin that does it says
+`h9_heal_npc <entity>` (2026-12-27).
 
 ### Instances (server and client)
 

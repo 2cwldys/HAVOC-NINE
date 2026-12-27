@@ -1,4 +1,4 @@
-// The light and the red crosses about a player who is being healed (dlls/h9_heal.cpp tells who)
+// The light and the red crosses about a player who is being healed, or an NPC that a player treats (dlls/h9_heal.cpp tells who)
 #pragma once
 
 void H9HealFx_Init();           // CHud::Init: the message H9Heal

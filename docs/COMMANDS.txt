@@ -10525,10 +10525,12 @@ st_side4_picture          ""         the same, side 4
 
  Whoever gains health, from whatever source, has a cyan light and red crosses about him for as long as
  it goes on: a healing room, a charger, a medkit, a spell, a potion, in every mode but Strategy. Only
- those who can see him are told of it.
+ those who can see him are told of it. An NPC has it when a player heals it (the use key's menu, Heal).
 
  h9_healfx                 1          the light and the crosses about a player who is
                                       being healed; 0: none
+ h9_heal_npc <entity>                 a plugin says it as a player heals this NPC: it
+                                      has the light too. Not typed
 
 
  DUEL  (ts_duel.amxx; the maps called ts_duel_<name>, as ts_duel_katanadojo)
