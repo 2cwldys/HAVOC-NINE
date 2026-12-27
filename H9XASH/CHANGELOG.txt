@@ -4,6 +4,16 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.75d (2026-12-25)
 ------------------------
+  2026-12-27  15eba7a5a  Renderer: people's shadows no longer blink where many lamps are in view (ref_gl.dll)
+  2026-12-27  038b6bde3  xash.dll: the updater the game starts by itself is hidden
+  2026-12-27  97eac6dc1  Note of client.dll 388: the running field and the NPC healing effect were seen in a game
+  2026-12-27  e41937d1a  H9XASH-Updater.exe: hidden when the game only looks for an update
+  2026-12-27  2aff1fd5b  Updater: hidden when the game only looks for an update
+  2026-12-27  b31fa9c92  Game libraries with the shielding, the NPC healing effect and the pools
+  2026-12-27  50390a89b  A mutant's pool of blood is a quarter smaller
+  2026-12-27  7a912f938  Healing an NPC shows the healing effect
+  2026-12-27  a6c796dd8  Combat shielding: seen from the front, and it keeps still while you walk
+  2026-12-26  00d3791f7  Patch notes and changelog of 1.75d: the repair from the main menu
   2026-12-26  de39c616d  Main menu: Up to Date and Ahead of Update can be repaired (xash.dll and menu.dll)
   2026-12-26  f8f740529  Updater: --repair reads every game file in full and puts back what is wrong
   2026-12-26  e79e0e508  Patch notes and changelog of 1.75d: mods are checked before they are installed

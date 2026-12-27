@@ -60,6 +60,31 @@
    "id": 11,
    "section": "Menus and screen",
    "text": "Up to Date and Ahead of Update in the main menu can be clicked now to repair your game. A warning asks first, YES or NO, and then every damaged or changed game file is put back."
+  },
+  {
+   "id": 12,
+   "section": "Fixes",
+   "text": "Your combat shielding is visible when you look at yourself from the front, and it keeps still while you walk and run."
+  },
+  {
+   "id": 13,
+   "section": "Graphics and sound",
+   "text": "Healing an NPC shows the healing effect now, as it does with players."
+  },
+  {
+   "id": 14,
+   "section": "Graphics and sound",
+   "text": "The pools of blood under mutants are a quarter smaller."
+  },
+  {
+   "id": 15,
+   "section": "Fixes",
+   "text": "People's shadows no longer blink out of sight in places with many lamps."
+  },
+  {
+   "id": 16,
+   "section": "Menus and screen",
+   "text": "The updater no longer shows its window when the game only looks for an update. With game_checks = 1 in updater.ini it does."
   }
  ],
  "commits": {
@@ -105,6 +130,16 @@
   "3cdbe6821a": 9,
   "35de6ba384": 0,
   "3d99505360": 0,
-  "f71976f84a": 11
+  "f71976f84a": 11,
+  "1b3dac36e0": 12,
+  "ade4c4edcb": 13,
+  "eece83d715": 14,
+  "c02308daa6": 15,
+  "5214b6e8ba": 16,
+  "c06987d69a": 16,
+  "b689009f39": 16,
+  "9e207cc1b6": 0,
+  "eafe236440": 0,
+  "b931ec654b": 0
  }
 }
