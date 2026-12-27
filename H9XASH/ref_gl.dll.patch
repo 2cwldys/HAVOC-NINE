@@ -19,9 +19,9 @@ Rebuilt 2026-12-23 (later): engine-h9-manylights.patch (new, the chain's last li
 Rebuilt 2026-12-23 (evening): engine-h9-hudshade.patch (new, the chain's last link): the HUD's and the menus' panels that fade from corner to corner are drawn smoothly; before, after a model or a beam was drawn, a diagonal edge went across them. Built with waf from the chain's materialized tree in a folder of its own. The sources are the chain's: xash3d-h9-patches/patches.
 Rebuilt 2026-12-25: engine-h9-nrsheet.patch, engine-h9-worldlist.patch, engine-h9-hudfills.patch and engine-h9-nrslots.patch (new, the chain's last links): the same picture in about half the time a frame on a large open map (h9_nr_sheet, h9_world_list, h9_hud_fills, h9_nr_slots; 0 as before). Built with waf from the chain's materialized tree in a folder of its own, with /d1trimfile and /PDBALTPATH. The sources are the chain's: xash3d-h9-patches/patches.
 Rebuilt 2026-12-25 (evening): engine-h9-texlimit.patch before those four: room for 32768 textures, and lightmap pages of 1024 x 1024 on a map that needs them.
-Size          : 1677824 bytes
-SHA256        : FD8898E7F6B068FCB7BDED766DC74E11046BF9C172CB87BC1F5AD84351907E1A
-MD5           : E593AA46DB43B73D8A9CA805A7961890
+Size          : 1678336 bytes
+SHA256        : 3ED70092E2F0AFB8A14A2EB05BDC5529F3BE2FEDEDBB8647693952AC4BC3E4E0
+MD5           : F789495C8266C44F2974850E3A06D6B1
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus an uncommitted change to ref/gl/gl_studio.c (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
