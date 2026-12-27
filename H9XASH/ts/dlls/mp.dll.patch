@@ -1946,3 +1946,10 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    Code, data and relocations are those of item 177, byte for byte.
    BUILT 2026-12-25 (1686016 bytes): mp.dll SHA256
    B82E74A86CEEB8C5420912B92794347C32B3CDB9EA9272FAB4C24F131FE0159B.
+
+179. An NPC a player heals shows the healing effect (2026-12-27; branch shield-from-front; with client.dll item 388; built from the sources of
+   item 178)
+   h9_heal.cpp: the server command h9_heal_npc <entity> (not on Strategy maps; h9_healfx 0 turns it off) sends H9Heal with 0 and the entity.
+   ARP_H9Ctx.sma runs it when a player picks Heal in an NPC's menu. The message has no fixed size any more: an older client.dll drops a 0.
+   BUILT 2026-12-27 (1686528 bytes): mp.dll SHA256
+   1C4706AC505545E29329B9AED33F68D60ACD301152FD145C31691C5559A14F9F.
