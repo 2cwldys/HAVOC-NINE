@@ -1,0 +1,145 @@
+diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
+index f155fe3..36b784c 100644
+--- a/ref/gl/gl_newrender.c
++++ b/ref/gl/gl_newrender.c
+@@ -748,7 +748,7 @@ static const char nr_surface_fs[] =
+ 	"uniform vec4 uShadowL[8];\n"  // the shadow-mapped lamps: xyz origin, w range (0 none)
+ 	"uniform vec4 uShadowI;\n"     // their brightness (lamps 0 to 3), as the face lights' uLightCol.a
+ 	"uniform vec4 uShadowI2;\n"    // lamps 4 to 7
+-	"uniform vec4 uShadowT[8];\n"  // their tiles in the atlas: xy the slot's corner, z one face's size (0 to 1), w in texels (negative: models not drawn this frame)
++	"uniform vec4 uShadowT[8];\n"  // their tiles in the atlas: xy the slot's corner, z one face's size (0 to 1), w in texels (negative: models not drawn for a while)
+ 	"#endif\n"
+ 	"uniform vec4 uSpotPos[NR_SPOTS];\n"  // the flashlights: xyz the lens, w the reach (0 none)
+ 	"uniform vec4 uSpotDir[NR_SPOTS];\n"  // xyz the way it points, w the cosine of the cone's outer edge
+@@ -7020,6 +7020,8 @@ typedef char nr_group_shadows_size[( NR_FACE_SHADOWS == 8 ) ? 1 : -1];
+ #define NR_SHGRID_HASH       4096
+ #define NR_SHGRID_MAX        65536
+ 
++#define NR_SHADOW_HOLD 30 // frames the people's shadows in a lamp's map are still good for, while it waits to be drawn again
++
+ typedef struct
+ {
+ 	short x, y;      // the slot's corner in the atlas (texels): three faces across, two down
+@@ -7030,6 +7032,7 @@ typedef struct
+ typedef struct
+ {
+ 	int slot;        // its atlas slot, -1 none
++	int next;        // the bigger slot kept for it until its map is drawn there, -1 none (the map it has stays in use)
+ 	qboolean ready;  // its map is drawn in that slot
+ 	qboolean valid;  // drawn with no model in reach: holds while none comes
+ 	int lastdraw;    // the frame it was last drawn
+@@ -7358,7 +7361,7 @@ static void NR_ShadowReset( void )
+ 	for( int i = 0; i < nrsh.numst; i++ )
+ 	{
+ 		nrsh.kof[i] = -1;
+-		nrsh.st[i].slot = -1;
++		nrsh.st[i].slot = nrsh.st[i].next = -1;
+ 		if( nr.lights[i].type != NR_LIGHT_SUN )
+ 			nrsh.leaf[i] = gEngfuncs.Mod_PointInLeaf( nr.lights[i].origin, WORLDMODEL->nodes, WORLDMODEL );
+ 	}
+@@ -7490,6 +7493,9 @@ static void NR_ShadowTakeSlot( int light, int slot )
+ {
+ 	if( nrsh.st[light].slot >= 0 )
+ 		nrsh.slots[nrsh.st[light].slot].light = -1;
++	if( nrsh.st[light].next >= 0 )
++		nrsh.slots[nrsh.st[light].next].light = -1;
++	nrsh.st[light].next = -1;
+ 	nrsh.st[light].slot = slot;
+ 	nrsh.st[light].ready = false;
+ 	nrsh.st[light].valid = false;
+@@ -7519,7 +7525,8 @@ static void NR_ShadowAllocate( void )
+ 
+ 	for( int k = 0; k < nrshl_num; k++, confirmed = k )
+ 	{
+-		int light = nrshl[k].light, cur = nrsh.st[light].slot, got = -1;
++		int light = nrshl[k].light, got = -1;
++		int cur = nrsh.st[light].next >= 0 ? nrsh.st[light].next : nrsh.st[light].slot;
+ 
+ 		// a bigger tile when one is free
+ 		if( cur >= 0 && nrsh.slots[cur].cls <= nrshl[k].want )
+@@ -7534,7 +7541,16 @@ static void NR_ShadowAllocate( void )
+ 
+ 		if( got >= 0 )
+ 		{
+-			NR_ShadowTakeSlot( light, got );
++			// H9 (engine-h9-shadowhold.patch): a lamp with a map moves when the bigger one is drawn, so its shadows stay
++			if( cur >= 0 && nrsh.st[light].ready )
++			{
++				if( nrsh.st[light].next >= 0 )
++					nrsh.slots[nrsh.st[light].next].light = -1;
++				nrsh.st[light].next = got;
++				nrsh.slots[got].light = light;
++			}
++			else
++				NR_ShadowTakeSlot( light, got );
+ 			continue;
+ 		}
+ 
+@@ -7594,12 +7610,22 @@ static int NR_ShadowWorldTris( const vec3_t origin, float range )
+ static void NR_ShadowDrawLamp( int light, qboolean models )
+ {
+ 	const nr_light_t *l = &nr.lights[light];
+-	const nr_shslot_t *slot = &nrsh.slots[nrsh.st[light].slot];
++	const nr_shslot_t *slot;
+ 	float range = Q_max( l->range, 64.0f );
+-	int face = 512 >> slot->cls, n;
++	int face, n;
+ 	const unsigned int *idx = nrsh.idx;
+ 	float m[16];
+ 
++	if( nrsh.st[light].next >= 0 )
++	{
++		// into the bigger slot now; the one it had is free
++		nrsh.slots[nrsh.st[light].slot].light = -1;
++		nrsh.st[light].slot = nrsh.st[light].next;
++		nrsh.st[light].next = -1;
++	}
++	slot = &nrsh.slots[nrsh.st[light].slot];
++	face = 512 >> slot->cls;
++
+ 	// H9 (engine-h9-viewdist.patch): the lamp's world triangles from the cache, or found now and kept
+ 	if( !nrsh_wtri && nrsh.numst > 0 )
+ 	{
+@@ -8451,7 +8477,7 @@ static void NR_RenderShadows( const ref_viewpass_t *rvp )
+ 
+ 		if( st->slot < 0 )
+ 			continue;
+-		if( st->ready && st->valid && !nrshl[k].needmodels )
++		if( st->ready && st->valid && !nrshl[k].needmodels && st->next < 0 )
+ 			continue;
+ 
+ 		todo[numtodo] = nrshl[k];
+@@ -8464,7 +8490,22 @@ static void NR_RenderShadows( const ref_viewpass_t *rvp )
+ 	if( numtodo || nrsp.tiles )
+ 	{
+ 		qsort( todo, numtodo, sizeof( todo[0] ), NR_ShlampPrio );
+-		numtodo = Q_min( numtodo, budget );
++		if( numtodo > budget )
++		{
++			// H9 (engine-h9-shadowhold.patch): the most important are drawn in every frame, the others take turns at the
++			// last third of the budget, the longest waiting first; their maps stay in use until then (NR_ShadowTile)
++			const int keep = budget - ( budget + 2 ) / 3;
++
++			for( int k = keep; k < numtodo; k++ )
++			{
++				const nr_shstate_t *st = &nrsh.st[todo[k].light];
++
++				if( st->ready )
++					todo[k].prio = (float)Q_min( nrsh.frame - st->lastdraw, 100000 );
++			}
++			qsort( todo + keep, numtodo - keep, sizeof( todo[0] ), NR_ShlampPrio );
++			numtodo = budget;
++		}
+ 
+ 		pglGetFloatv( GL_COLOR_CLEAR_VALUE, clearcol );
+ 		pglGetIntegerv( GL_SCISSOR_BOX, scissorbox );
+@@ -8791,7 +8832,8 @@ static void NR_ShadowTile( int k, float *out )
+ 	out[0] = slot->x / (float)nrsh.size;
+ 	out[1] = slot->y / (float)nrsh.size;
+ 	out[2] = face / nrsh.size;
+-	out[3] = ( nrshl[k].needmodels && nrsh.st[nrshl[k].light].lastdraw != nrsh.frame ) ? -face : face;
++	// H9 (engine-h9-shadowhold.patch): a map some frames old keeps the people's shadows in it. Only the world reads them
++	out[3] = ( nrshl[k].needmodels && nrsh.frame - nrsh.st[nrshl[k].light].lastdraw > NR_SHADOW_HOLD ) ? -face : face;
+ }
+ 
+ // which of the face's own lights has a map, and where in its shadow lamps

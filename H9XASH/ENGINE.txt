@@ -256,3 +256,5 @@ Built:    branch h9 at e8d773ea, Sat 12/26/2026  4:46:35.15
           engine-h9-menurepair.patch and mainui-h9-menurepair.patch
 Built:    branch h9 at e8d773ea, Sun 12/27/2026 12:05:19.70 (xash.dll)
           engine-h9-menurepair.patch and engine-h9-hiddencheck.patch
+Built:    branch h9 at e8d773ea, Sun 12/27/2026 12:05:19.70 (ref_gl.dll)
+          engine-h9-nrslots.patch and engine-h9-shadowhold.patch
