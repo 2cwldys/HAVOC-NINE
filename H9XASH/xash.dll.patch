@@ -63,6 +63,7 @@ engine-h9-png, -radio, -hdsky, -maptitles, -subbsp, -ships, -cursor, -update, -f
 2026-12-21: the newest history block and the diff below were re-taken against the pinned engine commit e8d773ea; the 07:39 build's diff had been taken against a fetched origin/master (f31b8c3b) and carried upstream's later changes reversed. xash.bat now diffs against the pin.
 engine-h9-png, -radio, -hdsky, -maptitles, -subbsp, -ships, -cursor, -update, -follow, -gamemusic, -sharedtex and -gamename.patch (PATCH_CHANGELOG.md); engine-h9-reliableburst.patch (a player's userinfo update goes into the server's shared reliable buffer only whole, and waits for a later frame when it does not fit: dozens of players renamed or moved at once, as a plugin does with 63 bots, left an update cut off at the end of that buffer, which every client read as an unreadable message and fell over; a dropped player's update spills into each client's own reliable stream when the shared one is full, and an overflow from any other writer drops that frame's shared messages and resends everyone's userinfo instead of sending them cut off), engine-h9-userinfo.patch and engine-h9-userinfo-client.patch (a player's userinfo holds 1024 bytes on the server and the client, so the game's team key fits; the connect packet and what other players get stay at 255), engine-h9-serverinfo.patch (bots and the auth flag in a server's info reply, a GoldSrc server's bots apart from its players), engine-h9-joinscreen.patch (join screen), engine-h9-link.patch (this game's id kept DPAPI-protected in user_id.ini and read by the engine; h9_link and h9_unlink link it to a havoc9.org account, a link checked with its own site; see docs\CUSTOM_XASH_USERID.txt), engine-h9-deltacounter.patch (no delta-wrap reconnect), engine-h9-overflowlog.patch (limit messages also in logs\h9_overflow.log), engine-h9-framesize.patch (a frame up to 48 KB, not 16), engine-h9-vguitype.patch, engine-h9-serverauth.patch, engine-h9-webwarm.patch, engine-h9-intro.patch (ts_intro), engine-h9-printhook.patch (a client.dll that hooks H9Print gets each line the server prints to its console, svc_print, as well: Strategy shows the server console's say as a notice), engine-h9-tlsverify.patch (no https without the list of trusted certificates, and why a certificate was refused in plain words), mbedtls-h9-emptyaki.patch (mbedTLS takes a root whose authority key identifier is empty, as Avast's is), engine-h9-banid.patch (a ban by id holds); engine-h9-outs.patch (the server's plugins read who was kicked or banned from _h9sv_outs; banid takes the id a plugin has, a #userid, and a player who left a moment ago, so amx_ban and the ban menu hold), engine-h9-webmotd.patch (browser build: no splash picture from a friend's own game), engine-h9-mods.patch (mods in folders of their own, ts_mods, loaded over ts without a DLL or a config in them; h9_mod, -nomods)
 engine-h9-png, -radio, -hdsky, -maptitles, -subbsp, -ships, -cursor, -update, -follow, -gamemusic, -sharedtex and -gamename.patch (PATCH_CHANGELOG.md); engine-h9-reliableburst.patch (a player's userinfo update goes into the server's shared reliable buffer only whole, and waits for a later frame when it does not fit: dozens of players renamed or moved at once, as a plugin does with 63 bots, left an update cut off at the end of that buffer, which every client read as an unreadable message and fell over; a dropped player's update spills into each client's own reliable stream when the shared one is full, and an overflow from any other writer drops that frame's shared messages and resends everyone's userinfo instead of sending them cut off), engine-h9-userinfo.patch and engine-h9-userinfo-client.patch (a player's userinfo holds 1024 bytes on the server and the client, so the game's team key fits; the connect packet and what other players get stay at 255), engine-h9-serverinfo.patch (bots and the auth flag in a server's info reply, a GoldSrc server's bots apart from its players), engine-h9-joinscreen.patch (join screen), engine-h9-link.patch (this game's id kept DPAPI-protected in user_id.ini and read by the engine; h9_link and h9_unlink link it to a havoc9.org account, a link checked with its own site; see docs\CUSTOM_XASH_USERID.txt), engine-h9-deltacounter.patch (no delta-wrap reconnect), engine-h9-overflowlog.patch (limit messages also in logs\h9_overflow.log), engine-h9-framesize.patch (a frame up to 48 KB, not 16), engine-h9-vguitype.patch, engine-h9-serverauth.patch, engine-h9-webwarm.patch, engine-h9-intro.patch (ts_intro), engine-h9-printhook.patch (a client.dll that hooks H9Print gets each line the server prints to its console, svc_print, as well: Strategy shows the server console's say as a notice), engine-h9-tlsverify.patch (no https without the list of trusted certificates, and why a certificate was refused in plain words), mbedtls-h9-emptyaki.patch (mbedTLS takes a root whose authority key identifier is empty, as Avast's is), engine-h9-banid.patch (a ban by id holds); engine-h9-outs.patch (the server's plugins read who was kicked or banned from _h9sv_outs; banid takes the id a plugin has, a #userid, and a player who left a moment ago, so amx_ban and the ban menu hold), engine-h9-webmotd.patch (browser build: no splash picture from a friend's own game), engine-h9-mods.patch (mods in folders of their own, ts_mods, loaded over ts without a DLL or a config in them; h9_mod, -nomods), engine-h9-menurepair.patch (h9_update repair: every game file read in full and the published one put back)
+Rebuilt 2026-12-27: engine-h9-hiddencheck.patch: the updater the game starts by itself is hidden, or has a window with game_checks = 1 in updater.ini. Built with waf from the whole chain in a tree of its own; no path of the PC it was built on is in it. 4247040 bytes, SHA256 711941B307CD1597A2DBADE98C79A44C9CE362E053BD9709DE32ECE095CB771A
 == Patch history ==
 Generated Wed 10/21/2026 23:42:15.60, from branch h9 at 7129989e, upstream FWGS master e8d773ea:
 Working tree status for these paths (anything listed is not committed, and is in the diff):
@@ -17407,6 +17408,18 @@ Lines of the previous diff that this build replaced, kept here:
 +	Cmd_AddRestrictedCommand( "h9_update", H9Upd_Run_f, "H9: h9_update <game|hd|both>: close the game and update it with the game folder's updater (updater\\h9xash-update.exe, else H9XASH-Updater.exe), which starts it again" );
 Diff sha256 d90954325225b4d49f5d3a46b471aacd8d341d9dfd68a9fe39c7e4d8b0cfb2d8, the diff below.
 
+Generated Sun 12/27/2026 12:05:54.00, from branch h9 at e8d773ea, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M engine/client/cl_h9update.c
+ M engine/client/cl_h9modget.c
+ M engine/client/client.h
+Commits on h9 since upstream that touch these paths, oldest first:
+Lines of the previous diff that this build replaced, kept here:
++// hidden and at low priority, as cl_h9update.c starts it to compare the files
++	if( !CreateProcessA( exe, line, NULL, NULL, FALSE, CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS, NULL, dir, &si, &pi ))
++		if( !CreateProcessA( exe, line, NULL, NULL, FALSE, CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS, NULL, dir, &si, &pi ))
+Diff sha256 14103004cc275b711f95416bff091ff10ef075ebf225d6f3a1f58a76c8d6b2a8, the diff below.
+
 diff --git a/common/const.h b/common/const.h
 index f6189d03..68b2fcc5 100644
 --- a/common/const.h
@@ -22391,10 +22404,10 @@ index 00000000..27324d17
 +#endif // XASH_EMSCRIPTEN
 diff --git a/engine/client/cl_h9modget.c b/engine/client/cl_h9modget.c
 new file mode 100644
-index 00000000..36cbe905
+index 0000000..5e5310a
 --- /dev/null
 +++ b/engine/client/cl_h9modget.c
-@@ -0,0 +1,581 @@
+@@ -0,0 +1,588 @@
 +/*
 +cl_h9modget.c - H9: fetches a mod from havoc9.org's list, keeps the mods up to date and takes away the ones that were taken down
 +Copyright (C) 2026 HAVOC 9
@@ -22487,15 +22500,17 @@ index 00000000..36cbe905
 +
 +==============================================================================
 +*/
-+// hidden and at low priority, as cl_h9update.c starts it to compare the files
++// hidden (unless updater.ini says otherwise) and at low priority, as cl_h9update.c starts it to compare the files
 +static qboolean H9Get_Start( const char *what )
 +{
 +	char                dir[MAX_SYSPATH], exe[MAX_SYSPATH + 32], line[MAX_SYSPATH * 2 + 1024], loaded[256];
 +	STARTUPINFOA        si;
 +	PROCESS_INFORMATION pi;
++	qboolean            show;
 +
 +	if( !CL_H9Upd_Updater( dir, sizeof( dir ), exe, sizeof( exe )))
 +		return false;
++	show = CL_H9Upd_ShowChecks( dir );
 +	H9Mods_JobDrop( "state.txt" );
 +	H9Mods_JobDrop( "stop" );
 +	H9Mods_Loaded( get.id, loaded, sizeof( loaded ));
@@ -22503,8 +22518,13 @@ index 00000000..36cbe905
 +		exe, dir, what, get.id, get.version, loaded, GetCurrentProcessId( ));
 +	memset( &si, 0, sizeof( si ));
 +	si.cb = sizeof( si );
++	if( !show )
++	{
++		si.dwFlags = STARTF_USESHOWWINDOW;
++		si.wShowWindow = SW_HIDE;
++	}
 +	memset( &pi, 0, sizeof( pi ));
-+	if( !CreateProcessA( exe, line, NULL, NULL, FALSE, CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS, NULL, dir, &si, &pi ))
++	if( !CreateProcessA( exe, line, NULL, NULL, FALSE, ( show ? CREATE_NEW_CONSOLE : CREATE_NO_WINDOW ) | BELOW_NORMAL_PRIORITY_CLASS, NULL, dir, &si, &pi ))
 +	{
 +		Con_Reportf( "mods: the updater could not start (%lu)\n", GetLastError( ));
 +		return false;
@@ -23483,10 +23503,10 @@ index 00000000..8244e2da
 +#endif
 diff --git a/engine/client/cl_h9update.c b/engine/client/cl_h9update.c
 new file mode 100644
-index 00000000..01bae03b
+index 0000000..5192aed
 --- /dev/null
 +++ b/engine/client/cl_h9update.c
-@@ -0,0 +1,784 @@
+@@ -0,0 +1,804 @@
 +/*
 +cl_h9update.c - H9: the main menu's Update Game (mainui-h9-update.patch), and the game's build for its corner
 +Copyright (C) 2026 HAVOC 9
@@ -23811,6 +23831,19 @@ index 00000000..01bae03b
 +	return H9Upd_GameDir( dir, dirsize ) && H9Upd_Updater( dir, exe, size );
 +}
 +
++// updater.ini in the game folder, [window] game_checks 1: a check the game starts by itself has a window. Hidden without it
++qboolean CL_H9Upd_ShowChecks( const char *dir )
++{
++#if XASH_WIN32
++	char ini[MAX_SYSPATH + 16];
++
++	Q_snprintf( ini, sizeof( ini ), "%s\\updater.ini", dir );
++	return GetPrivateProfileIntA( "window", "game_checks", 0, ini ) != 0;
++#else
++	return false;
++#endif
++}
++
 +static qboolean H9Upd_Checking( void )
 +{
 +#if XASH_WIN32
@@ -23852,6 +23885,7 @@ index 00000000..01bae03b
 +#if XASH_WIN32
 +	{
 +		char line[MAX_SYSPATH * 3 + 96];
++		const qboolean show = CL_H9Upd_ShowChecks( dir );
 +		STARTUPINFOA si;
 +		PROCESS_INFORMATION pi;
 +
@@ -23861,8 +23895,14 @@ index 00000000..01bae03b
 +		Q_snprintf( line, sizeof( line ), "\"%s\" --dir \"%s\" --check-json \"%s\" --no-color", exe, dir, out );
 +		memset( &si, 0, sizeof( si ));
 +		si.cb = sizeof( si );
++		if( !show )
++		{
++			// a program that starts it again in its own way (a security program looking at a new file) finds it hidden too
++			si.dwFlags = STARTF_USESHOWWINDOW;
++			si.wShowWindow = SW_HIDE;
++		}
 +		memset( &pi, 0, sizeof( pi ));
-+		if( !CreateProcessA( exe, line, NULL, NULL, FALSE, CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS, NULL, dir, &si, &pi ))
++		if( !CreateProcessA( exe, line, NULL, NULL, FALSE, ( show ? CREATE_NEW_CONSOLE : CREATE_NO_WINDOW ) | BELOW_NORMAL_PRIORITY_CLASS, NULL, dir, &si, &pi ))
 +		{
 +			Con_Reportf( "H9 UPDATE: the updater's check could not start (%lu)\n", GetLastError( ));
 +			return;
@@ -30075,7 +30115,7 @@ index c1b3ef13..553588fc 100644
  		Con_DrawConsole();
  		Con_DrawDebug(); // must be last
 diff --git a/engine/client/client.h b/engine/client/client.h
-index e5db2dac..36172ee9 100644
+index e5db2da..2f093d1 100644
 --- a/engine/client/client.h
 +++ b/engine/client/client.h
 @@ -145,6 +145,11 @@ typedef struct
@@ -30126,20 +30166,21 @@ index e5db2dac..36172ee9 100644
  extern convar_t	m_ignore;
  extern convar_t	r_showtree;
  extern convar_t	ui_renderworld;
-@@ -803,6 +814,12 @@ void CL_SendGoldSrcConnectPacket( netadr_t adr, int challenge, const void *ticke
+@@ -803,6 +814,13 @@ void CL_SendGoldSrcConnectPacket( netadr_t adr, int challenge, const void *ticke
  void CL_NotifyServerListResponse( void );
  qboolean CL_NetRequestSend( net_request_t *nr );
  void CL_Escape_f( void );
 +void CL_H9Srv_Init( void ); // H9: the server browser's chain (cl_h9auth.c)
 +void CL_H9Upd_Init( void ); // H9: the main menu's Update Game (cl_h9update.c)
 +qboolean CL_H9Upd_Updater( char *dir, size_t dirsize, char *exe, size_t size ); // H9: the game's folder and its updater; false: it has none
++qboolean CL_H9Upd_ShowChecks( const char *dir ); // H9: the player wants to see the updater's window during a check (updater.ini)
 +void CL_H9Ships_Init( void ); // H9: boarding a ship of the central roleplay store (cl_h9ships.c)
 +void CL_H9Ships_Frame( void );
 +const char *CL_H9Ships_Who( void );
  
  //
  // cl_demo.c
-@@ -953,6 +970,7 @@ void CL_ParseTempEntity( sizebuf_t *msg, connprotocol_t proto );
+@@ -953,6 +971,7 @@ void CL_ParseTempEntity( sizebuf_t *msg, connprotocol_t proto );
  qboolean CL_DispatchUserMessage( const char *pszName, int iSize, void *pbuf );
  qboolean CL_RequestMissingResources( void );
  void CL_RegisterResources( sizebuf_t *msg, connprotocol_t proto );
@@ -30147,7 +30188,7 @@ index e5db2dac..36172ee9 100644
  void CL_ParseServerTime( sizebuf_t *msg, connprotocol_t proto );
  void CL_ParseUserMessage( sizebuf_t *msg, int svc_num, connprotocol_t proto );
  void CL_ParseTextMessage( sizebuf_t *msg );
-@@ -996,6 +1014,11 @@ int R_GetSpriteTexture( const model_t *m_pSpriteModel, int frame );
+@@ -996,6 +1015,11 @@ int R_GetSpriteTexture( const model_t *m_pSpriteModel, int frame );
  void CL_InitNetgraph( void );
  void SCR_DrawNetGraph( void );
  
@@ -30159,7 +30200,7 @@ index e5db2dac..36172ee9 100644
  //
  // cl_view.c
  //
-@@ -1006,6 +1029,11 @@ qboolean V_PreRender( void );
+@@ -1006,6 +1030,11 @@ qboolean V_PreRender( void );
  void V_PostRender( void );
  void V_RenderView( void );
  
@@ -30171,7 +30212,7 @@ index e5db2dac..36172ee9 100644
  //
  // cl_pmove.c
  //
-@@ -1031,6 +1059,11 @@ void CL_SetIdealPitch( void );
+@@ -1031,6 +1060,11 @@ void CL_SetIdealPitch( void );
  //
  void CL_ParseQuakeMessage( sizebuf_t *msg );
  
@@ -30183,7 +30224,7 @@ index e5db2dac..36172ee9 100644
  //
  // cl_frame.c
  //
-@@ -1060,6 +1093,12 @@ remap_info_t *CL_GetRemapInfoForEntity( cl_entity_t *e );
+@@ -1060,6 +1094,12 @@ remap_info_t *CL_GetRemapInfoForEntity( cl_entity_t *e );
  qboolean CL_EntitySetRemapColors( cl_entity_t *e, model_t *mod, int top, int bottom );
  void CL_ClearAllRemaps( void );
  
@@ -30196,7 +30237,7 @@ index e5db2dac..36172ee9 100644
  //
  // cl_render.c
  //
-@@ -1074,12 +1113,41 @@ const ref_overview_t *GL_GetOverviewParms( void );
+@@ -1074,12 +1114,41 @@ const ref_overview_t *GL_GetOverviewParms( void );
  //
  qboolean CL_ConvertImageToWAD3( const char *filename );
  
@@ -30238,7 +30279,7 @@ index e5db2dac..36172ee9 100644
  //
  // cl_tent.c
  //
-@@ -1180,10 +1248,20 @@ void S_ExtraUpdate( void );
+@@ -1180,10 +1249,20 @@ void S_ExtraUpdate( void );
  void UI_UnloadProgs( void );
  qboolean UI_LoadProgs( void );
  void UI_UpdateMenu( float realtime );
@@ -30259,7 +30300,7 @@ index e5db2dac..36172ee9 100644
  void UI_GetCursorPos( int *pos_x, int *pos_y );
  void UI_SetCursorPos( int pos_x, int pos_y );
  void UI_ShowCursor( qboolean show );
-@@ -1234,6 +1312,7 @@ void SCR_FreeCinematic( void );
+@@ -1234,6 +1313,7 @@ void SCR_FreeCinematic( void );
  qboolean SCR_PlayCinematic( const char *name );
  qboolean SCR_DrawCinematic( void );
  qboolean SCR_NextMovie( void );
@@ -30267,7 +30308,7 @@ index e5db2dac..36172ee9 100644
  void SCR_RunCinematic( void );
  void SCR_StopCinematic( void );
  void CL_PlayVideo_f( void );
-@@ -1265,6 +1344,7 @@ qboolean Cmd_GetKeysList( const char *s, char *completedname, int length, qboole
+@@ -1265,6 +1345,7 @@ qboolean Cmd_GetKeysList( const char *s, char *completedname, int length, qboole
  //
  void ID_Init( void );
  void ID_GetMD5ForAddress( char *key, netadr_t adr, size_t size );
