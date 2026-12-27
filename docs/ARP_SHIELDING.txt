@@ -32,6 +32,8 @@ A blue one made is still contraband, and Pyrope is a smuggled crystal itself; Vo
    does the same: off, or on with the strongest you carry. You may do it at any time.
  * One is on at a time. If you use another one, it changes over to that one.
  * Everybody sees the field in its colour. You see a little of it at the edges of your own view, and a bar with its colour and what is left.
+ * In third person you see your own from every side, from the front (cam_idealyaw 180) too. While you walk, run or crouch it keeps its size and
+   its place around you; in a dive, a roll or another stunt it goes with the body.
  * At every hit the field is red for a moment.
  * When nothing is left the field cracks and flies apart, and the item is used up. What the last hit had left over goes through to you.
  * Death, the loss of the item and a map change switch it off. After a login it is off until you use it.

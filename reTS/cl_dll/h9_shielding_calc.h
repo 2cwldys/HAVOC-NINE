@@ -242,6 +242,66 @@ inline void Fit(const float *bones, int stride, int n, float *mid, float *axis, 
 		half = radius;
 }
 
+// v turned about the vertical by yaw degrees
+inline void Turn(const float *v, float yaw, float *out)
+{
+	const float a = yaw * 3.14159265f / 180, c = cosf(a), s = sinf(a), x = v[0], y = v[1];
+	out[0] = x * c - y * s;
+	out[1] = x * s + y * c;
+	out[2] = v[2];
+}
+
+// A shell as its wearer carries it: what Fit asks for changes with every step he runs (his height by 8 units, the middle by 10, and it tilts), and
+// a shell that did the same would bounce. While his legs walk, run or crouch (walks) it is held as it is, and goes on to the average of what his
+// pose asks for only when that is far off (he crouched, he stood up). In a stunt, which moves the whole body, it follows the pose.
+// s: the middle from his origin and the axis, both by the way he faces, then the radius and the half height
+enum { SH_MID = 0, SH_AXIS = 3, SH_RADIUS = 6, SH_HALF = 7, SH_COUNT = 8 };
+struct Steady
+{
+	bool has, goes; // goes: on its way to the average
+	float at;
+	float average[SH_COUNT], held[SH_COUNT];
+};
+inline float Apart(const float *a, const float *b)
+{
+	float most = 0;
+	for (int i = 0; i < SH_COUNT; i++)
+	{
+		const float d = fabsf(a[i] - b[i]) * (i >= SH_AXIS && i < SH_RADIUS ? 30.0f : 1.0f); // a tilt as the units it moves the shell's end
+		most = d > most ? d : most;
+	}
+	return most;
+}
+inline void Settle(Steady &t, const float *asked, float now, bool walks)
+{
+	const float FAR_OFF = 6.0f, THERE = 0.6f, dt = now - t.at;
+	t.at = now;
+	if (!t.has || dt < 0 || dt > 0.25f) // just seen
+	{
+		for (int i = 0; i < SH_COUNT; i++)
+			t.average[i] = t.held[i] = asked[i];
+		t.has = true;
+		t.goes = false;
+		return;
+	}
+	if (!walks)
+	{
+		const float k = 1 - expf(-18.0f * dt);
+		for (int i = 0; i < SH_COUNT; i++)
+			t.average[i] = t.held[i] += (asked[i] - t.held[i]) * (i < SH_AXIS ? 1 - (1 - k) * (1 - k) * (1 - k) : k);
+		t.goes = false;
+		return;
+	}
+	const float ka = 1 - expf(-(2.5f + 22.0f * Smooth((Apart(asked, t.average) - 12.0f) / 10.0f)) * dt);
+	for (int i = 0; i < SH_COUNT; i++)
+		t.average[i] += (asked[i] - t.average[i]) * ka;
+	const float off = Apart(t.average, t.held);
+	t.goes = off > FAR_OFF || (t.goes && off > THERE);
+	const float kh = t.goes ? 1 - expf(-(6.0f + 14.0f * Smooth((off - 12.0f) / 10.0f)) * dt) : 0;
+	for (int i = 0; i < SH_COUNT; i++)
+		t.held[i] += (t.average[i] - t.held[i]) * kh;
+}
+
 // The shell's two directions across its axis: the way the player faces and his left, turned with the axis as it leans away from upright. The axis
 // never points straight down
 inline void Across(const float *axis, float yaw, float *front, float *side)

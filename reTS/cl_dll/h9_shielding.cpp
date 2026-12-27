@@ -8,7 +8,8 @@ h9_shielding.cpp -- H9: combat shielding: the shell about whoever has one on, it
 The server says who has one, in which colour and how much is left (the message H9Shld, dlls/h9_shielding.cpp); a server without it never does. What is drawn
 is h9_shielding_calc.h's, with the sprites of modelling/make-shielding-sprites.py: light added to the picture, so nothing of the player is hidden.
 
-A shell follows the bones of the model as it was drawn this frame, so it fits every model and pose. Somebody who was not drawn has none. Faint players (a
+A shell is made after the bones of the model as it was drawn this frame, so it fits every model and pose; on his feet its wearer carries it unmoved
+by his steps (h9sh::Settle). Somebody who was not drawn has none. Faint players (a
 cloak, a powerup) have theirs only while it is hit. My own in first person is seen from within: only toward the edges of the view, fainter than the others'.
 Near shells have the most triangles, those farther than FAR_AWAY are not drawn.
 
@@ -73,9 +74,9 @@ struct Worn
 	float hitWorld[3];           // the last one's, in the world
 	// where the body is
 	int frame;       // the frame the body was last drawn in
-	float seenAt;
 	float mid[3], axis[3], radius, half, yaw;
 	bool placed;
+	h9sh::Steady steady;
 };
 
 Worn s_worn[SLOTS];
@@ -84,7 +85,8 @@ Worn s_worn[SLOTS];
 struct Own
 {
 	int frame = -10; // the frame my first person body was last set up in
-	float mid[3], axis[3], radius, half;
+	float base[3], mid[3], axis[3], radius, half; // base: where I stand
+	h9sh::Steady steady = {};
 	bool held;
 	float at, rel[3], axisNow[3], radiusNow, halfNow;
 };
@@ -467,6 +469,29 @@ void KeepEnd(bool had, const float* was, float* axis)
 		axis[a] = -axis[a];
 }
 
+// What the pose asks for, and what the wearer carries of it (h9sh::Settle)
+void Carry(h9sh::Steady& t, const float* base, float yaw, bool walks, float now, float* mid, float* axis, float& radius, float& half)
+{
+	float s[h9sh::SH_COUNT];
+	const float from[3] = {mid[0] - base[0], mid[1] - base[1], mid[2] - base[2]};
+	h9sh::Turn(from, -yaw, s + h9sh::SH_MID);
+	h9sh::Turn(axis, -yaw, s + h9sh::SH_AXIS);
+	KeepEnd(t.has, t.held + h9sh::SH_AXIS, s + h9sh::SH_AXIS);
+	s[h9sh::SH_RADIUS] = radius;
+	s[h9sh::SH_HALF] = half;
+	h9sh::Settle(t, s, now, walks);
+	h9sh::Turn(t.held + h9sh::SH_MID, yaw, mid);
+	h9sh::Turn(t.held + h9sh::SH_AXIS, yaw, axis);
+	const float l = sqrtf(h9sh::Dot(axis, axis));
+	for (int a = 0; a < 3; a++)
+	{
+		mid[a] += base[a];
+		axis[a] = l > 0.01f ? axis[a] / l : (a == 2 ? 1.0f : 0.0f);
+	}
+	radius = t.held[h9sh::SH_RADIUS];
+	half = t.held[h9sh::SH_HALF];
+}
+
 // My pose without a body of mine in the frame (cl_h9_body 0, TS's own hands, or the body is behind the eye): my own model in the sequence I play, its
 // legs in the gait's. False: the model keeps that sequence in a file of its own
 bool FitPose(const cl_entity_t* ent)
@@ -525,6 +550,10 @@ void PlaceOwn(Worn& w, const cl_entity_t* ent, int drawn, float now)
 		o.radius = 25;
 		o.half = low ? 26.0f : 41.0f;
 	}
+	if (o.frame != drawn)
+		VectorCopy(ent->origin, o.base);
+	const entity_state_t* legs = IEngineStudio.GetPlayerState(ent->index - 1);
+	Carry(o.steady, o.base, v_angles[YAW], legs != nullptr && legs->gaitsequence != 0, now, o.mid, o.axis, o.radius, o.half);
 	const float dt = now - o.at;
 	const bool fresh = !o.held || dt < 0 || dt > 0.25f;
 	KeepEnd(!fresh, o.axisNow, o.axis);
@@ -561,37 +590,23 @@ void H9Shielding_Body(const void* studiohdr, const float (*bones)[3][4], const f
 	FitBones(studiohdr, bones, s_own.mid, s_own.axis, s_own.radius, s_own.half);
 	const float* stands = H9Body_Origin(); // the body is drawn behind the eye: the shell stands where he does
 	for (int a = 0; a < 3; a++)
+	{
 		s_own.mid[a] += stands[a] - origin[a];
+		s_own.base[a] = stands[a];
+	}
 	s_own.frame = s_frame;
 }
 
-void H9Shielding_Player(int entindex, const void* studiohdr, const float (*bones)[3][4], float yaw)
+void H9Shielding_Player(int entindex, const void* studiohdr, const float (*bones)[3][4], const float* origin, float yaw, bool walks)
 {
 	if (entindex < 1 || entindex >= SLOTS || studiohdr == nullptr)
 		return;
 	Worn& w = s_worn[entindex];
 	if (w.colour == 0 && (w.wasColour == 0 || w.brokeAt > 0 || Now() - w.since > h9sh::LOWER_TIME)) // the pieces stay where it broke
 		return;
-	float mid[3], axis[3], radius, half;
-	FitBones(studiohdr, bones, mid, axis, radius, half);
-	KeepEnd(w.placed, w.axis, axis);
-
-	// eased over a few frames, so that an arm that swings does not shake it; a jump of the body is followed at once
-	const float now = Now(), dt = now - w.seenAt;
-	const float moved = fabsf(mid[0] - w.mid[0]) + fabsf(mid[1] - w.mid[1]) + fabsf(mid[2] - w.mid[2]);
-	const float k = !w.placed || dt < 0 || dt > 0.25f || moved > 40 ? 1.0f : 1 - expf(-18.0f * dt);
-	for (int a = 0; a < 3; a++)
-	{
-		w.mid[a] += (mid[a] - w.mid[a]) * (k < 1 ? 1 - (1 - k) * (1 - k) * (1 - k) : 1.0f);
-		w.axis[a] += (axis[a] - w.axis[a]) * k;
-	}
-	const float l = sqrtf(h9sh::Dot(w.axis, w.axis));
-	for (int a = 0; a < 3; a++)
-		w.axis[a] = l > 0.01f ? w.axis[a] / l : axis[a];
-	w.radius += (radius - w.radius) * k;
-	w.half += (half - w.half) * k;
+	FitBones(studiohdr, bones, w.mid, w.axis, w.radius, w.half);
+	Carry(w.steady, origin, yaw, walks, Now(), w.mid, w.axis, w.radius, w.half);
 	w.yaw = yaw;
-	w.seenAt = now;
 	w.placed = true;
 	w.frame = s_frame;
 }
@@ -604,7 +619,7 @@ void H9Shielding_Draw()
 	const float now = Now();
 	const int me = Local();
 	bool begun = false;
-	Vector forward, right, up;
+	Vector eye, forward, right, up;
 	Painter painter;
 	for (int i = 1; i < SLOTS; i++)
 	{
@@ -651,7 +666,9 @@ void H9Shielding_Draw()
 			if (!Sprites())
 				return;
 			begun = true;
-			AngleVectors(v_angles, forward, right, up);
+			// the camera that draws, not v_angles: in third person that is the way the player looks, and a camera in front of him
+			// would have his shell behind the eye
+			IEngineStudio.GetViewInfo(eye, up, right, forward);
 			gEngfuncs.pTriAPI->RenderMode(kRenderTransAdd);
 			gEngfuncs.pTriAPI->CullFace(TRI_NONE);
 			gEngfuncs.pTriAPI->Brightness(1);
