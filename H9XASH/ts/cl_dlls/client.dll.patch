@@ -3598,7 +3598,7 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    h9_healfx.cpp: the message H9Heal has a player, or 0 and an entity: an NPC, its middle and size from its box.
    h9_gore.cpp PoolShare: the pool under a creature that is no player and no corpse of one is 0.75 of what it was. All others are as before.
    Seen in a hidden game: the field at cam_idealyaw 0, 90, -90 and 180, looking level, up and down, hit and breaking; crouching; first person as before.
-   Running: worked out on the run and walk of a player's model (the field's middle moved 10 units up and down with the steps, now 0), not seen in
-   a game yet. Not seen yet either: an NPC's healing effect and a mutant's pool.
+   Running, on a player who really walks and runs: the same size and place in every picture (the field's middle moved 10 units up and down with
+   the steps before, now 0). The healing effect around an NPC on h9_tsrp_newbyzantium. Not seen in a game yet: a mutant's pool.
    BUILT 2026-12-27 (4739072 bytes): client.dll SHA256
    B4DCFFE12F8A58FCD14135F2E5411DFAC2F04ED74AD8328CAC2AA739F3A7ADC9.
