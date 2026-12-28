@@ -21,8 +21,8 @@
       are game data and stay in;
     - logs, process ids, backups (*.bak*), temporary and junk files.
   A new player then starts from the stock files a fresh install would have:
-    - ts\config.cfg from TS 3.0: H9XASH\ts\config.stock.cfg, or reTS\game\ts or ts3.0\ts
-      beside H9XASH;
+    - no ts\config.cfg at all: the engine runs ts\config.stock.cfg while there is none, so a ZIP
+      unpacked over an older install leaves the player's own alone;
     - networking.ini and terms_seen.ini from the overlay templates (xash3d-h9-patches\overlay);
     - tempdecal.wad from TS 3.0, when there is one.
   Every config-like file left (.cfg .ini .lst .rc .json) is then scrubbed line by line:
@@ -63,7 +63,7 @@
   the build and every file's path, size, SHA-256 and mode, and each distinct file once,
   named by its SHA-256. havoc9.org serves that folder as /files/, and the updater downloads
   only the files a player's folder lacks or has changed. The files a new player starts from
-  (the stock config.cfg, networking.ini, terms_seen.ini and tempdecal.wad above) go in as seeds, which the
+  (networking.ini, terms_seen.ini and tempdecal.wad above) go in as seeds, which the
   updater puts only where a player has none. Files neither this release nor the one before
   it names are removed. Copy the folder to the site's files/ (tools\updater\
   README_UPDATER.txt, section 3).
@@ -251,7 +251,6 @@ $SkipNames += @('plugins-arp.ini', 'custom.cfg', 'custom.ini', 'plugins-custom.i
 # Files a new player gets from a stock source instead. Relative to H9XASH, then the candidates
 # relative to the folder H9XASH sits in.
 $Replacements = @(
-    @{ At = 'ts\config.cfg'; From = @('H9XASH\ts\config.stock.cfg', 'reTS\game\ts\config.cfg', 'ts3.0\ts\config.cfg'); Fallback = 'scrub' },
     @{ At = 'networking.ini'; From = @('xash3d-h9-patches\overlay\networking.ini'); Fallback = 'scrub' },
     # which version of the mods pages' terms this player agreed to: a new player's is always the template's 0
     @{ At = 'terms_seen.ini'; From = @('xash3d-h9-patches\overlay\terms_seen.ini'); Fallback = 'drop' },
@@ -266,7 +265,7 @@ $Essentials = @('HAVOC 9.exe', 'xash.dll', 'menu.dll', 'ref_gl.dll', 'SDL2.dll',
     'h9xash.bat', 'h9_userid.ps1', 'h9_networking.ps1', 'h9_cacerts.ps1', 'h9_vcruntime.ps1', 'redist\vc14-x86\msvcp140.dll', 'redist\vc14-x86\vcruntime140.dll', 'enter_userid.cmd',
     'clear_mods.bat', 'h9_clear_mods.ps1',
     'ts\liblist.gam', 'ts\gameinfo.txt', 'ts\delta.lst', 'ts\dlls\mp.dll', 'ts\cl_dlls\client.dll',
-    'ts\autoexec.cfg', 'ts\userconfig.cfg', 'ts\addons\metamod\plugins.ini',
+    'ts\autoexec.cfg', 'ts\userconfig.cfg', 'ts\config.stock.cfg', 'ts\addons\metamod\plugins.ini',
     'ts\addons\amxmodx\configs\plugins.ini', 'ts\addons\amxmodx\configs\amxx.cfg')
 # The game server's certificate list, and the clean one (Mozilla's, tracked) h9_cacerts.ps1 makes it from on every launch.
 $CertList = 'ts\addons\amxmodx\data\amxx_easy_http_cacert.pem'

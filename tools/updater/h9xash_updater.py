@@ -996,8 +996,8 @@ class WebSource(Source):
 
 
 # Files a new install starts from, copied only when the install has none: the player edits them
-# afterwards, so they are never owned, replaced or removed. (h9xash.bat makes ts\config.cfg from
-# ts\config.stock.cfg itself.)
+# afterwards, so they are never owned, replaced or removed. (ts\config.cfg is not among
+# them: the engine runs ts\config.stock.cfg while there is none.)
 SEEDS = ['networking.ini', 'terms_seen.ini', 'ts\\tempdecal.wad']
 
 

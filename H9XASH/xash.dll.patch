@@ -65,6 +65,7 @@ engine-h9-png, -radio, -hdsky, -maptitles, -subbsp, -ships, -cursor, -update, -f
 engine-h9-png, -radio, -hdsky, -maptitles, -subbsp, -ships, -cursor, -update, -follow, -gamemusic, -sharedtex and -gamename.patch (PATCH_CHANGELOG.md); engine-h9-reliableburst.patch (a player's userinfo update goes into the server's shared reliable buffer only whole, and waits for a later frame when it does not fit: dozens of players renamed or moved at once, as a plugin does with 63 bots, left an update cut off at the end of that buffer, which every client read as an unreadable message and fell over; a dropped player's update spills into each client's own reliable stream when the shared one is full, and an overflow from any other writer drops that frame's shared messages and resends everyone's userinfo instead of sending them cut off), engine-h9-userinfo.patch and engine-h9-userinfo-client.patch (a player's userinfo holds 1024 bytes on the server and the client, so the game's team key fits; the connect packet and what other players get stay at 255), engine-h9-serverinfo.patch (bots and the auth flag in a server's info reply, a GoldSrc server's bots apart from its players), engine-h9-joinscreen.patch (join screen), engine-h9-link.patch (this game's id kept DPAPI-protected in user_id.ini and read by the engine; h9_link and h9_unlink link it to a havoc9.org account, a link checked with its own site; see docs\CUSTOM_XASH_USERID.txt), engine-h9-deltacounter.patch (no delta-wrap reconnect), engine-h9-overflowlog.patch (limit messages also in logs\h9_overflow.log), engine-h9-framesize.patch (a frame up to 48 KB, not 16), engine-h9-vguitype.patch, engine-h9-serverauth.patch, engine-h9-webwarm.patch, engine-h9-intro.patch (ts_intro), engine-h9-printhook.patch (a client.dll that hooks H9Print gets each line the server prints to its console, svc_print, as well: Strategy shows the server console's say as a notice), engine-h9-tlsverify.patch (no https without the list of trusted certificates, and why a certificate was refused in plain words), mbedtls-h9-emptyaki.patch (mbedTLS takes a root whose authority key identifier is empty, as Avast's is), engine-h9-banid.patch (a ban by id holds); engine-h9-outs.patch (the server's plugins read who was kicked or banned from _h9sv_outs; banid takes the id a plugin has, a #userid, and a player who left a moment ago, so amx_ban and the ban menu hold), engine-h9-webmotd.patch (browser build: no splash picture from a friend's own game), engine-h9-mods.patch (mods in folders of their own, ts_mods, loaded over ts without a DLL or a config in them; h9_mod, -nomods), engine-h9-menurepair.patch (h9_update repair: every game file read in full and the published one put back)
 Rebuilt 2026-12-27: engine-h9-hiddencheck.patch: the updater the game starts by itself is hidden, or has a window with game_checks = 1 in updater.ini. Built with waf from the whole chain in a tree of its own; no path of the PC it was built on is in it. 4247040 bytes, SHA256 711941B307CD1597A2DBADE98C79A44C9CE362E053BD9709DE32ECE095CB771A
 Rebuilt 2026-12-27 (evening): engine-h9-updatewait.patch: the main menu says Checking for updates until the files are compared, then Up to Date or Ahead of Update the moment that is done. Built with waf from the whole chain in a tree of its own. 4247040 bytes, SHA256 1B0B77772E6D1922DEED22EF5252EB7EE7909B2705F9FE930958EBDFD824D2D1.
+engine-h9-png, -radio, -hdsky, -maptitles, -subbsp, -ships, -cursor, -update, -follow, -gamemusic, -sharedtex and -gamename.patch (PATCH_CHANGELOG.md); engine-h9-reliableburst.patch (a player's userinfo update goes into the server's shared reliable buffer only whole, and waits for a later frame when it does not fit: dozens of players renamed or moved at once, as a plugin does with 63 bots, left an update cut off at the end of that buffer, which every client read as an unreadable message and fell over; a dropped player's update spills into each client's own reliable stream when the shared one is full, and an overflow from any other writer drops that frame's shared messages and resends everyone's userinfo instead of sending them cut off), engine-h9-userinfo.patch and engine-h9-userinfo-client.patch (a player's userinfo holds 1024 bytes on the server and the client, so the game's team key fits; the connect packet and what other players get stay at 255), engine-h9-serverinfo.patch (bots and the auth flag in a server's info reply, a GoldSrc server's bots apart from its players), engine-h9-joinscreen.patch (join screen), engine-h9-link.patch (this game's id kept DPAPI-protected in user_id.ini and read by the engine; h9_link and h9_unlink link it to a havoc9.org account, a link checked with its own site; see docs\CUSTOM_XASH_USERID.txt), engine-h9-deltacounter.patch (no delta-wrap reconnect), engine-h9-overflowlog.patch (limit messages also in logs\h9_overflow.log), engine-h9-framesize.patch (a frame up to 48 KB, not 16), engine-h9-vguitype.patch, engine-h9-serverauth.patch, engine-h9-webwarm.patch, engine-h9-intro.patch (ts_intro), engine-h9-printhook.patch (a client.dll that hooks H9Print gets each line the server prints to its console, svc_print, as well: Strategy shows the server console's say as a notice), engine-h9-tlsverify.patch (no https without the list of trusted certificates, and why a certificate was refused in plain words), mbedtls-h9-emptyaki.patch (mbedTLS takes a root whose authority key identifier is empty, as Avast's is), engine-h9-banid.patch (a ban by id holds); engine-h9-outs.patch (the server's plugins read who was kicked or banned from _h9sv_outs; banid takes the id a plugin has, a #userid, and a player who left a moment ago, so amx_ban and the ban menu hold), engine-h9-webmotd.patch (browser build: no splash picture from a friend's own game), engine-h9-mods.patch (mods in folders of their own, ts_mods, loaded over ts without a DLL or a config in them; h9_mod, -nomods), engine-h9-menurepair.patch (h9_update repair: every game file read in full and the published one put back), engine-h9-hiddencheck.patch (the updater the game starts by itself is hidden, unless updater.ini says otherwise), engine-h9-updatewait.patch (Checking for updates until the files are compared), engine-h9-stockcfg.patch (without a config.cfg the game starts from ts\config.stock.cfg), h9_chatmax in engine-h9-chatinput.patch (the say: line takes no more than is sent)
 == Patch history ==
 Generated Wed 10/21/2026 23:42:15.60, from branch h9 at 7129989e, upstream FWGS master e8d773ea:
 Working tree status for these paths (anything listed is not committed, and is in the diff):
@@ -17436,6 +17437,112 @@ Lines of the previous diff that this build replaced, kept here:
 +	upd.republished = !upd.older && !Q_strcmp( cl_h9upd.string, "1" );
 Diff sha256 5697f22712086254b98c9ca2e87de3e35c8842518c14427255c6940657271f28, the diff below.
 
+Generated Mon 12/28/2026 17:29:16.52, from branch h9 at e8d773ea, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M common/const.h
+ M common/port.h
+ M common/xash3d_types.h
+ M engine/client/avi/avi_ffmpeg.c
+ M engine/client/avi/avi_ffmpeg.h
+ M engine/client/cl_custom.c
+ M engine/client/cl_frame.c
+ M engine/client/cl_main.c
+ M engine/client/cl_scrn.c
+ M engine/client/cl_sprite.c
+ M engine/client/cl_steam.c
+ M engine/client/cl_tent.c
+ M engine/client/cl_video.c
+ M engine/client/cl_view.c
+ M engine/client/client.h
+ M engine/client/console.c
+ M engine/client/dll_int/cl_game.c
+ M engine/client/dll_int/cl_gameui.c
+ M engine/client/dll_int/ref_common.c
+ M engine/client/identification.c
+ M engine/client/input/in_keys.c
+ M engine/client/input/input.c
+ M engine/client/parse/cl_parse.c
+ M engine/client/parse/cl_parse_gs.c
+ M engine/client/sound/s_load.c
+ M engine/client/sound/s_main.c
+ M engine/client/sound/s_stream.c
+ M engine/client/soundlib/snd_main.c
+ M engine/client/vgui/vgui_draw.c
+ M engine/common/cmd.c
+ M engine/common/common.h
+ M engine/common/con_utils.c
+ M engine/common/cvar.c
+ M engine/common/dedicated.c
+ M engine/common/filesystem_engine.c
+ M engine/common/host.c
+ M engine/common/host_state.c
+ M engine/common/http/net_http_tls.c
+ M engine/common/http/net_http_tls.h
+ M engine/common/http/net_http_xash.c
+ M engine/common/infostring.c
+ M engine/common/mod_bmodel.c
+ M engine/common/mod_local.h
+ M engine/common/mod_studio.c
+ M engine/common/model.c
+ M engine/common/net_buffer.c
+ M engine/common/net_chan.c
+ M engine/common/net_encode.c
+ M engine/common/net_ws.c
+ M engine/common/net_ws.h
+ M engine/common/protocol.h
+ M engine/common/soundlib/snd_utils.c
+ M engine/common/soundlib/soundlib.h
+ M engine/common/sys_con.c
+ M engine/common/system.c
+ M engine/menu_int.h
+ M engine/platform/platform.h
+ M engine/platform/posix/lib_posix.c
+ M engine/platform/sdl2/host_sdl2.c
+ M engine/platform/sdl2/in_sdl2.c
+ M engine/platform/sdl2/platform_sdl2.h
+ M engine/platform/sdl2/s_sdl2.c
+ M engine/platform/sdl2/vid_sdl2.c
+ M engine/server/server.h
+ M engine/server/sv_client.c
+ M engine/server/sv_filter.c
+ M engine/server/sv_frame.c
+ M engine/server/sv_game.c
+ M engine/server/sv_init.c
+ M engine/server/sv_main.c
+ M engine/server/sv_phys.c
+ M engine/studio.h
+ M engine/wscript
+?? engine/client/cl_avatar.c
+?? engine/client/cl_h9auth.c
+?? engine/client/cl_h9browse.c
+?? engine/client/cl_h9join.c
+?? engine/client/cl_h9link.c
+?? engine/client/cl_h9listen.c
+?? engine/client/cl_h9modget.c
+?? engine/client/cl_h9ships.c
+?? engine/client/cl_h9update.c
+?? engine/client/cl_h9warm.c
+?? engine/client/cl_idproof.c
+?? engine/client/cl_motd.c
+?? engine/client/cl_motd.h
+?? engine/client/cl_presence.c
+?? engine/client/cl_travel.c
+?? engine/client/soundlib/snd_http.c
+?? engine/common/h9_mods.c
+?? engine/common/h9_mods.h
+?? engine/common/h9_overflowlog.c
+?? engine/common/h9_release.c
+?? engine/common/msr_webauth.h
+?? engine/common/net_h9p2p.c
+?? engine/platform/emscripten/
+ M include/build.h
+ M include/buildenums.h
+ M include/library_suffix.h
+ M src/library_suffix.c
+Commits on h9 since upstream that touch these paths, oldest first:
+In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
+Diff sha256 f773a18ae76ee9943450e9b11616aff755495d8ead4e5237e4e008eda1137bbc, the diff below.
+
 diff --git a/common/const.h b/common/const.h
 index f6189d03..68b2fcc5 100644
 --- a/common/const.h
@@ -22420,7 +22527,7 @@ index 00000000..27324d17
 +#endif // XASH_EMSCRIPTEN
 diff --git a/engine/client/cl_h9modget.c b/engine/client/cl_h9modget.c
 new file mode 100644
-index 0000000..5e5310a
+index 00000000..5e5310a2
 --- /dev/null
 +++ b/engine/client/cl_h9modget.c
 @@ -0,0 +1,588 @@
@@ -23519,7 +23626,7 @@ index 00000000..8244e2da
 +#endif
 diff --git a/engine/client/cl_h9update.c b/engine/client/cl_h9update.c
 new file mode 100644
-index 0000000..7464051
+index 00000000..7464051a
 --- /dev/null
 +++ b/engine/client/cl_h9update.c
 @@ -0,0 +1,845 @@
@@ -25024,7 +25131,7 @@ index 00000000..539deb9c
 +
 +#endif // H9_IDPROOF_SELFTEST
 diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
-index 39e4f9c2..0e708ba9 100644
+index 39e4f9c2..45f32b3f 100644
 --- a/engine/client/cl_main.c
 +++ b/engine/client/cl_main.c
 @@ -16,6 +16,8 @@ GNU General Public License for more details.
@@ -30173,7 +30280,7 @@ index c1b3ef13..553588fc 100644
  		Con_DrawConsole();
  		Con_DrawDebug(); // must be last
 diff --git a/engine/client/client.h b/engine/client/client.h
-index e5db2da..2f093d1 100644
+index e5db2dac..3598797b 100644
 --- a/engine/client/client.h
 +++ b/engine/client/client.h
 @@ -145,6 +145,11 @@ typedef struct
@@ -30376,7 +30483,7 @@ index e5db2da..2f093d1 100644
  //
  // titles.c
 diff --git a/engine/client/console.c b/engine/client/console.c
-index f4cb6806..51b8a9c5 100644
+index f4cb6806..c7db82f6 100644
 --- a/engine/client/console.c
 +++ b/engine/client/console.c
 @@ -25,6 +25,7 @@ GNU General Public License for more details.
@@ -30387,7 +30494,7 @@ index f4cb6806..51b8a9c5 100644
  CVAR_DEFINE_AUTO( con_fontsize, "1", FCVAR_ARCHIVE, "console font number (0, 1 or 2)" );
  static CVAR_DEFINE_AUTO( con_fontrender, "2", FCVAR_ARCHIVE, "console font render mode (0: additive, 1: holes, 2: trans)" );
  static CVAR_DEFINE_AUTO( con_charset, "cp1251", FCVAR_ARCHIVE, "console font charset (only cp1251 supported now)" );
-@@ -32,13 +33,53 @@ static CVAR_DEFINE_AUTO( con_fontscale, "1.0", FCVAR_ARCHIVE, "scale font textur
+@@ -32,13 +33,55 @@ static CVAR_DEFINE_AUTO( con_fontscale, "1.0", FCVAR_ARCHIVE, "scale font textur
  static CVAR_DEFINE_AUTO( con_fontnum, "-1", FCVAR_ARCHIVE, "console font number (0, 1 or 2), -1 for autoselect" );
  static CVAR_DEFINE_AUTO( con_color, "240 180 24", FCVAR_ARCHIVE, "set a custom console color" );
  static CVAR_DEFINE_AUTO( scr_drawversion, "1", FCVAR_ARCHIVE, "draw version in menu or screenshots, doesn't affect console" );
@@ -30396,6 +30503,8 @@ index f4cb6806..51b8a9c5 100644
  static CVAR_DEFINE_AUTO( con_showcompletion, "1", FCVAR_ARCHIVE, "perform simplified autocompletion while typing" );
 +// H9: pixels the say: line is raised, so that it clears the game's HUD in the lower left (0 is where the chat lines end)
 +static CVAR_DEFINE_AUTO( h9_chatraise, "16", FCVAR_ARCHIVE, "raise the chat input line by this many pixels, clear of the HUD in the lower left" );
++// H9: how much the say: line may hold. The game sets it as the line opens to what it will send, so nobody types text that is cut off
++static CVAR_DEFINE_AUTO( h9_chatmax, "0", 0, "bytes the chat input line may hold, 0 is as many as fit in it (the game sets it while the line is open)" );
  
  static int g_codepage = 0;
  
@@ -30441,7 +30550,7 @@ index f4cb6806..51b8a9c5 100644
  #define CON_TIMES		4	// notify lines
  #define CON_MAX_TIMES	64	// notify max lines
  #define COLOR_DEFAULT	'7'
-@@ -799,6 +840,7 @@ void Con_Init( void )
+@@ -799,6 +842,7 @@ void Con_Init( void )
  	// must be init before startup video subsystem
  	Cvar_RegisterVariable( &scr_conspeed );
  	Cvar_RegisterVariable( &con_notifytime );
@@ -30449,7 +30558,7 @@ index f4cb6806..51b8a9c5 100644
  	Cvar_RegisterVariable( &con_fontsize );
  	Cvar_RegisterVariable( &con_charset );
  	Cvar_RegisterVariable( &con_fontscale );
-@@ -806,8 +848,10 @@ void Con_Init( void )
+@@ -806,8 +850,11 @@ void Con_Init( void )
  	Cvar_RegisterVariable( &con_fontnum );
  	Cvar_RegisterVariable( &con_color );
  	Cvar_RegisterVariable( &scr_drawversion );
@@ -30457,10 +30566,78 @@ index f4cb6806..51b8a9c5 100644
  	Cvar_RegisterVariable( &con_oldfont );
  	Cvar_RegisterVariable( &con_showcompletion );
 +	Cvar_RegisterVariable( &h9_chatraise );
++	Cvar_RegisterVariable( &h9_chatmax );
  
  	// init the console buffer
  	con.bufsize = CON_TEXTSIZE;
-@@ -1817,7 +1861,7 @@ static void Con_DrawNotify( void )
+@@ -1212,6 +1259,55 @@ static void Field_KeyDownEvent( field_t *edit, int key )
+ 	}
+ }
+ 
++/*
++==================
++Con_ChatFits
++
++H9: whether the say: line takes this byte (h9_chatmax). A UTF-8 character comes a
++byte at a time: its first byte is refused when the whole of it does not fit, and so
++is the rest of a refused one, so half a character never stands in the line. Typing
++over what is there (overstrike) adds nothing
++==================
++*/
++static qboolean Con_ChatFits( const field_t *edit, int len, int ch )
++{
++	static int taken, refused; // bytes still to come of the character taken or refused last
++	int max = (int)h9_chatmax.value;
++	int need = 1;
++
++	if( cls.accept_utf8 && ( ch & 0xC0 ) == 0x80 )
++	{
++		if( refused > 0 )
++		{
++			refused--;
++			return false;
++		}
++
++		if( taken > 0 )
++		{
++			taken--;
++			return true;
++		}
++	}
++
++	taken = refused = 0;
++
++	if( cls.accept_utf8 && ch >= 0xC0 )
++		need = ch >= 0xF0 ? 4 : ch >= 0xE0 ? 3 : 2;
++
++	if( max <= 0 || max > MAX_STRING - 1 )
++		max = MAX_STRING - 1;
++
++	if( len + need - ( host.key_overstrike ? Q_min( need, len - edit->cursor ) : 0 ) > max )
++	{
++		refused = need - 1;
++		return false;
++	}
++
++	taken = need - 1;
++	return true;
++}
++
+ /*
+ ==================
+ Field_CharEvent
+@@ -1252,6 +1348,10 @@ static void Field_CharEvent( field_t *edit, int ch )
+ 	// ignore any other non printable chars
+ 	if( ch < 32 ) return;
+ 
++	// H9: no more than is sent
++	if( edit == &con.chat && !Con_ChatFits( edit, len, ch ))
++		return;
++
+ 	if( host.key_overstrike )
+ 	{
+ 		if ( edit->cursor == MAX_STRING - 1 ) return;
+@@ -1817,7 +1917,7 @@ static void Con_DrawNotify( void )
  
  	int x = con.curFont->charWidths[' ']; // offset one space at left screen side
  
@@ -30469,7 +30646,7 @@ index f4cb6806..51b8a9c5 100644
  	{
  		for( int i = Q_max( 0, CON_LINES_COUNT - con.num_times ); i < CON_LINES_COUNT; i++ )
  		{
-@@ -1837,8 +1881,7 @@ static void Con_DrawNotify( void )
+@@ -1837,8 +1937,7 @@ static void Con_DrawNotify( void )
  		int	len;
  
  		// update chatline position from client.dll
@@ -30479,7 +30656,7 @@ index f4cb6806..51b8a9c5 100644
  
  		Q_snprintf( buf, sizeof( buf ), "%s: ", con.chat_cmd );
  
-@@ -2012,6 +2055,13 @@ void Con_DrawConsole( void )
+@@ -2012,6 +2111,13 @@ void Con_DrawConsole( void )
  	// check for console width changes from a vid mode change
  	Con_CheckResize ();
  
@@ -30493,7 +30670,7 @@ index f4cb6806..51b8a9c5 100644
  	if( cls.state == ca_connecting || cls.state == ca_connected )
  	{
  		if( !cl_allow_levelshots.value && !cls.timedemo )
-@@ -2078,7 +2128,8 @@ void Con_DrawVersion( void )
+@@ -2078,7 +2184,8 @@ void Con_DrawVersion( void )
  	byte	*color = g_color_table[7];
  	string	curbuild;
  
@@ -30503,7 +30680,7 @@ index f4cb6806..51b8a9c5 100644
  		return;
  
  	if( cls.key_dest == key_menu )
-@@ -2163,16 +2214,8 @@ qboolean Con_GetInputRect( int *x, int *y, int *w, int *h )
+@@ -2163,16 +2270,8 @@ qboolean Con_GetInputRect( int *x, int *y, int *w, int *h )
  		*x = con.curFont->charWidths[' '];
  		*y = 0;
  
@@ -35442,7 +35619,7 @@ index 00000000..044abaa9
 +	return release;
 +}
 diff --git a/engine/common/host.c b/engine/common/host.c
-index 81ac9c38..d77350cc 100644
+index 81ac9c38..8a5b24f5 100644
 --- a/engine/common/host.c
 +++ b/engine/common/host.c
 @@ -672,7 +672,9 @@ void Host_Frame( double time )
@@ -35455,7 +35632,79 @@ index 81ac9c38..d77350cc 100644
  	XRcon_Frame();
  
  	host.framecount++;
-@@ -1168,6 +1170,16 @@ static void Sys_Quit_f( void )
+@@ -996,6 +998,71 @@ static void Host_CheckGameLibraries( void )
+ #endif // XASH_INTERNAL_GAMELIBS
+ }
+ 
++/*
++=================
++Host_ExecConfig
++
++H9: runs the player's config.cfg, or config.stock.cfg, the game's own binds and
++settings, when there is none yet. The engine writes config.cfg as the game closes.
++
++A config.cfg this engine has not written yet is the stock file an older package
++put there, or one from another install of the game. It lacks the volume and the
++colours H9 starts with (userconfig.cfg set them at every start before), so they
++are taken from config.stock.cfg this once. Everything else in it stays
++=================
++*/
++static void Host_ExecConfig( void )
++{
++	static const char *const h9_starts[] = { "volume", "MP3Volume", "hud_r", "hud_g", "hud_b", "con_color" };
++	const char *const stock = "config.stock.cfg";
++	qboolean have_stock = FS_FileExists( stock, true );
++
++	if( have_stock && FS_FileSize( "config.cfg", true ) <= 0 )
++	{
++		Con_Printf( "no config.cfg yet, starting with the game's own settings\n" );
++		Cbuf_AddTextf( "exec %s\n", stock );
++		Cbuf_Execute();
++		host.config_executed = true;
++		return;
++	}
++
++	Cbuf_AddText( "exec config.cfg\n" );
++	Cbuf_Execute();
++
++	if( !have_stock )
++		return;
++
++	byte *cfg = FS_LoadFile( "config.cfg", NULL, true );
++	qboolean written = !cfg || Q_strstr( (char *)cfg, "Generated by "XASH_ENGINE_NAME );
++
++	if( cfg )
++		Mem_Free( cfg );
++
++	if( written )
++		return;
++
++	byte *file = FS_LoadFile( stock, NULL, true );
++	char *pos = (char *)file;
++	char token[MAX_TOKEN];
++
++	while( pos && ( pos = COM_ParseFile( pos, token, sizeof( token ))) != NULL )
++	{
++		for( int i = 0; i < ARRAYSIZE( h9_starts ); i++ )
++		{
++			if( Q_strcmp( token, h9_starts[i] ))
++				continue;
++
++			// not queued: userconfig.cfg waits some frames before it starts the menu music
++			if(( pos = COM_ParseFile( pos, token, sizeof( token ))) != NULL )
++				Cvar_Set( h9_starts[i], token );
++			break;
++		}
++	}
++
++	if( file )
++		Mem_Free( file );
++}
++
+ /*
+ =================
+ Host_InitCommon
+@@ -1168,6 +1235,16 @@ static void Sys_Quit_f( void )
  	Sys_Quit( Cmd_Argc() > 1 ? Cmd_Argv( 1 ) : "command" );
  }
  
@@ -35472,7 +35721,7 @@ index 81ac9c38..d77350cc 100644
  /*
  =================
  Host_Main
-@@ -1182,8 +1194,10 @@ int EXPORT Host_Main( int argc, char **argv, const char *progname, int bChangeGa
+@@ -1182,8 +1259,10 @@ int EXPORT Host_Main( int argc, char **argv, const char *progname, int bChangeGa
  	pChangeGame = NULL;
  #endif
  
@@ -35483,7 +35732,7 @@ index 81ac9c38..d77350cc 100644
  
  	host.starttime = Platform_DoubleTime();
  
-@@ -1230,6 +1244,7 @@ int EXPORT Host_Main( int argc, char **argv, const char *progname, int bChangeGa
+@@ -1230,6 +1309,7 @@ int EXPORT Host_Main( int argc, char **argv, const char *progname, int bChangeGa
  
  	Mod_Init();
  	NET_Init();
@@ -35491,7 +35740,19 @@ index 81ac9c38..d77350cc 100644
  	NET_InitMasters();
  	Netchan_Init();
  
-@@ -1337,6 +1352,7 @@ int EXPORT Host_Main( int argc, char **argv, const char *progname, int bChangeGa
+@@ -1286,10 +1366,7 @@ int EXPORT Host_Main( int argc, char **argv, const char *progname, int bChangeGa
+ 		Cbuf_Execute();
+ 
+ 		if( !host.config_executed )
+-		{
+-			Cbuf_AddText( "exec config.cfg\n" );
+-			Cbuf_Execute();
+-		}
++			Host_ExecConfig();
+ 
+ 		// exec all files from userconfig.d
+ 		Cbuf_AddText( "userconfigd\n" );
+@@ -1337,6 +1414,7 @@ int EXPORT Host_Main( int argc, char **argv, const char *progname, int bChangeGa
  	// check after all configs were executed
  	HPAK_CheckIntegrity( hpk_custom_file.string );
  
@@ -35499,7 +35760,7 @@ index 81ac9c38..d77350cc 100644
  	// main window message loop
  	while( host.status != HOST_CRASHED )
  	{
-@@ -1344,6 +1360,10 @@ int EXPORT Host_Main( int argc, char **argv, const char *progname, int bChangeGa
+@@ -1344,6 +1422,10 @@ int EXPORT Host_Main( int argc, char **argv, const char *progname, int bChangeGa
  		COM_Frame( newtime - oldtime );
  		oldtime = newtime;
  	}
@@ -35510,7 +35771,7 @@ index 81ac9c38..d77350cc 100644
  
  	return 0;
  }
-@@ -1391,6 +1411,7 @@ void Host_ShutdownWithReason( const char *reason )
+@@ -1391,6 +1473,7 @@ void Host_ShutdownWithReason( const char *reason )
  	SoundList_Shutdown();
  	Mod_Shutdown();
  	XRcon_Shutdown();

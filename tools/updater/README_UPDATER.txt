@@ -120,7 +120,7 @@ publish_files.py writes:
   <sha256>                each distinct file once, named by its SHA-256
   .htaccess               the rule below, for an Apache host
 
-The files a new player starts from (the stock config.cfg, networking.ini, terms_seen.ini and
+The files a new player starts from (networking.ini, terms_seen.ini and
 tempdecal.wad) go in as seeds: the updater puts one only where the folder has none. A new file is written under a temporary
 name and checked before it is renamed; every file is in place before the manifest that names it,
 and files that neither this build nor the one before it names are removed after it, so a player in
