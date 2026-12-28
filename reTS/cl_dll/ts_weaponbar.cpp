@@ -568,7 +568,9 @@ bool CHudTSWeaponBar::Draw(float flTime)
 	if (H9StHud_Parts())
 	{
 		// Strategy's bar (previews ui_v2\\19b) while the select is open, else the row of what he carries (cl_showequipment)
-		if (H9StNote_Live(2)) // a ghost stands: a click places it, so the bar and its hints go
+		// a ghost stands: a click places it, so the bar and its hints go. A kit in his hands has its ghost out all the time he holds it
+		// (st_build): there the bar stays, or he could never pick another weapon, and its click picks (Think takes it) and places nothing
+		if (H9StNote_Live(2) && !TS_IsPlacedKit(g_iTSActiveWeapon))
 			CloseSelect();
 		if (m_selecting && 0 == gEngfuncs.pDemoAPI->IsPlayingback())
 			DrawStrategyBar(0);

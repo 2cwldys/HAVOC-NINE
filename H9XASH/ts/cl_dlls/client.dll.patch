@@ -3630,3 +3630,13 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    The source code is that of item 390.
    BUILT 2026-12-27 (4755968 bytes): client.dll SHA256
    DDA70B89B5AFD8A7E77C02F7AAB2FCB3A1C9B419270CA527232E6E8EAFCF3F37.
+
+392. The weapon bar stays open with a kit in your hands (2026-12-28; branch kit-weapon-scroll; built from the sources of item 391)
+   The report: with the sentry kit or the teleporter out, the wheel does not reach the other weapons.
+   On a Strategy map the bar shut itself in every frame while something was being placed, so that a click places it. A kit has its ghost out
+   all the time it is held (st_build), so the bar shut as soon as the wheel or a number key opened it.
+   ts_weaponbar.cpp, Draw: with the sentry kit, the teleporter or the satchel in hand (TS_IsPlacedKit) the bar stays. The click that picks
+   a weapon is the bar's alone and places nothing. What the build menu places shuts the bar as before.
+   Not seen in a running game yet.
+   BUILT 2026-12-28 (4755968 bytes): client.dll SHA256
+   D2C022B7DF18A36C00E29443BCEF78549FB0528142C409C50B6D45FD3460C8DE.
