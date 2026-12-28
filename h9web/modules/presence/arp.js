@@ -556,7 +556,8 @@ export function createArp(deps) {
     tx(() => {
       if (q.bySlot.get(account.id, slot)) throw new HttpError(409, "taken", "That slot already has a character.");
       q.add.run(account.id, slot, name, t, t);
-      q.dataPut.run(JSON.stringify({ gender }), q.bySlot.get(account.id, slot).id);
+      // starter: its first items are still due (arp_h9_starter_items); the server that gives them takes the mark out with the same save
+      q.dataPut.run(JSON.stringify({ gender, starter: 1 }), q.bySlot.get(account.id, slot).id);
       ch = q.bySlot.get(account.id, slot);
       q.containerAdd.run("inventory", ch.id, "", t);
       q.containerAdd.run("bank", ch.id, "", t);
