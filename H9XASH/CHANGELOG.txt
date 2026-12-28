@@ -2,8 +2,21 @@ HAVOC 9 -- changes by build
 
 Newest first. Each line is one change: its date, its commit and what it did. Written from the project's git history by tools\changelog.mjs.
 
-Build 1.75d (2026-12-25)
+Build 1.75e (2026-12-27)
 ------------------------
+  2026-12-27  acee48ef1  Web client: built again from the sources of 1.75e
+  2026-12-27  e86435ba6  Docker and the Pterodactyl egg: 1.75e
+  2026-12-27  0fc95b6cc  Game libraries: version details say 1.75e
+  2026-12-27  e6cae4f11  Patch 1.75e: its letter
+  2026-12-27  d3f7e6e52  Main menu: Ahead of Update is shown at once, not after Up to Date
+  2026-12-27  03561a571  The doctor installs implants in a window of his own
+  2026-12-27  24f1a2465  CVARS.md: what h9_require_release 0, 1 and 2 do
+  2026-12-27  708cf7b80  The use key opens the menu on citizens again
+  2026-12-27  ac02a043f  The gun no longer jumps while you walk
+  2026-12-27  be61eae2b  Doctor: Implants opens your inventory again
+  2026-12-27  930805def  Characters: another one can be deleted while you play one (site)
+  2026-12-27  5702ead01  Notes of xash.dll and ref_gl.dll: size and checksums of the new builds
+  2026-12-27  dfe022af9  Patch notes and changelog of 1.75d: the shielding, the shadows and the hidden updater
   2026-12-27  15eba7a5a  Renderer: people's shadows no longer blink where many lamps are in view (ref_gl.dll)
   2026-12-27  038b6bde3  xash.dll: the updater the game starts by itself is hidden
   2026-12-27  97eac6dc1  Note of client.dll 388: the running field and the NPC healing effect were seen in a game
@@ -13,6 +26,9 @@ Build 1.75d (2026-12-25)
   2026-12-27  50390a89b  A mutant's pool of blood is a quarter smaller
   2026-12-27  7a912f938  Healing an NPC shows the healing effect
   2026-12-27  a6c796dd8  Combat shielding: seen from the front, and it keeps still while you walk
+
+Build 1.75d (2026-12-25)
+------------------------
   2026-12-26  00d3791f7  Patch notes and changelog of 1.75d: the repair from the main menu
   2026-12-26  de39c616d  Main menu: Up to Date and Ahead of Update can be repaired (xash.dll and menu.dll)
   2026-12-26  f8f740529  Updater: --repair reads every game file in full and puts back what is wrong

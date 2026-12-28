@@ -1,0 +1,82 @@
+{
+ "version": "1.75e",
+ "title": "The doctor's implants window, a steady gun and steady shadows",
+ "date": "",
+ "lines": [
+  {
+   "id": 1,
+   "section": "Roleplay and Adventure",
+   "text": "The doctor has his own implants window. Choose a place on your body and one of your implants, and he installs it. He is paid for each one when it is done, and taking one out is free."
+  },
+  {
+   "id": 2,
+   "section": "Fixes",
+   "text": "The gun in your hands no longer jumps to the middle and back while you walk."
+  },
+  {
+   "id": 3,
+   "section": "Fixes",
+   "text": "Your combat shielding is visible when you look at yourself from the front, and it keeps still while you walk and run."
+  },
+  {
+   "id": 4,
+   "section": "Fixes",
+   "text": "People's shadows no longer blink out of sight in places with many lamps."
+  },
+  {
+   "id": 5,
+   "section": "Roleplay and Adventure",
+   "text": "The use key on a citizen or a guard opens the menu with Heal and Shove again."
+  },
+  {
+   "id": 6,
+   "section": "Roleplay and Adventure",
+   "text": "You can delete another of your characters while you play one."
+  },
+  {
+   "id": 7,
+   "section": "Menus and screen",
+   "text": "The main menu says Checking for updates until it knows, and then changes to Up to Date or Ahead of Update by itself."
+  },
+  {
+   "id": 8,
+   "section": "Menus and screen",
+   "text": "The updater no longer shows its window when the game only looks for an update. With game_checks = 1 in updater.ini it does."
+  },
+  {
+   "id": 9,
+   "section": "Graphics and sound",
+   "text": "Healing an NPC shows the healing effect now, as it does with players."
+  },
+  {
+   "id": 10,
+   "section": "Graphics and sound",
+   "text": "The pools of blood under mutants are a quarter smaller."
+  }
+ ],
+ "commits": {
+  "1b3dac36e0": 3,
+  "ade4c4edcb": 9,
+  "eece83d715": 10,
+  "eafe236440": 0,
+  "5214b6e8ba": 8,
+  "c06987d69a": 8,
+  "b931ec654b": 0,
+  "b689009f39": 8,
+  "c02308daa6": 4,
+  "0bd260a1e3": 0,
+  "0db01181d1": 0,
+  "5e1e2d42dc": 6,
+  "2c9a9aefae": 1,
+  "4e6b04c3ab": 2,
+  "9815cb2ac8": 5,
+  "fd800b06a2": 0,
+  "ea01a90116": 1,
+  "e4cca6a07e": 7,
+  "7df7d8bbe3": 0,
+  "672cc7552c": 0,
+  "532c8494b8": 0,
+  "5e24cfa679": 0,
+  "9e207cc1b6": 0
+ }
+}
