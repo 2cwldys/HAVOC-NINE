@@ -194,8 +194,8 @@ static float s_bobPitch;	 // 0x10190b78
 static float s_bobAmp;		 // 0x10191d6c
 static float s_bobAmpLast;	 // 0x10191d78
 static float s_bobPhase;	 // 0x10191d74
-static float s_bobLastTime; // 0x10191d70
 static float s_bobHeight;	 // 0x1019144c
+static float s_bobAir;		 // H9: seconds since the player last stood on something
 
 // 0x10066de0: the offset's height follows its target at frametime x 20 of the gap, never past it.
 static void V_SmoothBobHeight(float* offset, struct ref_params_s* pparams)
@@ -226,9 +226,17 @@ float V_CalcBob(struct ref_params_s* pparams)
 
 	extern float g_flClientSlow; // ts_powerup_hud.cpp, client.dll's slow-motion scale 0x100963e8
 	float forwardScale;
-	if (0 != pparams->onground && pparams->time != s_bobLastTime && pparams->viewheight[2] != 0.0f)
+	// H9: client.dll drops the swing and halves the amplitude in every frame without ground under the feet or with the time of the
+	// frame before. While walking that happens for a single frame at a time (a seam in the floor, a new state from the server, a
+	// server's time so high that a float holds it in steps of a frame): the gun jumped to the middle and back. So the walk goes on
+	// for BOB_AIR_GRACE seconds without ground, the time is not asked, and in the air the swing goes with the amplitude, by the clock.
+	const float BOB_AIR_GRACE = 0.12f;
+	const bool standing = 0 != pparams->onground && pparams->viewheight[2] != 0.0f;
+	s_bobAir = standing ? 0.0f : V_min(s_bobAir + pparams->frametime, 10.0f);
+	if (0 != pparams->paused)
+		return s_bobAmp; // nothing moves: the gun stays where it is
+	if (standing || (s_bobAir < BOB_AIR_GRACE && pparams->viewheight[2] != 0.0f))
 	{
-		s_bobLastTime = pparams->time;
 		const double speed = sqrt(pparams->simvel[1] * pparams->simvel[1] + pparams->simvel[0] * pparams->simvel[0]);
 		double pace = speed * 0.003333333406;
 		if (pace > 1.100000024)
@@ -253,11 +261,13 @@ float V_CalcBob(struct ref_params_s* pparams)
 	else
 	{
 		if (s_bobAmp > 0.01)
-			s_bobAmp = (float)(s_bobAmp * 0.5);
+			s_bobAmp = (float)(s_bobAmp * pow(0.5, pparams->frametime * 60.0));
+		const float up = (float)(sin(s_bobPhase * 0.03490658504) * s_bobAmp);
+		const float side = (float)(sin(s_bobPhase * 0.01745329252) * (double)s_bobAmp);
 		forwardScale = (float)(0.75 - s_bobAmp * 0.5);
 		for (int i = 0; i < 3; i++)
-			s_bobOffset[i] = pparams->forward[i] * forwardScale;
-		s_bobPitch = 0.0f;
+			s_bobOffset[i] = (float)(side * pparams->right[i] * 0.3 + pparams->forward[i] * forwardScale + up * pparams->up[i] * 0.11);
+		s_bobPitch = up * pitchScale * 0.25f;
 	}
 	s_bobOffset[0] *= grip;
 	s_bobOffset[1] *= grip;
