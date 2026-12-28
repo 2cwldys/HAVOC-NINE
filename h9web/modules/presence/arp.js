@@ -289,11 +289,15 @@ export function createArp(deps) {
   // A call for a player who has a character in play on that very map: nobody there may load it, or another of theirs, a second time, or
   // delete one, before it is let go. The game server lets go of a character before it takes another, so its own players are not refused.
   // Staff see it in the central log (once in ten minutes for an account, a server and a call).
+  // slot: the character a delete is about. The very player who has one in play may delete another of theirs meanwhile; somebody else who
+  // says that account may not, and the one in play is never deleted.
   const refusals = new Map();
-  function notTwice(account, server, on, call) {
+  function notTwice(account, server, on, call, slot = 0) {
     const t = now();
     const ch = q.list.all(account.id).find((c) => inPlay(c, server, on.stay, t));
     if (!ch) return;
+    const who = playing.get(ch.id).who;
+    if (slot && ch.slot !== slot && who && who === deps.stays.of(server, account.id)) return;
     const k = account.id + " " + server + " " + call;
     if (t - (refusals.get(k) ?? -Infinity) >= 600) {
       if (refusals.size > 2000) refusals.clear();
@@ -564,7 +568,7 @@ export function createArp(deps) {
   router.post("/api/presence/arp/delete", async (req, res, rc) => {
     const { server, body, account, on } = await serverCall(req, rc, { write: true });
     const slot = slotOf(body);
-    notTwice(account, server, on, "delete");
+    notTwice(account, server, on, "delete", slot);
     const t = now();
     tx(() => {
       const ch = characterOrThrow(account, slot);

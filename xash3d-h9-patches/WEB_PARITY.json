@@ -91,6 +91,14 @@
     "mainui-h9-menurepair.patch": {
       "status": "native-only",
       "why": "The repair of a game that is up to date or ahead, and its warning, belong to the main menu's update row (mainui-h9-update.patch), which the browser build does not show."
+    },
+    "engine-h9-hiddencheck.patch": {
+      "status": "native-only",
+      "why": "Whether the updater the game starts by itself has a window (engine-h9-update.patch, engine-h9-mods.patch). The browser build starts no program."
+    },
+    "engine-h9-updatewait.patch": {
+      "status": "native-only",
+      "why": "When the main menu's update row (mainui-h9-update.patch) says Up to Date or Ahead of Update. The browser build does not show that row."
     }
   }
 }

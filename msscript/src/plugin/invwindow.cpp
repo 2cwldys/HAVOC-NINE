@@ -40,6 +40,8 @@ bool MSChests_Open(CBasePlayer *pPlayer);
 // implants.cpp: the body's slots (MSI_IMPLANTS), the doctor's install mode, installing from the window
 bool MSImplant_Layout(CBasePlayer *pPlayer, int Cells[7], int &Capacity, int &Used);
 bool MSImplant_ClientReads(edict_t *pEdict);
+bool MSImplant_Clinic(CBasePlayer *pPlayer);
+bool MSImplant_Fit(CBasePlayer *pPlayer, int Cell, int &Slot, int &Cost);
 void MSImplant_Doctor(CBasePlayer *pPlayer, bool On);
 bool MSImplant_Install(CBasePlayer *pPlayer, int Cell, msstring &Why);
 
@@ -65,10 +67,13 @@ enum
 	MSI_PERK,	   // short item; byte index (0, 1); string name; string what it does: after the DETAIL
 	MSI_IMPLANTS,  // byte doctor (1: install mode); byte capacity; byte used; 7 of { short cell (-1 empty); short item (0 empty) }:
 				   // after each MARKS and when one of these changes, to a game that also says _msimp 1 (implants.md section 8)
+	MSI_FITS = 9,  // byte n; n of { short cell; byte slot; byte cost }: his implants, installed or not, after IMPLANTS while a doctor's
+				   // implant window is open (ARP_NPCs; 8 is ARP_Inventory's ATTACH)
 };
 #define MSI_MARK_WIELDED 1
 #define MSI_MARK_WORN 2
 #define MSI_MARK_INSTALLED 4 // an installed implant (inventory.h MSSTATE_INSTALLED), to a game that says _msimp 1
+#define MSI_FITS_MAX 40		 // in one message: 4 bytes each
 #define MSI_IMPLANT_SLOTS 7	 // implants.h MSIMP_SLOTS
 
 struct invwindow_t
@@ -295,6 +300,21 @@ static void SendImplants(CBasePlayer *pPlayer, invwindow_t &Win)
 	{
 		WRITE_SHORT(Cells[s]);
 		WRITE_SHORT(Items[s]);
+	}
+	MESSAGE_END();
+	if (!MSImplant_Clinic(pPlayer))
+		return;
+	int n = 0, Slot, Cost, Fit[MSI_FITS_MAX][3];
+	for (int i = 0; i < (int)pPlayer->m_Inventory.size() && i < MSINV_CELLS && n < MSI_FITS_MAX; i++)
+		if (MSImplant_Fit(pPlayer, i, Slot, Cost))
+			Fit[n][0] = i, Fit[n][1] = Slot, Fit[n][2] = max(0, min(Cost, 255)), n++;
+	BeginExt(pPlayer->edict(), MSI_FITS);
+	WRITE_BYTE(n);
+	for (int i = 0; i < n; i++)
+	{
+		WRITE_SHORT(Fit[i][0]);
+		WRITE_BYTE(Fit[i][1]);
+		WRITE_BYTE(Fit[i][2]);
 	}
 	MESSAGE_END();
 }

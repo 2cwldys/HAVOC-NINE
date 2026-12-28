@@ -111,7 +111,7 @@ await Promise.all(Array.from({ length: Math.max(2, os.cpus().length - 2) }, one)
 console.log("");
 if (failed.length) { console.log(`${failed.length} of ${t.files.length} files failed`); process.exit(1); }
 const lld = existsSync(join(LLVM, "lld-link.exe"));
-const r = await run(lld ? "lld-link.exe" : join(MSVC, "bin/Hostx64/x64/link.exe"), ["/NOLOGO", ...(lld ? ["/ERRORLIMIT:0"] : ["/INCREMENTAL:NO"]), "/MACHINE:X86", "/DEBUG", "/OUT:" + join(OUT, t.out), ...t.link,
+const r = await run(lld ? "lld-link.exe" : join(MSVC, "bin/Hostx64/x64/link.exe"), ["/NOLOGO", ...(lld ? ["/ERRORLIMIT:0"] : ["/INCREMENTAL:NO"]), "/MACHINE:X86", "/DEBUG", "/PDBALTPATH:%_PDB%", "/OUT:" + join(OUT, t.out), ...t.link,
   ...libDirs.map((d) => "/LIBPATH:" + d), ...t.files.map(objOf), "libcmt.lib", "libucrt.lib", "libvcruntime.lib", "kernel32.lib", "user32.lib"]);
 if (r.code) { console.log(r.text.split("\n").slice(0, 60).join("\n")); process.exit(1); }
 console.log(`built ${join("build", t.out)}`);

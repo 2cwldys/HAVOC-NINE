@@ -43,9 +43,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-19 for the play folder is both, a clean build of 462dd0c9's tree (changes 97, 122, 140 to 146)
                 the build of 2026-12-21 for the play folder is both, a clean build of beaf1a9d's tree (changes 147, 148, 130; with client.dll items 264, 321, 242, 243, 244, 350, 357)
                 the build of 2026-12-21 later is both, from strategy-mode e128b8fa's tree with change 150 (client.dll item 360), under the heavy-job lock
-Size          : 1690624 bytes
-SHA256        : 4DAAA6D1A402711559D535FD0A66AA42CAAF6D99F526084B9E043140186F1316
-MD5           : 04A8208B873A397AB899914B0FC2C530
+Size          : 1686528 bytes
+SHA256        : 5E5229BA468609CD7E60A0A1CEAC2E9C36FAAADF994F4EB809116D522F0B4D11
+MD5           : A3A3417E79A1D4BEAE4385A0168D968C
 client.dll    : 3670016 bytes (its own client.dll.patch)
 SHA256        : 07F1192D18FB06CAA078C9A973E3072004015D52D154050BBAFD1D72FEFFAC58
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
@@ -1946,3 +1946,15 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    Code, data and relocations are those of item 177, byte for byte.
    BUILT 2026-12-25 (1686016 bytes): mp.dll SHA256
    B82E74A86CEEB8C5420912B92794347C32B3CDB9EA9272FAB4C24F131FE0159B.
+
+179. An NPC a player heals shows the healing effect (2026-12-27; branch shield-from-front; with client.dll item 388; built from the sources of
+   item 178)
+   h9_heal.cpp: the server command h9_heal_npc <entity> (not on Strategy maps; h9_healfx 0 turns it off) sends H9Heal with 0 and the entity.
+   ARP_H9Ctx.sma runs it when a player picks Heal in an NPC's menu. The message has no fixed size any more: an older client.dll drops a 0.
+   BUILT 2026-12-27 (1686528 bytes): mp.dll SHA256
+   1C4706AC505545E29329B9AED33F68D60ACD301152FD145C31691C5559A14F9F.
+
+180. Its version details say 1.75e (2026-12-27; with client.dll item 391; built from the sources of item 179)
+   The source code is that of item 179.
+   BUILT 2026-12-27 (1686528 bytes): mp.dll SHA256
+   5E5229BA468609CD7E60A0A1CEAC2E9C36FAAADF994F4EB809116D522F0B4D11.

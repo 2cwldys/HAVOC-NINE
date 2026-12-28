@@ -2884,7 +2884,8 @@ static bool s_NpcReplay;
 bool MSCtx_NpcTakes(CMSMonster *pMonster, CBaseEntity *pPlayer)
 {
 	const cvar_t *pOn = CVAR_GET_POINTER("arp_h9_ctx_npc");
-	if (s_NpcReplay || !pOn || pOn->value <= 0 || s_CtxLive.value <= 0 || !pMonster || !pPlayer || !pPlayer->IsPlayer() || FBitSet(pPlayer->pev->flags, FL_FAKECLIENT))
+	// s_CtxLive too by its name: Metamod registers a copy, so the value in our own cvar_t stays 0
+	if (s_NpcReplay || !pOn || pOn->value <= 0 || CVAR_GET_FLOAT(s_CtxLive.name) <= 0 || !pMonster || !pPlayer || !pPlayer->IsPlayer() || FBitSet(pPlayer->pev->flags, FL_FAKECLIENT))
 		return false;
 	if (!pMonster->IsAlive() || FBitSet(pMonster->pev->effects, EF_NODRAW) || pMonster->IRelationship(pPlayer) < RELATIONSHIP_NO)
 		return false;

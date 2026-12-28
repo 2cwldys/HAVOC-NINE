@@ -78,7 +78,7 @@ struct ShopPainter
 		const float x = (float)L.win.x, y = (float)L.win.y, w = (float)L.win.w;
 		kit.Panel(x, y, w, (float)L.win.h, 16);
 		const float right = (L.roll.w > 0 ? L.roll.x : (L.min.w > 0 ? L.min.x : L.x.x)) - S(14);
-		float e = kit.Head(x, y, w, s.kind == SHOP_DOCTOR ? "DOCTOR" : "SHOP", ui.at.rolled, right);
+		float e = kit.Head(x, y, w, s.clinic ? "IMPLANTS" : (s.kind == SHOP_DOCTOR ? "DOCTOR" : "SHOP"), ui.at.rolled, right);
 		char who[NAME_LEN];
 		int i = 0;
 		for (; s.who[i] && i < NAME_LEN - 1; i++)
@@ -443,6 +443,11 @@ struct ShopPainter
 
 	void Foot()
 	{
+		const char* hints[4] = {"CLICK|selects", ui.mode ? "DOUBLE-CLICK|sells one" : "DOUBLE-CLICK|buys one", ui.mode ? "DRAG|to the shop to sell" : "DRAG|to your things to buy", "TAB|buy or sell"};
+		Foot(hints, s.buys ? 4 : 3);
+	}
+	void Foot(const char* const* hints, int nHints)
+	{
 		const float fy = (float)L.win.B() - S(46);
 		float right = (float)L.win.R() - S(6);
 		if (s.answer[0] && now - s.answerAt < ANSWER_TIME && now >= s.answerAt)
@@ -457,8 +462,7 @@ struct ShopPainter
 			cu.Icon(s.done ? "check" : "alert", x - S(30), fy + S(14), S(20), c);
 			right = x - S(40);
 		}
-		const char* hints[4] = {"CLICK|selects", ui.mode ? "DOUBLE-CLICK|sells one" : "DOUBLE-CLICK|buys one", ui.mode ? "DRAG|to the shop to sell" : "DRAG|to your things to buy", "TAB|buy or sell"};
-		kit.Foot((float)L.win.x, fy, (float)L.win.w, S(46), right, hints, s.buys ? 4 : 3);
+		kit.Foot((float)L.win.x, fy, (float)L.win.w, S(46), right, hints, nHints);
 	}
 
 	void Drag()

@@ -2081,7 +2081,7 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 	{
 		H9CtxAnim_Player(m_pCurrentEntity->index, m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_pCurrentEntity->angles[YAW]);
 		H9Blade_Player(m_pCurrentEntity->index, m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_pCurrentEntity->angles[YAW]); // a katana raised or on guard
-		H9Shielding_Player(m_pCurrentEntity->index, m_pStudioHeader, *m_pbonetransform, m_pCurrentEntity->angles[YAW]); // where his shell belongs
+		H9Shielding_Player(m_pCurrentEntity->index, m_pStudioHeader, *m_pbonetransform, m_pCurrentEntity->origin, m_pCurrentEntity->angles[YAW], pplayer->gaitsequence != 0); // where his shell belongs
 	}
 	// H9: a dying player's ragdoll, or his body's, over the pose; H9Gore_Pose folds what is gone off it (h9_ragdoll.cpp, cl_h9_ragdoll).
 	// Never the first-person body. Before the weather, so what gathers on him and falls off him is where the body lies

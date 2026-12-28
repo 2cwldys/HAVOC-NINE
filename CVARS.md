@@ -627,7 +627,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `h9_public` | `0` | 1: this Create Game announces itself to the H9 server list every 15 seconds, so it is listed (in everyone's Internet tab) and, on havoc9.org, public: its |
 | `h9_require_account` | `0` | 1: havoc9.org accounts only. |
 | `h9_require_account_grace` | `45` | seconds a game has to prove its account (10 to 300) |
-| `h9_require_release` | `1` | 0: any game may join. |
+| `h9_require_release` | `1` | 0: any game may join. 1: a joiner with HAVOC 9 must have the same release as this server, players of the stock game are let in. 2: every joiner must have it, so stock players are refused too. A patch letter (1.75a) does not count. |
 
 #### h9_radio
 
@@ -2836,7 +2836,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_craft_resale` | `15` | percent of its worth a salesman pays for gear from a bench (read by ARP_NPCs) |
 | `arp_h9_enlist` | `0` | 30 live, at each use |
 | `arp_h9_enlist_kit` | `GLOCK-20C;armor_leather#0;10mm Auto Ammo:3;First Aid Kit:3` | What is in it: items by their names, ";" between them, ":" and a number for more than one. |
-| `arp_h9_implant_price` | `5000` | what a visit to the Cloning Officer costs, in credits (5000). |
+| `arp_h9_implant_price` | `5000` | what the Cloning Officer asks for each implant, in credits (5000). |
 | `arp_h9_market` | `0` | 1 live, within 5 seconds |
 | `arp_h9_market_every` | `600` | Seconds between two steps of the drift. |
 | `arp_h9_market_fixed` | `Uniform,Deed,Fuel,Transponder,License,Card,Subscription,Writ,Shielding,Cloaking` | An item whose name holds one of these words keeps npcs.ini's price. |

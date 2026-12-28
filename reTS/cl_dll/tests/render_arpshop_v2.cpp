@@ -6,7 +6,7 @@
 #define main inventory_main
 #include "render_arpinv_v2.cpp"
 #pragma pop_macro("main")
-#include "../h9_arpshop_v2.h"
+#include "../h9_arpclinic_v2.h"
 #include "../h9_minimize_v2.h"
 
 struct Ware
@@ -106,6 +106,7 @@ static void Answer(arpshop::Shop& s, bool ok, const char* t)
 	Take(s, m);
 }
 
+static arpshop::ClinicUi* g_clinic = nullptr;
 static int g_tabs = 0;
 static const char* g_hint = "";
 static void Shoot(const char* name, int w, int h, Model& md, arpshop::Shop& s, arpshop::Ui& ui)
@@ -123,7 +124,15 @@ static void Shoot(const char* name, int w, int h, Model& md, arpshop::Shop& s, a
 	Recorder names(w, h, false);
 	InvPainterNew inv(*g_ui, names, md, none, 12.0f);
 	arpshop::ShopPainter p(inv, s, ui, L, th, nt, 12.0f);
-	p.DrawAll();
+	if (g_clinic)
+	{
+		static arpshop::ClinicLayout C;
+		arpshop::LayClinic(C, L, md, *g_clinic);
+		arpshop::ClinicPainter c(inv, s, ui, L, th, nt, 12.0f, *g_clinic, C);
+		c.DrawClinic();
+	}
+	else
+		p.DrawAll();
 	if (g_tabs) // the windows minimized: with a cursor on the first, or the key that brings the newest back
 	{
 		const char* t[] = {"Bank", "The Black Sun Traders", "ARP Items 1/3", "Faction members of the Harbour district"};
@@ -148,6 +157,58 @@ int main(int argc, char** argv)
 	static Model md;
 	static arpshop::Shop s;
 	Mine(md);
+	{
+		// the doctor's implants
+		static Model body;
+		body = md;
+		static const struct { const char* name; const char* icon; int tier, slot, cost; const char* desc; } imps[] = {{"Fine Chrono Core", "Chrono Core", 3, 0, 5, "Slows all you can see to a crawl while you stay quick."},
+			{"Scanner Eye", "Scanner Eye", 0, 1, 2, "Marks enemies in sight through walls and shows what they are."},
+			{"Prized Smart Link", "Smart Link", 4, 2, 2, "Locks up to three enemies near a smart gun's crosshair. Shots that would miss bend to one, for less damage."},
+			{"Kerenzikov", "Kerenzikov", 0, 4, 4, "A dive or a stunt slows what you see for a moment, not you. Rests a few seconds, adds some neural load."},
+			{"Sound Subdermal Plating", "Subdermal Plating", 2, 6, 3, "Alloy plates under the skin. More shield, and you move a little slower."},
+			{"Fine Reflex Tuner", "Reflex Tuner", 3, 4, 2, "A hit that leaves you under a quarter health slows what you see for a second. Rests 30 s, adds neural load."}};
+		Msg t, m, f;
+		t.Byte(1).Byte(5).Byte(170).Byte(170).Byte(170).Str("Worn").Byte(110).Byte(200).Byte(120).Str("Sound").Byte(80).Byte(150).Byte(255).Str("Fine").Byte(180).Byte(90).Byte(255).Str("Prized").Byte(255).Byte(160).Byte(40).Str("Singular");
+		body.OnMs(t.b.data(), (int)t.b.size(), 1);
+		f.Byte(9).Byte(6);
+		m.Byte(7).Byte(0).Byte(20).Byte(7);
+		int cells[7] = {-1, -1, -1, -1, -1, -1, -1};
+		for (int i = 0; i < 6; i++)
+		{
+			const int id = IdOf(imps[i].name), cell = 14 + i;
+			body.SetKind(id, 1, imps[i].name);
+			Kind* k = body.FindKind(id);
+			k->tier = imps[i].tier;
+			snprintf(k->icon, sizeof(k->icon), "%s", imps[i].icon);
+			snprintf(k->desc, sizeof(k->desc), "%s", imps[i].desc);
+			k->haveDesc = true;
+			body.cells[cell].kind = id;
+			body.cells[cell].n = 1;
+			if (i == 0 || i == 1)
+				cells[imps[i].slot] = cell;
+			f.Short(cell).Byte(imps[i].slot).Byte(imps[i].cost);
+		}
+		for (int c : cells)
+			m.Short(c).Short(0);
+		body.OnMs(m.b.data(), (int)m.b.size(), 1);
+		body.OnMs(f.b.data(), (int)f.b.size(), 1);
+		Open(s, 1, 1, "Cloning Officer");
+		Msg c;
+		c.Byte(9).Byte(1).Long(1000);
+		Take(s, c);
+		arpshop::Ui ui;
+		arpshop::ClinicUi cl;
+		g_clinic = &cl;
+		Shoot("clinic_start_1920x1080", 1920, 1080, body, s, ui);
+		cl.slot = 2, cl.cell = 16;
+		Shoot("clinic_install_1920x1080", 1920, 1080, body, s, ui);
+		Shoot("clinic_install_1280x720", 1280, 720, body, s, ui);
+		Shoot("clinic_install_640x480", 640, 480, body, s, ui);
+		cl.slot = 0, cl.cell = 14;
+		Answer(s, true, "Prized Smart Link is installed in your arms. You paid $1000.");
+		Shoot("clinic_remove_1280x720", 1280, 720, body, s, ui);
+		g_clinic = nullptr;
+	}
 	{
 		Open(s, 0, 3, "General Store");
 		Goods(s, kStore);

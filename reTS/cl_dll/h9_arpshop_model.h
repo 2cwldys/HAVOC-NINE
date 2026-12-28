@@ -26,7 +26,8 @@ enum Op
 	OP_ANSWER,
 	OP_CLOSE,
 	OP_QUOTE,
-	OP_MONEY
+	OP_MONEY,
+	OP_CLINIC // byte on, long what one implant costs: the doctor's implant window (h9_arpclinic_v2.h) in the shop's place, or the shop again
 };
 enum ShopKind
 {
@@ -90,6 +91,8 @@ struct Shop
 	bool credits; // the money has the credit sign
 	int tax;      // per cent, 0 none
 	int wallet;
+	bool clinic;  // the implants are shown (h9_arpclinic_v2.h)
+	int fee;      // what the doctor asks for one
 	char who[NAME_LEN];
 	int ngoods, noffers, nextras;
 	Good goods[GOODS_MAX];
@@ -107,7 +110,8 @@ struct Shop
 		EV_OPEN,
 		EV_LISTS,
 		EV_ANSWER,
-		EV_CLOSE
+		EV_CLOSE,
+		EV_CLINIC
 	};
 
 	Shop() { Clear(); }
@@ -294,6 +298,19 @@ struct Shop
 				break;
 			wallet = w < 0 ? 0 : w;
 			return EV_NONE;
+		}
+		case OP_CLINIC:
+		{
+			const bool on = r.Byte() != 0;
+			const int f = r.Long();
+			if (!open)
+				return EV_NONE;
+			if (!r.ok)
+				break;
+			const bool was = clinic;
+			clinic = on;
+			fee = f < 0 ? 0 : f;
+			return was != on ? EV_CLINIC : EV_NONE;
 		}
 		default: break;
 		}

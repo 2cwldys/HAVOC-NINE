@@ -74,9 +74,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-21 later is both, from strategy-mode e128b8fa's tree with item 360 (mp.dll change 150), under the heavy-job lock
                 the build of 2026-12-21 later still is target client alone, from strategy-mode 79d35a3b's tree with item 340, heavy-job lock (mp.dll unchanged: the same reTS dlls)
                 the build of 2026-12-22 23:38 is target client alone, ec3c5d338's tree with the Roleplay and Adventure windows (h9_*_v2.h, h9_arpshop, objpanel_v2.h, vgui_H9LongText.h)
-Size          : 4734976 bytes
-SHA256        : 7D06687853D25B51BD6166C2DE51EB64EC6B8C0B22069881F5910621BB13EC54
-MD5           : 3CA951B90C5A79D4E99BC8F1F985D7D5
+Size          : 4755968 bytes
+SHA256        : DDA70B89B5AFD8A7E77C02F7AAB2FCB3A1C9B419270CA527232E6E8EAFCF3F37
+MD5           : 07DAEBC6FFDCC743B13CFF8DA1F1910E
 mp.dll        : 1690624 bytes, SHA256 4DAAA6D1A402711559D535FD0A66AA42CAAF6D99F526084B9E043140186F1316 (its own mp.dll.patch)
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
@@ -3586,3 +3586,47 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    Seen in a hidden game: Capture the Flag, Strategy, Roleplay, Adventure, the old look; 1280x720 to 1920x1080. Not seen: a race.
    BUILT 2026-12-25 (4736512 bytes): client.dll SHA256
    FA46FE395BDB12049FBD077B52C113458C4FC3ED74137A5D84A58381E9F815D8.
+
+388. Combat shielding is seen from the front and keeps still while you walk; NPCs show the healing effect; a mutant's pool of blood is
+   a quarter smaller (2026-12-27; branch shield-from-front; with mp.dll item 179; built from the sources of item 387)
+   The report: cam_idealyaw 180, and your own field is gone. H9Shielding_Draw (h9_shielding.cpp) leaves out what is behind the eye, and took
+   v_angles for it, the way the player looks. In third person that is not the way the picture looks. It now asks IEngineStudio.GetViewInfo.
+   The sparks and the flash of a field that breaks turn to the picture's eye too.
+   The field was fitted to the body's pose in every frame, so it grew and shrank with the steps. Settle (h9_shielding_calc.h): while the legs
+   walk, run or crouch (gaitsequence not 0) it keeps its size and its place around the player and moves on only when the pose is more than
+   6 units off. In a stunt (gaitsequence 0) it goes with the pose as before.
+   h9_healfx.cpp: the message H9Heal has a player, or 0 and an entity: an NPC, its middle and size from its box.
+   h9_gore.cpp PoolShare: the pool under a creature that is no player and no corpse of one is 0.75 of what it was. All others are as before.
+   Seen in a hidden game: the field at cam_idealyaw 0, 90, -90 and 180, looking level, up and down, hit and breaking; crouching; first person as before.
+   Running, on a player who really walks and runs: the same size and place in every picture (the field's middle moved 10 units up and down with
+   the steps before, now 0). The healing effect around an NPC on h9_tsrp_newbyzantium. Not seen in a game yet: a mutant's pool.
+   BUILT 2026-12-27 (4739072 bytes): client.dll SHA256
+   B4DCFFE12F8A58FCD14135F2E5411DFAC2F04ED74AD8328CAC2AA739F3A7ADC9.
+
+389. The gun no longer jumps while you walk (2026-12-27; branch shield-from-front; built from the sources of item 388)
+   The report: the gun in your hands jerks to the middle and back for a moment while you walk, whatever h9_newrenderer and cl_bob are.
+   client.dll drops the walk's swing and halves its strength in every frame without ground under the feet, or with the same time as the
+   frame before. While walking that happens for one frame at a time. In the player's video the gun stood exactly in the middle for single
+   frames and swung back in the next. The strength also tilts the gun, which cl_bob does not change: so cl_bob 0 did not help.
+   V_CalcBob (view.cpp): the walk goes on for 0.12 s without ground, the frame's time is not asked, and in a real jump the swing fades out
+   by the clock. A paused game keeps the gun where it is.
+   Calculated with single frames off the ground: the largest step at cl_bob 3 was 22 pixels and is 4.6, that of a steady walk. The walk in a
+   hidden game ran without a jump, but no single frame off the ground came up in it: the owner's game has the last word.
+   BUILT 2026-12-27 (4739072 bytes): client.dll SHA256
+   C7E6DDF777B4F8D38E1F7B981952B5669CE78DC57074C2BE1AC06FE443DBE843.
+
+390. The doctor's own window for implants (2026-12-27; branch shield-from-front; with msscript_mm.dll item 89 and ARP_NPCs; built from the
+   sources of item 389)
+   The Cloning Officer's Implants opened the inventory, and the player installed by himself. h9_arpclinic_v2.h is a second face of the shop
+   window (H9Shop 9 CLINIC, sent to a game whose _h9shop is 2): the seven places of the body, the implants the player carries (MSInv 9 FITS),
+   and a card with what the chosen one does, the capacity before and after, what comes out and what the doctor asks. INSTALL and TAKE IT OUT
+   send h9shop install and remove; the server looks at everything again and the doctor is paid when it is done.
+   h9_arpkit_v2.h: a tile's last line gets smaller when it is wider than the tile.
+   Drawn with tests\render_arpshop_v2.cpp at 1920x1080, 1280x720 and 640x480. Not seen in a running game yet.
+   BUILT 2026-12-27 (4755968 bytes): client.dll SHA256
+   0C4D32A148B7D501DE75F4040AB630604164E8C82DD58532C200699FEE737071.
+
+391. Its version details say 1.75e (2026-12-27; with mp.dll item 180; built from the sources of item 390)
+   The source code is that of item 390.
+   BUILT 2026-12-27 (4755968 bytes): client.dll SHA256
+   DDA70B89B5AFD8A7E77C02F7AAB2FCB3A1C9B419270CA527232E6E8EAFCF3F37.

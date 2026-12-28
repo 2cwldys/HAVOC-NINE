@@ -641,6 +641,7 @@ def main():
     h9link.ENTROPY = saved
 
     hd_link_from_game()
+    game_checks_hidden(base)
     relaunch_through_launcher()
 
     print()
@@ -671,6 +672,41 @@ def relaunch_through_launcher():
         shutil.rmtree(empty, ignore_errors=True)
     finally:
         shutil.rmtree(root, ignore_errors=True)
+
+
+def game_checks_hidden(root):
+    """The checks the game starts by itself hide a window of their own, updater.ini shows them, and nothing else hides."""
+    import h9xash_updater as u
+    folder = os.path.join(root, 'window')
+    hidden = []
+    saved = (u.hide_own_console, u.run)
+    u.hide_own_console = lambda: hidden.append(1)
+    u.run = lambda args: 0
+
+    def hides(ini, *argv):
+        shutil.rmtree(folder, ignore_errors=True)
+        os.makedirs(folder)
+        if ini is not None:
+            write(os.path.join(folder, 'updater.ini'), ini)
+        del hidden[:]
+        u.main(['--dir', folder, '--no-pause'] + list(argv))
+        return bool(hidden)
+
+    out = os.path.join(folder, 'check.json')
+    try:
+        check(hides(None, '--check-json', out) and hides(None, '--mods', 'check'), 'the game\'s checks are hidden')
+        check(hides('[window]\ngame_checks = 0\n', '--check-json', out) and hides('[hd]\noffer = 0\n', '--check-json', out)
+              and hides('no ini at all', '--mods', 'check') and hides('[window]\ngame_checks = maybe\n', '--mods', 'check'),
+              'updater.ini with 0, without the setting or unreadable: hidden')
+        check(not hides('[window]\ngame_checks = 1\n', '--check-json', out)
+              and not hides('# mine\n[hd]\noffer = 0\n\n[window]\ngame_checks = 1\n', '--mods', 'check'),
+              'updater.ini with game_checks = 1: shown')
+        check(not hides(None, '--yes', '--launch', '--wait-pid', '0') and not hides(None, '--status'), 'an update, a repair and a run by hand keep their window')
+        example = os.path.join(HERE, '..', '..', 'H9XASH', 'updater.ini.example')
+        if os.path.isfile(example):
+            check(hides(read(example), '--check-json', out), 'updater.ini.example as it comes: hidden')
+    finally:
+        u.hide_own_console, u.run = saved
 
 
 def hd_link_from_game():

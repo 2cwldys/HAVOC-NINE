@@ -77,6 +77,7 @@ enum
 	MS_DETAIL = 5, // short item; byte tier; short rating; byte n; n of { string stat }
 	MS_PERK = 6,   // short item; byte index; string name; string text
 	MS_IMPLANTS = 7, // byte doctor; byte capacity; byte used; 7 of { short cell (-1 empty); short item (0 empty) } (msscript/design/implants.md, 8)
+	MS_FITS = 9,   // byte n; n of { short cell; byte slot; byte cost }: his implants, installed or not, while a doctor's implant window is open (h9_arpclinic_v2.h)
 	MS_ATTACH = 8  // byte grid (0 his own cells, 1 the searched grid); short first; byte count; count of { byte: bit 7 told, bits 0 to 3 what is mounted }
 };
 const int MS_PROTOCOL = 4;   // the userinfo key _msinv: the MSInv this client reads (3: MS_ATTACH; 4: and H9Inv CARRY, the load in the window's title)
@@ -113,6 +114,13 @@ struct MsImplants
 	int used;
 	int cell[IMP_SLOTS]; // the cell each slot's implant lies in, -1 for none (the one sign of an empty slot)
 	int item[IMP_SLOTS]; // its item number (a kind of the catalog), 0 when the server did not say (SlotKind looks in the cell)
+};
+
+// One of the player's implants (FITS): the cell it lies in, the slot of the body it fits and what it takes of the capacity
+const int IMP_FITS = 40;
+struct MsFit
+{
+	int cell, slot, cost;
 };
 
 // What is mounted on a gun: bits 0 to 3 of a CATALOG entry's flags byte (docs\ARP_INVENTORY.txt, section 5), TS's own bits. Bits 4 to 7 are not read.
@@ -170,6 +178,8 @@ struct MsState
 	int bag;      // the one it shows
 	char bagName[2][MS_TIER_LEN];
 	MsImplants imp;
+	int fits;
+	MsFit fit[IMP_FITS];
 };
 
 // H9Trade ops
@@ -783,6 +793,29 @@ struct Model
 			}
 			n.told = true;
 			ms.imp = n;
+			return;
+		}
+		case MS_FITS:
+		{
+			const int count = r.Byte();
+			MsFit f[IMP_FITS];
+			int n = 0;
+			for (int k = 0; k < count && r.ok; k++)
+			{
+				MsFit one;
+				one.cell = r.Short();
+				one.slot = r.Byte();
+				one.cost = r.Byte();
+				if (r.ok && n < IMP_FITS && one.cell >= 0 && one.cell < MAX_CELLS && one.slot < IMP_SLOTS)
+					f[n++] = one;
+			}
+			if (!r.ok)
+			{
+				msgsBad++;
+				return;
+			}
+			memcpy(ms.fit, f, sizeof(MsFit) * n);
+			ms.fits = n;
 			return;
 		}
 		case MS_HEAD:

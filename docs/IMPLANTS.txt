@@ -33,16 +33,18 @@ and then.
 Installing them takes a doctor. Nothing can be installed or removed out in the field, away from one.
 
     The Cloning Officer     The Medical Division's officer on h9_tsrp_hive, outside Alexandria's Midgar Lab. Use him and choose
-                            Implants. A visit costs 5000 credits, paid once when his window opens, however many implants you change.
+                            Implants. His window shows the seven places on your body and the implants you carry. Choose one and he
+                            installs it for 5000 credits, paid when it is done. Taking one out costs nothing. Without an implant he
+                            tells you to find one first.
                             Like every doctor NPC he also cures an addiction to Spice: the row "Cure addiction - $25000" at the end of
                             his menu, shown only to an addicted player (arp_h9_spice_cure_price; docs\ARP_MINING.txt, 6).
     Field doctors           A doctor found on some adventure maps (on adv_mars, in the armoury off the west ring). Look at him and
-                            press use. He opens the same window, so you can change your build in the middle of a strike.
+                            press use. He opens your inventory with the implant slots, so you can change your build in the middle of a strike.
                             On a server with Apollo RP's addiction to Spice he also cures it: an addicted player ducks and presses
                             use before him and pays 25000 credits (arp_h9_spice_cure_price) from his wallet; his hint says so only
                             to an addicted player (msscript\src\plugin\doctor.cpp; docs\ARP_MINING.txt, 6).
 
-While a doctor's window is open, drag an implant from your inventory onto its slot to install it, or drag one out of its slot to remove
+With a field doctor, drag an implant from your inventory onto its slot to install it, or drag one out of its slot to remove
 it. Installing into a taken slot sends the old implant back to your pack. The window closes when you walk about 160 units away from the
 doctor, when you die, or when you close it.
 
@@ -160,7 +162,7 @@ screen's edges need OpenGL, so the browser client has the sounds and afterimages
     msscript_implant_rp_actives 0|1       1: active implants work on roleplay maps too. Default 0.
     msscript_sandevistan_players 0|1|2    who the Chrono Core slows besides monsters. 1, players of another team in a team game and
                                           nobody in a free-for-all (the default). 2, every other player. 0, none.
-    arp_h9_implant_price N                what a visit to the Cloning Officer costs, in credits (5000). 0 is free.
+    arp_h9_implant_price N                what the Cloning Officer asks for each implant, in credits (5000). 0 is free.
     msscript_implant [status|test|give|install|doctor|load]
                                           the console tool for tests. give PLAYER implant_scanner [tier] puts a rolled copy in a
                                           pack; install does the same and installs it at once, no doctor needed. PLAYER is a

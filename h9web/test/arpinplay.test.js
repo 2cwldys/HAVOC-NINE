@@ -67,11 +67,11 @@ describe("a character in play", () => {
   });
   after(() => t.close());
 
-  test("is not loaded a second time, and no other of its account; and none is deleted", async () => {
+  test("is not loaded a second time, and no other of its account; and it is not deleted", async () => {
     await load("Neo");
     const was = row("Neo");
     const got = {};
-    for (const [what, route, more] of [["the same", "claim", { slot: 1 }], ["another", "claim", { slot: 2 }], ["delete", "delete", { slot: 2, name: "Neo 2" }]]) {
+    for (const [what, route, more] of [["the same", "claim", { slot: 1 }], ["another", "claim", { slot: 2 }], ["delete", "delete", { slot: 1, name: "Neo 1" }]]) {
       const r = await call(route, "Neo", more);
       got[what] = [r.status, r.json.error];
     }
@@ -82,6 +82,27 @@ describe("a character in play", () => {
     // and the player plays on
     await save("Neo", 1, MAP1, { money: 5 });
     assert.equal(row("Neo").money, 5);
+  });
+
+  test("its player deletes another of theirs meanwhile; somebody else who says that account does not", async () => {
+    const others = NAMES.filter((n) => n !== "Trinity").map((x) => player(t, x, A, NAMES.indexOf(x) + 1, DEV[x]));
+    await load("Trinity");
+    const was = row("Trinity");
+    // a second line proves the account while the first is still in game
+    t.advance(1);
+    await report(t, A, [...others, { ...player(t, "Trinity", A, NAMES.indexOf("Trinity") + 1), proof: undefined }, player(t, "Trinity", A, 20, DEV.Trinity)]);
+    const r = await call("delete", "Trinity", { slot: 2, name: "Trinity 2" });
+    assert.deepEqual([r.status, r.json.error], [409, "in_play_here"]);
+    t.advance(1);
+    await report(t, A, NAMES.map((n, i) => player(t, n, A, i + 1, DEV[n])));
+    await ok(call("delete", "Trinity", { slot: 2, name: "Trinity 2" }));
+    assert.equal(row("Trinity", 2), undefined);
+    assert.deepEqual(row("Trinity"), was, "the one in play is untouched, its lease too");
+    await save("Trinity", 1, MAP1, { release: true, clean: true });
+    t.app.db.prepare("DELETE FROM arp_log WHERE account_id = ?").run(acc("Trinity"));
+    await ok(call("create", "Trinity", { slot: 2, name: "Trinity 2" }));
+    t.advance(601);
+    await report(t, A, NAMES.map((n, i) => player(t, n, A, i + 1, DEV[n])));
   });
 
   test("it stays so while the server saves it, and staff read of it once in ten minutes for a call", async () => {

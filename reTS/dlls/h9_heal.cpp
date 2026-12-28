@@ -1,7 +1,8 @@
 /***
  *
  *	HAVOC 9: whoever is being healed has a column of light and red crosses about him (h9_healfx 1). Whatever healed him, a healing room, a
- *	medic, a potion or a plugin, it is seen by his health going up; the game's own client draws it (cl_dll/h9_healfx.cpp).
+ *	medic, a potion or a plugin, it is seen by his health going up; the game's own client draws it (cl_dll/h9_healfx.cpp). An NPC has it
+ *	when a player treats it: the plugin that heals it says so (the command h9_heal_npc), for some creatures mend by themselves.
  *
  ***/
 
@@ -33,8 +34,8 @@ struct Mend
 static Mend s_mend[MAX_PLAYERS + 1];
 static int s_msg;
 
-void H9Heal_Init() { CVAR_REGISTER(&h9_healfx); }
-void H9Heal_Messages() { s_msg = REG_USER_MSG("H9Heal", 1); }
+// H9Heal: BYTE player; an NPC: BYTE 0, SHORT entity
+void H9Heal_Messages() { s_msg = REG_USER_MSG("H9Heal", -1); }
 
 void H9Heal_MapStart()
 {
@@ -42,7 +43,7 @@ void H9Heal_MapStart()
 		m = {-1.0f, 0.0f, 0.0f, 0.0f};
 }
 
-static void Tell(CBasePlayer* p, int index)
+static void Tell(entvars_t* p, int index)
 {
 	for (int i = 1; i <= gpGlobals->maxClients && i <= MAX_PLAYERS; i++)
 	{
@@ -51,16 +52,22 @@ static void Tell(CBasePlayer* p, int index)
 			continue;
 		// a message a game does not know would end an original client's connection: only one that says it is HAVOC 9's
 		const char* knows = H9UInfo_Get(g_engfuncs.pfnGetInfoKeyBuffer(to->edict()), "_h9gore");
-		if (knows == nullptr || knows[0] == 0 || H9Instance_Apart(to->pev, p->pev))
+		if (knows == nullptr || knows[0] == 0 || H9Instance_Apart(to->pev, p))
 			continue;
-		if (to != p)
+		if (to->pev != p)
 		{
 			Vector eye = to->pev->origin + to->pev->view_ofs;
-			if ((eye - p->pev->origin).Length() > kFar || !ENGINE_CHECK_VISIBILITY(p->edict(), ENGINE_SET_PVS(eye)))
+			if ((eye - p->origin).Length() > kFar || !ENGINE_CHECK_VISIBILITY(ENT(p), ENGINE_SET_PVS(eye)))
 				continue;
 		}
 		MESSAGE_BEGIN(MSG_ONE_UNRELIABLE, s_msg, nullptr, to->edict());
-		WRITE_BYTE(index);
+		if (index <= gpGlobals->maxClients)
+			WRITE_BYTE(index);
+		else
+		{
+			WRITE_BYTE(0);
+			WRITE_SHORT(index);
+		}
 		MESSAGE_END();
 	}
 }
@@ -92,5 +99,23 @@ void H9Heal_PostThink(CBasePlayer* p)
 		return;
 	m.again = now + kAgain;
 	if ((p->pev->effects & EF_NODRAW) == 0)
-		Tell(p, i);
+		Tell(p->pev, i);
+}
+
+// h9_heal_npc <entity>: a player treated this NPC
+static void CmdHealNpc()
+{
+	const int i = CMD_ARGC() > 1 ? atoi(CMD_ARGV(1)) : 0;
+	if (i <= gpGlobals->maxClients || i >= gpGlobals->maxEntities || h9_healfx.value == 0.0f || s_msg == 0 || TS_StrategyToolsHere())
+		return;
+	edict_t* who = INDEXENT(i);
+	if (FNullEnt(who) || (who->v.flags & FL_MONSTER) == 0 || who->v.health <= 0.0f || (who->v.effects & EF_NODRAW) != 0)
+		return;
+	Tell(&who->v, i);
+}
+
+void H9Heal_Init()
+{
+	CVAR_REGISTER(&h9_healfx);
+	g_engfuncs.pfnAddServerCommand("h9_heal_npc", CmdHealNpc);
 }

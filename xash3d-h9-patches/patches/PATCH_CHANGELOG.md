@@ -176,7 +176,10 @@ about the first kind:
 | 127 | `engine-h9-hudfills.patch` | `ref/gl/gl_context.c` (`R_FillsEnd`, `Fills_*` new; `CL_FillRGBA`, the tables `gReffuncs`, `R_FillRenderAPI`, `R_FillTriAPI`), `gl_local.h`, `gl_opengl.c` | ref_gl.dll. `h9_hud_fills` (1, not saved). The card's settings stay from one filled rectangle of the HUD to the next. |
 | 128 | `engine-h9-nrslots.patch` | `ref/gl/gl_newrender.c` (`NR_DrawList`) | ref_gl.dll. `h9_nr_slots` (1, not saved). For a door, a lamp or another thing of the map `h9_newrenderer` goes through the textures it has, not through all of the map's. After `engine-h9-nrsheet.patch` |
 | 129 | `engine-h9-menurepair.patch` | `engine/client/cl_h9update.c` (`H9Upd_Run_f`, `CL_H9Upd_Init`) | xash.dll. `h9_update repair`: the updater with `--no-hd --force --repair`. After `engine-h9-update.patch`, `engine-h9-tlsverify.patch` and `engine-h9-mods.patch` |
-| 130 | `mainui-h9-menurepair.patch` | `menus/Main.cpp` (`CMenuH9RepairDialog`, `CMenuMain::H9UpdateCb` new; `CMenuH9UpdateButton`) | menu.dll. Up to Date and Ahead of Update can be clicked: a warning with YES and NO, and YES runs `h9_update repair`. After `mainui-h9-update.patch`, `mainui-h9-tlsreason.patch` and `mainui-h9-letter.patch`. The chain's last link |
+| 130 | `mainui-h9-menurepair.patch` | `menus/Main.cpp` (`CMenuH9RepairDialog`, `CMenuMain::H9UpdateCb` new; `CMenuH9UpdateButton`) | menu.dll. Up to Date and Ahead of Update can be clicked: a warning with YES and NO, and YES runs `h9_update repair`. After `mainui-h9-update.patch`, `mainui-h9-tlsreason.patch` and `mainui-h9-letter.patch`. |
+| 131 | `engine-h9-hiddencheck.patch` | `engine/client/cl_h9update.c` (`CL_H9Upd_ShowChecks` new; `H9Upd_StartFileCheck`), `engine/client/cl_h9modget.c` (`H9Get_Start`), `engine/client/client.h` | xash.dll. The updater the game starts by itself (`--check-json`, `--mods`) is hidden in its start information too, or has a window when `updater.ini` says `game_checks = 1` under `[window]`. After `engine-h9-update.patch`, `engine-h9-mods.patch` and `engine-h9-menurepair.patch`. |
+| 132 | `engine-h9-shadowhold.patch` | `ref/gl/gl_newrender.c` (`NR_ShadowAllocate`, `NR_ShadowTakeSlot`, `NR_ShadowDrawLamp`, `NR_RenderShadows`, `NR_ShadowTile`) | ref_gl.dll. Shadows of `h9_newrenderer` do not go out while they wait for their turn. After `engine-h9-nrslots.patch`. |
+| 133 | `engine-h9-updatewait.patch` | `engine/client/cl_h9update.c` (`H9Upd_StateAlone`, `CL_H9Upd_Frame` new; `H9Upd_ReadFileCheck`, `H9Upd_PollFileCheck`, `H9Upd_Received`), `engine/client/cl_main.c`, `engine/client/client.h` | xash.dll. The main menu says Checking for updates until the updater has compared the files, and the answer the moment it is there. After `engine-h9-hiddencheck.patch`. The chain's last link |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -4057,3 +4060,48 @@ seconds later. `tools/updater/test_updater.py`: a source checkout is refused wit
 the changed files back; a file damaged with its size and time as they were is found by `--repair` alone.
 
 NOT verified: the mouse (the test ignores it, the keys were used); Linux.
+
+### 2026-12-27 -- engine-h9-hiddencheck.patch (new): the updater's window stays away when the game only looks
+
+What changed: see row 131.
+
+- The report: the updater's window came up when the game was started. The game does start it then, to compare the files, without a window (`CREATE_NO_WINDOW`). But a
+  security program that looks at a new, unknown file starts it again in its own way, and then it had a window like any console program.
+- The updater hides a console window of its own when it runs for the game (`tools/updater/h9xash_updater.py`, `hide_own_console`). A console the command was typed in
+  stays. The start information says hidden too (`STARTF_USESHOWWINDOW`, `SW_HIDE`), for whoever starts it again with it.
+- `updater.ini` in the game folder, `[window]` `game_checks = 1`: the game's checks have a window, which closes by itself. `updater.ini.example` explains it.
+- Update Game and Repair Game are started as before: their window is seen.
+
+### 2026-12-27 -- engine-h9-shadowhold.patch (new): people's shadows no longer blink where many lamps are in view
+
+What changed: see row 132.
+
+- The report: walking, shadows went out and came back, most of all in the hive's hallway with the benches near the Lord Minister's gate. The fault is older than the
+  drawing lists of 2026-12-25; with more frames a second it is seen more often.
+- `h9_newrenderer` draws at most `h9_nr_shadow_budget` (8) lamps' shadow maps a frame. A lamp with a person in reach that was not drawn in a frame lost the people's shadows for that
+  frame, though they were in its map. Now a map up to 30 frames old (`NR_SHADOW_HOLD`) keeps them. Only the world reads these maps, not people or the gun in the hand.
+- With more lamps waiting than the budget, 5 of the 8 go to the most important and 3 to those that waited longest. Before, the least important could wait for ever.
+- A lamp that gets a bigger place in the shadow texture keeps its map until the new one is drawn. Before, it was without shadows until its turn came.
+- The number of maps drawn a frame, the settings and their defaults are as before.
+
+Verified, with a measuring build that wrote down every frame of a walking player among 9 bots, without and with the patch (how often a person's shadow went out though its lamp had a map):
+the hive's hallway 746 times in 9877 frames, now 0 in 10266; ts_neobaroque 20, now 0; h9_tsrp_newbyzantium on one path, two runs each, 308 and 520, now 16 and 0. Frame time, frames with
+as many lamps in view compared: up to 250 lamps the same or less (hive 7.5 ms, now 7.2); with more, in New Byzantium, 0.6 to 1.2 ms more in the middle, in runs that did not look at the same
+places. The same build looked for buffers and arrays left on before the shadow maps, after them and at the gun: none, in any frame.
+
+NOT verified: the jutter of the gun in the hand. It was not found in the renderer; with `gl_vsync 1` it did not come. Not changed: with more lamps in view than the shadow texture has
+places, the least important have no shadows (New Byzantium, up to 657 lamps). Linux and the browser build.
+
+### 2026-12-27 -- engine-h9-updatewait.patch (new): Ahead of Update is shown at once, not after Up to Date
+
+What changed: see row 133.
+
+- The report: a game that is ahead said Up to Date first, and Ahead of Update only after going through other menus and back.
+- The site's build number comes first and the updater's comparison of the files some seconds later. For the same build the menu said Up to Date in between, though
+  the comparison alone can tell. It now says Checking for updates until the comparison has ended.
+- The menu looked for the answer every 5 seconds, or at once when it was opened again. The engine now looks every frame while a comparison runs (`CL_H9Upd_Frame`), so the
+  button changes by itself the moment it has ended. The comparison took 2.5 to 4.5 seconds on a developer's folder.
+- When the comparison says nothing (it failed, was ended after `H9UPD_CHECK_MAX`, or there is no updater), the build number alone decides as before.
+- An answer that is there stays while it is asked again. An older game says Update Game at once, as before.
+
+Verified: it builds, and the chain applies. NOT verified: in a running game.

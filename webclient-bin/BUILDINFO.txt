@@ -1,6 +1,6 @@
 H9 web client builds -- what each file in this folder is, and what it was built from
 
-Written by tools/make_webclient_bin.py, 2026-12-26 00:52 UTC.
+Written by tools/make_webclient_bin.py, 2026-12-28 01:07 UTC.
 tools/make_webclient_game.py takes these files from this folder (havoc9.org/webclient/DEPLOY.txt,
 section 3). Only the builds are here: the game's files come from the repository's H9XASH.
 
@@ -154,9 +154,14 @@ Patches applied, in xash.bat's order (SHA-1 of each patch file):
     12b735835663  engine-h9-worldlist.patch in ../../xash3d-fwgs
     57087843fdc4  engine-h9-hudfills.patch in ../../xash3d-fwgs
     46846611f700  engine-h9-nrslots.patch in ../../xash3d-fwgs
+    dbe0b33f8ff7  engine-h9-menurepair.patch in ../../xash3d-fwgs
+    2f866e9ac34b  mainui-h9-menurepair.patch in ../../xash3d-fwgs/3rdparty/mainui
+    354e581ee54d  engine-h9-hiddencheck.patch in ../../xash3d-fwgs
+    50977ade09eb  engine-h9-shadowhold.patch in ../../xash3d-fwgs
+    f8b1be213ef7  engine-h9-updatewait.patch in ../../xash3d-fwgs
 
 Client library: reTS (the reconstruction of TS 3.0's client and server, CMake), as in TSM\reTS,
-its cl_dll/CMakeLists.txt with the block marked "H9 web client" (SHA-1 9daa2c5f2725), which compiles
+its cl_dll/CMakeLists.txt with the block marked "H9 web client" (SHA-1 dd7d29af5ad8), which compiles
 xash3d-fwgs/3rdparty/freevgui into the client (VGUI with H9's scheme, the browser font backend).
     emcmake cmake -S reTS -B reTS-wasm -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=<dir>/ts
     cmake --build reTS-wasm --target client
@@ -164,7 +169,7 @@ xash3d-fwgs/3rdparty/freevgui into the client (VGUI with H9's scheme, the browse
 Files (bytes, SHA-1):
     engine/xash.js                             558643  57e3950a7684e1ac14460a9328140b974971c354
         the engine's loader (Emscripten's JavaScript, MODULARIZE, Xash3D())
-    engine/xash.wasm                          4856131  683e8caab88ce364686f69295d546a91397673a6
+    engine/xash.wasm                          4856131  a5e5944ccb034b3f524e882539b0006ea4f338f0
         the engine (main module)
     filesystem/filesystem_stdio.wasm            56765  5e55bd49ed06ce74ab4402e9b0616a037e418d43
         the engine's file system (side module)
@@ -172,7 +177,7 @@ Files (bytes, SHA-1):
         the renderer, WebGL 2 through gl2_shim (side module)
     3rdparty/mainui/libmenu.wasm               366406  b634ca671773e67fe9fbaadd13e13a98b26f8df3
         the main menu, mainui with H9's patches (side module)
-    3rdparty/extras/extras.pk3                1687250  2e3ca63e8805ffddf7bc99b6937a59ca2a97fbee
+    3rdparty/extras/extras.pk3                1687250  486c073833eed22d30f672dd4b73717eb1d847fd
         FWGS's extras package (not a build: made by the engine build)
-    cl_dll/client_emscripten_wasm32.wasm      4213640  65f7c9265d8b3abbdf6bcfd80f7cddf9cf0b35fb
+    cl_dll/client_emscripten_wasm32.wasm      4233961  cac7de86921f6f5dd03c1a4508acf8733b06bceb
         the game's client library, reTS's cl_dll with freevgui inside (side module)

@@ -17,5 +17,5 @@ const ROLL_STATS duration;load
 
 { game_spawn
    name some|Kerenzikov
-   desc Wired into the nerves. A dive or a stunt slows what you see for a moment, and you keep your own speed. It rests a few seconds and adds a little neural load.
+   desc A dive or a stunt slows what you see for a moment, not you. Rests a few seconds, adds some neural load.
 }

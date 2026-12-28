@@ -955,6 +955,14 @@ float BodyScale(const cl_entity_t* ent, const Info* info, int player, bool corps
 	return k < 0.5f ? 0.5f : (k > 2.2f ? 2.2f : k);
 }
 
+// What a creature that is no person bleeds of a pool, against a person's of its size: msscript's mutants have models of their own, its people the
+// players' (models/player)
+const float CREATURE_POOL = 0.75f;
+float PoolShare(const model_t* model, int player, bool corpse)
+{
+	return player == 0 && !corpse && model != nullptr && strncmp(model->name, "models/player/", 14) != 0 ? CREATURE_POOL : 1.0f;
+}
+
 // A hole, a cut or a stain of blood on a body's skin where `at` is, along `dir`: the oldest of its kind on that body goes past HOLES_EACH
 void MakeMark(int ent, Info* info, const Mat* bones, V3 at, V3 dir, float size, unsigned int seed, unsigned char blood, bool slash, bool stain)
 {
@@ -1848,7 +1856,7 @@ void H9Gore_Pose(cl_entity_t* ent, model_t* model, void* header, float bones[][3
 		{
 			s_show.now = s_time;
 			GoreHull hull_;
-			s_show.BodyPool(key, middle, st.blood, DeathPoolSize(tall, 2, 1), false, 96.0f * tall);
+			s_show.BodyPool(key, middle, st.blood, DeathPoolSize(tall, 2, 1) * PoolShare(model, player, corpse), false, 96.0f * tall);
 		}
 		Seen* was = SeenOf(e, true);
 		const int word = player > 0 && !corpse && player <= MAX_PLAYERS ? s_players[player].word : ent->curstate.iuser4;
@@ -1982,7 +1990,7 @@ void H9Gore_Pose(cl_entity_t* ent, model_t* model, void* header, float bones[][3
 				for (const Hole& h : s_holes)
 					wounds += !h.stain && (h.ent == e || (corpse && h.ent == player));
 				s_show.now = s_time;
-				s_show.BodyPool(corpse ? player : e, trunk, st.blood, DeathPoolSize(scale, lost, wounds), !s->freshDeath, 96.0f * scale);
+				s_show.BodyPool(corpse ? player : e, trunk, st.blood, DeathPoolSize(scale, lost, wounds) * PoolShare(model, player, corpse), !s->freshDeath, 96.0f * scale);
 			}
 		}
 	}

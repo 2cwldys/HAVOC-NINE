@@ -65,6 +65,7 @@ struct impstate_t
 {
 	void *pBound; // the stand-in this state is for: a new one (a player who joined) starts afresh
 	bool Doctor;  // a doctor's install mode is open for him
+	bool Clinic;  // his implant window is open (Apollo RP's ARP_NPCs): the doctor installs, the player himself cannot
 	Vector DoctorAt;
 	msimpload_t Load;
 	float ReadyAt[MSIMP_SLOTS];		 // an active of the slot is ready again at
@@ -529,6 +530,21 @@ static bool Reads(edict_t *pEdict)
 	return psz && atoi(psz) >= IMP_PROTOCOL;
 }
 // For invwindow.cpp: the client reads MSInv's implant parts too
+bool MSImplant_Clinic(CBasePlayer *pPlayer)
+{
+	impstate_t *St = State(pPlayer);
+	return St && St->Clinic;
+}
+// ... and its MSI_FITS: what the implant in a cell fits and takes; false: there is none
+bool MSImplant_Fit(CBasePlayer *pPlayer, int Cell, int &Slot, int &Cost)
+{
+	const msitemkind_t *pKind = HasCharacter(pPlayer) ? ImplantOf(pPlayer, Cell) : NULL;
+	if (!pKind)
+		return false;
+	Slot = pKind->ImplantSlot;
+	Cost = MSImplant_Cost(pKind, pPlayer->m_Inventory[Cell].Roll);
+	return true;
+}
 bool MSImplant_ClientReads(edict_t *pEdict)
 {
 	char *pInfo = pEdict ? g_engfuncs.pfnGetInfoKeyBuffer(pEdict) : NULL;
@@ -691,7 +707,9 @@ void MSImplant_Think()
 				St->RunningUntil[s] = 0; // a death ends what was running
 			St->Load.StunUntil = 0;
 		}
-		// the doctor's install mode ends with a death or a walk away
+		// the doctor's install mode ends with a death or a walk away; his implant window is closed by ARP_NPCs, whose it is
+		if (St->Clinic && (!Living || (pPlayer->pev->origin - St->DoctorAt).Length() > IMP_DOCTOR_REACH))
+			St->Clinic = false;
 		if (St->Doctor && (!Living || (pPlayer->pev->origin - St->DoctorAt).Length() > IMP_DOCTOR_REACH))
 		{
 			MSImplant_Doctor(pPlayer, false);
@@ -847,8 +865,19 @@ static void Cmd_Implant()
 	else
 		SERVER_PRINT("usage: msscript_implant status|test|give|install <player> <script> [tier 0-4]|doctor <player> <0|1>|load <player> <n>\n");
 }
+static bool HasImplants(CBasePlayer *pPlayer)
+{
+	int Slot, Cost;
+	for (int i = 0; i < (int)pPlayer->m_Inventory.size(); i++)
+		if (MSImplant_Fit(pPlayer, i, Slot, Cost))
+			return true;
+	return false;
+}
 // "msscript_implant_open P" (ARP_NPCs, the Cloning Officer's "Implants" entry): the install mode opens for the player. The answer is in
-// msscript_implant_got: "0" it has just opened (the visit is paid), "2" it was open already (nothing to pay), "1 text" it cannot be opened
+// msscript_implant_got: "0" it has just opened (the visit is paid), "2" it was open already (nothing to pay), "1 text" it cannot be opened: he
+// has no implant, for one.
+// "msscript_implant_open P clinic": his game has the doctor's implant window. "3": his implants are told to it (MSInv IMPLANTS and FITS) and
+// nothing is to be paid yet. Each install is asked for with msscript_implant_clinic
 static void Cmd_Open()
 {
 	CBasePlayer *pPlayer = CMD_ARGC() >= 2 ? ImpPlayer(atoi(CMD_ARGV(1))) : NULL;
@@ -856,7 +885,18 @@ static void Cmd_Open()
 	const char *pszAnswer = "1 You cannot have implants installed now.";
 	if (St && HasCharacter(pPlayer) && Alive(pPlayer))
 	{
-		if (St->Doctor)
+		if (!HasImplants(pPlayer))
+			pszAnswer = "1 You have no implants. Find one first, then I can install it.";
+		else if (CMD_ARGC() >= 3 && !stricmp(CMD_ARGV(2), "clinic"))
+		{
+			if (St->Doctor)
+				MSImplant_Doctor(pPlayer, false);
+			St->Clinic = true;
+			St->DoctorAt = pPlayer->pev->origin;
+			MSInvWindow_Implants(pPlayer);
+			pszAnswer = "3";
+		}
+		else if (St->Doctor)
 			pszAnswer = "2";
 		else
 		{
@@ -867,6 +907,59 @@ static void Cmd_Open()
 	}
 	CVAR_SET_STRING("msscript_implant_got", pszAnswer);
 }
+// "msscript_implant_clinic P install <cell> <slot> <cost>", "... P remove <slot> <cell>", "... P close": the doctor's own hand, for ARP_NPCs. The implant in the
+// cell has to be the one the player saw: the same slot and cost. The answer is in msscript_implant_got: "0 text" done, "1 text" not, and why
+static void Cmd_Clinic()
+{
+	CBasePlayer *pPlayer = CMD_ARGC() >= 3 ? ImpPlayer(atoi(CMD_ARGV(1))) : NULL;
+	impstate_t *St = pPlayer ? State(pPlayer) : NULL;
+	msstring What = CMD_ARGC() >= 3 ? CMD_ARGV(2) : "", Why, Done;
+	int A = CMD_ARGC() >= 4 ? atoi(CMD_ARGV(3)) : -1, B = CMD_ARGC() >= 5 ? atoi(CMD_ARGV(4)) : -1, Want = CMD_ARGC() >= 6 ? atoi(CMD_ARGV(5)) : -1;
+	if (St && !stricmp(What.c_str(), "close"))
+	{
+		St->Clinic = false;
+		CVAR_SET_STRING("msscript_implant_got", "0");
+		return;
+	}
+	int Slot = -1, Cost = -1;
+	if (!St || !St->Clinic || !HasCharacter(pPlayer) || !Alive(pPlayer))
+		Why = "The doctor cannot do that now.";
+	else if (!stricmp(What.c_str(), "install"))
+	{
+		if (!MSImplant_Fit(pPlayer, A, Slot, Cost) || Slot != B || Cost != Want)
+			Why = "Your things have moved. Choose the implant again.";
+		else
+		{
+			msstring Name = CellName(pPlayer, A);
+			bool WasDoctor = St->Doctor;
+			St->Doctor = true;
+			if (MSImplant_Install(pPlayer, A, Why))
+				Done = UTIL_VarArgs("%s is installed in your %s.", Name.c_str(), MSImplant_SlotName(Slot));
+			St->Doctor = WasDoctor;
+		}
+	}
+	else if (!stricmp(What.c_str(), "remove"))
+	{
+		if (A < 0 || A >= MSIMP_SLOTS || MSImplant_Installed(pPlayer, A) < 0 || MSImplant_Installed(pPlayer, A) != B)
+			Why = "Your things have moved. Choose the implant again.";
+		else
+		{
+			msstring Name = CellName(pPlayer, B);
+			if (Remove(pPlayer, A, Why, true))
+				Done = UTIL_VarArgs("%s is out, and back in your things.", Name.c_str());
+		}
+	}
+	if (St)
+		St->NextSend = 0;
+	if (Done.len())
+		MSInvWindow_Implants(pPlayer);
+	else if (!Why.len())
+		Why = "The doctor cannot do that now.";
+	char Answer[160];
+	_snprintf(Answer, sizeof(Answer) - 1, "%d %s", Done.len() ? 0 : 1, Done.len() ? Done.c_str() : Why.c_str());
+	Answer[sizeof(Answer) - 1] = 0;
+	CVAR_SET_STRING("msscript_implant_got", Answer);
+}
 // Once, as the plugin attaches
 void MSImplant_Register()
 {
@@ -874,5 +967,6 @@ void MSImplant_Register()
 	CVAR_REGISTER(&s_RpActives);
 	CVAR_REGISTER(&s_GotCvar);
 	REG_SVR_COMMAND("msscript_implant_open", Cmd_Open);
+	REG_SVR_COMMAND("msscript_implant_clinic", Cmd_Clinic);
 	REG_SVR_COMMAND("msscript_implant", Cmd_Implant);
 }

@@ -1947,6 +1947,7 @@ stock npc_heal(id,npc)
 
 	new Float:full = heal_full(npc)
 	server_cmd("msscript_npc_heal %d %d",npc,floatround(full * float(med ? clamp(get_pcvar_num(p_HealMedic),1,100) : HEAL_KIT) / 100.0))
+	server_cmd("h9_heal_npc %d",npc) // the light and the crosses about it (mp.dll, h9_healfx)
 	emit_sound(npc,CHAN_AUTO,g_HealSound,1.0,ATTN_NORM,0,PITCH_NORM)
 	client_print(id,print_chat,"[ARP] You have treated %s%s.",name,med ? "" : " with a First Aid Kit")
 }

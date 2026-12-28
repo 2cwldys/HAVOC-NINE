@@ -19,9 +19,9 @@ Rebuilt 2026-12-23 (later): engine-h9-manylights.patch (new, the chain's last li
 Rebuilt 2026-12-23 (evening): engine-h9-hudshade.patch (new, the chain's last link): the HUD's and the menus' panels that fade from corner to corner are drawn smoothly; before, after a model or a beam was drawn, a diagonal edge went across them. Built with waf from the chain's materialized tree in a folder of its own. The sources are the chain's: xash3d-h9-patches/patches.
 Rebuilt 2026-12-25: engine-h9-nrsheet.patch, engine-h9-worldlist.patch, engine-h9-hudfills.patch and engine-h9-nrslots.patch (new, the chain's last links): the same picture in about half the time a frame on a large open map (h9_nr_sheet, h9_world_list, h9_hud_fills, h9_nr_slots; 0 as before). Built with waf from the chain's materialized tree in a folder of its own, with /d1trimfile and /PDBALTPATH. The sources are the chain's: xash3d-h9-patches/patches.
 Rebuilt 2026-12-25 (evening): engine-h9-texlimit.patch before those four: room for 32768 textures, and lightmap pages of 1024 x 1024 on a map that needs them.
-Size          : 1677824 bytes
-SHA256        : FD8898E7F6B068FCB7BDED766DC74E11046BF9C172CB87BC1F5AD84351907E1A
-MD5           : E593AA46DB43B73D8A9CA805A7961890
+Size          : 1678336 bytes
+SHA256        : 3ED70092E2F0AFB8A14A2EB05BDC5529F3BE2FEDEDBB8647693952AC4BC3E4E0
+MD5           : F789495C8266C44F2974850E3A06D6B1
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus an uncommitted change to ref/gl/gl_studio.c (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
@@ -53,6 +53,7 @@ engine-h9-png.patch: a materials replacement may be a .png as well as a .tga, an
 The OpenGL renderer. The webassembly patch's renderer part: MSR's bloom and scene MSAA (r_bloom, r_scene_msaa) and gl2_shim fixes, plus engine-h9-suddendeath.patch (movevars fog on a plain game), engine-h9-xray.patch (renderfx 64: sudden death's glow shells, drawn through walls) and engine-h9-shellwhite.patch (a glow shell drawn in white, so in its rendercolor alone, when sprites/shellchrome.spr is not loaded, instead of in the model's last skin), engine-h9-brushshell.patch (kRenderFxGlowShell drawn on a brush entity too, its faces again pushed out, additive, in its rendercolor: ts_matchmode's siege objectives) and engine-h9-serverfog.patch (the server's movevars fog, sudden death's bog, drawn whatever gl_fog says: The Specialists' client.dll registers its own gl_fog with a default of 0, which the engine gives the existing cvar) and engine-h9-glowfix.patch (R_Set2DMode binds GL_MODULATE before the bloom compose: a studio draw leaves GL_REPLACE bound, which dropped the blur taps' weights and blew a glowing mesh out to a white square) and engine-h9-upscale.patch (h9_upscale: the scene target's blit into the screen target drawn by AMD FidelityFX Super Resolution 1.0, EASU then RCAS, as GLSL 1.10 shaders through the ARB shader objects, in the new file gl_upscale.c under AMD's MIT licence, which ships beside this DLL as ref_gl.FSR1-LICENSE.txt; with h9_upscale 0 the plain blit is untouched; the OpenGL ES and WebGL renderers compile it to a stub; see docs\H9_UPSCALE.txt) and engine-h9-nullmodel.patch (an entity whose model is gone by the time the draw list is drawn is left out of the frame, named in the console with developer 1, instead of ending the game with the Host_Error assert failed at gl_rmain.c). Its player model table follows MAX_CLIENTS, 128 since engine-h9-slots128.patch (common\xash3d_types.h): ship it with the xash.dll of the same build.
 engine-h9-png.patch: a materials replacement may be a .png as well as a .tga, and a .png is preferred when both are there -- the same pixels in 41 percent of the bytes. engine-h9-newrenderer.patch: HAVOC 9's own renderer behind h9_newrenderer (0, the default, is the old renderer): per-pixel light, reflections on every surface, shadows, interactive water, the mcs1v post look and indirect light, each with an h9_nr_* switch; not for the web client. engine-h9-shiplight.patch: with the new renderer, the map's light on a ship's outside, changing as it moves, and its shade on the ground (h9_nr_ships); a map's data for the new renderer is made while the map loads. engine-h9-modellight.patch: the new renderer lights a model vertex by vertex, as the old one does. engine-h9-weather.patch: the weather's fog with any gl_fog, and with h9_newrenderer 1 the snow and water that lie on the ground (h9_nr_ground). engine-h9-fogplayers.patch: a player or a creature does not vanish in a linear fog at the distance where it is all of its colour, but fades out beyond it; a see-through sprite leaves no depth, so a map's standing haze does not cut away a glowing or half clear player behind it. engine-h9-flashlight.patch: with the new renderer, flashlights light a cone from the lens with soft edges and an inverse-square falloff, the nearest cast shadows (one perspective map each in the shadow atlas, the holder's own model left out) and show as a beam in the air (h9_nr_flashlights, h9_nr_flashlight_shadows, h9_nr_flashlight_beam, h9_nr_flashlight_glare, h9_nr_flashlight_others), and another player's lens turned on you glares; client.dll hands the cones in through the DLL's exports H9_SpotLightsBegin, H9_AddSpotLight and H9_SpotGlare, and draws its old dot of light while they answer 0. engine-h9-bloodpools.patch: with the new renderer and h9_nr_water, blood pools are liquid (depth, a meniscus, ripples, the probes' and the scene's reflections, all fading as they dry; snow, sand, rain puddles and acid rain change them) and fresh prints shine wet (h9_nr_bloodpools), and blood shows on models where they were hit or splashed, on boots and on the first-person hands (h9_nr_bloodmodels), in the new file gl_nrblood.c; client.dll hands them in through H9_BloodPoolsBegin, H9_AddBloodPool, H9_AddBloodWet, H9_BloodPoolsDraw, H9_BloodRipple and H9_BloodModel, and draws its flat pools while they answer 0. engine-h9-glowshellguard.patch: a glow shell (kRenderFxGlowShell, Spice's glow among them) on a model whose meshes claim more normals than their submodel has, as the lens of the damaged RepuHeavy and RepuTengu variants does, no longer writes chrome over the renderer's normal table nor reads far outside it: the lighting loop stops at the submodel's own normals, a chrome mesh cut short takes its chrome from the normals its triangles use, and a bone or table index outside the tables is held inside them (the access violation in R_StudioBuildArrayChromeMesh). engine-h9-nrshadegrid.patch: with h9_newrenderer 1 no faint lines down the screen: the automatic shading resolution (h9_nr_shade_scale 0) is the screen divided by a whole number, its targets follow the screen's size rounded up, the upsample maps every pixel onto the shading grid exactly and puts the light back with a cubic B-spline (the plain tent where a texel is exactly 2 x 2 pixels), the occlusion reads the depth at texel centres, and the half- and quarter-size targets round up for an odd width.
 engine-h9-png.patch: a materials replacement may be a .png as well as a .tga, and a .png is preferred when both are there -- the same pixels in 41 percent of the bytes. engine-h9-newrenderer.patch: HAVOC 9's own renderer behind h9_newrenderer (0, the default, is the old renderer): per-pixel light, reflections on every surface, shadows, interactive water, the mcs1v post look and indirect light, each with an h9_nr_* switch; not for the web client. engine-h9-shiplight.patch: with the new renderer, the map's light on a ship's outside, changing as it moves, and its shade on the ground (h9_nr_ships); a map's data for the new renderer is made while the map loads. engine-h9-modellight.patch: the new renderer lights a model vertex by vertex, as the old one does. engine-h9-weather.patch: the weather's fog with any gl_fog, and with h9_newrenderer 1 the snow and water that lie on the ground (h9_nr_ground). engine-h9-fogplayers.patch: a player or a creature does not vanish in a linear fog at the distance where it is all of its colour, but fades out beyond it; a see-through sprite leaves no depth, so a map's standing haze does not cut away a glowing or half clear player behind it. engine-h9-flashlight.patch: with the new renderer, flashlights light a cone from the lens with soft edges and an inverse-square falloff, the nearest cast shadows (one perspective map each in the shadow atlas, the holder's own model left out) and show as a beam in the air (h9_nr_flashlights, h9_nr_flashlight_shadows, h9_nr_flashlight_beam, h9_nr_flashlight_glare, h9_nr_flashlight_others), and another player's lens turned on you glares; client.dll hands the cones in through the DLL's exports H9_SpotLightsBegin, H9_AddSpotLight and H9_SpotGlare, and draws its old dot of light while they answer 0. engine-h9-bloodpools.patch: with the new renderer and h9_nr_water, blood pools are liquid (depth, a meniscus, ripples, the probes' and the scene's reflections, all fading as they dry; snow, sand, rain puddles and acid rain change them) and fresh prints shine wet (h9_nr_bloodpools), and blood shows on models where they were hit or splashed, on boots and on the first-person hands (h9_nr_bloodmodels), in the new file gl_nrblood.c; client.dll hands them in through H9_BloodPoolsBegin, H9_AddBloodPool, H9_AddBloodWet, H9_BloodPoolsDraw, H9_BloodRipple and H9_BloodModel, and draws its flat pools while they answer 0. engine-h9-glowshellguard.patch: a glow shell (kRenderFxGlowShell, Spice's glow among them) on a model whose meshes claim more normals than their submodel has, as the lens of the damaged RepuHeavy and RepuTengu variants does, no longer writes chrome over the renderer's normal table nor reads far outside it: the lighting loop stops at the submodel's own normals, a chrome mesh cut short takes its chrome from the normals its triangles use, and a bone or table index outside the tables is held inside them (the access violation in R_StudioBuildArrayChromeMesh). engine-h9-nrshadegrid.patch: with h9_newrenderer 1 no faint lines down the screen: the automatic shading resolution (h9_nr_shade_scale 0) is the screen divided by a whole number, its targets follow the screen's size rounded up, the upsample maps every pixel onto the shading grid exactly and puts the light back with a cubic B-spline (the plain tent where a texel is exactly 2 x 2 pixels), the occlusion reads the depth at texel centres, and the half- and quarter-size targets round up for an odd width. engine-h9-texlimit.patch: room for 32768 textures instead of 8192, and a map with many faces gets large lightmap pages by itself.
+Rebuilt 2026-12-27: engine-h9-shadowhold.patch (new, the chain's last link): people's shadows no longer blink where many lamps are in view. Built with waf from the whole chain in a tree of its own; no path of the PC it was built on is in it. 1678336 bytes, SHA256 3ED70092E2F0AFB8A14A2EB05BDC5529F3BE2FEDEDBB8647693952AC4BC3E4E0
 == Patch history ==
 Generated Wed 10/21/2026 23:42:17.30, from branch h9 at 7129989e, upstream FWGS master e8d773ea:
 Working tree status for these paths (anything listed is not committed, and is in the diff):
@@ -2730,6 +2731,22 @@ Lines of the previous diff that this build replaced, kept here:
 +		if( gl_lms.lightmap_surfaces[i] || ( worldflat && flat.page[i] >= 0 ))
  		es->detailchain = NULL;
 Diff sha256 d9c1270269846769947681e4ca9dc123de825041266853e213ea8590a01d28e1, the diff below.
+
+Generated Sun 12/27/2026 12:05:50.00, from branch h9 at e8d773ea, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M ref/gl/gl_newrender.c
+Commits on h9 since upstream that touch these paths, oldest first:
+Lines of the previous diff that this build replaced, kept here:
++	"uniform vec4 uShadowT[8];\n"  // their tiles in the atlas: xy the slot's corner, z one face's size (0 to 1), w in texels (negative: models not drawn this frame)
++		nrsh.st[i].slot = -1;
++		int light = nrshl[k].light, cur = nrsh.st[light].slot, got = -1;
++			NR_ShadowTakeSlot( light, got );
++	const nr_shslot_t *slot = &nrsh.slots[nrsh.st[light].slot];
++	int face = 512 >> slot->cls, n;
++		if( st->ready && st->valid && !nrshl[k].needmodels )
++		numtodo = Q_min( numtodo, budget );
++	out[3] = ( nrshl[k].needmodels && nrsh.st[nrshl[k].light].lastdraw != nrsh.frame ) ? -face : face;
+Diff sha256 980851fa4ea484aa686f46683f47af71644a6ddefb9f35306f4adc93e33b2320, the diff below.
 
 diff --git a/ref/gl/gl2_shim/fragment.glsl.inc b/ref/gl/gl2_shim/fragment.glsl.inc
 index 803bc2bf..8ecdcad1 100644
@@ -7289,10 +7306,10 @@ index 1e4d23e9..c46a39e2 100644
  // engine shared convars
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
 new file mode 100644
-index 00000000..f155fe3f
+index 0000000..36b784c
 --- /dev/null
 +++ b/ref/gl/gl_newrender.c
-@@ -0,0 +1,12286 @@
+@@ -0,0 +1,12328 @@
 +/*
 +gl_newrender.c - h9_newrenderer: HAVOC 9's own lighting, materials, reflections and colour pass for every map
 +Copyright (C) 2026 Project HAVOC 9
@@ -8043,7 +8060,7 @@ index 00000000..f155fe3f
 +	"uniform vec4 uShadowL[8];\n"  // the shadow-mapped lamps: xyz origin, w range (0 none)
 +	"uniform vec4 uShadowI;\n"     // their brightness (lamps 0 to 3), as the face lights' uLightCol.a
 +	"uniform vec4 uShadowI2;\n"    // lamps 4 to 7
-+	"uniform vec4 uShadowT[8];\n"  // their tiles in the atlas: xy the slot's corner, z one face's size (0 to 1), w in texels (negative: models not drawn this frame)
++	"uniform vec4 uShadowT[8];\n"  // their tiles in the atlas: xy the slot's corner, z one face's size (0 to 1), w in texels (negative: models not drawn for a while)
 +	"#endif\n"
 +	"uniform vec4 uSpotPos[NR_SPOTS];\n"  // the flashlights: xyz the lens, w the reach (0 none)
 +	"uniform vec4 uSpotDir[NR_SPOTS];\n"  // xyz the way it points, w the cosine of the cone's outer edge
@@ -14315,6 +14332,8 @@ index 00000000..f155fe3f
 +#define NR_SHGRID_HASH       4096
 +#define NR_SHGRID_MAX        65536
 +
++#define NR_SHADOW_HOLD 30 // frames the people's shadows in a lamp's map are still good for, while it waits to be drawn again
++
 +typedef struct
 +{
 +	short x, y;      // the slot's corner in the atlas (texels): three faces across, two down
@@ -14325,6 +14344,7 @@ index 00000000..f155fe3f
 +typedef struct
 +{
 +	int slot;        // its atlas slot, -1 none
++	int next;        // the bigger slot kept for it until its map is drawn there, -1 none (the map it has stays in use)
 +	qboolean ready;  // its map is drawn in that slot
 +	qboolean valid;  // drawn with no model in reach: holds while none comes
 +	int lastdraw;    // the frame it was last drawn
@@ -14653,7 +14673,7 @@ index 00000000..f155fe3f
 +	for( int i = 0; i < nrsh.numst; i++ )
 +	{
 +		nrsh.kof[i] = -1;
-+		nrsh.st[i].slot = -1;
++		nrsh.st[i].slot = nrsh.st[i].next = -1;
 +		if( nr.lights[i].type != NR_LIGHT_SUN )
 +			nrsh.leaf[i] = gEngfuncs.Mod_PointInLeaf( nr.lights[i].origin, WORLDMODEL->nodes, WORLDMODEL );
 +	}
@@ -14785,6 +14805,9 @@ index 00000000..f155fe3f
 +{
 +	if( nrsh.st[light].slot >= 0 )
 +		nrsh.slots[nrsh.st[light].slot].light = -1;
++	if( nrsh.st[light].next >= 0 )
++		nrsh.slots[nrsh.st[light].next].light = -1;
++	nrsh.st[light].next = -1;
 +	nrsh.st[light].slot = slot;
 +	nrsh.st[light].ready = false;
 +	nrsh.st[light].valid = false;
@@ -14814,7 +14837,8 @@ index 00000000..f155fe3f
 +
 +	for( int k = 0; k < nrshl_num; k++, confirmed = k )
 +	{
-+		int light = nrshl[k].light, cur = nrsh.st[light].slot, got = -1;
++		int light = nrshl[k].light, got = -1;
++		int cur = nrsh.st[light].next >= 0 ? nrsh.st[light].next : nrsh.st[light].slot;
 +
 +		// a bigger tile when one is free
 +		if( cur >= 0 && nrsh.slots[cur].cls <= nrshl[k].want )
@@ -14829,7 +14853,16 @@ index 00000000..f155fe3f
 +
 +		if( got >= 0 )
 +		{
-+			NR_ShadowTakeSlot( light, got );
++			// H9 (engine-h9-shadowhold.patch): a lamp with a map moves when the bigger one is drawn, so its shadows stay
++			if( cur >= 0 && nrsh.st[light].ready )
++			{
++				if( nrsh.st[light].next >= 0 )
++					nrsh.slots[nrsh.st[light].next].light = -1;
++				nrsh.st[light].next = got;
++				nrsh.slots[got].light = light;
++			}
++			else
++				NR_ShadowTakeSlot( light, got );
 +			continue;
 +		}
 +
@@ -14889,11 +14922,21 @@ index 00000000..f155fe3f
 +static void NR_ShadowDrawLamp( int light, qboolean models )
 +{
 +	const nr_light_t *l = &nr.lights[light];
-+	const nr_shslot_t *slot = &nrsh.slots[nrsh.st[light].slot];
++	const nr_shslot_t *slot;
 +	float range = Q_max( l->range, 64.0f );
-+	int face = 512 >> slot->cls, n;
++	int face, n;
 +	const unsigned int *idx = nrsh.idx;
 +	float m[16];
++
++	if( nrsh.st[light].next >= 0 )
++	{
++		// into the bigger slot now; the one it had is free
++		nrsh.slots[nrsh.st[light].slot].light = -1;
++		nrsh.st[light].slot = nrsh.st[light].next;
++		nrsh.st[light].next = -1;
++	}
++	slot = &nrsh.slots[nrsh.st[light].slot];
++	face = 512 >> slot->cls;
 +
 +	// H9 (engine-h9-viewdist.patch): the lamp's world triangles from the cache, or found now and kept
 +	if( !nrsh_wtri && nrsh.numst > 0 )
@@ -15746,7 +15789,7 @@ index 00000000..f155fe3f
 +
 +		if( st->slot < 0 )
 +			continue;
-+		if( st->ready && st->valid && !nrshl[k].needmodels )
++		if( st->ready && st->valid && !nrshl[k].needmodels && st->next < 0 )
 +			continue;
 +
 +		todo[numtodo] = nrshl[k];
@@ -15759,7 +15802,22 @@ index 00000000..f155fe3f
 +	if( numtodo || nrsp.tiles )
 +	{
 +		qsort( todo, numtodo, sizeof( todo[0] ), NR_ShlampPrio );
-+		numtodo = Q_min( numtodo, budget );
++		if( numtodo > budget )
++		{
++			// H9 (engine-h9-shadowhold.patch): the most important are drawn in every frame, the others take turns at the
++			// last third of the budget, the longest waiting first; their maps stay in use until then (NR_ShadowTile)
++			const int keep = budget - ( budget + 2 ) / 3;
++
++			for( int k = keep; k < numtodo; k++ )
++			{
++				const nr_shstate_t *st = &nrsh.st[todo[k].light];
++
++				if( st->ready )
++					todo[k].prio = (float)Q_min( nrsh.frame - st->lastdraw, 100000 );
++			}
++			qsort( todo + keep, numtodo - keep, sizeof( todo[0] ), NR_ShlampPrio );
++			numtodo = budget;
++		}
 +
 +		pglGetFloatv( GL_COLOR_CLEAR_VALUE, clearcol );
 +		pglGetIntegerv( GL_SCISSOR_BOX, scissorbox );
@@ -16086,7 +16144,8 @@ index 00000000..f155fe3f
 +	out[0] = slot->x / (float)nrsh.size;
 +	out[1] = slot->y / (float)nrsh.size;
 +	out[2] = face / nrsh.size;
-+	out[3] = ( nrshl[k].needmodels && nrsh.st[nrshl[k].light].lastdraw != nrsh.frame ) ? -face : face;
++	// H9 (engine-h9-shadowhold.patch): a map some frames old keeps the people's shadows in it. Only the world reads them
++	out[3] = ( nrshl[k].needmodels && nrsh.frame - nrsh.st[nrshl[k].light].lastdraw > NR_SHADOW_HOLD ) ? -face : face;
 +}
 +
 +// which of the face's own lights has a map, and where in its shadow lamps

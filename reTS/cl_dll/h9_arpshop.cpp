@@ -8,7 +8,7 @@
 #include "vgui_TeamFortressViewport.h"
 #include "h9_arpinv.h"
 #include "h9_arpshop.h"
-#include "h9_arpshop_v2.h"
+#include "h9_arpclinic_v2.h"
 #include "h9_cmdui_engine.h"
 #include "h9_windows.h"
 #include "h9_minimize.h"
@@ -34,6 +34,8 @@ Ui s_ui;
 Thing s_things[THINGS_MAX];
 int s_iThings = 0;
 ShopLayout s_L;
+ClinicUi s_clinic; // the doctor's implants (h9_arpclinic_v2.h)
+ClinicLayout s_C;
 cvar_t* s_cvInfo;  // _h9shop: the userinfo key the server reads
 cvar_t* s_cvScale; // cl_h9_st_uiscale
 bool s_bInited = false;
@@ -122,6 +124,11 @@ void DoLayout()
 	Lay(s_L, s_shop, s_iThings, s_ui.at, ScreenWidth, ScreenHeight, s_cvScale ? s_cvScale->value : 1.0f);
 	s_ui.at.gScroll = s_L.firstLine;
 	s_ui.at.tScroll = s_L.firstRow;
+	if (s_shop.clinic)
+	{
+		LayClinic(s_C, s_L, H9ArpInv_Model(), s_clinic);
+		s_clinic.scroll = s_C.first;
+	}
 }
 
 // Where the window lies among H9's others: in its own place, where the player has put it, or in the nearest free room
@@ -212,6 +219,13 @@ int __MsgFunc_H9Shop(const char* pszName, int iSize, void* pbuf)
 		UpdateCursor();
 		break;
 	case Shop::EV_ANSWER: s_ui.Answered(s_shop, now); break;
+	case Shop::EV_CLINIC:
+		s_clinic.Reset();
+		s_ui.Drop();
+		s_ui.busyUntil = -1;
+		H9ArpInv_Model().ms.fits = 0; // they come with the next FITS
+		s_iDescAsked = 0;
+		break;
 	case Shop::EV_CLOSE: Gone(false); break;
 	default: break;
 	}
@@ -259,6 +273,12 @@ void DrawShop(float time)
 	static arpinv::Ui none; // the inventory's painter lends its pictures alone
 	cmdui::Ui& u = H9CmdUi_ArpFrame();
 	arpinv::InvPainterNew inv(u, H9ArpInv_Canvas(), H9ArpInv_Model(), none, time);
+	if (s_shop.clinic)
+	{
+		ClinicPainter c(inv, s_shop, s_ui, s_L, s_things, s_iThings, time, s_clinic, s_C);
+		c.DrawClinic();
+		return;
+	}
 	ShopPainter p(inv, s_shop, s_ui, s_L, s_things, s_iThings, time);
 	p.DrawAll();
 }
@@ -324,10 +344,15 @@ public:
 		int mx = 0, my = 0;
 		IN_GetMousePos(&mx, &my);
 		MouseTo(mx, my);
-		s_ui.Tick(s_shop, s_things, s_iThings, now);
+		if (s_shop.clinic)
+			s_clinic.Tick(H9ArpInv_Model());
+		else
+			s_ui.Tick(s_shop, s_things, s_iThings, now);
 
 		// what the chosen thing is, asked for once
-		const int item = !s_ui.Has(s_shop) ? 0 : (s_ui.mode ? s_ui.item : s_shop.goods[s_ui.row].item);
+		int item = !s_ui.Has(s_shop) ? 0 : (s_ui.mode ? s_ui.item : s_shop.goods[s_ui.row].item);
+		if (s_shop.clinic)
+			item = s_clinic.cell >= 0 && s_clinic.cell < arpinv::MAX_CELLS ? H9ArpInv_Model().cells[s_clinic.cell].kind : 0;
 		if (item > 0)
 		{
 			arpinv::Model& md = H9ArpInv_Model();
@@ -389,8 +414,9 @@ void H9ArpShop_VidInit()
 
 void H9ArpShop_Tell(bool panels)
 {
+	// 1: this window; 2: and the doctor's implants (CLINIC)
 	// the player's own things come with the inventory window's messages: without it the shop stays the text menu
-	const char* want = panels && H9ArpUi_On() && H9ArpInv_Wanted() ? "1" : "0";
+	const char* want = panels && H9ArpUi_On() && H9ArpInv_Wanted() ? "2" : "0";
 	if (s_cvInfo && (!s_cvInfo->string || 0 != strcmp(s_cvInfo->string, want)))
 		gEngfuncs.Cvar_Set("_h9shop", want);
 }
@@ -424,7 +450,13 @@ void H9ArpShop_HandleMouse(int buttons)
 	IN_GetMousePos(&mx, &my);
 	MouseTo(mx, my);
 	if (pressed && s_L.win.w > 0)
-		s_ui.Press(s_shop, s_L, s_things, s_iThings, mx, my, gHUD.m_flTime);
+	{
+		// the head and its buttons are the shop's; under it the implants have their own
+		if (s_shop.clinic && !s_ui.at.rolled && s_L.win.Has(mx, my) && my >= s_L.win.y + s_L.S(HEAD))
+			s_clinic.Press(s_shop, H9ArpInv_Model(), s_C, s_ui, mx, my, gHUD.m_flTime);
+		else
+			s_ui.Press(s_shop, s_L, s_things, s_iThings, mx, my, gHUD.m_flTime);
+	}
 	if (released)
 		s_ui.Release(s_shop, s_L, gHUD.m_flTime);
 	Process();
@@ -464,7 +496,15 @@ bool H9ArpShop_KeyInput(bool down, int keynum, const char* binding)
 	// a key goes to the window on its press; its release goes nowhere
 	if (down)
 	{
-		s_ui.KeyDown(s_shop, s_L, key, digit, gHUD.m_flTime);
+		if (s_shop.clinic && key != SK_ESC && !s_ui.at.rolled)
+		{
+			if (key == SK_ENTER)
+				s_clinic.Order(s_shop, H9ArpInv_Model(), s_ui, gHUD.m_flTime);
+			else if (key == SK_WHEEL_UP || key == SK_WHEEL_DOWN)
+				s_clinic.scroll = s_C.first + (key == SK_WHEEL_UP ? -1 : 1);
+		}
+		else
+			s_ui.KeyDown(s_shop, s_L, key, digit, gHUD.m_flTime);
 		Process();
 	}
 	return true;
