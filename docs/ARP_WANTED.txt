@@ -107,7 +107,8 @@ town's: nothing of it waits for a siege, a town or its holder.
    high ends at once.
  * At five stars with the Republic or the Insurrection its soldiers hunt you (arp_h9_hunters): they appear near you, out of sight, run to
    you and fight until you are dead. You are told once. They come in waves: kill the whole wave and you are told, the soldiers that came
-   for it leave, and the next wave comes arp_h9_hunters_again seconds later. It ends when
+   for it leave, and the next wave comes arp_h9_hunters_again seconds later. A wave that finds no place out of sight to appear is
+   tried again ten seconds later; it does not count as beaten. A dead soldier leaves his body behind. It ends when
    you die, are cuffed or jailed, put on a disguise, or have fewer than five stars.
  * A disguise hides you from all of this.
  * While you are cuffed or in jail no bot attacks you, and the faction that holds you, or has a bounty on you, cannot hurt you (it can on a

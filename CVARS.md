@@ -42,6 +42,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `cl_h9_userid` | (empty) | H9: this install's regenerable client id -- see docs/CUSTOM_XASH_USERID.txt | `engine-h9-userid.patch` |
 | `con_shownotify` | `0` | draw console notify lines over the game | `engine-h9-consoleoverlay.patch` |
 | `h9_autoconfig` | `1` | H9: exec mapconfigs/&lt;mapname&gt;.cfg once the map and its plugins are up | `engine-h9-autoconfig.patch` |
+| `h9_chatmax` | `0` | bytes the chat input line may hold, 0 is as many as fit in it (the game sets it while the line is open) | `engine-h9-chatinput.patch` |
 | `h9_chatraise` | `16` | raise the chat input line by this many pixels, clear of the HUD in the lower left | `engine-h9-chatinput.patch` |
 | `h9_cursor` | `1` | H9: the mouse cursor of HAVOC 9 in menus and windows, from gfx/h9 (0: the system's own) | `engine-h9-cursor.patch` |
 | `h9_hud_fills` | `1` | 1: the settings of the graphics card stay from one filled rectangle of the HUD to the next (the same picture, less work a frame: radars and bars are hundreds of them); 0: set and put back for each, as before | `engine-h9-hudfills.patch` |
@@ -267,6 +268,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_marks` | `1` | the marks a server shows through the walls (1): Assault's capture points, Capture the Uplink's zones and uplink, Capture the Flag's flags and pads, drawn on the screen | client library |
 | `cl_h9_marks_strip` | `1` | the row of those marks under the top notices (1) | client library |
 | `cl_h9_match_ui` | `1` | the match modes (Team Elimination, Siege, Uplink, Assault, Capture the Flag, Wave Survival, Mech Warrior, every h9_tdm_ map) and the race and rally maps wear the dark | client library |
+| `cl_h9_menu_doubleclick` | `0` | 1: a click there only marks the choice, and a second one picks it; 0: one click picks (0). | client library |
 | `cl_h9_minimize` | `1` | the "_" and "^" on ARP windows and menus, and the tabs of minimized windows (0: none) | client library |
 | `cl_h9_minimized` | (empty) | what is kept rolled up, closed or minimized, on every server and in later games: HUD panels by title, windows by kind and title; empty keeps nothing. | client library |
 | `cl_h9_muzzlecrack` | `1` | the crack of a weapon fired towards you (1) | client library |
@@ -350,6 +352,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_tts_volume` | `1.0` | how loud the voices are, up to the ceiling the game sets | client library |
 | `cl_h9_ui_opacity` | `1` | how solid the panels of the HUD and the windows are (1; Customize, Game options); text, icons and bars stay as they are. | client library |
 | `cl_h9_uinfo_pack` | `1` | 1 (default): H9's one-flag userinfo keys (_h9corpse, _h9wx, _msabil, ...) go to a server that reads it as ONE key, _h9f, which leaves room in the userinfo for TS's team key; 0 sends | client library |
+| `cl_h9_usehint` | `1` | beside the crosshair stands what your use key does with what you look at, "Press E to use" (1); 0: only the server's own texts say it. | client library |
 | `cl_h9_veh_chase` | `0` | Strategy's vehicles: 0 your view from your seat's eye, 1 from behind the vehicle (R in a vehicle switches it). | client library |
 | `cl_h9_veh_crew` | `1` | the people in a vehicle's open seats: 1 each player's own model, his hands on the gun or the wheel; 0 nobody (the buggy keeps its own figures). | client library |
 | `cl_h9_veh_debug` | `0` | Strategy's vehicles: 1 writes the state of the driver's prediction on his HUD. | client library |
@@ -364,7 +367,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_vgui` | `1` | a server's panels (1): the side and class menus and Apollo RP's menus on H9's purple art, in the game's fonts, their number keys as ever; ESC closes one. | client library |
 | `cl_h9_vgui_b` | `196` | the blue part (0 to 255) of the colour of H9's panels | client library |
 | `cl_h9_vgui_g` | `66` | the green part (0 to 255) of the colour of H9's panels | client library |
-| `cl_h9_vgui_mouse` | `1` | while the cursor is up (M, I, an ARP salesman's menu), a double-click on a menu's choice or a panel's button picks it as its number key would; one click only marks it (1). | client library |
+| `cl_h9_vgui_mouse` | `1` | while the cursor is up (M, I, an ARP salesman's menu), a click on a menu's choice or a panel's button picks it as its number key would (1). | client library |
 | `cl_h9_vgui_r` | `138` | the red part (0 to 255) of the colour of H9's panels; 138 66 196 is the default purple | client library |
 | `cl_h9_vgui_scale` | `1` | the panels' size (1; the panels are a quarter smaller than they were before 2026-11-05, and 1.33 is that size again) | client library |
 | `cl_h9_vgui_top` | `0` | how far down panels may start, from the top of the screen: 0 for 1.5% of the height (16 px at 1080); TS's own notices stand beneath the panels at the top (0) | client library |
@@ -493,6 +496,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_smartpistol` | `1` | the same for the smart pistol (weapon 43) | server library |
 | `h9_smartsmg` | `1` | the same for the smart SMG (weapon 44). | server library |
 | `h9_teleporter` | `0` | the same for the teleporter in the hands (weapon 53): h9_st_ maps, and the match mode's (h9_matchkits), 1 while its three models are on the server. | server library |
+| `h9_usehint` | `1` | 1: the games are told what the use key does with a map's own doors and buttons, chargers, mounted guns and weapons on the ground ("Press E to use"). | server library |
 | `h9_veh_ai_gunner` | `1` | its wheel whose turret nobody lays lays and fires it itself; AI artillery deploys and fires on its side's marks, never near its own side (STRATEGY.txt 8.10.10) | server library |
 | `h9_veh_crew_bodies` | `1` | a destroyed vehicle's crew are bodies beside it, some in pieces; 0 all in pieces | server library |
 | `h9_veh_hatch_open` | `1` | the gunners in the hatches of tank, APC and artillery and in the helicopters' doors can be shot; 0 not (docs\STRATEGY.txt 8.1) | server library |
@@ -2043,7 +2047,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_Core
 
-`H9ApolloRP/base/addons/amxmodx/scripting/ARP_Core.sma`. Config: `arp.cfg`. 46 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_Core.sma`. Config: `arp.cfg`. 49 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -2072,7 +2076,9 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_payday_clock` | `0` | 1: paydays fall on the real clock (every arp_h9_payday minutes from midnight UTC), the same moment on every HAVOC 9 server, so the countdown follows a player wherever he goes. |
 | `arp_h9_plaque` | `1` | 1: what a player looks at (a property door, an NPC, a player) says what it is and whose side it is on; 0: stock Apollo RP's text |
 | `arp_h9_plaque_level` | `0` | 1: a player's plaque also has the level and the title of his adventure character ("12 Gunslinger"), on roleplay and on adventure maps. |
+| `arp_h9_starter_items` | `Flashlight` | What a new character has in the bag, one of each; several names are separated by ; and "" is nothing. |
 | `arp_h9_toast` | `1` | Apollo RP's [ARP] chat lines as popups over the crosshair, for games that draw H9's panels: 0 chat only, 1 the popup in place of the chat line, 2 both |
+| `arp_h9_usehint` | `1` | 1: beside the crosshair stands what the use key does with the door, terminal, person or thing a player looks at ("Press E to use", with his own key; "Locked"), and nothing where the key does nothing. |
 | `arp_h9_zone_face` | `0` | A terminal without a body (a ship's terminal, its fuel port) is named with "Press use", and used, only while the player faces it within this many degrees of where he looks (50), so one in sight through a doorway beside or behind ... |
 | `arp_h9_zone_hint` | `0` | 1: a terminal without a body (a zone NPC: a ship's terminal and fuel port) is named, with "Press use", only within the use key's reach (100 units). |
 | `arp_hover_message` | `1` | 1: looking at a player shows who he is; 0: it does not |
@@ -2083,6 +2089,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_lights` | `q` | the light of a roleplay map, a (darkest) to z (brightest), q normal |
 | `arp_log` | `1` | where Apollo RP logs: 0 nowhere, 1 the AMXX log, 2 logs/arp/mm-dd-YY.log, 3 logs/arp/pluginname.log |
 | `arp_mapsql_autoload` | `1` | Whether a map's own SQL file, configs/arp/maps/&lt;map&gt;/&lt;map&gt;.sql, is run by itself when the map loads (1) or only when an ARP admin runs it by hand (0: console arp_config, entry 3, Load Map SQL Data). |
+| `arp_menu_cursor` | `1` | 1: the mouse cursor comes up with a menu the player asked for himself: the key M's, what he chooses in it, and the Adventure Gate's. |
 | `arp_npc_cursor` | `1` | 1: a salesman's (any NPC's) menu brings an H9 player's cursor up while it is open, so a choice can be double-clicked; the number keys work as ever. |
 | `arp_performance` | `100` | Performance level: leave at 100 unless you have problems with the core even when it is running on its own (i.e. with no other ARP plugins) |
 | `arp_save_interval` | `30` | How often all data is saved in seconds - use 0 to disable saving (not recommended, it will not lag the server due to the way it is done) |
@@ -2127,6 +2134,15 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_models_pro` | `proletarian;proletarian_healthy;proletarian_dirty;prole_fem;prole_bfem` | The claimant of a town the Proletarians hold is their highest authority (ARP_ClaimantRank; docs\ARP_SIEGE.txt, section 7): he holds this job and these hiring letters for as long as they hold a town he claimed, and becomes ... |
 | `arp_h9_uniforms_only` | `0` | 1 live, within a second |
 | `arp_h9_wears` | (empty) | whose model is kept from here, for msscript |
+
+#### ARP_H9Admin
+
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Admin.sma`. Config: `arp.cfg`. 2 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_admin_hold_max` | `30` | The minutes a hold lasts at most when no admin lets the player go. |
+| `arp_h9_admin_tools` | `1` | 1: the same admins bring a player to their side, go to his, send him back, and hold him in place with a blue glow (ARP_H9Admin, docs\ARP_CENTRAL_ADM_COMMANDS.txt): arp_bring, arp_goto, arp_sendback, arp_hold, arp_release, or in ... |
 
 #### ARP_H9Afk
 
@@ -2194,7 +2210,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Central
 
-`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Central.sma`. Config: `arp.cfg`. 13 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Central.sma`. Config: `arp.cfg`. 14 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -2203,6 +2219,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_central_debug` | `0` | more lines in the server console |
 | `arp_h9_central_grace` | `300` | seconds havoc9.org may refuse this server in the middle of a map before the players go on with their local characters |
 | `arp_h9_central_leavetime` | `30` | How many seconds somebody stands still before he leaves his character for another by the menu of /characters on a server without the adventure plugin. |
+| `arp_h9_central_local` | `1` | while havoc9.org cannot be reached, the players go on with characters of this server's own database after a wait (the default) |
 | `arp_h9_central_names` | `0` | While a central character is in play its name is the player's name on the server: admin commands, the scoreboard and the console find him by it. |
 | `arp_h9_central_notice` | `0` | A banner at the top centre of the screen when a character comes into play: whether it is in HAVOC 9's central database or kept on this server only. |
 | `arp_h9_central_unsafe_notice` | `0` | When a character's last session ended unsafely (his game crashed or timed out, or he quit without the logout countdown), he is told once as it comes into play: a banner after the "connected" one, and a chat line. Leaving aboard a ship he may board, or in open space, is safe. |
@@ -2957,7 +2974,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_TalkArea
 
-`H9ApolloRP/base/addons/amxmodx/scripting/ARP_TalkArea.sma`. Config: `arp.cfg`. 14 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_TalkArea.sma`. Config: `arp.cfg`. 15 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -2972,6 +2989,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_ooc` | `2` | Whether or not OOC (i.e. (( talking like this to everyone )) ) is allowed 1 - Normal OOC (shows in chat section) 2 - HUD OOC (uses HUD 3 to separate OOC and normal chat): the box on the right of the screen, with the ... |
 | `arp_ooc_hudtitle` | `[ARP OOC]` | OOC HUD title, appears above all OOC chats if arp_ooc is set to 2 |
 | `arp_ooc_refresh` | `3.0` | How often the OOC HUD should refresh in seconds A refresh removes a single line of text |
+| `arp_ooc_username` | `1` | 1: out of character chat (/ooc, team chat, //) says who is behind the character: "Character (username)", the name of his havoc9.org account, or without one the name he joined with. |
 | `arp_printconsole` | `1` | Whether or not messages should be printed to the console (OOC and IC) |
 | `arp_printmode` | `1` | the chat: 0 none of the standard lines, 1 "Hawk: text", 2 "Hawk says, text" |
 | `arp_voice` | `1` | Voice talkarea Limits voice chat to the same range as normal speech |
@@ -3220,6 +3238,7 @@ server cvars: set them in `server.cfg`. The `ms_` ones are Master Sword Classic'
 | `msscript_implant_anywhere` | `0` | 1, a player installs and removes implants anywhere, with no doctor (for tests). | `msscript/src/plugin/implants.cpp` |
 | `msscript_implant_got` | (empty) | the answer of msscript_implant_open | `msscript/src/plugin/implants.cpp` |
 | `msscript_implant_rp_actives` | `0` | 1, active implants (ms_implant use) work on roleplay maps too. | `msscript/src/plugin/implants.cpp` |
+| `msscript_kit_guns` | `0` | 1: a new character's kit has its guns too (classes.cpp); 0: what is no gun, the knife | `msscript/src/plugin/equip.cpp` |
 | `msscript_knockaway` | `2` | the chance in percent that a mutant's blow knocks the weapon out of a player's hands; 0: never | `msscript/src/plugin/knockaway.cpp` |
 | `msscript_knockaway_gap` | `60` | seconds in which a mutant's blow takes a player's weapon once at most | `msscript/src/plugin/knockaway.cpp` |
 | `msscript_leavetime` | `30` | seconds a player stands still before his character is saved and leaves the world; 0: at once | `msscript/src/plugin/charwindow.cpp` |
@@ -3249,6 +3268,7 @@ server cvars: set them in `server.cfg`. The `ms_` ones are Master Sword Classic'
 | `msscript_soundlog` | `0` | a test tool: 1, every sound a script starts or stops is said on the console | `msscript/src/host/host.cpp` |
 | `msscript_soundreach` | `1` | how far monsters are heard, times the normal reach; 0: as their scripts have it | `msscript/src/host/host.cpp` |
 | `msscript_soundwalls` | `0.35` | the part of that way a monster's sound goes through a wall or floor; 1: walls stop nothing, 0: nothing is heard through them | `msscript/src/host/host.cpp` |
+| `msscript_stepreach` | `1` | times how far their steps alone are heard (250 units, a big one's 400); 0: no steps at all | `msscript/src/host/host.cpp` |
 | `msscript_stories` | `1` | (1): 0 and there is no such NPC and no quest; 1 and they are back, both at once. | `msscript/src/plugin/quests.cpp` |
 | `msscript_travel` | `1` | 1 0: no exit does anything, and none shows | `msscript/src/plugin/travel.cpp` |
 | `msscript_travel_glow` | `1` | 1 0: exits do not show | `msscript/src/plugin/travel.cpp` |

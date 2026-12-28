@@ -572,6 +572,8 @@ did with the press:
 A bot, a game that says less than 10, a cuffed player, arp_h9_ctxmenu 0 and arp_h9_ctx_doors 0 have the use key on a door as it was. A press on a door while a menu is up opens no other.
 THE ENTRIES OF A DOOR, in this order. Each runs the stock command with the presser's aim turned toward the door (the point of it his aim met when the menu came up, or its middle), so the command's own
 rules, range and refusals apply and no rule is copied:
+  Use, Open or Close        everybody, on a door the use key opens: exactly what a tap of the key does (ARP_Core's H9_DoorMenuUse, one test for both, made again as the row is picked). "Use" on a panel under
+                            40 units each way (the jail cells' buttons are such doors), else "Open" or "Close". Grey with "Locked" for whom the key does not open it.
   Knock                     everybody. The knock (sound\h9\ctx\knock.wav, three raps; made from scratch by tools\make-knock-sound.py, H9's own, no licence needed) is played from the door, so both sides of
                             it hear it. Once every KNOCK_EVERY (2) seconds for a player: "You have just knocked" meanwhile. The menu stays up.
                             It plays at full volume with an attenuation of KNOCK_ATTN (0.5, not ATTN_NORM's 0.8), so it carries further: into

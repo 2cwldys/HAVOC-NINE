@@ -1202,6 +1202,12 @@
      character's save. Takes effect at once
      (msscript\src\plugin\charwindow.cpp).
 
+ msscript_kit_guns <0|1>   (cvar, default 0)
+     Server cvar: 1, a new character starts with the guns of its kit too (a
+     Beretta and an M3 shotgun). 0: with no gun, only the Combat Knife: in the
+     inventory in a city, in the hand on an adventure map. Characters that
+     exist already keep what they have (msscript\src\plugin\equip.cpp).
+
  msscript_leavetime <seconds>   (cvar, default 30)
      Server cvar: how long a player stands still in the world before his
      character is saved and left, when he leaves it or picks another one in
@@ -1408,12 +1414,19 @@
 
  msscript_soundreach <number>   (cvar, default 1)
      Server cvar: how far monsters are heard, times the plugin's own distances
-     (an idle noise 450 units, a step 400, a cry 800). 0: as far as their
-     scripts say.
+     (an idle noise 450 units, a step 250, a big monster's step 400, a cry
+     800). 0: as far as their scripts say.
+
+ msscript_stepreach <number>   (cvar, default 1)
+     Server cvar: how far monsters' steps alone are heard, times 250 units, and
+     400 for the big ones (Brute, Huge, Lobber, Great Shambler, the boss mech);
+     msscript_soundreach counts as well. 0: no steps are heard at all
+     (msscript\src\host\sounds.cpp).
 
  msscript_soundwalls <0 to 1>   (cvar, default 0.35)
      Server cvar: the part of that way a monster's sound goes through a wall, a
      floor or a shut door, for each player by himself. Round a corner it is 0.7.
+     A noise that goes on (a breath, wings) is held to it too.
      0: nothing is heard through walls. 1: walls stop nothing.
 
  msscript_mutants <0 to 16>   (cvar, default 3)
@@ -3122,6 +3135,10 @@
        H9's site admins can bar an account from the Republic or the Insurrection on every such server (docs\ARP_CENTRAL.txt, Faction bars). There is no command for it in the game.
    arp_h9_central_debug  (cvar, default 0)
        1: says in the server's console what the plugin asks the central database and what comes back.
+   arp_h9_central_local  (cvar, default 1; configs\arp\arp.cfg)
+       What a server does while it cannot reach havoc9.org. 1: after a wait its players go on with characters of its own database, as a game at home needs. 0: never; who
+       comes waits at the character screen until havoc9.org answers, and who is in play keeps his character. The official server has 0. Either way nobody without a linked
+       havoc9.org account plays on a map that uses the central database (docs\ARP_CENTRAL.txt, 3).
    arp_h9_central_status  (the server's console)
        Whether the central database is in use, and how many characters are loaded. It also says when the map isn't on the central list, and the checksum of the map's file.
    arp_h9_charname
@@ -3135,6 +3152,17 @@
        in the log.
    arp_h9_opendoor  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        1: arp_opendoor works, and tsm_opendoor says so and does nothing on these maps. 0: only tsm_opendoor, as in the match modes.
+   arp_bring <player>, arp_goto <player>, arp_sendback <player>  (console, or /bring, /goto, /sendback in chat; the same admins)
+       Brings a player to a free place beside the admin, takes the admin to one beside the player, or sends the player (or the admin himself) back to where he was before
+       that. Nobody is put into a wall or a person: with no free place near nobody is moved. Not for the dead, at the character screen, on the way aboard a ship, or on a map
+       that only ships reach. Every use is in the log. ARP_H9Admin.
+   arp_hold <player> [reason], arp_release <player>  (console, or /hold, /release in chat; the same admins)
+       The player stands still in a blue glow until he is let go: he can look around and talk, and nothing else, and nothing hurts him. A banner tells him, with the reason.
+       It holds when he leaves and comes back, and over a map change. An admin is not held by another.
+   arp_h9_admin_tools  (cvar, plugin default 1; configs\arp\arp.cfg ships "1")
+       0: none of the five commands above, and whoever is held is let go.
+   arp_h9_admin_hold_max  (cvar, plugin default 30; configs\arp\arp.cfg ships "30")
+       The minutes a hold lasts at most. 0: until an admin lets him go.
    arp_central_skill <player> <skill or all> <0-100>  (console; a central admin in the game)
        Sets a skill of a player's adventure character: sidearms, primaries, specials, heavy, energy, swordsmanship, smallarms, bluntarms, axehandling, othermelee,
        martialarts or crafting (the skill of the crafting benches, docs\ARP_CRAFTING.txt); the start of a name is enough. Saved with the character, no
@@ -3479,6 +3507,9 @@
    arp_h9_ooc_cooldown  (cvar, plugin default 0; configs\arp\arp.cfg ships "5")
        The seconds between two OOC messages of one player (ARP_TalkArea: /ooc, and plain chat while arp_ooc sends it there). One sent
        sooner is not sent, and he sees a notice with the seconds left. 0: no wait.
+   arp_ooc_username  (cvar, plugin default 1; configs\arp\arp.cfg ships "1")
+       1: out of character chat (/ooc, team chat, //) says who is behind the character, "Character (username)": the name of his havoc9.org account, or without one the name
+       he joined with; nothing when that is the character's own. Talk in character, the radio and phones never say it. 0: the character's name alone. ARP_TalkArea.
    arp_h9_central_unsafe_notice  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        When the last session of the character a player brings into play ended unsafely (his game crashed or timed out, he quit or joined another server without waiting
        out the logout countdown, or his server went on without him and never let the character go), he is told once: an orange banner for 12 seconds after the
@@ -3719,6 +3750,15 @@
        choice can be double-clicked; the number keys work as ever, and walking too. It holds while he stays in reach of the NPC. 0: the
        menus are keys-only for everyone. The player's own cl_h9_npc_cursor 0 keeps them keys-only for him. ARP_Core (NpcUse,
        ARP_H9AtSalesman), include\ApolloRP_VGui.inc; docs\H9_VGUI.txt 4d.
+   arp_menu_cursor  (cvar, plugin default 1; configs\arp\arp.cfg ships "1")
+       1: the menus a player asks for himself bring the cursor up as well: the key M's, those chosen in it, and the Adventure Gate's. One that comes by itself never
+       does. 0: they are for the number keys. The player's own cl_h9_npc_cursor 0 or cl_h9_vgui_mouse 0 holds here too. ARP_Core (ARP_H9MenuMouse, ARP_H9MenuAsked).
+   arp_h9_usehint  (cvar, plugin default 1; configs\arp\arp.cfg ships "1")
+       1: a player's game shows beside the crosshair what the use key does with the door, terminal, salesman, ATM, body or person he looks at ("Press E to use", his own key;
+       "Locked"). Nothing where the key does nothing. 0: only the server's own texts say it. The map's own buttons: h9_usehint. ARP_Core (H9_UseHint).
+   arp_h9_starter_items  (cvar, plugin default "Flashlight"; configs\arp\arp.cfg ships "Flashlight")
+       What a new character has in the bag, one of each, names split by ";"; "": nothing. Once for each character: a central one gets it on the first server it plays on.
+       Characters that are there already get nothing. ARP_Core (H9_StarterGive), ARP_H9Central, ARP_H9Chars.
    arp_h9_civilians  (cvar, plugin default 0; configs\arp\arp.cfg ships "12")
        Citizens on foot (msscript's civilians.cpp, scripts\h9\civilian.script): this many walk the map's roam spots (the Proletarian
        roambots' configs\tsrp_roamspots_<map>.cfg) in the Proletarians' models, stop now and then, stop to talk when two meet, and run
@@ -4014,7 +4054,7 @@
    arp_h9_stuck_combat  (cvar, default 15; configs\arp\arp.cfg)
        /stuck is refused this many seconds after he was hurt by somebody or attacked (a player, a bot or a monster; falls and hunger do not count).
    arp_h9_stuck_cooldown  (cvar, default 300; configs\arp\arp.cfg)
-       The seconds after it took him away before /stuck works for him again, kept over a reconnect. A try that was called off or found no free place does not count.
+       The seconds after it took a player away before /stuck works for that player again, kept over a reconnect; nobody waits for another player's use. A try that was called off or found no free place does not count.
    arp_h9_stuck_spots  (the server's console)
        The places of this map, from stuck.ini and the spawn points, and whether each is free now.
  ITS AFK ROOM (docs\ARP_AFK.txt).
@@ -4827,6 +4867,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      12; 0: it is there at once). Without a ship, the first of the map's
      list. Refused when the bay is taken, somebody stands where the ship
      would be, or the ship is larger than the bay's size key.
+     Whoever gets in its way while it comes down is put beside the pad.
+
+ h9_ship_down [bay]
+     A ship that is still coming down stands on its pad at once.
 
  h9_ship_launch [bay] [seconds]
      The ship in the bay takes off and is gone; 0 seconds removes it at once.
@@ -6276,6 +6320,13 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  h9_restore                      bring back the ARP window minimized last;
                                  unbound, Options, Controls lists it as
                                  "Restore the last minimized ARP window"
+ h9_minimize_all                 every ARP window on the screen goes to its
+                                 tab and every HUD panel to its title row;
+                                 ARP's /menu, HUD options, 1. Unbound,
+                                 Options, Controls lists it
+ h9_restore_all                  all of them come back; ARP's /menu, HUD
+                                 options, 2. Unbound, Options, Controls lists
+                                 it
  cl_h9_avatars 0|1               players' havoc9.org pictures on the
                                  scoreboard (1); 0, the silhouette for all
  h9_profile <slot>               open the havoc9.org profile of the player in
@@ -6701,21 +6752,21 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  or not
  h9_hud_reopen                   every ARP HUD panel closed by its "X" comes
                                  back; prints how many. ARP's /menu, HUD
-                                 options, 1 runs it. H9's client.dll
+                                 options, 3 runs it. H9's client.dll
                                  (docs\H9_VGUI.txt, 10)
  h9_hud_scale up|down|reset      every H9 panel a tenth bigger or smaller
                                  (cl_h9_vgui_scale, held within 0.5 to 2.0),
                                  or back to 1.0; prints the new value. ARP's
-                                 /menu, HUD options, 2 to 4 run it. H9's
+                                 /menu, HUD options, 4 to 6 run it. H9's
                                  client.dll
  h9_text_scale up|down|reset     the text a tenth bigger or smaller
                                  (cl_h9_fontscale, held within 0.5 to 3.0), or
                                  back to 0 (automatic); prints the new value.
-                                 ARP's /menu, HUD options, 6 to 8 run it. H9's
+                                 ARP's /menu, HUD options, Text size. H9's
                                  client.dll
  h9_hud_toggle                   cl_h9_arphud 1 to 0 (the server's text HUD)
                                  and back; a server cannot set a client's cl_
-                                 cvar, so ARP's /menu, HUD options, 5 runs
+                                 cvar, so ARP's /menu, HUD options, 7 runs
                                  this. H9's client.dll
  _h9arphud                       1 while this game draws Apollo RP's HUD as
                                  panels (cl_h9_arphud 1 and cl_h9_vgui 1), else
@@ -7109,6 +7160,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  h9_upscale_sharp 0 to 1         how strongly h9_upscale sharpens (0.84): 0
                                  none, 1 the strongest; 0.84 is AMD's own
                                  recommended value. Live; saved in opengl.cfg
+ h9_chatmax <bytes>              how much the chat line takes: the game sets it
+                                 while the line is open to what is sent, so
+                                 nobody types more than arrives. 0: as many as
+                                 fit in it (255). Not saved. H9's engine
  h9_chatraise <pixels>           how far the chat line (the say: line, opened
                                  with the chat key) is raised, clear of the
                                  team box and the health box in the lower
@@ -7129,11 +7184,24 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  px at 1080); TS's own notices stand beneath
                                  the panels at the top (0)
  cl_h9_vgui_mouse 0|1            while the cursor is up (M, I, an ARP salesman's
-                                 menu), a double-click on a menu's choice or a
+                                 menu), a click on a menu's choice or a
                                  panel's button picks it as its number key
-                                 would; one click only marks it (1). 0: only
-                                 the title boxes take clicks, and no menu
-                                 brings the cursor up. Saved. H9's client.dll
+                                 would (1). 0: only the title boxes take
+                                 clicks, and no menu brings the cursor up.
+                                 Saved. H9's client.dll
+ cl_h9_menu_doubleclick 0|1      1: a click there only marks the choice, and a
+                                 second one picks it; 0: one click picks (0).
+                                 Saved. H9's client.dll
+ h9_mouse                        frees the mouse, to click the boxes of the
+                                 windows and HUD panels, and gives it back to
+                                 the game the next time. N does it in Roleplay
+                                 and Adventure while N is bound to nothing;
+                                 Options, Controls lists it as "Free the
+                                 mouse". H9's client.dll
+ cl_h9_usehint 0|1               beside the crosshair stands what your use key
+                                 does with what you look at, "Press E to use"
+                                 (1); 0: only the server's own texts say it.
+                                 Saved. H9's client.dll
  cl_h9_npc_cursor 0|1            a menu that asks for the mouse (an ARP
                                  salesman's, arp_npc_cursor) brings the cursor
                                  up while it is open (1); 0 keeps it keys-only.
@@ -10388,7 +10456,8 @@ st_side4_picture          ""         the same, side 4
      For looking for faults: each step of the radio's connection in the console; what the welcome page does, in h9_motd_debug.log.
 
  msscript_soundlog <0|1>   (cvar, default 0)
-     For looking for faults: every sound a monster's script starts or stops, in the server's console.
+     For looking for faults: every sound a monster's script starts or stops, in the server's console, with how far it
+     carries, and each player who gets it with his distance.
 
  On the driver's side (H9's client.dll; the default is in brackets):
 
@@ -10680,6 +10749,11 @@ st_side4_picture          ""         the same, side 4
                                       thirds; at least 1. mp.dll
  h9_corpse                 15         the same on every other map (TS's own
                                       was 10); at least 1. mp.dll
+ h9_usehint                1          1: the games are told what the use key
+                                      does with a map's own doors and buttons,
+                                      chargers, mounted guns and weapons on the
+                                      ground ("Press E to use"). 0: they are
+                                      not. mp.dll
  h9_ragdoll                1          1: the players' games may show the bodies as
                                       ragdolls (their cl_h9_ragdoll). 0: none on
                                       this server; bodies already falling stop
