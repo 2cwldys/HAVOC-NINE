@@ -329,6 +329,11 @@ meters show the key bound to `ms_implant use 1` and `use 2`, as the ability mete
 starts or stops the Sandevistan's tint, pitch and screen trail; the afterimages others see are driven by the server
 (IM4 decides between temporary entities and a flag on the player's entity).
 
+`MSI_FITS` (9), sent after `MSI_IMPLANTS` while the doctor's own window is open (`msscript_implant_open <player> clinic`):
+byte n, then n of short cell, byte slot, byte cost: every implant he carries, installed or not. The window orders through
+Apollo RP's shop (`h9shop install`, `h9shop remove`), which asks msscript (`msscript_implant_clinic`) and takes the fee
+only when it is done.
+
 ### Files each task owns
 
 - IM1: `msscript/src/character/implants.{h,cpp}` (the rules above, host-free for the harness),

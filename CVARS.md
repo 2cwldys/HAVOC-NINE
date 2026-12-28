@@ -2836,7 +2836,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_craft_resale` | `15` | percent of its worth a salesman pays for gear from a bench (read by ARP_NPCs) |
 | `arp_h9_enlist` | `0` | 30 live, at each use |
 | `arp_h9_enlist_kit` | `GLOCK-20C;armor_leather#0;10mm Auto Ammo:3;First Aid Kit:3` | What is in it: items by their names, ";" between them, ":" and a number for more than one. |
-| `arp_h9_implant_price` | `5000` | what a visit to the Cloning Officer costs, in credits (5000). |
+| `arp_h9_implant_price` | `5000` | what the Cloning Officer asks for each implant, in credits (5000). |
 | `arp_h9_market` | `0` | 1 live, within 5 seconds |
 | `arp_h9_market_every` | `600` | Seconds between two steps of the drift. |
 | `arp_h9_market_fixed` | `Uniform,Deed,Fuel,Transponder,License,Card,Subscription,Writ,Shielding,Cloaking` | An item whose name holds one of these words keeps npcs.ini's price. |

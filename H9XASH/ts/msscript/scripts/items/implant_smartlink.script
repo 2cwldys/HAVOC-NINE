@@ -16,5 +16,5 @@ const ROLL_STATS lock;bend
 
 { game_spawn
    name a|Smart Link
-   desc Ties your arm to a smart gun. Enemies near the crosshair lock one by one, up to three, and a shot that would miss bends to a lock for less damage.
+   desc Locks up to three enemies near a smart gun's crosshair. Shots that would miss bend to one, for less damage.
 }

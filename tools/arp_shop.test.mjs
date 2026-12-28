@@ -79,7 +79,7 @@ function town(file, { window = 1, key = "1", tax = 5, market = 1, money = 1000, 
     is_valid_ent: () => 1, pev_valid: () => 1, ARP_IsNpc: () => 1, is_user_alive: () => w.alive, is_user_connected: () => 1, get_gametime: (vm) => vm.c(w.now), get_user_health: () => w.health, get_systime: () => 5, get_maxplayers: () => 32,
     entity_get_string: (vm, e, k, to, len) => vm.setStr(to, ["General Store", "Kiosk", "Doc", "Guns"][e - SHOP], len),
     get_user_info: (vm, id, k, to, len) => vm.setStr(to, vm.str(k) === "_h9shop" ? key : "", len),
-    client_print: (vm, id, kind, f, ...a) => { w.chat.push(fmt(vm, f, a)); }, ARP_CallEvent: (vm, n, data) => { w.events.push(vm.str(n) + (vm.str(n) === "NPC_Tells" ? vm.get(data + 8) : "")); return 0; }, server_cmd: (vm, f, ...a) => { w.console.push(fmt(vm, f, a)); }, cvar_exists: () => 1, get_cvar_string: (vm, n, to, len) => vm.setStr(to, w.refuse || "0", len),
+    client_print: (vm, id, kind, f, ...a) => { w.chat.push(fmt(vm, f, a)); }, ARP_CallEvent: (vm, n, data) => { w.events.push(vm.str(n) + (vm.str(n) === "NPC_Tells" ? vm.get(data + 8) : "")); return 0; }, server_cmd: (vm, f, ...a) => { w.console.push(fmt(vm, f, a)); }, cvar_exists: () => 1, get_cvar_string: (vm, n, to, len) => vm.setStr(to, w.doctor ? w.doctor(w.console.at(-1) ?? "") : w.refuse || "0", len),
     is_plugin_loaded: () => 3, get_plugin: (vm, ...a) => vm.setStr(a[9], "running", vm.get(a[10]) || 15), callfunc_begin: (vm, f) => { fn = calls[vm.str(f)]; pushed = []; return fn ? 1 : -1; }, callfunc_push_int: (vm, v) => { pushed.push(v); }, callfunc_push_array: (vm, a) => { pushed.push(a); }, callfunc_push_str: (vm, a) => { pushed.push(a); }, callfunc_end: (vm) => fn(vm, pushed),
     engfunc: (vm, what, ...a) => { if (a.length === 2) { w.reg = (w.reg ?? 64) + 1; (w.msgs ??= {})[w.reg] = vm.str(a[0]); return w.reg; } msg = { name: w.msgs[vm.get(a[1])], b: [] }; return 0; },
     write_byte: (vm, v) => { assert.ok(v >= 0 && v < 256, `byte ${v}`); msg?.b.push(["b", v]); }, write_short: (vm, v) => { assert.ok(v > -32769 && v < 32768, `short ${v}`); msg?.b.push(["s", v]); }, write_long: (vm, v) => { msg?.b.push(["l", v]); }, write_string: (vm, a) => { msg?.b.push(["z", vm.str(a)]); },
@@ -108,6 +108,7 @@ function read(w) {
     if (op === 6) s.closed = true;
     if (op === 7) s.quote = { sell: r[0], what: r[1], n: r[2], sum: r[3], most: r[4] };
     if (op === 8) s.money = r[0];
+    if (op === 9) s.clinic = { on: r[0], fee: r[1] };
   }
   return s;
 }
@@ -213,6 +214,21 @@ test("the doctor's and the dealer's other rows", opts, () => {
   const rob = open(); assert.ok(read(rob.say("extra", 1)).closed); assert.ok(rob.events.includes("Rob_Begin"));
   const b = town(NEW, {}); b.bounty = 400; b.p.call("EdekaHandle", 1, KIOSK);
   assert.deepEqual(read(b).extras, [[5, 400, "Pay off your bounties"]]); assert.deepEqual(read(b.say("extra", 5)).extras, []); assert.equal(b.money, 600);
+});
+
+test("the doctor's own window for implants: paid when it is done, and only then", opts, () => {
+  const visit = (o, says) => { const w = open({ key: "2", ...o }, DOC, "DoctorHandle"); w.doctor = (c) => (c.includes("_open") ? says?.open ?? "3" : c.includes(" close") ? "0" : says?.order ?? "0 Smart Link is installed in your arms."); return w; };
+  const w = visit(), up = read(w.say("extra", 4));
+  assert.deepEqual(up.clinic, { on: 1, fee: 300 }); assert.ok(!up.closed); assert.equal(w.money, 1000, "looking is free");
+  const done = read(w.say("install", 14, 2, 3, 300)); assert.equal(w.money, 700); assert.equal(done.answer.ok, 1); assert.match(done.answer.text, /installed in your arms\. You paid \$300\.$/);
+  assert.ok(w.console.includes("msscript_implant_clinic 1 install 14 2 3"));
+  w.say("remove", 2, 14); assert.equal(w.money, 700, "taking out is free"); assert.ok(w.console.includes("msscript_implant_clinic 1 remove 2 14"));
+  assert.equal(read(w.say("goods")).clinic.on, 0); w.say("install", 14, 2, 3, 300); assert.equal(w.money, 700, "not without the window");
+  const none = visit({}, { open: "1 You have no implants." }), no = read(none.say("extra", 4)); assert.equal(no.answer.text, "You have no implants."); assert.equal(no.answer.ok, 0); assert.equal(none.money, 1000); assert.ok(!no.clinic);
+  const bad = visit({}, { order: "1 That is not there any more." }); bad.say("extra", 4); assert.equal(read(bad.say("install", 14, 2, 3, 300)).answer.ok, 0); assert.equal(bad.money, 1000);
+  const poor = visit({ money: 200 }); poor.say("extra", 4); poor.say("install", 14, 2, 3, 300); assert.equal(poor.money, 200); assert.ok(!poor.console.some((c) => c.includes("install")));
+  const dearer = visit(); dearer.say("extra", 4); dearer.say("install", 14, 2, 3, 299); assert.equal(dearer.money, 1000);
+  const gone = visit(); gone.say("extra", 4); gone.near = false; gone.say("install", 14, 2, 3, 300); assert.equal(gone.money, 1000);
 });
 
 test("a window that stands open hears of what changes, and of nothing else", opts, () => {

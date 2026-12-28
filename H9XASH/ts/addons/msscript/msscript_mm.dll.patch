@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2624512 bytes
-SHA256        : 85027CF35FBD9D7D0FA2AF20C5D32DA950B102876B3EF8D8E57095998AFFF2B1
+Size          : 2627584 bytes
+SHA256        : AFBA80F3C3024022F6F5558830091E7799D0170AC79F8D752F67AA00AC9F9A46
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -905,3 +905,12 @@ History
     citizens of h9_tsrp_hive with arp_h9_ctx_live 1, no menu. Not run since.
 
     msscript_mm.dll MD5 : 34b6d99b50be85f0a6b6cfca390e3b47
+
+89. The doctor's own window for implants (2026-12-27; branch shield-from-front; with client.dll item 390 and ARP_NPCs)
+    plugin\implants.cpp: msscript_implant_open <player> clinic, and msscript_implant_clinic <player> install|remove|close for what was ordered in
+    the window: the implant, its slot and the capacity it takes are looked at again. The player cannot install by himself meanwhile. A
+    player without an implant is told to find one first, in the older games too, and pays nothing.
+    plugin\invwindow.cpp: MSInv 9 FITS, his implants with their slots and what they take.
+    The words of the Smart Link, the Kerenzikov and the Reflex Tuner are short enough now to be sent whole (their scripts).
+
+    msscript_mm.dll MD5 : 015d6e99c921f7051be94ea6b650d6b4

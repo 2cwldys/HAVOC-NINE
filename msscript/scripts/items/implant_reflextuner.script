@@ -17,5 +17,5 @@ const ROLL_STATS duration;load
 
 { game_spawn
    name a|Reflex Tuner
-   desc Fine-tuned reflexes. A hit that leaves you under a quarter of your health slows what you see for a second, and you keep your own speed. It rests half a minute and adds neural load.
+   desc A hit that leaves you under a quarter health slows what you see for a second. Rests 30 s, adds neural load.
 }

@@ -441,6 +441,7 @@ target_sources(client PRIVATE
 	h9_arpinv_ui.h
 	h9_arpinv_v2.h
 	h9_arpkit_v2.h
+	h9_arpclinic_v2.h
 	h9_arpshop.h
 	h9_arpshop_model.h
 	h9_arpshop_v2.h

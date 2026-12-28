@@ -250,6 +250,8 @@ picture for: Apollo RP's own items keep H9's pictures (msscript's sheet only whe
               implants (msscript\design\implants.md, 8), in body-slot order, only to a game that says both _msinv and _msimp 1. Item is 0 while
               Apollo RP's own window is the one in use; the client then names the slot from the kind its grid holds in that cell. Op 7 was once
               the two-bag switch, which no server sent; H9's client reads it as IMPLANTS from this addition on.
+  9 FITS      byte 9; byte n (at most 40); n times { short cell; byte body slot; byte capacity it takes }.  msscript's: the player's implants, installed or
+              not, after IMPLANTS while a doctor's implant window is open (H9Shop CLINIC, ARP_NPCs).
   8 ATTACH    byte 8; byte grid (0 his own cells, 1 the grid he searches: a player, a body, a container); short first cell; byte count; count times
               byte (128 and the attachment bits of the CATALOG flags: what is mounted on that cell's own).  Only to a game that says _msinv 3 or more
               (H9's client from this addition on); ARP_Inventory sends it with MARKS (grid 0) and with the searched cells (grid 1). A tile whose cell

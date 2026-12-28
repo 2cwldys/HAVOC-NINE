@@ -380,7 +380,8 @@ struct ArpKit : Kit
 		if (c.price)
 		{
 			ui.Rect(x + 1, y + h - ui.S(24), w - ui.S(10), 1, LINE, 255);
-			ui.Text(x + w / 2, y + h - ui.S(12), c.price, F_MONO, P(17), c.priceCol, 255, AL_CENTRE, 0, true, false);
+			const float pw = ui.TextW(c.price, F_MONO, P(17)), most = w - ui.S(8);
+			ui.Text(x + w / 2, y + h - ui.S(12), c.price, F_MONO, pw > most ? P(17) * most / pw : P(17), c.priceCol, 255, AL_CENTRE, 0, true, false);
 		}
 	}
 	// a frame round something a dragged tile would land on
