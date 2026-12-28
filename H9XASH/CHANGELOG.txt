@@ -4,6 +4,9 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.75e (2026-12-27)
 ------------------------
+  2026-12-28  29befcae6  Web client: built again with Strategy's panel colour
+  2026-12-28  b0974dd9e  Strategy's screens take the player's panel colour
+  2026-12-28  911b2a09a  Patch notes and changelog of 1.75e: the weapon bar with a kit in hand
   2026-12-28  ad9293cd6  Web client: built again with the weapon bar's fix
   2026-12-28  ccaef0b1c  The weapon bar stays open with a kit in your hands
   2026-12-27  33b1f40a2  Patch notes and changelog of 1.75e
