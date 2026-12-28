@@ -155,22 +155,22 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
   ---  ----------------------------  ----------------------------------------------------------------------------------  ----------------------------------------------------
     1  Soda                          Drinks it: takes 5 off hunger at 5 a second, moving at half speed meanwhile. It     General Store 10 [New Byzantium only]; Hive General
                                      also takes 35 off thirst (arp_thirst_enabled 1). Refused, item kept, while hunger   Store 10 [hive only]; Cantina 10; Pharmacy 10 [New
-                                     is under 5 and thirst is 0.                                                         Byzantium only]
+                                     is 0 and thirst is 0.                                                               Byzantium only]
     2  Fries                         Eats it: takes 10 off hunger at 5 a second, moving at half speed meanwhile.         General Store 20 [New Byzantium only]; Hive General
-                                     Refused, item kept, while hunger is under 10.                                       Store 20 [hive only]; Cantina 20
+                                     Refused, item kept, while hunger is 0.                                              Store 20 [hive only]; Cantina 20
     3  Milk                          Drinks it: takes 15 off hunger at 5 a second, moving at half speed meanwhile. It    General Store 30 [New Byzantium only]; Hive General
                                      also takes 30 off thirst (arp_thirst_enabled 1). Refused, item kept, while hunger   Store 30 [hive only]; Pharmacy 30 [New Byzantium
-                                     is under 15 and thirst is 0.                                                        only]
+                                     is 0 and thirst is 0.                                                               only]
     4  Hotdog                        Eats it: takes 25 off hunger at 5 a second, moving at half speed meanwhile.         General Store 40 [New Byzantium only]; Hive General
-                                     Refused, item kept, while hunger is under 25.                                       Store 40 [hive only]; Cantina 40
+                                     Refused, item kept, while hunger is 0.                                              Store 40 [hive only]; Cantina 40
     5  Pizza                         Eats it: takes 30 off hunger at 5 a second, moving at half speed meanwhile.         General Store 50 [New Byzantium only]; Hive General
-                                     Refused, item kept, while hunger is under 30.                                       Store 50 [hive only]; Cantina 50
+                                     Refused, item kept, while hunger is 0.                                              Store 50 [hive only]; Cantina 50
     6  Hamburger                     Eats it: takes 40 off hunger at 5 a second, moving at half speed meanwhile.         General Store 70 [New Byzantium only]; Hive General
-                                     Refused, item kept, while hunger is under 40.                                       Store 70 [hive only]; Cantina 70
+                                     Refused, item kept, while hunger is 0.                                              Store 70 [hive only]; Cantina 70
     7  Pasta                         Eats it: takes 50 off hunger at 5 a second, moving at half speed meanwhile.         General Store 80 [New Byzantium only]; Hive General
-                                     Refused, item kept, while hunger is under 50.                                       Store 80 [hive only]
+                                     Refused, item kept, while hunger is 0.                                              Store 80 [hive only]
     8  Steak                         Eats it: takes 80 off hunger at 5 a second, moving at half speed meanwhile.         General Store 90 [New Byzantium only]; Hive General
-                                     Refused, item kept, while hunger is under 80.                                       Store 90 [hive only]; Cantina 90; Luxury Goods 120
+                                     Refused, item kept, while hunger is 0.                                              Store 90 [hive only]; Cantina 90; Luxury Goods 120
                                                                                                                          [New Byzantium only]
     9  Water Bottle                  Drinks it: only while thirst is on (arp_thirst_enabled 1) and above 0, else         General Store 5 [New Byzantium only]; Hive General
                                      refused and the item kept; a second later it takes 40 off thirst and nothing off    Store 5 [hive only]; Cantina 5; Pharmacy 5 [New

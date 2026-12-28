@@ -54,7 +54,7 @@ WHAT AN ACTION DOES TO THE CELLS
   from that cell first. A change of a count that names no cell (another plugin's add or remove, an admin command, the use key's pick-up, the
   text menu) is reconciled: an increase fills the kind's partial cells in cell order and then empty cells in cell order; a decrease takes from the
   highest cell of that kind downward (a cell an exchange holds last of all). SHOW acts on the cell's item and changes no count.
-  A handler that gives the unit it was called for back to the player (ARP_HungerMod's food, ARP_TS' ammunition do: "you don't feel like eating")
+  A handler that gives the unit it was called for back to the player (ARP_HungerMod's food, ARP_TS' ammunition do: "You are not hungry")
   is not made to drop it: while an item is being used, a unit that does not fit in a full cell is held above the stack limit until the use is over,
   and only what the use did not take away again is then treated as an add that does not fit.
 
