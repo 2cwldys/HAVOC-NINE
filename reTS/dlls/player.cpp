@@ -1746,6 +1746,42 @@ void CBasePlayer::PlayerUse()
 		}
 	}
 
+	CBaseEntity* pObject = UseTarget();
+	if (!pObject && (m_afButtonPressed & IN_USE) != 0)
+		pObject = H9Vehicle_AimedAt(this); // H9 Strategy: a vehicle in sight as far as its E menu reaches
+	if (!pObject && H9TowerMan_UseKey(this, (m_afButtonPressed & IN_USE) != 0, (m_afButtonReleased & IN_USE) != 0)) // ... an MG Tower's gun: a tap
+		return;
+
+	// Found an object
+	if (pObject)
+	{
+		//!!!UNDONE: traceline here to prevent USEing buttons through walls
+		int caps = pObject->ObjectCaps();
+
+		// TS plays NO +use button click (the stock common/wpn_select.wav is removed) — +use is also
+		// the powerup double-tap activator, so the constant clicking is gone in the original.
+
+		if (((pev->button & IN_USE) != 0 && (caps & FCAP_CONTINUOUS_USE) != 0) ||
+			((m_afButtonPressed & IN_USE) != 0 && (caps & (FCAP_IMPULSE_USE | FCAP_ONOFF_USE)) != 0))
+		{
+			if ((caps & FCAP_CONTINUOUS_USE) != 0)
+				m_afPhysicsFlags |= PFLAG_USING;
+
+			pObject->Use(this, this, USE_SET, 1);
+		}
+		// UNDONE: Send different USE codes for ON/OFF.  Cache last ONOFF_USE object to send 'off' if you turn away
+		else if ((m_afButtonReleased & IN_USE) != 0 && (pObject->ObjectCaps() & FCAP_ONOFF_USE) != 0) // BUGBUG This is an "off" use
+		{
+			pObject->Use(this, this, USE_SET, 0);
+		}
+	}
+	// (TS: no common/wpn_denyselect.wav on an empty +use either — the +use sound is gone entirely.)
+}
+
+// H9: what the use key finds: the thing with a use nearest to the middle of the view within PLAYER_SEARCH_RADIUS. PlayerUse, and the words beside the
+// crosshair (h9_usehint.cpp), so that they can promise nothing else
+CBaseEntity* CBasePlayer::UseTarget()
+{
 	CBaseEntity* pObject = NULL;
 	CBaseEntity* pClosest = NULL;
 	Vector vecLOS;
@@ -1778,36 +1814,7 @@ void CBasePlayer::PlayerUse()
 			//			ALERT( at_console, "%s : %f\n", STRING( pObject->pev->classname ), flDot );
 		}
 	}
-	pObject = pClosest;
-	if (!pObject && (m_afButtonPressed & IN_USE) != 0)
-		pObject = H9Vehicle_AimedAt(this); // H9 Strategy: a vehicle in sight as far as its E menu reaches
-	if (!pObject && H9TowerMan_UseKey(this, (m_afButtonPressed & IN_USE) != 0, (m_afButtonReleased & IN_USE) != 0)) // ... an MG Tower's gun: a tap
-		return;
-
-	// Found an object
-	if (pObject)
-	{
-		//!!!UNDONE: traceline here to prevent USEing buttons through walls
-		int caps = pObject->ObjectCaps();
-
-		// TS plays NO +use button click (the stock common/wpn_select.wav is removed) — +use is also
-		// the powerup double-tap activator, so the constant clicking is gone in the original.
-
-		if (((pev->button & IN_USE) != 0 && (caps & FCAP_CONTINUOUS_USE) != 0) ||
-			((m_afButtonPressed & IN_USE) != 0 && (caps & (FCAP_IMPULSE_USE | FCAP_ONOFF_USE)) != 0))
-		{
-			if ((caps & FCAP_CONTINUOUS_USE) != 0)
-				m_afPhysicsFlags |= PFLAG_USING;
-
-			pObject->Use(this, this, USE_SET, 1);
-		}
-		// UNDONE: Send different USE codes for ON/OFF.  Cache last ONOFF_USE object to send 'off' if you turn away
-		else if ((m_afButtonReleased & IN_USE) != 0 && (pObject->ObjectCaps() & FCAP_ONOFF_USE) != 0) // BUGBUG This is an "off" use
-		{
-			pObject->Use(this, this, USE_SET, 0);
-		}
-	}
-	// (TS: no common/wpn_denyselect.wav on an empty +use either — the +use sound is gone entirely.)
+	return pClosest;
 }
 
 
@@ -3049,6 +3056,8 @@ void CBasePlayer::UpdatePlayerSound()
 
 void CBasePlayer::PostThink()
 {
+	void H9UseHint_Think(CBasePlayer* p); // h9_usehint.cpp
+	H9UseHint_Think(this); // H9: "Press E to use" beside the crosshair
 	void H9Heal_PostThink(CBasePlayer* p); // h9_heal.cpp
 	H9Heal_PostThink(this); // H9: what healed him since his last frame
 	H9RallyServerThink(this); // H9 rally mode: the player as a car (h9_rally_srv.cpp); nothing while h9_rally is 0

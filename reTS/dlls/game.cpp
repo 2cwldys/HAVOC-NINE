@@ -301,6 +301,7 @@ static void cmd_saveweapons()
 }
 
 void H9SubBsp_Init(); // h9_subbsp.cpp
+void H9UseHint_Init(); // h9_usehint.cpp: h9_usehint
 void H9CtxAnim_Init(); // h9_ctxanim.cpp: the contextual animations, the command h9_anim
 void H9Heal_Init(); // h9_heal.cpp: the light about a player being healed, h9_healfx
 void H9Blade_Init(); // h9_blade.cpp: the katana's directional fight, the cvars h9_blade*
@@ -321,6 +322,7 @@ void H9Para_Init(); // h9_parachute.cpp: Strategy's parachute, st_parachute, _he
 void GameDLLInit()
 {
 	H9SubBsp_Init();
+	H9UseHint_Init();
 	H9ShipTrip_Init();
 	H9CtxAnim_Init();
 	H9Factions_Init();

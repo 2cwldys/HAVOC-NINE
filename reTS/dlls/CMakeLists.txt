@@ -88,6 +88,7 @@ target_sources(hl PRIVATE
 	h9_parachute.cpp
 	h9_towerman.cpp
 	h9_towerman.h
+	h9_usehint.cpp
 	h9_parachute.h
 	h9_vehicle.cpp
 	h9_vehicle_calc.h
