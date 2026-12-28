@@ -178,7 +178,8 @@ about the first kind:
 | 129 | `engine-h9-menurepair.patch` | `engine/client/cl_h9update.c` (`H9Upd_Run_f`, `CL_H9Upd_Init`) | xash.dll. `h9_update repair`: the updater with `--no-hd --force --repair`. After `engine-h9-update.patch`, `engine-h9-tlsverify.patch` and `engine-h9-mods.patch` |
 | 130 | `mainui-h9-menurepair.patch` | `menus/Main.cpp` (`CMenuH9RepairDialog`, `CMenuMain::H9UpdateCb` new; `CMenuH9UpdateButton`) | menu.dll. Up to Date and Ahead of Update can be clicked: a warning with YES and NO, and YES runs `h9_update repair`. After `mainui-h9-update.patch`, `mainui-h9-tlsreason.patch` and `mainui-h9-letter.patch`. |
 | 131 | `engine-h9-hiddencheck.patch` | `engine/client/cl_h9update.c` (`CL_H9Upd_ShowChecks` new; `H9Upd_StartFileCheck`), `engine/client/cl_h9modget.c` (`H9Get_Start`), `engine/client/client.h` | xash.dll. The updater the game starts by itself (`--check-json`, `--mods`) is hidden in its start information too, or has a window when `updater.ini` says `game_checks = 1` under `[window]`. After `engine-h9-update.patch`, `engine-h9-mods.patch` and `engine-h9-menurepair.patch`. |
-| 132 | `engine-h9-shadowhold.patch` | `ref/gl/gl_newrender.c` (`NR_ShadowAllocate`, `NR_ShadowTakeSlot`, `NR_ShadowDrawLamp`, `NR_RenderShadows`, `NR_ShadowTile`) | ref_gl.dll. Shadows of `h9_newrenderer` do not go out while they wait for their turn. After `engine-h9-nrslots.patch`. The chain's last link |
+| 132 | `engine-h9-shadowhold.patch` | `ref/gl/gl_newrender.c` (`NR_ShadowAllocate`, `NR_ShadowTakeSlot`, `NR_ShadowDrawLamp`, `NR_RenderShadows`, `NR_ShadowTile`) | ref_gl.dll. Shadows of `h9_newrenderer` do not go out while they wait for their turn. After `engine-h9-nrslots.patch`. |
+| 133 | `engine-h9-updatewait.patch` | `engine/client/cl_h9update.c` (`H9Upd_StateAlone`, `CL_H9Upd_Frame` new; `H9Upd_ReadFileCheck`, `H9Upd_PollFileCheck`, `H9Upd_Received`), `engine/client/cl_main.c`, `engine/client/client.h` | xash.dll. The main menu says Checking for updates until the updater has compared the files, and the answer the moment it is there. After `engine-h9-hiddencheck.patch`. The chain's last link |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -4090,3 +4091,17 @@ places. The same build looked for buffers and arrays left on before the shadow m
 
 NOT verified: the jutter of the gun in the hand. It was not found in the renderer; with `gl_vsync 1` it did not come. Not changed: with more lamps in view than the shadow texture has
 places, the least important have no shadows (New Byzantium, up to 657 lamps). Linux and the browser build.
+
+### 2026-12-27 -- engine-h9-updatewait.patch (new): Ahead of Update is shown at once, not after Up to Date
+
+What changed: see row 133.
+
+- The report: a game that is ahead said Up to Date first, and Ahead of Update only after going through other menus and back.
+- The site's build number comes first and the updater's comparison of the files some seconds later. For the same build the menu said Up to Date in between, though
+  the comparison alone can tell. It now says Checking for updates until the comparison has ended.
+- The menu looked for the answer every 5 seconds, or at once when it was opened again. The engine now looks every frame while a comparison runs (`CL_H9Upd_Frame`), so the
+  button changes by itself the moment it has ended. The comparison took 2.5 to 4.5 seconds on a developer's folder.
+- When the comparison says nothing (it failed, was ended after `H9UPD_CHECK_MAX`, or there is no updater), the build number alone decides as before.
+- An answer that is there stays while it is asked again. An older game says Update Game at once, as before.
+
+Verified: it builds, and the chain applies. NOT verified: in a running game.
