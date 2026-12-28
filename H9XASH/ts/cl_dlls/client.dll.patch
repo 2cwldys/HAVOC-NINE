@@ -75,8 +75,8 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-21 later still is target client alone, from strategy-mode 79d35a3b's tree with item 340, heavy-job lock (mp.dll unchanged: the same reTS dlls)
                 the build of 2026-12-22 23:38 is target client alone, ec3c5d338's tree with the Roleplay and Adventure windows (h9_*_v2.h, h9_arpshop, objpanel_v2.h, vgui_H9LongText.h)
 Size          : 4755968 bytes
-SHA256        : 0C4D32A148B7D501DE75F4040AB630604164E8C82DD58532C200699FEE737071
-MD5           : 47367835E88CA65B13A64FB5285ACBBC
+SHA256        : DDA70B89B5AFD8A7E77C02F7AAB2FCB3A1C9B419270CA527232E6E8EAFCF3F37
+MD5           : 07DAEBC6FFDCC743B13CFF8DA1F1910E
 mp.dll        : 1690624 bytes, SHA256 4DAAA6D1A402711559D535FD0A66AA42CAAF6D99F526084B9E043140186F1316 (its own mp.dll.patch)
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
@@ -3625,3 +3625,8 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    Drawn with tests\render_arpshop_v2.cpp at 1920x1080, 1280x720 and 640x480. Not seen in a running game yet.
    BUILT 2026-12-27 (4755968 bytes): client.dll SHA256
    0C4D32A148B7D501DE75F4040AB630604164E8C82DD58532C200699FEE737071.
+
+391. Its version details say 1.75e (2026-12-27; with mp.dll item 180; built from the sources of item 390)
+   The source code is that of item 390.
+   BUILT 2026-12-27 (4755968 bytes): client.dll SHA256
+   DDA70B89B5AFD8A7E77C02F7AAB2FCB3A1C9B419270CA527232E6E8EAFCF3F37.
