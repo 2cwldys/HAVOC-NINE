@@ -16,6 +16,7 @@ import { startApp, request, signup } from "./helpers.js";
 import { outside } from "../modules/mods/index.js";
 import { TERMS_VERSION } from "../lib/terms.js";
 import { createStore, isPublic } from "../modules/mods/store.js";
+import { createNew } from "../modules/mods/goldminenew.js";
 import { checkManifest, checkMakerSignature, headProblem, pathProblem, storeAddress, fits, compareVersions, sha256 } from "../modules/mods/rules.js";
 import { publicOf, publicKey, sign, verify, listKeyText, readListKey } from "../modules/mods/signed.js";
 import { openKeys } from "../modules/mods/keys.js";
@@ -136,6 +137,26 @@ describe("the rules, without a site", () => {
     assert.equal(readListKey(sign(lk, key), publicOf(key)).key.id, publicOf(other).id);
     assert.equal(readListKey(sign(lk, other), publicOf(key)), null);
     assert.equal(verify(sign(lk, key) + "x", lk, publicOf(key)), false);
+  });
+
+  test("our own files on GitHub are read from the address as it is, a mod's file from its blobs folder", async () => {
+    const host = await new Host().start(), dir = fs.mkdtempSync(path.join(HERE, "..", ".ours-"));
+    try {
+      const store = createStore({ request: host.request }), body = bsp(), url = host.release("a", { "maps/a.bsp": body }, { key: newKey() });
+      const list = Buffer.from(JSON.stringify({ format: 1, commit: "a".repeat(40), models: [] }));
+      host.files.set("/s/new/new.json", list);
+      assert.deepEqual(await store.ours("https://mods.example.net/s/new/new.json", 1000), list);
+      assert.equal(await store.ours("https://mods.example.net/s/none", 1000), null);
+      await assert.rejects(store.ours("https://mods.example.net/s/new/new.json", 10), /too large/);
+      assert.deepEqual(await store.file(url, { path: "maps/a.bsp", sha256: sha256(body), size: body.length }), body);
+      const said = [], fresh = createNew({ dir, store: "https://mods.example.net/s/", every: 0, get: (u, max) => store.ours(u, max), log: { info() {}, warn: (...a) => said.push(a) } });
+      assert.equal(await fresh.refresh(), true);
+      assert.deepEqual(said, []);
+      assert.equal(fresh.list().commit, "a".repeat(40));
+    } finally {
+      await host.stop();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   test("the host is only reached at public addresses, sends no redirects, and sends no more than it may", async () => {

@@ -86,7 +86,7 @@ export function createStore({ request = https.request, lookup = dns.lookup, time
 
   return {
     /** What is at an address, at most max bytes; null when there is nothing. For our own files on GitHub (goldminenew.js). */
-    file: (url, max) => guarded(async () => {
+    ours: (url, max) => guarded(async () => {
       const r = await get(url, { max });
       if (r.status !== 200 && r.status !== 404) throw new StoreError("The host answers " + r.status + ".");
       return r.status === 200 ? r.body : null;

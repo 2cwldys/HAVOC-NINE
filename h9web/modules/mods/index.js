@@ -150,7 +150,7 @@ export function createMods(ctx) {
   // ---- the keys, and the signed list of taken-down mods ----------------------------------------------------------------------------
 
   const keys = openKeys({ settings, dataDir: ctx.dataDir, log });
-  const goldmine = createGoldmine({ db, dataDir: ctx.dataDir, keys, settings, log, now, get: (url, max) => outside.store.file(url, max) });
+  const goldmine = createGoldmine({ db, dataDir: ctx.dataDir, keys, settings, log, now, get: (url, max) => outside.store.ours(url, max) });
   const looks = createLooks({ store: () => outside.store });
 
   // The list is signed again when what it says has changed, or the key; its number only goes up.
