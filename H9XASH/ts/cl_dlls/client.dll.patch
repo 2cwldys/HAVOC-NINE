@@ -3640,3 +3640,13 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    Not seen in a running game yet.
    BUILT 2026-12-28 (4755968 bytes): client.dll SHA256
    D2C022B7DF18A36C00E29443BCEF78549FB0528142C409C50B6D45FD3460C8DE.
+
+393. Strategy's screens take the player's colour (2026-12-28; branch neutral-strategy-ui; built from the sources of item 392)
+   cl_h9_vgui_r, _g, _b (cl_h9_vgui_color) and h9_customvgui 0 (TS 3.0's grey-blue, 125 150 165) recolour H9's panels, the windows of
+   Roleplay and Adventure and the match modes. Strategy's new screens (cl_h9_st_ui 1) kept the purple. h9_cmdui_engine.cpp H9CmdUi_Frame:
+   they are recoloured the same way now (h9_theme.h), as every screen of the new look. In the shipped purple nothing changes. A side's red,
+   blue, yellow and green, the warnings and the bars are no purples and stay; a side whose own colour is a purple (st_side1_color to
+   st_side4_color) takes the player's colour on these screens.
+   Not seen in a running game yet.
+   BUILT 2026-12-28 (4755968 bytes): client.dll SHA256
+   CE40D7D9DE76F495D3BA3CBBB0888DE7179D79FCC1B4ADB795A0DCF091C3E011.

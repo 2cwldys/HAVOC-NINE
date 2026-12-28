@@ -128,11 +128,11 @@ cmdui::Ui& H9CmdUi_Frame()
 		s_ui.reset(new cmdui::Ui(s_gfx));
 	s_ui->Begin(s_cvScale ? s_cvScale->value : 1.0f, gHUD.m_flTime);
 	s_ui->Solid(s_cvSolid ? s_cvSolid->value : 1.0f);
-	s_gfx.themed = s_gfx.exact = false;
-	if (H9MatchUi_On()) // the match modes: in the player's colour and size of the panels, as Roleplay's windows
+	s_gfx.exact = false;
+	h9theme::Generation(); // every mode, Strategy too: in the player's colour of the panels (cl_h9_vgui_r, _g, _b), or TS 3.0's with h9_customvgui 0
+	s_gfx.themed = true;
+	if (H9MatchUi_On()) // the match modes: in the player's size of the panels too, as Roleplay's windows
 	{
-		h9theme::Generation();
-		s_gfx.themed = true;
 		s_ui->ScaleTo(s_ui->Scale() * H9PanelV2_UserScale() * H9Scheme_TextStep(ScreenWidth, ScreenHeight));
 	}
 	return *s_ui;

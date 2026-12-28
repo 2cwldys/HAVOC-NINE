@@ -57,6 +57,11 @@
    "id": 11,
    "section": "Fixes",
    "text": "Strategy: with the sentry kit or the teleporter in your hands you can scroll to your other weapons again."
+  },
+  {
+   "id": 12,
+   "section": "Menus and screen",
+   "text": "Strategy's screens follow your panel colour too: pick one with cl_h9_vgui_color, or set h9_customvgui 0 for a neutral grey-blue in every mode."
   }
  ],
  "commits": {
@@ -84,6 +89,7 @@
   "5e24cfa679": 0,
   "9e207cc1b6": 0,
   "8649a482bd": 11,
-  "9a55049c39": 0
+  "9a55049c39": 0,
+  "94ff92f572": 12
  }
 }
