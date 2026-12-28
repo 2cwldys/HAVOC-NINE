@@ -145,7 +145,7 @@
     lists them on the archive's branch goldmine-store. A few minutes.
  2. h9web looks at that branch every half hour and keeps the list and the
     pictures.
- 3. The models stand first on the page and in the game's Models tab, and can be
+ 3. The models stand on the page and in the game's Models tab by name, and can be
     installed. The page's ZIP, "Download all", is GitHub's own and always has
     them.
 

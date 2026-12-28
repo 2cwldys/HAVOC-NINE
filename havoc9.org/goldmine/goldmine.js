@@ -229,7 +229,8 @@
     got[2].split(/\r?\n/).forEach(function (l) { l = l.replace(/^\uFEFF/, "").trim(); if (l && l[0] !== "#") hidden["$" + l.toLowerCase()] = true; });
     data = got[0];
     fresh.models.forEach(function (m) { m.commit = fresh.commit; names["$" + m[0]] = true; });
-    data.models = fresh.models.concat(data.models.filter(function (m) { return !names["$" + m[0]]; }));
+    // by name, as models.json is: the new ones stand among the others
+    data.models = fresh.models.concat(data.models.filter(function (m) { return !names["$" + m[0]]; })).sort(function (a, b) { a = a[0].toLowerCase(); b = b[0].toLowerCase(); return a < b ? -1 : a > b ? 1 : 0; });
     data.models.forEach(function (m) {
       var mark = Object.prototype.hasOwnProperty.call(marks, m[0]) ? marks[m[0]] : "";
       // a model without a picture stays grey, whatever its mark
