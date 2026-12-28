@@ -1641,6 +1641,12 @@ int AddToFullPack(struct entity_state_s* state, int e, edict_t* ent, edict_t* ho
 	{
 		state->aiment = ENTINDEX(ent->v.aiment);
 	}
+	// H9: what follows a body is where that body is, and Entity_Encode used to leave its origin out. Its client then kept whatever
+	// place the entity of that number had before (its baseline, or the one it was made after): it took the gun for teleported at every
+	// packet, dropped its history and hardly ever drew it. So a soldier that came back after a death stood there with empty hands. An
+	// origin of 0 is what the engine takes for "at the one it follows" (cl_frame.c CL_ProcessEntityUpdate); mp.dll change 182
+	if (0 != state->aiment && state->movetype == MOVETYPE_FOLLOW)
+		state->origin = Vector(0, 0, 0);
 
 	state->owner = 0;
 	if (ent->v.owner)
@@ -1837,12 +1843,10 @@ void Entity_Encode(struct delta_s* pFields, const unsigned char* from, const uns
 		DELTA_UNSETBYINDEX(pFields, entity_field_alias[FIELD_ANGLES2].field);
 	}
 
+	// H9: a follower's origin is 0 (AddToFullPack) and goes out when the client has another; it was never sent
 	if ((t->movetype == MOVETYPE_FOLLOW) &&
 		(t->aiment != 0))
 	{
-		DELTA_UNSETBYINDEX(pFields, entity_field_alias[FIELD_ORIGIN0].field);
-		DELTA_UNSETBYINDEX(pFields, entity_field_alias[FIELD_ORIGIN1].field);
-		DELTA_UNSETBYINDEX(pFields, entity_field_alias[FIELD_ORIGIN2].field);
 	}
 	else if (t->aiment != f->aiment)
 	{

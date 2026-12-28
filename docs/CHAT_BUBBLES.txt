@@ -104,10 +104,11 @@
 
    byte    the speaker's slot, 1 to 128; 0 with a ttl of 0 takes every line down
    byte    flags: bit 0, the line was said in team chat; bit 1, it is an action: Apollo RP's /me <action>
-           on a roleplay map (rp_ or tsrp_ in the map's name), sent as "*action*", which the client draws in red
+           on a roleplay map (rp_ or tsrp_ in the map's name), sent as "*action*", which the client draws in red;
+           bit 2, it is shouted: Apollo RP's /shout <text> (/s) on a roleplay or adventure map, sent as "!! TEXT !!", which the client draws in yellow
    short   how long the line stays, in tenths of a second; 0 takes the
            speaker's line down
-   short   how far away it shows, in units (fc_range)
+   short   how far away it shows, in units (fc_range; a shout twice that)
    byte    the top of the speaker's head above his origin standing, in units
    byte    the same ducking
    string  the words, at most h9_floatchat_bubble_maxchars (12 to 150), never

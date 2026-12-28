@@ -107,7 +107,7 @@
     {
       "kind": "amxx",
       "file": "ARP_TalkArea.amxx",
-      "sha256": "d3bbb889c2d5ea5abc5816d29d43c37247948f73c6599b85698a81401520e4ad",
+      "sha256": "0298d7514c77bd63eb7135820858b511a4306e5e276f7e6465580caaebb8c4c1",
       "note": "build 1.75"
     },
     {
@@ -263,7 +263,7 @@
     {
       "kind": "amxx",
       "file": "ts_floatchat.amxx",
-      "sha256": "98c0fa5415dc39f29fa85bd9bd67b080984454b2ad739169ca85ed8660418d1d",
+      "sha256": "f453601ddcbf81ee8fe5e44e6206604fcb0f132f4f0bbb24d0da6b71c4a60d78",
       "note": "build 1.75"
     },
     {

@@ -2,7 +2,7 @@
 // The H9Say message and the boxes it draws. h9_chatbubble.h is the outline; docs\CHAT_BUBBLES.txt the protocol and the guide.
 //
 //   byte    the speaker's slot, 1 to MAX_PLAYERS; 0 (with a ttl of 0) takes every line down
-//   byte    flags: bit 0, the line was said in team chat; bit 1, it is an action (/me): its words are drawn in red
+//   byte    flags: bit 0, the line was said in team chat; bit 1, it is an action (/me): its words are drawn in red; bit 2, it is shouted (/shout): in yellow
 //   short   how long the line stays, in tenths of a second; 0 takes the speaker's line down
 //   short   how far away it shows, in units
 //   byte    the top of the speaker's head above his origin standing, in units
@@ -142,7 +142,7 @@ struct SpokenLine
 {
 	bool used;
 	bool team;
-	bool action; // said with /me: drawn in red
+	int tone; // bubble2::TONE_*: said with /me, drawn in red; shouted, in yellow
 	char text[TEXT_MAX + 4];
 	float start; // client time it arrived
 	float ttl;   // seconds the server said
@@ -227,12 +227,12 @@ float HoldOf(const SpokenLine& line)
 	return line.ttl;
 }
 
-void StoreLine(int slot, const char* text, bool team, float ttl, float range, float stand, float duck, bool action = false)
+void StoreLine(int slot, const char* text, bool team, float ttl, float range, float stand, float duck, int tone = bubble2::TONE_PLAIN)
 {
 	SpokenLine& line = s_Lines[slot];
 	line.used = true;
 	line.team = team;
-	line.action = action;
+	line.tone = tone;
 	strncpy(line.text, text, sizeof(line.text) - 1);
 	line.text[sizeof(line.text) - 1] = 0;
 	line.start = gHUD.m_flTime;
@@ -297,7 +297,8 @@ int __MsgFunc_H9Say(const char* pszName, int iSize, void* pbuf)
 	float seconds = ttl / 10.0f;
 	if (seconds > HOLD_MAX)
 		seconds = HOLD_MAX;
-	StoreLine(slot, text, (flags & 1) != 0, seconds, (float)Clamp(range, 64, 16384), (float)stand, (float)duck, (flags & 2) != 0);
+	StoreLine(slot, text, (flags & 1) != 0, seconds, (float)Clamp(range, 64, 16384), (float)stand, (float)duck,
+		(flags & 4) != 0 ? bubble2::TONE_SHOUT : ((flags & 2) != 0 ? bubble2::TONE_ACTION : bubble2::TONE_PLAIN));
 	return 1;
 }
 
@@ -688,7 +689,7 @@ int Wrap(vgui::Font* font, const char* text, int maxW, int maxLines, char (*out)
 class CH9BubblePanel : public CH9Surface
 {
 public:
-	CH9BubblePanel() : m_pFont(nullptr), m_iLineTall(14), m_iLines(0), m_bHeading(false), m_iNameR(LIT_R), m_iNameG(LIT_G), m_iNameB(LIT_B), m_bAction(false)
+	CH9BubblePanel() : m_pFont(nullptr), m_iLineTall(14), m_iLines(0), m_bHeading(false), m_iNameR(LIT_R), m_iNameG(LIT_G), m_iNameB(LIT_B), m_iTone(bubble2::TONE_PLAIN)
 	{
 		memset(&m_Key, 0, sizeof(m_Key));
 		memset(m_szName, 0, sizeof(m_szName));
@@ -696,7 +697,7 @@ public:
 	}
 
 	// The words and the style, laid out: sets the box's size. Where it goes is the caller's.
-	void Set(const BubbleStyle& st, const char* name, const char* text, int nr, int ng, int nb, bool action = false);
+	void Set(const BubbleStyle& st, const char* name, const char* text, int nr, int ng, int nb, int tone = bubble2::TONE_PLAIN);
 
 protected:
 	void paint() override;
@@ -717,14 +718,14 @@ private:
 	int m_iLines;
 	bool m_bHeading;
 	int m_iNameR, m_iNameG, m_iNameB;
-	bool m_bAction; // the words are an action: red
+	int m_iTone; // the words are an action: red; shouted: yellow
 	char m_szName[LINE_LEN];
 	char m_szLines[WRAP_LINES][LINE_LEN];
 };
 
-void CH9BubblePanel::Set(const BubbleStyle& st, const char* name, const char* text, int nr, int ng, int nb, bool action)
+void CH9BubblePanel::Set(const BubbleStyle& st, const char* name, const char* text, int nr, int ng, int nb, int tone)
 {
-	m_bAction = action;
+	m_iTone = tone;
 	m_iNameR = nr;
 	m_iNameG = ng;
 	m_iNameB = nb;
@@ -814,7 +815,13 @@ void CH9BubblePanel::paint()
 
 	int tr, tg, tb;
 	TextColour(tr, tg, tb);
-	if (m_bAction)
+	if (m_iTone == bubble2::TONE_SHOUT)
+	{
+		tr = 255;
+		tg = 220;
+		tb = 60;
+	}
+	else if (m_iTone == bubble2::TONE_ACTION)
 	{
 		tr = 235;
 		tg = 72;
@@ -893,7 +900,7 @@ struct NewBubble
 	bubble2::Look look;
 	int x, y, tipX, tipW, tipH; // tipW 0: no pointer
 	int r, g, b, alpha;
-	bool action;
+	int tone;
 };
 NewBubble s_New[MAX_SHOWN];
 
@@ -915,7 +922,7 @@ void DrawNew(int count)
 			ui.Poly(tail, 3, c, 255);
 			ui.G().Exact(false);
 		}
-		bubble2::Paint(ui, n.look, (float)n.x, (float)n.y, c, n.action);
+		bubble2::Paint(ui, n.look, (float)n.x, (float)n.y, c, n.tone);
 	}
 	ui.Fade(1.0f);
 }
@@ -1006,7 +1013,7 @@ bool Show(int k, int slot, const Probe* pr, const BubbleStyle& st, float now, Rc
 	}
 	else
 	{
-		box->Set(st, name, line.text, nr, ng, nb, line.action);
+		box->Set(st, name, line.text, nr, ng, nb, line.tone);
 		box->getSize(bw, bh);
 	}
 
@@ -1082,7 +1089,7 @@ bool Show(int k, int slot, const Probe* pr, const BubbleStyle& st, float now, Rc
 	{
 		NewBubble& n = s_New[k];
 		h9theme::Tint(nr, ng, nb); // in the player's colour, as the panels' own drawing has it
-		n.x = x, n.y = y, n.r = nr, n.g = ng, n.b = nb, n.alpha = alpha, n.action = line.action;
+		n.x = x, n.y = y, n.r = nr, n.g = ng, n.b = nb, n.alpha = alpha, n.tone = line.tone;
 		n.tipX = hx, n.tipW = pointer ? tw : 0, n.tipH = th;
 		box->setVisible(false);
 		s_pTail[k]->setVisible(false);

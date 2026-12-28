@@ -1489,7 +1489,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `fc_enabled` | `1` | float chat on: typing bubbles and words over heads; 0 off for everyone |
 | `fc_green` | `215` | the green part (0 to 255) of the colour of the words over a head, for a game that does not draw them itself |
 | `fc_hold` | `5.0` | seconds a line stays over a head, and 0.04 more for each character of it |
-| `fc_range` | `1100` | how far away a talker's words still show: a line is hidden past it, whatever is left of its hold |
+| `fc_range` | `1100` | how far away a talker's words still show: a line is hidden past it, whatever is left of its hold; a shout (Apollo RP's /shout) twice as far |
 | `fc_red` | `150` | the red part (0 to 255) of the colour of the words over a head, for a game that does not draw them itself |
 | `fc_rise` | `24.0` | how far above the eyes the bubble sits (it follows a duck, prone or a dive) |
 | `fc_scale` | `0.20` | the size of the bubble over a head |

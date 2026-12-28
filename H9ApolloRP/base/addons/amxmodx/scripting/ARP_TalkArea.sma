@@ -569,7 +569,7 @@ public CmdSay(id)
 	}
 	DestroyTravTrieIterator(Iter)
 	
-	if(g_Adventure && Args[0] == '/' && !equali(Args,"/hangup",7) && !equali(Args,"/sms ",5) && !equali(Args,"/me ",4) && !equali(Args,"/ooc ",5) && !equali(Args,"//",2))
+	if(g_Adventure && Args[0] == '/' && !equali(Args,"/hangup",7) && !equali(Args,"/sms ",5) && !equali(Args,"/me ",4) && !equali(Args,"/ooc ",5) && !equali(Args,"//",2) && !equali(Args,"/shout ",7) && !equali(Args,"/s ",3))
 		return PLUGIN_CONTINUE
 
 	//while(replace(Args,255,"%s","") || replace(Args,255,"%d","") || replace(Args,255,"%i","") || replace(Args,255,"%f","") || replace(Args,255,"%c","")) { }

@@ -10215,7 +10215,8 @@ st_side4_picture          ""         the same, side 4
  fc_enabled                1          float chat on: typing bubbles and words over
                                       heads; 0 off for everyone
  fc_range                  1100       how far away a talker's words still show: a line
-                                      is hidden past it, whatever is left of its hold
+                                      is hidden past it, whatever is left of its hold;
+                                      a shout (Apollo RP's /shout) twice as far
  fc_hold                   5.0        seconds a line stays over a head, and 0.04
                                       more for each character of it
  fc_rise                   24.0       how far above the eyes the bubble sits
@@ -10228,7 +10229,7 @@ st_side4_picture          ""         the same, side 4
  fc_scale                  0.20       the bubble's size
  fc_red, fc_green,         150, 215,  the hudmessage words' colour (a client
  fc_blue                   255        that draws the words itself uses the H9
-                                      panels' colours)
+                                      panels' colours); a shout is yellow everywhere
  fc_y_tweak                1.0        the hudmessage words' height on a screen
                                       that is not 4:3
  fc_self                   0          1: every player is sent his own words
