@@ -5112,7 +5112,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  named for TS's capture game (ctb_ or ctf_ at the start, _ctb_ or _ctf_ anywhere:
  ctb_deadheat) play as the game ships: tsm_enabled 0, tsm_bots 0 (a ctb_ or ctf_
  map: tsm_briefcase_bots), TS's own cash, powerups and weapon
- rules (weaponrestriction 0: the buy menu works), and the
+ rules (weaponrestriction 0: the buy menu works; on a roleplay map with
+ Apollo RP tsm_rp_weapons: it gives nothing), and the
  plugin picks deathmatch or teamplay rules for them before the world spawns. A
  tsm_enabled or mp_teamplay line in the map's own ts\mapconfigs\<map>.cfg
  decides in place of the name. The full list, and how to set up a map for each
@@ -8445,6 +8446,12 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       they only fight [cfg: line commented out]
  tsm_briefcase_bots        0          how many bots a ctb_ or ctf_ map gets (the match
                                       mode stays out there); 0 none [cfg 0]
+ tsm_rp_weapons            1          what TS's buy menu gives, unpaid at each spawn,
+                                      on a roleplay map while Apollo RP runs: 1
+                                      nothing, 2 blades, 3 pistols too, 4 rifles too
+                                      (2 and up let the heaviest weapons through), 0
+                                      every weapon. Shops, items, jobs and bots do not
+                                      go through it [cfg 1]
  tsm_handoff               1          1: a player's use key on a bot of his own side that
                                       carries the uplink, a flag or TS's briefcase makes
                                       it let go (a bot cannot type dropflag); 0: a bot

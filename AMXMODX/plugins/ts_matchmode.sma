@@ -1484,6 +1484,7 @@ new g_cv_cloakopacity;
 new g_cv_nopowerups;
 new g_cv_botpowerups;   // tsm_bot_powerups: 0 keeps every bot off TS's powerups (rcbot reads it as well)
 new g_cv_briefbots;     // tsm_briefcase_bots: how many bots a ctb_ or ctf_ map gets, where the match mode stays out (0 none)
+new g_cv_rpweapons;     // tsm_rp_weapons: what TS's buy menu gives in Apollo RP's towns, a weaponrestriction (1 nothing, 0 everything)
 new g_cv_modelpost;
 new g_cv_icons, g_cv_iconhigh, g_cv_iconscale, g_cv_sudden;
 new g_cv_suddenxray;                                                       // sudden-death X-ray on/off
@@ -3389,16 +3390,26 @@ hold_cash(id)
  * why the per-frame hold is the actual guarantee and this only narrows the window.
  */
 /// TS's own weapon rules: server.cfg's weaponrestriction 1 (every weapon refused at the buy menu, which the match mode hands out by class
-/// instead) is H9's; the game as it ships has none, and its buy menu works.
+/// instead) is H9's; the game as it ships has none, and its buy menu works. In Apollo RP's towns that menu handed everybody any gun for nothing at
+/// each spawn: guns are bought there, or found, so tsm_rp_weapons (1, nothing, as on an adventure map) goes for it. What an item, a job or a bot is
+/// given is no purchase.
 shipped_weapons()
 {
-	server_cmd("weaponrestriction 0");
+	new rule = rp_town() ? clamp(get_pcvar_num(g_cv_rpweapons), 0, 5) : 0;
+	server_cmd("weaponrestriction %d", rule);
 	server_exec();
+	return rule;
+}
+
+/// A roleplay map on which Apollo RP runs (ARP_Core's arp_version)
+bool:rp_town()
+{
+	return g_map_rp && cvar_exists("arp_version");
 }
 
 /// An adventure map by its name: adv_ at the start. The msscript plugin plays its adventure there (weaponrestriction 1: fists, and the
 /// character's own gear), so the match mode leaves the weapon rules alone. rp_ and tsrp_ maps are not listed: Apollo RP's towns play on
-/// TS's own rules there, as before.
+/// TS's own rules, but for the guns of the buy menu (shipped_weapons).
 bool:adventure_map(const name[])
 {
 	return equali(name, "adv_", 4) != 0;
@@ -6748,6 +6759,7 @@ public plugin_init()
 	 */
 	register_cvar("tsm_bot_stockobjectives", "1");
 	g_cv_briefbots = register_cvar("tsm_briefcase_bots", "0");
+	g_cv_rpweapons = register_cvar("tsm_rp_weapons", "1");
 	g_cv_modelpost  = register_cvar("tsm_model_post",     "1");
 	g_cv_icons      = register_cvar("tsm_class_icons",    "1");
 	// Above the player's ORIGIN, which is already his hull centre (feet+36): 52 floats the
@@ -7804,9 +7816,9 @@ public plugin_cfg()
 		}
 		else
 		{
-			shipped_weapons();
+			new rule = shipped_weapons();
 			set_task(3.0, "task_shipped_weapons", TSM_TASK_SHIPPED);
-			log_amx("[TSM] %s is not an H9 map: tsm_enabled 0, tsm_bots %d, and TS's own cash, powerups and weapon rules (weaponrestriction 0).", g_mapname, here_bots);
+			log_amx("[TSM] %s is not an H9 map: tsm_enabled 0, tsm_bots %d, and TS's own cash, powerups and weapon rules (weaponrestriction %d).", g_mapname, here_bots, rule);
 		}
 	}
 

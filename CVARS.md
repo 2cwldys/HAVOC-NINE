@@ -1506,7 +1506,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ts_matchmode
 
-`src/ts_matchmode.sma`. Config: `ts_matchmode.cfg`. 290 cvars.
+`src/ts_matchmode.sma`. Config: `ts_matchmode.cfg`. 291 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1712,6 +1712,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsm_rp_hands_prolehealthy` | `proletarian_healthy` | the same for the pale hand of proletarian_healthy; asked before the other two. |
 | `tsm_rp_sound_range` | `1200` | how far those sounds are heard on a roleplay map, in units: quieter with the distance, gone at the range (100 at least) |
 | `tsm_rp_sounds` | `1` | on a roleplay map the death sounds (a voice by model, a machine's burst) and a machine's clang when hit; 0 none. |
+| `tsm_rp_weapons` | `1` | what TS's buy menu gives, unpaid at each spawn, on a roleplay map while Apollo RP runs: 1 nothing, 2 blades, 3 pistols too, 4 rifles too (2 and up let the heaviest weapons through), 0 |
 | `tsm_rtv_menu_wait` | `90` | seconds the side menu waits for ts_rtv's map vote at most; 0 waits as long as it runs |
 | `tsm_scale_limits` | `1` | added to every class limit, per tier: one number or a list in class order |
 | `tsm_scale_lives` | `0` | a class's extra lives at a tier, times tsm_scale_lives_tiers (tsm_respawns 1): one number or a list in class order; 0 leaves a class out [cfg 1,1,1,1,1,1,1,1,0; 0 in the |
