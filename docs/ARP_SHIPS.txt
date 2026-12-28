@@ -46,7 +46,7 @@ Ships without the central database, kept by this server alone: arp_h9_central 0 
    another server) sets a mech that stands on its deck down on the bay's pad beside it, on the free spot nearest to it, else beside a spawn
    point of the map, with everything it has, and its owner is told. A piloted mech is a player aboard: the ship does not leave with him
    (he is told to climb out and pack it up), and a clear puts him onto the pad in his mech like everybody else. A trip refuses a mech
-   aboard, piloted or standing, as before. A faction turret is not set down on a ship at all: "A turret can't stand on a ship."
+   aboard, piloted or standing, as before. A faction turret or transporter is not set down on a ship at all: "A turret can't stand on a ship."
  * STASH. The Dock Master stashes a ship that stands in one of his bays, and brings it out again. Every port on every map of this
    server can bring out a stashed ship. The owner does not need the deed for that.
  * SOMEBODY IS ABOARD. The ship is not stashed then. "Clear the ship and stash it" starts a countdown for the people aboard, puts

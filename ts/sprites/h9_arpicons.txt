@@ -171,25 +171,27 @@ Silver Contacts|167
 Titanium Plate|168
 Iridium Ingot|169
 Smelter|170
-Beretta 92F|171
-Bypass Tool|172
-Can of Beer|173
-Canteen of Rotgut|174
-Combat Machete|175
-Field Medkit|176
-Heavy Ammo|177
-Light Plate Carrier|178
-Mech Rocket|179
-Primary Ammo|180
-Ration Bar|181
-Shock Baton|182
-Special Ammo|183
-Stim Injector|184
-Thermal Shield Cell|185
-Trauma Kit|186
-Mech|187
-Mech (Republic)|188
-Mech (Insurrection)|189
+Faction Turret|171
+Faction Transporter|172
+Beretta 92F|173
+Bypass Tool|174
+Can of Beer|175
+Canteen of Rotgut|176
+Combat Machete|177
+Field Medkit|178
+Heavy Ammo|179
+Light Plate Carrier|180
+Mech Rocket|181
+Primary Ammo|182
+Ration Bar|183
+Shock Baton|184
+Special Ammo|185
+Stim Injector|186
+Thermal Shield Cell|187
+Trauma Kit|188
+Mech|189
+Mech (Republic)|190
+Mech (Insurrection)|191
 PPSH-41|92
 PPSh41|92
 PPSH41|92

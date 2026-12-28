@@ -3455,6 +3455,17 @@ H9_UseHint(id,Aimed)
 				copy(Words,39,"to give orders")
 			}
 		}
+		// a faction turret or transporter of his own (ts_matchmode)
+		if(!State && callfunc_begin("TSM_RpOwnAt","ts_matchmode.amxx") == 1)
+		{
+			callfunc_push_int(id)
+			callfunc_push_int(0)
+			if(callfunc_end() > 0)
+			{
+				State = 1
+				copy(Words,39,"to use")
+			}
+		}
 		// a terminal without a body: an ATM, the gate, a ship's console
 		if(!State)
 		{

@@ -222,7 +222,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 ----------------------
 
   An item is a kind of thing a character can carry: /items lists them with a count, and a handler in the plugin that registered it says
-  what using it does. There are 175, all registered in code, none by this content:
+  what using it does. There are 177, all registered in code, none by this content:
     9     ARP_HungerMod (food, and the Water Bottle while arp_h9_water is 1)
     34    ARP_Items (licences, smokes, lighters, tools, drinks, drugs, door breakers, cards, the tazer, chlorofoam, Tape and Rope, Cloning Insurance while arp_h9_cloning is 1)
     1     ARP_JailMod (Cuffs)
@@ -230,10 +230,10 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     54    ARP_TS (37 guns, six of them H9's own, and 17 ammunition kinds)
     1     ARP_Inventory (the Repair Kit, while arp_h9_gear is 1)
     1     ARP_Siege (the Writ of Cassus Belli, while arp_h9_siege_writ is 1)
-    7     ARP_Uniforms (two faction uniforms, the smugglers' copies, Custom Clothing and the Space Suit, one a section of configs\arp\uniforms.ini; the Oxygen Tank; docs\ARP_UNIFORMS.txt)
+    8     ARP_Uniforms (two faction uniforms, the smugglers' copies, Custom Clothing, the Space Suit and the Softsuit, one a section of configs\arp\uniforms.ini; the Oxygen Tank; docs\ARP_UNIFORMS.txt)
     8     ARP_H9Trash (scrap from the trash cans, while arp_h9_trash is 1)
     4     ARP_H9Shielding (combat shielding in four colours, while arp_h9_shielding is 1)
-    1     ARP_H9Turrets (the faction turret, while arp_h9_turrets is 1)
+    2     ARP_H9Turrets (the faction turret and the faction transporter, while arp_h9_turrets is 1)
     2     ARP_H9Cloak (the cloaking device while arp_h9_cloak is 1, the scanning device while arp_h9_scan is 1)
     3     ARP_H9Ships (ship fuel, the smuggler's transponder and ship scrap, while arp_h9_ships is 1)
     3     ARP_H9Mech (the mechs of the Republic, of the Insurrection and of no side, while arp_h9_mech is 1)
@@ -246,7 +246,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   The full list, with the number arp_itemlist prints for each item, what using it does and which shops sell it, is docs\ARP_ITEMS.txt.
   The adventure's gear (ammo_special#0 and the like) is no registered item: ARP_Inventory makes it on demand, and docs\ARP_INVENTORY.txt, section 12, lists it. ARP_H9Ships
   also makes one deed item for each ship (Ship Deed H9-0001 ...) after the items above; they are not counted here.
-  Cuffs, Tape and Rope are items while arp_h9_restraints is 1 (arp.cfg; with 0 there are 172, the shops' sell lines for Tape and Cuffs say "BAD ITEM ID: Contact admin", and those for Rope sell nothing: a sell line takes a name only where its text starts a word, so "Rope" is never the Pyrope Crystal).
+  Cuffs, Tape and Rope are items while arp_h9_restraints is 1 (arp.cfg; with 0 there are 174, the shops' sell lines for Tape and Cuffs say "BAD ITEM ID: Contact admin", and those for Rope sell nothing: a sell line takes a name only where its text starts a word, so "Rope" is never the Pyrope Crystal).
   Police cuff with /cuff and need no Cuffs; anyone else needs one (docs\APOLLO_RP.txt, ORIGIN.txt 38).
   A gun is an item: buying one puts it in /items, using it opens the attachment menu and gives the gun. An ammunition item, used with
   the matching gun in hand, refills it. TS's licence classes are in the gun's description: Non-Restricted needs a Permitted License,
@@ -331,7 +331,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   Bank Terminal (bank) is that teller with no body: its model is the invisible one (models/player/Invisible/invisible.mdl), so there is nothing to see, only a name and a plaque to look at; it stands before the screen
   of a BANK kiosk, under the floating BANK sign (section 6).
 
-  The recruiting offices (MSR Recruiting Office, Insurrection Recruiting Office; the hive only) sell their members, besides the job, Writ of Cassus Belli $100000, Faction Turret $10000, Combat Shielding (Green) $20000: paid from the wallet, then the bank.
+  The recruiting offices (MSR Recruiting Office, Insurrection Recruiting Office; the hive only) sell their members, besides the job, Writ of Cassus Belli $100000, Faction Turret $10000, Faction Transporter $5000 (one pad), Combat Shielding (Green) $20000: paid from the wallet, then the bank.
 
   The Scrap Dealer sells the Crafting Bench $50000. The Gun Bench, the Medical Bench and the Smelter are only built (docs\ARP_CRAFTING.txt).
 

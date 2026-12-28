@@ -267,6 +267,7 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"arp_h9_shielding_fall",H9OFF_DETAIL},
 	{"arp_h9_shielding_price",H9OFF_DETAIL},
 	{"arp_h9_turret_price",H9OFF_DETAIL},
+	{"arp_h9_turret_pad_price",H9OFF_DETAIL},
 	{"arp_h9_cloak_time",H9OFF_DETAIL},
 	{"arp_h9_cloak_wait",H9OFF_DETAIL},
 	{"arp_h9_cloak_opacity",H9OFF_DETAIL},

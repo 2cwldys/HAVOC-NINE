@@ -1530,6 +1530,14 @@ stock ctx_begin(id)
 // the page just built, to the player: its header and its rows; a refresh keeps the serial, a new menu or a new page has a new one
 stock ctx_send(id,bool:refresh)
 {
+	// ts_matchmode's menu of a turret or pad of his own (the same window) makes way
+	if(!refresh && callfunc_begin("TSM_OwnForget","ts_matchmode.amxx") == 1)
+	{
+		callfunc_push_int(id)
+		callfunc_push_int(0)
+		callfunc_end()
+	}
+
 	ctx_begin(id)
 	write_byte(CTX_OP_OPEN)
 	write_byte(g_Serial[id])
@@ -1704,6 +1712,17 @@ stock ctx_gone(id,target)
 		return CTXC_FAR
 
 	return -1
+}
+
+// ts_matchmode asks before it shows the menu of a turret or pad of his own in the same window: whether he is one for such windows; if so, a menu of ours is forgotten
+public H9Ctx_Yield(id)
+{
+	if(!get_pcvar_num(p_On) || !ctx_wanted(id))
+		return 0
+
+	ctx_reset(id)
+
+	return 1
 }
 
 // ARP_Inventory's Player_Use handler asks: the use key was pressed on `target`. Returns 1 when the menu is up for the player now, and 0 when the press is left to
