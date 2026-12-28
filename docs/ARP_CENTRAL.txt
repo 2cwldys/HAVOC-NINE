@@ -126,6 +126,8 @@ What a player sees:
     text menu instead.
   - ts_character (or /characters, or "Character select" in the M menu) opens it again. Picking another character saves the
     one in play and lets it go first.
+  - Another character can be deleted there while one is in play, by the player who has it in play. The one in play cannot: take
+    another first.
   - Each character's figure there wears the player model it wore in the world when it was last
     saved: its faction's model, a uniform, custom clothing, a player-made faction's model, or the
     adventure's look; never a mech it piloted. The adventure plugin keeps it with the character, and
