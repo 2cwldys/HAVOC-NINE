@@ -1,9 +1,9 @@
 {
  "format": 1,
- "builtAt": "2026-12-28T17:42:21.985Z",
+ "builtAt": "2026-12-28T18:06:37.545Z",
  "inputs": {
   "engine": "df6180906170ecccc080056f82fcdf381d8adca140612f11ad48021094f1212b",
-  "client": "a4100cf435623d97d266f6293d558996147220fe1e6c8dfeb51ae3b58a0ca4d8",
+  "client": "e6b2e1b69c805c051f6655f9ce615b71f72a6212b9deac81e0c7c630f7462422",
   "patches": "868a8075328682edbb4b5d73c95f4a43732a62257499d591ae5726dd69b53235",
   "builder": "d58c32cf5bc52e59d0b776d46598b589da3666a76f3e7ef5fbd40289af556cff",
   "stager": "cff9063d608cbd6e41679cac2ac4d313f1a0eaa2d5c002a058c951a9400925aa",
@@ -17,20 +17,20 @@
  "outputs": {
   "engine/xash.wasm": "6e6c17c88225",
   "engine/xash.js": "6d266aa10fbe",
-  "cl_dll/client_emscripten_wasm32.wasm": "a5b680c909b4",
+  "cl_dll/client_emscripten_wasm32.wasm": "fd9ba78a524b",
   "3rdparty/mainui/libmenu.wasm": "9b568f450d30"
  },
  "smoke": {
   "ok": true,
   "checks": 6,
-  "at": "2026-12-28T17:42:21.998Z",
+  "at": "2026-12-28T18:06:37.558Z",
   "perf": {
-   "fps": 59.9,
+   "fps": 60,
    "frameMs": {
     "p50": 16.7,
     "p95": 16.8,
-    "p99": 16.8,
-    "max": 17
+    "p99": 16.9,
+    "max": 17.2
    },
    "longTasks": {
     "count": 0,
