@@ -5,6 +5,7 @@
 #include <ApolloRP>
 #include <ApolloRP_Chat>
 #include <ApolloRP_Events>
+#include <ApolloRP_H9Spot> // spot_free
 #include <h9_vgui>
 
 // H9: ARP_H9Stuck -- /stuck: the transporter takes a player who is stuck to a safe place of the map (arp_h9_stuck 1; the plugin's own default is 0).
@@ -30,11 +31,6 @@
 #define ST_TASK   48410
 #define ST_TICK   0.1
 #define ST_MAX    256           // places of one list that are tried
-#define ST_STAND  36.0          // a standing origin is this far above the floor
-#define ST_EYE    28.0          // his eyes above his origin
-#define ST_GROUND 128.0         // how far below him there must be ground
-#define ST_NEAR   40.0          // another player this near (across) stands on the place
-#define ST_TALL   72.0          // and this near up or down
 
 new p_On
 new p_Time
@@ -238,52 +234,6 @@ bool:spot_at(id,const Float:spot[4],Float:out[4])
 	out[3] = spot[3]
 
 	return true
-}
-
-// His body fits there (no wall, no player, no NPC), nobody else stands on it, his head is not in water or a wall nor his feet in slime or lava, and there is ground under him
-bool:spot_free(id,const Float:at[3])
-{
-	new tr = create_tr2(),Float:p[3],Float:part,bool:ok,c
-	engfunc(EngFunc_TraceHull,at,at,DONT_IGNORE_MONSTERS,HULL_HUMAN,id,tr)
-	ok = !get_tr2(tr,TR_StartSolid) && !get_tr2(tr,TR_AllSolid)
-	if(ok)
-	{
-		p[0] = at[0]
-		p[1] = at[1]
-		p[2] = at[2] + ST_EYE
-		c = engfunc(EngFunc_PointContents,p)
-		ok = c != CONTENTS_WATER && c != CONTENTS_SLIME && c != CONTENTS_LAVA && c != CONTENTS_SOLID && c != CONTENTS_SKY
-		p[2] = at[2] - ST_STAND + 4.0
-		c = engfunc(EngFunc_PointContents,p)
-		ok = ok && c != CONTENTS_SLIME && c != CONTENTS_LAVA
-	}
-	if(ok)
-	{
-		p[0] = at[0]
-		p[1] = at[1]
-		p[2] = at[2] - ST_GROUND
-		engfunc(EngFunc_TraceHull,at,p,IGNORE_MONSTERS,HULL_HUMAN,id,tr)
-		get_tr2(tr,TR_flFraction,part)
-		ok = part < 1.0
-		if(ok)
-		{
-			get_tr2(tr,TR_vecEndPos,p)
-			p[2] -= ST_STAND + 2.0
-			ok = engfunc(EngFunc_PointContents,p) != CONTENTS_SKY
-		}
-	}
-	free_tr2(tr)
-
-	for(new o = 1;ok && o <= MAX_PLAYERS;o++)
-	{
-		if(o == id || !is_user_alive(o))
-			continue
-		pev(o,pev_origin,p)
-		if(floatabs(p[2] - at[2]) < ST_TALL && floatsqroot((p[0] - at[0]) * (p[0] - at[0]) + (p[1] - at[1]) * (p[1] - at[1])) < ST_NEAR)
-			ok = false
-	}
-
-	return ok
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- /stuck

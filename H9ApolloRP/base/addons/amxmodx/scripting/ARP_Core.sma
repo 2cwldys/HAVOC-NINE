@@ -159,9 +159,15 @@ new p_Log
 new p_GameName
 new p_Welcome[3]
 new p_HoverMessage
+new p_H9UseHint	// H9: arp_h9_usehint, 1 tells a player's game what the use key would do now ("Press E to use" beside the crosshair, H9_UseHint), 0 nothing
 new p_H9ItemHover	// H9: arp_h9_itemhover, 1 gives the look-at line of a dropped item (GetMsg), 0 none
 new p_Toast	// H9: arp_h9_toast, 0 chat as stock, 1 [ARP] chat lines as popups over the crosshair, 2 both (H9_Toast)
 new p_H9NpcReach	// H9: arp_h9_npc_reach, how far the use key reaches any NPC over a counter (0: stock ARP's 100, or what its plugin wrote)
+new p_H9Starter	// H9: arp_h9_starter_items (H9_StarterGive)
+new bool:g_NewChar[MAX_PLAYERS + 1]	// his row was written just now
+new p_H9MenuCursor	// H9: arp_menu_cursor, 1 asks an H9 game for its cursor while a menu that the player himself asked for is open (M's, and those chosen from it)
+new Float:g_MenuAsked[MAX_PLAYERS + 1]	// when he asked for one, or chose in one, last (menu_asked)
+new bool:g_MenuCursor[MAX_PLAYERS + 1]	// the last menu he was shown brought the cursor up by that
 new p_H9NpcCursor	// H9: arp_npc_cursor, 1 asks an H9 game for its cursor while an NPC's menu is open (ARP_H9AtSalesman), 0 keeps the menus keys-only
 new g_H9AtSalesman[MAX_PLAYERS + 1]	// H9: the NPC whose menu the player opened with the use key (NpcUse), 0 none; kept while he is in reach of it
 new p_H9ZoneFace	// H9: arp_h9_zone_face, the half-angle in degrees within which a player must face a terminal without a body (a zone NPC) to be told of it and to use it; 0 is stock ARP: any way he faces
@@ -258,6 +264,10 @@ new g_PlaqueKind[PLAQUE_LINES]
 new g_PlaqueText[PLAQUE_LINES][HUDP_LINE_LEN]
 new g_PlaqueNum
 new g_PlaqueKey[MAX_PLAYERS + 1]
+new g_HintMsg                                    // the message H9Use of the game library, 0 while it has none
+new Float:g_HintAt[MAX_PLAYERS + 1]              // when it is looked again what the use key would do
+new g_HintSaid[MAX_PLAYERS + 1][40]              // what his game was told last: the state's digit and the words
+new g_HintZone[MAX_PLAYERS + 1]                  // the terminal without a body (a zone NPC) that the use key would use now
 new Float:g_PlaqueAt[MAX_PLAYERS + 1]
 
 new g_Time
@@ -804,6 +814,7 @@ public CmdPlugins(id)
 
 public CmdMenu(id)
 {
+	g_MenuAsked[id] = get_gametime()
 	TravTrieClear(g_MenuArray[id])
 	
 	g_MenuAccepting[id] = 1
@@ -1115,6 +1126,7 @@ public plugin_precache()
 	p_HoverMessage = register_cvar("arp_hover_message","1")
 	// H9: 1 names a dropped item the player looks toward (H9_AimedItem); 0 is stock ARP, which says nothing of it
 	p_H9ItemHover = register_cvar("arp_h9_itemhover","1")
+	p_H9UseHint = register_cvar("arp_h9_usehint","1")
 	// H9: 1 shows the picture of a dropped item over its pack (H9_ItemIconMake); 0 is stock ARP. arp_h9_itemicon_max is the most icons that stand at a time (the oldest makes way; 0
 	// makes none), arp_h9_itemicon_scale the size of one (1.0 is 32 units across)
 	p_H9ItemIcon = register_cvar("arp_h9_itemicon","1")
@@ -1142,6 +1154,8 @@ public plugin_precache()
 	p_H9NpcReach = register_cvar("arp_h9_npc_reach","0")
 	// H9: 1 brings an H9 player's cursor up while a salesman's (any NPC's) menu is open, so a choice can be double-clicked; 0 keeps them keys-only for everyone
 	p_H9NpcCursor = register_cvar("arp_npc_cursor","1")
+	p_H9MenuCursor = register_cvar("arp_menu_cursor","1")
+	p_H9Starter = register_cvar("arp_h9_starter_items","Flashlight")
 	p_H9PlaqueLevel = register_cvar("arp_h9_plaque_level","0")
 	register_srvcmd("arp_h9_level","H9_CmdLevel")
 	// H9: 1 sends the HUD as a panel to the games that draw it, 0 sends everyone the text HUD; the seconds before a HUD that
@@ -1430,7 +1444,7 @@ bool:H9_AdventureMap()
 // ARP_H9PiecePay stays for the mining's pay alone (the work "mine"; it pays no other work there), paid at the payday as on a roleplay map: no salary.
 new const g_H9AdventurePlugins[][] = {"ARP_Siege.amxx","ARP_H9Wanted.amxx","ARP_Commands.amxx","ARP_HUD.amxx","ARP_Items.amxx","ARP_TalkArea.amxx","ARP_Inventory.amxx","ARP_H9Ctx.amxx","ARP_ForceModel.amxx","ARP_Uniforms.amxx","ARP_H9Switch.amxx","ARP_H9Ships.amxx","ARP_H9Factions.amxx","ARP_H9Central.amxx","ARP_H9Anim.amxx","ARP_H9Chars.amxx","ARP_H9Trash.amxx","ARP_HungerMod.amxx","ARP_TS.amxx","ARP_JailMod.amxx","ARP_H9Menu.amxx","ARP_NPCs.amxx",
 	"ARP_H9Travel.amxx","ARP_H9Stories.amxx","ARP_H9Shielding.amxx","ARP_H9Cloak.amxx","ARP_H9SpawnGuard.amxx","ARP_H9Ranks.amxx","ARP_H9Fountains.amxx","ARP_H9NpcVoices.amxx","ARP_H9CombatLog.amxx","ARP_H9Vault.amxx","ARP_H9Beam.amxx","ARP_H9Gate.amxx","ARP_H9Tags.amxx","ARP_H9Mech.amxx",
-	"ARP_FactionMarks.amxx","ARP_H9Logout.amxx","ARP_H9Stuck.amxx","ARP_H9Sit.amxx","ARP_H9Turrets.amxx","ARP_H9Craft.amxx","ARP_H9Air.amxx","ARP_H9Transporter.amxx","ARP_H9Mining.amxx","ARP_H9Carry.amxx",
+	"ARP_FactionMarks.amxx","ARP_H9Logout.amxx","ARP_H9Stuck.amxx","ARP_H9Admin.amxx","ARP_H9Sit.amxx","ARP_H9Turrets.amxx","ARP_H9Craft.amxx","ARP_H9Air.amxx","ARP_H9Transporter.amxx","ARP_H9Mining.amxx","ARP_H9Carry.amxx",
 	"ARP_H9PiecePay.amxx"}
 
 // H9: an adventure map with its own configs\arp\maps\<map>\guards.ini (adv_space_safeasteroid, the MSR's mining base) keeps ARP_H9Guards as well:
@@ -3204,31 +3218,7 @@ public client_PreThink(id)
 				if(Property == -1)
 					return
 				
-				new CurArray = array_get_int(g_PropertyArray,Property)
-				
-				static Authid[36],EntAuthid[36]
-				ArpKey(id,Authid,35)
-				array_get_string(CurArray,3,EntAuthid,35)
-				
-				if(!array_get_int(CurArray,5) || H9_HasKey(CurArray,id) || equali(Authid,EntAuthid) || H9_DoorLetters(id,Property,Index,CurArray))
-				{
-					Data[0] = id
-					Data[1] = Index
-					Data[2] = Property
-					
-					if(_CallEvent("Property_Use",Data,3))
-						return
-					
-					client_print(id,print_chat,"[ARP] You used the door.")
-					force_use(id,Index)
-					fake_touch(Index,id)
-					H9_DoorPress(id)
-				}
-				else
-				{
-					client_print(id,print_chat,"[ARP] This door is locked.")
-					H9_DoorPress(id)
-				}
+				H9_DoorOpen(id,Index,Property)
 				
 				return
 			}
@@ -3329,8 +3319,180 @@ public client_PreThink(id)
 		}
 	}	
 	
-	if(g_Display[id] && !is_user_bot(id))
-		GetMsg(id,Index)
+	if(!is_user_bot(id))
+	{
+		if(get_gametime() >= g_HintAt[id] || g_HintAt[id] > get_gametime() + 1.0)
+		{
+			g_HintAt[id] = get_gametime() + 0.2
+			H9_UseHint(id,Aimed)
+		}
+		if(g_Display[id])
+			GetMsg(id,Index)
+	}
+}
+
+// H9: whether a player may open this door of a property: it is not locked, or he has a key, or it is his, or his letters open it. The one test of the use key, of the
+// row "Use" in the door's menu (ARP_H9Ctx) and of the words beside the crosshair
+bool:H9_DoorMay(id,Door,Property)
+{
+	new CurArray = array_get_int(g_PropertyArray,Property)
+	if(!array_get_int(CurArray,5) || H9_HasKey(CurArray,id))
+		return true
+
+	static Authid[36],Owner[36]
+	ArpKey(id,Authid,35)
+	array_get_string(CurArray,3,Owner,35)
+
+	return equali(Authid,Owner) || H9_DoorLetters(id,Property,Door,CurArray)
+}
+
+// H9: the use key on a door of a property. 1: it moves, 0: it is locked
+H9_DoorOpen(id,Door,Property)
+{
+	if(!H9_DoorMay(id,Door,Property))
+	{
+		client_print(id,print_chat,"[ARP] This door is locked.")
+		H9_DoorPress(id)
+		return 0
+	}
+
+	new Data[3]
+	Data[0] = id
+	Data[1] = Door
+	Data[2] = Property
+	if(_CallEvent("Property_Use",Data,3))
+		return 1
+
+	client_print(id,print_chat,"[ARP] You used the door.")
+	force_use(id,Door)
+	fake_touch(Door,id)
+	H9_DoorPress(id)
+
+	return 1
+}
+
+// H9: ARP_H9Ctx (callfunc), the first row of a door's menu. What 0: whether he may (1, or 0), 1: he does. -1: no door of a property
+public H9_DoorMenuUse(id,Door,What)
+{
+	if(!is_user_alive(id) || Door <= MaxClients || !is_valid_ent(Door))
+		return -1
+
+	new Name[33]
+	entity_get_string(Door,EV_SZ_targetname,Name,32)
+	new Property = UTIL_ARP_GetProperty(Name,Door)
+	if(Property == -1)
+		return -1
+
+	return What ? H9_DoorOpen(id,Door,Property) : _:H9_DoorMay(id,Door,Property)
+}
+
+// H9: what the use key would do now goes to the player's game, which writes it beside the crosshair: "Press E to use" (client.dll, h9_usehint.cpp; the player's own key). Five
+// times a second, in the order client_PreThink works through, and sent only when it changes. The buttons, chargers and other things of the map itself are the game
+// library's (h9_usehint.cpp), which sends its own under the number 0; this plugin's is 1 and comes first.
+H9_UseHint(id,Aimed)
+{
+	static Words[40],Name[33]
+	new State
+	Words[0] = 0
+	g_HintZone[id] = 0
+
+	if(get_pcvar_num(p_H9UseHint) && is_user_alive(id) && !entity_get_int(id,EV_INT_iuser1))
+	{
+		new Kind[33],List[1]
+		if(Aimed && is_valid_ent(Aimed))
+			entity_get_string(Aimed,EV_SZ_classname,Kind,32)
+
+		if(equali(Kind,"func_door") || equali(Kind,"func_door_rotating"))
+		{
+			entity_get_string(Aimed,EV_SZ_targetname,Name,32)
+			new Property = UTIL_ARP_GetProperty(Name,Aimed)
+			if(Property != -1)
+			{
+				State = H9_DoorMay(id,Aimed,Property) ? 1 : 2
+				copy(Words,39,State == 1 ? "to use" : "Locked")
+			}
+		}
+		if(!State && find_sphere_class(id,g_ItemClassname,50.0,List,1))
+		{
+			State = 1
+			copy(Words,39,"to pick up")
+		}
+		if(!State && (H9_AimedBox(id) || (H9_NoNpc(Aimed) && H9_TrashAt(id,Name,32))))
+		{
+			State = 1
+			copy(Words,39,"to search")
+		}
+		if(!State)
+		{
+			// an NPC, one behind a counter too
+			new Npc = equal(Kind,g_NpcClassname) ? Aimed : 0,Body
+			if(!Npc && (!Aimed || Aimed > MaxClients))
+			{
+				get_user_aiming(id,Npc,Body,400)
+				Npc = H9_SalesmanShop(Npc)
+				if(Npc > MaxClients && is_valid_ent(Npc))
+				{
+					entity_get_string(Npc,EV_SZ_classname,Name,32)
+					if(!equal(Name,g_NpcClassname) || get_entity_distance(id,Npc) > max(floatround(entity_get_float(Npc,EV_FL_fuser4)),get_pcvar_num(p_H9NpcReach)))
+						Npc = 0
+				}
+				else
+					Npc = 0
+			}
+			if(Npc)
+			{
+				State = 1
+				copy(Words,39,entity_get_int(Npc,EV_INT_iuser2) > 0 ? "to talk" : "to use")
+			}
+			else if(equal(Kind,"info_target") && H9_IsStoryNpc(Aimed))
+			{
+				State = 1
+				copy(Words,39,"to talk")
+			}
+			else if(Kind[0] && Aimed > MaxClients && H9_IsSoldier(Aimed) && entity_get_int(Aimed,EV_INT_iuser3) < 0 && entity_get_int(Aimed,EV_INT_team) == H9_TeamOfAccess(g_Access[id]))
+			{
+				State = 1
+				copy(Words,39,"to give orders")
+			}
+		}
+		// a terminal without a body: an ATM, the gate, a ship's console
+		if(!State)
+		{
+			new Ent
+			while(!State && (Ent = find_ent_by_class(Ent,g_NpcZoneClassname)))
+				if(get_entity_distance(id,Ent) <= 100 && fm_is_ent_visible(id,Ent) && H9_FacesZone(id,Ent))
+				{
+					State = 1
+					g_HintZone[id] = Ent
+				}
+			Ent = 0
+			while(!State && (Ent = find_ent_by_class(Ent,g_NpcClassname)))
+				if(entity_get_int(Ent,EV_INT_solid) == SOLID_NOT && !entity_get_int(Ent,EV_INT_iuser2) && get_entity_distance(id,Ent) <= 100 && fm_is_ent_visible(id,Ent) && H9_FacesZone(id,Ent))
+				{
+					State = 1
+					g_HintZone[id] = Ent
+				}
+			if(State)
+				copy(Words,39,"to use")
+		}
+	}
+
+	new Said[40]
+	Said[0] = '0' + State
+	copy(Said[1],38,Words)
+	if(equal(Said,g_HintSaid[id]) || h9vgui_protocol(id) < 1)
+		return
+	if(!g_HintMsg)
+		g_HintMsg = get_user_msgid("H9Use")
+	if(!g_HintMsg)
+		return
+
+	copy(g_HintSaid[id],39,Said)
+	engfunc(EngFunc_MessageBegin,MSG_ONE,g_HintMsg,Float:{0.0,0.0,0.0},id)
+	write_byte(1)
+	write_byte(State)
+	write_string(Words)
+	message_end()
 }
 
 // H9: the dropped item the player looks toward, in view and within 120 units, or 0. An item's box is too small for the crosshair to hit it
@@ -4501,6 +4663,25 @@ public H9_ItemGlowBeat()
 
 // H9: a dropped item says what it is and how many to the player who looks toward it from within 120 units (tried four times a second; arp_h9_itemhover 0 leaves
 // it out). GetMsg calls it when nothing else is aimed at.
+// H9: a terminal without a body (an ATM, the adventure gate, a ship's console) as the NPC it is: its name and what it is for
+H9_ZonePlaque(id,Ent)
+{
+	if(get_pcvar_num(p_H9Plaque) && get_pcvar_num(p_AuxType) == 2 && g_HudPanel[id])
+	{
+		if(g_PlaqueKey[id] == Ent && get_gametime() < g_PlaqueAt[id] + PLAQUE_REBUILD)
+			return
+		H9_PlaqueNpc(Ent)
+		H9_PlaqueSend(id)
+		g_PlaqueKey[id] = Ent
+		g_PlaqueAt[id] = get_gametime()
+		return
+	}
+
+	static Name[33]
+	entity_get_string(Ent,EV_SZ_noise1,Name,32)
+	UTIL_ARP_ClientPrint(id,"%s^nPress use (default e) to use",Name)
+}
+
 H9_ItemLook(id)
 {
 	if(!get_pcvar_num(p_H9ItemHover) || get_gametime() < g_H9ItemScan[id])
@@ -4569,6 +4750,15 @@ GetMsg(id,Index)
 
 	// H9: nothing is aimed at (the world: a pack on the floor is too small for the crosshair) or the crosshair is on the pack itself: a dropped item the player
 	// looks toward names itself, and a plaque that was held for a door is forgotten
+	new Terminal = g_HintZone[id]
+	if(Terminal && !is_valid_ent(Terminal))
+		Terminal = 0
+	if(!Index && Terminal)
+	{
+		// a terminal without a body before him, and the crosshair on the wall behind it
+		H9_ZonePlaque(id,Terminal)
+		return
+	}
 	if(!Index || (is_valid_ent(Index) && H9_IsItemPack(Index)))
 	{
 		g_PlaqueKey[id] = 0
@@ -4916,6 +5106,8 @@ public plugin_natives()
 	register_native("ARP_ItemDone","_ARP_ItemDone")
 	register_native("ARP_H9Toast","_ARP_H9Toast")
 	register_native("ARP_H9AtSalesman","_ARP_H9AtSalesman")
+	register_native("ARP_H9MenuAsked","_ARP_H9MenuAsked")
+	register_native("ARP_H9MenuMouse","_ARP_H9MenuMouse")
 	
 	// H9: the team of a player and the names of the teams (include\ApolloRP_H9Teams.inc)
 	register_native("ARP_H9_TeamOf","_ARP_H9_TeamOf")
@@ -8171,8 +8363,50 @@ public _ARP_H9Toast(Plugin,Params)
 // menu built now asks for the mouse (include\ApolloRP_VGui.inc). The mark goes when he dies, leaves, or walks out of the NPC's reach (its
 // arp_h9_npc_reach or fuser4, at least stock ARP's 100, and 64 units more): a menu shown after that, which replaces the NPC's, is keys-only.
 public _ARP_H9AtSalesman(Plugin,Params)
+	return H9_AtSalesman(get_param(1))
+
+// H9: ARP_H9MenuMouse(id): whether the menu that is built now asks for the mouse: at an NPC (ARP_H9AtSalesman), or one the player asked for
+// himself (arp_menu_cursor): M's, the Adventure Gate's (ARP_H9MenuAsked), and what comes of a choice in such a one, within MENU_ASKED seconds.
+// A menu that comes by itself is keys-only, so nobody loses his aim to it in a fight
+#define MENU_ASKED 3.0
+public _ARP_H9MenuMouse(Plugin,Params)
 {
 	new id = get_param(1)
+	if(id < 1 || id > MAX_PLAYERS)
+		return 0
+
+	new Float:since = get_gametime() - g_MenuAsked[id]
+	g_MenuCursor[id] = get_pcvar_num(p_H9MenuCursor) && g_MenuAsked[id] > 0.0 && since >= 0.0 && since < MENU_ASKED
+	return g_MenuCursor[id] || H9_AtSalesman(id) ? 1 : 0
+}
+
+// H9: ARP_H9MenuAsked(id): the player asked for the menu that a plugin shows him next
+public _ARP_H9MenuAsked(Plugin,Params)
+{
+	new id = get_param(1)
+	if(id >= 1 && id <= MAX_PLAYERS)
+		g_MenuAsked[id] = get_gametime()
+	return 1
+}
+
+// a choice in a menu that had the cursor: the menu that comes of it has it too
+public client_command(id)
+{
+	if(id < 1 || id > MAX_PLAYERS || !g_MenuCursor[id])
+		return PLUGIN_CONTINUE
+
+	new Cmd[12]
+	read_argv(0,Cmd,11)
+	if(equal(Cmd,"menuselect"))
+	{
+		g_MenuCursor[id] = false
+		g_MenuAsked[id] = get_gametime()
+	}
+	return PLUGIN_CONTINUE
+}
+
+H9_AtSalesman(id)
+{
 	if(id < 1 || id > MAX_PLAYERS)
 		return 0
 
@@ -8416,6 +8650,7 @@ public client_putinserver(id)
 	// player is loaded once his last save is done
 	if(id > MAX_PLAYERS)
 		id -= MAX_PLAYERS
+	g_HintSaid[id][0] = 0
 	
 	if(g_Saving[id])
 	{
@@ -8424,6 +8659,7 @@ public client_putinserver(id)
 	}
 	
 	g_Joined[id] = false
+	g_NewChar[id] = false
 	g_GotInfo[id] = 0
 	for(new Hud;Hud < HUD_NUM;Hud++)
 		g_HudCleared[id][Hud] = 0
@@ -8553,6 +8789,8 @@ public FetchClientData(FailState,Handle:Query,Error[],Errcode,Data[],DataSize)
 	
 	g_GotInfo[id]++
 	
+	g_NewChar[id] = false
+	
 	// H9: his items and keys are read under the key of the character found
 	ArpLoadExtras(id)
 	
@@ -8589,6 +8827,9 @@ public FetchClientData(FailState,Handle:Query,Error[],Errcode,Data[],DataSize)
 		g_Salary[id] = array_get_int(array_get_int(g_JobsArray,Results[0]),2)
 		
 		array_clear(g_UserItemArray[id])
+		
+		// H9: what a new character starts with, once his items are read too
+		g_NewChar[id] = true
 		
 		return PLUGIN_CONTINUE
 	}
@@ -8749,9 +8990,33 @@ public FetchClientKeys(FailState,Handle:Query,Error[],Errcode,Data[],DataSize)
 	return PLUGIN_CONTINUE
 }
 
+// H9: arp_h9_starter_items: what a new character has in its bag, one of each, the names apart by ";". Each is given once: to a character of this
+// server's own database here, as its first row is written, to a character of the central one by ARP_H9Central (callfunc), which keeps the mark that
+// it is due in the character itself. How many were given; an item this map does not have is left out
+public H9_StarterGive(id)
+{
+	new List[256],Name[33],Given
+	get_pcvar_string(p_H9Starter,List,255)
+	while(List[0])
+	{
+		strtok(List,Name,32,List,255,';')
+		trim(Name)
+		new ItemId = Name[0] ? UTIL_ARP_FindItemId(Name) : 0
+		if(ItemId > 0 && UTIL_ARP_ValidItemId(ItemId) && UTIL_ARP_SetUserItemNum(id,ItemId,UTIL_ARP_GetUserItemNum(id,ItemId) + 1))
+			Given++
+	}
+	return Given
+}
+
 CheckReady(id)
 	if(g_GotInfo[id] >= STD_USER_QUERIES)
 	{
+		if(g_NewChar[id])
+		{
+			g_NewChar[id] = false
+			if(H9_StarterGive(id))
+				SaveUserData(id,0)
+		}
 		new Data[1]
 		Data[0] = id
 		_CallEvent("Player_Ready",Data,1)

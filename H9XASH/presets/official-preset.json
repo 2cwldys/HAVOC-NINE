@@ -46,25 +46,25 @@
     {
       "kind": "amxx",
       "file": "ARP_Commands.amxx",
-      "sha256": "4b0ca6143ec87ca40dff9d982adc58c6f59a63fd45a0400016eb7574d3208540",
+      "sha256": "9cbaab80151f04d20c59b5fa1d81339dac90a96063225acc9e2101a14980e986",
       "note": "build 1.75"
     },
     {
       "kind": "amxx",
       "file": "ARP_Config.amxx",
-      "sha256": "b010a84cb1fa9bec68a57909fcf73f8434341cbcf25ffec39e08103e803819ad",
+      "sha256": "2c05dc648b3f6fb65d6a19fee9a65d4f30a4b94b93901d4980abc3adc338c3bc",
       "note": "build 1.75"
     },
     {
       "kind": "amxx",
       "file": "ARP_Core.amxx",
-      "sha256": "e57ed9fcbe44f25a11f2fb7993aa8704458ca302b4008b2a6d91e6796515b54f",
+      "sha256": "362a7309f5f8cec0d2c7f2938ffe201f714a1b54a9caa4f562814f16c93aed4d",
       "note": "build 1.75"
     },
     {
       "kind": "amxx",
       "file": "ARP_H9Menu.amxx",
-      "sha256": "101fbc337f7c338b6fb245da27e6576eb416f7b2599b066b74609c5022368015",
+      "sha256": "f256b88551830c034ab51779f6d2612ac44d4ea23d6cdfca11d72e3df0491c5d",
       "note": "build 1.75"
     },
     {
@@ -82,19 +82,19 @@
     {
       "kind": "amxx",
       "file": "ARP_Items.amxx",
-      "sha256": "14cd3297341dada40094d9ad22d37a6f230c2737e51016cad9196b5c37f1c5e0",
+      "sha256": "5654bb761ab200f057660d6ced8b0749f36f10105139fefdbb011ac57cf60054",
       "note": "build 1.75"
     },
     {
       "kind": "amxx",
       "file": "ARP_JailMod.amxx",
-      "sha256": "8ffe58f0dbbf92591b0d47929688c052e6b8fb63d7ca0e5011c6ca484b978714",
+      "sha256": "47e863e466797628d42abb1bbbc562e7076bc2519e873fa21aac5ff4edb4ff09",
       "note": "build 1.75"
     },
     {
       "kind": "amxx",
       "file": "ARP_NPCs.amxx",
-      "sha256": "92b8d7e5ba077ac8703c180dccde0201927c695e44e29993b70f74fe0639b856",
+      "sha256": "de252af825195b15b5e27e092f0dc8019b4e29d7b0312eb5a82306bb8c698a4d",
       "note": "build 1.75"
     },
     {
@@ -106,13 +106,13 @@
     {
       "kind": "amxx",
       "file": "ARP_TalkArea.amxx",
-      "sha256": "98a513699c60c996f4586ae623067284253a1b6ab3b94c6f716479312b12a9b1",
+      "sha256": "d3bbb889c2d5ea5abc5816d29d43c37247948f73c6599b85698a81401520e4ad",
       "note": "build 1.75"
     },
     {
       "kind": "amxx",
       "file": "ARP_TS.amxx",
-      "sha256": "f0edb5a2525e21ebd8fe01c564779e43b197de84f1bdba2198c4b2a04a6d2302",
+      "sha256": "ae4dee5b1e8a0157807049976c3d5bd101e33c8900f8fb3861658d0909f14f48",
       "note": "build 1.75"
     },
     {
@@ -484,7 +484,7 @@
     {
       "kind": "amxx",
       "file": "tsrp_roambots.amxx",
-      "sha256": "1d7bd4bda0b01d0e3996485ae246b50aa7d54a4faa73c2d8ab3a988d0b75619f",
+      "sha256": "f7950f4194f79c9906dc0ad9dbec1ae5abdb98339d6a43f7fe974d1203608078",
       "note": "build 1.75"
     },
     {

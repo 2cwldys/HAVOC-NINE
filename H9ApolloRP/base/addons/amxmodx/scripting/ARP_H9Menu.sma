@@ -10,6 +10,7 @@
 // displayed (ARP_AddMenuItem, the Menu_Display event), and no plugin of this set added one, so it opened empty. These are the
 // things a player looks for there; each is a command the player could type, and the entry runs it.
 //
+// "HUD options" begins with h9_minimize_all and h9_restore_all: every window and HUD panel on the screen to its tab or title row, and back. Text size is a menu of its own.
 // "HUD options", for a player whose game draws ARP's HUD as panels (the H9 client: its userinfo key _h9arphud is set), opens a menu of its own
 // (an H9 panel, the text menu for every other game) that stuffs the H9 client's commands: h9_hud_reopen (every HUD panel closed by its X comes
 // back), h9_hud_scale up, down and reset (cl_h9_vgui_scale, every H9 panel's size), and h9_hud_toggle (cl_h9_arphud: the panels or the server's
@@ -18,6 +19,7 @@
 // size step; after a text step a moment later, once the client has made its text again, so it is drawn at the new size.
 
 new const g_HudMenu[] = "ARP_H9Menu_Hud"
+new const g_TextMenu[] = "ARP_H9Menu_Text"
 
 public plugin_precache()
 	arpvgui_precache()
@@ -26,6 +28,7 @@ public plugin_init()
 {
 	arpvgui_init("arpmenu")
 	register_menucmd(register_menuid(g_HudMenu),MENU_KEY_1|MENU_KEY_2|MENU_KEY_3|MENU_KEY_4|MENU_KEY_5|MENU_KEY_6|MENU_KEY_7|MENU_KEY_8|MENU_KEY_0,"HudMenuKey")
+	register_menucmd(register_menuid(g_TextMenu),MENU_KEY_1|MENU_KEY_2|MENU_KEY_3|MENU_KEY_0,"TextMenuKey")
 }
 
 public ARP_Error(const Reason[])
@@ -101,7 +104,7 @@ public MenuHud(id)
 ShowHudMenu(id)
 {
 	new Text[384]
-	formatex(Text,charsmax(Text),"HUD options^n^n\w1. Show closed HUD panels^n2. HUD bigger^n3. HUD smaller^n4. HUD size back to normal^n5. HUD panels on/off^n6. Text bigger^n7. Text smaller^n8. Text size automatic^n^n0. Close")
+	formatex(Text,charsmax(Text),"HUD options^n^n\w1. Minimize all^n2. Restore all^n3. Show closed HUD panels^n4. HUD bigger^n5. HUD smaller^n6. HUD size back to normal^n7. HUD panels on/off^n8. Text size^n^n0. Close")
 	arpvgui_show_menu(id,MENU_KEY_1|MENU_KEY_2|MENU_KEY_3|MENU_KEY_4|MENU_KEY_5|MENU_KEY_6|MENU_KEY_7|MENU_KEY_8|MENU_KEY_0,Text,-1,g_HudMenu,"arpmenu.hud")
 }
 
@@ -109,30 +112,49 @@ public HudMenuKey(id,Key)
 {
 	switch(Key)
 	{
-		case 0: client_cmd(id,"h9_hud_reopen")
-		case 1: client_cmd(id,"h9_hud_scale up")
-		case 2: client_cmd(id,"h9_hud_scale down")
-		case 3: client_cmd(id,"h9_hud_scale reset")
-		case 4: client_cmd(id,"h9_hud_toggle")
-		case 5: client_cmd(id,"h9_text_scale up")
-		case 6: client_cmd(id,"h9_text_scale down")
-		case 7: client_cmd(id,"h9_text_scale reset")
+		case 0: client_cmd(id,"h9_minimize_all")
+		case 1: client_cmd(id,"h9_restore_all")
+		case 2: client_cmd(id,"h9_hud_reopen")
+		case 3: client_cmd(id,"h9_hud_scale up")
+		case 4: client_cmd(id,"h9_hud_scale down")
+		case 5: client_cmd(id,"h9_hud_scale reset")
+		case 6: client_cmd(id,"h9_hud_toggle")
+		case 7: ShowTextMenu(id)
 	}
-	// the size steps bring the menu back, so they can press again; after a text step a moment later, in the new text
-	if(Key >= 1 && Key <= 3)
+	// the size steps bring the menu back, so they can press again
+	if(Key >= 3 && Key <= 5)
 		ShowHudMenu(id)
-	else if(Key >= 5 && Key <= 7)
+	return PLUGIN_HANDLED
+}
+
+ShowTextMenu(id)
+{
+	new Text[128]
+	copy(Text,charsmax(Text),"Text size^n^n\w1. Text bigger^n2. Text smaller^n3. Text size automatic^n^n0. Close")
+	arpvgui_show_menu(id,MENU_KEY_1|MENU_KEY_2|MENU_KEY_3|MENU_KEY_0,Text,-1,g_TextMenu,"arpmenu.text")
+}
+
+public TextMenuKey(id,Key)
+{
+	switch(Key)
+	{
+		case 0: client_cmd(id,"h9_text_scale up")
+		case 1: client_cmd(id,"h9_text_scale down")
+		case 2: client_cmd(id,"h9_text_scale reset")
+	}
+	// a moment later the menu is back, in the new text
+	if(Key >= 0 && Key <= 2)
 	{
 		remove_task(id)
-		set_task(0.3,"HudMenuAgain",id)
+		set_task(0.3,"TextMenuAgain",id)
 	}
 	return PLUGIN_HANDLED
 }
 
-public HudMenuAgain(id)
+public TextMenuAgain(id)
 {
 	if(is_user_connected(id))
-		ShowHudMenu(id)
+		ShowTextMenu(id)
 }
 
 public client_disconnected(id)

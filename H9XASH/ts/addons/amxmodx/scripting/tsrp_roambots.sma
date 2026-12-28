@@ -417,6 +417,9 @@ stock Float:pev_f(ent, field)
 #define RB_HUNT_TRIES 40
 #define RB_HUNT_LOST 30.0
 #define RB_HUNT_AGAIN 5.0
+#define RB_HUNT_REACH 1200.0 // no waypoint in a straight line from him: the nearest within this
+#define RB_HUNT_MISSED 10.0 // seconds until a wave none of whom was killed is tried again
+#define RB_HUNT_HAND 20.0 // seconds a wave's bots may fail to come before msscript's soldiers are asked for in their place
 #define RB_HUNT_EARLY 20.0 // seconds before a wave its bots are asked for
 #define RB_WANTED_SEE 1500.0   // how far a bot sees a player its faction wants on sight (WANTED ON SIGHT)
 // FOLLOW, the numbers ts_matchmode has in its code: the steps of a second; the seconds out of formation after which a bot is put beside its player, and how far from
@@ -601,11 +604,14 @@ new Float:g_hurt_at[RB_SLOTS];
 // HUNTERS: the player a bot hunts and when it saw him last (or was put near him); for each player and faction (0 the Republic, 1 the
 // Insurrection) whether he is hunted, has been told, and when the next hunters may come; the hunters wanted of each kind of bot
 new g_hunts[RB_SLOTS], Float:g_hunt_seen[RB_SLOTS];
+new Float:g_body_since[RB_SLOTS]; // since when a dead bot is waited for (body_to_come)
 new bool:g_hunt_on[RB_SLOTS][2], bool:g_hunt_told[RB_SLOTS][2], Float:g_hunt_next[RB_SLOTS][2];
 // the hunters of the wave that are still to come for each player and faction; -1: no wave now, the next one comes at g_hunt_next
 new g_hunt_wave[RB_SLOTS][2];
 // whether the wave now has msscript's soldiers in it (ARP_H9Guards, arp_h9_hunters_kind)
 new bool:g_hunt_ms[RB_SLOTS][2];
+// when a bot of the wave last came (or the wave began), its bots killed, and when the log last said that none could come
+new Float:g_hunt_came[RB_SLOTS][2], g_hunt_dead[RB_SLOTS][2], Float:g_hunt_logged[RB_SLOTS];
 new g_hunt_want[RB_KINDS], bool:g_hunt_any;
 // FOLLOW: the player a bot goes with and when it saw him last, and what RCBot has been told
 new g_follow[RB_SLOTS], g_follow_now[RB_PAIRS_LEN];
@@ -1605,6 +1611,7 @@ forget(id)
 	law_end(id);
 	g_target[id] = 0;
 	g_hunts[id] = 0;
+	g_body_since[id] = 0.0;
 	follow_free(id);
 	g_fresh[id] = false;
 	g_insurgent[id] = false;
@@ -2301,12 +2308,33 @@ keep_count()
  * every real player; a hunter or one that goes with a player only when there is no other. With unseen none that a player sees, and none of those. Kicked by userid -- a citizen's
  * name has a space in it. False when nobody left.
  */
+/// Dead, and his body does not lie there yet (TS makes it when his death camera ends, 3 s): he stays that long, so that he is seen to fall and his body is left
+/// in his own look. Five seconds at most.
+bool:body_to_come(id)
+{
+	if (is_user_alive(id) || pev(id, pev_deadflag) == DEAD_NO || pev(id, pev_iuser1))
+	{
+		g_body_since[id] = 0.0;
+		return false;
+	}
+	new Float:now = get_gametime();
+	if (g_body_since[id] <= 0.0 || g_body_since[id] > now)
+	{
+		g_body_since[id] = now;
+	}
+	return now - g_body_since[id] < 5.0;
+}
+
 bool:send_one_away(bool:any, kind = RB_FACTION_NONE, bool:unseen = false)
 {
 	new pick = 0, Float:best = -1.0;
 	for (new id = 1; id <= g_maxplayers; id++)
 	{
 		if (!g_citizen[id] || !is_user_connected(id) || (kind != RB_FACTION_NONE && g_faction[id] != kind))
+		{
+			continue;
+		}
+		if (body_to_come(id))
 		{
 			continue;
 		}
@@ -6377,7 +6405,7 @@ law_end(id, bool:hush = true)
  * him again, unseen. He is told once, by the first one.
  *
  * They come in WAVES of arp_h9_hunters. Killed, a hunter comes back as any bot of its faction and nobody takes his place. When he has killed
- * the whole wave he is told, the bots that came for it are no longer wanted and leave when nobody sees them (keep_count), and the next wave
+ * the whole wave (one of it at least by a kill: a wave that could not come or gave up is tried again after RB_HUNT_MISSED seconds) he is told, the bots that came for it are no longer wanted and leave when nobody sees them (keep_count), and the next wave
  * comes arp_h9_hunters_again seconds later, while he still has five stars. The hunt ends when he dies, is cuffed or jailed, puts on a disguise,
  * leaves, or has fewer stars: its hunters are ordinary bots of their faction again, and those beyond its count leave the same way. Back at
  * five stars or on his feet he has arp_h9_hunters_wait seconds before the next hunt.
@@ -6431,9 +6459,20 @@ guards_call(const func[], player, side, count = -1)
 	return callfunc_end();
 }
 
-/// The wave of a faction for a player is beaten: he is told, and the next comes after arp_h9_hunters_again seconds.
+/// The wave of a faction for a player is over: beaten when he or somebody killed one of it, and then he is told and the next comes after
+/// arp_h9_hunters_again seconds. When none of it could come, or all gave up, it is tried again after RB_HUNT_MISSED seconds.
 hunt_beaten(player, side)
 {
+	new dead = g_hunt_dead[player][side] + (g_hunt_ms[player][side] ? guards_call("H9Guards_HuntKilled", player, side ? RB_TEAM_INSURRECTION : RB_TEAM_MSR) : 0);
+	g_hunt_dead[player][side] = 0;
+	if (!dead)
+	{
+		g_hunt_wave[player][side] = -1;
+		g_hunt_ms[player][side] = false;
+		g_hunt_next[player][side] = get_gametime() + RB_HUNT_MISSED;
+		hunt_log(player, "none of the wave reached him; the next try is in a moment");
+		return;
+	}
 	g_hunt_wave[player][side] = -1;
 	g_hunt_ms[player][side] = false;
 	g_hunt_next[player][side] = get_gametime() + get_cvar_float("arp_h9_hunters_again");
@@ -6474,6 +6513,21 @@ bool:hunt_hidden(const Float:at[3], skip)
 	return true;
 }
 
+/// A line in the server's log about a hunt, for one player at most once in 60 seconds.
+hunt_log(player, const text[])
+{
+	new Float:now = get_gametime();
+	if (g_hunt_logged[player] > 0.0 && now >= g_hunt_logged[player] && now - g_hunt_logged[player] < 60.0)
+	{
+		return;
+	}
+	g_hunt_logged[player] = now;
+	new name[RB_NAME_LEN], Float:at[3];
+	get_user_name(player, name, charsmax(name));
+	pev(player, pev_origin, at);
+	log_amx("[ROAMBOTS] hunt for ^"%s^" at %d %d %d: %s.", name, floatround(at[0]), floatround(at[1]), floatround(at[2]), text);
+}
+
 /// hunt_hidden for where a bot stands.
 bool:hunt_unseen(id)
 {
@@ -6502,6 +6556,20 @@ bool:hunt_ways(player, Float:far)
 		{
 			best = d;
 			start = s;
+		}
+	}
+	if (start < 0)
+	{
+		// none in a straight line (behind a door, on a gallery, a ladder): the nearest
+		best = RB_HUNT_REACH;
+		for (new s = 0; s < g_wpt_count; s++)
+		{
+			new Float:d = get_distance_f(at, g_wpt[s]);
+			if (d < best)
+			{
+				best = d;
+				start = s;
+			}
 		}
 	}
 	if (start < 0)
@@ -6584,7 +6652,9 @@ bool:place_near(id, player, Float:near, Float:far, bool:unseen)
 /// A hunter is put near its player (HUNTERS, above).
 bool:hunt_place(id, player)
 {
-	if (!place_near(id, player, get_cvar_float("arp_h9_hunters_near"), get_cvar_float("arp_h9_hunters_far"), true))
+	// where every place at that distance is in somebody's sight: one a little nearer or farther
+	new Float:near = get_cvar_float("arp_h9_hunters_near"), Float:far = get_cvar_float("arp_h9_hunters_far");
+	if (!place_near(id, player, near, far, true) && !place_near(id, player, near * 0.5, far * 2.0, true))
 	{
 		g_n_hunt_no_place++;
 		return false;
@@ -6620,6 +6690,7 @@ bool:hunt_start(player, kind)
 	g_hunts[pick] = player;
 	g_n_hunters++;
 	new w = kind - RB_FACTION_MSR;
+	g_hunt_came[player][w] = now;
 	if (g_hunt_wave[player][w] > 0)
 	{
 		g_hunt_wave[player][w]--;
@@ -6682,6 +6753,10 @@ hunt_down(id)
 	new player = g_hunts[id], kind = g_faction[id], side = kind - RB_FACTION_MSR;
 	g_hunts[id] = 0;
 	g_n_hunt_killed++;
+	if (side >= 0 && side < 2 && player >= 1 && player < RB_SLOTS)
+	{
+		g_hunt_dead[player][side]++;
+	}
 	if (side >= 0 && side < 2 && player >= 1 && player <= g_maxplayers && g_hunt_wave[player][side] == 0 && !hunt_count(player, kind)
 		&& (!g_hunt_ms[player][side] || !guards_call("H9Guards_HuntLeft", player, side ? RB_TEAM_INSURRECTION : RB_TEAM_MSR)))
 	{
@@ -6725,6 +6800,7 @@ hunt_tick()
 			if (on != g_hunt_on[p][side])
 			{
 				g_hunt_wave[p][side] = -1;
+				g_hunt_dead[p][side] = 0;
 			}
 			if (on && !g_hunt_on[p][side])
 			{
@@ -6747,6 +6823,8 @@ hunt_tick()
 					ms = 0;
 				}
 				g_hunt_wave[p][side] = size - ms;
+				g_hunt_came[p][side] = now;
+				g_hunt_dead[p][side] = 0;
 				g_hunt_ms[p][side] = ms > 0;
 				g_hunt_told[p][side] = false;
 				if (ms > 0)
@@ -6756,7 +6834,7 @@ hunt_tick()
 					rb_banner(p, side ? "The Insurrection is hunting you. Its insurgents come until you are dead." : "The Middle Sea Republic is hunting you. Its Enforcers come until you are dead.", 255, 90, 90);
 				}
 			}
-			else if (g_hunt_ms[p][side] && g_hunt_wave[p][side] == 0 && !have && !guards_call("H9Guards_HuntLeft", p, side ? RB_TEAM_INSURRECTION : RB_TEAM_MSR))
+			else if (g_hunt_wave[p][side] == 0 && !have && (!g_hunt_ms[p][side] || !guards_call("H9Guards_HuntLeft", p, side ? RB_TEAM_INSURRECTION : RB_TEAM_MSR)))
 			{
 				hunt_beaten(p, side);
 			}
@@ -6765,6 +6843,20 @@ hunt_tick()
 			if (!moved && g_hunt_wave[p][side] > 0 && now >= g_hunt_next[p][side])
 			{
 				moved = hunt_start(p, kind);
+				if (!moved && now - g_hunt_came[p][side] >= RB_HUNT_HAND)
+				{
+					// no free bot of the faction, or no place for one: msscript's soldiers come in their stead
+					g_hunt_came[p][side] = now;
+					if (get_cvar_num("arp_h9_hunters_kind") > 1 && guards_call("H9Guards_Hunt", p, side ? RB_TEAM_INSURRECTION : RB_TEAM_MSR, g_hunt_wave[p][side]))
+					{
+						g_hunt_wave[p][side] = 0;
+						g_hunt_ms[p][side] = true;
+					}
+					else
+					{
+						hunt_log(p, "no free bot of the faction, or no unseen place for one");
+					}
+				}
 			}
 		}
 	}

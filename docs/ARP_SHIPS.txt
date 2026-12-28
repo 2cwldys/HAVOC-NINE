@@ -119,6 +119,9 @@ Ships without the central database, kept by this server alone: arp_h9_central 0 
  * THE SHAKE (arp_h9_ships_shake, 15 percent in arp.cfg; 100 = the game DLL's own). How hard the ship shakes while this plugin runs its
    engines (the countdown, the cruise, the slow-down) and in the jolt at the end of a cruise. A landing and a take-off shake the
    ground by it too (the game DLL reads it).
+ * NOBODY HOLDS UP A LANDING. A player, bot or NPC under a ship that comes down is put beside the pad, and the ship goes on. When somebody
+   who flew with it has arrived, a landing that is still going on is over at once (h9_ship_down), so nobody waits in an empty bay.
+ * A TERMINAL OR A FUEL PORT THAT REFUSES somebody makes the sound of a refusal, beside the words.
  * FROM THE SKY (arp_h9_ships_from_sky, 1 in arp.cfg). Where a bay is under the sky, a landing begins with the whole ship over the
    sky's brush and comes down through it, and a take-off goes up into it (4096 units over the pad at most). A bay under a roof
    is as before.

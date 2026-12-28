@@ -33,8 +33,9 @@
  * each "$" that a digit, or a minus and a digit, follows, as the single byte 0xA2 that a panel draws; the text menu sent with the panel carries the same text.
  *
  * A menu shown to a player who is at an NPC (a salesman: ARP_Core's NpcUse marked him, and he is still in reach of it) asks for the mouse
- * (h9vgui_menu_mouse), so his game brings its cursor up and a choice can be double-clicked; arp_npc_cursor 0 on the server, or cl_h9_npc_cursor 0
- * in his game, keeps it keys-only.
+ * (h9vgui_menu_mouse), so his game brings its cursor up and a click on a choice picks it; arp_npc_cursor 0 on the server, or cl_h9_npc_cursor 0
+ * in his game, keeps it keys-only. So does a menu that he asked for himself (arp_menu_cursor): the key M's, one a plugin called ARP_H9MenuAsked for,
+ * and what comes of a choice in such a menu.
  */
 
 #if defined _ApolloRP_VGui_included
@@ -51,6 +52,10 @@
 
 // H9: whether the player is at an NPC whose menu asks for the mouse (ARP_Core: marked in NpcUse, kept while he is in reach, arp_npc_cursor)
 native ARP_H9AtSalesman(id);
+// H9: whether the menu that is shown to him now asks for the mouse: at such an NPC, or because he asked for it himself (ARP_Core, arp_menu_cursor)
+native ARP_H9MenuMouse(id);
+// H9: he asked for the menu that is shown to him next (a key, a thing he used)
+native ARP_H9MenuAsked(id);
 
 #if defined ARPVGUI_PAGED
 
@@ -119,7 +124,7 @@ stock arpvgui_show_menu(id, keys, const text[], time, const amx[], const panel[]
 		if (h9vgui_supported(id))
 		{
 			h9vgui_menu_from_text(credit ? shown : text, panel, title);
-			h9vgui_menu_mouse(ARP_H9AtSalesman(id) != 0);
+			h9vgui_menu_mouse(ARP_H9MenuMouse(id) != 0);
 		}
 		h9vgui_menu_send(id, keys, credit ? shown : text, time, amx);
 	}
@@ -285,7 +290,7 @@ stock __arpvgui_page(id)
 	}
 	h9vgui_menu_row(10, flags, "Exit");
 	formatex(text[pos], charsmax(text) - pos, "\y0. \wExit");
-	h9vgui_menu_mouse(ARP_H9AtSalesman(id) != 0);
+	h9vgui_menu_mouse(ARP_H9MenuMouse(id) != 0);
 	h9vgui_menu_send(id, keys, text, -1, g_av_menuname);
 }
 

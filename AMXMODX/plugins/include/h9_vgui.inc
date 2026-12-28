@@ -241,7 +241,7 @@ stock h9vgui_menu_begin(const panel[], const title[], style = H9V_MENU_PANEL)
 }
 
 /// The menu being built asks for the mouse (on) or not: an H9 client brings its cursor up while the menu is open, so a choice can be
-/// double-clicked; the number keys work as ever. Call it after h9vgui_menu_begin (or h9vgui_menu_from_text), before h9vgui_menu_send.
+/// clicked; the number keys work as ever. Call it after h9vgui_menu_begin (or h9vgui_menu_from_text), before h9vgui_menu_send.
 /// The player's cl_h9_npc_cursor 0 or cl_h9_vgui_mouse 0 keeps it keys-only on his screen.
 stock h9vgui_menu_mouse(bool:on)
 {

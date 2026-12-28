@@ -118,6 +118,7 @@
 #define DOOR_DECIDE      0.1     // seconds after a press before it is read: ARP_Core has let him through the door, or not, by then
 #define DOOR_HOLD        0.5     // seconds the use key is held on a door he may pass before the menu comes up
 #define DOOR_STILL       100.0   // the most speed, in units a second, of a player who holds the use key for the menu (walking through a door is no request)
+#define DOOR_PANEL 40.0                    // no side longer: a panel to press, not a door
 #define KNOCK_EVERY      2.0     // seconds between two knocks of one player
 #define KNOCK_ATTN       0.5     // how fast the knock fades with distance: below ATTN_NORM (0.8), so it is heard further through the door and inside
 #define PRICE_ASK        60.0    // seconds the question of a price stands
@@ -1307,6 +1308,17 @@ stock door_build(id,door)
 
 	ctx_clean(text,g_BSub,CTX_NAME_LEN)
 
+	// Use, Open or Close: what a tap of the use key does (ARP_Core's H9_DoorMenuUse, the same test). A panel of a hand's size (a jail's buttons) is used, a door opened or shut
+	new may_use = door_use(id,door,0)
+	if(may_use >= 0)
+	{
+		door_reach_why(id,door,RANGE_USE,why,CTX_NOTE_LEN - 1)
+		if(!may_use)
+			copy(why,CTX_NOTE_LEN - 1,"Locked")
+		ctx_add("use",door_word(door),why)
+		why[0] = 0
+	}
+
 	// Knock: anyone, every KNOCK_EVERY seconds
 	ctx_add("knock","Knock",get_gametime() - g_KnockAt[id] < KNOCK_EVERY ? "You have just knocked" : "")
 
@@ -2219,10 +2231,57 @@ stock knock_press(id)
 	}
 }
 
+// ARP_Core's own use of a property's door, 0: whether he may, 1: he does; -1 when it does not answer
+stock door_use(id,door,what)
+{
+	if(callfunc_begin("H9_DoorMenuUse","ARP_Core.amxx") != 1)
+		return -1
+	callfunc_push_int(id)
+	callfunc_push_int(door)
+	callfunc_push_int(what)
+	return callfunc_end()
+}
+
+// a door's word: a panel of a hand's size is used; a door says what it would do. Shut, a sliding door's origin and a turning one's angles are 0
+stock door_word(door)
+{
+	new word[8],class[24],Float:v[3]
+	pev(door,pev_size,v)
+	if(v[0] <= DOOR_PANEL && v[1] <= DOOR_PANEL && v[2] <= DOOR_PANEL)
+	{
+		copy(word,charsmax(word),"Use")
+		return word
+	}
+	pev(door,pev_classname,class,charsmax(class))
+	pev(door,equal(class,"func_door_rotating") ? pev_angles : pev_origin,v)
+	copy(word,charsmax(word),vector_length(v) < 1.0 ? "Open" : "Close")
+	return word
+}
+
 // the choice of a row of a door's menu (door_build has just found it enabled). Returns 1 when the menu is to close.
 stock door_run(id,door,const key[])
 {
 	new property = g_Prop[id]
+
+	// the door itself, as a tap of the use key; it moves, so the menu goes
+	if(equal(key,"use"))
+	{
+		if(door_reach(id,door,g_DoorAt[id],RANGE_USE,true) != 0)
+		{
+			ctx_note(id,1,"You are too far from the door.")
+
+			return 0
+		}
+		if(door_use(id,door,1) != 1)
+		{
+			ctx_note(id,1,"It is locked.")
+
+			return 0
+		}
+		ctx_unpin(id)
+
+		return 1
+	}
 
 	// a knock, heard from the door on both sides of it, his hand pushed at it; the menu stays up for another
 	if(equal(key,"knock"))

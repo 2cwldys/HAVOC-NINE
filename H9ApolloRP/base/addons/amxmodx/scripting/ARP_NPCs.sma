@@ -1451,7 +1451,7 @@ public AtmHandle(id,Ent)
 	
 	if(!ARP_GetUserItemNum(id,Results[0]))
 	{
-		client_print(id,print_chat,"[ARP] You don't have an ATM card.")
+		client_print(id,print_chat,"[ARP] The ATM needs an ATM Card. A bank sells you one.")
 		return
 	}
 	

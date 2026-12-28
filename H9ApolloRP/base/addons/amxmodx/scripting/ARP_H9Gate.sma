@@ -178,6 +178,7 @@ new g_SrvAsk[MAX_PLAYERS + 1]
 
 new g_Lead[MAX_PLAYERS + 1]              // MODE_FOLLOW: the one he goes with
 new bool:g_Asking[MAX_PLAYERS + 1]       // Join random: havoc9.org is asked which adventure servers are open
+new Float:g_FindAt[MAX_PLAYERS + 1] // finding
 new Array:g_AdvOpen[MAX_PLAYERS + 1]     // SRV: what it said, dedicated servers
 new Array:g_AdvOwn[MAX_PLAYERS + 1]      // and games players run on their own PCs
 new bool:g_WebAsk[MAX_PLAYERS + 1]       // the browser game: the gate's menu waits for that answer
@@ -620,6 +621,7 @@ public _Gate(id,ent)
 	// away from the hive: the way back to it
 	if(!g_Hive)
 		menu_additem(menu,"Return to the hive","h")
+	ARP_H9MenuAsked(id)
 	arpvgui_menu_display(id,menu,"arpgate.root",g_Name,"RootMenu")
 
 	return PLUGIN_HANDLED
@@ -663,6 +665,7 @@ web_menu(id,code)
 	menu_additem(menu,"Adventure","a",0,arpvgui_dim())
 	if(!g_Hive)
 		menu_additem(menu,"Return to the hive","h")
+	ARP_H9MenuAsked(id)
 	arpvgui_menu_display(id,menu,"arpgate.root",g_Name,"RootMenu")
 }
 
@@ -671,7 +674,7 @@ web_list(id)
 	new count = ArraySize(g_AdvOpen[id]),s[SRV],info[8],text[96],title[40]
 	if(!count)
 	{
-		say(id,g_WebCode[id] == 200 ? WEB_NONE : "HAVOC 9 does not answer. Try again in a moment.")
+		say(id,g_WebCode[id] == 200 ? WEB_NONE : g_WebCode[id] == -1 ? "Pick a character first." : "HAVOC 9 does not answer. Try again in a moment.")
 		return
 	}
 	new menu = menu_create("Adventures that run now","WebMenu")
@@ -683,6 +686,7 @@ web_list(id)
 		formatex(text,charsmax(text),"%s%s  %d/%d",title,h9_vacuum_map(s[V_MAP]) ? " (vacuum)" : "",s[V_HUMANS],s[V_MAX])
 		menu_additem(menu,text,info)
 	}
+	ARP_H9MenuAsked(id)
 	arpvgui_menu_display(id,menu,"arpgate.web","Adventures that run now","WebMenu")
 }
 
@@ -733,8 +737,12 @@ public RootMenu(id,menu,item)
 
 	if(info[0] == 'r')
 	{
+		// alone he goes at once: the count of seconds is his time to think better of it. With others the menu says who comes along
 		g_Pick[id] = PICK_RANDOM
-		confirm(id)
+		if(with_count(id))
+			confirm(id)
+		else
+			GateKey(id,0)
 	}
 	else if(info[0] == 'h')
 	{
@@ -763,6 +771,7 @@ maps_menu(id)
 		formatex(text,charsmax(text),"%s%s",g_Title[m],h9_vacuum_map(g_Map[m]) ? " (vacuum)" : "")
 		menu_additem(menu,text,info)
 	}
+	ARP_H9MenuAsked(id)
 	arpvgui_menu_display(id,menu,"arpgate.maps","Adventure","MapMenu")
 }
 
@@ -795,23 +804,26 @@ confirm(id)
 	if(m != PICK_RANDOM && m != PICK_HIVE && m != PICK_WEB && (m < 0 || m >= g_MapNum))
 		return
 
+	new head[80]
+	formatex(head,charsmax(head),"%s: press 1 to start",g_Name)
 	if(n)
 		formatex(with,charsmax(with),"^n^n\w%d of your squad and crew go%s with you.",n,n == 1 ? "es" : "")
 	if(m == PICK_WEB)
 	{
 		new title[40]
 		map_title(g_WebTo[id][V_MAP],title,charsmax(title))
-		formatex(text,charsmax(text),"\y%s^n^n\w%s^non %s%s^n^n\y1. \wGo through the gate (%d seconds, stand still)^n\y0. \wClose",g_Name,title,g_WebTo[id][V_NAME],with,max(1,get_pcvar_num(p_Wait)))
+		formatex(text,charsmax(text),"\y%s^n^n\w%s^non %s%s^n^n\y1. \wGo through the gate (%d seconds, stand still)^n\y0. \wClose",head,title,g_WebTo[id][V_NAME],with,max(1,get_pcvar_num(p_Wait)))
 	}
 	else if(m == PICK_HIVE && h9_is_web(id))
-		formatex(text,charsmax(text),"\y%s^n^n\wReturn to the hive:^nthe hive server with the most players,^nelse another open city.%s^n^n\y1. \wBeam back (%d seconds, stand still)^n\y0. \wClose",g_Name,with,max(1,back_seconds()))
+		formatex(text,charsmax(text),"\y%s^n^n\wReturn to the hive:^nthe hive server with the most players,^nelse another open city.%s^n^n\y1. \wBeam back (%d seconds, stand still)^n\y0. \wClose",head,with,max(1,back_seconds()))
 	else if(m == PICK_HIVE)
-		formatex(text,charsmax(text),"\y%s^n^n\wReturn to the hive:^nthe hive server with the most players,^nelse another open city,^nelse the hive in your own game.%s^n^n\y1. \wBeam back (%d seconds, stand still)^n\y0. \wClose",g_Name,with,max(1,back_seconds()))
+		formatex(text,charsmax(text),"\y%s^n^n\wReturn to the hive:^nthe hive server with the most players,^nelse another open city,^nelse the hive in your own game.%s^n^n\y1. \wBeam back (%d seconds, stand still)^n\y0. \wClose",head,with,max(1,back_seconds()))
 	else if(m == PICK_RANDOM)
-		formatex(text,charsmax(text),"\y%s^n^n\wJoin random:^nan open adventure server, or a random^nadventure map in your own game.%s^n^n\y1. \wGo through the gate (%d seconds, stand still)^n\y0. \wClose",g_Name,with,max(1,get_pcvar_num(p_Wait)))
+		formatex(text,charsmax(text),"\y%s^n^n\wJoin random:^nan open adventure server, or a random^nadventure map in your own game.%s^n^n\y1. \wGo through the gate (%d seconds, stand still)^n\y0. \wClose",head,with,max(1,get_pcvar_num(p_Wait)))
 	else
-		formatex(text,charsmax(text),"\y%s^n^n\w%s%s^n^n\y1. \wGo through the gate (%d seconds, stand still)^n\y0. \wClose",g_Name,g_Title[m],with,max(1,get_pcvar_num(p_Wait)))
-	arpvgui_show_menu(id,MENU_KEY_1|MENU_KEY_0,text,-1,g_MenuName,"arpgate.go",g_Name)
+		formatex(text,charsmax(text),"\y%s^n^n\w%s%s^n^n\y1. \wGo through the gate (%d seconds, stand still)^n\y0. \wClose",head,g_Title[m],with,max(1,get_pcvar_num(p_Wait)))
+	ARP_H9MenuAsked(id)
+	arpvgui_show_menu(id,MENU_KEY_1|MENU_KEY_0,text,-1,g_MenuName,"arpgate.go",head)
 }
 
 // whether he pilots a mech (ARP_H9Mech's H9Mech_Piloting; false without that plugin)
@@ -891,7 +903,7 @@ with_count(id)
 
 // Whether p goes along when id does (belongs_with). A player of the browser game does when a server may be where he goes, not his own game
 bool:goes_with(id,p)
-	return (!h9_is_web(p) || g_Pick[id] < 0) && belongs_with(id,p)
+	return belongs_with(id,p) && (!h9_is_web(p) || g_Pick[id] < 0)
 
 // He stays: the way leads where the browser game cannot go
 web_stays(p,const name[])
@@ -1198,7 +1210,10 @@ public GoTick(task)
 		return
 	}
 	if(g_Asking[id])
+	{
+		finding(id)
 		return
+	}
 
 	new Float:at[3],Float:now = get_gametime()
 	pev(id,pev_origin,at)
@@ -1245,6 +1260,16 @@ public GoTick(task)
 		go(id)
 }
 
+// While havoc9.org is asked (as long as it takes: up to 16 seconds) he is told so, again and again, so that the words neither go early nor stay on
+finding(id)
+{
+	new Float:now = get_gametime()
+	if(now < g_FindAt[id])
+		return
+	g_FindAt[id] = now + 1.0
+	h9vgui_notice_bar(id,"gate.beam","Finding an open adventure...",1000,1.6,200,160,255,-1.0,0.3)
+}
+
 // Join random: havoc9.org says which adventure servers are open (H9Adv_End). Without ARP_H9Central, a map of his own game
 go(id)
 {
@@ -1264,7 +1289,8 @@ go(id)
 	if(is_plugin_loaded("ARP_H9Central.amxx",true) >= 0 && callfunc_begin("H9Central_Adventures","ARP_H9Central.amxx") == 1)
 	{
 		g_Asking[id] = true
-		h9vgui_notice_bar(id,"gate.beam","Finding an open adventure...",1000,8.0,200,160,255,-1.0,0.3)
+		g_FindAt[id] = 0.0
+		finding(id)
 		callfunc_push_int(id)
 		callfunc_push_int(1 + with_count(id))
 		callfunc_push_int(0)
@@ -1322,7 +1348,9 @@ public H9Adv_End(id,code)
 	new Array:list = ArraySize(g_AdvOpen[id]) ? g_AdvOpen[id] : g_AdvOwn[id],count = ArraySize(list)
 	if(code != 200 || !count)
 	{
-		if(code != 200)
+		if(code == -1)
+			say(id,"No character of yours is in play here: a random adventure in your own game.")
+		else if(code != 200)
 			say(id,"HAVOC 9 does not answer: a random adventure in your own game.")
 		else
 			say(id,"No adventure server is open now: a random adventure in your own game.")
@@ -1809,6 +1837,7 @@ public H9Gate_ServersEnd(id,code)
 			server_item(menu,i,s,false)
 	}
 
+	ARP_H9MenuAsked(id)
 	arpvgui_menu_display(id,menu,"arpgate.back","Return to the hive","ServerMenu")
 }
 

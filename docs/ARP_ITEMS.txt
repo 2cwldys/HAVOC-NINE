@@ -191,7 +191,7 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
    14   14  Tobacco Pipe                  Yes        A pipe that can have tobacco placed in it and lit.
    15   15  Lighter                       No         A small plastic lighter.
    16   16  Zippo Lighter                 No         A large metal lighter with a wide flame.
-   17   17  Flashlight                    Yes        Tool; Non-Restricted; lights the way. F turns it on and off
+   17   17  Flashlight                    Yes        Tool; Non-Restricted; lights the way. L turns it on and off
    18   18  Spray Can                     No         A metallic canister containing paint.
    19   19  Flashbang                     Yes        A metallic canister that blinds those who see it explode.
    20   20  Lockpick                      No         Used to open locks.

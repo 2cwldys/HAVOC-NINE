@@ -12,7 +12,9 @@
 #define MAX_LINES 6
 //#define REFRESH_TIME 5
 
-new g_OOCText[MAX_LINES][129]
+#define OOC_NAME 100 // "Character (username)"
+#define OOC_LINE 191 // a line of the box on the right
+new g_OOCText[MAX_LINES][OOC_LINE + 1]
 
 // H9: an adventure map (arp_h9_adventure_on, ARP_Core): the chat commands of the ARP plugins, the phones, the bugs and out of character chat work here; talk and voice are the game's own
 new bool:g_Adventure
@@ -51,6 +53,7 @@ new p_Capscom
 new p_Printconsole
 new p_Printmode
 new p_OocRefresh
+new p_OocUser                     // H9: arp_ooc_username
 new p_OocWait                     // H9: arp_h9_ooc_cooldown
 new Float:g_OocNext[MAX_PLAYERS + 1] // H9: when he may send to OOC again (every slot: servers run 64 and more)
 new p_Range
@@ -127,6 +130,8 @@ public plugin_init()
 	p_HudTitle = register_cvar("arp_ooc_hudtitle","[ARP OOC]")
 	// H9: seconds between two OOC messages of one player (0: none, stock); a message sent sooner is refused with a notice of the time left
 	p_OocWait = register_cvar("arp_h9_ooc_cooldown","0")
+	// H9: 1: the havoc9.org name of who speaks out of character stands behind his character's (OocName); 0: the character's alone, stock
+	p_OocUser = register_cvar("arp_ooc_username","1")
 	
 	register_menucmd(register_menuid(g_CallMenu),1023,"CallHandle")
 	register_menucmd(register_menuid(g_StatusMenu),1023,"StatusHandle")
@@ -585,7 +590,9 @@ public CmdSay(id)
 			if(Args[0] == '/' && Args[1] == '/')
 				replace(Args,255,"//","")
 			
-			format(Msg,511,"[OOC] %s: (( %s ))",Name,Args)
+			new Who[OOC_NAME]
+			OocName(id,Name,Who)
+			format(Msg,511,"[OOC] %s: (( %s ))",Who,Args)
 			
 			for(new Count;Count < Playersnum;Count++)
 			{
@@ -672,7 +679,7 @@ public CmdSay(id)
 			if(OocWait(id))
 				return PLUGIN_HANDLED
 			
-			OOCMessage(Name,Args)
+			OOCMessage(id,Name,Args)
 			
 			return End(Msg)
 		}
@@ -1026,7 +1033,7 @@ public CmdSay(id)
 		if(OocWait(id))
 			return PLUGIN_HANDLED
 		
-		OOCMessage(Name,Args)
+		OOCMessage(id,Name,Args)
 	}
 	
 	return End(Msg)
@@ -1113,13 +1120,13 @@ public EventHudRender(Name[],Data[],Len)
 
 public RefreshMessages()
 	for(new Count;Count < MAX_LINES;Count++)
-		copy(g_OOCText[Count],128,Count == MAX_LINES - 1 ? "" : g_OOCText[Count + 1])
+		copy(g_OOCText[Count],OOC_LINE,Count == MAX_LINES - 1 ? "" : g_OOCText[Count + 1])
 
 // H9: arp_h9_ooc_cooldown: true when he sent to OOC less than that many seconds ago (and he is shown how long is left); else the wait starts now
 bool:OocWait(id)
 {
 	new Float:Wait = get_pcvar_float(p_OocWait)
-	if(Wait <= 0.0 || id < 1 || id > 32)
+	if(Wait <= 0.0 || id < 1 || id > MAX_PLAYERS)
 		return false
 	new Float:Now = get_gametime()
 	if(Now < g_OocNext[id])
@@ -1133,8 +1140,29 @@ bool:OocWait(id)
 	return false
 }
 
-OOCMessage(Name[],Args[])
+// H9: who speaks out of character: "Character (username)". The name behind the character is his havoc9.org account's, or without one the name he
+// came with (ARP_H9Central, H9Central_OocName); the same name twice, or none: the character's alone. arp_ooc_username 0: always the character's alone
+OocName(id,const Name[],Who[OOC_NAME])
 {
+	copy(Who,OOC_NAME - 1,Name)
+	if(!get_pcvar_num(p_OocUser) || is_user_bot(id) || is_plugin_loaded("ARP_H9Central.amxx",true) < 0 || callfunc_begin("H9Central_OocName","ARP_H9Central.amxx") != 1)
+		return
+
+	new User[64]
+	callfunc_push_int(id)
+	callfunc_push_array(User,sizeof User,true)
+	callfunc_push_int(sizeof User - 1)
+	if(callfunc_end() && User[0] && !equali(User,Name))
+	{
+		replace_all(User,63,"%","")
+		formatex(Who,OOC_NAME - 1,"%s (%s)",Name,User)
+	}
+}
+
+OOCMessage(id,const Char[],Args[])
+{
+	new Name[OOC_NAME]
+	OocName(id,Char,Name)
 	//replace_all(Args,255,"^%","%%")
 	
 	server_print("%s: (( %s ))",Name,Args)
@@ -1147,7 +1175,7 @@ OOCMessage(Name[],Args[])
 		{
 			client_print(0,print_console,"%s: (( %s ))",Name,Args)
 			
-			format(g_OOCText[MAX_LINES-1],128,"%s: %s ",Name,Args)
+			format(g_OOCText[MAX_LINES-1],OOC_LINE,"%s: %s ",Name,Args)
 			ARP_AddHudItem(-1,HUD_TER,1,g_OOCText[MAX_LINES - 1])
 			client_cmd(0,"spk %s",g_OocSound)
 			

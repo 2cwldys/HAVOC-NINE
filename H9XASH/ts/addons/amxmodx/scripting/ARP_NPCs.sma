@@ -189,7 +189,6 @@ new Float:g_ShopCmdAt[MAX_PLAYERS + 1]       // the commands of this second, and
 new g_ShopCmds[MAX_PLAYERS + 1]
 new bool:g_ShopBusy[MAX_PLAYERS + 1]
 new Float:g_ShopOrderAt[MAX_PLAYERS + 1]
-new bool:g_Clinic[MAX_PLAYERS + 1]           // the doctor's implants stand in the window's place
 new g_MktVer                                 // another number whenever a price has moved
 
 new g_ModeNames[GUNSHOP_MODES][] =
@@ -365,7 +364,7 @@ public plugin_init()
 	p_MktFixed = register_cvar("arp_h9_market_fixed","Uniform,Deed,Fuel,Transponder,License,Card,Subscription,Writ,Shielding,Cloaking")
 	// what Cloning Insurance costs at every salesman whose npcs.ini block sells it: the number of his sell line is not used, and the market does not move it
 	p_ClonePrice = register_cvar("arp_h9_cloning_price","250000")
-	// what the Cloning Officer asks for each implant he installs (for a game without his window: for the visit); 0: free
+	// the fee of one visit to the Cloning Officer's Implants entry (charged when his install mode opens, not for each implant); 0: free
 	p_ImplantPrice = register_cvar("arp_h9_implant_price","5000")
 	p_Move = register_cvar("arp_h9_npcmove","0")
 	// msscript's living salesmen (its salesmen.cpp reads these): 1 and every salesman who wears a player model, but the banks, ATMs, recruiters and terminals, walks
@@ -1339,12 +1338,6 @@ ImplantsOpen(id)
 		return
 	}
 
-	if(g_ShopUp[id] && ShopLevel(id) > 1)
-	{
-		ClinicOpen(id)
-		return
-	}
-
 	new Price = max(0,get_pcvar_num(p_ImplantPrice)),Cash = ARP_GetUserWallet(id),Answer[96],Said[96]
 	if(Cash < Price)
 	{
@@ -1371,110 +1364,10 @@ ImplantsOpen(id)
 		Bought(id,"You paid $%d to the doctor.",Price)
 	}
 
-	// the inventory window, with the slots the install mode opened. The shop window holds the inventory open and unseen: his game is told again (1), or
-	// it would close with the shop
+	// the inventory window, with the slots the install mode opened
 	ShopShut(id,true)
-	server_cmd("arp_h9_gear_window %d 1",id)
+	server_cmd("arp_h9_gear_window %d",id)
 	server_exec()
-	if(!get_cvar_num("arp_h9_gear_got"))
-		client_print(id,print_chat,"[ARP] Your inventory cannot be opened now: open it here to install an implant.")
-}
-
-// The doctor's implants in the shop window: nothing is paid for looking. msscript says no to a player without one
-ClinicOpen(id)
-{
-	new Answer[128]
-	if(ClinicAsk(id,"open","clinic",Answer,127) != '3')
-	{
-		ShopSay(id,false,"%s",Answer)
-		return
-	}
-
-	g_Clinic[id] = true
-	ClinicTell(id)
-	// the window's things have to be there before FITS names their cells: told once more after it
-	ClinicAsk(id,"open","clinic",Answer,127)
-}
-
-ClinicTell(id)
-{
-	ShopBegin(id,9)
-	write_byte(g_Clinic[id])
-	write_long(max(0,get_pcvar_num(p_ImplantPrice)))
-	message_end()
-}
-
-// The goods again
-ClinicShut(id,bool:Tell)
-{
-	if(!g_Clinic[id])
-		return
-
-	new Answer[8]
-	g_Clinic[id] = false
-	ClinicAsk(id,"clinic","close",Answer,7)
-	if(Tell)
-		ClinicTell(id)
-}
-
-// msscript_implant_<Cmd> <player> <Args>: the first letter of its answer, and in Answer the words after it
-ClinicAsk(id,const Cmd[],const Args[],Answer[],Len)
-{
-	new Got[160]
-	copy(Answer,Len,"The doctor cannot do that now.")
-	if(!cvar_exists("msscript_implant_got"))
-		return 0
-
-	set_cvar_string("msscript_implant_got","")
-	server_cmd("msscript_implant_%s %d %s",Cmd,id,Args)
-	server_exec()
-	get_cvar_string("msscript_implant_got",Got,159)
-	if(Got[0] && Got[1] == ' ' && Got[2])
-		copy(Answer,Len,Got[2])
-
-	return Got[0]
-}
-
-// The doctor installs the implant in a cell. It is paid when it is done and not before: nothing can come between, msscript answers at once
-ClinicInstall(id,Cell,Slot,Takes,Seen)
-{
-	new Price = max(0,get_pcvar_num(p_ImplantPrice)),Args[48],Answer[128]
-	if(Price > Seen)
-	{
-		ShopSay(id,false,"The price has just changed.")
-		ClinicTell(id)
-		return
-	}
-	if(ARP_GetUserWallet(id) < Price)
-	{
-		ShopSay(id,false,"You don't have enough money for that.")
-		npc_tells(id,TELL_POOR)
-		return
-	}
-
-	formatex(Args,47,"install %d %d %d",Cell,Slot,Takes)
-	if(ClinicAsk(id,"clinic",Args,Answer,127) != '0')
-	{
-		ShopSay(id,false,"%s",Answer)
-		return
-	}
-
-	if(Price > 0)
-	{
-		ARP_SetUserWallet(id,ARP_GetUserWallet(id) - Price)
-		ShopSay(id,true,"%s You paid $%d.",Answer,Price)
-	}
-	else
-		ShopSay(id,true,"%s",Answer)
-	npc_tells(id,TELL_SALE)
-}
-
-ClinicRemove(id,Slot,Cell)
-{
-	new Args[32],Answer[128]
-	formatex(Args,31,"remove %d %d",Slot,Cell)
-	new bool:Done = ClinicAsk(id,"clinic",Args,Answer,127) == '0'
-	ShopSay(id,Done,"%s",Answer)
 }
 
 DoctorHeal(id)
@@ -1558,7 +1451,7 @@ public AtmHandle(id,Ent)
 	
 	if(!ARP_GetUserItemNum(id,Results[0]))
 	{
-		client_print(id,print_chat,"[ARP] You don't have an ATM card.")
+		client_print(id,print_chat,"[ARP] The ATM needs an ATM Card. A bank sells you one.")
 		return
 	}
 	
@@ -2155,10 +2048,7 @@ public EventDeathMsg()
 //   6 CLOSE
 //   7 QUOTE   byte (0 buy, 1 sell), short row or item, short how many, long the sum with or after the tax, short the most it can be now
 //   8 MONEY   long wallet
-//   9 CLINIC  byte (1: the doctor's implants stand in the window's place, 0: the goods again), long what he asks for one; to a game whose _h9shop is 2. Which implants the
-//             player has, where they fit and what they take is msscript's MSInv IMPLANTS and FITS
-// h9shop quote buy|sell <row or item> <n>, buy <row> <n> <sum he saw>, sell <item> <n> <sum he saw>, extra <id>, close; with the implants install <cell> <slot> <capacity> <fee he saw>,
-// remove <slot> <cell>, goods
+// h9shop quote buy|sell <row or item> <n>, buy <row> <n> <sum he saw>, sell <item> <n> <sum he saw>, extra <id>, close
 // An order is a wish: who the salesman is, the place, the goods, the price, the money and the room are looked at here. The sum only keeps the player from paying more, or getting less, than
 // he saw.
 
@@ -2188,22 +2078,18 @@ new g_OfPay[SHOP_OFFERS]
 new g_OfFlags[SHOP_OFFERS]
 
 bool:ShopUses(id)
-	return ShopLevel(id) > 0
-
-// 1: his game draws the window, 2: and the doctor's implants (CLINIC); 0: the text menus
-ShopLevel(id)
 {
 	new Key[4]
 	if(g_MsgShop < 1 || !get_pcvar_num(p_ShopWindow) || is_user_bot(id))
-		return 0
+		return false
 
 	// "your things" in the window come from the inventory window (ARP_Inventory's inv_window): without that one there is no shop window either
 	if(!get_cvar_num("arp_h9_inv_window") || !arpvgui_wanted(id))
-		return 0
+		return false
 
 	h9_uinfo_get(id,"_h9shop",Key,3)
 
-	return str_to_num(Key)
+	return str_to_num(Key) > 0
 }
 
 // For the context menu (ARP_H9Ctx): whether the press at this NPC opens the shop window for this player (a shop, a gunshop or a doctor, not a bank or a recruiter)
@@ -2234,7 +2120,6 @@ bool:ShopOpen(id,Ent)
 	entity_get_string(Ent,EV_SZ_noise1,Name,32)
 	g_CurNpc[id] = Npc
 	g_CurNpcId[id] = Ent
-	ClinicShut(id,false)
 	g_ShopUp[id] = true
 	g_ShopMoney[id] = ARP_GetUserWallet(id)
 
@@ -2264,7 +2149,6 @@ ShopShut(id,bool:Tell)
 	if(!g_ShopUp[id])
 		return
 
-	ClinicShut(id,false)
 	g_ShopUp[id] = false
 	remove_task(id + SHOP_TASK)
 	if(!Tell || !is_user_connected(id))
@@ -2918,7 +2802,7 @@ public CmdShopWindow(id)
 		g_ShopCmds[id] = 0
 	}
 	new bool:Order = bool:(equal(What,"buy") || equal(What,"sell")),bool:Soon
-	if(Order || equal(What,"install") || equal(What,"remove"))
+	if(Order)
 	{
 		// two orders at once are one press that was sent twice
 		Soon = Now - g_ShopOrderAt[id] < 0.2 && Now >= g_ShopOrderAt[id]
@@ -2951,18 +2835,6 @@ public CmdShopWindow(id)
 	}
 	else if(Order && Num[0] >= 0 && Num[1] > 0 && Num[2] >= 0)
 		equal(What,"buy") ? ShopBuy(id,Num[0],Num[1],Num[2]) : ShopSell(id,Num[0],Num[1],Num[2])
-	else if(equal(What,"goods"))
-		ClinicShut(id,true)
-	else if(g_Clinic[id] && equal(What,"install") && Num[0] >= 0 && Num[1] >= 0 && Num[2] >= 0 && Num[3] >= 0)
-	{
-		ClinicInstall(id,Num[0],Num[1],Num[2],Num[3])
-		ShopFresh(id)
-	}
-	else if(g_Clinic[id] && equal(What,"remove") && Num[0] >= 0 && Num[1] >= 0)
-	{
-		ClinicRemove(id,Num[0],Num[1])
-		ShopFresh(id)
-	}
 	else if(equal(What,"extra") && Num[0] > 0)
 		ShopDoExtra(id,Num[0])
 	else
