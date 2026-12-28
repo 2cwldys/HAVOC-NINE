@@ -4,6 +4,9 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.75e (2026-12-27)
 ------------------------
+  2026-12-28  ad9293cd6  Web client: built again with the weapon bar's fix
+  2026-12-28  ccaef0b1c  The weapon bar stays open with a kit in your hands
+  2026-12-27  33b1f40a2  Patch notes and changelog of 1.75e
   2026-12-27  acee48ef1  Web client: built again from the sources of 1.75e
   2026-12-27  e86435ba6  Docker and the Pterodactyl egg: 1.75e
   2026-12-27  0fc95b6cc  Game libraries: version details say 1.75e
