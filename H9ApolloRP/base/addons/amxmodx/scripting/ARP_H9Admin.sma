@@ -5,8 +5,8 @@
 #include <ApolloRP>
 #include <ApolloRP_Chat>
 #include <ApolloRP_H9Spot>
+#include <ApolloRP_H9Person>
 #include <ApolloRP_H9Vacuum>
-#include <h9_presence>
 #include <h9_vgui>
 
 // H9: ARP_H9Admin -- what an admin does with a player on a roleplay or adventure map (arp_h9_admin_tools 1; 0 switches all of it off).
@@ -26,13 +26,13 @@
 //
 // HELD he looks around and talks, and that is all: he does not move, shoot, use, drop, trade, open a menu or change his character, and nothing hurts him. All of it is set
 // anew in every frame, so a spawn or another plugin does not undo it. A banner says so, with the reason. Leaving does not end it: it is kept with his havoc9.org account
-// (without one, his Steam ID, or his address) in data/arp_h9_admin_holds.txt, over a map change too, until he is let go or arp_h9_admin_hold_max minutes are over (30; 0: no end).
+// (without one, his game's own id) in data/arp_h9_admin_holds.txt, over a map change too, until he is let go or arp_h9_admin_hold_max minutes are over (30; 0: no end).
 //
 // Every use is in the server's log.
 
 #define TICK_TASK 48500
 #define GLOW      19             // kRenderFxGlowShell
-#define KEY_LEN   48
+#define KEY_LEN   H9PERSON_LEN
 #define WHY_LEN   64
 
 enum _:HOLD
@@ -496,19 +496,9 @@ release(id,const arg[])
 	log_use(id,"let go",p)
 }
 
-// what a hold is kept under: his havoc9.org account, else his Steam ID, else his address
+// what a hold is kept under: his havoc9.org account, else his game's own id (ApolloRP_H9Person)
 key_of(id,key[KEY_LEN])
-{
-	new acct = account(id)
-	if(acct > 0)
-	{
-		formatex(key,KEY_LEN - 1,"a%d",acct)
-		return
-	}
-	get_user_authid(id,key,KEY_LEN - 1)
-	if(!key[0] || equal(key,"STEAM_ID_LAN") || equal(key,"STEAM_ID_PENDING") || equal(key,"VALVE_ID_LAN") || equal(key,"UNKNOWN") || equal(key,"HLTV"))
-		get_user_ip(id,key,KEY_LEN - 1,1)
-}
+	h9_person_key(id,key,KEY_LEN - 1)
 
 hold_on(id)
 {
