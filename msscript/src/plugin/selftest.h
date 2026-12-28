@@ -144,6 +144,8 @@ static void MSSelfTest_Run(void (*Check)(bool Ok, const char *pszWhat))
 		{"game_struck", "monsters/guardian/struck1.wav", SOUNDKIND_HIT},
 		{"game_dodamage", "zombie/claw_miss1.wav", SOUNDKIND_HIT},
 		{"frame_run1", "common/npc_step1.wav", SOUNDKIND_STEP},
+		{"walk_step", "debris/flesh1.wav", SOUNDKIND_STEP},
+		{"game_struck", "debris/flesh1.wav", SOUNDKIND_HIT},
 		{"do_fireball", "magic/energy1.wav", SOUNDKIND_EFFECT},
 		{"npc_targetsighted", "monsters/zombie1/zo_alert10.wav", SOUNDKIND_CRY},
 		{"game_death", "monsters/spider/spiderdie.wav", SOUNDKIND_DEATH},
@@ -154,6 +156,8 @@ static void MSSelfTest_Run(void (*Check)(bool Ok, const char *pszWhat))
 		snprintf(What, sizeof(What), "sound %s in \"%s\": kind %d (want %d)", Sounds[i].Sample, Sounds[i].Event, Got, Sounds[i].Want);
 		Check(Got == Sounds[i].Want, What);
 	}
+	Check(SoundNumber("0.8") && SoundNumber("0") && SoundNumber(".5") && SoundNumber("-1"), "an attenuation is a number");
+	Check(!SoundNumber("common/npc_step2.wav") && !SoundNumber("SOUND_STEP2") && !SoundNumber("") && !SoundNumber("3step.wav"), "a file's name is none");
 	Check(VoiceMayStart(SOUNDKIND_IDLE, SOUNDKIND_DEATH, false), "any voice in silence");
 	Check(!VoiceMayStart(SOUNDKIND_IDLE, SOUNDKIND_IDLE, true), "no idle noise over another");
 	Check(!VoiceMayStart(SOUNDKIND_PAIN, SOUNDKIND_PAIN, true), "no cry of pain over another");
