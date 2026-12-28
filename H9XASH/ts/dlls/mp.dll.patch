@@ -1958,3 +1958,15 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    The source code is that of item 179.
    BUILT 2026-12-27 (1686528 bytes): mp.dll SHA256
    5E5229BA468609CD7E60A0A1CEAC2E9C36FAAADF994F4EB809116D522F0B4D11.
+
+181. What the use key does, landings that end, and bodies (2026-12-28; branch tester-fixes; with client.dll item 394; built from the sources of
+   item 180)
+   player.cpp UseTarget: the search PlayerUse makes for the thing the use key works on, as a function of its own, asked by the key itself, by
+   h9_usehint.cpp (h9_usehint 1: the message H9Use tells the player's game about a map's own doors, buttons, wheels, chargers, mounted guns and
+   weapons on the ground, a few times a second, only with a clear line of sight) and by plugins through rets_api.
+   h9_subbsp.cpp: a player, bot or NPC under a ship that comes down is put beside the pad (PutAside). Before, the ship stopped over him, for good
+   if he never moved ("still landing"). h9_ship_down [bay]: a landing under way is over at once.
+   rets_api.cpp Spectate: a dead player who is made to watch before his body was made leaves it (a character that has died for good on a server
+   with the central database).
+   BUILT 2026-12-28 (1702912 bytes): mp.dll SHA256
+   22FBE83CD2A9995694E198C5B179146C2B46D39C1C2859EE8F8C858FED6375EC.

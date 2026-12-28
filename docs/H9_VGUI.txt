@@ -743,7 +743,7 @@ smaller plaque, an msscript monster's: the same plate at 0.7 of the art scale an
    the H9 panels and menus, the ARP HUD and the notices take the new size at their next
    layout (the ARP HUD at once). The old TS menus (scoreboard, team and class windows, buy
    menu) keep their text until the game starts again. h9_text_scale up|down|reset steps
-   it by a tenth, or back to automatic; ARP's /menu, HUD options, 6 to 8 run it (10).
+   it by a tenth, or back to automatic; ARP's /menu, HUD options, Text size runs it (10).
      H9 Detail 1-4            11/10/10/10  11/11/10/10  14/14/10/10  16/16/12/12
                               17/17/13/13  17/17/13/13
      H9 Flash 1-4             17/12/11/10  20/15/13/11  26/17/16/14  27/19/17/16
@@ -1041,19 +1041,21 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
               section 7): a panel never brings the cursor up by itself.
               While the cursor IS up (M's ARP menu, I's inventory, or a
               MENU whose flags ask for the mouse, below), a menu's choice
-              and a panel's button take a double-click: the first click
-              marks it (lit, as the "_" and "^" are under the mouse), a
-              second click on it within the system's double-click time
-              (Windows' GetDoubleClickTime, else 0.4 s; kept between 0.2
-              and 1 s) picks it through CHudMenu::SelectMenuItem, the same
-              menuselect its number key sends; a button sends what its
-              key sends, "h9vgui <id> <ctl> 1". A click on another row or
-              too late only marks; the click is used up, so it never
-              fires the gun. The rule and the row test, laid out as the
+              and a panel's button take a click: it picks the row through
+              CHudMenu::SelectMenuItem, the same menuselect its number
+              key sends; a button sends what its key sends, "h9vgui <id>
+              <ctl> 1". The click is used up, so it never fires the gun,
+              and one in the first 0.25 s after a menu came up is not
+              taken, so a shot never picks. cl_h9_menu_doubleclick 1: the
+              first click only marks the row (lit), and a second one on
+              it within the system's double-click time (Windows'
+              GetDoubleClickTime, else 0.4 s; kept between 0.2 and 1 s)
+              picks it, as before 2026-12-28. The rule and the row test, laid out as the
               panel paints it, are h9_vgui_mouse.h (tests\
               vgui_mouse_test.cpp). cl_h9_vgui_mouse 0 turns it off.
               A MENU with flag 1 (h9vgui_menu_mouse in h9_vgui.inc; Apollo
-              RP asks for it on a salesman's menu, arp_npc_cursor) brings
+              RP asks for it on a salesman's menu, arp_npc_cursor, and on
+              M's and the gate's, arp_menu_cursor) brings
               the cursor up while it is open, through the cursor's one
               owner, UpdateCursorState, and a moment (0.6 s) past its
               close, so the page that replaces it keeps the cursor; it
@@ -1961,7 +1963,7 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
    CLOSED PANELS    The "X" closes a HUD panel: it is hidden, and the panels under it in its column move up. Its lines are
                     still read and laid out while it is closed, so it comes back current. It stays closed by its title, as a
                     rolled-up panel stays rolled up (KEPT, below), apart from its roll-up: a panel closed while rolled up
-                    comes back rolled up. h9_hud_reopen shows every closed panel again (ARP's /menu, HUD options, 1).
+                    comes back rolled up. h9_hud_reopen shows every closed panel again (ARP's /menu, HUD options, 3).
    MECH PANEL       The mech the player pilots (ARP_H9Mech) is a panel of its own under the bounties, "MECH": the mech's name
                     ("Mech (Republic)") and a health bar, "Health  [bar]  640 / 800", green above half, yellow, red under a
                     quarter (the numbers red too). The server sends it as two lines of the second HUD, kinds 20 (HUDK_MECH_HEAD)
@@ -1985,19 +1987,26 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
                                               cl_h9_fontscale (the text's size, 3d) a tenth bigger or smaller
                                               from the size it is drawn at, held within 0.5 to 3.0, or back to
                                               0 (automatic: bigger on 1440p and 4K); the text is made again at once
-                    The menu: 1 Show closed HUD panels, 2 HUD bigger, 3 HUD smaller, 4 HUD size back to normal,
-                    5 HUD panels on/off, 6 Text bigger, 7 Text smaller, 8 Text size automatic. It comes back after
-                    2 to 4, and a moment after 6 to 8, in the new text.
+                      h9_minimize_all         every window on the screen goes to its tab (one without a "_", the inventory, is
+                                              rolled up), and every HUD panel that has a "^" is rolled up to its title row.
+                                              A menu is left alone
+                      h9_restore_all          every minimized window comes back, and all that is rolled up is rolled down. What
+                                              an "X" has closed stays closed (h9_hud_reopen)
+                    The menu: 1 Minimize all, 2 Restore all, 3 Show closed HUD panels, 4 HUD bigger, 5 HUD smaller, 6 HUD size
+                    back to normal, 7 HUD panels on/off, 8 Text size (a menu of its own: 1 Text bigger, 2 Text smaller, 3 Text
+                    size automatic). It comes back after 4 to 6; the text's comes back a moment after a step, in the new text.
                     A server cannot set a client's cl_ cvars (Xash's cl_filterstuffcmd 1 refuses a stuffed cl_ name), so
                     each option is a command of the client; a stuffed h9_hud_* runs (it has no filtered prefix).
    NO CURSOR        A menu has no cursor of its own: its "_" and "^" work with the mouse only while the cursor is up (the
                     inventory or another window of the mouse is open, or a salesman's menu that asks for it, 4d); then a
-                    double-click on a row picks it (cl_h9_vgui_mouse). How the mouse looks around is not changed; the keys
-                    do it all instead. The three commands below are unbound; Options, Controls lists them:
+                    click on a row picks it (cl_h9_vgui_mouse). h9_mouse, or an unbound N in Roleplay and
+                    Adventure, brings the cursor up by itself and takes it away again; Esc, death and a new map end it. How the mouse looks around is not changed; the keys
+                    do it all instead. The commands below are unbound; Options, Controls lists them:
                       h9_minimize   "Minimize the newest ARP window": the newest ARP window or menu that is up
                       h9_rollup     "Roll up the newest ARP window": rolls the newest ARP window or menu up, or down when
                                     it is rolled up (the inventory window and the one beside it go together)
                       h9_restore    "Restore the last minimized ARP window": brings back the one minimized last
+                      h9_minimize_all, h9_restore_all: all of them at once (HUD OPTIONS, above)
                     No key is bound for anyone: a saved config is the player's.
    MINIMIZED        The window is hidden and its server still has it open. A menu's number keys go back to the weapons; the
                     mouse goes back to the game when no other window of the mouse is open.

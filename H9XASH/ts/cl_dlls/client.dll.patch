@@ -3650,3 +3650,23 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    Not seen in a running game yet.
    BUILT 2026-12-28 (4755968 bytes): client.dll SHA256
    CE40D7D9DE76F495D3BA3CBBB0888DE7179D79FCC1B4ADB795A0DCF091C3E011.
+
+394. What the testers asked of the HUD, the mouse and the menus (2026-12-28; branch tester-fixes; with mp.dll item 181; built from the sources of
+   item 393)
+   "Press E to use" (h9_usehint.cpp, h9_usehint_calc.h, h9_usehint_v2.h; cl_h9_usehint 1): a short line beside the crosshair says what the use
+   key does with what the player looks at, with the key he has. It comes from the server's message H9Use (a map's own doors, buttons, chargers,
+   weapons: mp.dll) and from the lines Apollo RP's HUD sends (doors, ATMs, salesmen), which are taken out of the plaque then.
+   The mouse freed (h9_freemouse.cpp): h9_mouse, and N in Roleplay and Adventure while N is bound to nothing, brings the cursor up to click the
+   "_", "^" and "X" of the windows and panels, and takes it away again; Esc, death, an intermission and a new map end it. Without a cursor those
+   boxes are dim. The tabs of minimized windows name the key. Options, Controls: "Free the mouse"; the key list has it and "Minimize a window".
+   One click picks a menu's row or a panel's button (h9_vgui_mouse.h ClickOnce), never in the first 0.25 s after the menu came up.
+   cl_h9_menu_doubleclick 1: two clicks, as before.
+   h9_minimize_all and h9_restore_all (h9_minimize.cpp): every window on the screen to its tab and every HUD panel to its title row, and back.
+   The say: line takes no more than is sent (saytext.cpp H9SayText_LimitTyping, the engine's h9_chatmax).
+   The credit sign in the panels' texts stood behind a stray letter: a two-byte character of UTF-8 is turned into the fonts' one byte
+   (h9_matchtext_v2.h Clean).
+   A body keeps its look when its player has left (StudioModelRenderer.cpp H9SlotModel): the engine draws models/player.mdl for a slot nobody has, so
+   the soldiers of a five-star hunt turned into that figure as they left. A note on a body's look that comes after the body was first drawn counts too.
+   A gate that opens while cl_h9_gatetravel is 0 says so on the screen, not in the console alone.
+   BUILT 2026-12-28 (4777472 bytes): client.dll SHA256
+   8C9FD8586CD32340475F5770FA331B3C23D9946D8A1E9E8E0CDFB4B553A76957.
