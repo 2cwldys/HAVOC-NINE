@@ -6,9 +6,10 @@
 //   sudo -u h9web node /opt/h9web/bin/h9web-backup.js --config /etc/h9web/config.json <command>
 //
 // Commands:
-//   backup [--out DIR] [--keep N] [--encrypt [--with-keys]] [--passphrase-file FILE]
+//   backup [--out DIR] [--keep N | --keep-days N] [--encrypt [--with-keys]] [--passphrase-file FILE]
 //          one .h9backup file into DIR (default <dataDir>/backups); safe while the service runs.
-//          --keep N deletes this host's oldest backups in DIR beyond N. secrets.json and data.key
+//          --keep N deletes this host's oldest backups in DIR beyond N; --keep-days N deletes those
+//          made more than N days ago, however many there are. secrets.json and data.key
 //          go in only with --with-keys, which needs --encrypt
 //   restore <file> [--only PART[,PART...]] [--yes] [--allow-other-keys]
 //          the whole backup, or the parts named: forum, community, accounts, or any module
@@ -35,7 +36,7 @@ const { loadConfig } = await import("../lib/config.js");
 const B = await import("../lib/backup.js");
 
 const USAGE = `usage: h9web-backup [--config FILE] <command> ...
-  backup  [--out DIR] [--keep N] [--encrypt [--with-keys]] [--passphrase-file FILE]
+  backup  [--out DIR] [--keep N | --keep-days N] [--encrypt [--with-keys]] [--passphrase-file FILE]
   restore <file> [--only forum|community|accounts|<module>[,...]] [--yes] [--allow-other-keys]
   list    [--out DIR]
   verify  <file>
@@ -82,6 +83,7 @@ if (flag("--help") || flag("-h") || args[0] === "help" || !args.length) {
 const configFile = option("--config") || process.env.H9WEB_CONFIG;
 const out = option("--out");
 const keepText = option("--keep");
+const keepDaysText = option("--keep-days");
 const passphraseFile = option("--passphrase-file");
 const format = option("--format");
 const only = values("--only").flatMap((s) => s.split(",")).map((s) => s.trim()).filter(Boolean);
@@ -141,13 +143,15 @@ try {
       if (args.length) fail("backup takes no file: " + args.join(" ") + " (--out DIR names the folder)", 2);
       const keep = keepText === undefined ? undefined : Number(keepText);
       if (keepText !== undefined && !(Number.isInteger(keep) && keep >= 1)) fail("--keep must be a whole number of 1 or more", 2);
-      const r = B.createBackup({ config: getConfig(), out, keep, encrypt, withKeys, passphrase: encrypt ? passphrase() : null });
+      const keepDays = keepDaysText === undefined ? undefined : Number(keepDaysText);
+      if (keepDaysText !== undefined && !(Number.isInteger(keepDays) && keepDays >= 1)) fail("--keep-days must be a whole number of 1 or more", 2);
+      const r = B.createBackup({ config: getConfig(), out, keep, keepDays, encrypt, withKeys, passphrase: encrypt ? passphrase() : null });
       const m = r.manifest;
       console.log("wrote " + r.file + " (" + mb(r.size) + ")");
       console.log("  " + B.summarize(m.tables, m.modules));
       console.log("  " + versions(m.modules) + "; " + m.files.length + " files; " + (m.encrypted ? "encrypted" : "not encrypted") + "; " +
         (m.keys ? "secrets.json and data.key in it" : "secrets.json and data.key not in it (back them up once, apart from the backups)"));
-      if (r.removed.length) console.log("  --keep " + keep + ": deleted " + r.removed.join(", "));
+      if (r.removed.length) console.log("  --keep" + (keepDays ? "-days " + keepDays : " " + keep) + ": deleted " + r.removed.join(", "));
       break;
     }
     case "restore": {

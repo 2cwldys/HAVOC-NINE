@@ -231,7 +231,7 @@
  8. BACKUPS
  ----------
  Daily, by the h9web-backup timer: the database, the forum's pictures and the
- presence keys into /var/lib/h9web/backups, the newest 14 kept. By hand:
+ presence keys into /var/lib/h9web/backups, those of 14 days kept. By hand:
    B="sudo -u h9web /usr/bin/node /opt/h9web/bin/h9web-backup.js --config /etc/h9web/config.json"
    $B backup              a backup now
    $B list                the backups, each checked

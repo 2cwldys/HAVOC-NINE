@@ -258,7 +258,7 @@ note "list:  code $LIST_HOME, settings and data $LIST_DATA (h9list only)"
 say "4. h9web"
 if [ -f "$H9WEB_DATA/h9web.db" ] && [ -f "$H9WEB_HOME/bin/h9web-backup.js" ] && [ -f "$H9WEB_ETC/config.json" ]; then
   note "a backup before the update:"
-  backup_cli backup --out "$H9WEB_DATA/backups" --keep 14 | sed 's/^/    /' || warn "the backup before the update failed (above); the update goes on"
+  backup_cli backup --out "$H9WEB_DATA/backups" --keep-days 14 | sed 's/^/    /' || warn "the backup before the update failed (above); the update goes on"
 fi
 rsync -a --delete --exclude='/data/' --exclude='/config.json' --exclude='/servers.json' --exclude='/test/' \
   --exclude='*.bak*' --exclude='*.cmd' --exclude='*.ps1' "$SRC/h9web/" "$H9WEB_HOME/"

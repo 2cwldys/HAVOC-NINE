@@ -245,6 +245,27 @@ test("--keep deletes this host's oldest backups beyond N, and nothing else", asy
   assert.throws(() => B.createBackup({ config: site.config, out: site.out, keep: 0 }), /--keep/);
 });
 
+test("--keep-days deletes this host's backups older than N days, however many are newer", async () => {
+  const site = await makeSite();
+  fs.mkdirSync(site.out, { recursive: true });
+  const other = "h9web-other.test-20200101-000000.h9backup";
+  fs.writeFileSync(path.join(site.out, other), "another host's");
+  const at = (d, h) => new Date(Date.UTC(2026, 0, d, h, 0, 0));
+  const make = (d, h) => B.createBackup({ config: site.config, out: site.out, keepDays: 14, now: at(d, h) });
+  make(1, 4);
+  make(2, 4);
+  for (let h = 5; h < 21; h++) assert.deepEqual(make(2, h).removed, []); // sixteen in one day push nothing out
+  assert.deepEqual(make(15, 4).removed, []); // the first is exactly 14 days old
+  assert.deepEqual(make(16, 4).removed, ["h9web-site.test-20260101-040000.h9backup"]);
+  const last = make(31, 4);
+  await site.stop();
+  assert.equal(last.removed.length, 19); // the 17 of the 2nd, the 15th and the 16th
+  assert.deepEqual(fs.readdirSync(site.out).sort(), [other, "h9web-site.test-20260131-040000.h9backup"]);
+  assert.throws(() => B.createBackup({ config: site.config, out: site.out, keepDays: 0 }), /--keep-days/);
+  assert.throws(() => B.createBackup({ config: site.config, out: site.out, keep: 3, keepDays: 3 }), /give one of them/);
+  assert.equal(cli(["backup", "--config", site.configFile, "--out", site.out, "--keep-days", "x"]).status, 2);
+});
+
 test("restore refuses while h9web runs: its database open in another process, or its port answering", async () => {
   const site = await makeSite();
   await seed(site);

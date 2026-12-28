@@ -373,7 +373,7 @@
    Backups
      The daily backup timer (havoc9.org\webclient\DEPLOY.txt, section 13)
      backs up the database, the forum's pictures and the presence keys into
-     /var/lib/h9web/backups and keeps the newest 14. Only encrypted copies
+     /var/lib/h9web/backups and keeps those of 14 days. Only encrypted copies
      leave the VPS, never the whole of /var/lib/h9web. Backing up by hand,
      restoring, and moving the forum or the communities: section 18.
 
@@ -937,6 +937,7 @@
 
  Backing up by hand
      $B backup                    into /var/lib/h9web/backups
+     $B backup --keep-days 14     the same, and those older than 14 days go
      $B backup --keep 14          the same, and the older ones beyond 14 go
      $B list                      what is there, each one checked
      $B verify <file>             one backup checked through

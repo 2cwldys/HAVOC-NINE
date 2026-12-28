@@ -520,21 +520,26 @@ function writeArchive({ db, config, file, withKeys, passphrase, now, work }) {
 
 const BACKUP_NAME = (host) => new RegExp("^h9web-" + host.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "-(\\d{8}-\\d{6})(?:-(\\d+))?\\" + EXT + "$");
 
-// Deletes this host's oldest backups in dir beyond keep; the names deleted.
-function prune(dir, host, keep) {
+// Deletes this host's backups in dir beyond the newest `keep`, or made before the time `before`; the names deleted.
+function prune(dir, host, { keep, before }) {
   const re = BACKUP_NAME(host);
   const list = fs.readdirSync(dir).map((name) => ({ name, m: re.exec(name) })).filter((x) => x.m);
   list.sort((a, b) => (a.m[1] !== b.m[1] ? (a.m[1] < b.m[1] ? 1 : -1) : Number(b.m[2] || 1) - Number(a.m[2] || 1)));
-  const gone = list.slice(keep).map((x) => x.name);
+  // a backup's age is the time in its name (UTC, as stamp() writes it), which a copy or a restore of the file does not change
+  const oldest = before ? stamp(before) : "";
+  const gone = (before ? list.filter((x) => x.m[1] < oldest) : list.slice(keep)).map((x) => x.name);
   for (const name of gone) fs.rmSync(path.join(dir, name), { force: true });
   return gone;
 }
 
-// A backup of config's data into out (default <dataDir>/backups): { file, manifest, size, removed }.
-export function createBackup({ config, out, keep, encrypt: sealed = false, withKeys = false, passphrase = null, now = new Date() }) {
+// A backup of config's data into out (default <dataDir>/backups): { file, manifest, size, removed }. keep: the newest so many stay;
+// keepDays: those of the last so many days stay, however many they are.
+export function createBackup({ config, out, keep, keepDays, encrypt: sealed = false, withKeys = false, passphrase = null, now = new Date() }) {
   if (withKeys && !sealed) throw new BackupError("--with-keys needs --encrypt: the database and its keys in one plain file is a backup anyone can open", "usage");
   if (sealed && !passphrase) throw new BackupError("--encrypt needs a passphrase: set H9WEB_BACKUP_PASSPHRASE or give --passphrase-file FILE", "passphrase");
   if (keep !== undefined && keep !== null && !(Number.isInteger(keep) && keep >= 1)) throw new BackupError("--keep must be a whole number of 1 or more", "usage");
+  if (keepDays !== undefined && keepDays !== null && !(Number.isInteger(keepDays) && keepDays >= 1)) throw new BackupError("--keep-days must be a whole number of 1 or more", "usage");
+  if (keep && keepDays) throw new BackupError("--keep and --keep-days: give one of them", "usage");
   const dbFile = path.join(config.dataDir, DB_NAME);
   if (!fs.existsSync(dbFile)) throw new BackupError(dbFile + " does not exist: a wrong --config, or the service has never started", "usage");
   const dir = path.resolve(out || defaultOut(config));
@@ -554,7 +559,7 @@ export function createBackup({ config, out, keep, encrypt: sealed = false, withK
     db.close();
     fs.rmSync(work, { recursive: true, force: true });
   }
-  result.removed = keep ? prune(dir, host, keep) : [];
+  result.removed = keep ? prune(dir, host, { keep }) : keepDays ? prune(dir, host, { before: new Date(now.getTime() - keepDays * 86400000) }) : [];
   return result;
 }
 

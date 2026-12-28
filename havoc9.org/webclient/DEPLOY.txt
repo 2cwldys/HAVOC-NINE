@@ -959,7 +959,7 @@
      Type=oneshot
      User=h9web
      UMask=0077
-     ExecStart=/usr/bin/node /opt/h9web/bin/h9web-backup.js --config /etc/h9web/config.json backup --out /var/lib/h9web/backups --keep 14
+     ExecStart=/usr/bin/node /opt/h9web/bin/h9web-backup.js --config /etc/h9web/config.json backup --out /var/lib/h9web/backups --keep-days 14
      ExecStartPost=/usr/bin/find /var/lib/h9web/backups -name "h9web-*.db" -mtime +14 -delete
    /etc/systemd/system/h9web-backup.timer:
      [Unit]

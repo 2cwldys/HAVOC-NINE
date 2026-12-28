@@ -403,7 +403,7 @@ if ($pyNow -ne ('Python ' + $pin.python.Version)) {
 Say '3. a backup of h9web before the update'
 if ((Test-Path -LiteralPath (Join-Path $H9Data 'h9web.db')) -and (Test-Path -LiteralPath (Join-Path $H9web 'bin\h9web-backup.js')) -and (Test-Path -LiteralPath $Config)) {
     Step 'a backup before the update' {
-        & $Node (Join-Path $H9web 'bin\h9web-backup.js') --config $Config backup --out (Join-Path $H9Data 'backups') --keep 14
+        & $Node (Join-Path $H9web 'bin\h9web-backup.js') --config $Config backup --out (Join-Path $H9Data 'backups') --keep-days 14
         if ($LASTEXITCODE -ne 0) { Warn 'the backup before the update failed (above); the update goes on' }
     }
 } else { Note 'nothing to back up yet: no h9web database, backup tool or config.json' }
@@ -557,7 +557,7 @@ if (Test-Path -LiteralPath $desk) {
         [IO.File]::WriteAllText((Join-Path $desk 'Goldmine-Hidden-Models.cmd'), $text, (New-Object Text.ASCIIEncoding))
         $l = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $desk 'HAVOC9 Backups.lnk'))
         $l.TargetPath = Join-Path $H9Data 'backups'
-        $l.Description = 'h9web backups: daily at 03:30, the newest 14 kept; log: logs\backup.log'
+        $l.Description = 'h9web backups: daily at 03:30 and before each update, 14 days kept; log: logs\backup.log'
         $l.Save()
     }
 }
@@ -895,7 +895,7 @@ $svc = New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\LOCALSERVICE' -LogonType
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 1) -MultipleInstances IgnoreNew
 $cli = "`"$Node`" `"$H9web\bin\h9web-backup.js`" --config `"$Config`""
 $tasks = @(
-    @{ Name = 'havoc9 h9web backup'; At = '03:30'; Line = "$cli backup --out `"$H9Data\backups`" --keep 14 >> `"$Logs\backup.log`" 2>&1"; On = $true },
+    @{ Name = 'havoc9 h9web backup'; At = '03:30'; Line = "$cli backup --out `"$H9Data\backups`" --keep-days 14 >> `"$Logs\backup.log`" 2>&1"; On = $true },
     @{ Name = 'havoc9 h9web backup offsite'; At = '03:45'; Line = "$cli backup --encrypt --with-keys --passphrase-file `"$Passphrase`" --out `"$H9Data\offsite`" --keep 7 >> `"$Logs\backup.log`" 2>&1"; On = (Test-Path -LiteralPath $Passphrase) },
     @{ Name = 'havoc9 log cleanup'; At = '04:00'; Line = "forfiles /p `"$Logs`" /m *.log /d -30 /c `"cmd /c del @path`" 2>nul & exit /b 0"; On = $true },
     @{ Name = 'havoc9 code check'; At = '05:30'; Line = "powershell -NoProfile -ExecutionPolicy Bypass -File `"$Root\code-check.ps1`" -Root `"$Root`" -Check >> `"$Logs\code-check-task.log`" 2>&1"; On = (Test-Path -LiteralPath (Join-Path $Root 'code-check.ps1')) }

@@ -25,7 +25,7 @@ WHAT IS STORED (from h9web's database, lib/db.js and the modules)
   audit_log           what admins and moderators did to accounts; 90 days (config.admin.auditRetentionDays).
   logs                nginx's access logs (IP address, browser): Debian's logrotate keeps 14 days; the journal keeps 30 days
                       (vps/linux/hardening/journald-havoc9.conf). Cloudflare also sees every request.
-  backups             daily, 14 kept locally; the encrypted off-site copy keeps 7 (vps/linux/systemd).
+  backups             daily and before each update, 14 days kept locally; the encrypted off-site copy keeps 7 (vps/linux/systemd).
 
 DONE IN THE REPOSITORY
   * The pages no longer load fonts from Google (that sends every visitor's IP address to a third party): the three typefaces are served from

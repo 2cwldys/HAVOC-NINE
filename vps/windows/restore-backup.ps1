@@ -8,7 +8,7 @@
     ... restore-backup.ps1 -Newest                                                    the newest one
     ... restore-backup.ps1 -File D:\somewhere\h9web-havoc9.org-<time>.h9backup        one from elsewhere
 
-  The backups are in C:\havoc9\data\h9web\backups (every day at 03:30, the newest 14 kept, and one before every update)
+  The backups are in C:\havoc9\data\h9web\backups (every day at 03:30 and before every update, 14 days kept)
   and, once a backup passphrase is set, encrypted ones in C:\havoc9\data\h9web\offsite (03:45, 7 kept). The log of the
   daily ones is C:\havoc9\logs\backup.log.
 
@@ -82,7 +82,7 @@ if ($ok -cne 'RESTORE') { Write-Host 'Nothing was changed.'; Done 0 }
 
 Write-Host ''
 Write-Host '== 2. a backup of the data as it is now (to undo this restore with this same script)'
-& $Node $Tool --config $Config backup --out $Folders[0] --keep 14
+& $Node $Tool --config $Config backup --out $Folders[0] --keep-days 14
 if ($LASTEXITCODE -ne 0) { Write-Host 'The backup of the data as it is now failed (above), so nothing was restored.' -ForegroundColor Red; Done 1 }
 
 Write-Host ''

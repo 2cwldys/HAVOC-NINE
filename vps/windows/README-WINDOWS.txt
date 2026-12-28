@@ -245,8 +245,9 @@
  ----------
  Every day at 03:30 the task "havoc9 h9web backup" backs up the database, the
  forum's pictures and the presence keys into C:\havoc9\data\h9web\backups,
- the newest 14 kept; logs\backup.log has each run. By hand (administrator
- PowerShell):
+ as does every update before it changes anything. Those of the last 14 days are
+ kept, however many they are, and older ones are deleted by themselves;
+ logs\backup.log has each daily run. By hand (administrator PowerShell):
    $B = 'C:\havoc9\h9web\bin\h9web-backup.js'
    C:\havoc9\tools\node\node.exe $B --config C:\havoc9\etc\config.json backup
    C:\havoc9\tools\node\node.exe $B --config C:\havoc9\etc\config.json list

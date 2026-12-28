@@ -550,7 +550,7 @@
  ---------------------------------------------------------------------------
    BACKUPS. They run by themselves, once a day: on Linux the h9web-backup
    timer, into /var/lib/h9web/backups; on Windows the task "havoc9 h9web
-   backup" at 03:30, into C:\havoc9\data\h9web\backups. The newest 14 are
+   backup" at 03:30, into C:\havoc9\data\h9web\backups. Those of 14 days are
    kept. Copies that leave the server are encrypted: make the passphrase
    file once (12 characters or more, on one line, and kept offline too),
    then run the setup script again, which turns the encrypted daily backup

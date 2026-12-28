@@ -576,9 +576,11 @@
  up once, offline, apart from the backups (section 7).
 
    B="sudo -u h9web /usr/bin/node /opt/h9web/bin/h9web-backup.js --config /etc/h9web/config.json"
-   $B backup [--out DIR] [--keep N]    a backup into DIR (default
+   $B backup [--out DIR] [--keep N | --keep-days N]
+                                       a backup into DIR (default
                                        <dataDir>/backups); --keep N deletes
-                                       this host's oldest ones there beyond N
+                                       this host's oldest ones there beyond N,
+                                       --keep-days N those older than N days
    $B backup --encrypt [--with-keys] [--passphrase-file FILE]
                                        sealed: AES-256-GCM, its key from the
                                        passphrase by scrypt
@@ -674,7 +676,7 @@
  After an update that seals values that were stored in the clear before (the
  Discord links: the log says discord.sealed), the older backups and the
  backups/pre-migrate-*.db copy still hold them in the clear: once the new
- start is checked, delete those (the timer's --keep 14 does it in time).
+ start is checked, delete those (the timer's --keep-days 14 does it in time).
 
  A plain .db copy (h9web-admin backup, backups/pre-migrate-*.db) goes back by
  hand: stop the service, copy it over /var/lib/h9web/h9web.db, delete

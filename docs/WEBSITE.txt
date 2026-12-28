@@ -520,8 +520,8 @@
    download with sha256sum -c SHA256SUMS.txt --ignore-missing (Linux) or
    Get-FileHash <file> (Windows).
 
-   BACKUPS run by themselves, once a day, into the backups folder, the newest
-   14 kept:
+   BACKUPS run by themselves, once a day, into the backups folder, those of
+   14 days kept:
      Linux     the h9web-backup timer, into /var/lib/h9web/backups
      Windows   the task "havoc9 h9web backup" at 03:30, into
                C:\havoc9\data\h9web\backups; logs\backup.log has each run
