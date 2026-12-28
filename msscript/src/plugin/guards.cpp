@@ -2876,7 +2876,7 @@ static void Cmd_SoldierUsed()
 // A bot's use key is as it was.
 // It is only done while arp_h9_ctx_live is 1: 0 as every map loads (MSGuards_MapStart), ARP_H9Ctx sets 1 as it starts and 0 when it is paused, so on a map where
 // Apollo RP stands down the use key is as it was.
-static cvar_t s_CtxLive = {"arp_h9_ctx_live", "0", 0};
+static cvar_t s_CtxLive = {"arp_h9_ctx_live", "0", 0}; // read by name: Metamod registers a copy, so .value here stays 0
 static bool s_NpcReplay;
 // Whether the use key on this NPC goes to Apollo RP's menu (the rules above). chests.cpp's MSChests_Use, msscript's own way from the use key to an NPC,
 // asks it too: it uses an NPC whose script answers the key (game_playerused), and one this takes though it has nothing of its own on the key (a citizen
@@ -2884,7 +2884,7 @@ static bool s_NpcReplay;
 bool MSCtx_NpcTakes(CMSMonster *pMonster, CBaseEntity *pPlayer)
 {
 	const cvar_t *pOn = CVAR_GET_POINTER("arp_h9_ctx_npc");
-	if (s_NpcReplay || !pOn || pOn->value <= 0 || s_CtxLive.value <= 0 || !pMonster || !pPlayer || !pPlayer->IsPlayer() || FBitSet(pPlayer->pev->flags, FL_FAKECLIENT))
+	if (s_NpcReplay || !pOn || pOn->value <= 0 || CVAR_GET_FLOAT(s_CtxLive.name) <= 0 || !pMonster || !pPlayer || !pPlayer->IsPlayer() || FBitSet(pPlayer->pev->flags, FL_FAKECLIENT))
 		return false;
 	if (!pMonster->IsAlive() || FBitSet(pMonster->pev->effects, EF_NODRAW) || pMonster->IRelationship(pPlayer) < RELATIONSHIP_NO)
 		return false;
