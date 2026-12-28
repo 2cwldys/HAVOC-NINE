@@ -27,6 +27,7 @@
 
 #include "vgui_TeamFortressViewport.h"
 #include "h9_racehud.h" // H9: H9RaceHud_ChatLeft
+#include "ms/objpanel_calc.h" // RoleplayMap
 #include "ms/eventlog.h" // H9 adventure: MSEventLog_Top, the chat above the event log
 #include "h9_teamchat.h" // H9 Strategy: H9TeamChat_Take, team chat in its own window
 #include "h9_stnote.h"   // H9 Strategy: a line that is not a player's chat as a notice
@@ -91,6 +92,35 @@ static int LinesFilled()
 	while (filled < MAX_LINES && '\0' != *g_szLineBuffer[filled])
 		filled++;
 	return filled;
+}
+
+// The say: line takes no more than is sent on (the engine's h9_chatmax; its line asks for its place in every frame it is open). mp.dll puts
+// "(TEAM) name: " before the words of a team's line and cuts the whole at 126 bytes. Apollo RP's own talk, a living player's in Roleplay, is not
+// cut there: 128 of the words come through with the longest name
+void H9SayText_LimitTyping()
+{
+	static cvar_t* s_max;
+	static bool s_looked;
+	if (!s_looked)
+		s_max = gEngfuncs.pfnGetCvarPointer("h9_chatmax");
+	s_looked = true;
+	if (!s_max)
+		return;
+	int room = 128;
+	if (!msobj::RoleplayMap(gEngfuncs.pfnGetLevelName()) || gHUD.m_Health.m_iHealth <= 0)
+	{
+		hud_player_info_t info;
+		memset(&info, 0, sizeof(info));
+		const cl_entity_t* me = gEngfuncs.GetLocalPlayer();
+		if (me && me->index > 0 && me->index <= MAX_PLAYERS_HUD)
+			gEngfuncs.pfnGetPlayerInfo(me->index, &info);
+		room = 126 - (int)strlen("\2(TEAM) : ") - (info.name ? (int)strlen(info.name) : 0);
+	}
+	if ((int)s_max->value == room)
+		return;
+	char v[12];
+	snprintf(v, sizeof(v), "%d", room);
+	gEngfuncs.Cvar_Set("h9_chatmax", v);
 }
 
 bool H9SayText_InputPosition(int* x, int* y)

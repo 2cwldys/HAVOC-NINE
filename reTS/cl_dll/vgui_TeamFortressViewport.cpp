@@ -52,6 +52,7 @@
 #include "h9_arpctx.h" // H9 ARP context menu: the cursor while it is up, its keys
 #include "h9_sthud.h" // H9StHud_VoteKey
 #include "h9_fullmap.h"
+#include "h9_freemouse.h" // H9: h9_mouse, the key N of Roleplay and Adventure
 #include "h9_vehdes.h"
 #include "h9_respawn.h"
 #include "h9_teamsel.h" // H9: the team select window
@@ -1724,6 +1725,7 @@ void TeamFortressViewport::UpdateCursorState()
 	if (m_pSpectatorPanel->m_menuVisible || m_pCurrentMenu || m_pTeamMenu->isVisible() || GetClientVoiceMgr()->IsInSquelchMode() || gHUD.m_TSBuyMenu.IsUp() ||
 		H9ArpWindow_IsUp() || MSCharSel_IsUp() || H9Vgui_WantsCursor() || // H9: a menu that asked for the mouse, at an ARP salesman (h9_vgui.cpp)
 		H9FullMap_IsUp() || // H9 Strategy: the full-screen map (h9_fullmap.cpp)
+		H9FreeMouse_On() || // H9: the player asked for it, h9_mouse (h9_freemouse.cpp)
 		H9VehDes_IsUp() || // H9 Strategy: the vehicle designer (h9_vehdes.cpp)
 		H9Respawn_IsUp() || // H9 Strategy: a dead player's spawn cards (h9_respawn.cpp)
 		H9Commander_IsUp()) // H9 Strategy: the commander's top-down view (h9_commander_view.cpp)
@@ -1941,6 +1943,10 @@ bool TeamFortressViewport::KeyInput(bool down, int keynum, const char* pszCurren
 
 	// H9 VGUI: ESC closes the newest server panel first, and goes no further (h9_vgui.cpp).
 	if (H9Vgui_KeyInput(down, keynum))
+		return false;
+
+	// H9: N brings the cursor up in Roleplay and Adventure and takes it away; Escape takes it away (h9_freemouse.cpp)
+	if (H9FreeMouse_KeyInput(down, keynum, pszCurrentBinding))
 		return false;
 
 	// H9 Strategy: the commander's top-down view: the pan, the wheel, its hotkeys, the use key to leave (h9_commander_view.cpp). After the

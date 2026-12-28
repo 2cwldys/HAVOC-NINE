@@ -212,6 +212,7 @@ public:
 	bool PlainMode() const { return plain; }
 	// what is drawn until the next Fade is at this part of its alpha (a notice coming up or going); Begin sets it to all of it
 	void Fade(float f) { fade = f < 0 ? 0 : (f > 1 ? 1 : f); }
+	float Faded() const { return fade; }
 	Gfx& G() { return gfx; }
 	// How solid the panels' grounds are (cl_h9_ui_opacity), 0.3 to 1: a ground's alpha, a thin frame's (half as much less). Everything else, text,
 	// icons, bars and what is chosen, keeps its own; text over a thin ground gets its dark edge where it had none.

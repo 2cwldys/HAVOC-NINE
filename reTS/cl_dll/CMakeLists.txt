@@ -196,12 +196,14 @@ target_sources(client PRIVATE
 	h9_teamsel.cpp
 	h9_teampaint.cpp
 	h9_fullmap.cpp
+	h9_freemouse.cpp
 	h9_vehdes.cpp
 	h9_stnote.cpp
 	h9_arpinv.cpp
 	h9_arpshop.cpp
 	h9_faction.cpp
 	h9_minimize.cpp
+	h9_usehint.cpp
 	h9_windows.cpp
 	h9_martial.cpp
 	h9_blade_hud.cpp
@@ -383,6 +385,9 @@ target_sources(client PRIVATE
 	h9_arpctx_v2.h
 	h9_arpctx_arp.h
 	h9_minimize_v2.h
+	h9_usehint.h
+	h9_usehint_calc.h
+	h9_usehint_v2.h
 	h9_charsel_v2.h
 	h9_sttab.h
 	h9_cmdui.h
@@ -406,6 +411,7 @@ target_sources(client PRIVATE
 	h9_teamsel_v2.h
 	h9_teamsel_pics.h
 	h9_fullmap.h
+	h9_freemouse.h
 	h9_fullmap_v2.h
 	h9_vehdes.h
 	h9_vehdes_v2.h
@@ -956,6 +962,14 @@ add_executable(windows_test EXCLUDE_FROM_ALL
 	tests/windows_test.cpp
 	h9_windows_calc.h)
 target_include_directories(windows_test PRIVATE .)
+
+# "Press E to use" beside the crosshair: the rules (usehint_test) and the plate (render_usehint_v2 <fonts folder> <out folder> [backdrop.ppm|-] [W H])
+add_executable(usehint_test EXCLUDE_FROM_ALL tests/usehint_test.cpp h9_usehint_calc.h)
+target_include_directories(usehint_test PRIVATE .)
+set_target_properties(usehint_test PROPERTIES CXX_STANDARD 17)
+add_executable(render_usehint_v2 EXCLUDE_FROM_ALL tests/render_usehint_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_usehint_v2.h h9_usehint_calc.h h9_arpkit_v2.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_usehint_v2 PRIVATE . ../dlls)
+set_target_properties(render_usehint_v2 PROPERTIES CXX_STANDARD 17)
 
 # Minimized and rolled-up windows alone (h9_minimize_calc.h): what is on the strip and the tabs and in what order, where their buttons
 # lie, and the "^" of the faction, bank, rank and inventory windows, which are drawn with no engine.

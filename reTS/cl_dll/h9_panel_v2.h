@@ -132,11 +132,16 @@ struct Painter
 	// a server's own colour; 0 0 0 is the panels' text colour
 	static cmdui::Rgb Col(int r, int g, int b) { return r || g || b ? cmdui::Rgb{(uint8_t)r, (uint8_t)g, (uint8_t)b} : cmdui::TEXT; }
 
+	bool live = true; // a cursor is up, so the boxes can be clicked
+
 	// the "X", "_" and "^" of a title's row; up: the caret's point is up
 	void TitleBox(const Rect& b, BoxKind k, bool hot, bool up = true)
 	{
 		const float w = (float)(b.x1 - b.x0), h = (float)(b.y1 - b.y0), cx = b.x0 + w / 2, cy = b.y0 + h / 2, r = floorf(w * 0.2f) + 1, t = fmaxf(1.5f, ui.S(1.8f));
 		const cmdui::Rgb c = hot ? cmdui::ON_ORANGE : cmdui::MUTED;
+		const float was = ui.Faded();
+		if (!live)
+			ui.Fade(was * 0.35f); // no cursor is up: it cannot be clicked now
 		kit.Slab((float)b.x0, (float)b.y0, w, h, 4, hot ? cmdui::ORANGE : cmdui::RAISED, hot ? 255 : 200, hot ? &cmdui::ORANGE_HOT : &cmdui::EDGE, 220);
 		if (k == BOX_CLOSE)
 		{
@@ -151,6 +156,7 @@ struct Painter
 			ui.Line(cx - r, cy + r * 0.5f * d, cx, cy - r * 0.5f * d, t, c, 255);
 			ui.Line(cx, cy - r * 0.5f * d, cx + r, cy + r * 0.5f * d, t, c, 255);
 		}
+		ui.Fade(was);
 	}
 
 	// hot and marked: the key of the row under the mouse and of the one a first click marked. titleEnd: where the title's boxes begin.

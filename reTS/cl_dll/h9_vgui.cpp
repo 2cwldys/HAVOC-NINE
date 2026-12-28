@@ -25,6 +25,7 @@
 #include "h9_strategy_hud.h" // H9Strategy_OnMap: where it is worn
 #include "h9_theme.h" // the colour the player gives the panels: h9theme::Init makes the cvars
 #include "h9_windows.h" // where the panels lie: H9Win_Init makes cl_h9_windows
+#include "h9_usehint.h" // a notice's "Press use (default e) to ..." goes beside the crosshair
 #include "h9_minimize.h" // a menu's "_": minimized, and its tab at the top brings it back; its "^": rolled up
 #include "h9_arphud.h" // H9ArpHud_RollClick: the "^" of the ARP HUD panels
 #include "ms/objpanel.h" // MSObjPanel_Click: the "^" and the "X" of an adventure's objectives
@@ -56,6 +57,8 @@ cvar_t* s_cvStrip;   // cl_h9_marks_strip: 0 draws no row of marks under the top
 cvar_t* s_cvReinforce; // cl_h9_show_reinforce: 0 hides the line that counts down this side's next respawn wave and the list of who waits for it
 cvar_t* s_cvZones;   // tsm_show_zones: 0 draws no mark on the world, through the walls; the row under the top stack stays
 cvar_t* s_cvAim;     // cl_h9_aimplaque: 0 draws TS's aim names always and shows no "aim" notice
+cvar_t* s_cvTwoClicks; // cl_h9_menu_doubleclick
+float s_flMenuUpAt = -100.0f; // when the menu that is up came (h9vmouse::ClickOnce)
 cvar_t* s_cvMouse;   // cl_h9_vgui_mouse: 0 takes no click on a menu's choice or a panel's button (only the title boxes'), and no menu brings the cursor up
 cvar_t* s_cvNpcCursor; // cl_h9_npc_cursor: 0 keeps a menu that asks for the mouse (an ARP salesman's) keys-only, with no cursor
 
@@ -70,6 +73,12 @@ bool s_bInited = false;
 bool MouseOn()
 {
 	return g_iVisibleMouse && (!s_cvMouse || s_cvMouse->value != 0.0f);
+}
+
+// A menu's row or a panel's button is picked by the second click on it, as it was before 2026-12-28 (cl_h9_menu_doubleclick 1); 0: by the first
+bool TwoClicks()
+{
+	return s_cvTwoClicks && s_cvTwoClicks->value != 0.0f;
 }
 
 double ClickWindow()
@@ -472,6 +481,7 @@ void OpStatus()
 // A notice or a status into its slot.
 void StoreNotice(const char* slot, H9NoticeDef& n)
 {
+	H9UseHint_FromText(n.text, n.status ? 3600.0f : n.hold, false);
 	// cl_h9_show_reinforce 0: the wave countdown (the server's "tsm.wave" notice) is never shown; its slot is cleared as an empty notice does
 	if (s_cvReinforce && s_cvReinforce->value == 0.0f && 0 == strcmp(slot, "tsm.wave"))
 		n.text[0] = 0;
@@ -1703,6 +1713,7 @@ void H9Vgui_Init()
 	s_cvInfo = CVAR_CREATE("_h9vgui", Enabled() ? "1" : "0", FCVAR_USERINFO);
 	s_cvArp = CVAR_CREATE("cl_h9_arpvgui", "1", FCVAR_ARCHIVE);
 	s_cvMouse = CVAR_CREATE("cl_h9_vgui_mouse", "1", FCVAR_ARCHIVE);
+	s_cvTwoClicks = CVAR_CREATE("cl_h9_menu_doubleclick", "0", FCVAR_ARCHIVE); // 1: the first click on a menu's row or a panel's button marks it, the second picks it
 	s_cvNpcCursor = CVAR_CREATE("cl_h9_npc_cursor", "1", FCVAR_ARCHIVE);
 	s_cvArpInfo = CVAR_CREATE("_h9arpvgui", "1", FCVAR_USERINFO);
 	s_cvAim = CVAR_CREATE("cl_h9_aimplaque", "1", FCVAR_ARCHIVE);
@@ -1781,6 +1792,7 @@ bool H9Vgui_MenuArrived(int keys, const char* text)
 {
 	const bool pending = s_Pending.valid && gHUD.m_flTime - s_Pending.at < 2.0f && gHUD.m_flTime >= s_Pending.at;
 	s_Pending.valid = false;
+	const bool wasUp = s_bSkinned;
 	s_bSkinned = false;
 	// a new menu takes the place of one that was minimized or rolled up: that one is gone, and this one is shown whole
 	s_bMenuMin = false;
@@ -1807,6 +1819,8 @@ bool H9Vgui_MenuArrived(int keys, const char* text)
 	s_Twinned = *m;
 	s_pMenuPanel->SetMenu(s_Twinned);
 	s_Clicks = h9vmouse::Clicks(); // a mark on the menu before is no mark on this one
+	if (!wasUp) // one that only took its own place anew can be clicked at once
+		s_flMenuUpAt = gHUD.m_flTime;
 	s_pMenuPanel->getPos(s_iMenuX, s_iMenuY);
 	s_bSkinned = true;
 	s_iMenuOrder = NextOrder();
@@ -1909,6 +1923,7 @@ void H9Vgui_MenuText(int keys, const char* text)
 	s_Twinned = m;
 	s_pMenuPanel->SetMenu(s_Twinned);
 	s_Clicks = h9vmouse::Clicks();
+	s_flMenuUpAt = gHUD.m_flTime;
 	s_pMenuPanel->getPos(s_iMenuX, s_iMenuY);
 	s_bSkinned = true;
 	s_iMenuOrder = NextOrder();
@@ -2121,6 +2136,37 @@ void H9Vgui_MinRegister()
 	H9Min_Register(h9min::PANEL, panel);
 }
 
+// h9_minimize_all and h9_restore_all (h9_minimize.cpp): the server's panels that are windows
+void H9Vgui_MinimizeAll()
+{
+	for (PanelSlot& s : s_Panels)
+	{
+		if (!s.used || !s.committed || !s.shown || s.min || !Windowed(s.live.id))
+			continue;
+		char id[H9V_ID_LEN];
+		memcpy(id, s.live.id, sizeof(id));
+		H9Min_Minimize(h9min::PANEL, id);
+	}
+}
+
+void H9Vgui_RollDownAll()
+{
+	for (PanelSlot& s : s_Panels)
+	{
+		if (!s.used || !s.committed || !s.shown || !s.rolled)
+			continue;
+		char id[H9V_ID_LEN];
+		memcpy(id, s.live.id, sizeof(id));
+		PanelRoll(id, false);
+		if (PanelKeeps(id) & 2)
+		{
+			char key[h9min::MEMO_KEY];
+			h9min::WindowKey(h9min::PANEL, PanelMinTitle(id), key, sizeof(key));
+			H9Min_Remember(h9min::MARK_ROLLED, key, false);
+		}
+	}
+}
+
 bool H9Vgui_MinClick(int buttons)
 {
 	const bool press = (buttons & 1) && !(s_iMinButtons & 1);
@@ -2145,11 +2191,11 @@ bool H9Vgui_MinClick(int buttons)
 		have = s_pMenuPanel->MinBox(x0, y0, x1, y1);
 		if (OnBox(have, x0, y0, x1, y1, mx, my))
 			return H9Min_Minimize(h9min::MENU, "");
-		// a choice: the first click marks it, a second on it within the double-click time picks it as its number key would
+		// a choice: a click picks it as its number key would (cl_h9_menu_doubleclick 1: the first marks it, a second within the double-click time picks it)
 		const int key = MouseOn() && gHUD.m_Menu.m_fMenuDisplayed && !s_bMenuRolled ? s_pMenuPanel->RowAt(mx, my) : 0;
 		if (key)
 		{
-			if (h9vmouse::Click(s_Clicks, key, gHUD.m_flTime, ClickWindow()))
+			if (TwoClicks() ? h9vmouse::Click(s_Clicks, key, gHUD.m_flTime, ClickWindow()) : h9vmouse::ClickOnce(key, gHUD.m_flTime - s_flMenuUpAt))
 				gHUD.m_Menu.SelectMenuItem(key);
 			return true; // used up: never a shot, never a click on what lies under it
 		}
@@ -2173,7 +2219,7 @@ bool H9Vgui_MinClick(int buttons)
 		}
 		if (best >= 0)
 		{
-			if (h9vmouse::Click(s_Clicks, 1000 + 100 * best + bestCtl, gHUD.m_flTime, ClickWindow()))
+			if (TwoClicks() ? h9vmouse::Click(s_Clicks, 1000 + 100 * best + bestCtl, gHUD.m_flTime, ClickWindow()) : h9vmouse::ClickOnce(bestCtl, gHUD.m_flTime - s_Panels[best].opened))
 				SendReply(s_Panels[best].live.id, bestCtl, "1");
 			return true;
 		}
