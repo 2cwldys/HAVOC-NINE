@@ -1364,10 +1364,13 @@ ImplantsOpen(id)
 		Bought(id,"You paid $%d to the doctor.",Price)
 	}
 
-	// the inventory window, with the slots the install mode opened
+	// the inventory window, with the slots the install mode opened. The shop window holds the inventory open and unseen: his game is told again (1), or
+	// it would close with the shop
 	ShopShut(id,true)
-	server_cmd("arp_h9_gear_window %d",id)
+	server_cmd("arp_h9_gear_window %d 1",id)
 	server_exec()
+	if(!get_cvar_num("arp_h9_gear_got"))
+		client_print(id,print_chat,"[ARP] Your inventory cannot be opened now: open it here to install an implant.")
 }
 
 DoctorHeal(id)

@@ -208,7 +208,7 @@ test("the doctor's and the dealer's other rows", opts, () => {
   const w = open({}, DOC, "DoctorHandle"), s = read(w);
   assert.deepEqual([s.open.kind, s.open.flags, s.extras], [1, 0, [[2, 50, "Heal Me"], [4, 300, "Implants"]]]);
   const h = read(w.say("extra", 2)); assert.equal(h.answer.text, "You are now being healed."); assert.equal(w.money, 950); assert.equal(h.answer.ok, 1);
-  assert.ok(read(w.say("extra", 4)).closed); assert.equal(w.money, 650); assert.ok(w.console.some((c) => c === "arp_h9_gear_window 1"));
+  assert.ok(read(w.say("extra", 4)).closed); assert.equal(w.money, 650); assert.ok(w.console.some((c) => c === "arp_h9_gear_window 1 1"));
   const poor = open({ money: 1 }, DOC, "DoctorHandle"); assert.equal(read(poor.say("extra", 2)).answer.ok, 0); assert.ok(!read(poor.say("extra", 4)).closed);
   const rob = open(); assert.ok(read(rob.say("extra", 1)).closed); assert.ok(rob.events.includes("Rob_Begin"));
   const b = town(NEW, {}); b.bounty = 400; b.p.call("EdekaHandle", 1, KIOSK);
