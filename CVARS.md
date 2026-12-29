@@ -1238,7 +1238,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_seats
 
-`src/st_seats.sma`. Config: `ts_strategy.cfg`. 5 cvars.
+`src/st_seats.sma`. Config: `ts_strategy.cfg`. 6 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1246,6 +1246,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_veh_call` | `1` | 1: "Call a crew" brings bots to the free seats |
 | `st_veh_call_cooldown` | `10` | seconds between two calls of one player |
 | `st_veh_call_radius` | `1500` | how far a bot hears the call |
+| `st_veh_passengers_out` | `1` | 1: the AI passengers of a vehicle a person is in get out where it stops for a fight; 0: only when told (T in the seat) |
 | `st_veh_take_bot_seat` | `1` | 1: a person may take the seat a bot or soldier holds (st_seats.amxx, docs\STRATEGY.txt 8.18) |
 
 #### st_sentry
