@@ -4817,7 +4817,6 @@ Float:open_yaw(id, const Float:pos[3], Float:yaw)
 	return best;
 }
 
-/// Puts a player on a spawn point or beside it (stand_near); with no room there on a free spot of his side's base.
 /// Whether men of a side may come back at a zone now: St_ZoneSpawn, by where its enemies really stand.
 bool:zone_opens(z, side)
 {
@@ -4860,6 +4859,7 @@ bool:place_at_zone(id, z)
 	return true;
 }
 
+/// Puts a player on a spawn point or beside it (stand_near); with no room there on a free spot of his side's base.
 place_player(id, h)
 {
 	new Float:pos[3];
