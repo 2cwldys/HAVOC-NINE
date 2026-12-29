@@ -40,6 +40,7 @@
 #include "h9_helifx.h"   // a helicopter's smoke, fire and voices (cl_h9_veh_fx, cl_h9_heli_sounds)
 #include "h9_vehflash.h" // the fire at the muzzles of their guns (cl_h9_veh_flash)
 #include "h9_vehchase_calc.h" // where the camera behind a vehicle stands
+#include "h9_vehlook_calc.h" // how the view goes with the vehicle
 #include "h9_vehdes.h" // H9VehDes_LookType: whose model a look is
 #include "h9_commander_view.h" // H9Commander_Hurt: the command seat's red edge when the truck is hit
 #include "h9_racefx_calc.h" // the rally cars' mark segments, their ring and their fade (racefx::PlaceSegment), used for the tracks and tyres
@@ -64,6 +65,9 @@ const int FX_MAX = 48;               // vehicles in view at once that get exhaus
 const float EXHAUST_GAP = 0.22f;     // seconds between two puffs of one exhaust
 
 cvar_t* s_cvChase;
+cvar_t* s_cvChaseDrive;
+cvar_t* s_cvFollow;
+cvar_t* s_cvSens;
 cvar_t* s_cvHud;
 cvar_t* s_cvFx;
 cvar_t* s_cvLerp;
@@ -94,6 +98,8 @@ struct Seated
 	int ammo[2] = {-1, -1}, heat = 0, group = 1;
 	bool twoGroups = false;
 	int decoys = 255, decoysMost = 0;    // smoke (a helicopter: flares) left and carried, 255 none
+	int hurt = 0, hurtYaw = 0;           // the last hit on it: its number (0 none yet) and where it came from, 256ths of the circle, the world's
+	float hurtAt = -100;                 // when it was told
 	int threat = 0, threatShare = 0;     // 1 a lock is coming on, 2 a missile is on its way; the lock's share, 255 done
 	float nextWarn = 0; // the heat warning's next tone
 	float nextThreat = 0; // an anti-air lock's next beep
@@ -175,22 +181,37 @@ bool s_bCtl[4] = {false, false, false, false};
 float s_flCtl[4] = {0, 0, 0, 0};
 float s_flCtlTime = -1;
 float s_flShownSpeed = 0;
+float s_flViewYaw = 0;     // where he looks this frame
 bool s_bPredicted = false; // his own vehicle is drawn where his client predicts it
 
 float Value(cvar_t* cv, float fallback) { return cv ? cv->value : fallback; }
 
 h9chase::State s_chase;
+h9look::State s_look;
+
+// He sits at the wheel or rides: his camera is cl_h9_veh_chase_drive (behind the vehicle unless he changed it), a gun's is cl_h9_veh_chase.
+bool Rides(const Type& t)
+{
+	const int role = s_s.seat >= 0 && s_s.seat < t.nSeats ? t.seats[s_s.seat].role : ROLE_PASSENGER;
+	return role == ROLE_DRIVER || role == ROLE_PASSENGER;
+}
+
+// The camera as he set it for the seat he is in (a helicopter: cl_h9_heli_chase).
+bool ChaseSet(const Type& t)
+{
+	return t.drive == DRIVE_AIR ? H9HeliPred_Chase() : (Rides(t) ? Value(s_cvChaseDrive, 1) : Value(s_cvChase, 0)) != 0;
+}
 
 // Whether the own view is from behind the vehicle now: as he set it, and there is room.
 bool ChaseOn(const Type& t)
 {
-	const bool set = t.drive == DRIVE_AIR ? H9HeliPred_Chase() : Value(s_cvChase, 0) != 0; // (a helicopter: cl_h9_heli_chase)
-	return set && !(s_chase.vehicle == s_s.ent && s_chase.seat);
+	return ChaseSet(t) && !(s_chase.vehicle == s_s.ent && s_chase.seat);
 }
 
 void Out()
 {
 	s_s = Seated();
+	s_look = h9look::State();
 	s_iTuEnt = s_iSeenEnt = s_iSwEnt = 0;
 	s_bLaying = s_bPredicted = false;
 	for (bool& on : s_bCtl)
@@ -234,6 +255,7 @@ int MsgVeh(const char* pszName, int iSize, void* pbuf)
 	{
 		s_s.hasHud = false;
 		s_iTuEnt = s_iSeenEnt = s_iSwEnt = 0;
+		s_look = h9look::State();
 	}
 	H9VehPred_Seat(ent, type, seat == DriverSeat(TypeOf(type))); // the driver's client predicts his vehicle (h9_vehicle_pred.cpp)
 	return 1;
@@ -277,6 +299,13 @@ int MsgHud(const char* pszName, int iSize, void* pbuf)
 	s_s.threatShare = more ? READ_BYTE() : 0;
 	for (float& r : s_s.reload)
 		r = iSize >= 47 ? READ_BYTE() / 10.0f : 0.0f; // (a server from before this ends at 45)
+	const int hurt = iSize >= 49 ? READ_BYTE() : 0, hurtYaw = iSize >= 49 ? READ_BYTE() : 0;
+	if (hurt != s_s.hurt)
+	{
+		if (s_s.hasHud && hurt) // (the first word of a vehicle tells of a hit from before he sat in it)
+			s_s.hurtAt = gEngfuncs.GetClientTime();
+		s_s.hurt = hurt, s_s.hurtYaw = hurtYaw;
+	}
 	// in the command seat: a hit on the truck is a hit on him, the view's red edge (his body itself takes none in a closed seat)
 	const float total = s_s.hull + s_s.armour[0] + s_s.armour[1] + s_s.armour[2] + s_s.armour[3];
 	if (InHq() && s_s.hasHud && total < s_s.lastTotal - 0.5f)
@@ -298,8 +327,10 @@ void CmdCamera()
 		H9HeliPred_ToggleChase(); // a helicopter keeps its own choice (cl_h9_heli_chase: from behind unless turned off)
 		return;
 	}
-	if (s_cvChase)
-		gEngfuncs.Cvar_SetValue("cl_h9_veh_chase", s_cvChase->value != 0 ? 0.0f : 1.0f);
+	if (s_s.seat < 0 || !s_cvChase || !s_cvChaseDrive)
+		return;
+	cvar_t* cv = Rides(HisType()) ? s_cvChaseDrive : s_cvChase;
+	gEngfuncs.Cvar_SetValue(const_cast<char*>(cv == s_cvChase ? "cl_h9_veh_chase" : "cl_h9_veh_chase_drive"), cv->value != 0 ? 0.0f : 1.0f);
 }
 
 // The vehicle's entity when the engine has it this frame.
@@ -729,12 +760,32 @@ public:
 		v.state = state;
 		if (s_s.decoysMost > 0 && s_s.decoys <= s_s.decoysMost)
 			v.flares = s_s.decoys, v.flaresMax = s_s.decoysMost, v.decoyName = t.drive == DRIVE_AIR ? "FLARES" : "SMOKE";
+		v.fire = s_s.hasHud && s_s.hull > 0 && s_s.hull < s_s.hullMax * FIRE_HULL;
 		v.threat = s_s.threat, v.threatShare = s_s.threat == 1 ? s_s.threatShare / 255.0f : -1.0f;
 		v.seats = KeySeats(t) < 8 ? KeySeats(t) : 8;
 		for (int i = 0; i < v.seats; i++)
 			v.armed[i] = t.seats[i].turret || t.seats[i].weapon >= 0;
 		for (int i = 0; i < v.seats; i++)
 			v.seat[i] = i == s_s.seat ? h9vehhud::SEAT_MINE : (SeatTaken(s_s.occupied, i) ? h9vehhud::SEAT_TAKEN : h9vehhud::SEAT_FREE);
+		// who sits with him
+		static char names[8][32];
+		for (int i = 0; i < v.seats; i++)
+		{
+			if (v.seat[i] != h9vehhud::SEAT_TAKEN)
+				continue;
+			const int who = H9VehCrew_Rider(s_s.ent, i);
+			hud_player_info_t info;
+			memset(&info, 0, sizeof(info));
+			if (who > 0)
+				gEngfuncs.pfnGetPlayerInfo(who, &info);
+			snprintf(names[i], sizeof(names[i]), "%s", info.name && info.name[0] ? info.name : (who < 0 ? "Soldier" : ""));
+			if (names[i][0])
+				v.who[i] = names[i], v.job[i] = t.seats[i].name;
+		}
+		// where a hit came from, a second long
+		const float since = now - s_s.hurtAt;
+		if (since >= 0 && since < h9vehhud::HURT_TIME)
+			p.Hurt(s_s.hurtYaw * (360.0f / 256.0f) - s_flViewYaw, 1.0f - since / h9vehhud::HURT_TIME);
 		auto hint = [&](const char* key, const char* what) {
 			if (v.hints >= 5)
 				return;
@@ -1031,7 +1082,10 @@ void H9Veh_Init()
 	if (s_bInited)
 		return;
 	s_bInited = true;
-	s_cvChase = CVAR_CREATE("cl_h9_veh_chase", "0", FCVAR_ARCHIVE); // Strategy's vehicles: 0 the view from the seat's eye, 1 from behind the vehicle
+	s_cvChase = CVAR_CREATE("cl_h9_veh_chase", "0", FCVAR_ARCHIVE); // Strategy's vehicles, whoever has a gun: 0 the view from the seat's eye, 1 from behind the vehicle
+	s_cvChaseDrive = CVAR_CREATE("cl_h9_veh_chase_drive", "1", FCVAR_ARCHIVE); // Strategy's vehicles, the driver and the passengers: 1 from behind the vehicle, 0 the seat's eye
+	s_cvFollow = CVAR_CREATE("cl_h9_veh_follow", "1", FCVAR_ARCHIVE); // Strategy's vehicles: 1 the driver's and the passengers' view turns with the vehicle, 0 it stays where it looked
+	s_cvSens = CVAR_CREATE("cl_h9_veh_sens", "1", FCVAR_ARCHIVE); // Strategy's vehicles: the mouse's speed at a gun, times this (0.2 to 3)
 	s_cvHud = CVAR_CREATE("cl_h9_veh_hud", "1", FCVAR_ARCHIVE);     // Strategy's vehicles: 1 the crew's HUD (hull, armour, guns, seats), 0 none
 	s_cvFx = CVAR_CREATE("cl_h9_veh_fx", "1", FCVAR_ARCHIVE);       // Strategy's vehicles: 1 exhaust and dust from every vehicle in view, 0 none
 	H9VehDust_Init(); // cl_h9_veh_dust
@@ -1217,6 +1271,11 @@ bool H9Veh_InSeat()
 	return s_bInited && s_s.seat >= 0 && !InHq();
 }
 
+int H9Veh_SeatNow()
+{
+	return H9Veh_InSeat() ? s_s.ent * 32 + s_s.seat : -1;
+}
+
 // Behind a vehicle along the view `look`, out of walls and out of the vehicle (h9_vehchase_calc.h); false: no room, look from the seat.
 static bool ChaseEye(const Type& t, int ent, const V3& origin, const float angles[3], const float* look, V3& eye)
 {
@@ -1225,6 +1284,38 @@ static bool ChaseEye(const Type& t, int ent, const V3& origin, const float angle
 	const Mat turn = Rotation(angles[0], angles[1], angles[2]);
 	const h9chase::Box box = {{t.length * 0.5f, t.width * 0.5f}, 0, t.height + (t.drive == DRIVE_AIR ? 0.0f : CHASE_MAN)};
 	const float c[3] = {local.x, local.y, fminf(local.z, box.high)};
+	// the buildings and wrecks round it, which are no part of the map: their boxes
+	float solid[24][2][3];
+	int solids = 0;
+	const float reach = t.length * CHASE_BACK + 40.0f;
+	gEngfuncs.pEventAPI->EV_SetUpPlayerPrediction(0, 1);
+	gEngfuncs.pEventAPI->EV_PushPMStates();
+	gEngfuncs.pEventAPI->EV_SetSolidPlayers(-1);
+	for (int i = 1; i < 1024 && solids < 24; i++)
+	{
+		const physent_t* pe = gEngfuncs.pEventAPI->EV_GetPhysent(i);
+		if (!pe)
+			break;
+		if (pe->info == ent || pe->solid == SOLID_NOT || 0 != strncmp(pe->name, "models/h9/strategy/st_", 22))
+			continue;
+		bool vehicle = false;
+		for (int k = TYPE_NONE + 1; k < TYPE_COUNT && !vehicle; k++)
+			vehicle = HasRow(k) && 0 == strcmp(pe->name, TypeOf(k).model);
+		if (vehicle) // one that drives by would make the camera jump
+			continue;
+		bool in = true, far_ = false;
+		const float at[3] = {centre.x, centre.y, centre.z};
+		for (int k = 0; k < 3; k++)
+		{
+			solid[solids][0][k] = pe->origin[k] + pe->mins[k] - 8.0f;
+			solid[solids][1][k] = pe->origin[k] + pe->maxs[k] + 8.0f;
+			in = in && at[k] > solid[solids][0][k] && at[k] < solid[solids][1][k];
+			far_ = far_ || at[k] < solid[solids][0][k] - reach || at[k] > solid[solids][1][k] + reach;
+		}
+		if (!in && !far_)
+			solids++;
+	}
+	gEngfuncs.pEventAPI->EV_PopPMStates();
 	gEngfuncs.pEventAPI->EV_SetTraceHull(2);
 	float way[3], at;
 	if (!h9chase::Step(
@@ -1233,7 +1324,10 @@ static bool ChaseEye(const Type& t, int ent, const V3& origin, const float angle
 				pmtrace_t tr;
 				float a[3] = {centre.x, centre.y, centre.z}, b[3] = {centre.x + w[0] * far_, centre.y + w[1] * far_, centre.z + w[2] * far_};
 				gEngfuncs.pEventAPI->EV_PlayerTrace(a, b, PM_WORLD_ONLY, -1, &tr);
-				return tr.startsolid ? 0.0f : tr.fraction * far_;
+				float free = tr.startsolid ? 0.0f : tr.fraction * far_;
+				for (int i = 0; i < solids; i++)
+					free = h9chase::RayBox(a, w, solid[i][0], solid[i][1], free);
+				return free;
 			},
 			[&](const float* w) {
 				const V3 d = ApplyInverse(turn, Make(w[0], w[1], w[2]));
@@ -1244,6 +1338,15 @@ static bool ChaseEye(const Type& t, int ent, const V3& origin, const float angle
 		return false;
 	eye = Make(centre.x + way[0] * at, centre.y + way[1] * at, centre.z + way[2] * at);
 	return true;
+}
+
+float H9Veh_MouseScale()
+{
+	if (!H9Veh_InSeat() || s_s.type <= TYPE_NONE || s_s.type >= TYPE_COUNT)
+		return 1.0f;
+	int w[2];
+	SeatWeapons(HisType(), s_s.occupied | (1u << s_s.seat), s_s.seat, w);
+	return (w[0] >= 0 || w[1] >= 0) && HisType().drive != DRIVE_AIR ? Clamp(Value(s_cvSens, 1), 0.2f, 3.0f) : 1.0f;
 }
 
 // Which line his crosshair is on, for the server's gun: goes with every command of his (AimToCmd).
@@ -1337,6 +1440,20 @@ void H9Veh_ApplyCamera(struct ref_params_s* pparams)
 	if (!e)
 		return;
 	const Type& t = HisType();
+	if (t.drive != DRIVE_AIR) // his view goes with the hull (a helicopter's nose goes with his view), unless he lays a gun by it
+	{
+		V3 at;
+		float hull[3], speed = 0;
+		bool predicted = false;
+		PoseOf(e, at, hull, &predicted, nullptr, &speed);
+		const bool rides = Rides(t) && TurretSeat(t, s_s.occupied | (1u << s_s.seat)) != s_s.seat;
+		if (Value(s_cvFollow, 1) == 0)
+			s_look = h9look::State();
+		else if (h9look::Step(s_look, s_s.ent, s_s.seat, rides, t.seats[s_s.seat].role == ROLE_DRIVER, ChaseSet(t), hull[1], hull[0], predicted ? speed : (float)s_s.speed,
+				Clamp(pparams->frametime, 0, 0.1f), pparams->cl_viewangles))
+			gEngfuncs.SetViewAngles(pparams->cl_viewangles);
+	}
+	s_flViewYaw = pparams->cl_viewangles[1];
 	Frame(e, pparams->cl_viewangles, pparams->frametime);
 	float yaw, pitch;
 	TurretOf(e, t, yaw, pitch);
@@ -1349,7 +1466,7 @@ void H9Veh_ApplyCamera(struct ref_params_s* pparams)
 	float angles[3];
 	PoseOf(e, origin, angles);
 	V3 eye;
-	const bool chase = t.drive == DRIVE_AIR ? H9HeliPred_Chase() : Value(s_cvChase, 0) != 0; // (a helicopter: cl_h9_heli_chase)
+	const bool chase = ChaseSet(t);
 	s_flOver = 0;
 	if (chase && ChaseEye(t, s_s.ent, origin, angles, pparams->cl_viewangles, eye)) // behind the vehicle along his own view
 		s_flOver = Dot(Sub(eye, ToWorld(origin, angles[0], angles[1], angles[2], ChaseMiddle(t))), ViewUp(pparams->cl_viewangles[0], pparams->cl_viewangles[1]));

@@ -42,6 +42,24 @@ inline float Exit(const Box& b, const float c[3], const float d[3])
 	return fmaxf(out, 0.0f);
 }
 
+// How far along the unit vector `way` from `at` the ray enters a box of the map's axes, `far` when it does not; one it starts in counts for nothing.
+inline float RayBox(const float at[3], const float way[3], const float lo[3], const float hi[3], float far_)
+{
+	float in = -1e9f, out = 1e9f;
+	for (int i = 0; i < 3; i++)
+	{
+		if (fabsf(way[i]) < 1e-6f)
+		{
+			if (at[i] <= lo[i] || at[i] >= hi[i])
+				return far_;
+			continue;
+		}
+		const float a = (lo[i] - at[i]) / way[i], b = (hi[i] - at[i]) / way[i];
+		in = fmaxf(in, fminf(a, b)), out = fminf(out, fmaxf(a, b));
+	}
+	return in > 0 && in < out && in < far_ ? in : far_;
+}
+
 // The way back from the look point for a view of `pitch` (down is +) and `yaw`, lifted by `lift` degrees.
 inline void Way(float pitch, float yaw, float lift, float out[3])
 {

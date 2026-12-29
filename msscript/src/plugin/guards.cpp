@@ -963,6 +963,7 @@ static void Equip(soldier_t &S, CMSMonster *pBody)
 	pBody->m_IdleAnim = s_Idle[h];
 	pBody->SetScriptVar("H9_GUN_SOUND", pW->Sound);
 	pBody->SetScriptVar("H9_GUN_ROUNDS", pW->Rounds);
+	pBody->SetScriptVar("H9_GUN_FLASH", pW->Id >= 54 ? 1 : 0); // Strategy's own guns: each round is told (Cmd_Round), and the client draws their flash
 	pBody->SetScriptVar("H9_GUN_IDLE", s_Idle[h]);
 	pBody->SetScriptVar("H9_GUN_AIM", s_Aim[h]);
 	pBody->SetScriptVar("H9_GUN_SHOOT", s_Shoot[h]);
@@ -3382,6 +3383,23 @@ static void Cmd_Fired()
 	}
 }
 
+// msscript_soldier_round <soldier>: it fires one round of an army gun. The gun in its hand counts it in its last controller, which goes to the
+// clients with the entity, and theirs draws the flash at the gun's own muzzle (reTS cl_dll/ev_ts.cpp TS_NpcGunSeen).
+static void Cmd_Round()
+{
+	int Me = atoi(CMD_ARGV(1));
+	for (size_t i = 0; i < s_Men.size() + s_Free.size(); i++)
+	{
+		soldier_t &S = i < s_Men.size() ? s_Men[i] : s_Free[i - s_Men.size()];
+		CMSMonster *pBody = BodyOf(S);
+		if (!pBody || pBody->entindex() != Me)
+			continue;
+		if (edict_t *pGun = GunOf(S))
+			pGun->v.controller[3]++;
+		return;
+	}
+}
+
 static void Cmd_Shot()
 {
 	int Me = atoi(CMD_ARGV(1)), Him = atoi(CMD_ARGV(2));
@@ -3548,6 +3566,7 @@ void MSGuards_Register()
 		CVAR_REGISTER(&s_LoadoutCvar[l]);
 	CVAR_REGISTER(&s_Melee);
 	REG_SVR_COMMAND("msscript_soldier_fired", Cmd_Fired);
+	REG_SVR_COMMAND("msscript_soldier_round", Cmd_Round);
 	CVAR_REGISTER(&s_Disarm);
 	CVAR_REGISTER(&s_WarsCvar); // SOLDIERS AT WAR
 	CVAR_REGISTER(&s_AsideCvar); // JAMS

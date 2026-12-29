@@ -107,6 +107,9 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     never starts with an empty side; and until a human is on a side (a server of bots alone waits).
     Once every human on the server has a side (nobody still choosing, watching or connecting) at most st_lobby_soon (20)
     seconds of it are left; 0: always the whole st_lobby_time.
+    While ts_rtv's vote for the next map is up or about to be (tsm_rtv_auto's comes 10 s after a match) the lobby waits: "VOTE FOR THE
+    NEXT MAP FIRST".
+  * A person has his gun 0.1 s after his first spawn (the round game spreads the arms over its freeze; bots still take their turn).
   * An admin can cut the lobby short with amx_st_start (a test with bots alone too).
   * BUILT: the lobby is the match mode's warmup, and Strategy's own gate starts the match. The match mode is
     main's, unchanged: ts_strategy holds tsm_live_gate at 1 on a Strategy map (put back at the map's end) so
@@ -1015,14 +1018,25 @@ guesses.
     free to anyone on the side.
   * The enemy can never enter a side's vehicles (st_veh_steal 0).
   * Abandoned: a vehicle with nobody in it, farther than 2000 units from any teammate, for st_veh_abandon
-    (180) seconds is recycled, and the pool gets st_veh_recycle (0.25) of its cost back.
+    (180) seconds is recycled, and the pool gets st_veh_recycle (0.25) of its cost back. Built: st_factory.sma abandoned_tick (a
+    vehicle at its own base, within 1500, never is; nor the command and supply trucks; one of the base's own, 8.2.1, gives nothing back).
   * Engineers repair vehicles with E, at st_repair_rate_vehicle (25) hp a second. The Repair and Refit Depot repairs
     them faster (5.1).
 
 8.2.1 The vehicles a match starts with (st_start_vehicles; st_factory.sma)
   * When the match goes into play each side gets the vehicles named in st_start_vehicles, free and at its base, in that order: a list of
-    design names with spaces between ("buggy buggy apc" in the preset; "" for none, the plugin's own default). They count toward the caps and
-    are not given again. Before, nobody had a vehicle until a factory stood and had built one, and bots and players walked the first minutes.
+    design names with spaces between ("buggy buggy apc" in the preset; "" for none, the plugin's own default). They count toward the caps.
+    Before, nobody had a vehicle until a factory stood and had built one, and bots and players walked the first minutes.
+  * THEY COME AGAIN: each place of the list is filled again st_veh_respawn (45) seconds after its vehicle was destroyed or driven off the base
+    (further than 1500), a type other than the buggy after st_veh_respawn_heavy (180); 0 never. At most st_veh_pool (6) of them stand a side, at
+    the base and in the field together, and never past st_veh_max: a side that leaves its buggies about gets the next when one is lost or taken
+    back (8.2, Abandoned). Tanks and artillery are the factory's, as before, unless a host lists them.
+  * KEPT FOR PEOPLE: while people play on a side, st_veh_keep (1) of the buggies that stand empty at its base, and one more for each three people past
+    the first three, are driven off by no bot (h9_veh_driver <vehicle> -2), and the pool is that many larger: with the whole pool in the bots' hands
+    a person still finds his. Without people, or st_veh_keep 0, the bots take all.
+  * AIRCRAFT: st_start_air ("heli" in the preset: the transport; also gunship, up to 2) stands at the base after st_start_air_time (480) seconds of play, and
+    again as long after it was lost. It needs no Helipad and no research, but is not given with st_tech_heli (st_tech_gunship) 0 or where
+    the map does not allow it. It is kept for people as the buggies are. The Helipad (8.11) still makes the rest, and only it rearms them.
   * The AI commander uses them as any other vehicle of his side.
 
 8.3 The APC as a spawn: see 11.2.
@@ -1332,10 +1346,13 @@ guesses.
   nothing to its side's men (mp.dll change 97); the bots never take their own side's vehicles for enemies (rcbot CHANGE 33).
 
 8.10.2 The controls
-  Use key on a vehicle: the free seat nearest you. Use key again: out, beside your seat (else round the
+  Use key on a vehicle: the best seat there is for you: the wheel when it is free or a bot holds it (the bot moves over), else a gun, else a
+  place (st_veh_best_seat 1, 8.18; 0: the free seat nearest you). Use key again: out, beside your seat (else round the
   hull). 1-8: to that seat, when it is free or a bot's (8.18). Driver: W/S drive, A/D steer, jump brakes. Gunner and
-  commander: the mouse aims, attack (attack2) fires. R: the camera, your seat's eye or behind the vehicle
-  (cl_h9_veh_chase). The enemy cannot climb in (st_veh_steal 0).
+  commander: the mouse aims, attack (attack2) fires. R: the camera, your seat's eye or behind the vehicle:
+  the driver and the passengers begin behind it (cl_h9_veh_chase_drive 1), who lays a gun at its sight (cl_h9_veh_chase 0); each is remembered.
+  The driver's and the passengers' view turns with the hull, and with the mouse left alone comes round behind it while it moves
+  (cl_h9_veh_follow 1; h9_vehlook_calc.h); a gun's sight stays on what it looks at while the hull turns under it. cl_h9_veh_sens: the mouse at a gun, times. The enemy cannot climb in (st_veh_steal 0).
   With a wall behind it the camera first climbs over the hull and comes closer; with no room at all the view is the seat's until there is.
   THE GUN'S SIGHT: from every gunner's seat the eye is behind the ring sight and tips with the gun, so the ring lies round the crosshair,
   where the rounds go (h9_vehcrew_calc.h SwivelEye; test: vehcrew_test). A gun that cannot follow the look any farther (its highest,
@@ -1345,7 +1362,8 @@ guesses.
   A seated player's view is his seat's eye (rig.json's eyes; the gunner's turns with the turret) with
   his own mouse look, worked out on the client from the vehicle as it is drawn, so looking costs no
   delay. The crew's HUD: hull, the four facings' armour, the guns' readiness, the speed, the seats, a
-  crosshair and where the gun points. Every vehicle in view puffs exhaust, and raises dust at speed
+  crosshair and where the gun points; who sits in which seat; a red arc towards where a hit came from (H9VehHud's last two bytes); ON FIRE under a
+  fifth of the hull. Every vehicle in view puffs exhaust, and raises dust at speed
   (cl_h9_veh_fx). His own guns predict nothing while seated, and his movement keys reach the server only
   as the vehicle's buttons.
   PREDICTION, as built (cl_h9_veh_predict 1): the driver's keys move his vehicle on his own screen in
@@ -1518,7 +1536,7 @@ guesses.
   - The designer as an H9 VGUI window, renaming a saved design, the commander's info box in the top-down view
     showing the requests (the requests reach him as a menu and a line on his screen now), the factory
     terminal on the M map.
-  - Abandoned vehicles recycled (st_veh_abandon, st_veh_recycle); a refit that keeps the vehicle's damage.
+  - A refit that keeps the vehicle's damage.
   - AI driving: built (8.10.10). msscript soldiers in passengers' and gunners' seats (a soldier drives only).
   - The commander's away timer (3.5, st_cmd_away; driving the truck counts as being in it).
   - Helicopters (M4). The buggy, open seats, the artillery piece and the Mech walker: 8.10.11.
@@ -1704,7 +1722,9 @@ guesses.
   gun house at the rear. Seats: 1 Driver, 2 Gunner.
   - DEPLOY: Q (or the middle mouse) for its driver or gunner, or st_vehicle_act(id, "deploy"), standing still:
     st_arty_deploy (6) seconds to lower the two legs and the spade, the same to pack up; from the first moment of a
-    deploy to the end of a pack-up it cannot move (turning back halfway goes from where the legs are). Not deployed,
+    deploy to the end of a pack-up it cannot move (turning back halfway goes from where the legs are). A person at the
+    wheel who holds W or S for 0.7 s packs it up too, unless another person is at its gun, and a bot at the gun lowers the legs only 4 s after
+    the driver last held them (st_arty_drive_pack 1). Not deployed,
     the gun rests in its travel lock over the cab and cannot fire.
   - TARGET: its gunner's own aim (the point he looks at, within his sight; not the sky) or one of the side's MARKS:
     the commander's attack marks (st_arty_radar 1: not these) and
@@ -1849,6 +1869,8 @@ guesses.
     by thrust against drag: 0 to 750 in 3 s, about 1,050 flat out (the buggy does 975), 6 s to stop.
   - It weathercocks: drag is three times stronger sideways than ahead, so the flight comes round to the
     nose in a turn, and it banks into a turn at speed.
+  - SET DOWN ON A HILLSIDE (crouch, no other key, under 200 units a second over the ground): the nose or the boom may touch first; it then drops its
+    blades and takes the ground's tilt, and stands (slopes to 27 degrees tested). Before, it slid off down the hill on its belly.
   - GROUND EFFECT: within 300 units of the ground under it the rotor lifts up to 22% more; a hover 50
     units up needs an eighth less collective than one high up (0.52 against 0.60), and a descent is
     cushioned.
@@ -2038,6 +2060,22 @@ guesses.
   Tests: dlls\tests\heli_pilot_test.cpp, with the real flight model: base to zone over hills and past towers and back to the pad, round
   what is too high, a landing place among walls, none at all, a pad that is taken, the circle and its attack runs, two that meet, a
   hundred random towns (all hundred landed whole).
+8.11.9 PROPOSAL, not built: a VTOL gunship for a crew (as Battlefield 2142's)
+  * WHAT IT IS: two tilting fans in place of the rotor; a pilot, two side gunners, two riders. A team's machine, not the pilot's: slower to turn than the
+    gunship, harder, and worth most with its gunners aboard.
+  * FLIGHT: h9_heli_move.h as it is, with a third Spec beside SpecOf and GunshipSpec: the assist, the wire, the prediction and the AI pilot do not change.
+    About 1.3 times the drag up and down, half the lean (tiltForward 15), more speed at the same lean (a term along the nose while W is held:
+    the fans' tilt, one new number in the Spec, 0 for the others), yawRate two thirds. No tail rotor: no loss of yaw with the engine out.
+    The disc against walls (Tips) becomes two small ones at the fans: a list of hubs in the Spec, about 15 lines. Work: 2 to 3 days with its tests.
+  * GUNS: the pilot a nose gun with little splash; the side gunners the door guns' code with a heavier gun (Swivel rows, two more seats that lay a gun);
+    H9VehHud and the seat list carry it as they do the gunship's five guns.
+  * MODEL: one body of 6,000 to 7,000 triangles and its wreck in the vehicles' library (vehlib's paints, three sides x three damages), 2 fan bones
+    driven by the sequence, the 2 side guns on the four controllers, an open bay whose riders are seen (rig.json's eyes, exits). 3 to 4 days;
+    a rotor sound of its own (two fans) 1 day.
+  * COST IN PLAY: 1500 credits, 90 s, one a side, on the Helipad after Gunship Armament; 3200 health, armour of the APC; the same answers on the ground
+    (missiles, flares). It would also be a spawn for its own squad while hovering low: the rule 8.1 names for the transport.
+  * FIRST: the transport and the gunship must have been flown by people for some evenings; what they find goes into the same model.
+
 8.12 As built: the vehicles' shot effects (st_vfx.amxx)
   The owner: "Can the mech m60 trails also be applied to all vehicle MG trails in strategy mode, and can there be a trail from tank
   shots and smoke from the tank barrel when fired." The vehicles fire inside mp.dll (reTS h9_vehicle.cpp: FireMg, FireCannon), where
@@ -2136,9 +2174,14 @@ guesses.
   * POINT BLANK: a man or a wall between the hull and the muzzle, in the barrel's line, is hit.
 
 8.18 As built: people and bots share the seats (st_seats.amxx, include\st_seats.inc)
+  * E GETS A PERSON THE BEST SEAT (st_veh_best_seat 1): the wheel when it is free or a bot holds it, else a gun, else a place. The game library gives the
+    best free seat (h9_vehicle.cpp Use, BestFreeSeat), and in the same moment a bot in a better one changes places with him, under way too: nobody gets
+    out. The bots aboard are his crew from then on, as if called. A vehicle full of bots: a bot passenger (else the gunner) gets out for him. Never
+    a person's seat. The command truck's wheel stays the commander's: he gets its gun and is told how to become one. An aircraft's bot pilot is
+    asked by the number key 1, not by E: it may be over a roof.
   * TAKE A BOT'S SEAT (st_veh_take_bot_seat 1): the vehicle's E menu has a row for each seat a bot or soldier of your side holds. The bot
     moves to a free seat behind the wheel; with none it gets out and does not climb back for 20 seconds. Never a person's seat, never an
-    enemy's vehicle; the command truck's wheel is the commander's. With the vehicle full, a TAP of E takes a bot passenger's seat. From
+    enemy's vehicle; the command truck's wheel is the commander's. From
     another seat of the same vehicle you change places: the seat's number key (1 to 8) does it at once, as it moves you to a free one.
     A helicopter in the air puts nobody out.
   * PUT THE BOTS OUT (the same menu): every bot and soldier out.
@@ -2536,8 +2579,9 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * THE FIRE SOUNDS are mastered together (tools\strategy\gun_sounds.py, after each gun's own make_sounds.py): an open-air tail and the loudness
     of TS's guns. tools\strategy\gun_loudness.mjs measures them.
 
-  * THE FRAG, THE KATANA AND THE KNIFE (24, 34, 25) keep TS's numbers and names but wear H9's own models here, and the frag has its own pin,
+  * THE FRAG, THE KATANA AND THE KNIFE (24, 34, 25) keep TS's numbers but wear H9's own models here, and the frag has its own pin,
     lever and bounce (export-weapons/fieldgear). h9_fieldgear 0 gives TS's back at the next map; no other map ever has these.
+    They are called Frag Grenade, Field Saber and Trench Knife then (kills, the weapon bar, the kit) and have pictures of their own.
   * h9_armyguns tells the plugins the highest of these ids the game library has (63); without it the kits keep TS's guns.
   * 64 weapon ids is all the game's masks hold: another weapon needs them widened first.
 
@@ -2579,6 +2623,13 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     machine gun's, sniper rifle's or shotgun's 0.28, 12% more or less from shot to shot, and never so wide that it reaches the
     crosshair (0.09 at the least). Aimed it is 0.8 of that and half as bright: narrower still and the gun would hide it. Through a scope there is none. One scale for all had made it 0.35 to 0.8 of the screen's
     height, by how near the gun's muzzle is to the eye, over the crosshair and the man fired at.
+
+  * An AI SOLDIER'S gun flashes the same way at its own muzzle: it has no fire event, so the gun in his hand counts his rounds in its last
+    controller (msscript guards.cpp, msscript_soldier_round), which travels with it, and the client draws a flash when the count changes.
+    No glow about his waist then, as his other weapons have.
+  * THE GUN SITS IN HIS HAND by its bone "Bip01 DX Mano", the Italian name in TS's player models. Sixteen more of the models that come with
+    the game and the zone defenders' own, "soldier", say "Bip01 R Hand", and any gun hung in the air by them: on an h9_st_ map the client
+    takes the two for the same bone (h9_bonenames.h), for soldiers and players alike.
 
 10.2f Aiming (mp.dll, client.dll and pm_shared: common\h9_aim.h, the table and every rule)
   * Before: attack2 on the Halcyon, the Ripsaw, the Kestrel and the Warden toggled TS's hold stance, which changes the arms' animations and
@@ -2627,6 +2678,55 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * NEAR MISSES. What there was: a whizz within 64 units, and the crack of the muzzle when somebody closer than 768 fires at you. New: a round
     fired from 700 units or more away that passes within 180 snaps, louder the nearer, at the point where it passes.
   * Test: stimpact_test.
+
+10.2h The mix (client.dll h9_stmix.cpp, h9_stmix_calc.h: the table and every rule; cl_h9_st_mix)
+  * THE ENGINE adds every sound up, times `volume` (0.5 as shipped), and cuts off what is over full scale. Every shot is as loud as a file can be, so in
+    a firefight of eight guns 3.5% of the time was cut off, nothing of the radio was understood (none of 16 lines by speech recognition) and a
+    man's steps at 300 units were 22 dB under the guns.
+  * NOW (cl_h9_st_mix 1, h9_st_ maps) each sound has a gain by what it is, sorted by its file: a trim of its own; its share of a cut while the loud
+    ones together are over a budget (BUDGET 0.28 rms; it comes in 0.02 s, goes in 0.35; the own gun takes half as much of it as the others', steps and
+    the radio none); and its duck while the radio speaks (guns to a quarter). Steps of others are 5 dB up near by. A frag that lands (TS plays it at a
+    quarter) is three times as loud: it is a warning. No limit on the number of
+    voices: the budget does its work, and nothing vanishes.
+  * How: Xash3D's sound interface (HUD_GetSoundInterface, version 1) asks the client how loud each sound is. On other maps and with 0 the engine is
+    given no function and does all itself. The menu's sounds, voice chat and music do not pass here.
+  * MEASURED by tools\strategy\mix_scenes.py, which mixes scenes as the engine does (LUFS at volume 0.5, before / after; --out writes them as
+    wave files). "Heard": 0 to 1, how much of it stands over the rest in its own bands.
+
+                                     alone       firefight    beside a     a battle     the radio in   eight guns
+                                     at base     at 600       tank         3000 away    a firefight    within 300
+      all together                  -27 / -27    -6 / -12    -16 / -19    -20 / -22     -6 / -15        0 / -11
+      cut off, % of the time          0 / 0     3.5 / 0        0 / 0        0 / 0      2.9 / 0       31.5 / 0
+      own gun                                   -10 / -15                              -10 / -17       -8 / -15
+      others' guns, vehicles' guns               -8 / -15    -16 / -22    -34 / -36     -8 / -20       -1 / -14
+      far fire                      -46 / -48   -37 / -44    -39 / -43    -21 / -23    -38 / -47
+      explosions                                -14 / -19    -23 / -24                 -14 / -22      -14 / -22
+      engines                                                -21 / -24
+      impacts                                   -20 / -25                              -20 / -29
+      others' steps                 -30 / -26   -30 / -26    -28 / -27    -29 / -27    -30 / -26
+      a frag landing near                       -31 / -22                              -31 / -23
+      own steps                     -29 / -32   -29 / -34    -29 / -32                 -29 / -39
+      the radio                                                                        -21 / -19
+      ambience                      -31 / -31   -31 / -33    -31 / -32    -31 / -31    -31 / -36
+      steps heard                   .56 / .65   .02 / .14    .33 / .43    .40 / .50    .02 / .22
+      radio heard                                                                      .09 / .51
+
+    Speech recognition then has all 16 lines tried in a firefight. In the middle of one a step at 300 units is still hardly heard.
+  * cl_h9_st_mix 2 writes the budget, the gains and the radio's room to the console twice a second. Test: stmix_test.
+10.2i The match's own sounds (tools\strategy\match_sounds.py: h9\strategy\*.wav, synthesised)
+  * A BUILDING COMING DOWN has collapse.wav (the charge, steel giving way, slabs, grit; heard about 2850 units), a barricade collapse_small.wav (1250).
+    Before: one of Half-Life's explosions, twice at once.
+  * A ZONE (st_zone_sounds 1): zone_taken.wav to the side that takes it, zone_lost.wav to the side that loses it, and zone_tick1 to 4.wav once a second to
+    those who stand in it taking it, a step higher each quarter of the way (St_CapTick). Before (still so with 0): a bell and a buzzer to all.
+  * TICKETS (st_ticket_tick 1, with st_callouts 1): from a fifth of what the side began with, each second in which it loses some knocks once.
+  * THE VEHICLES' ENGINES were there: each of the five ground vehicles has an idle and a driving loop, the pitch by its speed (85 to 130), and its
+    tracks or tyres over it by speed. Not made: a change of gear, the strain of a climb.
+10.2j How the guns move in the hands (client.dll h9_gunmotion.h; cl_h9_st_gunsway)
+  * TS's guns bob as one walks and otherwise turn with the eye as if painted on it. The ten army guns trail a turn by 1.6 degrees at the most,
+    lean 1.4 degrees into a sidestep and dip on landing: a quarter of a unit for a jump, under one for the longest fall. All of it is back at
+    rest in a fraction of a second. Only the gun moves: never the view, the crosshair or where a round goes.
+  * Aimed, 0.12 of that is left, and 0.3 of the walking bob, so that the sight stays on the target.
+  * cl_h9_st_gunsway 0 to 1 is how much; 0: as TS, the bob while aiming too. Test: gunmotion_test.
 
 10.3 New gadgets
   * TARGET DESIGNATOR (Marksman, Recon): it replaces the zoom key's second use. Holding attack2 for 1
@@ -3668,7 +3768,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * THE SAME NEWS AGAIN (same kind, side and title) while its toast shows merges into it: "x3", the detail becomes the sender's
     plural ("3 of our vehicles destroyed") or the latest line, the time starts again, and a higher priority raises it. A BURST:
     three new toasts at once, then one more every 1.25 s; the rest go into one "MORE NOTICES +N" toast. An alert never waits.
-    At most cl_h9_st_notices_max (3) show; a fuller stack drops its oldest lowest toast. The player's own notices (a refusal, a heal)
+    At most cl_h9_st_notices_max (3) show, 2 to a plain soldier (cl_h9_st_simple 1, 15.11); a fuller stack drops its oldest lowest toast. The player's own notices (a refusal, a heal)
     are shorter (3.6 s) and never held back.
   * THE HISTORY: the last 32 notices, newest first, each with its age and count: st_notices shows it where the toasts stand
     (12 s), and in the Strategy window (15.8) N or the NOTICES button at the right of its bottom line opens it over the tab's body
@@ -3727,6 +3827,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   X text calls a Strategy map can still reach and what carries each (15.10c).
 
 15.10d The kill feed on a Strategy map (client.dll item 242, mp.dll change 130)
+  Between the names stands the weapon's own picture, that of the weapon bar, found by the name in the notice; a thing without one has an icon.
   With cl_h9_st_notices 1 on a Strategy map, TS's kill feed (DeathNotice) draws nothing; the notices draw it instead, as compact rows at
   the top of their column under the radar (the notices stand under it, never over it): the killer in his side's colour, a vehicle's
   icon before a vehicle's weapon, the weapon's name (amber "team kill" for a team kill), a red skull for a headshot, the victim in his
@@ -3748,7 +3849,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
 15.10f The respawn screen, the vote strip and the wave count (st_loadout, ts_strategy; client.dll h9_respawn_v2.h, h9_vote_v2.h, h9_force_v2.h)
   For a game with cl_h9_st_ui 1 (userinfo _h9stn 2); any other game keeps the window's tabs, the text menus and the spectator notice.
   * DEAD: who killed you and with what, the seconds to the side's next wave (the bar runs over st_respawn_wave) and how many wait
-    ("7 waiting", never their names), a card for each spawn point (1 the one nearest the front, then up to 8; a closed one says why) and
+    ("7 waiting", never their names), a card for each spawn point (1 the one nearest the front, then up to 8; a closed one says why; two
+    of a kind at one zone say how far from the front each is) and
     your kit. H9StNote op 7 (the state) and op 8 (the points), once a second; a pick is st_spawn_at <handle>.
   * WATCHING: one strip at the bottom: whom you watch, the camera, the keys.
     TS's spectator menu (its black bar with the buttons camera, options, next and previous player) takes the strip's place with the DUCK
@@ -4077,8 +4179,9 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
 15.11 What to do next: the goal, the hints and the plain view (st_guide.amxx, include\st_guide.inc; client.dll h9_stgoal_v2.h)
   THE GOAL (st_goal 1). Each person has one thing to do next, chosen on the server once a second: a line under the match bar ("CAPTURE B  South
   Yard  119 m") and an orange marker on the world with the distance, at the screen's edge with an arrow while it is outside the view, and on the
-  radar. At a zone the marker is a frame round the zone's own icon. In the ring, or beside the thing, the marker goes and the line stays. What he
-  gets, the first that there is:
+  radar. At a zone the marker is a frame round the zone's own icon. Beside the thing the marker goes and the line stays; in a zone's ring the
+  zone's bar alone says it ("TAKING ZONE F -- STAY IN THE RING", "ZONE F CONTESTED -- CLEAR THE ENEMY OUT", "THE ENEMY IS TAKING ZONE F"), and no
+  marker stands over the match bar. What he gets, the first that there is:
   * dead: pick a spawn point;
   * the zone he stands in, while his side can take it: stay;
   * he commands: the first thing his base lacks and the pool pays for (the truck deployed, a refinery, a vehicle factory);
@@ -4101,7 +4204,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   THE PLAIN VIEW (cl_h9_st_simple 1; client only). For everybody but the commander, on a server that names goals: no NEXT WAVE strip while alive (the
   respawn screen has it), no dots for where the AI units go (world and radar), ore nodes marked only within 2400 units (the map has all), and
   the commander's business (a frame placed, a vehicle ordered, research, credits, his orders: the calm ones only, no loss and no attack) and who joins the game go
-  to the notices' history without a popup. 0: everything as before. Whoever takes the command sees everything at once.
+  to the notices' history without a popup, as does TS's praise of others ("3 kills in a row!"). 0: everything as before. Whoever takes the command sees everything at once.
   WIRE: H9StNote ops 20 (goal) and 21 (hint) to a game with _h9stn 4 or more (cl_h9_st_ui 1 and cl_h9_st_notices 1); the bytes are in
   st_guide.sma. An older game gets neither and keeps every old line. amx_st_goals prints each player's goal. st_goal 2 gives bots one too (tests).
   Tests: tools\strategy\st_guide.test.mjs, reTS\cl_dll\tests\render_stgoal_v2.cpp.
@@ -4384,8 +4487,15 @@ countdown.
   st_vehicles                  1      0: the plugins spawn and track no vehicle (8.10)                live
   st_veh_wreck                 60     seconds a wreck stays (8.1)                                     live
   st_veh_crew_dies             1      1: everyone aboard dies with the vehicle; 0: put out (8.1)      live
-  st_veh_abandon               180    seconds before an abandoned vehicle is recycled                 live
-  st_veh_recycle               0.25   refund for a recycled vehicle                                   live
+  st_veh_abandon               180    seconds before an abandoned vehicle is recycled (0 never)       live
+  st_veh_recycle               0.25   refund for a recycled vehicle the side paid for                 live
+  st_veh_best_seat             1      E gives a person the wheel, else a gun; 0 the nearest seat      live
+  st_veh_respawn               45     seconds until a buggy of the base stands there again (8.2.1)    live
+  st_veh_respawn_heavy         180    the same for the others of st_start_vehicles; 0 never           live
+  st_veh_pool                  6      the most of the base's own vehicles a side has standing         live
+  st_veh_keep                  1      buggies at the base kept from the bots for people               live
+  st_start_air                 ""     aircraft at the base (the preset: heli)                         live
+  st_start_air_time            480    seconds of play until it stands there, and again                live
   st_veh_custom                1      vehicle designs on; 0 = stock designs only (8.9)                live
   st_veh_heavy_max             2      heavy tanks per side, inside the tank cap of 4                  live
   st_veh_build_slot            3      extra build seconds for each filled weapon slot                 live
@@ -4405,6 +4515,8 @@ countdown.
   st_vdmg_bullet_armour        0.10   bullet damage to armoured vehicles                              live
   st_vdmg_bullet_light         0.5    bullet damage to the buggy and transport helicopter             live
   st_arty_deploy               6      seconds to deploy the artillery                                 live
+  st_veh_ai_men_reach          2000   how far an AI gunner's MG shoots at men (3500 at the rest)      live
+  st_arty_drive_pack           1      W or S held by a person at the wheel packs it up                live
   st_arty_min                  2000   artillery minimum range                                         live
   st_arty_max                  10000  artillery maximum range                                         live
   st_arty_damage               300    artillery shell damage                                          live
@@ -4455,6 +4567,7 @@ countdown.
   st_callouts                  1      the side's voice tells its persons what matters (15.12)         live
   st_zone_spawns               1      1: an AI commander's bots may come back at a held zone (3.8);      bots only
                                       0: only at spawn points
+  st_ticket_tick               1      each ticket lost while few are left is heard (10.2i)            live
   st_respawn_wave              25     seconds between waves                                           live
   st_forcewave                 1      the commander's forced wave (11.3b); 0 off                      live
   st_forcewave_cost            500    its price from the pool                                         live
@@ -4510,6 +4623,7 @@ countdown.
   st_zone_speedup              0.5    extra speed for each extra capturer                             live
   st_zone_maxcap               6      most capturers that count                                       live
   st_zone_buildings            1      enemy buildings in a zone first (12.2): 2 not barricades, 0 base    live
+  st_zone_sounds               1      a side's own zone sounds, a tick while one is taken (10.2i); 0 a bell for all   live
   st_zone_links                1      zones can be taken only along links                             live
   st_zone_score                5      scoreboard points per capturer                                  live
   st_neutral_defenders         6      neutral defenders in each field zone at the countdown; 0 = none next
@@ -4625,9 +4739,15 @@ countdown.
   cl_h9_st_aim_toggle          0      aiming (10.2f): 0 hold attack2, 1 press it on and off
   cl_h9_st_aim_sens            1      the mouse while aiming, times what the closer view asks for
   cl_h9_st_farfire             1      guns and explosions far away have their own dull, late sound: its volume, 0 off (10.2d)
+  cl_h9_st_mix                 1      loud sounds share a budget and make room for the radio (10.2h); 0 the engine's plain sum, 2 tells its state
   cl_h9_st_callouts            0.8    how loud the side's voice on the radio is, 0 off (15.12)
   cl_h9_st_impacts             1      rounds sound like what they strike, spark on machines, snap past (10.2g)
+  cl_h9_st_gunsway             1      how much the ten guns trail a turn, lean and dip in the hands, 0 to 1 (10.2j)
   cl_h9_st_gunfx               1      the ten guns' larger flash and tracers (10.2e)
+  cl_h9_veh_chase_drive        1      the driver's and passengers' view: 1 from behind, 0 the seat's eye (8.10.2)
+  cl_h9_veh_chase              0      the same for who lays a gun
+  cl_h9_veh_follow             1      the driver's view turns with the vehicle and comes round behind it
+  cl_h9_veh_sens               1      the mouse at a vehicle's gun, times (0.2 to 3)
   cl_h9_veh_dust               2      what the wheels throw up (8.12)
   cl_h9_veh_flash              1      the fire and smoke at the vehicles' guns (8.12)
   cl_h9_veh_crew               1      the people in the vehicles' open seats are drawn (8.1)
@@ -4644,6 +4764,7 @@ countdown.
   cl_h9_st_hints_seen          ""     how often each was shown, kept by the game; "" begins anew
   cl_h9_st_hitlines            0      1: a line at the bottom left for each hit given and taken ("You hit the ... for 21 damage")
   cl_h9_st_motd                0      1: the server's welcome text by itself at a join, before the side window (15.10g)
+  st_slowmotion                0      1: TS's slow motion, blur and streak powers for a kill, as in the other modes; 0 one speed for all
   cl_h9_st_simple              1      a plain soldier's screen without the commander's business (15.11); 0 everything
 
 18.10c Bots (st_bots.amxx; all live)

@@ -60,6 +60,7 @@ HudText s_hud[HUDTEXT_SLOTS]; // other plugins' HUD texts, drawn as H9 panels (t
 KillFeed s_kills;             // the kill feed, in the column on a Strategy map (15.10d)
 cvar_t* s_cvOn;    // cl_h9_st_notices: 1 the toasts (the server sends H9StNote), 0 the old chat and centre lines
 cvar_t* s_cvSound; // cl_h9_st_notices_sound: 1 a soft sound for each new toast, by its priority
+int s_iColX, s_iColY, s_iColBottom; // what the kill feed and the notices cover now (H9StNote_Covers); bottom 0: nothing
 cvar_t* s_cvMax;   // cl_h9_st_notices_max: toasts on show at once, 1 to 6
 cvar_t* s_cvInfo;  // _h9stn
 cvar_t* s_cvHints;  // cl_h9_st_hints: 1 a card with the keys the first times something comes up
@@ -67,6 +68,7 @@ cvar_t* s_cvSeen;   // cl_h9_st_hints_seen: how often he has seen each, a digit 
 cvar_t* s_cvSimple; // cl_h9_st_simple: 1 a plain soldier's screen without the commander's business
 h9goal::Goal s_goal;
 h9goal::Cards s_cards;
+int s_cardSeat = -1;        // the seat he sat in at the last frame (H9Veh_SeatNow), -1 none
 bool s_bGoals;      // this map's server has named a goal
 bool s_bInited;
 char s_level[64];
@@ -217,14 +219,21 @@ void ExpandText(char* text, int cap)
 	Copy(text, cap, out);
 }
 
+// The notices of a plain soldier: as H9StGoal_Simple, and before the match too, when no goal has come yet (32 "has joined the game" and both
+// commanders' votes stood in three notices then).
+bool PlainFeed()
+{
+	return Value(s_cvSimple, 1) != 0.0f && H9CmdUi_On() && H9Strategy_OnMap() && !(s_status.have && (s_status.flags & S_YOU_COMMAND) != 0);
+}
+
 void Receive(const Note& in)
 {
 	Note n = in;
 	ExpandText(n.title, sizeof(n.title));
 	ExpandText(n.detail, sizeof(n.detail));
 	ExpandText(n.plural, sizeof(n.plural));
-	s_feed.maxShown = ClampI((int)Value(s_cvMax, 3), 1, SHOW_MAX);
-	if (H9StGoal_Simple() && h9goal::Quiet(n))
+	s_feed.maxShown = ClampI((int)Value(s_cvMax, 3), 1, PlainFeed() ? 2 : SHOW_MAX); // a soldier in a fight reads two at most; the commander has them all
+	if (PlainFeed() && h9goal::Quiet(n))
 	{
 		s_feed.received++;
 		s_feed.AddHistory(n, Now()); // st_notices has it
@@ -476,7 +485,7 @@ void DrawLeftAndCentre(const Metrics& m, float now, cmdui::Ui* ui)
 		const int x = 10;
 		int y = H * 20 / 100;
 		// before the countdown a side has neither credits nor zones: a panel of zeros says nothing (the vote is on its own strip)
-		bool show = s_status.pool > 0 || s_status.zonesUs > 0 || s_status.zonesThem > 0 || s_status.commander[0];
+		bool show = s_status.zonesUs > 0 || s_status.zonesThem > 0; // nor are the last match's credits news in the next one's lobby
 		if (TabletFresh() && s_tabPanel.x < x + w + 6)
 			show = false;
 		int cx, cy, cw, ch;
@@ -515,8 +524,15 @@ void DrawLeftAndCentre(const Metrics& m, float now, cmdui::Ui* ui)
 // The card with the keys: over the middle's lower part, away while a window or the commander's view is up.
 void DrawHint(cmdui::Ui& ui, float now)
 {
-	if (s_cards.cur.now && now - s_cards.from > 1.0f && !H9Veh_InSeat())
-		s_cards.End(now); // a seat's keys go with the seat
+	const int seat = H9Veh_InSeat() ? H9Veh_SeatNow() : -1;
+	if (seat != s_cardSeat)
+	{
+		if (s_cards.cur.now && now - s_cards.from > 0.6f)
+			s_cards.End(now); // a seat's keys go with the seat, and another seat has its own (which may have come a moment before the seat)
+		s_cardSeat = seat;
+	}
+	if (s_cards.cur.now && now - s_cards.from > 1.0f && seat < 0)
+		s_cards.End(now);
 	if (const int id = s_cards.Turn(now))
 		CountHint(id);
 	if (!s_cards.Up(now) || Value(s_cvHints, 1) == 0.0f)
@@ -526,7 +542,11 @@ void DrawHint(cmdui::Ui& ui, float now)
 		s_cards.End(now);
 		return;
 	}
-	h9goal::Painter(ui).Card(s_cards.cur, ScreenHeight * 0.80f, s_cards.Alpha(now));
+	h9goal::Painter card(ui);
+	float bottom = ScreenHeight * 0.80f;
+	if (H9Veh_InSeat()) // the vehicle seen from behind stands there: under the match bar and his goal's line, over the sky
+		bottom = H9StHud_ObjectiveBottom() + ui.S(12) + card.CardH(s_cards.cur);
+	card.Card(s_cards.cur, bottom, s_cards.Alpha(now));
 }
 
 class CHudH9StNote : public CHudBase
@@ -550,6 +570,7 @@ public:
 			dt = 0.25f;
 		if (!H9StTab_IsUp())
 			s_bTabOpen = false;
+		s_iColBottom = 0;
 		if (!Showing(now))
 			return true;
 		h9theme::Refresh();
@@ -594,12 +615,13 @@ public:
 		Column rest = col;
 		if (KillFeedOwned())
 		{
-			const int kh = ui ? V2(*ui, m).KillRows(s_kills, col, now, LocalName()) : p.KillRows(s_kills, col, now);
+			const int kh = ui ? V2(*ui, m).KillRows(s_kills, col, now, LocalName(), H9StHud_KillPicture) : p.KillRows(s_kills, col, now);
 			rest.y += kh;
 			rest.ok = col.ok && rest.Room() >= ToastH(m, 1, true);
 		}
+		s_iColX = col.x, s_iColY = col.y, s_iColBottom = rest.y > col.y ? rest.y : 0;
 		if (ui)
-			V2(*ui, m).Stack(s_feed, rest, now, dt);
+			s_iColBottom = MaxI(s_iColBottom, V2(*ui, m).Stack(s_feed, rest, now, dt));
 		else
 			p.Stack(s_feed, rest, now, dt);
 		return true;
@@ -741,6 +763,15 @@ bool H9StNote_TSMessage(const char* text)
 	{
 		n.kind = K_MATCH;
 		Copy(n.title, sizeof(n.title), "The Specialists");
+		// "Enforcer 12 is a Hard Target! 3 kills in a row!": in a battle of 48 that is another man's news. His own he keeps
+		const int me = gEngfuncs.GetLocalPlayer() ? gEngfuncs.GetLocalPlayer()->index : 0;
+		const char* own = me >= 1 && me <= MAX_PLAYERS_HUD ? LocalName() : nullptr;
+		if (H9StGoal_Simple() && own && own[0] && !strstr(n.detail, own) && !strstr(n.detail, "You"))
+		{
+			s_feed.received++;
+			s_feed.AddHistory(n, Now()); // st_notices has it
+			return true;
+		}
 	}
 	Receive(n);
 	return true;
@@ -788,6 +819,23 @@ void H9StNote_Kill(const char* killer, int killerTeam, const char* victim, int v
 	const int sides = H9Strategy_Model().sides; // 2 until the server says more: a spectator's team 3 is no side then
 	s_kills.Add(killer, killerTeam >= 1 && killerTeam <= sides ? killerTeam : 0, victim, victimTeam >= 1 && victimTeam <= sides ? victimTeam : 0, weapon, flags,
 		Now(), life > 0.0f ? life : KILL_LIFE);
+}
+
+bool H9StNote_KilledAI(const char* name)
+{
+	const cl_entity_t* me = gEngfuncs.GetLocalPlayer();
+	if (!KillFeedOwned() || !me || !name || !name[0])
+		return false;
+	if (0 == strncmp(name, "a ", 2))
+		name += 2;
+	else if (0 == strncmp(name, "an ", 3))
+		name += 3;
+	const char* own = LocalName();
+	const int side = me->index >= 1 && me->index <= MAX_PLAYERS_HUD ? g_PlayerExtraInfo[me->index].teamnumber : 0;
+	// of two sides a side's soldier can only be the other's; the zones' own defenders have none
+	const int foe = strstr(name, "soldier") && H9Strategy_Model().sides <= 2 && (side == 1 || side == 2) ? 3 - side : 0;
+	H9StNote_Kill(own ? own : "You", side, name, foe, "", 0);
+	return true;
 }
 
 bool H9StNote_TextMsg(bool centre, const char* text)
@@ -955,6 +1003,14 @@ bool H9StGoal_Simple()
 const h9note::Status& H9StNote_Status()
 {
 	return s_status;
+}
+
+bool H9StNote_Covers(int x, int y, int half, int& left)
+{
+	if (!s_bInited || s_iColBottom <= 0 || x + half < s_iColX || y + half < s_iColY || y - half > s_iColBottom)
+		return false;
+	left = s_iColX;
+	return true;
 }
 
 const h9note::Live* H9StNote_Live(int slot)

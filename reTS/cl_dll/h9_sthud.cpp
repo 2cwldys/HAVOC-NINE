@@ -19,6 +19,7 @@
 #include "h9_vehicle_view.h"   // H9Veh_InSeat
 #include "h9_stnote.h"         // H9StNote_Status, H9StNote_Live: the side's status and what he is placing
 #include "../dlls/ts_weapon_info.h"
+#include "h9_fieldgear.h"      // H9FieldGear_Name
 #include "ms/weaponslots.h"    // MSSlots_HeldName, MSSlots_On
 #include "ms/abilityhud.h"     // MSAbilityHud_Shown
 #include "ms/implanthud.h"
@@ -73,6 +74,8 @@ const char* WeaponName(int type)
 	const s_weapon_info* tube = type == TSW_MECHROCKET ? get_weapon_info(TSW_MECHROCKET) : nullptr;
 	if (tube && tube->iClip == 1 && tube->iSalvo == 1) // Strategy's light launcher: the server told this game its numbers (ts_mechrocket.cpp)
 		return "Light Rocket";
+	if (const char* own = H9FieldGear_Name(type))
+		return own;
 	const char* held = MSSlots_HeldName(type);
 	return held ? held : (type == TSW_MELEE ? "Kung fu" : get_weapon_info((tsweapon_t)type)->pszName);
 }
@@ -296,6 +299,17 @@ void H9StHud_Bar(const H9StBarCell (*cells)[H9ST_BAR_ROWS], const int* counts, i
 	h9sthud::HudPainter(ui).DrawBar(b, Picture, (void*)icons);
 }
 
+bool H9StHud_KillPicture(const char* weapon, float cx, float cy, float w, float h, unsigned char r, unsigned char g, unsigned char b, int a)
+{
+	const HSPRITE* icons = gHUD.m_TSWeaponBar.Icons();
+	const int type = H9FieldGear_ByKill(weapon);
+	if (type < 0 || !icons[type])
+		return false;
+	if (a > 0)
+		Picture((void*)icons, type, cx, cy, w, h, cmdui::Rgb{r, g, b}, a);
+	return true;
+}
+
 void H9StHud_Carried(const H9StBarCell (*cells)[H9ST_BAR_ROWS], const int* counts, int heldType, const HSPRITE* icons, int level)
 {
 	if (Board() || H9Veh_InSeat()) // as the weapon's cluster under it (H9StHud_Weapon)
@@ -327,12 +341,22 @@ void H9StHud_Objective()
 	h9sthud::HudPainter::More more;
 	more.sides = H9StNote_Sides().have ? &H9StNote_Sides() : nullptr;
 	more.zone = H9StNote_LiveShown(h9note::LIVE_ZONE);
+	if (more.zone && !H9Commander_IsUp() && H9StGoal_Get().kind == h9goal::G_DESTROY && strstr(more.zone->text, "DESTROY"))
+		more.zone = nullptr; // his goal's strip names the building and how far it is
 	if (Since(s_flForceShown) && s_forceBox.w > 0)
 		more.freeHalf = s_forceBox.x - ScreenWidth / 2 - ui.S(8), more.freeFrom = s_forceBox.y + s_forceBox.h + ui.S(8);
 	// a living soldier needs no wave's clock (cl_h9_st_simple); the respawn screen has its own
 	const bool clock = (!wave || wave->value != 0.0f) && !H9Respawn_IsUp() && !H9StGoal_Simple();
 	float bottom = h9sthud::HudPainter(ui).DrawObjective(m, &shown, name, clock, gHUD.m_flTime, 18, true, &s_clusterEnd, &more);
-	if (!H9Commander_IsUp()) // his view has what he does along its bottom
+	// in the ring of the goal's own zone the zone's bar says what happens there: one line, not two
+	// "you come back by yourself": his respawn screen says it larger, and back alive (a second before the next goal comes) it is no longer true
+	bool told = H9StGoal_Get().kind == h9goal::G_SPAWN && (H9Respawn_IsUp() || !H9Respawn_OwnsWatch());
+	float at[3];
+	const float far = H9StGoal_Dist(at);
+	if (more.zone && far >= 0.0f && (H9StGoal_Get().flags & h9goal::F_ATZONE) != 0)
+		for (int i = 1; i <= h9st::MAX_ZONES; i++)
+			told = told || (m.zones[i].have && fabsf(m.zones[i].x - at[0]) < 64.0f && fabsf(m.zones[i].y - at[1]) < 64.0f && far < m.zones[i].radius);
+	if (!H9Commander_IsUp() && !told) // his view has what he does along its bottom
 		bottom = h9goal::Painter(ui).Strip(H9StGoal_Get(), bottom, H9StGoal_Dist(nullptr), gHUD.m_flTime);
 	s_w = (int)(m.sides > 2 && more.width > ui.S(700) ? more.width : ui.S(700));
 	s_x = (ScreenWidth - s_w) / 2;

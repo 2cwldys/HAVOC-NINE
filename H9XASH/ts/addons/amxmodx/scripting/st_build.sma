@@ -131,7 +131,8 @@
 
 #define SB_SPR_BOOM   "sprites/zerogxplode.spr"
 #define SB_SPR_SMOKE  "sprites/steam1.spr"
-#define SB_SND_BOOM   "weapons/explode4.wav"
+#define SB_SND_BOOM   "h9/strategy/collapse.wav"         // a building coming down (tools\strategy\match_sounds.py)
+#define SB_SND_FALL   "h9/strategy/collapse_small.wav"   // a barricade
 #define SB_SND_METAL  "debris/metal2.wav"
 #define SB_SND_HAMMER "debris/metal1.wav"
 #define SB_SND_DONE   "buttons/bell1.wav"
@@ -492,6 +493,7 @@ public plugin_precache()
 	g_spr_ring = precache_model(SB_SPR_RING);
 	g_spr_smoke = precache_model(SB_SPR_SMOKE);
 	precache_sound(SB_SND_BOOM);
+	precache_sound(SB_SND_FALL);
 	precache_sound(SB_SND_METAL);
 	precache_sound(SB_SND_HAMMER);
 	precache_sound(SB_SND_DONE);
@@ -1484,9 +1486,17 @@ destroy(s, attacker)
 	write_short(g_spr_boom);
 	write_byte(St_KindBarricade(g_kind[s]) ? 25 : 50);   // scale, tenths
 	write_byte(15);
-	write_byte(0);
+	write_byte(4);   // without the engine's own bang: the building's fall has its sound
 	message_end();
-	emit_sound(ent, CHAN_WEAPON, SB_SND_BOOM, VOL_NORM, 0.35, 0, PITCH_NORM);   // a building falling is heard some 2800 units away
+	// a building falling is heard some 2800 units away, a barricade 1250; the building itself is gone in a moment, so the place has the sound
+	if (St_KindBarricade(g_kind[s]))
+	{
+		engfunc(EngFunc_EmitAmbientSound, 0, org, SB_SND_FALL, VOL_NORM, ATTN_NORM, 0, random_num(92, 108));
+	}
+	else
+	{
+		engfunc(EngFunc_EmitAmbientSound, 0, org, SB_SND_BOOM, VOL_NORM, 0.35, 0, random_num(94, 104));
+	}
 	if (!St_KindBarricade(g_kind[s]))
 	{
 		blast(ent, org);

@@ -58,6 +58,14 @@ inline Input InputOf(int buttons, bool driver, bool deployed, bool stalled = fal
 	return in;
 }
 
+// The same for the AI at the wheel (h9_vehicle_ai.h).
+inline Input PilotInputOf(int buttons, bool deployed = false, int tracks = 0)
+{
+	Input in = InputOf(buttons, true, deployed, false, tracks);
+	in.sharp = true;
+	return in;
+}
+
 // ---- the body and the map ----------------------------------------------------------------------------------------------------------
 
 struct Body

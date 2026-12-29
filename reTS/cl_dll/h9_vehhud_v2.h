@@ -12,6 +12,7 @@
 namespace h9vehhud
 {
 enum { FRONT = 0, LEFT, RIGHT, REAR, FACES };
+const float HURT_TIME = 1.3f; // seconds the mark of a hit stays
 enum { SEAT_FREE = 0, SEAT_TAKEN, SEAT_MINE };
 struct Gun
 {
@@ -38,6 +39,9 @@ struct Veh
 	int seat[8] = {};
 	bool armed[8] = {}; // a gun is fired from it
 	int seats = 0;
+	const char* who[8] = {}; // who sits there with him, and as what (none: not told)
+	const char* job[8] = {};
+	bool fire = false;        // it burns: little of the hull is left
 	int threat = 0;           // 1: something is locking on to it, 2: a missile is on its way
 	float threatShare = -1;   // the lock's progress, -1 none
 	int flares = -1, flaresMax = 0; // charges left; -1: it has none
@@ -105,6 +109,37 @@ struct Painter
 			ui.Text(x + ui.S(50), head + th / 2, v.threat > 1 ? "MISSILE" : "BEING LOCKED", cmdui::F_DISPLAY, 17, cmdui::TEXT, 255, cmdui::AL_LEFT, 2, true);
 			if (v.threat == 1 && v.threatShare >= 0)
 				kit.SegBar(right - ui.S(136), head + th / 2 - ui.S(4), ui.S(120), ui.S(8), v.threatShare, c, cmdui::LINE, 6, 2);
+		}
+		if (v.fire)
+		{
+			const float th = ui.S(44);
+			head -= ui.S(10) + th;
+			kit.Slab(x, head, W, th, 10, cmdui::BG, 236, &cmdui::BAD, 255);
+			if (!flash)
+				kit.Slab(x, head, W, th, 10, cmdui::BAD, 90);
+			ui.Icon("alert", x + ui.S(16), head + ui.S(10), ui.S(24), cmdui::BAD);
+			ui.Text(x + ui.S(50), head + th / 2, "ON FIRE", cmdui::F_DISPLAY, 17, cmdui::TEXT, 255, cmdui::AL_LEFT, 2, true);
+			ui.Text(right - ui.S(16), head + th / 2, "pull back or get out", cmdui::F_BODY, 20, cmdui::TEXT, 255, cmdui::AL_RIGHT, 0, true);
+		}
+		int riders = 0;
+		for (int i = 0; i < v.seats && i < 8; i++)
+			riders += v.who[i] != nullptr;
+		if (riders > 0) // who sits with him
+		{
+			const float rh = ui.S(25), ch = riders * rh + ui.S(12);
+			head -= ui.S(10) + ch;
+			kit.Slab(x, head, W, ch, 10, cmdui::BG, 200);
+			float ry = head + ui.S(6) + rh / 2;
+			for (int i = 0; i < v.seats && i < 8; i++)
+			{
+				if (!v.who[i])
+					continue;
+				snprintf(t, sizeof(t), "%d", i + 1);
+				ui.Text(x + ui.S(20), ry, t, cmdui::F_MONO, 15, cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true);
+				ui.Text(x + ui.S(44), ry, v.job[i] ? v.job[i] : "", cmdui::F_BODY, 19, cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true, true, ui.S(130));
+				ui.Text(x + ui.S(180), ry, v.who[i], cmdui::F_BODY_BOLD, 19, cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true, true, W - ui.S(196));
+				ry += rh;
+			}
 		}
 		// the plates round the hull, its nose up
 		const float hx = x + ui.S(70), hy = y + ui.S(100), hw = ui.S(46), hh = ui.S(70);
@@ -199,6 +234,22 @@ struct Painter
 			kx += ui.TextW(v.hint[i].what, cmdui::F_BODY, 19) + ui.S(14);
 		}
 		return head;
+	}
+
+	// Where a hit came from: a red arc round the middle of the screen, `off` degrees to the left of where he looks, `left` of its time to go.
+	void Hurt(float off, float left)
+	{
+		const float cx = ui.G().Width() / 2.0f, cy = ui.G().Height() / 2.0f, r0 = ui.S(118), r1 = ui.S(134);
+		const int al = (int)(230 * fminf(1.0f, left * 1.6f));
+		const float D = 0.01745329f, wide = 24;
+		for (int i = 0; i < 6; i++)
+		{
+			const float a = (off - wide + i * (wide / 3)) * D, b = (off - wide + (i + 1) * (wide / 3)) * D;
+			const float in0 = 1.0f - fabsf((float)i - 3.0f) / 8.0f, in1 = 1.0f - fabsf((float)i - 2.0f) / 8.0f; // it narrows to its ends
+			const float o0 = r0 + (r1 - r0) * in0, o1 = r0 + (r1 - r0) * in1;
+			cmdui::Pt p[4] = {{cx - sinf(a) * r0, cy - cosf(a) * r0}, {cx - sinf(b) * r0, cy - cosf(b) * r0}, {cx - sinf(b) * o1, cy - cosf(b) * o1}, {cx - sinf(a) * o0, cy - cosf(a) * o0}};
+			ui.Poly(p, 4, cmdui::BAD, al);
+		}
 	}
 
 	// The sight: the ring and its cross, and where the gun points (gx, gy) while it is still turning.

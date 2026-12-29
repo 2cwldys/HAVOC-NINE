@@ -183,7 +183,9 @@ struct V2
 
 	// The kill feed's rows (killfeed(): 40 tall, 6 apart), right-aligned to the column. local: the player's own name, for "you killed"
 	// (an orange frame) and "killed you" (red). Returns the height used, 0 for none.
-	int KillRows(const KillFeed& f, const Column& col, float now, const char* local)
+	// picture: draws the weapon's own silhouette in a box, false when it has none (alpha 0 only asks); then an icon of its kind stands there.
+	typedef bool (*KillPicture)(const char* weapon, float cx, float cy, float w, float h, unsigned char r, unsigned char g, unsigned char b, int a);
+	int KillRows(const KillFeed& f, const Column& col, float now, const char* local, KillPicture picture = nullptr)
 	{
 		if (!col.ok)
 			return 0;
@@ -230,7 +232,9 @@ struct V2
 			}
 			float cx = x + ui.S(16);
 			const float maxX = right - ui.S(14) - tagW;
-			const float nameW = (maxX - cx - ui.S(44) - ((k.flags & KF_VEHICLE) ? ui.S(30) : 0)) / 2;
+			const bool drawnGun = picture && !(k.flags & KF_VEHICLE) && picture(k.weapon, 0, 0, 0, 0, 0, 0, 0, 0);
+			const float gunW = drawnGun ? ui.S(80) : ui.S(24), slotW = gunW + ui.S(20);
+			const float nameW = (maxX - cx - slotW - ((k.flags & KF_VEHICLE) ? ui.S(30) : 0)) / 2;
 			if (k.flags & KF_VEHICLE)
 			{
 				ui.Icon("vehicles", cx, y + ui.S(9), ui.S(22), kc, A(255, a));
@@ -242,9 +246,12 @@ struct V2
 				ui.Fit(nm, sizeof(nm), k.killer, cmdui::F_BODY_BOLD, 21, nameW);
 				cx = (float)ui.Text(cx, cy, nm, cmdui::F_BODY_BOLD, 21, kc, A(255, a), cmdui::AL_LEFT, 0, true, false);
 			}
-			ui.Icon(WeaponIcon(k.weapon, k.flags), cx + ui.S(10), y + ui.S(8), ui.S(24), cmdui::TEXT, A(255, a));
+			if (drawnGun)
+				picture(k.weapon, cx + ui.S(10) + gunW / 2, cy, gunW, gunW * 48.0f / 128.0f, cmdui::TEXT.r, cmdui::TEXT.g, cmdui::TEXT.b, A(255, a));
+			else
+				ui.Icon(WeaponIcon(k.weapon, k.flags), cx + ui.S(10), y + ui.S(8), ui.S(24), cmdui::TEXT, A(255, a));
 			ui.Fit(nm, sizeof(nm), k.victim, cmdui::F_BODY_BOLD, 21, nameW);
-			ui.Text(cx + ui.S(44), cy, nm, cmdui::F_BODY_BOLD, 21, vc, A(255, a), cmdui::AL_LEFT, 0, true, false);
+			ui.Text(cx + slotW, cy, nm, cmdui::F_BODY_BOLD, 21, vc, A(255, a), cmdui::AL_LEFT, 0, true, false);
 			kit.SegBar(x + ui.S(12), y + H - ui.S(4), w - ui.S(24), fmaxf(1, ui.S(2)), life, (me || dead || tk) ? edge : cmdui::MUTED, cmdui::LINE, 5, 2,
 				A(255, a));
 			y += H + gap;

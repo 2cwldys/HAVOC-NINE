@@ -32,6 +32,7 @@ using namespace h9respawn;
 
 Model s_m;
 bool s_bAway;    // the cards are put away: he watches
+bool s_bPlayed;  // the match ran while he was dead
 bool s_bWasUp;
 bool s_bSpecMenu; // TS's spectator menu stands in the strip's place
 bool s_bWasDead;
@@ -83,12 +84,19 @@ void KeyFor(const char* cmd, const char* none, char* out, size_t cap)
 			*c -= 32;
 }
 
+bool MatchRuns()
+{
+	const h9note::Status& st = H9StNote_Status();
+	return st.Shown(gHUD.m_flTime) && st.ext && st.clock > 0;
+}
+
 void Fill()
 {
 	const h9note::Status& st = H9StNote_Status();
 	const bool have = st.Shown(gHUD.m_flTime);
 	s_m.side = have ? st.side : H9Strategy_Model().side;
-	s_m.playing = have && st.ext && st.clock > 0;
+	s_m.playing = MatchRuns();
+	s_bPlayed = s_bPlayed || s_m.playing;
 	s_m.wave = have && st.ext ? st.wave : -1;
 	s_m.wavePeriod = have ? st.wavePeriod : 0;
 	s_m.waiting = have ? st.waiting : 0;
@@ -181,12 +189,14 @@ public:
 		if (H9VidInit_Resize())
 			return true;
 		s_m = Model();
-		s_bAway = s_bWasDead = s_bSpecMenu = false;
+		s_bAway = s_bWasDead = s_bSpecMenu = s_bPlayed = false;
 		return true;
 	}
 	void Think() override
 	{
 		const bool dead = Dead();
+		if (!dead)
+			s_bPlayed = false;
 		if (s_bWasDead && !dead) // he plays again: the next death opens the cards anew
 		{
 			s_bAway = false;
@@ -280,6 +290,8 @@ void H9Respawn_Killed(int, const char* name, int side, const char* weapon, bool 
 
 bool H9Respawn_IsUp()
 {
+	if (s_bPlayed && !MatchRuns()) // the match he died in is over: there is no place to come back to
+		return false;
 	return H9Respawn_OwnsWatch() && Fresh() && !s_bAway && !Covered();
 }
 

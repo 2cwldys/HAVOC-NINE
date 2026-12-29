@@ -29,6 +29,7 @@
 class CHudTSWeaponBar : public CHudBase
 {
 public:
+	const HSPRITE* Icons();          // the weapons' pictures by id, as this map has them
 	bool Init() override;
 	bool VidInit() override;
 	bool Draw(float flTime) override;
@@ -68,6 +69,8 @@ private:
 
 	int m_iClip[TSW_COUNT];          // loaded rounds if owned, else -1
 	HSPRITE m_hIcon[TSW_COUNT];      // sprites/weapons/<name>.spr handle (0 if none)
+	HSPRITE m_hGear[3];              // the frag, the knife and the sword as Strategy has them (h9_fieldgear.h); TS's own in m_hGearTS
+	HSPRITE m_hGearTS[3];
 	HSPRITE m_hLauncher[2];          // the rocket launcher's cell: the big one's picture, Strategy's light one's
 
 	bool m_selecting = false;        // the select menu is open (this+0x73c)

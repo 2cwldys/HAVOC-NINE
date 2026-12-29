@@ -211,6 +211,21 @@ export function movedPart(parts, { match, scale = [1, 1, 1], shift = [0, 0, 0] }
 }
 
 /**
+ * The stock made small: behind x = behind, k times as long, its lowest point `low` under its top and the whole of it raised by lift. The change
+ * comes in over the first 1.5 units, so that nothing tears at the grip. For p_ alone (gun.pStock): held at the hip a deep stock goes through
+ * the right sleeve.
+ */
+export function smallStock(parts, { behind, k, top, low, lift = 0 }) {
+  const deep = top - Math.min(...parts.flatMap((x) => x.tris.flatMap((t) => t.map((c) => (c.p[0] < behind ? c.p[2] : top)))));
+  const at = (p) => {
+    if (p[0] >= behind) return p;
+    const w = Math.min(1, (behind - p[0]) / 1.5), under = Math.max(0, top - p[2]);
+    return [behind - (behind - p[0]) * k, p[1], p[2] + w * (under * (1 - Math.min(1, low / deep)) + lift)];
+  };
+  return parts.map((x) => ({ ...x, tris: x.tris.map((t) => t.map((c) => ({ ...c, p: at(c.p) }))) }));
+}
+
+/**
  * The stock's inside made solid, first person only (gun.lined): aimed, the gun comes up to the eye, the near plane cuts its stock open and one
  * would look through it. Every face with a corner behind x = to (frame 0, the eye at 0) has a dark one looking inward, at the texel uv.
  */
@@ -283,7 +298,8 @@ export function buildGun(gun, dirs) {
   facts.p.scale = scale;
   facts.p.donorSize = { v: sub3(vBox.mx, vBox.mn), p: sub3(pBox.mx, pBox.mn) };
   const toP = (p) => add3(p.map((x) => x * scale), T);
-  const pPieces = piecesFor(gun.pPart ? movedPart(low.parts, gun.pPart) : low.parts, pInfo.bones, pPose, toP, "Bip01 DX Mano");
+  const short = (parts) => (gun.pStock ? smallStock(parts, gun.pStock) : parts);
+  const pPieces = piecesFor(short(gun.pPart ? movedPart(low.parts, gun.pPart) : low.parts), pInfo.bones, pPose, toP, "Bip01 DX Mano");
   let { mdl: pMdl, reports: pRep } = putAll(clearModel(pSrc, { bodypart: 0, model: 0 }), pPieces, pTex, gun.name);
   pMdl = setModelName(pMdl, `p_${gun.name}.mdl`);
   facts.p.tris = count(low.parts);

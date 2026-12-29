@@ -12734,7 +12734,13 @@ issue_armament(id)
 			delay = 0.5;
 		}
 
-		if (g_state == ST_FREEZE)
+		if (g_state == ST_FREEZE && equal(g_mode_name, "strategy") && !is_user_bot(id))
+		{
+			// Strategy: the freeze is a person's first look at the war, and bare hands were all he saw of it for 2.4 s. The burst
+			// the slots below spread is the bots'.
+			delay = 0.1;
+		}
+		else if (g_state == ST_FREEZE)
 		{
 			new Float:room = float(g_freeze_left) - 1.0;
 			if (room < 0.5)
@@ -22367,6 +22373,12 @@ public task_wave_tick()
 				wait_panel_close(id);
 				continue;
 			}
+		}
+
+		if (g_wave_secs[team] < 0.0 && equal(g_mode_name, "strategy"))
+		{
+			wait_panel_close(id);
+			continue;       // its waves are off (no barracks, or the battle is decided): "RESPAWN WAVE IN 3s" stood there and never counted
 		}
 
 		new bool:waiting = g_revive_pending[id] || joining;
