@@ -1954,6 +1954,18 @@ threat(side, foes, const Float:at[3], const name[], &worst)
 	}
 }
 
+/// Whether this match is won by tickets, the base and the clock (st_win_mode 1, docs\STRATEGY.txt 13.0), not by total victory.
+bool:by_tickets()
+{
+	return st_win_rules() == ST_RULES_SCORE;
+}
+
+/// By tickets: whether that enemy's base is one step from its end, his truck gone or no barracks left. Both sides are told so, whoever sees it.
+bool:foe_falls(foe)
+{
+	return by_tickets() && (!st_truck_alive(foe) || st_base_barracks(foe) < 1);
+}
+
 sense_assets(side, Float:now)
 {
 	choose_foe(side);
@@ -2118,7 +2130,12 @@ sense_assets(side, Float:now)
 			struck(side, at, now);
 			foes += 4;   // it is being hit, whoever does it
 		}
-		threat(side, foes + (foes > 0 && kind == ST_BLD_BARRACKS ? 2 : 0), at, name, worst);
+		foes += (foes > 0 && kind == ST_BLD_BARRACKS) ? 2 : 0;
+		if (kind == ST_BLD_BARRACKS && by_tickets())
+		{
+			foes += StAp_ScoreGuard(foes, !st_truck_alive(side) && st_base_barracks(side) <= 1);
+		}
+		threat(side, foes, at, name, worst);
 	}
 	new truck = st_truck_ent(side);
 	if (truck > 0 && pev_valid(truck) && st_truck_alive(side))
@@ -2126,7 +2143,12 @@ sense_assets(side, Float:now)
 		new Float:at[3];
 		pev(truck, pev_origin, at);
 		new foes = foes_near(side, at, SA_THREAT);
-		threat(side, foes > 0 ? foes + 3 : 0, at, "the command truck", worst);
+		foes += foes > 0 ? 3 : 0;
+		if (by_tickets())
+		{
+			foes += StAp_ScoreGuard(foes, st_base_barracks(side) < 1);
+		}
+		threat(side, foes, at, "the command truck", worst);
 	}
 	wall_frames(side);
 	sense_supplies(side, now);
@@ -2464,6 +2486,10 @@ judge(side, Float:now)
 	}
 	new was = g_stance[side], own = g_un[side] + g_vforce[side];
 	new s = StAp_Stance(g_phase[side], g_bar[side], g_danger[side], g_alive[side], own, g_fseen[side], g_zfree[side], g_zown[side], g_ztheirs[side], lost, st_pool_get(side));
+	if (by_tickets())
+	{
+		s = StAp_ScoreStance(s, g_zown[side], g_ztheirs[side], foe_falls(foe_of(side)));
+	}
 	if (s == was || (now >= g_stat[side] && now - g_stat[side] < 20.0 && s != ST_AIS_DEFEND && s != ST_AIS_RECOVER))
 	{
 		return;
@@ -5619,7 +5645,13 @@ push_job(side, Float:now)
 	{
 		return;
 	}
-	if (!StAp_Pushes(st_play_seconds() / 60, g_bar[side], g_danger[side], own, g_fseen[side], g_zown[side], g_ztheirs[side], left))
+	new bool:goes = StAp_Pushes(st_play_seconds() / 60, g_bar[side], g_danger[side], own, g_fseen[side], g_zown[side], g_ztheirs[side], left);
+	if (!goes && by_tickets())
+	{
+		new start, mine = st_score(side, start);
+		goes = StAp_ScorePushes(st_play_seconds() / 60, g_bar[side], g_danger[side], own, g_fseen[side], foe_falls(foe), mine, st_score(foe), start, st_score_left());
+	}
+	if (!goes)
 	{
 		return;
 	}
@@ -5628,7 +5660,14 @@ push_job(side, Float:now)
 	g_pdry[side] = g_waves[side] = 0;
 	g_pwait[side] = now - 1000.0;
 	ailog(side, "THE FINAL PUSH: %d min, own force %d, enemies seen %d, zones %d to %d, %d of the enemy's buildings left, danger %d", st_play_seconds() / 60, own, g_fseen[side], g_zown[side], g_ztheirs[side], left, g_danger[side]);
-	tell(side, true, "Everybody, the final push: wave after wave until nothing of theirs stands. %d buildings to go.", left);
+	if (by_tickets())
+	{
+		tell(side, true, "Everybody, the final push: their command truck and their barracks (%d). With both gone we win.", st_base_barracks(foe));
+	}
+	else
+	{
+		tell(side, true, "Everybody, the final push: wave after wave until nothing of theirs stands. %d buildings to go.", left);
+	}
 }
 
 op_pick(side)
@@ -5666,6 +5705,7 @@ op_pick(side)
 		}
 	}
 	new lead = clamp(g_zown[side] - theirs + 20, 0, 40);
+	new bool:tickets = by_tickets(), bool:stands = st_truck_alive(foe) != 0, standing = st_base_barracks(foe);
 	new foes_best = 0;
 	for (new z = 1; z <= zones; z++)
 	{
@@ -5705,6 +5745,10 @@ op_pick(side)
 		if (St_IsFoe(side, base))
 		{
 			worth += 20 + aggr / 2;
+		}
+		if (tickets)
+		{
+			worth += StAp_ScoreZone(g_zown[side], g_ztheirs[side], St_IsFoe(side, owner));
 		}
 		new bars = st_zone_barring(z, side);   // the enemy's buildings there have to go first (12.2)
 		worth = max(worth - min(bars, 6) * 5, 20);
@@ -5787,6 +5831,7 @@ op_pick(side)
 		}
 		new s = StAi_TargetScore(ST_AIT_BUILDING, worth, steps_from_ours(side, at), foes, fails, lead, aggr) + random(12) - far;
 		s += storm ? 600 + min(steps_from_ours(side, at), 200) : 0;
+		s += tickets ? StAp_ScoreBase(false, kind == ST_BLD_BARRACKS && ready, stands, standing) : 0;
 		if (s > bs)
 		{
 			best = op_key(ST_AIT_BUILDING, b);
@@ -5810,6 +5855,7 @@ op_pick(side)
 		}
 		new s = StAi_TargetScore(ST_AIT_TRUCK, 180, steps_from_ours(side, at), foes, fails, lead, aggr) + random(12) - far;
 		s += storm ? 650 + min(steps_from_ours(side, at), 200) : 0;
+		s += tickets ? StAp_ScoreBase(true, false, stands, standing) : 0;
 		if (s > bs)
 		{
 			best = op_key(ST_AIT_TRUCK, foe_id(side));
