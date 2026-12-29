@@ -4556,14 +4556,18 @@ bool:human_near(side, const Float:at[3], Float:reach)
 }
 
 /// The nearest unit for a vehicle's seat: a soldier or a bot for the wheel, a bot for the gun. 0 none.
-crew_pick(side, const Float:at[3], bool:gunner, Float:now)
+crew_pick(side, const Float:at[3], bool:gunner, Float:now, bool:ground = false)
 {
-	new best = 0, Float:bd = 0.0;
+	new best = 0, Float:bd = 0.0, bool:room = !ground || seat_room(side);
+	if (gunner && !room)
+	{
+		return 0;
+	}
 	for (new i = 0; i < g_un[side]; i++)
 	{
 		new e = g_ul[side][i], role = g_role[e];
 		new bool:bot = g_uk[side][i] == ST_UNIT_BOT;
-		if ((gunner && !bot) || role >= SA_R_BUILD || (bot && st_vehicle_seat(e)))
+		if ((gunner && !bot) || (bot && !room) || role >= SA_R_BUILD || (bot && st_vehicle_seat(e)))
 		{
 			continue;
 		}
@@ -4585,6 +4589,26 @@ crew_pick(side, const Float:at[3], bool:gunner, Float:now)
 		}
 	}
 	return best;
+}
+
+/// Whether one more bot of the side may take a seat in a ground vehicle (StAp_SeatRoom): those at a wheel or a gun, and those on their way to one.
+bool:seat_room(side)
+{
+	if (!tempo(side))
+	{
+		return true;
+	}
+	new bots = 0, seated = 0;
+	for (new i = 0; i < g_un[side]; i++)
+	{
+		if (g_uk[side][i] == ST_UNIT_BOT)
+		{
+			new role = g_role[g_ul[side][i]];
+			bots++;
+			seated += (role == SA_R_DRIVE || role == SA_R_GUN) ? 1 : 0;
+		}
+	}
+	return StAp_SeatRoom(bots, seated);
 }
 
 /// Whether some unit is on its way to a vehicle in a role.
@@ -5148,14 +5172,14 @@ vehicle_job(side, Float:now)
 			}
 			if (!e && now >= g_vheld[h] && !human_near(side, at, 350.0) && !pev(ent, pev_iuser4))
 			{
-				e = crew_pick(side, at, false, now);
+				e = crew_pick(side, at, false, now, true);
 				if (e && order_to(e, ST_ORDER_DRIVE, at, ent) == ST_ORDER_GIVEN)
 				{
 					set_role(e, SA_R_DRIVE, ent);
 					g_dtry[e] = now;
 					ailog(side, "unit %d takes the wheel of vehicle %d (type %d)", e, ent, type);
 				}
-				else if (flat(at, g_hpos[side]) < SA_HOME)
+				else if (flat(at, g_hpos[side]) < SA_HOME && seat_room(side))
 				{
 					g_vidle[side]++;   // it waits for a man at the base (st_zone_spawns)
 				}
@@ -5213,7 +5237,7 @@ vehicle_job(side, Float:now)
 			}
 			if (!e && now >= g_vheld[h] && now >= g_vgun[h] && !human_near(side, at, 350.0))
 			{
-				e = crew_pick(side, at, true, now);
+				e = crew_pick(side, at, true, now, true);
 				new Float:o[3];
 				if (e)
 				{
@@ -8779,7 +8803,7 @@ bool:order_one(side, e, i, Float:now, const Float:home[3], const Float:front[3])
 		{
 			new drv = driver_of(side, veh, human), h = st_vehicle_of(veh);
 			pev(veh, pev_origin, at);
-			if (human || !h || !StAi_GetsOut(g_op[side], g_rop[e] == g_oser[side], floatround(flat(at, g_oat[side])), floatround(now - g_vstill[h]), drv > 0, g_vrep[h]))
+			if (human || !h || (!(tempo(side) && flat(at, home) > SA_HOME && StAp_RiderOut(floatround(flat(at, g_oat[side])), foes_near(side, at, 1800.0))) && !StAi_GetsOut(g_op[side], g_rop[e] == g_oser[side], floatround(flat(at, g_oat[side])), floatround(now - g_vstill[h]), drv > 0, g_vrep[h])))
 			{
 				return false;   // it rides
 			}
@@ -9181,7 +9205,7 @@ bool:drive_one(side, e, i, Float:now, const Float:home[3])
 	{
 		return false;   // it waits for its gunner
 	}
-	if (!(crew & 2) && type != ST_VEH_ARTY && now - g_vsince[h] < 75.0 && pev_valid(veh))
+	if (!(crew & 2) && type != ST_VEH_ARTY && now - g_vsince[h] < 75.0 && pev_valid(veh) && seat_room(side))
 	{
 		pev(veh, pev_origin, at);
 		if (flat(at, home) < SA_HOME)

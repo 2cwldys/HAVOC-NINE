@@ -402,6 +402,11 @@ test("the vanguard: the attack keeps six men and what it needs, and nobody goes 
   assert.deepEqual([0, 2, 3].map((f) => !!R.StAp_GoesStraight(0, f, true)), [true, true, false], "a free zone: straight to it");
 });
 
+test("one of five of the bots sits at a wheel or a gun; who only rides gets out before the fight", () => {
+  assert.deepEqual([[24, 3], [24, 4], [6, 1], [6, 2]].map(([b, s]) => !!R.StAp_SeatRoom(b, s)), [true, false, true, false]);
+  assert.deepEqual([[2800, 0], [2801, 0], [9000, 1]].map(([a, f]) => !!R.StAp_RiderOut(a, f)), [true, false, true]);
+});
+
 test("a rescue wave: more enemies than its own people there, three who wait, a spawn point near enough", () => {
   const r = (o = {}) => { const a = { waiting: 3, own: 2, foes: 3, spare: 0, dist: 3000, ...o }; return !!R.StAp_RescueWave(a.waiting, a.own, a.foes, a.spare, a.dist); };
   assert.equal(r(), true);

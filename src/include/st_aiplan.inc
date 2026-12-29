@@ -507,6 +507,20 @@ stock bool:StAp_GoesStraight(there, foes, bool:free)
 	return (free && foes < 3) || (there >= 4 && foes <= there);
 }
 
+/// How many bots of a side may sit in its ground vehicles as drivers and gunners (st_ai_tempo): one of five, two at the least. The others fight on
+/// foot: a vehicle takes its soldiers as drivers then, or waits.
+stock bool:StAp_SeatRoom(bots, seated)
+{
+	return seated < StAp_Max((bots) / 5, 2);
+}
+
+/// Whether one who only rides gets out now (st_ai_tempo): a transport stops before the fight and is no place to fight from. away: the vehicle's way to
+/// the target; foes: enemies near the vehicle.
+stock bool:StAp_RiderOut(away, foes)
+{
+	return away <= 2800 || foes > 0;
+}
+
 #define ST_TEMPO_WAIT  10   // and with st_ai_tempo they wait so long at the most, those who close up too: they come back near the fight
 
 /// Whether those who come late to an attack that has gone in follow it now: three together, or the first of them has waited 25 seconds.
