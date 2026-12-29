@@ -3108,12 +3108,14 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * The HUD shows the clock only when a limit is set.
 
 13.3 How long a match will take -- an honest note
-  * By tickets (st_win_mode 1): st_match_time is the ceiling. Measured with AI commanders and 24 and 23 bots a side on
-    Rustwater (2026-12-29), 132 tickets a side, both won on tickets: 27:00 (15 to 0, the lead changed twice) and 23:09 (0 to 1,
-    the loser 36 ahead at 12 minutes, until the other side's final push took its zones). The deaths
-    are 1 to 2 a minute a side in the first ten minutes and 4 to 6 later, so few tickets go early. With the older rules the
-    same sides stood at 4 zones to 4 after 20 minutes, no goal of either near. People die at another pace than bots:
-    st_match_tickets_perplayer is the number to change after the first evenings.
+  * By tickets (st_win_mode 1): st_match_time is the ceiling. Measured with AI commanders and 24 and 23 bots a side on Rustwater
+    (2026-12-29): 11 whole matches with the key zone took 14:03 to 28:06, all of them won on tickets, none by the base. The nine with 156
+    tickets a side: 14:31, 15:26, 15:55, 19:31, 20:27, 20:52, 21:38, 23:14 and 23:18, the winner with 5 to 103 tickets left. The code
+    changed between them, so they are not eleven tries of one thing.
+  * The NORTH base won 10 of those 11, whichever side had it (three were played with the bases exchanged: north won all three). The
+    cause is not known. The map's drive net, which the AI commander finds its ways by, is not the same turned half round (246 of
+    49,352 links have no partner), and vehicles stood still in the south 27 times against 10 in the north.
+  * People die at another pace than bots: st_match_tickets_perplayer is the number to change after the first evenings.
   By total victory (st_win_mode 0):
   * Total victory means taking everything: every zone, every node, both bases levelled and the truck
     dead. With two even sides of 32 on a 16,000 to 24,000 unit map, expect 90 minutes to 3 hours.
