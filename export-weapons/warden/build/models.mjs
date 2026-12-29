@@ -1,4 +1,4 @@
-// The S-9 Warden's v_, p_ and w_ models on the Mk23's (../../smartpistol/build/smartgun.mjs says how).
+// The S-9 Warden's v_, p_ and w_ models on the Mk23's (../../smartpistol/build/smartgun.mjs says how), then its own animations.
 //   node models.mjs [--models <folder with v_/p_/w_mk23.mdl>] [--src <folder>] [--out <folder>] [--previews <folder>]
 // The Mk23's w_ gun is another mesh than its p_ gun, so smartgun's fit of one onto the other finds nothing: the floor model is laid
 // here by the donor's own directions (muzzle, top), length, middle and lowest point.
@@ -9,6 +9,8 @@ import {
   readMdl, clearModel, posed, apply34, inverse34, HANDS, setModelName, unpng, rgbOf, indexed, png, sheet,
 } from "../../../SMAK/src/index.mjs";
 import { putRigid } from "../../../SMAK/make/bodies.mjs";
+import { applyClips } from "../../../tools/viewanim/apply.mjs";
+import { gunDef, CLIPS } from "./anims.mjs";
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const dirs = argsOf({ models: here("../../../H9XASH/ts/models"), src: here("../source"), out: here("../ts/models/h9") });
@@ -69,6 +71,8 @@ function layOnFloor() {
 
 mkdirSync(here("../ts/sprites/weapons"), { recursive: true });   // hudsprite.mjs writes there
 const facts = buildGun(gun, dirs);
+// its own first-person animations (anims.mjs) in place of the Mk23's; the left arm is the M4A1's, for the Mk23's hangs in its idle
+facts.anims = applyClips(`${dirs.out}/v_warden.mdl`, { gun: "mk23", gunDef, clips: CLIPS, leftFrom: { file: `${dirs.models}/v_m4.mdl`, gun: "m4" } }).bytes;
 facts.w = layOnFloor();
 facts.bytes.w = facts.w.bytes;
 console.log(JSON.stringify(facts));

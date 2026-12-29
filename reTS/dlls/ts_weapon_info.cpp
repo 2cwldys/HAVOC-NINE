@@ -1297,6 +1297,15 @@ void compile_weapons_info()
       h.flKickReturn = a.giveBack;
       SetSpartaWeapon(a.id, a.spread, a.kick, a.recoil, a.damage);
     }
+    // guns with first-person animations of their own (export-weapons/<gun>/build/anims.mjs): every shot plays the one sequence, for the client's
+    // 0.2 s blend between two different ones waters the kick down (TS draws one of two for each shot). Block 6, the last round, stays apart
+    static const tsweapon_t ownAnims[] = {TSW_WARDEN};
+    for (const tsweapon_t id : ownAnims)
+    {
+      s_weapon_info &h = g_weaponInfo[id];
+      h.animBlock[4] = h.animBlock[5] = h.animBlock[3];
+      h.animBlockHold[4] = h.animBlockHold[5] = h.animBlockHold[3];
+    }
   }
 
   // The mining laser (H9 addition, TSW_MININGLASER; docs/ARP_MINING.txt). A tool for mining, not a weapon: Apollo RP's crystals
