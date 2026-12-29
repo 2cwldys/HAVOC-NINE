@@ -83,6 +83,7 @@ with this install -- with additive changes:
  29. From RCBot v1.51b14 by [APG]RoboCop: its fixes that apply here, short bursts at far targets and running from live grenades, written
      anew for H9's weapons and 128 players (see CHANGE 56)
  30. Strategy: bots walk round buildings, stand to fire at the body they see, and burst by the army guns' spread (see CHANGE 58)
+ 31. Strategy with the infantry's own movement (st_move 1): no stunts; a sprint on the way, a crouch to fire, lying down at a post (see CHANGE 59)
 
 Win32, MetaMod Release, MSVC v145.
 
@@ -1805,6 +1806,19 @@ h9_st_rustwater, 7 minutes each, together with the AI commander's changes of the
 About half of the rounds still end in a building: most of them just passed a man crouching at a sandbag wall. Kills are too few and too uneven to
 say that either side got better at them.
 Not tried with real players.
+
+CHANGE 59: STRATEGY -- THE INFANTRY'S MOVEMENT (in src\ alone, no .patch of its own yet)
+===============================================================================
+
+    bot_march.h (new; every rule); CBot::MarchMove (bot.cpp), the last word before the command goes to the engine; rcbot_st_march (dll.cpp,
+    rcbot_meta_api.cpp)
+
+mp.dll's st_move 1 (docs\STRATEGY.txt 10.6) takes TS's stunts off a Strategy map and gives a sprint (IN_RUN) and lying down (+alt1). A bot presses the stunt
+key for nothing else there, whatever asked for it. With rcbot_st_march 1 it sprints when it has seen no enemy and taken no hit for 2.5 seconds and runs
+straight ahead, from 70 per cent of its breath down to 5; it crouches when it stands to fire (CHANGE 58) at a man from 600 units off; and it lies down
+where it is posted, from 900. What gets it up again, and where it does not lie down, is in bot_march.h. With st_move 0 all of it is as before.
+
+Tested: test_bot_march.cpp (22 checks, 0 failed).
 
 ===============================================================================
 REBUILDING

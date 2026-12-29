@@ -149,7 +149,9 @@ stock bool:St_GoalLinked(links, held)
 #define ST_HINT_WIN      18   // how a match by tickets is won
 #define ST_HINT_AIM      19   // his gun aims on attack2
 #define ST_HINT_MARK     20   // his class has the target designator
-#define ST_HINT_KINDS    20
+#define ST_HINT_SPRINT   21   // his goal is far (st_move)
+#define ST_HINT_PRONE    22   // lying down
+#define ST_HINT_KINDS    22
 
 #define ST_HINT_GAP      14   // seconds between two cards
 #define ST_HINT_AGAIN    90   // and before the same one comes again

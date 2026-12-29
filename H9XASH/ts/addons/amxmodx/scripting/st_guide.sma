@@ -1184,6 +1184,20 @@ hints_for(id, side, Float:now)
 	{
 		return;
 	}
+	// Strategy's own movement (mp.dll, st_move)
+	if (get_cvar_num("st_move") > 0)
+	{
+		if (g_kind[id] != ST_GOAL_NONE && flat(o, g_at[id]) > 1500.0
+			&& hint(id, ST_HINT_SPRINT, now, "Sprint", "Hold {s} while you run: faster, for some seconds. You cannot fire meanwhile, and your gun needs a moment to come up."))
+		{
+			return;
+		}
+		if (now - g_spawned[id] > 45.0
+			&& hint(id, ST_HINT_PRONE, now, "Lie down", "Press {q}: lying a gun is steadiest, crouched it is steadier than standing. {q}, {j} or {d} gets you up again."))
+		{
+			return;
+		}
+	}
 	if (now - g_spawned[id] > 20.0 && st_kit_gadget(id) == ST_GADGET_DESIGNATOR && get_cvar_num("st_designator") > 0
 		&& hint(id, ST_HINT_MARK, now, "You can mark targets", "Look at an enemy building or vehicle and press {g}: your side's artillery and the Orbital Lance can fire at the mark."))
 	{

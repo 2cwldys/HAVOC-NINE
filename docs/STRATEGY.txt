@@ -2624,8 +2624,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     rifles, +5 the submachine guns, +14 the machine guns, +6 the Warden, +4 the Breaker. Aimed, half of that counts, and he is not that fast.
     The crosshair shows both.
   * IT ENDS with the button, a reload, a bash, another weapon, a dive, wheel, roll or wall jump (lying still where a dive ended he can aim),
-    a seat, and death; after a reload, a bash or a draw it comes back if the button is still down. cl_h9_st_aim_toggle 1 holds the button for him. TS has no
-    sprint, so there is none to end it.
+    lying down and getting up (10.6), a seat, and death; after a reload, a bash or a draw it comes back if the button is still down. cl_h9_st_aim_toggle 1
+    holds the button for him, until he presses it again or sprints off. A held button ends the sprint, not the other way round.
   * How it travels: two bits of iuser3 (2 it can be, the server's word; 4 he does), beside the MG42's. The client predicts it from his own
     button, pm_shared slows him on both sides alike.
   * A BOT does not aim. From the hip on the move its cone opens as a person's does, times st_aim_bots.
@@ -2831,6 +2831,32 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   his next gun, then a blade, and the first one again once an Armory has given him rounds.
   A gun knocked out of its hands stays lost. The log says how many were armed and how many guns were taken off. For plugins:
   st_kit_look, st_kit_owns, st_kit_give, st_kit_tidy (st_api.inc).
+
+10.6 How a man moves (st_move 1; common\h9_soldier.h has the rules, pm_shared\h9_soldiermove.cpp the movement, dlls\h9_soldier.cpp the server,
+     cl_dll\h9_soldier_view.cpp the view; the owner, 2026-12-29: TS's movement is not for Strategy)
+  * ONLY ON h9_st_ MAPS. The server gives each player the numbers in the physinfo key "smv"; without it nothing of this runs, and every other map
+    has TS's movement as it was. st_move 0 takes the key away: TS's movement on Strategy too, live.
+  * GONE, for persons and bots: the wall jump, the wall climb, the dives, the cartwheel of a double jump, the roll of a double crouch at a run,
+    bullet time, the superjump. STAYS: the jump (31 units), the roll out of a hard landing (crouch tapped twice about the moment he comes down at 350
+    units a second or more), kicks, ladders, water, the parachute. A MECH keeps its speed and its superjump, and does no stunts.
+  * RUN AND SPRINT. A man of class speed 1.00 runs 260 units a second and sprints 365 (TS: 330, always); what slows him otherwise (his class, his
+    armour, his load, a hold) is a share of either. The sprint is +speed held (Shift; TS's walk key, which slowed him: that is gone here), forwards
+    or aslant, on his feet, out of deep water. A full breath lasts 7 seconds and is back after 8; out of it he needs a fifth of it back to begin again.
+    While he sprints he neither fires nor aims: the gun is lowered in his view and hangs in the others', and attack or attack2 held ends the sprint
+    first. The gun is up a quarter of a second after. A sprint takes the eye from a scope.
+  * LYING DOWN. +alt1 (Q, middle mouse): he goes down in the way he moves, sliding out about 55 units from a run, and is down after 0.45 second. He
+    stays until +alt1, jump or crouch gets him up (0.35 second, to a crouch and then on his feet), and can lie down again 1.2 seconds after that. Lying he
+    turns, crawls (60 units a second), fires, aims, reloads, changes his weapon, throws and presses E (a vehicle takes him in from there) as standing.
+    The box that is hit is that of a man who crouches. Water to the chest, a ladder, a fall and a vehicle's seat get him up. A blade on guard keeps
+    +alt1 for its throw. The MG42 mounts on the ground as before.
+  * THE STANCE AND THE GUN. The army guns' cone, kick and what each round adds are times 0.75 crouched and 0.55 lying, in full up to 20 units a second
+    and gone at 110; persons and bots alike, aimed or not, and on top of 10.2f's. The crosshair shows it. TS's own guns are as they were.
+  * THE SCREEN: a thin bar on the upper edge of the health panel, only while his breath is not full, red under a fifth. Two hints (15.11) name the keys.
+  * AI SOLDIERS run at 224 to 247 units a second (their models' own run), so that they now keep up with a man who does not sprint.
+  * HOW IT TRAVELS. All of it is worked out in pm_shared, on both sides alike: the sprint is bit 0x1000000 of iuser4, lying is TS's own two bits (0x24), the
+    breath and the clock are the player's fuser2 and fuser3, which H9XASH\ts\delta.lst sends finer than before. A game without this client.dll plays, but
+    its prediction knows neither the sprint nor lying down.
+  * Tests: soldier_test (reTS), rcbot-patch\test\test_bot_march.cpp.
 
 
 11. RESPAWNING
@@ -3418,6 +3444,10 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     goes on for 1.3. It aims at the chest or, where only that shows, the head of his body as he stands or crouches, and does not fire when the round would
     end in something before him, beyond its gun's reach (10.2a), at a dead one or with nobody there. At a building it has no order to attack it fires
     within 500 units only.
+  * rcbot_st_march 1 (CHANGE 59; with st_move 1, 10.6): with no enemy seen and no hit for 2.5 seconds a bot on its way sprints, from 70% of its breath
+    down to 5%. When it stands to fire at a man 600 units off or more it crouches, if it can still see him from there. Where it has been for 4 seconds
+    within 100 units (posted), against a man 900 off or more, it lies down, but not between two walls (a doorway), nor within 80 units of one of its
+    own, nor where it would not see him; and it gets up when it is to go elsewhere, after 4 quiet seconds, or when it sees nobody from down there.
   * rcbot_st_air 1 (the default; CHANGE 43, not tried in a game): a bot in a Helicopter's or Gunship's armed seat fires its gun at what that gun
     reaches: door guns at men, buggies and Helicopters, the chin gun also at armour and buildings, the pilot's pods at vehicles, buildings and groups.
   * rcbot_st_suppress 1 (the default; CHANGE 51, not tried in a game): when the enemy a bot fought goes out of its sight it fires bursts for 2.6
@@ -4564,6 +4594,15 @@ countdown.
                                       barracks or not; 0: the barracks rule holds from the vote on
   st_aim                       1      attack2 aims the army guns, and running from the hip widens them (10.2f)         live
   st_aim_bots                  1      the share of a running person's wider cone a running bot has (10.2f)            live
+  st_move                      1      the infantry's own movement: no stunts, a sprint, lying down (10.6); 0: TS's       live
+  st_move_run                  260    units a second of a man of class speed 1.00                     live
+  st_move_sprint               365    the same, sprinting                                             live
+  st_move_stamina              7      seconds a full breath lasts; 0: nobody sprints                  live
+  st_move_rest                 8      seconds until all of it is back                                 live
+  st_move_crawl                60     units a second, lying                                           live
+  st_move_pause                1.2    seconds from getting up until he can lie down again             live
+  st_move_crouch               0.75   times an army gun's cone, kick and growth, crouched and still   live
+  st_move_prone                0.55   the same, lying                                                 live
   st_hitmark                   1      a person's hits on the enemy are told to his game (10.2c)       live
   st_callouts                  1      the side's voice tells its persons what matters (15.12)         live
   st_ticket_tick               1      each ticket lost while few are left is heard (10.2i)            live
@@ -4792,6 +4831,7 @@ countdown.
                                       for a person. Never during an AI against AI test. 0: never
   rcbot_st_aim_error           0.5    (RCBot's) degrees a bot's hand is off a man when it first sees him (14.16)     bots only
   rcbot_st_halt                1      (RCBot's) bots stand for up to 2.4 seconds to fire at a man 450 units off or more (14.16)   bots only
+  rcbot_st_march               1      (RCBot's) with st_move 1 bots sprint, crouch to fire and lie down where they are posted (14.16)   bots only
   rcbot_st_detour              1      (RCBot's) bots walk round buildings and parked vehicles in their way (14.16)   bots only
   rcbot_st_aim                 1      (RCBot's) bots fire once their view is on the target, and lead a moving one; 0: as soon as they see it  live
   While st_bots fills a Strategy map it also holds tsm_halt_humans at 0: a person leaving does not halt the others' match over the

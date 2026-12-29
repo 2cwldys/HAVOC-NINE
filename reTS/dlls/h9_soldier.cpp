@@ -31,6 +31,7 @@ struct Man
 	Tune tune;
 	char key[64];
 	bool alive, lies;
+	float fell, landed; // how fast he last fell, and when he came down hard
 	char grip[32];
 };
 static Man s_man[kMost + 1];
@@ -100,6 +101,14 @@ void H9Soldier_PreThink(CBasePlayer* p)
 		return;
 	if (!has || 0 != strcmp(has, key))
 		g_engfuncs.pfnSetPhysicsKeyValue(p->edict(), kKey, key);
+	if ((p->pev->flags & FL_ONGROUND) == 0)
+		m->fell = -p->pev->velocity.z;
+	else
+	{
+		if (m->fell >= PLAYER_FALL_PUNCH_THRESHHOLD)
+			m->landed = gpGlobals->time;
+		m->fell = 0;
+	}
 	const bool was = m->tune.OnFoot();
 	m->tune = Read(key);
 	entvars_t* pev = p->pev;
@@ -151,6 +160,18 @@ bool H9Soldier_NoStunts(CBasePlayer* p)
 {
 	const Man* m = Of(p);
 	return m && m->tune.on;
+}
+
+bool H9Soldier_MayRoll(CBasePlayer* p, float& next)
+{
+	const Man* m = Of(p);
+	if (!m || !m->tune.on)
+		return true;
+	if ((p->pev->flags & FL_ONGROUND) != 0)
+		return gpGlobals->time >= m->landed && gpGlobals->time - m->landed < 0.5f;
+	if (m->fell >= PLAYER_FALL_PUNCH_THRESHHOLD)
+		next = gpGlobals->time + 0.3f; // the first of the two taps, just before he touches down
+	return false;
 }
 
 bool H9Soldier_Lies(CBasePlayer* p)

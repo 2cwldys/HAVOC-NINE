@@ -1919,7 +1919,7 @@ void CBasePlayer::Duck()
 	// roll doesn't take (too slow / stunt active / cooldown), fall back to the plain duck-transition
 	// animation (goduck) while starting to duck.
 	// (H9 Strategy: no dive-roll from a run there; whoever comes down hard still rolls)
-	if ((m_afButtonPressed & IN_DUCK) && !(H9Soldier_NoStunts(this) && (pev->flags & FL_ONGROUND) != 0) && m_TSStunt.GoRoll(0x30))
+	if ((m_afButtonPressed & IN_DUCK) && H9Soldier_MayRoll(this, m_TSStunt.m_flRollNextTime) && m_TSStunt.GoRoll(0x30))
 		return;
 	if ((pev->button & IN_DUCK) && !FBitSet(pev->flags, FL_DUCKING))
 		m_TSAnim.Animate(this, TSA_DUCK);

@@ -23,6 +23,11 @@ EVERYONE, ON FOOT
   Right mouse (Medpack)     heal yourself
   Left mouse (Sentry Kit)   place the turret where its ghost stands (green); right mouse or R turns it 15 degrees
   Left mouse (Teleporter)   lay the pad where its ghost lies (green)
+  Shift, held (+speed)      sprint while you run forward: faster, for about 7 seconds; a thin bar over your health shows what is left while it is
+                            not full. No firing and no aiming meanwhile; the trigger or the aim ends it, and the gun takes a moment to come up
+  Q or middle mouse (+alt1) lie down, the way you were running; Q, jump or crouch gets you up. You can turn, crawl, fire, aim and reload
+                            lying. Crouched your side's guns are steadier than standing, lying steadiest, while you keep still
+                            (no dives, wall jumps, wall climbs, cartwheels or superjumps in Strategy; the server's st_move 0 gives them back)
   Hold right mouse (the side's own guns)  aim: closer view, truer fire, smaller kick, and you walk
                             (cl_h9_st_aim_toggle 1: press to aim, press again to stop); the sniper rifles: the scope
   Hold attack2 1 s          Marksman, Recon: place a target designator mark (30 s); not while aiming a gun: then F3

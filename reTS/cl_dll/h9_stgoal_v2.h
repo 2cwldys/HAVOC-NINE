@@ -105,7 +105,7 @@ inline bool ParseHint(const void* buf, int size, Hint& h)
 inline void Keys(const char* in, char* out, int cap, const char* (*look)(const char* cmd, void* user), void* user)
 {
 	static const struct { char c; const char *cmd, *key; } k[] = {{'f', "+forward", "W"}, {'b', "+back", "S"}, {'l', "+moveleft", "A"}, {'r', "+moveright", "D"}, {'j', "+jump", "SPACE"},
-		{'d', "+duck", "CTRL"}, {'u', "+use", "E"}, {'a', "+attack", "MOUSE1"}, {'A', "+attack2", "MOUSE2"}, {'m', "arp_menu", "M"}, {'c', "+reload", "R"}, {'q', "+alt1", "Q"}, {'g', "st_designate", "F3"}};
+		{'d', "+duck", "CTRL"}, {'u', "+use", "E"}, {'a', "+attack", "MOUSE1"}, {'A', "+attack2", "MOUSE2"}, {'m', "arp_menu", "M"}, {'c', "+reload", "R"}, {'q', "+alt1", "Q"}, {'s', "+speed", "SHIFT"}, {'g', "st_designate", "F3"}};
 	int o = 0;
 	while (*in && o < cap - 1)
 	{
