@@ -327,6 +327,8 @@ void H9StHud_Objective()
 	h9sthud::HudPainter::More more;
 	more.sides = H9StNote_Sides().have ? &H9StNote_Sides() : nullptr;
 	more.zone = H9StNote_LiveShown(h9note::LIVE_ZONE);
+	if (more.zone && !H9Commander_IsUp() && H9StGoal_Get().kind == h9goal::G_DESTROY && strstr(more.zone->text, "DESTROY"))
+		more.zone = nullptr; // his goal's strip names the building and how far it is
 	if (Since(s_flForceShown) && s_forceBox.w > 0)
 		more.freeHalf = s_forceBox.x - ScreenWidth / 2 - ui.S(8), more.freeFrom = s_forceBox.y + s_forceBox.h + ui.S(8);
 	// a living soldier needs no wave's clock (cl_h9_st_simple); the respawn screen has its own

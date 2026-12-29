@@ -143,6 +143,7 @@ cvar_t roundtime = {"roundtime", "150", FCVAR_SERVER};
 cvar_t respawntime = {"respawntime", "3", FCVAR_SERVER};
 cvar_t damagemult = {"damagemult", "0.0", FCVAR_SERVER};
 cvar_t slowmatch = {"slowmatch", "1.0", FCVAR_SERVER};
+cvar_t st_slowmotion = {"st_slowmotion", "0", FCVAR_SERVER}; // H9: 1: Strategy maps too give a killer TS's slow motion, blur and streak powers
 cvar_t nopowerup = {"nopowerup", "0.0", FCVAR_SERVER};
 cvar_t botlearn = {"botlearn", "0.0", FCVAR_SERVER};
 cvar_t realbullet = {"realbullet", "0.0", FCVAR_SERVER};
@@ -437,6 +438,7 @@ void GameDLLInit()
 	CVAR_REGISTER(&respawntime);
 	CVAR_REGISTER(&damagemult);
 	CVAR_REGISTER(&slowmatch);
+	CVAR_REGISTER(&st_slowmotion);
 	CVAR_REGISTER(&botlearn);
 	CVAR_REGISTER(&nopowerup);
 	CVAR_REGISTER(&realbullet);

@@ -122,6 +122,14 @@ bool H9CmdUi_On()
 	return s_cvOn == nullptr || s_cvOn->value != 0.0f;
 }
 
+void H9CmdUi_Flat(const cmdui::Vtx* v, int n)
+{
+	const bool was = s_gfx.exact;
+	s_gfx.exact = true;
+	s_gfx.Tris(0, v, n, false);
+	s_gfx.exact = was;
+}
+
 cmdui::Ui& H9CmdUi_Frame()
 {
 	if (!s_ui)

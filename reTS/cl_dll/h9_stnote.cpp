@@ -218,14 +218,21 @@ void ExpandText(char* text, int cap)
 	Copy(text, cap, out);
 }
 
+// The notices of a plain soldier: as H9StGoal_Simple, and before the match too, when no goal has come yet (32 "has joined the game" and both
+// commanders' votes stood in three notices then).
+bool PlainFeed()
+{
+	return Value(s_cvSimple, 1) != 0.0f && H9CmdUi_On() && H9Strategy_OnMap() && !(s_status.have && (s_status.flags & S_YOU_COMMAND) != 0);
+}
+
 void Receive(const Note& in)
 {
 	Note n = in;
 	ExpandText(n.title, sizeof(n.title));
 	ExpandText(n.detail, sizeof(n.detail));
 	ExpandText(n.plural, sizeof(n.plural));
-	s_feed.maxShown = ClampI((int)Value(s_cvMax, 3), 1, H9StGoal_Simple() ? 2 : SHOW_MAX); // a soldier in a fight reads two at most; the commander has them all
-	if (H9StGoal_Simple() && h9goal::Quiet(n))
+	s_feed.maxShown = ClampI((int)Value(s_cvMax, 3), 1, PlainFeed() ? 2 : SHOW_MAX); // a soldier in a fight reads two at most; the commander has them all
+	if (PlainFeed() && h9goal::Quiet(n))
 	{
 		s_feed.received++;
 		s_feed.AddHistory(n, Now()); // st_notices has it
@@ -800,6 +807,23 @@ void H9StNote_Kill(const char* killer, int killerTeam, const char* victim, int v
 	const int sides = H9Strategy_Model().sides; // 2 until the server says more: a spectator's team 3 is no side then
 	s_kills.Add(killer, killerTeam >= 1 && killerTeam <= sides ? killerTeam : 0, victim, victimTeam >= 1 && victimTeam <= sides ? victimTeam : 0, weapon, flags,
 		Now(), life > 0.0f ? life : KILL_LIFE);
+}
+
+bool H9StNote_KilledAI(const char* name)
+{
+	const cl_entity_t* me = gEngfuncs.GetLocalPlayer();
+	if (!KillFeedOwned() || !me || !name || !name[0])
+		return false;
+	if (0 == strncmp(name, "a ", 2))
+		name += 2;
+	else if (0 == strncmp(name, "an ", 3))
+		name += 3;
+	const char* own = LocalName();
+	const int side = me->index >= 1 && me->index <= MAX_PLAYERS_HUD ? g_PlayerExtraInfo[me->index].teamnumber : 0;
+	// of two sides a side's soldier can only be the other's; the zones' own defenders have none
+	const int foe = strstr(name, "soldier") && H9Strategy_Model().sides <= 2 && (side == 1 || side == 2) ? 3 - side : 0;
+	H9StNote_Kill(own ? own : "You", side, name, foe, "", 0);
+	return true;
 }
 
 bool H9StNote_TextMsg(bool centre, const char* text)

@@ -9829,6 +9829,9 @@ st_side4_picture          ""         the same, side 4
  st_info_lines             0          1: AMXX's timed information line (amx_imessage
                                       in amxx.cfg, "Welcome to ...") comes up on
                                       Strategy maps too; read as the map is claimed
+ st_slowmotion             0          1: a kill on a Strategy map gives TS's slow
+                                      motion, blur and streak powers, as in the other
+                                      modes; 0: the battle runs at one speed
  st_truck_deploy           10         seconds to deploy or pack up the truck
  st_truck_enemy_gap        2500       it deploys no nearer an enemy building
  st_truck_slope            15         nor on ground steeper than this, degrees

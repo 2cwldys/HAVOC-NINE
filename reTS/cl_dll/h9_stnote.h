@@ -56,6 +56,8 @@ bool H9StNote_SayText(const char* text, int clientIndex);
 // The kill feed (15.10d): true while the notices draw it (a Strategy map, cl_h9_st_notices 1): CHudDeathNotice draws nothing then. Each
 // DeathMsg comes in with the names, the teams (1, 2; 0 none), the weapon's name and the flags (h9_stnote_calc.h KF_*).
 bool H9StNote_KillFeed();
+// An AI soldier the player killed ("a Wasteland Defender"), as a row of the feed: false where the feed is not drawn.
+bool H9StNote_KilledAI(const char* name);
 void H9StNote_Kill(const char* killer, int killerTeam, const char* victim, int victimTeam, const char* weapon, int flags);
 // TS's own notices (TSMessage, already localised: a headshot, a blade kill) as notices on a Strategy map. From CHudTSMessage::MsgFunc_TSMessage.
 bool H9StNote_TSMessage(const char* text);

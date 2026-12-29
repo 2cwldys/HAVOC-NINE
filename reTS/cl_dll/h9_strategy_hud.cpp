@@ -34,6 +34,7 @@
 #include "pmtrace.h"
 
 #include <string.h>
+#include <vector>
 #include <stdio.h>
 
 extern playermove_t* pmove; // pm_shared.cpp: the client's player move, the engine's
@@ -204,10 +205,65 @@ void CmdZoom()
 
 // The HUD's canvas: pfnFillRGBABlend, the purples moved to the player's colour (h9_theme.h), and the icons as squares of the marker sprite
 // added in their colour (TriAPI in the HUD's own pixels, as h9_rallyhud.cpp draws its dials).
+// Between Hold and Flush the fills are kept and drawn as one list of triangles: a draw each cost a millisecond a frame for the radar alone.
 struct EngineCanvas : Canvas
 {
+	std::vector<cmdui::Vtx> kept;
+	bool hold = false;
+	int inKey = -1, tr = 0, tg = 0, tb = 0; // the last colour asked for, and as it is drawn
+
+	void Hold()
+	{
+		hold = H9CmdUi_Can();
+		inKey = -1;
+		kept.clear();
+	}
+	void Draw()
+	{
+		if (!kept.empty())
+			H9CmdUi_Flat(kept.data(), (int)kept.size());
+		kept.clear();
+	}
+	void Flush()
+	{
+		Draw();
+		hold = false;
+	}
+	void Tint(int r, int g, int b)
+	{
+		const int key = r << 16 | g << 8 | b;
+		if (key == inKey)
+			return;
+		inKey = key;
+		tr = r, tg = g, tb = b;
+		h9theme::TintHeld(tr, tg, tb);
+	}
+	void Put(float x, float y, int a)
+	{
+		cmdui::Vtx v;
+		v.x = x, v.y = y, v.u = v.v = 0.5f;
+		v.r = (uint8_t)tr, v.g = (uint8_t)tg, v.b = (uint8_t)tb, v.a = (uint8_t)a;
+		kept.push_back(v);
+	}
+	bool Tri(const float* xy, int r, int g, int b, int a) override
+	{
+		if (!hold)
+			return false;
+		Tint(r, g, b);
+		for (int i = 0; i < 3; i++)
+			Put(xy[i * 2], xy[i * 2 + 1], a);
+		return true;
+	}
 	void Fill(int x, int y, int w, int h, int r, int g, int b, int a) override
 	{
+		if (hold)
+		{
+			Tint(r, g, b);
+			const float x0 = (float)x, y0 = (float)y, x1 = (float)(x + w), y1 = (float)(y + h);
+			Put(x0, y0, a), Put(x1, y0, a), Put(x1, y1, a);
+			Put(x0, y0, a), Put(x1, y1, a), Put(x0, y1, a);
+			return;
+		}
 		h9theme::TintHeld(r, g, b);
 		if (gEngfuncs.pfnFillRGBABlend)
 			gEngfuncs.pfnFillRGBABlend(x, y, w, h, r, g, b, a);
@@ -216,6 +272,7 @@ struct EngineCanvas : Canvas
 	}
 	void Icon(int frame, int cx, int cy, int side, int r, int g, int b, int a) override
 	{
+		Draw(); // what lies under it first
 		struct model_s* spr = SpriteModel(s_iMarkerSpr);
 		if (!spr || a <= 0 || 0 == gEngfuncs.pTriAPI->SpriteTexture(spr, frame))
 			return;
@@ -242,6 +299,7 @@ struct EngineCanvas : Canvas
 		struct model_s* spr = s_ov.have ? SpriteModel(s_iOverviewSpr) : nullptr;
 		if (!spr || b.radius < 8 || 0 == gEngfuncs.pTriAPI->SpriteTexture(spr, 0))
 			return false;
+		Draw();
 		const int SEGS = 48;
 		gEngfuncs.pTriAPI->CullFace(TRI_NONE);
 		gEngfuncs.pTriAPI->RenderMode(kRenderTransTexture);
@@ -388,7 +446,10 @@ void DrawMarkers(Painter& pt, const float* eye, float now, bool topDown)
 		float at[3] = {n.x, n.y, n.z + NODE_LIFT};
 		if (a <= 0.0f || 0 != gEngfuncs.pTriAPI->WorldToScreen(at, screen))
 			continue;
-		const int sx = (int)((1.0f + screen[0]) * 0.5f * ScreenWidth), sy = (int)((1.0f - screen[1]) * 0.5f * ScreenHeight);
+		const int sx = (int)((1.0f + screen[0]) * 0.5f * ScreenWidth);
+		int sy = (int)((1.0f - screen[1]) * 0.5f * ScreenHeight);
+		if (!topDown)
+			sy = ClearOfTop(sx, sy, (float)MarkerPixels(d, ScreenHeight, true));
 		if (H9CmdUi_On())
 			v2::MarkerPainter(H9CmdUi_Frame()).Node(n, (float)sx, (float)sy, (float)MarkerPixels(d, ScreenHeight, true), a, now);
 		else
@@ -537,8 +598,10 @@ public:
 				RadarBox inner = s_box;
 				inner.radius = h9st::v2::InnerRadius(ui, s_box);
 				pt.look.framed = true;
+				s_Canvas.Hold();
 				pt.Radar(live, v, inner, now);
 				h9fx::DrawOnRadar(pt, H9StFx_Get(), v, inner, now);
+				s_Canvas.Flush();
 				for (int i = 0; i < live.nUnits && (live.flags & FLAG_NOSTAR) == 0; i++) // the commander's star, as over his head
 				{
 					const Unit& u = live.units[i];
@@ -701,6 +764,7 @@ void H9Strategy_DrawMap(int x, int y, int w, int h)
 	View v = MapView(live, s_ov);
 	Painter pt(s_Canvas, ThemeLook());
 	const float now = gEngfuncs.GetClientTime();
+	s_Canvas.Hold();
 	pt.Radar(live, v, b, now);
 	h9fx::DrawOnRadar(pt, H9StFx_Get(), v, b, now);
 	// the player himself: his arrow where he stands, the way he looks
@@ -717,6 +781,7 @@ void H9Strategy_DrawMap(int x, int y, int w, int h)
 			pt.Arrow(px, py, 7.0f * ps, ScreenHeading(v, angles[1]), SELF, 255);
 		}
 	}
+	s_Canvas.Flush();
 }
 
 const h9st::Overview& H9Strategy_Overview()

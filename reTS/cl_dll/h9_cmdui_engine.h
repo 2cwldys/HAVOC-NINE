@@ -16,6 +16,8 @@ void H9CmdUi_Init();
 bool H9CmdUi_On();
 // The painter for this frame's drawing, scaled for the screen (call it from a HUD draw).
 cmdui::Ui& H9CmdUi_Frame();
+// Untextured triangles in the colours given, in one draw (where H9CmdUi_Can): for a painter that keeps a frame's shapes in its own list.
+void H9CmdUi_Flat(const cmdui::Vtx* v, int n);
 // The same for the Roleplay and Adventure windows (cl_h9_arp_ui, H9ArpUi_On() in h9_arpinv.h): H9's purples are drawn in the colour the player gives the
 // panels (cl_h9_vgui_r, _g, _b; h9_theme.h), as those windows always were.
 cmdui::Ui& H9CmdUi_ArpFrame();
