@@ -4814,7 +4814,11 @@ CBaseEntity* H9VehSeekOf(CBaseEntity* pPlayer)
 		return NULL;
 	CBaseEntity* v = s_seek[i].target;
 	s_seek[i].target = NULL;
-	s_seek[i].spent = s_seek[i].spent || v != NULL;
+	if (v)
+	{
+		s_seek[i].spent = true;
+		SERVER_COMMAND(UTIL_VarArgs("h9_rocket_spent %d\n", i)); // st_aa.amxx: he locks again from here
+	}
 	return v;
 }
 float H9VehSeekDamage() { return Clamp(StCvar("st_aa_damage", SEEK_DAMAGE), 0, 10000); }

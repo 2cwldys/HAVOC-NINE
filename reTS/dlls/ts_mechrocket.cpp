@@ -425,10 +425,15 @@ public:
 	void EXPORT RocketThink();
 	int ObjectCaps() override { return CBaseEntity::ObjectCaps() & ~FCAP_ACROSS_TRANSITION; }
 
+	// Rockets pass through each other: a server frame longer than the stagger launches two of a salvo at one spot, and the first
+	// went off on the second at the muzzle.
+	bool ShouldCollide(CBaseEntity *pOther) override { return !pOther || !FClassnameIs(pOther->pev, "h9_mechrocket"); }
+
 	static CMechRocket *Create(entvars_t *pevOwner, const Vector &vecOrigin, const Vector &vecDir);
 	void SeekAfter(CBaseEntity *pTarget)
 	{
 		m_hSeek = pTarget;
+		m_flSeekLast = gpGlobals->time;
 		if (pTarget)
 			pev->nextthink = gpGlobals->time + 0.03f;
 	}
@@ -447,6 +452,7 @@ private:
 	float m_flDie = 0.0f; // the time it goes off in the air
 	EHANDLE m_hSeek;      // Strategy's anti-air lock: the helicopter it is after
 	SeekFlare m_flare;    //   ... or the flares that drew it off
+	float m_flSeekLast = 0.0f; // its last turn
 	EHANDLE m_hStruck;    // it reached it
 	EHANDLE m_hTouched;   // whom it struck, for the gore
 };
@@ -551,7 +557,9 @@ void CMechRocket::RocketThink()
 		bool bNear = false;
 		CBaseEntity *pTarget = m_hSeek;
 		Vector vecVelocity = pev->velocity;
-		if (H9VehSeek(m_hSeek, m_flare, pev->origin, vecVelocity, 0.03f, bNear) && bNear)
+		const float flTurn = V_max(0.0f, V_min(gpGlobals->time - m_flSeekLast, 0.1f)); // a slow frame turns it as far as it lasted
+		m_flSeekLast = gpGlobals->time;
+		if (H9VehSeek(m_hSeek, m_flare, pev->origin, vecVelocity, flTurn, bNear) && bNear)
 		{
 			m_hStruck = pTarget;
 			Detonate();
