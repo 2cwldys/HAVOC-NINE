@@ -10,6 +10,7 @@
 #include "ts_debris.h"
 
 #include "ts_particles.h"
+#include "h9_farspot.h"
 #include "h9_weather.h"
 
 DECLARE_MESSAGE(m_TSDebris, TSFrags)
@@ -43,11 +44,18 @@ bool CHudTSDebris::MsgFunc_TSFrags(const char* pszName, int iSize, void* pbuf)
 		dir.x = READ_COORD();   dir.y = READ_COORD();   dir.z = READ_COORD();
 		const int dmgBits = READ_LONG();
 		const float velMag = READ_COORD();
+		h9far4k::Fix(origin, pbuf, iSize, 31);
+		if (iSize >= 34) // the pane was far out: its hit is beside it
+			for (int i = 0; i < 3; i++)
+				point[i] = h9far4k::Near(point[i], origin[i]);
 		TSP_GlassShatter(origin, size, dir, point, dmgBits, velMag);
 		H9Weather_Shatter(origin); // H9: what lay on it falls down (h9_weather_glass.inl)
 	}
 	else if (material == 1)
+	{
+		h9far4k::Fix(origin, pbuf, iSize, 13);
 		TSP_Explosion(origin, (int)size.x); // a grenade: size.x is the blast magnitude
+	}
 	else if (material == 2)
 		TSP_MetalHit(origin);
 

@@ -108,7 +108,7 @@ bool H9Far_Msg(int op, void* buf, int size)
 	const int ent = READ_SHORT();
 	float org[3];
 	for (float& o : org)
-		o = READ_COORD();
+		o = READ_SHORT(); // whole units: a coordinate stops at 4096
 	const int shots = READ_BYTE(), rate = READ_BYTE();
 	if (!READ_OK() || !H9Far_On() || shots < 1 || shots > 16 || rate < 1)
 		return true;

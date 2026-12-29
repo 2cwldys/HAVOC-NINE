@@ -363,6 +363,53 @@ test("a spawn point is worth more the nearer it is, less under enemy eyes, nothi
   assert.ok(w(90000, 2, 1) > 0);
 });
 
+test("a dead bot comes back at a held zone only when that is much nearer; one of four stays for a vehicle that waits at the base", () => {
+  const z = (n, zone, point, idle) => !!R.StAp_ZoneBack(n, zone, point, idle);
+  assert.equal(z(1, 5000, 16000, 0), true);
+  assert.equal(z(1, 5000, 5000 + R.ST_AZ_GAIN - 1, 0), false, "hardly nearer: the barracks");
+  assert.equal(z(1, -1, 16000, 0), false, "no zone");
+  assert.equal(z(1, 5000, -1, 0), true, "no spawn point for it");
+  assert.deepEqual([0, 1, 2, 3, 4].map((n) => z(n, 5000, 16000, 2)), [false, true, true, true, false]);
+});
+
+test("a person under fire: one enemy is enough while he is alone, and never more than five come", () => {
+  const p = R.StAp_PersonNeeds;
+  assert.deepEqual([p(0, 1), p(1, 1), p(1, 2), p(1, 3), p(3, 1), p(12, 1), p(2, 8)], [0, 3, 2, 0, 5, 5, 0]);
+});
+
+test("the reserve: half at home in danger, one of four while nothing threatens the base", () => {
+  const home = (danger, tempo) => [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => R.StAp_ReserveHome(i, danger, tempo)).length;
+  assert.deepEqual([home(0, false), home(0, true), home(20, true)], [4, 2, 4]);
+});
+
+test("an attack goes on while its men are on their way there", () => {
+  assert.equal(!!R.StAp_CallOff(12, 1, 6, 25, 60, 0), true);
+  assert.equal(!!R.StAp_CallOff(12, 1, 6, 25, 60, 8), false, "eight are coming back to it");
+  assert.equal(!!R.StAp_CallOff(12, 1, 6, 100, 160, 8), true, "nothing moves there");
+});
+
+test("a target is worth more where the enemy, a person of ours or our vanguard is", () => {
+  assert.deepEqual([R.StAp_LateGo(1, 10), R.StAp_LateGo(1, 10, R.ST_TEMPO_WAIT), R.StAp_CloseUp(8, 14, 0, 10), R.StAp_CloseUp(8, 14, 0, 10, R.ST_TEMPO_WAIT)].map(Boolean), [false, true, true, false], "shorter waits");
+  const w = R.StAp_TempoWorth;
+  assert.equal(w(false, false, false, 1), 0);
+  assert.ok(w(true, false, false, 0) > 0 && w(false, true, false, 0) > 0 && w(false, false, true, 0) > w(true, true, false, 0));
+  const fail = (n) => w(true, false, false, n) - 90 * n;   // what StAi_TargetScore takes for each failure
+  assert.ok(fail(0) - fail(1) === 20 && fail(1) - fail(2) === 90, "the first failure weighs little, the next as ever");
+});
+
+test("the vanguard: the attack keeps six men and what it needs, and nobody goes ahead where the zone is fought for", () => {
+  const v = R.StAp_Vanguard;
+  assert.deepEqual([v(25, 5, 0), v(16, 7, 0), v(14, 12, 0), v(11, 5, 0), v(40, 7, 0), v(25, 5, 3)], [14, 8, 0, 5, 14, 0]);
+  assert.deepEqual([[3, 0], [4, 0], [4, 4], [4, 5]].map(([a, f]) => !!R.StAp_GoesStraight(a, f, false)), [false, true, true, false]);
+  assert.deepEqual([0, 2, 3].map((f) => !!R.StAp_GoesStraight(0, f, true)), [true, true, false], "a free zone: straight to it");
+});
+
+test("one of five of the bots sits at a wheel or a gun; who only rides gets out before the fight", () => {
+  assert.deepEqual([[24, 3], [24, 4], [6, 1], [6, 2]].map(([b, s]) => !!R.StAp_SeatRoom(b, s)), [true, false, true, false]);
+  assert.deepEqual([2800, 2801].map((a) => !!R.StAp_CarrierStops(a)), [true, false]);
+  assert.deepEqual([[2800, 0], [2801, 0], [9000, 1]].map(([a, f]) => !!R.StAp_RiderOut(a, f)), [true, false, true]);
+});
+
 test("a rescue wave: more enemies than its own people there, three who wait, a spawn point near enough", () => {
   const r = (o = {}) => { const a = { waiting: 3, own: 2, foes: 3, spare: 0, dist: 3000, ...o }; return !!R.StAp_RescueWave(a.waiting, a.own, a.foes, a.spare, a.dist); };
   assert.equal(r(), true);

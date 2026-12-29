@@ -8783,6 +8783,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_ai_spawns              1          1: its dead bots come back where they are
                                       needed, a wave saves a place; 0: at the
                                       front
+ st_ai_tempo               1          1: an attack goes on while men are on their
+                                      way to it, the reserve stands at the
+                                      front, persons under fire get help first;
+                                      0: as before
  st_ai_muster              0          1: an attack from far away gathers at the
                                       barracks first
  st_ai_veh_wait            40         seconds a gunner sits in a standing
@@ -8825,6 +8829,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       tsm_classN order
  st_respawn_wave           25         seconds between a side's respawn waves
                                       while it has a barracks (and credits)
+ st_zone_spawns            1          1: bots led by an AI commander may come back
+                                      at a zone their side holds (quiet, held 20
+                                      seconds) when it is nearer to the fight;
+                                      their barracks is needed and pays as ever;
+                                      0: only at spawn points
  st_base_respawn           1          1: before play a side respawns at its
                                       base, barracks or not, free
  st_win_mode               1          how a match is won: 1 by tickets (the
@@ -9361,7 +9370,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_rocket_light_cost      100        its price
  st_rocket_light_refill    40         price of filling it
  st_rocket_light_spare     2          rockets beside the loaded one
- st_rocket_light_damage    400        a rocket's damage
+ st_rocket_light_damage    500        a rocket's damage
+ st_rocket_light_tank      400        its damage to a tank
+ st_rocket_light_kit_spare 2          a Heavy's spare rockets as he spawns
  st_rocket_light_reload    8          seconds to reload
  h9_satchel                0/1        set by mp.dll at each map: 1 while the
                                       satchel's three models are there. The

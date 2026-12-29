@@ -373,6 +373,15 @@ void H9StHud_Objective()
 	DrawVote(bottom);
 }
 
+// Asked before the frame is drawn: what was drawn last (H9StHud_ObjectiveShown) is a frame late as the vote or the match begins.
+bool H9StHud_OwnsBar()
+{
+	if (!H9StHud_On() || Board())
+		return false;
+	const h9note::Status* s = FreshStatus();
+	return s_vote.Shown(gHUD.m_flTime) || (s && s->ext && s->clock > 0);
+}
+
 bool H9StHud_ObjectiveShown()
 {
 	const float since = gHUD.m_flTime - s_flShown;

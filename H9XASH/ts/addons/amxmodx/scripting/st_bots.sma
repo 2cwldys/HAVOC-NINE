@@ -553,6 +553,10 @@ bot_charges()
 		while ((ent = st_sphere_next(ent, o, BC_CHARGE_AT)) > 0)
 		{
 			pev(ent, pev_classname, cls, charsmax(cls));
+			if (equal(cls, "st_building") && !pev(ent, pev_team))
+			{
+				continue;   // the map's own barricades are nobody's: his charges are for the enemy's buildings
+			}
 			if ((equal(cls, "st_building") || equal(cls, "turret") || equal(cls, "h9_veh_truck")) && st_build_charge(id, ent))
 			{
 				break;

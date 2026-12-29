@@ -530,7 +530,7 @@ down are not a cap but would be wrong past it.
       - reTS game code: no world box (7.1 (9)). The shorts to widen are the game's own whole-unit
         messages (cl_dll\h9_strategy_calc.h, h9_commander_calc.h Unit(): clamp 32,767), to ints or to a
         shorts-plus-scale; plus any user message that WRITE_COORDs (eighths, +/-4,096, already wrong at
-        32k: none found). The Strategy HUD and the commander's map use these.
+        32k: the game library's own carry three more bytes, common\h9_farspot.h, good to +/-32,767). The Strategy HUD and the commander's map use these.
       - RCBot: H9_XASH_COORD (waypoint reach) one line; MAX_WAYPOINTS 4,096 is the real limit of a bigger map;
         the bucket table needs more reach or the edge bucket gets crowded.
       - msscript: LURK_CELLS 171 -> 342 for +/-65,536 (or 683 for 131,072 at 384: 1.9 MB of ints; raise

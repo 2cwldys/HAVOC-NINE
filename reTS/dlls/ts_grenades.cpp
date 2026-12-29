@@ -25,6 +25,7 @@
 #include "h9_blade_srv.h"        // H9Blade_Deflects
 #include "ts_worldgun.h"         // CTSWorldGun (a blast throws dropped guns)
 #include "h9_quickthrow.h"       // H9: who a thrown M61's blast spares (H9Grenade_*)
+#include "h9_farspot.h" // H9: places past 4096 units
 
 //============================================================================
 // CTSPhysicObject (@0x7ba54) — slow-motion-aware physics base for CTSGrenade + CTSWorldGun.
@@ -251,6 +252,7 @@ void TSExplosion(Vector &origin, entvars_t *pevInflictor, entvars_t *pevAttacker
 	WRITE_COORD(0);
 	WRITE_COORD(0);
 	WRITE_BYTE(1);
+	H9FarSpot_Write(origin);
 	MESSAGE_END();
 
 	H9Gore_Blast(origin, flDamage, flInner, flOuter); // H9: where it was, and the bodies near it (h9_gore.cpp)
