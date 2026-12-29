@@ -586,6 +586,8 @@ static void TestRouter()
 	CHECK(0 == strcmp(n.title, "Admin") && 0 == strcmp(n.detail, "Admin: map changes"));
 	CHECK(RouteLine("Get out of the red ring\nNOW", true, n));
 	CHECK((n.flags & F_PERSONAL) && 0 == strcmp(n.title, "Notice") && 0 == strcmp(n.detail, "Get out of the red ring NOW"));
+	CHECK(RouteLine("MG Tower\nattack fires, the mouse aims", true, n)); // a short first line is the heading
+	CHECK(0 == strcmp(n.title, "MG Tower") && 0 == strcmp(n.detail, "attack fires, the mouse aims"));
 	CHECK(RouteLine("[LANCE] ORBITAL STRIKE INBOUND", false, n) && n.kind == K_LANCE);
 	CHECK(RouteLine("[Siege] hold the gate", false, n) && 0 == strcmp(n.title, "Siege"));
 	CHECK(RouteLine("[] x", false, n) && 0 == strcmp(n.detail, "[] x"));

@@ -55,6 +55,7 @@
 	setvard H9_SHOT_BLUR 1				//near that limit: so many times fewer rounds hit (1 to 2)
 	setvard H9_GUN_SOUND SOUND_SHOT
 	setvard H9_GUN_ROUNDS SHOT_ROUNDS
+	setvard H9_GUN_FLASH 0				//1: one of Strategy's own guns, whose flash the client draws: each round is told to the plugin
 	setvard H9_GUN_IDLE idle_twohanded
 	setvard H9_GUN_AIM aim_twohanded
 	setvard H9_GUN_SHOOT shoot_twohanded
@@ -216,7 +217,8 @@
 	setmovedest SHOT_TARGET 9999
 	callevent shot_anim
 	playsound game.sound.weapon game.sound.maxvol H9_GUN_SOUND
-	effect glow ent_me (255,210,120) 40 0.1 0.05
+	if ( H9_GUN_FLASH ) servercmd msscript_soldier_round $get(ent_me,index)
+	if ( !H9_GUN_FLASH ) effect glow ent_me (255,210,120) 40 0.1 0.05
 	callevent shot_aim
 	local L_TRACE $get_traceline(SHOT_FROM,SHOT_AT,worldonly)
 	local L_CLEAR 0

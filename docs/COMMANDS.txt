@@ -6613,7 +6613,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  cl_h9_st_notices_sound 0|1      a soft sound for each new notice, by its
                                  priority (1); 0 silent. H9's client.dll;
                                  saved
- cl_h9_st_notices_max <1-6>      the notices on show at once (3); more wait
+ cl_h9_st_notices_max <1-6>      the notices on show at once (3; at most 2 for
+                                 a plain soldier, cl_h9_st_simple 1); more wait
                                  in one "more notices" toast and the history.
                                  H9's client.dll; saved
  cl_h9_st_hints 0|1              Strategy's hints (1): a card with the keys
@@ -6687,6 +6688,17 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  when it was fired from afar: 1 on, 0 as TS.
                                  H9's client.dll; saved
                                  (docs\STRATEGY.txt 10.2g)
+ cl_h9_st_mix 0|1|2              Strategy's sound mix: the loud sounds share
+                                 a budget, the radio gets room, steps stand
+                                 out: 1 on, 0 the engine's plain sum, 2 on
+                                 and its state in the console twice a second.
+                                 H9's client.dll; saved
+                                 (docs\STRATEGY.txt 10.2h)
+ cl_h9_st_gunsway 0..1           Strategy: how much the army guns trail a
+                                 turn, lean into a sidestep and dip on
+                                 landing in one's own hands; less while
+                                 aiming, 0 none. H9's client.dll; saved
+                                 (docs\STRATEGY.txt 10.2j)
  cl_h9_st_callouts 0..1          Strategy: how loud the side's voice on
                                  the radio is (0.8); 0 off. H9's
                                  client.dll; saved
@@ -8069,7 +8081,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  tsm_rp_hands_prolefem     prole_     the same for the dark glove of prole_fem and
                                       prole_bfem
  h9_fieldgear              1          Strategy's maps: the frag, the katana and
-                                      the knife wear H9's own models; 0: TS's.
+                                      the knife wear H9's own models, names
+                                      and pictures; 0: TS's.
                                       Read as a map starts
  h9_armyguns               63         the highest weapon id of Strategy's own guns
                                       the game library has (54 to 63); set by
@@ -8137,7 +8150,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  tsm_loadout               9:3,25:0   what a player spawns holding without a
                                       class (id:clips pairs)
  tsm_arm_delay             2.5        seconds between writing a loadout and the
-                                      respawn that applies it
+                                      respawn that applies it; on a Strategy map a
+                                      person has his gun 0.1 s after the spawn
  tsm_arm_order             0          1 issues the class line back to front, so
                                       the first weapon is in hand [cfg 1]
  tsm_wpn_extra             0          attachments on every class weapon (bitmask:
@@ -9032,6 +9046,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       buildings in it are destroyed: 1 all with
                                       defences and barricades; 2 not the
                                       barricades; 0 only in the enemy's base
+ st_zone_sounds            1          1: a side hears its own zone taken or lost,
+                                      who takes one a tick a second; 0: a bell
+                                      and a buzzer to all
 
  STRATEGY'S BUILDINGS  (st_build.amxx; its cvars are in configs\ts_strategy.cfg)
 
@@ -9809,6 +9826,8 @@ st_side4_picture          ""         the same, side 4
                                       attack, tickets low, enemy armour near
                                       and the end are said to the side's
                                       persons (cl_h9_st_callouts); 0: not
+ st_ticket_tick            1          1: while the side has few tickets left its
+                                      persons hear each one go; 0: not
 
  AIMING WITH THE ARMY GUNS  (mp.dll; configs\ts_strategy.cfg;
  docs\STRATEGY.txt 10.2f)
@@ -9867,6 +9886,12 @@ st_side4_picture          ""         the same, side 4
                                       340); 0 the map's own. A mapconfig may set
                                       it; a change in play is applied within 2 s,
                                       both ways (docs\STRATEGY.txt 20.4)
+ st_info_lines             0          1: AMXX's timed information line (amx_imessage
+                                      in amxx.cfg, "Welcome to ...") comes up on
+                                      Strategy maps too; read as the map is claimed
+ st_slowmotion             0          1: a kill on a Strategy map gives TS's slow
+                                      motion, blur and streak powers, as in the other
+                                      modes; 0: the battle runs at one speed
  st_truck_deploy           10         seconds to deploy or pack up the truck
  st_truck_enemy_gap        2500       it deploys no nearer an enemy building
  st_truck_slope            15         nor on ground steeper than this, degrees

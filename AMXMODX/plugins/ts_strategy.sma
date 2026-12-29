@@ -186,6 +186,7 @@ new g_cv_win_mode, g_cv_sc_base, g_cv_sc_per, g_cv_sc_death, g_cv_sc_bleed, g_cv
 new g_cv_resp_wave, g_cv_resp_mode, g_cv_resp_cost, g_cv_base_respawn, g_cv_foes, g_cv_hud;
 new g_cv_def_count, g_cv_def_kind, g_cv_def_respawn, g_cv_def_model, g_cv_storm_every, g_cv_storm_for, g_cv_storm_first;
 new g_cv_def_gun;                               // st_neutral_gun
+new g_cv_infolines; // st_info_lines: AMXX's timed information line on Strategy maps too
 new g_cv_viewdist; // st_viewdist: the farthest a Strategy map is seen (apply_view_distance)
 new Float:g_map_zmax;      // the map's own sv_zmax before st_viewdist (apply_view_distance)
 new Float:g_viewdist_was;  // the st_viewdist last applied
@@ -472,10 +473,11 @@ public plugin_natives()
 // st_vehicles' and st_command's (st_api.inc keeps them from the core): asked by stuck_update only, 0 where the plugin is not loaded
 native st_vehicle_seat(id, &seat = 0);
 native bool:st_in_command_view(id);
+native rtv_vote_running();   // ts_rtv: the map vote is up or about to be; 0 without it
 
 public native_filter(const name[], index, trap)
 {
-	if (!trap || equal(name, "st_menu_", 8) || equal(name, "st_vehicle_seat") || equal(name, "st_in_command_view"))
+	if (!trap || equal(name, "rtv_", 4) || equal(name, "st_menu_", 8) || equal(name, "st_vehicle_seat") || equal(name, "st_in_command_view"))
 	{
 		return PLUGIN_HANDLED;   // st_menu missing: the vote and mutiny menus stand (every call is behind st_menu_live); the other two: nobody sits or looks down
 	}
@@ -629,6 +631,7 @@ public plugin_init()
 	g_cv_storm_for      = register_cvar("st_sandstorm_for",          "4");
 	g_cv_storm_first    = register_cvar("st_sandstorm_first",        "3");
 	g_cv_viewdist       = register_cvar("st_viewdist",               "60000"); // units; 0: the map's own far clip (apply_view_distance)
+	g_cv_infolines      = register_cvar("st_info_lines",             "0");     // 1: AMXX's timed information line (amx_imessage) also on Strategy maps
 	g_cv_acid_every     = register_cvar("st_acidrain_every",         "0");
 	g_cv_acid_for       = register_cvar("st_acidrain_for",           "3");
 	g_cv_mutants        = register_cvar("st_mutants",                "1");
@@ -1045,6 +1048,11 @@ public task_claim()
 		set_pcvar_num(plg, 1);
 	}
 	register_clcmd("respawn", "cmd_respawn_click");
+	if (!get_pcvar_num(g_cv_infolines))
+	{
+		// AMXX's timed line ("Welcome to ...", amx_imessage in amxx.cfg) came up in the middle of the battle. The next map loads it again.
+		pause("ac", "imessage.amxx");
+	}
 	apply_view_distance();
 	// arp_h9_guard_foes is Apollo RP's (ARP_H9Guards, paused here): made only on a Strategy map, and only when it is not there
 	g_cv_foes_out = get_cvar_pointer("arp_h9_guard_foes");
@@ -4103,6 +4111,13 @@ lobby_tick(Float:now)
 		left = soon;
 		g_lobby_end = now + float(soon);   // who comes in later finds it as short
 	}
+	// the vote for the next map comes first: its menu stood over the commander vote and the first minute of a match that then changed map
+	new bool:voting = rtv_vote_running() != 0;
+	if (voting && left < 5)
+	{
+		left = 5;
+		g_lobby_end = now + 5.0;
+	}
 	new wait = St_LobbyWait(left, humans[1], bots[1], humans[2], bots[2], min);
 	new short_side = wait == ST_LOBBY_SIDE1 ? 1 : 2;
 	if (St_Sides() > 2)
@@ -4132,7 +4147,14 @@ lobby_tick(Float:now)
 		}
 		case ST_LOBBY_TIME:
 		{
-			formatex(line, charsmax(line), "THE MATCH BEGINS IN %d s", left);
+			if (voting)
+			{
+				copy(line, charsmax(line), "VOTE FOR THE NEXT MAP FIRST");
+			}
+			else
+			{
+				formatex(line, charsmax(line), "THE MATCH BEGINS IN %d s", left);
+			}
 		}
 		case ST_LOBBY_HUMAN:
 		{

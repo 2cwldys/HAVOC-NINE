@@ -17,6 +17,7 @@
 #include <string.h>
 #include "../h9_sthud.h" // H9StHud_StoryEdges, H9StHud_OverVitals, H9StHud_ChatFloor
 #include "../h9_strategy_hud.h" // H9Strategy_OnMap
+#include "../h9_stnote.h" // H9StNote_KilledAI
 
 namespace
 {
@@ -47,6 +48,11 @@ int __MsgFunc_MSLog(const char* pszName, int iSize, void* pbuf)
 	const unsigned char* buf = (const unsigned char*)pbuf;
 	// a Strategy map: the hit marker and the red edge say each hit, and a line for every round is only in the way
 	if (iSize > 2 && buf[0] == OP_LINE && (buf[1] == KIND_ATTACK || buf[1] == KIND_ATTACKED) && s_pStHits && s_pStHits->value == 0 && H9Strategy_OnMap())
+		return 1;
+	// there a soldier of the AI's he killed is a row of the kill feed, as a player is
+	static const char SLAIN[] = "You've slain ";
+	if (iSize > 2 && buf[0] == OP_LINE && 0 == strncmp((const char*)buf + 2, SLAIN, sizeof(SLAIN) - 1) && memchr(buf, 0, iSize) != nullptr &&
+		H9StNote_KilledAI((const char*)buf + 2 + sizeof(SLAIN) - 1))
 		return 1;
 	if (Decode(buf, iSize, Now(), s_log, TextRoom(ScreenWidth), Width) && iSize > 2 && buf[0] == OP_LINE)
 	{

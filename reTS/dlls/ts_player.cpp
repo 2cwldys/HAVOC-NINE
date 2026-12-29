@@ -22,6 +22,7 @@
 #include "weapons.h"      // ClearMultiDamage/ApplyMultiDamage
 #include "h9_vehicle.h" // H9Veh_WreckClang
 #include "h9_blade_srv.h"
+#include "ts_weapon_info.h" // TS_StrategyToolsHere
 #include "h9_gore.h"      // H9Gore_Line: a melee blow on a body on the ground
 
 extern int gmsgTSHaveFlag; // wire name "TSFlag" (4) — defined in ts_flag.cpp
@@ -175,11 +176,14 @@ float TSThrowSlow(CBasePlayer *pPlayer)
 // H9: also everybody in the Duel mode with duel_powerups 0, and a bot with nopowerup 1. Else a bot (FL_FAKECLIENT) while ts_matchmode's match mode is on (tsm_enabled) and tsm_bot_powerups is 0 or less. Both cvars are
 // read by name, as nopowerup is, and read 0 when the plugin is not loaded: then nothing is kept from a bot. Read when a kill
 // is scored, never every frame.
+// On a Strategy map everybody, unless st_slowmotion is above 0.
 bool TSKeptOffPowerups(const entvars_t *pev)
 {
 	if (pev == NULL)
 		return false;
 	const bool bot = (pev->flags & FL_FAKECLIENT) != 0;
+	if (TS_StrategyToolsHere() && st_slowmotion.value <= 0.0f) // a battle of 48 runs at one speed: no slow motion for a kill, no blur, no slow bubble
+		return true;
 	if (pev->groupinfo != 0) // the Duel mode (h9_instance.cpp): its fights are at one speed, unless duel_powerups lets the players
 		return bot || CVAR_GET_FLOAT("duel_powerups") <= 0.0f;
 	return bot && (CVAR_GET_FLOAT("nopowerup") > 0.0f || (CVAR_GET_FLOAT("tsm_enabled") > 0.0f && CVAR_GET_FLOAT("tsm_bot_powerups") <= 0.0f));

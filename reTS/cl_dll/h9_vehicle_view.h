@@ -15,6 +15,8 @@ void H9Veh_VidInit(); // a map change: out of any seat, the sprites looked up ag
 
 // He is in a vehicle's seat now.
 bool H9Veh_InSeat();
+// The seat he is in, of which vehicle, as one number: another number, another seat. -1 none.
+int H9Veh_SeatNow();
 // "Gunner / Artillery" of the seat he sits in; false in none.
 bool H9Veh_SeatTitle(char* out, int cap);
 
