@@ -32,7 +32,7 @@ new const g_vp_kind[VP_POINTS] = { VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_
 new const Float:g_vp_at[VP_POINTS][3] = {
 	{ 112.0, 22.0, 62.0 },
 	{ 88.0, 22.0, 30.0 },
-	{ -3.0, -24.0, 98.5 },
+	{ 24.0, -24.0, 106.0 },
 	{ -22.0, -24.0, 48.0 },
 	{ -58.5, 25.0, 123.05 },
 	{ -37.0, 25.0, 48.0 },

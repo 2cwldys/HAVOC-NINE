@@ -382,7 +382,8 @@ inline Type MakeTank()
 #endif
 	t.nSeats = 3;
 	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(112, 22, 62), Make(88, 22, 30));
-	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_TURRET, Make(-3, -24, 98.5f), Make(-22, -24, 48), true);
+	// at the front of the sight's box, over the roof's front edge (x 33.6, z 95): 3.5 over the roof further back, the roof filled his view from 12 degrees down
+	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_TURRET, Make(24, -24, 106), Make(-22, -24, 48), true);
 #if H9_HATCH_MODELS
 	t.seats[2] = SeatOf("Commander", ROLE_COMMANDER, ON_TURRET, Make(-58.5f, 25, 123.05f), Make(-37, 25, 48), false, 2, -25, 60, true);
 #else

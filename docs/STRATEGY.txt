@@ -1338,6 +1338,8 @@ guesses.
   THE GUN'S SIGHT: from every gunner's seat the eye is behind the ring sight and tips with the gun, so the ring lies round the crosshair,
   where the rounds go (h9_vehcrew_calc.h SwivelEye; test: vehcrew_test). A gun that cannot follow the look any farther (its highest,
   lowest or widest angle) turns the sight red with GUN AT ITS LIMIT.
+  The tank's gunner looks from the front of his sight's box, over the turret roof's front edge: free down to 27 degrees ahead (it was 12, from
+  behind the roof, which then filled the lower half of the picture).
 
 8.10.3 The view, the client and prediction (client.dll: h9_vehicle_view.cpp, h9_vehicle_pred.cpp)
   A seated player's view is his seat's eye (rig.json's eyes; the gunner's turns with the turret) with
