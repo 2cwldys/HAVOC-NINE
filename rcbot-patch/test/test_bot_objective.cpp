@@ -803,6 +803,10 @@ static void orderCases()
 		CHECK(orderMayChase(s, 5000.0f));
 		CHECK(!followPathStale(299.0f, 100.0f) && followPathStale(301.0f, 100.0f));
 		CHECK(!followPathStale(600.0f, 2000.0f) && followPathStale(4300.0f, 300.0f));   // far off a little is nothing; gone by him: it is
+		// off the waypoints: bot 7 of the log, 975 from its place, went to one 2492 from it
+		CHECK(!offWaypointHelps(true, false, 975.0f, 2492.0f) && offWaypointHelps(true, true, 975.0f, 2492.0f));
+		CHECK(offWaypointHelps(false, false, 975.0f, 2492.0f));      // any other order: as before
+		CHECK(offWaypointHelps(true, false, 975.0f, 400.0f) && offWaypointHelps(true, false, 975.0f, 1125.0f) && !offWaypointHelps(true, false, 975.0f, 1126.0f));
 		{   // a path that leads away: dropped once past 600, then past 1800, then never, and afresh at its place or once that is elsewhere
 			Away a;
 			float t = 0.0f;

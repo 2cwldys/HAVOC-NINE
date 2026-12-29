@@ -305,6 +305,13 @@ namespace fight
 		}
 	}
 
+	// Whether a man it already fights is too far off for the gun in its hand: a little past the reach, so that it does not take him and let go in turn.
+	// The reach is asked where a bot looks for an enemy; one it saw kill somebody became its enemy at any distance (CHANGE 65).
+	inline bool beyondReach(const int type, const float dist)
+	{
+		return dist > reachOf(type) * 1.15f;
+	}
+
 	// ---- grenades ----
 	constexpr float LOOK_EVERY = 0.2f;        // one bot's look, and the one list all bots share
 	constexpr int GRENADES_MOST = 16;
