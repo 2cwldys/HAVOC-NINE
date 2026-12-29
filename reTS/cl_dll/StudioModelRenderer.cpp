@@ -1656,6 +1656,11 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 		cl_entity_t* ent = gEngfuncs.GetEntityByIndex(m_pCurrentEntity->index);
 		memcpy(ent->attachment, m_pCurrentEntity->attachment, sizeof(Vector) * 4);
 	}
+	if (m_pCurrentEntity->curstate.movetype == MOVETYPE_FOLLOW && (flags & STUDIO_RENDER) != 0)
+	{
+		extern void TS_NpcGunFlash(const cl_entity_t* gun, const char* model);
+		TS_NpcGunFlash(m_pCurrentEntity, m_pCurrentEntity->model ? m_pCurrentEntity->model->name : nullptr); // H9 Strategy: an AI soldier's shot
+	}
 	if ((flags & STUDIO_EVENTS) != 0)
 	{
 		IEngineStudio.StudioClientEvents();

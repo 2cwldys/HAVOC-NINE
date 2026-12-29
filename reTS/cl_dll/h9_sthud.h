@@ -37,6 +37,8 @@ bool H9StHud_ShieldHave();
 void H9StHud_ShieldGone(); // a new map, until the server says
 // The same cells while the bar is shut: TS's passive bar in the new look (cl_showequipment 1 to 3 the level), over the weapon's cluster.
 void H9StHud_Carried(const H9StBarCell (*cells)[H9ST_BAR_ROWS], const int* counts, int heldType, const HSPRITE* icons, int level);
+// The picture of the weapon a death notice names, for the kill feed; false when it has none. a 0: only asks.
+bool H9StHud_KillPicture(const char* weapon, float cx, float cy, float w, float h, unsigned char r, unsigned char g, unsigned char b, int a);
 void H9StHud_Bar(const H9StBarCell (*cells)[H9ST_BAR_ROWS], const int* counts, int selCol, int selRow, int heldType, const HSPRITE* icons);
 // From Strategy's HUD element (h9_strategy_hud.cpp): the zones, the clock, the next wave, what wants the side.
 void H9StHud_Objective();

@@ -2,13 +2,14 @@
 // grey on black (additive: the hud paints it in its own colour), the gun from its left side, muzzle to the right.
 // Drawn from the p_ model by SMAK's renderer; where the model is dark a floor of grey so the whole gun reads (as the
 // laser rifle's v2-icon-src.mjs). The header is the stock glock18.spr's (IDSP 2, parallel, additive, one frame).
-//   node hudsprite.mjs <p_model.mdl> <out.spr> [preview.png]
+//   node hudsprite.mjs <p_model.mdl> <out.spr> [preview.png] [level]
+// level: a blade held at a slant is turned to lie flat
 import { readFileSync, writeFileSync } from "node:fs";
 import { render, png } from "../../../SMAK/src/index.mjs";
 
-const [mdlFile, outFile, previewFile] = process.argv.slice(2);
+const [mdlFile, outFile, previewFile, level] = process.argv.slice(2);
 if (!mdlFile || !outFile) {
-  console.error("usage: node hudsprite.mjs <p_model.mdl> <out.spr> [preview.png]");
+  console.error("usage: node hudsprite.mjs <p_model.mdl> <out.spr> [preview.png] [level]");
   process.exit(2);
 }
 const src = readFileSync(mdlFile);
@@ -16,14 +17,28 @@ const o = { view: "side", pitch: 0, width: 1400, height: 700, zoom: 1.5 };
 const lit = render(src, { ...o, background: [0, 0, 0] });
 const sil = render(src, { ...o, background: [255, 0, 255] });
 const W = lit.width, H = lit.height;
-const lum = new Float32Array(W * H);
-const inside = new Uint8Array(W * H);
+let lum = new Float32Array(W * H);
+let inside = new Uint8Array(W * H);
 for (let i = 0; i < W * H; i++) {
   const r = sil.rgba[i * 4], g = sil.rgba[i * 4 + 1], b = sil.rgba[i * 4 + 2];
   if (r > 240 && g < 20 && b > 240) continue;
   inside[i] = 1;
   const l = 0.3 * lit.rgba[i * 4] + 0.59 * lit.rgba[i * 4 + 1] + 0.11 * lit.rgba[i * 4 + 2];
   lum[i] = Math.max(l, 78);
+}
+if (level) {
+  let n = 0, mx = 0, my = 0, xx = 0, yy = 0, xy = 0;
+  for (let i = 0; i < W * H; i++) if (inside[i]) { n++; mx += i % W; my += Math.floor(i / W); }
+  mx /= n; my /= n;
+  for (let i = 0; i < W * H; i++) if (inside[i]) { const x = i % W - mx, y = Math.floor(i / W) - my; xx += x * x; yy += y * y; xy += x * y; }
+  const a = 0.5 * Math.atan2(2 * xy, xx - yy), c = Math.cos(a), s = Math.sin(a), l2 = new Float32Array(W * H), i2 = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const u = x - W / 2, v = y - H / 2, sx = Math.round(mx + c * u - s * v), sy = Math.round(my + s * u + c * v);
+      if (sx < 0 || sy < 0 || sx >= W || sy >= H) continue;
+      l2[y * W + x] = lum[sy * W + sx]; i2[y * W + x] = inside[sy * W + sx];
+    }
+  lum = l2; inside = i2;
 }
 // the side view has the muzzle to the left: mirror, then crop to the gun
 let x0 = W, x1 = 0, y0 = H, y1 = 0;

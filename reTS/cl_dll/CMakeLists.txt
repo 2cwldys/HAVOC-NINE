@@ -187,6 +187,7 @@ target_sources(client PRIVATE
 	h9_hitmark.cpp
 	h9_farfire.cpp
 	h9_aimview.cpp
+	h9_fieldgear.cpp
 	h9_stimpact.cpp
 	h9_callouts.cpp
 	h9_screencopy.cpp
@@ -467,6 +468,8 @@ target_sources(client PRIVATE
 	h9_hitmark_calc.h
 	h9_farfire.h
 	h9_aimview.h
+	h9_fieldgear.h
+	h9_gunmotion.h
 	h9_stimpact.h
 	h9_callouts.h
 	h9_stimpact_calc.h
@@ -956,6 +959,13 @@ add_executable(aim_test EXCLUDE_FROM_ALL
 	tests/aim_test.cpp
 	../common/h9_aim.h)
 set_target_properties(aim_test PROPERTIES CXX_STANDARD 17)
+
+# How the army guns move in the hands (h9_gunmotion.h): the same at any frame rate, small, back to rest, all but still while aimed.
+#   cmake --build <dir> --target gunmotion_test --config Release, then run gunmotion_test
+add_executable(gunmotion_test EXCLUDE_FROM_ALL
+	tests/gunmotion_test.cpp
+	h9_gunmotion.h)
+set_target_properties(gunmotion_test PROPERTIES CXX_STANDARD 17)
 
 # How large the army guns' muzzle flash is on the screen (common/h9_gunflash.h).
 #   cmake --build <dir> --target gunflash_test --config Release, then run gunflash_test
