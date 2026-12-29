@@ -6574,7 +6574,7 @@ op_job(side, Float:now)
 	}
 	new next = StAi_OpNext(g_op[side], g_ohave[side], near, g_ostart[side], g_oneed[side], waited, floatround(g_gather[side]),
 		g_oflank[side] ? g_ofl[side] : 0, foes_near(side, g_oat[side], 2500.0));
-	if (!oldplan(side) && g_op[side] == ST_AIO_GATHER && (next == ST_AIO_GO || next == ST_AIO_SPLIT) && !StAp_Together(near, g_ohave[side], waited, floatround(g_gather[side]))
+	if (!oldplan(side) && g_op[side] == ST_AIO_GATHER && (next == ST_AIO_GO || next == ST_AIO_SPLIT) && !StAp_Together(near, g_ohave[side], tempo(side) ? waited * 2 : waited, floatround(g_gather[side]))
 		&& !(in_packs(side) && StAp_PackGoes(near, g_oneed[side], waited, floatround(g_gather[side]))))
 	{
 		next = ST_AIO_GATHER;   // the others are still on their way
@@ -6593,7 +6593,12 @@ op_job(side, Float:now)
 		next = ST_AIO_GO;
 		g_osince[side] = floatmax(g_osince[side], now - 140.0);   // it gets on: those who come back go after the others
 	}
-	if (g_push[side] && g_op[side] == ST_AIO_GATHER && next == ST_AIO_NONE && near >= 3)
+	new bool:zoned = tempo(side) && g_okind[side] == ST_AIT_ZONE;
+	if (zoned && g_op[side] == ST_AIO_GO && next == ST_AIO_BACK)
+	{
+		next = ST_AIO_NONE;          // nobody walks back: those who live hold at the front until the next target, a moment later
+	}
+	if ((g_push[side] || zoned) && g_op[side] == ST_AIO_GATHER && next == ST_AIO_NONE && near >= 3)
 	{
 		next = ST_AIO_GO;            // it never came together: who is there goes, the others after them
 	}

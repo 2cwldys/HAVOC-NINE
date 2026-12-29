@@ -434,8 +434,12 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     neutral zone nobody fights for, the men it can spare (four to fourteen) go ahead to the zone that opens when it falls, the one that lies most
     between the bases, so that both sides meet there; when that is the next target, nobody gathers first if four or more are there and no more
     enemies than they are. The attack prefers a zone the enemy holds or takes, one where a person of its side is, and most the vanguard's; the
-    second group sees to the free ones. An attack that gathers waits for the walk from the foremost of its places and 15 seconds, 20 to 60, not for the one from the base. Those late for it, and those ahead of it, wait 10 seconds for the others and not 25. MOST FIGHT ON FOOT: at most one bot of five (two at the least) sits at the wheel or the gun of a ground vehicle; soldiers drive the others, or they wait. Who only rides gets out 2800 units before the target, or as soon as an enemy is near. A PERSON UNDER FIRE comes before every other call for help: one enemy within 1500 units of him is enough
-    when he is alone, up to five free men within 3500 go to him, and in every phase up to four are kept for it.
+    second group sees to the free ones. An attack that gathers waits for the walk from the foremost of its places and 15 seconds, 20 to 60, not
+    for the one from the base, and goes then with three or more; one on a zone that fails does not walk back to its rally point. Those late for
+    it, and those ahead of it, wait 10 seconds for the others and not 25. MOST FIGHT ON FOOT: at most one bot of five (two at the least) sits at
+    the wheel or the gun of a ground vehicle; soldiers drive the others, or they wait. Who only rides gets out 2800 units before the target, or as
+    soon as an enemy is near. A PERSON UNDER FIRE comes before every other call for help: one enemy within 1500 units of him is enough when he is
+    alone, up to five free men within 3500 go to him, and in every phase up to four are kept for it.
     WHERE GUARDS STAND (st_ai_posts 1; compiled and its rules tested, not tried in a game): for each manned guard post (a held zone, a far barracks,
     depot, factory or refinery) four spots are found within 500 units: behind something low he can see over (sandbags, a wreck, a low wall), or beside a
     wall, with 400 units of free view the way the enemy comes; never on its own vehicles' ways. The men stand on those, not in a ring round the
