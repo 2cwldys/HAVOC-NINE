@@ -186,6 +186,7 @@ target_sources(client PRIVATE
 	h9_vehflash.cpp
 	h9_hitmark.cpp
 	h9_farfire.cpp
+	h9_stmix.cpp
 	h9_aimview.cpp
 	h9_stimpact.cpp
 	h9_callouts.cpp
@@ -466,6 +467,8 @@ target_sources(client PRIVATE
 	h9_hitmark.h
 	h9_hitmark_calc.h
 	h9_farfire.h
+	h9_stmix.h
+	h9_stmix_calc.h
 	h9_aimview.h
 	h9_stimpact.h
 	h9_callouts.h
@@ -949,6 +952,14 @@ add_executable(farfire_test EXCLUDE_FROM_ALL
 	h9_farfire_calc.h)
 target_include_directories(farfire_test PRIVATE .)
 set_target_properties(farfire_test PROPERTIES CXX_STANDARD 17)
+
+# Strategy's mix (h9_stmix_calc.h): what a sound is, the budget of the loud ones, the room for the radio.
+#   cmake --build <dir> --target stmix_test --config Release, then run stmix_test
+add_executable(stmix_test EXCLUDE_FROM_ALL
+	tests/stmix_test.cpp
+	h9_stmix_calc.h)
+target_include_directories(stmix_test PRIVATE .)
+set_target_properties(stmix_test PROPERTIES CXX_STANDARD 17)
 
 # Aiming with Strategy's guns (common/h9_aim.h): the table's bounds, the cone by speed and aim, when the aim ends.
 #   cmake --build <dir> --target aim_test --config Release, then run aim_test

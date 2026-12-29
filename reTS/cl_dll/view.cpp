@@ -2209,6 +2209,11 @@ void DLLEXPORT V_CalcRefdef(struct ref_params_s* pparams)
 	// H9 Strategy: a vehicle seat's view, his seat's eye with his own mouse look (nothing out of a seat; h9_vehicle_view.cpp)
 	if (0 == pparams->intermission && 0 == pparams->spectator && 0 == g_iUser1)
 		H9Veh_ApplyCamera(pparams);
+	if (pparams->nextView == 0)
+	{
+		extern void H9Mix_View(const float* origin, const float* angles, int entity);
+		H9Mix_View(pparams->vieworg, pparams->viewangles, pparams->viewentity); // H9 Strategy: where he hears from (h9_stmix.cpp)
+	}
 
 	// The screen fade, set every frame (client.dll 0x10069bd0..0x10069e1e): the slow motion tint while
 	// cl_slowfade is not 0 and the slow factor is under 1, alpha (1 - slow) x 50, else nothing; while the

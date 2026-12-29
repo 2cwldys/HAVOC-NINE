@@ -41,8 +41,8 @@ inline const Gun& Of(int weapon)
 		{true, true, 0.012f, 0.75f, 0.8f, 0.75f, 1.25f, 0.0f, 1.2f, 0.0f, 0.0f},   // Ripsaw
 		{true, false, 0.005f, 0.8f, 0.85f, 0.8f, 1.25f, 5.95f, 2.1f, 2.0f, 0.0f},   // Kestrel
 		{true, false, 0.005f, 0.78f, 0.85f, 0.8f, 1.25f, 6.0f, 2.3f, -2.0f, 0.0f},    // Jackal
-		{true, false, 0.014f, 0.65f, 0.8f, 0.75f, 1.25f, 3.0f, 1.2f, 1.0f, 0.0f},    // Monsoon
-		{true, false, 0.014f, 0.62f, 0.8f, 0.75f, 1.25f, 2.65f, 1.3f, 1.0f, 0.0f},   // Mauler
+		{true, false, 0.014f, 0.65f, 0.8f, 0.75f, 1.25f, 2.75f, 1.2f, 1.0f, 0.0f},   // Monsoon
+		{true, false, 0.014f, 0.62f, 0.8f, 0.75f, 1.25f, 2.95f, 1.3f, 1.0f, 0.0f},   // Mauler
 		{false, false, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f},       // Meridian
 		{false, false, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f},       // Vulture
 		{true, false, 0.006f, 0.75f, 0.8f, 0.8f, 1.2f, 4.8f, 1.7f, 2.0f, 0.35f},    // Warden

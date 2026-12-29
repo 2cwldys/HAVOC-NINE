@@ -2649,6 +2649,49 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     fired from 700 units or more away that passes within 180 snaps, louder the nearer, at the point where it passes.
   * Test: stimpact_test.
 
+10.2h The mix (client.dll h9_stmix.cpp, h9_stmix_calc.h: the table and every rule; cl_h9_st_mix)
+  * THE ENGINE adds every sound up, times `volume` (0.5 as shipped), and cuts off what is over full scale. Every shot is as loud as a file can be, so in
+    a firefight of eight guns 3.5% of the time was cut off, nothing of the radio was understood (none of 16 lines by speech recognition) and a
+    man's steps at 300 units were 22 dB under the guns.
+  * NOW (cl_h9_st_mix 1, h9_st_ maps) each sound has a gain by what it is, sorted by its file: a trim of its own; its share of a cut while the loud
+    ones together are over a budget (BUDGET 0.28 rms; it comes in 0.02 s, goes in 0.35; the own gun takes half as much of it as the others', steps and
+    the radio none); and its duck while the radio speaks (guns to a quarter). Steps of others are 5 dB up near by. A frag that lands (TS plays it at a
+    quarter) is three times as loud: it is a warning. No limit on the number of
+    voices: the budget does its work, and nothing vanishes.
+  * How: Xash3D's sound interface (HUD_GetSoundInterface, version 1) asks the client how loud each sound is. On other maps and with 0 the engine is
+    given no function and does all itself. The menu's sounds, voice chat and music do not pass here.
+  * MEASURED by tools\strategy\mix_scenes.py, which mixes scenes as the engine does (LUFS at volume 0.5, before / after; --out writes them as
+    wave files). "Heard": 0 to 1, how much of it stands over the rest in its own bands.
+
+                                     alone       firefight    beside a     a battle     the radio in   eight guns
+                                     at base     at 600       tank         3000 away    a firefight    within 300
+      all together                  -27 / -27    -6 / -12    -16 / -19    -20 / -22     -6 / -15        0 / -11
+      cut off, % of the time          0 / 0     3.5 / 0        0 / 0        0 / 0      2.9 / 0       31.5 / 0
+      own gun                                   -10 / -15                              -10 / -17       -8 / -15
+      others' guns, vehicles' guns               -8 / -15    -16 / -22    -34 / -36     -8 / -20       -1 / -14
+      far fire                      -46 / -48   -37 / -44    -39 / -43    -21 / -23    -38 / -47
+      explosions                                -14 / -19    -23 / -24                 -14 / -22      -14 / -22
+      engines                                                -21 / -24
+      impacts                                   -20 / -25                              -20 / -29
+      others' steps                 -30 / -26   -30 / -26    -28 / -27    -29 / -27    -30 / -26
+      a frag landing near                       -31 / -22                              -31 / -23
+      own steps                     -29 / -32   -29 / -34    -29 / -32                 -29 / -39
+      the radio                                                                        -21 / -19
+      ambience                      -31 / -31   -31 / -33    -31 / -32    -31 / -31    -31 / -36
+      steps heard                   .56 / .65   .02 / .14    .33 / .43    .40 / .50    .02 / .22
+      radio heard                                                                      .09 / .51
+
+    Speech recognition then has all 16 lines tried in a firefight. In the middle of one a step at 300 units is still hardly heard.
+  * cl_h9_st_mix 2 writes the budget, the gains and the radio's room to the console twice a second. Test: stmix_test.
+10.2i The match's own sounds (tools\strategy\match_sounds.py: h9\strategy\*.wav, synthesised)
+  * A BUILDING COMING DOWN has collapse.wav (the charge, steel giving way, slabs, grit; heard about 2850 units), a barricade collapse_small.wav (1250).
+    Before: one of Half-Life's explosions, twice at once.
+  * A ZONE (st_zone_sounds 1): zone_taken.wav to the side that takes it, zone_lost.wav to the side that loses it, and zone_tick1 to 4.wav once a second to
+    those who stand in it taking it, a step higher each quarter of the way (St_CapTick). Before (still so with 0): a bell and a buzzer to all.
+  * TICKETS (st_ticket_tick 1, with st_callouts 1): from a fifth of what the side began with, each second in which it loses some knocks once.
+  * THE VEHICLES' ENGINES were there: each of the five ground vehicles has an idle and a driving loop, the pitch by its speed (85 to 130), and its
+    tracks or tyres over it by speed. Not made: a change of gear, the strain of a climb.
+
 10.3 New gadgets
   * TARGET DESIGNATOR (Marksman, Recon): it replaces the zoom key's second use. Holding attack2 for 1
     second (not while it aims a gun, 10.2f: then st_designate, F3 while F3 has no bind and the command no key) on a point within 8000 puts a MARK there for 30 seconds. The mark shows as a dot for the
@@ -4480,6 +4523,7 @@ countdown.
   st_aim_bots                  1      the share of a running person's wider cone a running bot has (10.2f)            live
   st_hitmark                   1      a person's hits on the enemy are told to his game (10.2c)       live
   st_callouts                  1      the side's voice tells its persons what matters (15.12)         live
+  st_ticket_tick               1      each ticket lost while few are left is heard (10.2i)            live
   st_respawn_wave              25     seconds between waves                                           live
   st_forcewave                 1      the commander's forced wave (11.3b); 0 off                      live
   st_forcewave_cost            500    its price from the pool                                         live
@@ -4535,6 +4579,7 @@ countdown.
   st_zone_speedup              0.5    extra speed for each extra capturer                             live
   st_zone_maxcap               6      most capturers that count                                       live
   st_zone_buildings            1      enemy buildings in a zone first (12.2): 2 not barricades, 0 base    live
+  st_zone_sounds               1      a side's own zone sounds, a tick while one is taken (10.2i); 0 a bell for all   live
   st_zone_links                1      zones can be taken only along links                             live
   st_zone_score                5      scoreboard points per capturer                                  live
   st_neutral_defenders         6      neutral defenders in each field zone at the countdown; 0 = none next
@@ -4650,6 +4695,7 @@ countdown.
   cl_h9_st_aim_toggle          0      aiming (10.2f): 0 hold attack2, 1 press it on and off
   cl_h9_st_aim_sens            1      the mouse while aiming, times what the closer view asks for
   cl_h9_st_farfire             1      guns and explosions far away have their own dull, late sound: its volume, 0 off (10.2d)
+  cl_h9_st_mix                 1      loud sounds share a budget and make room for the radio (10.2h); 0 the engine's plain sum, 2 tells its state
   cl_h9_st_callouts            0.8    how loud the side's voice on the radio is, 0 off (15.12)
   cl_h9_st_impacts             1      rounds sound like what they strike, spark on machines, snap past (10.2g)
   cl_h9_st_gunfx               1      the ten guns' larger flash and tracers (10.2e)

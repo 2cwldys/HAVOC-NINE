@@ -19,12 +19,13 @@
 #define VERSION "0.1"
 #define AUTHOR  "HAVOC 9"
 
+#define CO_SND_TICK  "h9/strategy/ticket_tick"   // tools\strategy\match_sounds.py
 #define CO_SLOTS     129            // player ids 1..128
 #define CO_SIDES     5
 #define CO_ARMOUR    2200.0         // how near an enemy's armour is told
 #define CO_BASE      2000.0         // a building this near the base's middle is the base (or its build radius, when that is more)
 
-new g_cv_on;
+new g_cv_on, g_cv_tick;
 new g_msg;
 new g_maxplayers;
 new bool:g_live;                                    // this map is Strategy's
@@ -35,6 +36,7 @@ new Float:g_free[CO_SLOTS];                         // his radio is free from th
 new g_owner[ST_MAX_ZONES + 1];                      // who held each zone a second ago; -1 not known
 new bool:g_low[CO_SIDES];
 new g_edge[CO_SIDES];
+new g_had[CO_SIDES];                                // its tickets a second ago
 new g_most[CO_SIDES];                               // respawn tickets: the most the side had
 
 public plugin_natives()
@@ -53,6 +55,7 @@ public plugin_init()
 {
 	register_plugin(PLUGIN, VERSION, AUTHOR);
 	g_cv_on = register_cvar("st_callouts", "1");   // 1: the side's voice tells its persons what matters (cl_h9_st_callouts plays it)
+	g_cv_tick = register_cvar("st_ticket_tick", "1");   // 1: each ticket lost while the side has few left is heard by its persons
 	new map[32];
 	get_mapname(map, charsmax(map));
 	if (!equali(map, "h9_st_", 6))
@@ -102,6 +105,7 @@ afresh()
 	{
 		g_low[s] = false;
 		g_edge[s] = 0;
+		g_had[s] = 0;
 		g_most[s] = 0;
 	}
 	for (new id = 1; id < CO_SLOTS; id++)
@@ -309,6 +313,18 @@ middle(ent, Float:at[3])
 	}
 }
 
+/// A ticket lost while few are left, to the persons of the side.
+tick(side)
+{
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (is_user_connected(id) && !is_user_bot(id) && st_side(id) == side)
+		{
+			client_cmd(id, "spk %s", CO_SND_TICK);
+		}
+	}
+}
+
 watch_tickets()
 {
 	for (new s = 1; s < CO_SIDES; s++)
@@ -333,6 +349,11 @@ watch_tickets()
 			g_most[s] = max(g_most[s], now);
 			start = g_most[s];
 		}
+		if (now < g_had[s] && now > 0 && St_CoLow(now, start) && get_pcvar_num(g_cv_tick))
+		{
+			tick(s);
+		}
+		g_had[s] = now;
 		if (g_low[s] || !St_CoLow(now, start))
 		{
 			continue;
