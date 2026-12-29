@@ -68,7 +68,8 @@ export function play(rig, gunDef, clip) {
     if (pull) {
       const [, a, b] = rig.arms.R.fingers[1];
       right[a] = right[a].slice(); right[b] = right[b].slice();
-      right[a][0] += pull * 0.3; right[b][0] += pull * 0.25;
+      const x = rig.arms.R.pull; // the axis a finger curls about
+      right[a][x] += pull * 0.3; right[b][x] += pull * 0.25;
     }
     const parts = {};
     if (mag) parts[mag.bone] = mul34(inverse34(gun), magNow);
