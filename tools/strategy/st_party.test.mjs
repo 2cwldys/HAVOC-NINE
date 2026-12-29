@@ -106,6 +106,16 @@ test("a doorway has a wall on both sides", () => {
   assert.equal(R.St_PartyNarrow(10, -1), false, "along one wall");
 });
 
+test("when the leader's order is over", () => {
+  const over = R.St_PartyOrderOver;   // order, secs, there
+  assert.equal(over(R.ST_PARTY_ATTACK, 30, -1), false, "one is still at it");
+  assert.equal(over(R.ST_PARTY_ATTACK, 30, 11), false);
+  assert.equal(over(R.ST_PARTY_GO, 30, 12), true, "they were there long enough");
+  assert.equal(over(R.ST_PARTY_GO, 120, -1), true, "one that never gets there does not hold the others");
+  assert.equal(over(R.ST_PARTY_DEFEND, 9999, 9999), false, "a defence stands until he says so");
+  assert.equal(over(0, 0, -1), true);
+});
+
 test("when a bot follows", () => {
   const f = R.St_PartyFollows;   // seated, lead_rides, called, his, dist
   assert.equal(f(false, false, false, false, 9000), true, "on foot: always");

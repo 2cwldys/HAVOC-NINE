@@ -30,6 +30,7 @@
 #include <st_api>
 #include <st_side>
 #include <st_menu>
+#include <h9_uinfo>
 #include <st_party>
 
 #define PLUGIN  "ST Party"
@@ -42,9 +43,11 @@
 #define PA_THINK   0.5     // the bots' places are looked at this often
 #define PA_FOE     4.0     // whom the leader shot at is their target so long
 #define PA_BACK    3000.0  // a leader back from the dead: bots farther than this give their places to nearer ones
+#define PA_MARK    3.0     // a person's game is told of his squad at least this often (it forgets after 8 s)
+#define PA_OP      23      // H9StNote's (client.dll h9_strategy_calc.h ParseSquad)
 #define PA_TELL    3.0     // alive in play this long: the line about his squad
 
-new g_cv_on, g_cv_size, g_cv_bots, g_cv_share;
+new g_cv_on, g_cv_size, g_cv_bots, g_cv_share, g_cv_order;
 new g_maxplayers;
 new bool:g_have_core = true;
 
@@ -66,6 +69,14 @@ new Float:g_foe_at[PA_SLOTS];
 new g_rides[PA_SLOTS], Float:g_call_at[PA_SLOTS], g_calls[PA_SLOTS];   // the vehicle a leader sits in; when his squad is called to it again; how often
 new bool:g_lead_dead[PA_SLOTS];
 new bool:g_lent[PA_SLOTS];         // st_seats has it: called to a seat, or out of his vehicle for a fight (its orders may bear the commander's name)
+
+// a squad's order from its leader, by side and squad
+new g_ord[ST_SIDES + 1][ST_PARTIES + 1], Float:g_ord_at[ST_SIDES + 1][ST_PARTIES + 1][3], g_ord_ent[ST_SIDES + 1][ST_PARTIES + 1];
+new Float:g_ord_when[ST_SIDES + 1][ST_PARTIES + 1], Float:g_ord_there[ST_SIDES + 1][ST_PARTIES + 1], g_ord_n[ST_SIDES + 1][ST_PARTIES + 1];
+new g_ord_got[PA_SLOTS];           // the number of the order this bot has; 0 none
+new bool:g_ord_done[PA_SLOTS];     // it is there, and holds the place
+
+new g_msg, g_sent[PA_SLOTS][40], Float:g_sent_at[PA_SLOTS];   // what his game was told last, and when
 
 public plugin_natives()
 {
@@ -101,12 +112,14 @@ public plugin_init()
 	g_cv_size  = register_cvar("st_party_size",  "5");    // places a squad has (2 to 5)
 	g_cv_bots  = register_cvar("st_party_bots",  "1");    // 1: bots fill the places people leave free; 0: people only
 	g_cv_share = register_cvar("st_party_share", "50");   // percent of a side's bots all its squads may have together (0 to 100)
+	g_cv_order = register_cvar("st_party_order", "1");    // 1: a leader sends his squad: attack, defend or go where he looks; 0: they only follow
 	register_clcmd("say", "cmd_say");
 	register_clcmd("say_team", "cmd_say");
-	register_clcmd("st_party_do", "cmd_party", 0, "[leave | join <n> | lead] - STRATEGY: your squad");
+	register_clcmd("st_party_do", "cmd_party", 0, "[leave | join <n> | lead | attack | defend | go | back] - STRATEGY: your squad, and the leader's order where he looks");
 	register_concmd("amx_st_party", "cmd_status", ADMIN_KICK, "- STRATEGY: each side's squads, who is in them, and the bots left to the commander");
 	set_task(PA_TICK, "tick", _, _, _, "b");
 	set_task(PA_THINK, "think", _, _, _, "b");
+	set_task(PA_THINK, "tell_squads", _, _, _, "b");
 }
 
 /* ---- the switch and who is who --------------------------------------------------------------------------------------------- */
@@ -151,6 +164,15 @@ put_out(id)
 			st_unit_order(id, ST_ORDER_RELEASE, pt);
 		}
 	}
+	if (g_ord_got[id])
+	{
+		new s, order, Float:pt[3], groups;
+		if (is_user_connected(id) && is_user_alive(id) && g_party[id] && st_unit_info(id, s, order, pt, groups) && st_unit_person(id) == g_lead[g_side[id]][g_party[id]])
+		{
+			st_unit_order(id, ST_ORDER_RELEASE, pt);
+		}
+		g_ord_got[id] = 0;
+	}
 	g_has[id] = false;
 	g_lent[id] = false;
 	g_party[id] = 0;
@@ -178,6 +200,10 @@ elect(side, p)
 		}
 	}
 	new was = g_lead[side][p];
+	if (best != was)
+	{
+		order_over(side, p);   // it was the other one's (while he is still the leader: his bots' orders are in his name)
+	}
 	g_lead[side][p] = best;
 	if (!best)
 	{
@@ -399,6 +425,7 @@ public think()
 		{
 			continue;
 		}
+		order_look(i);
 		if (!is_user_alive(i))
 		{
 			g_lead_dead[i] = true;
@@ -418,6 +445,10 @@ public think()
 /// He is back from the dead: the bots far from where he is now give their places up, and the nearest free ones take them.
 come_back(lead)
 {
+	if (g_ord[g_side[lead]][g_party[lead]])
+	{
+		return;   // they do what he told them before he fell
+	}
 	new Float:me[3], Float:o[3], seat;
 	pev(lead, pev_origin, me);
 	for (new b = 1; b <= g_maxplayers; b++)
@@ -506,6 +537,10 @@ lead_on(lead)
 		{
 			continue;
 		}
+		if (g_ord[side][p] && !st_vehicle_seat(b, seat) && !(busy && rides))
+		{
+			continue;   // order_look has it
+		}
 		pev(b, pev_origin, o);
 		if (!St_PartyFollows(st_vehicle_seat(b, seat) != 0, rides != 0, !follows && (busy || g_lent[b]), who == lead && !follows, floatround(get_distance_f(o, me))))
 		{
@@ -528,6 +563,318 @@ lead_on(lead)
 		g_lent[b] = false;
 		find_spot(b, lead);
 		st_unit_spot(b, g_has[b], g_spot[b], g_foe[lead]);
+	}
+}
+
+/* ---- the leader's order: attack, defend or go where he looks ------------------------------------------------------------------ */
+
+/// The order is over: his bots on it go back to following him (lead_on, half a second later).
+order_over(side, p)
+{
+	if (!g_ord[side][p])
+	{
+		return;
+	}
+	g_ord[side][p] = 0;
+	new s, order, Float:pt[3], groups;
+	for (new b = 1; b <= g_maxplayers; b++)
+	{
+		if (g_party[b] != p || g_side[b] != side || !g_ord_got[b])
+		{
+			continue;
+		}
+		g_ord_got[b] = 0;
+		if (is_user_connected(b) && is_user_alive(b) && st_unit_person(b) == g_lead[side][p] && st_unit_info(b, s, order, pt, groups) && order != ST_ORDER_FOLLOW)
+		{
+			st_unit_order(b, ST_ORDER_RELEASE, pt);   // in his name it would stand before the following
+		}
+	}
+}
+
+/// A leader's order twice a second: a bot of his that has not got it gets it, one that has done it holds the place, and the order's end.
+order_look(lead)
+{
+	new side = g_side[lead], p = g_party[lead], kind = g_ord[side][p], num = g_ord_n[side][p], Float:now = get_gametime();
+	if (!kind)
+	{
+		return;
+	}
+	if (!get_pcvar_num(g_cv_order))
+	{
+		order_over(side, p);
+		return;
+	}
+	new k = 0, on = 0, follow = 0, busy = 0;
+	for (new b = 1; b <= g_maxplayers; b++)
+	{
+		if (g_party[b] != p || g_side[b] != side || !is_user_bot(b))
+		{
+			continue;
+		}
+		k++;
+		if (!is_user_alive(b))
+		{
+			g_ord_got[b] = 0;
+			continue;
+		}
+		new s, order, Float:pt[3], groups, seat, who = st_unit_person(b);
+		if (st_vehicle_seat(b, seat) || st_seat_busy(b) || !st_unit_info(b, s, order, pt, groups) || (who && who != lead))
+		{
+			continue;   // in a vehicle, on its way to one, or somebody else's
+		}
+		if (g_ord_got[b] != num)
+		{
+			if (order_give(lead, b, kind, k, g_ord_at[side][p], g_ord_ent[side][p]))
+			{
+				g_ord_got[b] = num;
+				g_ord_done[b] = false;
+				g_mine[b] = false;
+				g_has[b] = false;
+			}
+			busy++;
+			continue;
+		}
+		on++;
+		if (order == ST_ORDER_FOLLOW)
+		{
+			follow++;   // he called it back himself (NEARBY AI, "Follow me")
+			continue;
+		}
+		if (!g_ord_done[b] && (order == ST_ORDER_NONE || order == ST_ORDER_HOLD))
+		{
+			g_ord_done[b] = true;
+			pev(b, pev_origin, pt);
+			st_unit_order_by(lead, b, ST_ORDER_DEFEND, pt);   // holds there in his name, so that nobody sends it off meanwhile
+		}
+		if (!g_ord_done[b])
+		{
+			busy++;
+		}
+	}
+	if (busy || !on)
+	{
+		g_ord_there[side][p] = now;
+	}
+	if (on && follow == on)
+	{
+		order_over(side, p);
+		return;
+	}
+	// a squad of people alone: nobody is "there", so an attack or a move ends by its time
+	new there = (on && !busy) ? floatround(now - g_ord_there[side][p], floatround_floor) : -1;
+	if (St_PartyOrderOver(kind, floatround(now - g_ord_when[side][p], floatround_floor), there))
+	{
+		order_over(side, p);
+	}
+}
+
+/// The order for one bot: the building itself, else a spot of its own near the place, so that they do not stand in one another.
+bool:order_give(lead, b, kind, k, const Float:at[3], ent)
+{
+	if (kind == ST_PARTY_ATTACK && ent && pev_valid(ent) && st_unit_order_by(lead, b, ST_ORDER_ATTACK, at, ent) == ST_ORDER_GIVEN)
+	{
+		return true;
+	}
+	new Float:a[3], Float:to[3], Float:f, what = kind == ST_PARTY_ATTACK ? ST_ORDER_ATTACKMOVE : (kind == ST_PARTY_DEFEND ? ST_ORDER_DEFEND : ST_ORDER_MOVE);
+	a = at;
+	a[2] += 40.0;
+	to = a;
+	to[0] += floatcos(72.0 * float(k), degrees) * 120.0;
+	to[1] += floatsin(72.0 * float(k), degrees) * 120.0;
+	engfunc(EngFunc_TraceHull, a, to, IGNORE_MONSTERS, HULL_HEAD, 0, 0);
+	get_tr2(0, TR_flFraction, f);
+	if (f >= 1.0 && !get_tr2(0, TR_StartSolid) && st_unit_order_by(lead, b, what, to) == ST_ORDER_GIVEN)
+	{
+		return true;
+	}
+	return st_unit_order_by(lead, b, what, at) == ST_ORDER_GIVEN;
+}
+
+/// Where he looks, on the floor, and an enemy's building there (0 none). false: he looks at the sky or too far off.
+bool:aimed(id, Float:at[3], &ent)
+{
+	new Float:from[3], Float:to[3], Float:view[3], Float:ofs[3], Float:n[3], Float:f, seat;
+	pev(id, pev_origin, from);
+	pev(id, pev_view_ofs, ofs);
+	pev(id, pev_v_angle, view);
+	angle_vector(view, ANGLEVECTOR_FORWARD, view);
+	for (new k = 0; k < 3; k++)
+	{
+		from[k] += ofs[k];
+		to[k] = from[k] + view[k] * 6000.0;
+	}
+	new skip = st_vehicle_seat(id, seat);
+	engfunc(EngFunc_TraceLine, from, to, DONT_IGNORE_MONSTERS, skip ? skip : id, 0);
+	get_tr2(0, TR_flFraction, f);
+	get_tr2(0, TR_vecEndPos, at);
+	get_tr2(0, TR_vecPlaneNormal, n);
+	ent = get_tr2(0, TR_pHit);
+	if (f >= 1.0 || engfunc(EngFunc_PointContents, at) == CONTENTS_SKY)
+	{
+		return false;
+	}
+	if (ent <= g_maxplayers || !pev_valid(ent) || !St_IsSide(pev(ent, pev_team)) || !St_IsFoe(g_side[id], pev(ent, pev_team)))
+	{
+		ent = 0;
+	}
+	if (n[2] < 0.7)   // a wall, a man or a vehicle: the floor before it
+	{
+		at[0] -= view[0] * 40.0;
+		at[1] -= view[1] * 40.0;
+	}
+	from = at;
+	from[2] += 8.0;
+	to = from;
+	to[2] -= 2000.0;
+	engfunc(EngFunc_TraceLine, from, to, IGNORE_MONSTERS, 0, 0);
+	get_tr2(0, TR_flFraction, f);
+	if (f >= 1.0)
+	{
+		return false;
+	}
+	get_tr2(0, TR_vecEndPos, at);
+	return true;
+}
+
+/// "attack", "defend", "go", "back" from a leader. false: line says why not.
+bool:order_ask(id, kind, line[], len)
+{
+	new side = g_side[id], p = g_party[id], Float:at[3], ent;
+	if (!active() || !get_pcvar_num(g_cv_order) || st_phase() != ST_PHASE_PLAY)
+	{
+		copy(line, len, "There is nobody to send now.");
+		return false;
+	}
+	if (!p || g_lead[side][p] != id)
+	{
+		copy(line, len, "Only the leader sends a squad.");
+		return false;
+	}
+	if (!kind)
+	{
+		if (!g_ord[side][p])
+		{
+			copy(line, len, "Your squad is with you already.");
+			return false;
+		}
+		order_over(side, p);
+		copy(line, len, "Your squad comes back to you.");
+		return true;
+	}
+	if (!is_user_alive(id) || !aimed(id, at, ent))
+	{
+		copy(line, len, "Look at the place they are to go to.");
+		return false;
+	}
+	order_over(side, p);
+	g_ord[side][p] = kind;
+	g_ord_at[side][p] = at;
+	g_ord_ent[side][p] = kind == ST_PARTY_ATTACK ? ent : 0;
+	g_ord_when[side][p] = get_gametime();
+	g_ord_there[side][p] = get_gametime();
+	g_ord_n[side][p] = ++g_serial;
+	new Float:me[3], name[32];
+	pev(id, pev_origin, me);
+	new m = floatround(get_distance_f(me, at) / 39.37);
+	static const does[][] = { "", "attacks", "defends a place", "goes to a place" };
+	formatex(line, len, "Your squad %s, %d m from you.", does[kind], m);
+	get_user_name(id, name, charsmax(name));
+	static const tells[][] = { "", "Attack", "Defend", "Go to" };
+	for (new i = 1; i <= g_maxplayers; i++)
+	{
+		if (i != id && g_party[i] == p && g_side[i] == side && is_person(i))
+		{
+			st_notify(i, ST_NK_SQUAD, ST_NF_PERSONAL, 0, "Your squad", "", "%s: %s the marked place.", name, tells[kind]);
+		}
+	}
+	return true;
+}
+
+/// Each person's game: who else is of his squad, and the order's place. As it changes, and every few seconds.
+public tell_squads()
+{
+	if (!g_have_core || !st_active())
+	{
+		return;
+	}
+	if (!g_msg)
+	{
+		g_msg = engfunc(EngFunc_RegUserMsg, "H9StNote", -1);
+	}
+	new Float:now = get_gametime(), info[4], out[40];
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (!is_person(id))
+		{
+			g_sent[id][0] = 0;
+			continue;
+		}
+		new p = active() ? g_party[id] : 0, side = g_side[id], n = 0;
+		arrayset(out, 0, sizeof out);   // [0] the bytes in all, then the message
+		out[1] = PA_OP;
+		for (new i = 1; p && i <= g_maxplayers && n < ST_PARTY_MOST; i++)
+		{
+			if (i != id && g_party[i] == p && g_side[i] == side)
+			{
+				out[3 + n++] = i;
+			}
+		}
+		out[2] = n;
+		new at = 3 + n, kind = p ? g_ord[side][p] : 0;
+		if (kind && !g_lead[side][p])
+		{
+			kind = 0;
+		}
+		out[at++] = p ? g_lead[side][p] : 0;
+		out[at++] = kind;
+		if (kind)
+		{
+			for (new k = 0; k < 3; k++)
+			{
+				new v = clamp(floatround(g_ord_at[side][p][k]), -32767, 32767);
+				out[at++] = v & 0xFF;
+				out[at++] = (v >> 8) & 0xFF;
+			}
+		}
+		out[0] = at - 1;
+		new bool:same = true;
+		for (new k = 0; k < at && same; k++)
+		{
+			same = out[k] == g_sent[id][k];
+		}
+		if (same ? (!p || now - g_sent_at[id] < PA_MARK) : (!p && !g_sent[id][0]))
+		{
+			continue;
+		}
+		h9_uinfo_get(id, "_h9stn", info, charsmax(info));
+		if (info[0] < '2' || info[0] > '9' || !g_msg)
+		{
+			continue;   // a game that does not draw it
+		}
+		engfunc(EngFunc_MessageBegin, same ? MSG_ONE_UNRELIABLE : MSG_ONE, g_msg, Float:{0.0, 0.0, 0.0}, id);
+		for (new k = 1; k < at; k++)
+		{
+			write_byte(out[k]);
+		}
+		message_end();
+		g_sent[id] = out;
+		g_sent_at[id] = now;
+	}
+}
+
+/// The NEARBY AI menu's last rows, for a leader: his squad's order where he looks.
+public st_menu_ctx(id, ent, kind)
+{
+	if (kind != ST_CTX_NEARBY || !active() || !get_pcvar_num(g_cv_order) || !g_party[id] || g_lead[g_side[id]][g_party[id]] != id)
+	{
+		return;
+	}
+	st_menu_row(STM_ON | STM_GAP, "Squad: attack there", "where you look", "", "attack");
+	st_menu_row(STM_ON, "Squad: defend there", "where you look", "", "defend");
+	st_menu_row(STM_ON, "Squad: go there", "where you look", "", "go");
+	if (g_ord[g_side[id]][g_party[id]])
+	{
+		st_menu_row(STM_ON, "Squad: back to me", "", "", "back");
 	}
 }
 
@@ -740,6 +1087,7 @@ forget(id)
 	g_told[id] = false;
 	g_dead[id] = false;
 	g_live_at[id] = 0.0;
+	g_sent[id][0] = 0;
 }
 
 /* ---- what a person asks for -------------------------------------------------------------------------------------------------- */
@@ -816,6 +1164,14 @@ bool:go_lead(id, why[], len)
 bool:ask(id, const what[], n, line[], len)
 {
 	new bool:done = false, side = st_side(id);
+	static const orders[][] = { "back", "attack", "defend", "go" };
+	for (new k = 0; k < sizeof orders; k++)
+	{
+		if (equali(what, orders[k]))
+		{
+			return order_ask(id, k, line, len);
+		}
+	}
 	if (equali(what, "leave"))
 	{
 		done = go(id, 0, false, line, len);
@@ -840,7 +1196,7 @@ bool:ask(id, const what[], n, line[], len)
 	}
 	else
 	{
-		copy(line, len, "Say .party leave, .party join <number> or .party lead.");
+		copy(line, len, "Say .party leave, join <number>, lead, attack, defend, go or back.");
 	}
 	if (done)
 	{
@@ -990,6 +1346,12 @@ public st_menu_do(id, tab, page, ent, const action[])
 {
 	#pragma unused page
 	#pragma unused ent
+	if (tab == -1 && g_have_core && st_active())
+	{
+		answer(id, action, 0);   // a row of the NEARBY AI menu
+		st_menu_close(id);
+		return;
+	}
 	if (tab != ST_TAB_TEAM || !g_have_core || !st_active())
 	{
 		return;

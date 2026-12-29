@@ -92,6 +92,25 @@ stock bool:St_PartyBotFree(bool:alive, bool:same_side, bool:seated, bool:busy, b
 	return alive && same_side && !seated && !busy && !others && (!ordered || ai_commands);
 }
 
+/* ---- the leader's order ---------------------------------------------------------------------------------------------------------- */
+
+#define ST_PARTY_ATTACK 1    // the wire's numbers too (H9StNote op 23, client.dll h9_strategy_calc.h ParseSquad)
+#define ST_PARTY_DEFEND 2
+#define ST_PARTY_GO     3
+
+/**
+ * Whether a leader's order is over and his bots come back to him. secs: since he gave it; there: seconds since the last of them had done it
+ * (-1: one is still at it). A defence stands until he says so.
+ */
+stock bool:St_PartyOrderOver(order, secs, there)
+{
+	if (order == ST_PARTY_DEFEND)
+	{
+		return false;
+	}
+	return order < ST_PARTY_ATTACK || order > ST_PARTY_GO || there >= 12 || secs >= 120;
+}
+
 /* ---- where a bot of a squad stands about its leader --------------------------------------------------------------------------- */
 
 #define ST_PARTY_NEAR   130   // nearer his leader than this he is in the way

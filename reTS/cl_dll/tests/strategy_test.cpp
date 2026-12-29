@@ -1056,11 +1056,38 @@ static void CheckFourSides()
 	CHECK(b1.To(m) && m.buildings[0].side == 2 && m.buildings[0].flags == BLD_STANDING);
 }
 
+static void CheckSquad()
+{
+	Squad s;
+	Msg m;
+	m.Byte(OP_SQUAD).Byte(2).Byte(3).Byte(32).Byte(3).Byte(2).Short(-1200).Short(4000).Short(64);
+	CHECK(ParseSquad(m.b.data(), (int)m.b.size(), s) && s.mates == (1u << 2 | 1u << 31) && s.leader == 3 && s.order == 2 && s.x == -1200 && s.y == 4000 && s.z == 64);
+	CHECK(!ParseSquad(m.b.data(), (int)m.b.size() - 1, s) && s.order == 2); // cut short: the last one stands
+	Msg far;
+	far.Byte(OP_SQUAD).Byte(1).Byte(33).Byte(1).Byte(0);
+	CHECK(!ParseSquad(far.b.data(), (int)far.b.size(), s));
+	s.at = 100;
+	CHECK(s.Shown(101) && !s.Shown(100 + SQUAD_LIFE) && !s.Shown(50));
+	static Model d;
+	Clear(d);
+	d.nMarks = MAX_MARKS;
+	PutSquad(d, s, 101);
+	CHECK(d.nMarks == MAX_MARKS && d.marks[MAX_MARKS - 1].kind == MARK_SQUAD_DEFEND && d.marks[MAX_MARKS - 1].x == -1200);
+	Unit mate = {3, UNIT_MATE, 1, 0, 0, 0, 0, 0}, other = {4, UNIT_MATE, 1, 0, 0, 0, 0, 0}, foe = {3, UNIT_ENEMY, 2, 0, 0, 0, 0, 0}, car = {201, UNIT_VEHICLE, 1, 0, 0, 0, 0, 0};
+	CHECK(OfSquad(d, mate) && !OfSquad(d, other) && !OfSquad(d, foe) && !OfSquad(d, car));
+	Msg none;
+	none.Byte(OP_SQUAD).Byte(0).Byte(0).Byte(0);
+	CHECK(ParseSquad(none.b.data(), (int)none.b.size(), s) && !s.Shown(0));
+	PutSquad(d, s, 0);
+	CHECK(d.squad == 0);
+}
+
 int main(int argc, char** argv)
 {
 	setvbuf(stdout, nullptr, _IONBF, 0);
 	CheckFeed();
 	CheckFourSides();
+	CheckSquad();
 	CheckRadarMath();
 	CheckSpotting();
 	CheckMarkers();
