@@ -12,10 +12,16 @@ class CBaseEntity;
 class CBasePlayer;
 CBaseEntity* H9Vehicle_AimedAt(CBasePlayer* pPlayer); // PlayerUse found nothing near: the vehicle he looks at, within its E menu's reach
 // an anti-air missile (h9_veh_missile, a rocket launcher's rocket with a lock): the vehicle a player's launcher has a lock on now, NULL none; the
-// missile's turn towards it (false: lost, fly on straight; near: go off); what one does to what it was after (st_aa_damage)
+// missile's turn towards it, or towards the flares that drew it off (false: lost, fly on straight; near: go off, at no target when it was the
+// flares); what one does to what it was after (st_aa_damage). One lock gives H9VehSeekOf's vehicle once: the next rockets fly straight.
 class EHANDLE;
+struct SeekFlare // the flares a missile went after
+{
+	Vector at;
+	float since = 0; // 0: none
+};
 CBaseEntity* H9VehSeekOf(CBaseEntity* pPlayer);
-bool H9VehSeek(EHANDLE& target, const Vector& at, Vector& vel, float dt, bool& near_);
+bool H9VehSeek(EHANDLE& target, SeekFlare& flare, const Vector& at, Vector& vel, float dt, bool& near_);
 float H9VehSeekDamage();
 bool H9VehShellGib(); // h9_veh_shell_gib: whom a shell or a rocket strikes and kills bursts (H9Gore_Burst)
 // The people in the seats a bullet can reach (h9_vehicle_calc.h ExposedOf). RiderTrace: a round's way from start to end, already traced into

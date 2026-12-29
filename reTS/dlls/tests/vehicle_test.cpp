@@ -901,6 +901,27 @@ static void TestPlatingDecoys()
 	}
 	Expect(nearest < SEEK_FUSE, "a missile meets a helicopter that flies straight on");
 	Near(sqrtf(vel.x * vel.x + vel.y * vel.y + vel.z * vel.z), SEEK_SPEED, 5, "it keeps its speed");
+	// flares half a second after the launch: in time from 1700 units, flying or hovering, too late from 700
+	for (int k = 0; k < 6; k++)
+	{
+		const bool far_ = k % 2 == 0;
+		const V3 own = Make(0, k < 2 ? 0.0f : k < 4 ? 500.0f : 1000.0f, 0);
+		V3 m = Make(0, 0, 0), h = far_ ? Make(1600, 0, 550) : Make(600, 0, 360), mv = SeekTurn(Make(SEEK_SPEED, 0, 0), h, own, 1), flare = {};
+		float past = 1e9f, burst = -1, drawn = -1;
+		for (float clock = 0; clock < 4 && burst < 0; clock += 0.02f)
+		{
+			const V3 mid = Make(h.x, h.y, h.z + 62), to = drawn < 0 ? Sub(mid, m) : Sub(FlareAt(flare, clock - drawn), m);
+			past = fminf(past, sqrtf(Dot(Sub(mid, m), Sub(mid, m))));
+			if (sqrtf(Dot(to, to)) < SEEK_FUSE + SEEK_SPEED * 0.01f)
+				burst = sqrtf(Dot(Sub(mid, m), Sub(mid, m)));
+			else if (drawn < 0 && clock >= 0.5f && SeekDecoyed(sqrtf(Dot(to, to))))
+				drawn = clock, flare = h;
+			else
+				mv = SeekTurn(mv, to, drawn < 0 ? own : Make(0, 0, -FLARE_FALL), 0.02f);
+			m = Add(m, Mul(mv, 0.02f)), h = Add(h, Mul(own, 0.02f));
+		}
+		Expect(far_ ? past > 200 : burst >= 0 && burst < SEEK_FUSE + 20, far_ ? "flares in time draw it off" : "flares too late do not");
+	}
 	// the gunship: four crew guns and two seats more; a design's three slots are its pods, its nose and the pair of doors
 	const Type& gs = TypeOf(TYPE_GUNSHIP);
 	Expect(TypeByName("gunship") == TYPE_GUNSHIP && TypeByName("-") == TYPE_NONE && TypeByClassname("h9_veh_gunship") == TYPE_GUNSHIP && !HasRow(TYPE_WALKER), "the gunship's row");

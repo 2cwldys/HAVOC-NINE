@@ -1355,6 +1355,12 @@ inline V3 SeekTurn(V3 vel, V3 to, V3 targetVel, float dt)
 	return Make((a.x * p + b.x * q) * speed, (a.y * p + b.y * q) * speed, (a.z * p + b.z * q) * speed);
 }
 
+// Flares against a missile on its way: it goes after them and bursts there. Dropped too late, with the missile this near, they do not draw it off.
+// They fall from under the machine, clear of it by the time the missile is there.
+const float SEEK_SURE = 450, FLARE_UNDER = 90, FLARE_FALL = 300, FLARE_BURN = 3;
+inline bool SeekDecoyed(float dist) { return dist >= SEEK_SURE; }
+inline V3 FlareAt(V3 dropped, float age) { return Make(dropped.x, dropped.y, dropped.z - FLARE_UNDER - FLARE_FALL * age); }
+
 // Smoke on a ground vehicle, flares on a helicopter: `most` charges, one back every `refill` seconds (0: at the depot alone).
 struct Decoys
 {

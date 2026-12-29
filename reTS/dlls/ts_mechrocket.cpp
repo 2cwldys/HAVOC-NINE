@@ -446,6 +446,7 @@ private:
 	float m_flDamage = -1.0f; // the light launcher's, below 0 the Mech's
 	float m_flDie = 0.0f; // the time it goes off in the air
 	EHANDLE m_hSeek;      // Strategy's anti-air lock: the helicopter it is after
+	SeekFlare m_flare;    //   ... or the flares that drew it off
 	EHANDLE m_hStruck;    // it reached it
 	EHANDLE m_hTouched;   // whom it struck, for the gore
 };
@@ -545,12 +546,12 @@ void CMechRocket::RocketThink()
 		Detonate();
 		return;
 	}
-	if (m_hSeek != 0)
+	if (m_hSeek != 0 || m_flare.since > 0)
 	{
 		bool bNear = false;
 		CBaseEntity *pTarget = m_hSeek;
 		Vector vecVelocity = pev->velocity;
-		if (H9VehSeek(m_hSeek, pev->origin, vecVelocity, 0.03f, bNear) && bNear)
+		if (H9VehSeek(m_hSeek, m_flare, pev->origin, vecVelocity, 0.03f, bNear) && bNear)
 		{
 			m_hStruck = pTarget;
 			Detonate();

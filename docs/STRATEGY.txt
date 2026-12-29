@@ -2059,7 +2059,7 @@ guesses.
   HOW HE FLIES: he climbs over the highest thing ahead of him, five lanes wide and as far ahead as he needs to stop, stays under the
   ceiling, goes round what is too high to cross, keeps his height apart from other aircraft's and turns away from one that comes near.
   At a landing place he looks at the ground again on the way down and goes up again if somebody stands there.
-  FLARES: half a second after a missile is on its way to him he drops one.
+  FLARES: half a second after a missile is on its way to him he drops one: in time for one fired from about 1500 units and more.
   THE DOOR GUNS AND THE CHIN GUN: h9_veh_aigunner <vehicle> <soldier> <seat 1..> puts an AI soldier at them (h9_veh_soldier_gun 1). He
   fires at what he sees within the gun's arc and reach (doors 2,500, chin 3,500), never with one of his side in the line, and no
   farther than the weather lets a player see. Door guns: men, buggies, helicopters; the chin gun armour and buildings too while more
@@ -2186,9 +2186,12 @@ guesses.
 
 8.15 As built: anti-air (st_aa.amxx, mp.dll; research 19)
   * THE ROCKET LAUNCHER (the Heavy's): with the research, the sight held on an enemy helicopter within 6000 units for 1.5 seconds locks.
-    The rocket fired then follows it. The pilot hears and sees the lock. Looking away, losing sight of it or its flares end the lock.
+    The next rocket fired follows it, and that rocket spends the lock: the others of the salvo fly straight, until the sight has been held on it
+    for as long again. The pilot hears and sees the lock. Looking away, losing sight of it or its flares end the lock.
   * A missile does 800: two bring down a transport, three a gunship. It turns 126 degrees a second, so a hard turn close by sheds it.
-  * FLARES: every helicopter carries 2 charges (G in the pilot's seat), one back every 20 seconds.
+  * FLARES: every helicopter carries 2 charges (G in the pilot's seat), one back every 20 seconds. A missile on its way goes
+    after the flares and bursts there, under and behind the machine. With the missile nearer than 450 units they come too late: it stays on the
+    machine. The same for every aircraft and for both missiles, the tower's and the launcher's.
   * mp.dll has the missile for the Anti-Air Tower too (h9_veh_missile). The Mech's launcher has no lock.
 
 8.16 The gunship (mp.dll and client.dll: h9_veh_gunship)

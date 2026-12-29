@@ -380,6 +380,7 @@ public:
 	bool m_bGuided = false; // a missile: it turns to where the gun that fired it points
 	bool m_bRocket = false; // a missile or a rocket pod's: reactive and cage armour work on it
 	EHANDLE m_hSeek;        // an anti-air missile: the helicopter it is after (H9VehSeek)
+	SeekFlare m_flare;      //   ... or the flares that drew it off
 	float m_flDie = 0;
 	Vector m_vecLast;
 	float m_flLast = 0;
@@ -481,7 +482,6 @@ void CH9VehShell::ArcFly()
 
 static bool GunPoint(CBaseEntity* pVehicle, Vector& at); // below CH9Vehicle
 static bool SmokedNear(CBaseEntity* pFrom); // the gun points at a vehicle in its own smoke
-bool H9VehSeek(EHANDLE& target, const Vector& at, Vector& vel, float dt, bool& close_);
 static const float MISSILE_TURN = 1.6f;                  // radians a second a guided missile turns
 
 void CH9VehShell::Fly()
@@ -519,12 +519,12 @@ void CH9VehShell::Fly()
 		if (angle > 0.001f && angle < 1.6f) // past it already: straight on
 			pev->velocity = (now + (to - now) * Clamp(MISSILE_TURN * dt / angle, 0, 1)).Normalize() * speed;
 	}
-	if (m_hSeek != 0)
+	if (m_hSeek != 0 || m_flare.since > 0)
 	{
 		bool near_ = false;
 		Vector vel = pev->velocity;
 		CBaseEntity* pTarget = m_hSeek;
-		if (H9VehSeek(m_hSeek, pev->origin, vel, dt, near_) && near_)
+		if (H9VehSeek(m_hSeek, m_flare, pev->origin, vel, dt, near_) && near_)
 		{
 			Detonate(pev->origin, Vector(0, 0, 1), pTarget);
 			return;
@@ -2522,19 +2522,35 @@ void CH9Vehicle::Threaten(bool missile, float share)
 	}
 }
 
-// An anti-air missile's turn: its velocity led to where the vehicle will be. False, and no target any more: the vehicle is gone, a wreck or in its
-// flares, so the missile flies straight on. close_: near enough to go off.
-bool H9VehSeek(EHANDLE& target, const Vector& at, Vector& vel, float dt, bool& close_)
+// An anti-air missile's turn: its velocity led to where the vehicle will be, or to the flares it dropped in time (SeekDecoyed). False, and no target
+// any more: the vehicle is gone or a wreck, or the flares are burnt out, so the missile flies straight on. close_: near enough to go off.
+bool H9VehSeek(EHANDLE& target, SeekFlare& flare, const Vector& at, Vector& vel, float dt, bool& close_)
 {
 	CH9Vehicle* v = VehicleOf(target);
 	close_ = false;
-	if (!v || v->IsWreck() || v->Smoked())
+	const Vector mid = v ? v->pev->origin + Vector(0, 0, v->T().height * 0.5f) : at;
+	if (v && !v->IsWreck() && v->Smoked() && SeekDecoyed((mid - at).Length()))
+	{
+		flare.at = v->pev->origin;
+		flare.since = gpGlobals->time;
+		v = NULL;
+	}
+	if (!v || v->IsWreck())
 	{
 		target = NULL;
-		return false;
+		const float age = gpGlobals->time - flare.since;
+		if (flare.since <= 0 || age > FLARE_BURN)
+		{
+			flare.since = 0;
+			return false;
+		}
+		const Vector burns = V(FlareAt(W(flare.at), age));
+		close_ = (burns - at).Length() < SEEK_FUSE + vel.Length() * dt * 0.5f;
+		if (!close_)
+			vel = V(SeekTurn(W(vel), W(burns - at), Make(0, 0, -FLARE_FALL), dt));
+		return true;
 	}
 	v->Threaten(true, 1);
-	const Vector mid = v->pev->origin + Vector(0, 0, v->T().height * 0.5f);
 	const float speed = vel.Length();
 	if ((mid - at).Length() < SEEK_FUSE + speed * dt * 0.5f)
 	{
@@ -4767,11 +4783,13 @@ static void CmdShot()
 	GroundBlast(pentFrom, at, way, 0.7f);
 }
 
-// h9_rocket_seek <player> <vehicle|0>: his rocket launcher has a lock on it: a rocket he fires within half a second goes after it.
+// h9_rocket_seek <player> <vehicle|0>: his rocket launcher has a lock on it: the next rocket he fires within half a second goes after it, and no other
+// until the lock was let go (0) and made again.
 static struct
 {
 	EHANDLE target;
 	float until;
+	bool spent; // a rocket has gone with it
 } s_seek[MAX_PLAYERS + 2];
 static void CmdSeek()
 {
@@ -4779,15 +4797,25 @@ static void CmdSeek()
 	if (!p)
 		return;
 	CH9Vehicle* v = ArgVehicle(2);
-	s_seek[p->entindex()].target = v;
-	s_seek[p->entindex()].until = gpGlobals->time + 0.5f;
+	auto& s = s_seek[p->entindex()];
+	if (!v)
+		s.spent = false;
+	else if (s.spent && gpGlobals->time <= s.until && s.until <= gpGlobals->time + 1)
+		v = NULL;
+	else
+		s.spent = false;
+	s.target = v;
+	s.until = gpGlobals->time + 0.5f;
 }
 CBaseEntity* H9VehSeekOf(CBaseEntity* pPlayer)
 {
 	const int i = pPlayer ? pPlayer->entindex() : 0;
 	if (i < 1 || i > MAX_PLAYERS || gpGlobals->time > s_seek[i].until || s_seek[i].until > gpGlobals->time + 1)
 		return NULL;
-	return s_seek[i].target;
+	CBaseEntity* v = s_seek[i].target;
+	s_seek[i].target = NULL;
+	s_seek[i].spent = s_seek[i].spent || v != NULL;
+	return v;
 }
 float H9VehSeekDamage() { return Clamp(StCvar("st_aa_damage", SEEK_DAMAGE), 0, 10000); }
 
