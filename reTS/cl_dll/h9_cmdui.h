@@ -140,6 +140,7 @@ struct Atlas
 	float ascent = 0, descent = 0;
 	int capH = 0;      // the height of a capital H, the line the text is placed by
 	Glyph g[256];
+	float used = 0;    // when it was drawn from last (Ui::Now)
 	std::vector<short> kern; // 96 x 96 pairs of printable ASCII, in 1/64 px; empty when the face has no kern table
 	float Kern(unsigned char a, unsigned char b) const
 	{
@@ -159,6 +160,8 @@ struct Gfx
 	virtual void Tris(int tex, const Vtx* v, int n, bool add) = 0;
 	// a texture from a white-with-alpha RGBA picture: its handle, 0 when it cannot
 	virtual int Upload(const char* name, int w, int h, const uint8_t* rgba) = 0;
+	// gives such a texture back (the name it was uploaded under)
+	virtual void Free(int tex, const char* name) { (void)tex, (void)name; }
 	// the font file's bytes (resource/fonts/h9ui/<file>); false when it is not there
 	virtual bool LoadFile(const char* file, std::vector<uint8_t>& out) = 0;
 	// what is drawn from here on keeps its colours whatever colour the player gives H9's panels (an item's tier), until it is called with false
@@ -433,8 +436,12 @@ public:
 	// at x, y, in its own colours. False when there is no such frame (or no textures).
 	bool SpriteFrame(const char* file, int frame, float x, float y, int px, int a);
 
-	// the atlases kept (rebaked when the scale changes)
-	Atlas* AtlasFor(int face, int px);
+	// The atlas of a face at a size. MAX_ATLASES are kept (h9_cmdui.cpp): over that the one not drawn from for the longest makes room, and while all
+	// are in use the face's nearest size is given. k: what its measures are to be multiplied by then, else 1. Null only when the font cannot be read.
+	Atlas* AtlasFor(int face, int px, float& k);
+	// Gives every atlas's texture back: the painter is about to go.
+	void Drop();
+	int Atlases() const { return (int)atlases.size(); }
 
 	// geometry helpers for the kit
 	static void Chamfer(Pt* out, float x, float y, float w, float h, float tl, float tr, float br, float bl, int& n)

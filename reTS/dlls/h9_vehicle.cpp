@@ -66,6 +66,7 @@
 #include "decals.h"
 #include "ts_utils.h" // TSExplosion
 #include "ts_gamerules.h" // TSGameRules: the sides' models
+#include "ts_weapons.h"   // TSHeldType, TSDrawAgain
 #include "h9_gore.h"  // H9Gore_Burst
 #include "h9_vehicle.h"
 #include "h9_towerman.h"
@@ -808,6 +809,7 @@ private:
 	string_t m_iszDesign = 0;
 	// crew
 	EHANDLE m_hCrew[MAX_VEH_SEATS];
+	int m_iHeld[MAX_VEH_SEATS] = {}; // the weapon each held as he got in: in his hands again as he gets out
 	int m_iLastButtons[MAX_VEH_SEATS] = {};
 	bool m_bUsePressed[MAX_VEH_SEATS] = {};
 	int m_iCrewSent[MAX_VEH_SEATS] = {}; // what H9VehCrew last said of each seat, and when it says it again
@@ -1462,6 +1464,7 @@ bool CH9Vehicle::Board(CBasePlayer* pPlayer, int seat)
 		return false;
 	m_hCrew[seat] = pPlayer;
 	pPlayer->m_pTank = this;
+	m_iHeld[seat] = TSHeldType(pPlayer);
 	if (pPlayer->m_pActiveItem)
 		pPlayer->m_pActiveItem->Holster();
 	pPlayer->pev->weaponmodel = 0;
@@ -1632,6 +1635,7 @@ void CH9Vehicle::Leave(CBasePlayer* pPlayer, bool dead)
 		pPlayer->pev->takedamage = DAMAGE_AIM;
 		pPlayer->pev->angles = Vector(0, pPlayer->pev->v_angle.y, 0);
 		pPlayer->pev->fixangle = 1;
+		TSDrawAgain(pPlayer, m_iHeld[seat]);
 		pPlayer->EquipWeapon();
 	}
 	else if (h9_veh_crew_bodies.value != 0 && !m_bWreck)
@@ -1660,6 +1664,7 @@ bool CH9Vehicle::SwitchSeat(CBasePlayer* pPlayer, int seat)
 		return false;
 	m_hCrew[seat] = pPlayer;
 	m_hCrew[from] = NULL;
+	m_iHeld[seat] = m_iHeld[from];
 	pPlayer->pev->takedamage = SeatOpen(seat) ? DAMAGE_AIM : DAMAGE_NO;
 	m_iLastButtons[seat] = pPlayer->pev->button;
 	m_bUsePressed[seat] = false;

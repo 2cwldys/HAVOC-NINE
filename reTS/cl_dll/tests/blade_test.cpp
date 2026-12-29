@@ -213,6 +213,18 @@ static void Wire()
 	WriteKey(key, sizeof(key), n);
 	n.marks = true;
 	CHECK(ReadKey(key, n) && !n.marks && ReadKey("150,200,600", n) && n.marks);
+	// the stamina: back faster at a walk, not at all at a run; a key without it is as before
+	CHECK(ReadKey("150,200,600,1,0", n) && n.walk == 1.0f && n.run == 1.0f && Refill(n, 300, 270) == 1.0f);
+	n.walk = 2.0f;
+	n.run = 0.0f;
+	char longest[40];
+	WriteKey(longest, sizeof(longest), n);
+	Numbers m;
+	CHECK(ReadKey(longest, m) && m.walk == 2.0f && m.run == 0.0f && m.strike == n.strike);
+	CHECK(Refill(m, 0, 270) == 2.0f && Refill(m, 81, 270) == 2.0f && Refill(m, 135, 270) == 2.0f && Refill(m, 189, 270) == 0.0f && Refill(m, 270, 270) == 0.0f && Refill(m, 270, 0) == 0.0f);
+	n.strike = 1.0f, n.quick = 2.0f, n.full = 5.0f, n.walk = n.run = 10.0f;
+	WriteKey(longest, sizeof(longest), n);
+	CHECK(ReadKey(longest, m) && m.run == 10.0f && m.full == 5.0f);
 	CHECK(!ReadKey("", n) && !ReadKey(nullptr, n) && !ReadKey("x", n) && !ReadKey("1,2", n) && !ReadKey("-1,2,3", n));
 }
 

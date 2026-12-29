@@ -3573,6 +3573,24 @@ void TSLastInv(CBasePlayer *pPlayer)
 	pGun->SelectWeapon(pGun->m_lastType);
 }
 
+// H9: a vehicle puts his weapon away (Holster leaves him bare hands) and gives it back: what he holds, and that weapon drawn again. One he picked
+// meanwhile stays, and so does his last weapon (lastinv).
+int TSHeldType(CBasePlayer *pPlayer)
+{
+	CTSGun *pGun = GetPlayerTSGun(pPlayer);
+	return pGun ? pGun->m_weaponType : TSW_MELEE;
+}
+
+void TSDrawAgain(CBasePlayer *pPlayer, int type)
+{
+	CTSGun *pGun = GetPlayerTSGun(pPlayer);
+	if (!pGun || type <= TSW_MELEE || type >= TSW_COUNT || pGun->m_weaponType != TSW_MELEE || !pGun->IsOwned(type))
+		return;
+	const int last = pGun->m_lastType;
+	pGun->SelectWeapon(type);
+	pGun->m_lastType = last;
+}
+
 // Infinite-clip powerup hook (PlayerAddPowerUp) — multiply the held weapon's reserve.
 bool TSMultiplyClips(CBasePlayer *pPlayer)
 {
@@ -3666,6 +3684,8 @@ void CTSGun::StrategyToolUse()
 		return;
 	if (!torch && !(m_pPlayer->m_afButtonPressed & IN_ATTACK))
 		return; // the kit: once a press
+	if (torch)
+		m_pPlayer->m_TSAnim.Animate(m_pPlayer, TSA_FIRE); // the others see him aim and work, as with a gun that fires; his own view: ev_ts.cpp
 	UTIL_MakeVectors(m_pPlayer->pev->v_angle + m_pPlayer->pev->punchangle);
 	const Vector src = m_pPlayer->GetGunPosition();
 	Vector at = src;

@@ -1979,3 +1979,15 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    Miner and his laser) stood there with empty hands. Its origin is 0 in the packets now, and is sent when the game has another.
    BUILT 2026-12-28 (1702912 bytes): mp.dll SHA256
    DEF5CFB282CC17095CE2D1837FE4F0F802BD4AF8B914CC4EFDC74B2D076923FE.
+
+183. Strategy: the last weapon after a vehicle, the torch in use, the buggy's third seat (2026-12-28; branch tester-fixes; with client.dll item 399)
+   h9_vehicle.cpp, ts_gun.cpp TSHeldType, TSDrawAgain: whoever gets out of a vehicle has the weapon in his hands again that he held when he got in, also
+   after a change of seat. Putting it away on the way in had left him with bare hands.
+   ts_gun.cpp StrategyToolUse: each stroke of the Sapper's Torch (and each press of the planner) plays the aiming movement of the body, so that the
+   others see him work.
+   h9_blade.cpp, player.cpp: h9_blade_walk (1: Duel mode, 2: every mode, 0: never): the katana's stamina comes back h9_blade_refill_walk (2) times as
+   fast at a walk and h9_blade_refill_run (0) times at a run (more than 0.6 of the full speed). Bots walk while they get their breath back.
+   tests\blade_test.cpp 2352 checks.
+   h9_vehicle_calc.h: the buggy has a third seat, a passenger's, beside the driver and open like the other two. tests\vehicle_test.cpp 2014 checks.
+   BUILT 2026-12-28 (1703936 bytes): mp.dll SHA256
+   4F02E40A0122B50272507EABD74965B7EA288A892EABD34B3E60155623F776FB.

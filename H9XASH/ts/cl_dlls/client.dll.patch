@@ -3689,3 +3689,25 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    Drawn with tests\render_radiomsg_v2.cpp at 1920x1080 and 800x600. Not seen in a running game yet.
    BUILT 2026-12-28 (4784640 bytes): client.dll SHA256
    A625582578485C2C8C66120D19F2BB10AAD87DE93AD8A72947A6D42CED148C74.
+
+398. The radar of roleplay and adventure (2026-12-28; docs\ARP_RADAR.txt).
+   h9_arpradar.cpp, h9_arpradar_calc.h, h9_arpradar_v2.h: at the top left the map round the player by the level he is on, and whom the server lets him
+   see (the user message H9Radar, ARP_H9Radar.amxx). gfx\overviews\<map>.lvl says which level a spot belongs to, <map>_l<n>.spr is its picture; the
+   level changes a third of a second after he has come to another, and fades. A map with one picture shows that, one without a dark disc.
+   h9_arp_radar 1, h9_arp_radar_size 20, h9_arp_radar_range 1500, h9_arp_radar_rotate 1, h9_arp_radar_toggle.
+   It is the window "radar" of h9_windows.cpp: the mouse moves it. While it is in its corner the weapon bar stands right of it (BarShift, ts_weaponbar.cpp
+   and h9_windows.cpp) and the status panel under it (h9_arphud.cpp).
+   _h9arpvgui is 3 while the new panels are on: the server tells only those games. Strategy's radar is as it was.
+   The rules and the look: tests\render_arpradar_v2.cpp, at 1920x1080 and 800x600.
+   With this build, 399.
+
+399. The new font everywhere, the torch in use, the buggy's third seat (2026-12-28).
+   h9_cmdui.cpp: a map had room for 48 sizes of letters; a size asked for after that was drawn with the old HUD font until the map changed (the small
+   number of the ammunition in Strategy). There is room for 96 now, one that has not been used for 2 seconds makes room, and when all are in use the
+   nearest size of the same face is scaled. tests\render_cmdui.cpp <fonts> many.
+   ev_ts.cpp EV_H9StWork: the Sapper's Torch plays its working movement in the hands at each stroke (it was held still).
+   h9_vehcrew_calc.h: the buggy's passenger sits beside the driver.
+   h9_blade_hud.cpp, ts_ammo.cpp: in Duel mode the stamina bar comes back faster at a walk and not at a run, by the factors the server sends in the
+   physics key h9bl (common/h9_blade.h).
+   BUILT 2026-12-28 (4803072 bytes): client.dll SHA256
+   FEE23AA33D55BB32A60670F510235CA18B2BCCE600B52EC18D9B69613EDE65D1.

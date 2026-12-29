@@ -14,6 +14,7 @@
 #include "h9_sthud.h" // H9StHud_ObjectiveShown, H9StHud_ObjectiveBottom: Strategy's cluster at the top
 #include "h9_teamsel.h" // the side menu on a Strategy map is the team select window
 #include "h9_arpinv.h" // H9ArpInv_Wanted: the protocol a game says
+#include "h9_arpradar.h" // H9ArpRadar_Wanted
 #include "h9_arpshop.h" // H9ArpShop_Tell
 #include "h9_faction.h"
 #include "h9_arpctx.h" // H9ArpCtx_Wanted: and whether it has the context menu
@@ -50,7 +51,7 @@ namespace
 cvar_t* s_cvEnabled; // cl_h9_vgui: 0 refuses every server panel
 cvar_t* s_cvInfo;    // _h9vgui: the userinfo key the server reads, the protocol version or 0
 cvar_t* s_cvArp;     // cl_h9_arpvgui: 0 keeps Apollo RP's menus as the text menu, 1 draws them as panels
-cvar_t* s_cvArpInfo; // _h9arpvgui: the userinfo key the server reads for it, 1 or 0; 2: it draws the radio's plates too (h9_radiomsg.cpp)
+cvar_t* s_cvArpInfo; // _h9arpvgui: the userinfo key the server reads for it, 1 or 0; 2: it draws the radio's plates too (h9_radiomsg.cpp); 3: and the radar (h9_arpradar.cpp)
 cvar_t* s_cvTop;     // cl_h9_vgui_top: where the safe area starts, in pixels from the top, 0 for the default
 cvar_t* s_cvMarks;   // cl_h9_marks: 0 draws no mark, on the world or in the row
 cvar_t* s_cvStrip;   // cl_h9_marks_strip: 0 draws no row of marks under the top stack
@@ -1176,7 +1177,7 @@ void SyncUserinfo()
 	if (s_cvArp && s_cvArpInfo)
 	{
 		char arp[4];
-		snprintf(arp, sizeof(arp), "%d", s_cvArp->value != 0.0f ? (Enabled() && H9ArpUi_On() ? 2 : 1) : 0);
+		snprintf(arp, sizeof(arp), "%d", s_cvArp->value != 0.0f ? (Enabled() && H9ArpUi_On() ? (H9ArpRadar_Wanted() ? 3 : 2) : 1) : 0);
 		if (!s_cvArpInfo->string || 0 != strcmp(s_cvArpInfo->string, arp))
 			gEngfuncs.Cvar_Set("_h9arpvgui", arp);
 	}

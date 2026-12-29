@@ -24,6 +24,7 @@ bool H9Blade_Spent(CBasePlayer* pPlayer);   // his stamina is gone: the next blo
 void H9Blade_Struck(CBasePlayer* pPlayer);  // a blow got through to him
 void H9Blade_Emptied(CBasePlayer* pPlayer); // his stamina just ran out
 bool H9Blade_Stamina(CBasePlayer* pPlayer, float dt); // PreThink: a held guard's price; true while the bar does not refill
+float H9Blade_Refill(CBasePlayer* pPlayer);  // times 15 a second that it refills now (h9_blade_walk)
 bool H9Blade_Hold(CBasePlayer* pAttacker, CBasePlayer* pVictim); // a katana's cut: a clash or a guard took it
 bool H9Blade_Deflects(CBasePlayer* pVictim, CBaseEntity* thrown, int type); // his guard, just in time, knocked a thrown blade to the floor
 bool H9Blade_HoldKnife(CBasePlayer* pAttacker, CBasePlayer* pVictim);

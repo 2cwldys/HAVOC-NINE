@@ -66,7 +66,8 @@ POINTS = {
         "guns": [gun("mg", "turret", "gun", (-25, 0, 85), 85.4, (8, 0, 85.4))],
         "wheels": [{"name": "driver", "bone": "hull", "at": (25, 16, 47.5), "normal": (-0.741, 0, 0.671), "radius": 6.7, "modelled": True}],
         "seats": [seat("driver", "sit", (4, 16, 29), (9.5, 16, 59), (35, 16, 18.7), lean=-4),
-                  gunner("gunner", "mg", "stand", (-44.2, 0, 69), (-43.8, 0, 30))]},
+                  gunner("gunner", "mg", "stand", (-44.2, 0, 69), (-43.8, 0, 30)),
+                  seat("passenger", "sit", (4, -16, 29), (9.5, -16, 59), (35, -16, 18.7), lean=-4)]},
     "st_arty": {
         # no gun of his own: his palms rest on the front of his hatch's ring (its top is at z 130.1), the hands flat, pointing forward
         "grips": [grip("hatch_left", "turret", (-48.5, 30, 130.1), axis=(0, 1, 0), radius=0.6, length=4.0), grip("hatch_right", "turret", (-48.5, 20, 130.1), axis=(0, 1, 0), radius=0.6, length=4.0)],

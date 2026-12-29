@@ -70,6 +70,7 @@
 #include "h9_arphud_v2.h" // the kinds of line, the segments, and the panels in the new look (cl_h9_arp_ui)
 #include "h9_cmdui_engine.h" // H9CmdUi_ArpFrame
 #include "h9_arpinv.h" // H9ArpUi_On
+#include "h9_arpradar.h" // H9ArpRadar_Under
 #include "h9_usehint.h" // H9UseHint_FromText
 
 #include <string.h>
@@ -2194,7 +2195,7 @@ int PanelRow(const HudSlot& s)
 int BarClearance(int x0, int x1)
 {
 	const int bottom = gHUD.m_TSWeaponBar.DrawnBottom(x0, x1);
-	return bottom > 0 ? bottom + BAR_GAP : 0;
+	return Max(bottom > 0 ? bottom + BAR_GAP : 0, H9ArpRadar_Under(x0, x1)); // and under the radar, while that is in its corner
 }
 
 // The push of the weapon bar (pixels) goes to its target in about a fifth of a second, so a panel slides when the bar gains or loses

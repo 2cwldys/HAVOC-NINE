@@ -2214,7 +2214,7 @@ void CBasePlayer::PreThink()
 		if (!H9Blade_Stamina(this, flDecay) && m_flMeleeBar < 100.0f)
 		{
 			// the original adds the raw (unscaled) delta on a negative-bar sentinel; kept verbatim
-			m_flMeleeBar += (m_flMeleeBar >= -0.001f) ? flDecay * 15.0f : flDecay;
+			m_flMeleeBar += (m_flMeleeBar >= -0.001f) ? flDecay * 15.0f * H9Blade_Refill(this) : flDecay;
 			if (m_flMeleeBar >= 100.0f)
 				m_flMeleeBar = 100.0f;
 		}

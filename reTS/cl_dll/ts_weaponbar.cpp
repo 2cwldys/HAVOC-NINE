@@ -29,6 +29,7 @@
 #include "parsemsg.h"
 #include "ts_hud.h"
 #include "demo_api.h"
+#include "h9_arpradar.h" // H9ArpRadar_BarShift: Roleplay's radar stands in the corner
 #include "h9_hands.h" // H9Hands_Carry
 #include "h9_sthud.h" // H9 Strategy: the bar in the command look
 #include "h9_stnote.h" // H9StNote_Live: a ghost being placed shuts it
@@ -661,7 +662,7 @@ void CHudTSWeaponBar::DrawBar(bool passive)
 	{
 		int r, g, b;
 		TSHud_Color(r, g, b);
-		const int x = col * 0x80 - 0x78;
+		const int x = col * 0x80 - 0x78 + H9ArpRadar_BarShift();
 		if (!passive)
 		{
 			const bool hlCol = col == m_selCol;
@@ -768,7 +769,7 @@ int CHudTSWeaponBar::DrawnBottom(int x0, int x1) const
 	int bottom = 0;
 	for (int col = 1; col <= 5; col++)
 	{
-		const int x = col * 0x80 - 0x78;
+		const int x = col * 0x80 - 0x78 + H9ArpRadar_BarShift();
 		if (x + 0x80 <= x0 || x >= x1)
 			continue;
 		if (!passive && bottom < 0x1c)

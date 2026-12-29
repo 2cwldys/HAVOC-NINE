@@ -47,6 +47,9 @@ static cvar_t h9_blade_cost_auto = {"h9_blade_cost_auto", "1.5"};     // times t
 static cvar_t h9_blade_cost_blocked = {"h9_blade_cost_blocked", "33"}; // a cut that was blocked, instead of the cut's own price
 static cvar_t h9_blade_cost_clash = {"h9_blade_cost_clash", "10"};    // each, instead of the cut's own price
 static cvar_t h9_blade_rest = {"h9_blade_rest", "0.6"};               // seconds after a cut before the stamina refills
+static cvar_t h9_blade_walk = {"h9_blade_walk", "1"};                // whoever walks gets his stamina back faster, whoever runs none: 1 in the Duel mode, 2 in every mode, 0 never
+static cvar_t h9_blade_refill_walk = {"h9_blade_refill_walk", "2"};  // times the usual 15 a second while he walks or stands
+static cvar_t h9_blade_refill_run = {"h9_blade_refill_run", "0"};    // and while he runs
 static cvar_t h9_blade_kick_wait = {"h9_blade_kick_wait", "3"};      // seconds from one jump kick with a blade in the hands to the next; 0: TS's own 0.7
 static cvar_t h9_blade_bot_parry = {"h9_blade_bot_parry", "50"};      // percent of the raised blades a bot guards against on the right side
 static cvar_t h9_blade_bot_throw = {"h9_blade_bot_throw", "4"};        // percent a second that a bot throws its blade at an enemy 160 to 500 units off
@@ -55,7 +58,7 @@ static cvar_t h9_blade_bot_windup = {"h9_blade_bot_windup", "0.3"};   // seconds
 static cvar_t h9_duel_indicators = {"h9_duel_indicators", "1"};       // 0: no player's game shows the directions of cuts and guards, his own or an enemy's
 static cvar_t h9_blade_log = {"h9_blade_log", "0"};                   // 1: every cut, block, clash and disarm in the console
 
-static cvar_t* const s_cvars[] = {&h9_blade, &h9_blade_kick_wait, &h9_blade_bot_throw, &h9_blade_bot_catch, &h9_blade_strike, &h9_blade_quick, &h9_blade_full, &h9_blade_quick_damage, &h9_duel_indicators, &h9_blade_charge, &h9_blade_arc, &h9_blade_perfect,
+static cvar_t* const s_cvars[] = {&h9_blade, &h9_blade_walk, &h9_blade_refill_walk, &h9_blade_refill_run, &h9_blade_kick_wait, &h9_blade_bot_throw, &h9_blade_bot_catch, &h9_blade_strike, &h9_blade_quick, &h9_blade_full, &h9_blade_quick_damage, &h9_duel_indicators, &h9_blade_charge, &h9_blade_arc, &h9_blade_perfect,
 	&h9_blade_cost_quick, &h9_blade_cost_charged, &h9_blade_cost_guard, &h9_blade_cost_hold, &h9_blade_cost_feint, &h9_blade_cost_block,
 	&h9_blade_cost_block_charged, &h9_blade_cost_perfect, &h9_blade_cost_auto, &h9_blade_cost_blocked, &h9_blade_cost_clash, &h9_blade_rest, &h9_blade_bot_parry, &h9_blade_bot_windup, &h9_blade_log};
 
@@ -73,7 +76,8 @@ struct Slot
 	float send;
 	float kick;    // game time from which he may jump kick again
 	float heavy;   // times the stamina all of it costs him, by the weapon he holds as the katana (Adventure); 0 is 1
-	char told[24]; // the physinfo key's value
+	bool ran;      // he ran when the bar was last told
+	char told[40]; // the physinfo key's value
 	// a bot
 	float hold;    // how long it holds this cut
 	int threat;    // whose raised blade it answers, and how
@@ -425,6 +429,14 @@ static void BotFeet(CBasePlayer* p, usercmd_s* cmd)
 		if (tr.flFraction < 1.0f)
 			t.side = -t.side;
 	}
+	// Where only a walk gives the stamina back it walks to get its breath: a tired one always, one that has less than it wants while the other is
+	// not at its blade's reach. It runs to cut
+	Numbers n;
+	if (mine != nullptr && phase == PHASE_IDLE && p->m_flMeleeBar < (dist > 200.0f ? 85.0f : 60.0f) && (tired || t.mood != MOOD_PRESS || dist > 200.0f) && H9Blade_Numbers(p, n) && n.run < n.walk)
+	{
+		ahead = V_min(V_max(ahead, -0.5f), 0.5f);
+		side = V_min(V_max(side, -0.3f), 0.3f);
+	}
 	cmd->forwardmove = ahead * pace;
 	cmd->sidemove = side * pace;
 	if (dist < FEET_NEAR || one != 0) // and in a duel never: a dive takes it out of the square
@@ -473,6 +485,11 @@ bool H9Blade_Numbers(CBasePlayer* pPlayer, Numbers& n)
 	n.quick = V_min(V_max(h9_blade_quick.value, 0.0f), 2.0f);
 	n.full = V_min(V_max(h9_blade_full.value, 0.0f), 5.0f);
 	n.marks = h9_duel_indicators.value != 0.0f;
+	if (h9_blade_walk.value >= 2.0f || (h9_blade_walk.value >= 1.0f && rests != nullptr && rests[0] != 0)) // the key is the Duel mode's
+	{
+		n.walk = V_min(V_max(h9_blade_refill_walk.value, 0.0f), 10.0f);
+		n.run = V_min(V_max(h9_blade_refill_run.value, 0.0f), 10.0f);
+	}
 	const CTSGun* g = GetPlayerTSGun(pPlayer);
 	n.bound = Of(pPlayer).heavy > 0.0f || TSWeaponBound(pPlayer, g != nullptr && Fights(g->m_weaponType) ? g->m_weaponType : TSW_KATANA); // an Adventure item's stand-in would be handed straight back
 	return true;
@@ -537,7 +554,7 @@ bool H9Blade_Stamina(CBasePlayer* p, float dt)
 	Slot& t = Of(p);
 	// what his own game may know of it (common/h9_blade.h ReadKey)
 	{
-		char key[24] = "";
+		char key[40] = "";
 		Numbers n;
 		if (H9Blade_Numbers(p, n))
 			WriteKey(key, sizeof(key), n);
@@ -584,7 +601,22 @@ bool H9Blade_Stamina(CBasePlayer* p, float dt)
 		t.rested = true;
 		p->UpdateMeleeBar(0.0f); // from here his game refills it as this one does
 	}
+	// from a walk to a run or back: his game reckons with his own speed, and is told where the bar stands
+	const bool runs = Running(p->pev->velocity.Length2D(), p->pev->maxspeed);
+	t.send -= dt;
+	if (runs != t.ran && t.send <= 0.0f && p->m_flMeleeBar >= 0.01f && p->m_flMeleeBar < 100.0f)
+	{
+		t.ran = runs;
+		t.send = SEND_EVERY;
+		p->UpdateMeleeBar(0.0f);
+	}
 	return false;
+}
+
+float H9Blade_Refill(CBasePlayer* p)
+{
+	Numbers n;
+	return Gun(p) != nullptr && H9Blade_Numbers(p, n) ? Refill(n, p->pev->velocity.Length2D(), p->pev->maxspeed) : 1.0f;
 }
 
 // ---- a blow and who stops it ---------------------------------------------------------------------------------------------------

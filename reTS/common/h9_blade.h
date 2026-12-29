@@ -22,6 +22,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define H9BLADE_KEY "h9bl"
 #define H9BLADE_REST_KEY "h9rest" // physinfo, "1": see Numbers::rests; "0" he fights; "2" he is alone and swings at the air; src/ts_duel.sma sets it
@@ -86,6 +87,7 @@ struct Numbers // what the client's prediction needs of the server's cvars
 	float strike, quick, full;
 	bool marks = true;  // the players' games may show the directions (h9_duel_indicators)
 	bool bound = false; // what he holds stays with him (an Adventure item's stand-in): no throw
+	float walk = 1.0f, run = 1.0f; // times the stamina comes back while he walks or stands, and while he runs (Refill)
 	bool rests = false; // his katana does not strike and does not guard: the Duel mode, while he is in no duel (H9BLADE_REST_KEY)
 };
 
@@ -276,23 +278,42 @@ inline State Unpack(int a, int b, int c, float f)
 	return s;
 }
 
+// ---- how fast the stamina comes back: a run is more than RUN_SHARE of his full speed (the walk key makes it 0.3, a crouch 0.33), a jump too ----
+
+const float RUN_SHARE = 0.6f;
+
+inline bool Running(float speed, float maxspeed)
+{
+	return speed > (maxspeed > 1.0f ? maxspeed : 270.0f) * RUN_SHARE;
+}
+
+inline float Refill(const Numbers& n, float speed, float maxspeed)
+{
+	return Running(speed, maxspeed) ? n.run : n.walk;
+}
+
 // ---- the physinfo key: milliseconds, "strike,quick,full" and whether directions are shown; no key: the blade is TS's own ----
 
 inline void WriteKey(char* out, int size, const Numbers& n)
 {
 	snprintf(out, size, "%d,%d,%d,%d,%d", (int)(n.strike * 1000 + 0.5f), (int)(n.quick * 1000 + 0.5f), (int)(n.full * 1000 + 0.5f), n.marks ? 1 : 0, n.bound ? 1 : 0);
+	const int used = (int)strlen(out);
+	if (n.walk != 1.0f || n.run != 1.0f)
+		snprintf(out + used, size - used, ",%d,%d", (int)(n.walk * 100 + 0.5f), (int)(n.run * 100 + 0.5f));
 }
 
 inline bool ReadKey(const char* text, Numbers& n)
 {
-	int a = 0, b = 0, c = 0, marks = 1, bound = 0;
-	if (text == nullptr || text[0] == 0 || sscanf(text, "%d,%d,%d,%d,%d", &a, &b, &c, &marks, &bound) < 3 || a < 0 || b < 0 || c < 0)
+	int a = 0, b = 0, c = 0, marks = 1, bound = 0, walk = 100, run = 100;
+	if (text == nullptr || text[0] == 0 || sscanf(text, "%d,%d,%d,%d,%d,%d,%d", &a, &b, &c, &marks, &bound, &walk, &run) < 3 || a < 0 || b < 0 || c < 0)
 		return false;
 	n.strike = a * 0.001f;
 	n.quick = b * 0.001f;
 	n.full = c * 0.001f;
 	n.marks = marks != 0;
 	n.bound = bound != 0;
+	n.walk = walk * 0.01f;
+	n.run = run * 0.01f;
 	return true;
 }
 

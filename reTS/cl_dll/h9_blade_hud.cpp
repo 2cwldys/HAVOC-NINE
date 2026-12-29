@@ -626,6 +626,16 @@ bool H9Blade_Dueling()
 	return rests != nullptr && rests[0] == '0';
 }
 
+extern Vector g_tspLocalSimVel; // view.cpp
+
+float H9Blade_Refill()
+{
+	Numbers n;
+	if (!Fights(g_iTSActiveWeapon) || !On() || !ReadKey(gEngfuncs.PhysInfo_ValueForKey(H9BLADE_KEY), n))
+		return 1.0f;
+	return Refill(n, g_tspLocalSimVel.Length2D(), gEngfuncs.GetClientMaxspeed());
+}
+
 bool H9Blade_Rests()
 {
 	const float now = gEngfuncs.GetClientTime();
