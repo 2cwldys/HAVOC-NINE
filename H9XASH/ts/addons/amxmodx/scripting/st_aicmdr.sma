@@ -8209,6 +8209,15 @@ bool:unstick(e, i, side, Float:now, const Float:home[3])
 		g_slev[e] = 0;
 		return false;
 	}
+	if (g_slev[e] >= 2 && flat(o, home) < 3000.0 && hop_home(e, o, home))
+	{
+		ailog(side, "unit %d put down at the rally place from %.0f %.0f", e, o[0], o[1]);
+		g_htimes[e] = 0;
+		g_ssince[e] = now;
+		g_slev[e] = 0;
+		g_hops[side]++;
+		return false;
+	}
 	new Float:to[3], bool:last;
 	if (flat(o, home) < 3000.0)
 	{
@@ -8273,9 +8282,8 @@ bool:in_view(id, const Float:q[3], const Float:at[3])
 	return frac >= 0.99;
 }
 
-/// The last help for a unit that neither a nearer goal nor the walk back got loose: some way further down its road, while no person and no
-/// enemy is near enough to see it. false when there is no place, or somebody would see it.
-bool:hop(side, e, const Float:o[3])
+/// Whether no person, a spectator neither, is near enough to see a unit moved from this place.
+bool:unseen(e, const Float:o[3])
 {
 	for (new p = 1; p <= g_maxplayers; p++)
 	{
@@ -8293,6 +8301,56 @@ bool:hop(side, e, const Float:o[3])
 				return false;
 			}
 		}
+	}
+	return true;
+}
+
+/// The same help near its own base, where the walk back leads through what it hangs on (the back wall of a barracks): put down at the rally place.
+/// false when somebody would see it (for the first minute), or no place there is free.
+bool:hop_home(e, const Float:o[3], const Float:home[3])
+{
+	if (g_slev[e] < 4 && !unseen(e, o))   // somebody sees it: only after a minute of it
+	{
+		return false;
+	}
+	new Float:low[3], Float:at[3], Float:down[3], Float:frac, tr = create_tr2(), bool:done = false;
+	pev(e, pev_absmin, low);
+	for (new i = 0; i < 18 && !done; i++)
+	{
+		spread(home, 6 + (i + e) % 18, 110.0, at);
+		if (flat(at, o) < 250.0)
+		{
+			continue;
+		}
+		at[2] = home[2] + 80.0;
+		down = at;
+		down[2] -= 300.0;
+		engfunc(EngFunc_TraceHull, at, down, DONT_IGNORE_MONSTERS, HULL_HUMAN, e, tr);
+		get_tr2(tr, TR_flFraction, frac);
+		if (get_tr2(tr, TR_StartSolid) || get_tr2(tr, TR_AllSolid) || frac >= 1.0 || get_tr2(tr, TR_pHit) > 0)
+		{
+			continue;
+		}
+		get_tr2(tr, TR_vecEndPos, at);
+		at[2] += 1.0 - 36.0 + (o[2] - low[2]);
+		new Float:still[3];
+		engfunc(EngFunc_SetOrigin, e, at);
+		set_pev(e, pev_velocity, still);
+		g_sat[e][0] = at[0];
+		g_sat[e][1] = at[1];
+		done = true;
+	}
+	free_tr2(tr);
+	return done;
+}
+
+/// The last help for a unit that neither a nearer goal nor the walk back got loose: some way further down its road, while no person and no
+/// enemy is near enough to see it. false when there is no place, or somebody would see it.
+bool:hop(side, e, const Float:o[3])
+{
+	if (!unseen(e, o))
+	{
+		return false;
 	}
 	new s, order, Float:pt[3], groups;
 	if (!st_unit_info(e, s, order, pt, groups))

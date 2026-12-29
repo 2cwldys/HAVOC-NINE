@@ -84,6 +84,7 @@
 #include <h9_uinfo>
 #include <st_side>
 
+#define GUNS_BEFORE "weapons_before_strategy.txt"   // the guns as they were before this map (st_weapon_file)
 #define PLUGIN  "TS Strategy Loadout"
 #define VERSION "0.1"
 #define AUTHOR  "tsm"
@@ -117,16 +118,20 @@ new const g_res_name[ST_RES_COUNT + 1][] = {"", "Field Armour", "Improved Arms",
 	"Reinforced Barricades", "Heavy Chassis", "Ballistics", "Walker Program", "Rotor Flight", "Gunship Armament", "Energy Weapons",
 	"Orbital Lance", "Heavy Hull", "Combat Shielding",
 	"Smoke and Flares", "Reactive Armour", "Cage Armour", "Mines", "Anti-Air", "Logistics Management"};
-new const g_wpn_name[46][] = {"Kung fu", "Glock-18", "Beretta 92F", "Mini-Uzi", "Benelli M3", "M4A1", "MP5SD", "MP5K",
+new const g_wpn_name[64][] = {"Kung fu", "Glock-18", "Beretta 92F", "Mini-Uzi", "Benelli M3", "M4A1", "MP5SD", "MP5K",
 	"Akimbo Berettas", "SOCOM-MK23", "Akimbo MK23", "USAS-12", "Desert Eagle", "AK47", "Five-seveN", "STEYR-AUG", "Akimbo Mini-Uzi",
 	"Skorpion", "Barrett M82A1", "MP7-PDW", "SPAS-12", "Golden Colts", "Glock-20C", "UMP", "M61 frag", "Combat Knife", "Mossberg 500",
 	"M16A4", "Ruger-MK1", "Briefcase", "Akimbo Five-seveN", "Raging Bull", "M60E3", "Sawed-off", "Katana", "Seal Knife",
 	"Contender G2", "Akimbo Skorpions", "Throwing Knife", "PPSh-41", "Laser Rifle", "Rocket launcher", "Red Laser MG42",
-	"Smart Pistol", "Smart SMG", "Mining Laser"};
+	"Smart Pistol", "Smart SMG", "Mining Laser", "Flashlight", "Sapper's Torch", "Construction Kit", "Medpack", "Sentry Kit", "Satchel",
+	"Entity Mover", "Teleporter", "HR-7 Halcyon",
+	"KV-7 Ripsaw", "HR-3 Kestrel", "KV-3 Jackal", "HR-9 Monsoon", "KV-12 Mauler", "HR-11 Meridian", "KV-50 Vulture", "S-9 Warden", "S-12 Breaker"};
 
 new g_killer[KIT_SLOTS], g_kill_m[KIT_SLOTS];   // who killed him last (0 nobody) and from how many metres, for the respawn screen
 new g_cv_on, g_cv_block_buy, g_cv_open_death, g_cv_open_spawn, g_cv_window, g_cv_armory_range, g_cv_resupply, g_cv_days;
 new g_cv_limits, g_cv_tool, g_cv_ckit, g_cv_medpack, g_cv_shield_bots;
+new g_cv_guns;
+new bool:g_guns_on;          // st_weapon_file is in play: GUNS_BEFORE goes back as the map ends
 
 new bool:g_have_st = true;     // ts_strategy is loaded (its natives are bound)
 new bool:g_have_tsm = true;    // ts_matchmode is loaded
@@ -278,6 +283,7 @@ public plugin_init()
 	g_cv_ckit          = register_cvar("st_kit_weapon",             "");
 	g_cv_medpack       = register_cvar("st_medpack_weapon",         "");
 	g_cv_shield_bots   = register_cvar("st_shield_bots",            "25");
+	g_cv_guns          = register_cvar("st_weapon_file",            "weapons_strategy.txt");
 
 	// TS's equipment menu: what it sends (ts_matchmode's cmd_blockbuy lists the same). rst_cfg is ts_matchmode's wash: passed.
 	register_clcmd("tkw",     "cmd_block_buy");
@@ -339,6 +345,7 @@ public plugin_cfg()
 
 public plugin_end()
 {
+	guns_off();
 	if (g_cc_was >= 0)
 	{
 		new pc = get_cvar_pointer("tsm_classchange");
@@ -352,6 +359,59 @@ public plugin_end()
 		nvault_close(g_vault);
 		g_vault = INVALID_HANDLE;
 	}
+}
+
+/// Strategy's own handling of TS's guns (st_weapon_file: the kick, the accuracy and the damage of each; docs\STRATEGY.txt 10.2b). The game keeps
+/// its table from map to map, so what stands now is saved first and put back as the map ends. Each client builds its own anew at every map.
+guns_on()
+{
+	new file[64];
+	get_pcvar_string(g_cv_guns, file, charsmax(file));
+	trim(file);
+	if (!file[0])
+	{
+		return;
+	}
+	for (new i = 0; file[i]; i++)
+	{
+		if (!isalnum(file[i]) && file[i] != '_' && file[i] != '-' && file[i] != '.')
+		{
+			log_amx("[ST KIT] st_weapon_file: a file name in the game's folder, letters, digits, _ - and . only.");
+			return;
+		}
+	}
+	if (!file_exists(file))
+	{
+		log_amx("[ST KIT] st_weapon_file: no %s in the game's folder: TS's own handling stays.", file);
+		return;
+	}
+	if (file_exists(GUNS_BEFORE))
+	{
+		delete_file(GUNS_BEFORE);
+	}
+	server_cmd("saveweapons %s", GUNS_BEFORE);
+	server_exec();
+	if (!file_exists(GUNS_BEFORE))
+	{
+		log_amx("[ST KIT] could not save the guns as they are (%s): st_weapon_file is left out.", GUNS_BEFORE);
+		return;
+	}
+	g_guns_on = true;
+	server_cmd("loadweapons %s", file);
+	server_exec();
+	log_amx("[ST KIT] the guns handle as %s says.", file);
+}
+
+/// The guns as they were before this map.
+guns_off()
+{
+	if (!g_guns_on)
+	{
+		return;
+	}
+	g_guns_on = false;
+	server_cmd("loadweapons %s", GUNS_BEFORE);
+	server_exec();
 }
 
 /// THE ONE GATE: a Strategy map, ts_strategy and ts_matchmode loaded, st_loadout 1.
@@ -395,6 +455,7 @@ claim()
 			player_in(id);
 		}
 	}
+	guns_on();
 	class_rules();
 	// ts_matchmode's tsm_classchange 1 offers its siege class menu to anyone at any time: Strategy picks classes in its own window
 	new pc = get_cvar_pointer("tsm_classchange");
@@ -678,6 +739,11 @@ kit_row(id, cls, slot)
 		if (slot == ST_SLOT_PRIMARY || slot == ST_SLOT_SECONDARY)
 		{
 			opt = St_KitBotPick(cls, slot, id, mask);
+			// an army gun of H9's own (54 and up) opens its side's list: the bots of that side carry it, not a TS gun picked by their number
+			if (St_KitWeapon(St_KitRow(cls, slot, 0), side) >= 54)
+			{
+				opt = 0;
+			}
 		}
 		if (slot == ST_SLOT_GADGET && g_bot_shield[id])
 		{
@@ -742,6 +808,19 @@ bool:gets_medpack(id)
 	return player_class(id) > 0 && player_class(id) == tsm_class_of_perk(TSM_PERK_MEDIC);
 }
 
+/// A row's weapon for a side (St_KitWeapon), and TS's own gun in place of one of H9's army guns (docs\STRATEGY.txt 10.2c) that is not in play:
+/// a game library without it, or h9_customweapons 0. The same gun ts_matchmode's custom_standin gives.
+kit_wpn(row, side)
+{
+	new w = St_KitWeapon(row, side);
+	if (w >= 54 && (!cvar_exists("h9_armyguns") || w > get_cvar_num("h9_armyguns") || (cvar_exists("h9_customweapons") && !get_cvar_num("h9_customweapons"))))
+	{
+		new const donor[] = { 5, 13, 7, 23, 32, 32, 18, 18, 9, 4 };   // 54 to 63
+		return w - 54 < sizeof donor ? donor[w - 54] : 0;
+	}
+	return w;
+}
+
 /*
  * The weapons a player is armed with, as pairs (weapon, clips) in giving order: primary, secondary, the gadget's, then (tools) the
  * build tool, the construction kit and the medpack, which take no slot. Returns how many pairs.
@@ -756,7 +835,7 @@ kit_weapons(id, cls, wpn[], clips[], most, bool:tools = true)
 		{
 			continue;
 		}
-		new w = St_KitWeapon(row, side);
+		new w = kit_wpn(row, side);
 		if (w > 0 && n < most)
 		{
 			wpn[n] = w;
@@ -932,6 +1011,10 @@ public task_armour(task)
 		arm_shield(id, true);
 		give_mg42(id);
 		give_tools(id);
+		if (is_user_bot(id))
+		{
+			hold_first(id);   // the frag is the last thing given: a bot went about with it in its hand until it met somebody
+		}
 	}
 }
 
@@ -942,7 +1025,7 @@ public task_armour(task)
 give_mg42(id)
 {
 	new row = kit_row(id, player_class(id), ST_SLOT_PRIMARY);
-	if (row < 0 || St_KitWeapon(row, player_side(id)) != 42)
+	if (row < 0 || kit_wpn(row, player_side(id)) != 42)
 	{
 		return;
 	}
@@ -1018,7 +1101,7 @@ give_one(id, w, base, bonus, cap, pct)
 	}
 	ts_setuserslots(id, 999);
 	new gave = ts_giveweapon(id, w, clips, 0);
-	if (gave && gun && clips > 0 && pct > 0 && w <= 40)
+	if (gave && gun && clips > 0 && pct > 0 && (w <= 40 || w >= 54))   // 54 on: Strategy's own guns
 	{
 		new m_clip, m_ammo, m_mode, m_extra;
 		if (ts_getuserwpn(id, m_clip, m_ammo, m_mode, m_extra) == w && m_clip > 0)
@@ -1123,7 +1206,7 @@ kit_label(row, side, out[], len)
 			return;
 		}
 	}
-	new w = St_KitWeapon(row, side), ins = St_KitField(row, ST_KF_WPN_INS);
+	new w = kit_wpn(row, side), ins = St_KitField(row, ST_KF_WPN_INS);
 	new p, a[20], b[20];
 	wpn_name(w, a, charsmax(a));
 	if (side < 1 && ins > 0)

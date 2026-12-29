@@ -66,6 +66,29 @@ extern "C" int run()
 		is(half.x > 190.0f && half.x < 210.0f && half.z > 60.0f, "0.4 s left: on its way");
 		is(full.x > 500.0f && full.z < 5.0f, "the whole fuse: on the floor");
 	}
+	// walls and hulls: near with a gun, as far as it sees with a loaded launcher
+	is(fight::worthRounds(600.0f, false) && fight::worthRounds(1200.0f, false), "a wall near by");
+	is(!fight::worthRounds(1201.0f, false) && !fight::worthRounds(3500.0f, false), "none far off with a gun");
+	is(fight::worthRounds(3500.0f, true), "a rocket goes farther");
+	// the aim: on him before a shot, and as fast at 12 frames a second as at 100
+	is(fight::settleWithin(16.0f, 1000.0f) > 1.3f && fight::settleWithin(16.0f, 1000.0f) < 1.6f, "a man at 1000 units: a degree and a half");
+	is(fight::settleWithin(16.0f, 40.0f) == fight::SETTLE_WIDEST && fight::settleWithin(16.0f, 8000.0f) == fight::SETTLE_LEAST, "within bounds");
+	for (const float d : { 2.0f, 7.5f, 12.0f })
+	{
+		float slow = 100.0f, fast = 100.0f;
+		for (int i = 0; i < 5; i++)
+			slow -= slow / fight::turnDivisor(d, 0.08f);
+		for (int i = 0; i < 40; i++)
+			fast -= fast / fight::turnDivisor(d, 0.01f);
+		is(std::fabs(slow - fast) < 0.1f, "the same after 0.4 s, whatever the frame");
+		is(std::fabs(fight::turnDivisor(d, 0.01f) - d) < 0.01f, "unchanged at 100 frames a second");
+	}
+	is(fight::turnDivisor(1.0f, 0.05f) == 1.0f && fight::turnDivisor(12.0f, 5.0f) >= 1.0f, "never past him");
+	// how far a gun fights: shotgun, submachine gun, rifle, sniper's rifle
+	is(fight::reachOf(63) < fight::reachOf(56) && fight::reachOf(57) < fight::reachOf(54) && fight::reachOf(55) < fight::reachOf(60), "each farther than the last");
+	is(fight::reachOf(62) == fight::reachOf(22) && fight::reachOf(58) == fight::reachOf(32) && fight::reachOf(61) == fight::reachOf(18), "Strategy's own as TS's of their kind");
+	for (int t = 0; t < 64; t++)
+		is(fight::reachOf(t) > 768.0f, "bursts begin within every gun's reach");
 	std::printf("%d checks, %d failed\n", n, bad);
 	return bad;
 }

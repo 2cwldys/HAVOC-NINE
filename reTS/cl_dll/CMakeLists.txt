@@ -502,6 +502,7 @@ target_sources(client PRIVATE
 	h9_chatbubble.h
 	h9_watersounds.h
 	h9_body.h
+	h9_handsbracer.h
 	h9_handsgen.h
 	h9_handsbake.h
 	h9_hands.h
@@ -642,6 +643,13 @@ target_sources(client PRIVATE
 	../pm_shared/h9_rally.h
 
 	../public/interface.h)
+
+# The aim's way back after a kick alone (ts_recoil_calc.h, s_weapon_info flKickReturn).
+#   cmake --build <dir> --target recoil_test --config Release, then run recoil_test
+add_executable(recoil_test EXCLUDE_FROM_ALL
+	tests/recoil_test.cpp
+	ts_recoil_calc.h)
+target_include_directories(recoil_test PRIVATE .)
 
 # The race HUD's arithmetic and layout alone, with no engine; given a folder it also draws the HUD into PNG pictures there.
 #   cmake --build <dir> --target racehud_test --config Release, then run racehud_test [<folder> [<a .map>]]

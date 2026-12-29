@@ -78,7 +78,17 @@ enum tsweapon_t
 	TSW_SATCHEL = 51,      // H9 addition: the satchel charge in the hand (the Glock-18's row, our own models): sticks or throws one, the right button sets them off, no shot
 	TSW_ENTMOVER = 52,     // H9 addition: EntMod's entity mover, the phaser (the Glock-18's row, EntMod's models): grabs and moves the map's things, no shot; EntMod alone hands it out
 	TSW_TELEPORTER = 53,   // H9 addition: the teleporter kit, a carried transporter pad in both hands (the MP5K's row, our own models): shows where it would lie and lays it, no shot
-	TSW_COUNT = 54
+	TSW_HALCYON = 54,      // H9 addition: the HR-7 Halcyon, MSR's assault rifle in Strategy (the M4A1's row, our own models): the first of H9's own army guns
+	TSW_RIPSAW = 55, // H9 addition: the KV-7 Ripsaw, the insurgents' assault rifle in Strategy (export-weapons/ripsaw)
+	TSW_KESTREL = 56, // H9 addition: the HR-3 Kestrel, MSR's submachine gun in Strategy (export-weapons/kestrel)
+	TSW_JACKAL = 57, // H9 addition: the KV-3 Jackal, the insurgents' submachine gun in Strategy (export-weapons/jackal)
+	TSW_MONSOON = 58, // H9 addition: the HR-9 Monsoon, MSR's light machine gun in Strategy (export-weapons/monsoon)
+	TSW_MAULER = 59, // H9 addition: the KV-12 Mauler, the insurgents' light machine gun in Strategy (export-weapons/mauler)
+	TSW_MERIDIAN = 60, // H9 addition: the HR-11 Meridian, MSR's sniper rifle in Strategy (export-weapons/meridian)
+	TSW_VULTURE = 61, // H9 addition: the KV-50 Vulture, the insurgents' sniper rifle in Strategy (export-weapons/vulture)
+	TSW_WARDEN = 62, // H9 addition: the S-9 Warden, either side's sidearm in Strategy (export-weapons/warden)
+	TSW_BREAKER = 63, // H9 addition: the S-12 Breaker, either side's shotgun in Strategy (export-weapons/breaker)
+	TSW_COUNT = 64
 };
 
 // The laser rifle fires plasma, not bullets: no brass is ejected and the client draws a plasma bolt and trail in
@@ -141,7 +151,7 @@ inline bool TS_IsSmartWeapon(int t) { return t == TSW_SMARTPISTOL || t == TSW_SM
 // Weapons The Specialists' buy menu never sells (s_roster leaves them out and BuyWeapon refuses them, so a typed tkw cannot buy
 // one either): the smart guns, the mining laser, a tool Apollo RP's Dock Master sells and the Crafting Bench makes, the held
 // flashlight, Apollo RP's Flashlight item in the hand, and Strategy's six tools.
-inline bool TS_IsNotForSale(int t) { return TS_IsSmartWeapon(t) || t == TSW_MININGLASER || t == TSW_FLASHLIGHT || t == TSW_SAPPERSTORCH || t == TSW_BUILDKIT || t == TSW_MEDPACK || t == TSW_SENTRYKIT || t == TSW_SATCHEL || t == TSW_TELEPORTER || t == TSW_ENTMOVER; }
+inline bool TS_IsNotForSale(int t) { return TS_IsSmartWeapon(t) || t == TSW_MININGLASER || t == TSW_FLASHLIGHT || t == TSW_SAPPERSTORCH || t == TSW_BUILDKIT || t == TSW_MEDPACK || t == TSW_SENTRYKIT || t == TSW_SATCHEL || t == TSW_TELEPORTER || t == TSW_ENTMOVER || t >= TSW_HALCYON; }
 // Strategy's held tools (docs/STRATEGY.txt 5.2; export-weapons/sapperstorch, buildkit): the Sapper's Torch every player carries and the
 // construction kit of the commander and the Combat Engineers, both handed out by the plugin st_loadout (st_tool_weapon, st_kit_weapon).
 // They exist only on a Strategy map (a map named h9_st_): only there are their models precached and only there does the arsenal take
@@ -189,6 +199,15 @@ inline bool TS_IsHeldTool(int t) { return TS_IsStrategyTool(t) || t == TSW_ENTMO
 inline bool TS_IsPlacedKit(int t) { return t == TSW_SENTRYKIT || t == TSW_SATCHEL || t == TSW_TELEPORTER; } // counted, and its buttons are a plugin's
 // The Combat Engineer's two kits, the turret's and the pad's: on the match mode's maps too, when ts_matchmode asks for them (h9_matchkits)
 inline bool TS_IsEngineerKit(int t) { return t == TSW_SENTRYKIT || t == TSW_TELEPORTER; }
+// The army guns (ids from TSW_HALCYON on): H9's own weapons for the two sides of Strategy, in place of TS's (docs/STRATEGY.txt 10.2c). Real
+// guns, not tools, handed out by the plugin st_loadout. Like the tools they are only on a Strategy map: no other mode pays for their models.
+// (the weapon ids fill 64-bit masks here, in the script engine and in st_loadout: one more needs those widened first)
+inline bool TS_IsArmyGun(int t) { return t >= TSW_HALCYON && t < TSW_COUNT; }
+// The guns that are wild on the move (CTSGun::StandardFire): TS's Barrett and M60, and the army guns of their kinds
+inline bool TS_IsHeavySniper(int t) { return t == TSW_BARRETT || t == TSW_MERIDIAN || t == TSW_VULTURE; }
+inline bool TS_IsHeavyMG(int t) { return t == TSW_M60 || t == TSW_MONSOON || t == TSW_MAULER; }
+// Whatever only a Strategy map has (TS_ToolHere says whether this map has it)
+inline bool TS_IsStrategyOnly(int t) { return TS_IsStrategyTool(t) || TS_IsArmyGun(t); }
 bool TS_ToolHere(int t); // this one of the tools exists on this map: its models are precached and the arsenal takes it (ts_weapons.cpp)
 bool TS_StrategyToolsHere(); // the map is a Strategy map (h9_st_...): the tools' models are precached and the arsenal takes them (ts_weapons.cpp)
 // events/h9_stwork.sc: iparam1 the entity the stroke touched (0: none), iparam2 what was done, origin the point it touched (the torch) or
@@ -381,6 +400,9 @@ struct s_weapon_info
 	// the client's prediction of a salvo runs the server's numbers.
 	int   iSalvo;
 	float flStagger;
+	// H9: how much of a shot's view kick the aim gives back by itself once the trigger rests, 0 to 1 (cl_dll/ts_recoil_calc.h). 0, TS's
+	// own rule and every TS gun's: the kick stays until the player pulls it down. A player's alone: a bot's kick is the server's VKickback.
+	float flKickReturn;
 };
 
 // Per-caliber ammo: the 16 calibers, the mag/magazine size, and the max reserve (rounds),

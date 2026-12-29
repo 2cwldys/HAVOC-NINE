@@ -43,6 +43,12 @@ namespace fight
 		{ 39, 1.70f, 0.067f },   // PPSh-41
 		{ 40, 1.91f, 0.075f },   // laser rifle
 		{ 42, 1.28f, 0.109f },   // MG42
+		{ 54, 0.47f, 0.085f },   // HR-7 Halcyon
+		{ 55, 0.81f, 0.100f },   // KV-7 Ripsaw
+		{ 56, 0.34f, 0.066f },   // HR-3 Kestrel
+		{ 57, 0.55f, 0.095f },   // KV-3 Jackal
+		{ 58, 0.42f, 0.092f },   // HR-9 Monsoon
+		{ 59, 0.68f, 0.120f },   // KV-12 Mauler
 	};
 
 	inline const Gun* gunOf(const int type)
@@ -113,6 +119,72 @@ namespace fight
 			return false;
 		}
 	};
+
+	// ---- walls and hulls ----
+	// Bullets do a tenth to a building and to most vehicles. A bot with nobody in sight took the nearest one it could see, however far off, for its
+	// enemy: it stood where it was and emptied its gun at a wall 3500 units away (three rounds in four of the infantry's, h9_st_rustwater). With a
+	// gun it shoots at one only from here; a loaded rocket launcher reaches as far as it sees.
+	constexpr float HULL_REACH = 1200.0f;
+
+	inline bool worthRounds(const float dist, const bool rocket)
+	{
+		return rocket || dist <= HULL_REACH;
+	}
+
+	// ---- the aim (rcbot_st_aim) ----
+	// A bot pulled the trigger as soon as it had an enemy, its view still on the way to him. Measured in matches on h9_st_rustwater: half of the rounds
+	// left 1.5 to 11 degrees beside a man who takes up one, and beside a running player always behind him (8 degrees in the middle), because the view
+	// went a share of the way every frame, a twelfth, however long the frame was.
+	constexpr float SETTLE_SPARE = 10.0f;    // units beside him that still count as on him
+	constexpr float SETTLE_LEAST = 0.7f, SETTLE_WIDEST = 14.0f;   // degrees
+	constexpr float FRAME_WAS = 0.01f;       // the frame the share a frame was made for
+	constexpr float LEAD_MOST = 0.2f;
+
+	// How far beside its aim point, in degrees, the view may be for a shot at something this wide (half of it) this far off.
+	inline float settleWithin(const float half, const float dist)
+	{
+		const float a = std::atan2(half + SETTLE_SPARE, std::max(dist, 1.0f)) * 57.29578f;
+
+		return std::min(std::max(a, SETTLE_LEAST), SETTLE_WIDEST);
+	}
+
+	// The divisor the view turns by in a frame this long, for one that turns by `divisor` in a frame of a hundredth of a second.
+	inline float turnDivisor(const float divisor, const float frame)
+	{
+		if (divisor <= 1.0f)
+			return 1.0f;
+
+		const float n = std::min(std::max(frame, FRAME_WAS), 0.25f) / FRAME_WAS;
+
+		return 1.0f / (1.0f - std::pow(1.0f - 1.0f / divisor, n));
+	}
+
+	// How long the view is behind what it follows, which is how far ahead of a moving man it aims.
+	inline float lead(const float divisor)
+	{
+		return std::min(std::max(divisor - 1.0f, 0.0f) * FRAME_WAS, LEAD_MOST);
+	}
+
+	// ---- how far a gun fights ----
+	// On Strategy's wide maps a bot saw a man 4000 units off, stopped and fired at him with whatever it held. From farther than this it goes on with its
+	// order and takes him for a target when it is nearer; a sniper's rifle reaches as far as the bot sees.
+	constexpr float REACH_SHOTGUN = 1100.0f, REACH_SMALL = 1700.0f, REACH_RIFLE = 2600.0f, REACH_SNIPER = 8192.0f;
+
+	inline float reachOf(const int type)
+	{
+		switch (type)   // the game's ids (reTS, ts_weapon_info.h)
+		{
+		case 18: case 60: case 61:                                   // Barrett, Meridian, Vulture
+			return REACH_SNIPER;
+		case 4: case 11: case 20: case 26: case 33: case 63:         // the shotguns, the Breaker
+			return REACH_SHOTGUN;
+		case 5: case 13: case 15: case 27: case 32: case 40: case 42:   // rifles and machine guns
+		case 54: case 55: case 58: case 59:                          // Halcyon, Ripsaw, Monsoon, Mauler
+			return REACH_RIFLE;
+		default:                                                     // sidearms, submachine guns, anything else in the hand
+			return REACH_SMALL;
+		}
+	}
 
 	// ---- grenades ----
 	constexpr float LOOK_EVERY = 0.2f;        // one bot's look, and the one list all bots share

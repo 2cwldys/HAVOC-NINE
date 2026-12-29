@@ -72,6 +72,16 @@ weapon_t weaponData[] = {
 	{ 1,"Satchel","satchel",1 }, // 51, H9's reTS Strategy satchel in the hand, no hit (the charge is an entity of its own): TSWEAPON_SATCHEL
 	{ 1,"Entity Mover","entity_mover",1 }, // 52, H9's reTS: EntMod's phaser in the hand, no hit: TSWEAPON_ENTMOVER
 	{ 1,"Teleporter","teleporter",1 }, // 53, H9's reTS: Strategy's teleporter kit, no hit: TSWEAPON_TELEPORTER
+	{ 0,"HR-7 Halcyon","halcyon",1 }, // 54, H9's reTS: Strategy's MSR assault rifle: TSWEAPON_HALCYON
+	{ 0,"KV-7 Ripsaw","ripsaw",1 }, // 55
+	{ 0,"HR-3 Kestrel","kestrel",1 }, // 56
+	{ 0,"KV-3 Jackal","jackal",1 }, // 57
+	{ 0,"HR-9 Monsoon","monsoon",1 }, // 58
+	{ 0,"KV-12 Mauler","mauler",1 }, // 59
+	{ 0,"HR-11 Meridian","meridian",1 }, // 60
+	{ 0,"KV-50 Vulture","vulture",1 }, // 61
+	{ 0,"S-9 Warden","warden",1 }, // 62
+	{ 0,"S-12 Breaker","breaker",1 }, // 63
 	{ 1,"Kung Fu","kung_fu",2 }, // TSWEAPON_KUNGFU_STATS: kung fu's own stats, slot 0 holds every weapon's 
 };
 

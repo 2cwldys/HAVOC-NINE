@@ -87,6 +87,16 @@ static const H9StockVm s_stock[] =
 	{"h9/v_sentrykit.mdl", 1489016, 0xF49A362EB0034CBFULL},   // Strategy's sentry kit on the MP5K's arms (export-weapons/sentrykit)
 	{"h9/v_teleporter.mdl", 1436524, 0x9FB02B286F0F9D50ULL},  // Strategy's teleporter kit on the MP5K's arms (export-weapons/teleporter)
 	{"h9/v_entmover.mdl", 552792, 0x59821AD16E429CDCULL},   // EntMod's phaser on the Glock-18's arms (export-weapons/entmover)
+	{"h9/v_halcyon.mdl", 960368, 0xF1D07DCC8625181EULL},   // Strategy's HR-7 Halcyon on the M4A1's arms (export-weapons/halcyon)
+	{"h9/v_ripsaw.mdl", 947296, 0x19B9630145458DA7ULL},   // Strategy's army guns (export-weapons/ripsaw)
+	{"h9/v_kestrel.mdl", 915148, 0x92527B616A6DCE0CULL},   // Strategy's army guns (export-weapons/kestrel)
+	{"h9/v_jackal.mdl", 1033308, 0xEF7F7D95773DB926ULL},   // Strategy's army guns (export-weapons/jackal)
+	{"h9/v_monsoon.mdl", 834468, 0x613617ABAE7F3BB3ULL},   // Strategy's army guns (export-weapons/monsoon)
+	{"h9/v_mauler.mdl", 803028, 0xAE2150696A24DBEULL},   // Strategy's army guns (export-weapons/mauler)
+	{"h9/v_meridian.mdl", 834872, 0x6E4A373764469C3AULL},   // Strategy's army guns (export-weapons/meridian)
+	{"h9/v_vulture.mdl", 814444, 0x3F3C5CB55CBC405CULL},   // Strategy's army guns (export-weapons/vulture)
+	{"h9/v_warden.mdl", 884252, 0xFE921348A0EDB947ULL},   // Strategy's army guns (export-weapons/warden)
+	{"h9/v_breaker.mdl", 1003144, 0x8B2192400CC21F8DULL},   // Strategy's army guns (export-weapons/breaker)
 };
 
 struct H9OwnSlot

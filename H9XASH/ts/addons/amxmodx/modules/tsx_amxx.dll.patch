@@ -158,3 +158,8 @@ AMX Mod X as H9 ships it is built for servers past 32 slots.
           Weapon 53, Strategy's teleporter kit: known by name; the tables hold one weapon more, so a custom weapon's statistics begin one
           place later. Every source compiled again from an empty folder, as the build before. 479232 bytes,
           SHA256 : ADB6AFB3649CA8A9BBD5FC50653CB8E224A62CF6CDFF1631284EB86C79CBCE1F.
+
+  modules\ts\tsx\CMisc.h, moduleconfig.cpp, NBase.cpp, Utils.cpp (2026-12-28)
+          Weapons 54 to 63, Strategy's own guns: known by name; the tables hold ten weapons more, so kung fu's statistics are 64 and a custom
+          weapon's begin at 65. 500736 bytes,
+          SHA256 : D3FB9A181B385323B222DFFAD84F48D769662CC7E6292696103B433BA3992728.

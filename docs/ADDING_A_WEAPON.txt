@@ -108,8 +108,10 @@ mg42\, each with a README and build\ scripts) are the worked examples.
                       lr_class_ok; the team hands (TSM_HANDS, g_hand_files, the presence test beside the others);
                       the Mech's energy-weapon bonus (mech_laser_factor) if it is one
   tsrp_roambots, ts_mechwarrior, ts_survival, ts_assault, ts_uplink, ts_ctf: no id tables today (the checker scans them)
-  RCBot (rcbot-patch\src)   bots choose no weapon in TS: they fire what they hold. A weapon that must be used in a way
-                      of its own (the Mech launcher) needs bot code; a plain gun needs none.
+  st_loadout.sma      a gun of a Strategy kit: give_one's reserve ammunition goes by id (up to 40, and from 54)
+  RCBot (rcbot-patch\src)   on a map with kits bots take a gun back out by id: hand::isGun and isPistol (bot_hand.h),
+                      mech::isGun (bot_mech.h) and the ranges in fight::GUNS (bot_fight.h). A gun missing there is
+                      given to bots and never used. One used in a way of its own (the Mech launcher) needs bot code.
 
 
 7. APOLLO RP (H9ApolloRP\base\addons\amxmodx\scripting, ORIGIN.txt an item)

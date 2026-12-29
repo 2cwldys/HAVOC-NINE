@@ -3290,6 +3290,10 @@ public:
 
 	// Bursts, live grenades and where a shot came from (rcbot-patch CHANGE 56, bot.cpp, FIGHTING; bot_fight.h has the rules)
 	bool BurstHold(float fDist);
+	bool AimSettled(float fDist);   // CHANGE 57: its view is on what it fights
+	bool StratAims() const;
+	Vector m_vStratAim = Vector(0, 0, 0);   // where it aims
+	float m_fStratAimed = 0.0f;             // and when it last turned to it
 	void FightThink();
 	void DodgeThink();
 	void DodgeMove();

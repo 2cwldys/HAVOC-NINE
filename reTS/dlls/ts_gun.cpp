@@ -223,8 +223,8 @@ void GetCloseCombatVectors(int a0, Vector &vecSrc, Vector &vecOut, Vector &vecFo
 // GetBetterWeapon walks after a drop (highest priority first). Last entry (kung-fu, 0)
 // is the always-owned fallback. Recovered verbatim from the .so.
 static const int g_iWeaponPriority[TSW_COUNT] = {
-	18, 32, 42, 13, 5, 40, 15, 27, 11, 20, 4, 26, 33, 16, 37, 6, 23, 39, 7, 3, 17, 19, 44,
-	10, 8, 21, 30, 31, 12, 36, 22, 9, 2, 14, 28, 1, 43, 34, 25, 35, 24, 29, 41, 45, 46, 47, 48, 49, 50, 51, 53, 52, 38, 0,
+	60, 61, 18, 58, 59, 32, 42, 55, 13, 54, 5, 40, 15, 27, 63, 11, 20, 4, 57, 56, 26, 33, 16, 37, 6, 23, 39, 7, 3, 17, 19, 44,
+	62, 10, 8, 21, 30, 31, 12, 36, 22, 9, 2, 14, 28, 1, 43, 34, 25, 35, 24, 29, 41, 45, 46, 47, 48, 49, 50, 51, 53, 52, 38, 0,
 };
 // [42] the MG42 comes after the M60, so that the Heavy spawns with it in hand (a bot, which picks no weapon, fires it as held).
 // [43] the smart pistol after its donor the Glock-18, [44] the smart SMG after its donor the MP7-PDW.
@@ -232,6 +232,7 @@ static const int g_iWeaponPriority[TSW_COUNT] = {
 // [46] the held flashlight after it: a light, not a weapon.
 // [47] the Sapper's Torch, [48] the construction kit, [49] the medpack, [50] the sentry kit, [51] the satchel and [53] the teleporter kit, Strategy's tools, after it: a player is never handed one in
 // place of a gun. [52] EntMod's entity mover likewise.
+// [54] to [63], Strategy's army guns, each just before its donor or its kind.
 
 // The one weapon_tsgun in a player's inventory (the whole TS arsenal), or NULL.
 CTSGun *GetPlayerTSGun(CBasePlayer *pPlayer)
@@ -443,8 +444,8 @@ bool CTSGun::TakeWeapon(tsweapon_t type, const TSItem *pStatus, int iAttach)
 	if (!wi->pszViewModel)
 		return false; // invalid weapon (e.g. the unused flag slot 29)
 #ifndef CLIENT_DLL
-	if (TS_IsStrategyTool(type) && !TS_ToolHere(type))
-		return false; // H9: Strategy's tools exist only on a Strategy map, the Engineer's kits on a match map too (their models are precached nowhere else)
+	if (TS_IsStrategyOnly(type) && !TS_ToolHere(type))
+		return false; // H9: Strategy's tools and army guns exist only on a Strategy map, the Engineer's kits on a match map too (their models are precached nowhere else)
 	if (type == TSW_ENTMOVER && (!s_giveEntMover || m_items[type].owned))
 		return false; // H9: EntMod's phaser, from EntMod alone (h9_entmover.cpp) and once
 	if ((type == TSW_SENTRYKIT || type == TSW_TELEPORTER) && NoToolInHand())
@@ -634,7 +635,10 @@ bool CTSGun::MultiplyClips()
 // sequence names — the original looks it up at init into the weapon anim set, item+0x28 +4).
 static const int s_drawSeq[TSW_COUNT] = {
 	1, 2, 4, 2, 5, 2, 4, 2, 2, 4, 5, 2, 2, 2, 2, 1, 4, 1, 2, 2,
-	5, 2, 2, 1, 1, 2, 7, 2, 3, 2, 1, 3, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1, TS_FLASHLIGHT_SEQ_DRAW, 1, 2, 2, TS_SENTRYKIT_SEQ_DRAW, TS_SATCHEL_SEQ_DRAW, TS_ENTMOVER_SEQ_DRAW, TS_SENTRYKIT_SEQ_DRAW};
+	5, 2, 2, 1, 1, 2, 7, 2, 3, 2, 1, 3, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1, TS_FLASHLIGHT_SEQ_DRAW, 1, 2, 2, TS_SENTRYKIT_SEQ_DRAW, TS_SATCHEL_SEQ_DRAW, TS_ENTMOVER_SEQ_DRAW, TS_SENTRYKIT_SEQ_DRAW, 2,
+	2, 2, 1, 1, 1, 2, 2, 4, 5};
+// [55] to [63], the other army guns: their donors' (ts_weapon_info.cpp).
+// [54] halcyon draw = seq 2 "draw" of its donor's model (v_m4).
 // [47] sapperstorch draw = seq 1 "draw" of its donor's model (v_ump), [48] buildkit draw = seq 2 "draw" of its donor's (v_mp5k),
 // [49] medpack draw = seq 2 "draw" of its donor's (v_glock18).
 // [46] flashlight draw = v_flashlight.mdl seq 1 "draw" (its own model: 0 idle, 1 draw, 2 holster, 3 toggle, 4 swing, 5 swing2).
@@ -1257,7 +1261,7 @@ void CTSGun::PrimaryAttack()
 			break;
 		}
 		if (pressed && m_burstOrPhase == 0)
-			m_burstOrPhase = (m_weaponType != TSW_MAC10) + 2;
+			m_burstOrPhase = (m_weaponType != TSW_MAC10 && m_weaponType != TSW_JACKAL) + 2;
 		return;
 	case TSFM_PUMP:
 		fire = held;
@@ -1336,10 +1340,10 @@ void CTSGun::StandardFire(const s_weapon_info *wi)
 	// Two weapons fire worse on the move (StandardFire 0x8256c-0x82674); every other gun keeps its
 	// standing growth however fast the player goes.
 	// - the Barrett: over 35 u/s the accumulator jumps to 0.3, so even the first shot misses
-	if (m_weaponType == TSW_BARRETT && m_pPlayer->pev->velocity.Length() > 35.0f)
+	if (TS_IsHeavySniper(m_weaponType) && m_pPlayer->pev->velocity.Length() > 35.0f)
 		m_pPlayer->m_flSpreadAccum = 0.3f;
 	// - the M60: over 175 u/s the growth is x5, applied whatever bUsesSpread says
-	if (m_weaponType == TSW_M60 && m_pPlayer->pev->velocity.Length() > 175.0f)
+	if (TS_IsHeavyMG(m_weaponType) && m_pPlayer->pev->velocity.Length() > 175.0f)
 		ScaleSpread(flSpread, 5.0f * wi->flRecoil, sfSilenced);
 	else if (wi->bUsesSpread)
 		ScaleSpread(flSpread, wi->flRecoil, sfSilenced);
@@ -1400,7 +1404,7 @@ void CTSGun::StandardFire(const s_weapon_info *wi)
 	if (wi->iFireType == TSFT_PUMP)
 		TS_AddViewRecoil(flViewKick, wi->iFireType, false, DoubleFireRate(m_pPlayer), gpGlobals->time);
 	else
-		TS_AddViewRecoil(wi->flViewKick * mountScale, wi->iFireType, sfSilenced, DoubleFireRate(m_pPlayer), gpGlobals->time);
+		TS_AddViewRecoil(wi->flViewKick * mountScale, wi->iFireType, sfSilenced, DoubleFireRate(m_pPlayer), gpGlobals->time, wi->flKickReturn);
 #endif
 
 	Vector vecSrc = m_pPlayer->GetGunPosition();

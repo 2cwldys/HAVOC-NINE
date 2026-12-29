@@ -16,20 +16,24 @@ namespace hand
 	constexpr float DROP_EVERY = 3.0f;   // between two "drop"s, as before
 	constexpr float BARE_CALM = 6.0f;    // bare hands with a gun on him: this long to pick the lost one up again (CHANGE 24), then the other comes out
 	constexpr float BARE_FIGHT = 1.0f;   // the same with an enemy in sight
+	constexpr float FRAG_HELD = 1.0f;    // the frag in the hand of a bot with a kit: this long, then a gun (its throws are quick ones, from the belt)
 
 	// the game's weapon ids (reTS, ts_weapon_info.h)
 	constexpr int NO_WEAPON = 0, FRAG = 24, KNIFE = 25, KATANA = 34, SEAL_KNIFE = 35;
+	constexpr int ARMY_FIRST = 54, ARMY_LAST = 63, ARMY_PISTOL = 62;   // Strategy's own guns: the Halcyon to the Breaker, the Warden a pistol
+
+	inline bool isArmyGun(const int t) { return t >= ARMY_FIRST && t <= ARMY_LAST; }
 
 	// A gun: not hands, the grenade, a blade, the flag, a rocket launcher (CHANGE 13 and 39 see to those), the mining laser or a tool.
 	inline bool isGun(const int t)
 	{
-		return t >= 1 && t <= 44 && t != FRAG && t != KNIFE && t != 29 && t != KATANA && t != SEAL_KNIFE && t != 38 && t != 41;
+		return isArmyGun(t) || (t >= 1 && t <= 44 && t != FRAG && t != KNIFE && t != 29 && t != KATANA && t != SEAL_KNIFE && t != 38 && t != 41);
 	}
 
 	inline bool isPistol(const int t)
 	{
 		return t == 1 || t == 2 || t == 8 || t == 9 || t == 10 || t == 12 || t == 14 || t == 21 || t == 22 || t == 28 || t == 30 ||
-			t == 31 || t == 36 || t == 43;
+			t == 31 || t == 36 || t == 43 || t == ARMY_PISTOL;
 	}
 
 	struct Read
@@ -62,7 +66,7 @@ namespace hand
 		int reserve[64];         // of each caliber, -1 not told yet
 		int back = 0;            // the gun put away empty, taken up again when it has rounds
 		bool wasSpent = false;   // the last look said so
-		float nextLook = 0.0f, nextAct = 0.0f, bareSince = -1.0f;
+		float nextLook = 0.0f, nextAct = 0.0f, bareSince = -1.0f, fragSince = -1.0f;
 
 		State() { reset(); }
 
@@ -81,7 +85,7 @@ namespace hand
 			back = 0;
 			wasSpent = false;
 			nextLook = nextAct = 0.0f;
-			bareSince = -1.0f;
+			bareSince = fragSince = -1.0f;
 		}
 
 		void onWStatus(const int t, const bool has)
@@ -102,10 +106,13 @@ namespace hand
 			reserve[caliber] = rounds;
 		}
 
-		// the best gun it owns that is not known to be empty: no pistol if it can be helped; 0 none
+		// the best gun it owns that is not known to be empty: Strategy's own before the others, no pistol if it can be helped; 0 none
 		int gun() const
 		{
 			int pistol = 0;
+			for (int t = ARMY_FIRST; t <= ARMY_LAST; t++)
+				if (!isPistol(t) && bit(owned, t) && !bit(dry, t))
+					return t;
 			for (int t = 1; t < 64; t++)
 			{
 				if (!isGun(t) || !bit(owned, t) || bit(dry, t))
@@ -139,6 +146,10 @@ namespace hand
 				bareSince = -1.0f;
 			else if (bareSince < 0.0f)
 				bareSince = now;
+			if (r.type != FRAG)
+				fragSince = -1.0f;
+			else if (fragSince < 0.0f || fragSince > now)
+				fragSince = now;
 			if (kit && wasSpent)
 			{
 				put(dry, r.type, true);
@@ -175,6 +186,12 @@ namespace hand
 			else if (r.type == NO_WEAPON && now - bareSince >= (enemy ? BARE_FIGHT : BARE_CALM))
 			{
 				want = gun();   // one he owns: else his hands are what he has
+				if (!want)
+					want = -1;
+			}
+			else if (r.type == FRAG && now - fragSince >= FRAG_HELD)
+			{
+				want = gun();
 				if (!want)
 					want = -1;
 			}

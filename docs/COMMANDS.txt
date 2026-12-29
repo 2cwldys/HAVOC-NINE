@@ -7994,6 +7994,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       word proletarian): the brown hand
  tsm_rp_hands_prolefem     prole_     the same for the dark glove of prole_fem and
                                       prole_bfem
+ h9_armyguns               63         the highest weapon id of Strategy's own guns
+                                      the game library has (54 to 63); set by
+                                      the library, read by the plugins: leave it
  h9_customhands            1          custom first-person hands and kicking legs:
                                       1 the generated hands: every player's
                                       hands, sleeves and kick pants and boots
@@ -9380,6 +9383,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       by their bones only where one stands before
                                       it; 0: everything every time, by the bones
                                       (rcbot_mm.dll)
+ rcbot_st_aim              1          1: on Strategy's maps bots fire once their
+                                      aim is on the target, and lead a moving
+                                      one; 0: as soon as they see it
  rcbot_bursts              1          1: from 768 units on bots fire automatics in
                                       short bursts, by how much each gun kicks;
                                       0: they hold the trigger (rcbot_mm.dll)
@@ -9417,6 +9423,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       vehicle of its side on its pad
  st_truck_rebuild_cost     2000       a new command truck (st_win_truck 0)
  st_truck_rebuild_time     120        and its build seconds
+ st_start_vehicles         ""         the vehicles each side has at its base
+                                      when the match goes into play, free:
+                                      design names with spaces between; the
+                                      Strategy preset has "buggy buggy apc"
  st_factory_who            0          0: anyone of a side orders a library
                                       design at his factory, paid from the
                                       pool; 1: the commander alone

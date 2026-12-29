@@ -87,6 +87,16 @@ static const char* const s_fireSound[] = {
 	/*51*/ nullptr,                   // nor its satchel
 	/*52*/ nullptr,                   // nor EntMod's entity mover
 	/*53*/ nullptr,                   // nor Strategy's teleporter kit
+	/*54*/ "h9/halcyon/fire.wav",     // the HR-7 Halcyon's own report (export-weapons/halcyon/build/make_sounds.py)
+	/*55*/ "h9/ripsaw/fire.wav",
+	/*56*/ "h9/kestrel/fire.wav",
+	/*57*/ "h9/jackal/fire.wav",
+	/*58*/ "h9/monsoon/fire.wav",
+	/*59*/ "h9/mauler/fire.wav",
+	/*60*/ "h9/meridian/fire.wav",
+	/*61*/ "h9/vulture/fire.wav",
+	/*62*/ "h9/warden/fire.wav",
+	/*63*/ "h9/breaker/fire.wav",
 };
 
 // Silenced fire sound, indexed by tsweapon_t — used when the weapon has a SILENCER attached
@@ -123,6 +133,7 @@ static const char* const s_fireSilSound[] = {
 	/*51*/ nullptr, // nor the satchel
 	/*52*/ nullptr, // nor the entity mover
 	/*53*/ nullptr, // nor the teleporter kit
+	/*54*/ nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, // nor the army guns, to 63
 };
 
 // Muzzle-flash grip for tsweapon_t `w`: true = one-handed (pistols + akimbo barrels) -> the small

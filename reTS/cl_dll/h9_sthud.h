@@ -24,6 +24,8 @@ void H9StHud_MapName(char* out, size_t cap);
 // From CHudTSStatus::Draw, CHudTSAmmo::Draw and CHudTSWeaponBar::Draw, past their own tests of what may be drawn.
 void H9StHud_Vitals(int health, int armour, int stance, int freeSlots, int cash);
 void H9StHud_Weapon(int type, int clip, int reserve, const char* mode, const char* ammo, int equipped, int active, float melee);
+// The rows of the weapon bar's grid. TS's own is 17 (0 to 16); H9's army guns (54 to 63) stand below them.
+#define H9ST_BAR_ROWS 24
 struct H9StBarCell
 {
 	int type, clip, reserve;
@@ -34,8 +36,8 @@ bool H9StHud_ShieldMsg(const void* buf, int size);
 bool H9StHud_ShieldHave();
 void H9StHud_ShieldGone(); // a new map, until the server says
 // The same cells while the bar is shut: TS's passive bar in the new look (cl_showequipment 1 to 3 the level), over the weapon's cluster.
-void H9StHud_Carried(const H9StBarCell (*cells)[17], const int* counts, int heldType, const HSPRITE* icons, int level);
-void H9StHud_Bar(const H9StBarCell (*cells)[17], const int* counts, int selCol, int selRow, int heldType, const HSPRITE* icons);
+void H9StHud_Carried(const H9StBarCell (*cells)[H9ST_BAR_ROWS], const int* counts, int heldType, const HSPRITE* icons, int level);
+void H9StHud_Bar(const H9StBarCell (*cells)[H9ST_BAR_ROWS], const int* counts, int selCol, int selRow, int heldType, const HSPRITE* icons);
 // From Strategy's HUD element (h9_strategy_hud.cpp): the zones, the clock, the next wave, what wants the side.
 void H9StHud_Objective();
 // Whether the objective cluster shows (this frame or the last), and the y under it.

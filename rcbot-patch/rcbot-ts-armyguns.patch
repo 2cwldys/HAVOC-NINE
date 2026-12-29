@@ -1,0 +1,366 @@
+diff --git a/dlls/bot.cpp b/dlls/bot.cpp
+--- a/dlls/bot.cpp
++++ b/dlls/bot.cpp
+@@ -12061,7 +12061,22 @@
+ 		{
+ 			// Get the aim vector of the enemy dependant
+ 			// on the bots skill, enemy's size and speed.
+-			SetViewAngles(GetAimVector(m_pEnemy));
++			if (StratAims())
++			{
++				// as fast in a long frame as in many short ones, and as far ahead of a moving man as the view is behind him (CHANGE 57)
++				const float fTurns = m_fTurnSpeed, fFrame = gpGlobals->time - m_fStratAimed;
++
++				m_fStratAimed = gpGlobals->time;
++				m_vStratAim = GetAimVector(m_pEnemy);
++
++				if ((m_pEnemy->v.flags & (FL_CLIENT | FL_MONSTER)) != 0 && !MechAimsRocket(m_pEnemy))
++					m_vStratAim = m_vStratAim + m_pEnemy->v.velocity * fight::lead(fTurns);
++
++				m_fTurnSpeed = fight::turnDivisor(fTurns, fFrame > 0.0f && fFrame < 1.0f ? fFrame : fight::FRAME_WAS);
++				SetViewAngles(m_vStratAim);
++			}
++			else
++				SetViewAngles(GetAimVector(m_pEnemy));
+ 		}
+ 		else
+ 		{
+@@ -13684,6 +13699,7 @@
+ 		edict_t* pBuilding = nullptr;
+ 		float fBuilding = 0.0f;
+ 		const bool bRocket = bStrat && RocketReady();   // a loaded launcher: vehicles first (CHANGE 38)
++		const float fReach = bStrat ? fight::reachOf(HandRead().type) : 0.0f;
+ 		edict_t* pVehicle = nullptr;
+ 		float fVehicle = 0.0f;
+ 
+@@ -13697,7 +13713,7 @@
+ 				{
+ 					const float fDistance = DistanceFromEdict(pEntity);
+ 
+-					if (pBuilding == nullptr || fDistance < fBuilding)
++					if (fight::worthRounds(fDistance, bRocket) && (pBuilding == nullptr || fDistance < fBuilding))
+ 					{
+ 						pBuilding = pEntity;
+ 						fBuilding = fDistance;
+@@ -13714,6 +13730,10 @@
+ 			}
+ 
+ 			if (pEntity == pOldEnemy)
++				continue;
++
++			// a man or a soldier farther off than the gun in its hand fights (bot_fight.h)
++			if (fReach > 0.0f && (pEntity->v.flags & (FL_CLIENT | FL_MONSTER)) != 0 && DistanceFromEdict(pEntity) > fReach)
+ 				continue;
+ 
+ 			if (IsEnemy(pEntity))
+@@ -13841,7 +13861,8 @@
+ 		{
+ 			edict_t* pPost = StratAttackTarget(ENTINDEX(m_pEdict));
+ 
+-			if (pPost != nullptr && IsEnemy(pPost) && DistanceFromEdict(pPost) <= BOT_VIEW_DISTANCE && FVisible(pPost))
++			if (pPost != nullptr && IsEnemy(pPost) && DistanceFromEdict(pPost) <= BOT_VIEW_DISTANCE &&
++				fight::worthRounds(DistanceFromEdict(pPost), bRocket) && FVisible(pPost))
+ 				m_pEnemy = pPost;
+ 		}
+ 
+@@ -14054,7 +14075,7 @@
+ 	CoverFire g_CoverFires[objplan::SIDES_MOST + 1][COVER_SIDE_FIRES];
+ 	int g_iCoverNext[objplan::SIDES_MOST + 1] = {};
+ 
+-	bool CoverHeavyGun(const int iType) { return iType == 32 || iType == 42; }   // the M60 and the MG42
++	bool CoverHeavyGun(const int iType) { return iType == 32 || iType == 42 || iType == 58 || iType == 59; }   // the M60, the MG42, the Monsoon and the Mauler
+ }
+ 
+ // Whether rounds from the bot's gun get to a place, or to what stands right before it, and meet nobody of its side.
+@@ -14326,6 +14347,27 @@
+ }
+ 
+ // Whether the trigger may be held at an enemy so far off, or the burst is over.
++// On Strategy's maps, for a bot on foot (rcbot_st_aim): whether its view is on what it fights, so that a round fired now can meet it (CHANGE 57).
++bool CBot::AimSettled(const float fDist)
++{
++	if (!StratAims() || m_pEnemy == nullptr)
++		return true;
++
++	Vector vWant = UTIL_VecToAngles(m_vStratAim - GetGunPosition());
++
++	vWant.x = -vWant.x;   // the view's pitch is the other way round
++
++	const float fHalf = std::min(std::min(m_pEnemy->v.size.x, m_pEnemy->v.size.y) * 0.5f, 200.0f);
++	const float fMost = fight::settleWithin(fHalf, fDist);
++
++	return std::fabs(cover::turn(0.0f, vWant.y - pev->v_angle.y, 180.0f)) <= fMost && std::fabs(cover::turn(0.0f, vWant.x - pev->v_angle.x, 180.0f)) <= fMost * 1.5f;
++}
++
++bool CBot::StratAims() const
++{
++	return gBotGlobals.IsMod(MOD_TS) && StratOn() && !IsRoamer() && CVAR_GET_FLOAT("rcbot_st_aim") > 0.0f;
++}
++
+ bool CBot::BurstHold(const float fDist)
+ {
+ 	if (fDist <= fight::BURST_FROM || pev->fuser4 != 0.0f || CVAR_GET_FLOAT("rcbot_bursts") <= 0.0f)
+@@ -21051,6 +21093,10 @@
+ 							RunForCover(vEnemyOrigin);
+ 							Reload(); // reload the weapon [APG]RoboCop[CL]
+ 						}
++						else if (!AimSettled(fEnemyDist))
++						{
++							// its view is on the way to him: not yet (CHANGE 57)
++						}
+ 						else if (BurstHold(fEnemyDist) && (m_fHoldAttackTime > gpGlobals->time || RANDOM_LONG(0, 100) < 90))
+ 						{
+ 							//	if ( DotProductFromOrigin(&vEnemyOrigin) > 0.8 )
+diff --git a/dlls/bot.h b/dlls/bot.h
+--- a/dlls/bot.h
++++ b/dlls/bot.h
+@@ -3290,6 +3290,10 @@
+ 
+ 	// Bursts, live grenades and where a shot came from (rcbot-patch CHANGE 56, bot.cpp, FIGHTING; bot_fight.h has the rules)
+ 	bool BurstHold(float fDist);
++	bool AimSettled(float fDist);   // CHANGE 57: its view is on what it fights
++	bool StratAims() const;
++	Vector m_vStratAim = Vector(0, 0, 0);   // where it aims
++	float m_fStratAimed = 0.0f;             // and when it last turned to it
+ 	void FightThink();
+ 	void DodgeThink();
+ 	void DodgeMove();
+diff --git a/dlls/bot_fight.h b/dlls/bot_fight.h
+--- a/dlls/bot_fight.h
++++ b/dlls/bot_fight.h
+@@ -43,6 +43,12 @@
+ 		{ 39, 1.70f, 0.067f },   // PPSh-41
+ 		{ 40, 1.91f, 0.075f },   // laser rifle
+ 		{ 42, 1.28f, 0.109f },   // MG42
++		{ 54, 0.47f, 0.085f },   // HR-7 Halcyon
++		{ 55, 0.81f, 0.100f },   // KV-7 Ripsaw
++		{ 56, 0.34f, 0.066f },   // HR-3 Kestrel
++		{ 57, 0.55f, 0.095f },   // KV-3 Jackal
++		{ 58, 0.42f, 0.092f },   // HR-9 Monsoon
++		{ 59, 0.68f, 0.120f },   // KV-12 Mauler
+ 	};
+ 
+ 	inline const Gun* gunOf(const int type)
+@@ -114,6 +120,72 @@
+ 		}
+ 	};
+ 
++	// ---- walls and hulls ----
++	// Bullets do a tenth to a building and to most vehicles. A bot with nobody in sight took the nearest one it could see, however far off, for its
++	// enemy: it stood where it was and emptied its gun at a wall 3500 units away (three rounds in four of the infantry's, h9_st_rustwater). With a
++	// gun it shoots at one only from here; a loaded rocket launcher reaches as far as it sees.
++	constexpr float HULL_REACH = 1200.0f;
++
++	inline bool worthRounds(const float dist, const bool rocket)
++	{
++		return rocket || dist <= HULL_REACH;
++	}
++
++	// ---- the aim (rcbot_st_aim) ----
++	// A bot pulled the trigger as soon as it had an enemy, its view still on the way to him. Measured in matches on h9_st_rustwater: half of the rounds
++	// left 1.5 to 11 degrees beside a man who takes up one, and beside a running player always behind him (8 degrees in the middle), because the view
++	// went a share of the way every frame, a twelfth, however long the frame was.
++	constexpr float SETTLE_SPARE = 10.0f;    // units beside him that still count as on him
++	constexpr float SETTLE_LEAST = 0.7f, SETTLE_WIDEST = 14.0f;   // degrees
++	constexpr float FRAME_WAS = 0.01f;       // the frame the share a frame was made for
++	constexpr float LEAD_MOST = 0.2f;
++
++	// How far beside its aim point, in degrees, the view may be for a shot at something this wide (half of it) this far off.
++	inline float settleWithin(const float half, const float dist)
++	{
++		const float a = std::atan2(half + SETTLE_SPARE, std::max(dist, 1.0f)) * 57.29578f;
++
++		return std::min(std::max(a, SETTLE_LEAST), SETTLE_WIDEST);
++	}
++
++	// The divisor the view turns by in a frame this long, for one that turns by `divisor` in a frame of a hundredth of a second.
++	inline float turnDivisor(const float divisor, const float frame)
++	{
++		if (divisor <= 1.0f)
++			return 1.0f;
++
++		const float n = std::min(std::max(frame, FRAME_WAS), 0.25f) / FRAME_WAS;
++
++		return 1.0f / (1.0f - std::pow(1.0f - 1.0f / divisor, n));
++	}
++
++	// How long the view is behind what it follows, which is how far ahead of a moving man it aims.
++	inline float lead(const float divisor)
++	{
++		return std::min(std::max(divisor - 1.0f, 0.0f) * FRAME_WAS, LEAD_MOST);
++	}
++
++	// ---- how far a gun fights ----
++	// On Strategy's wide maps a bot saw a man 4000 units off, stopped and fired at him with whatever it held. From farther than this it goes on with its
++	// order and takes him for a target when it is nearer; a sniper's rifle reaches as far as the bot sees.
++	constexpr float REACH_SHOTGUN = 1100.0f, REACH_SMALL = 1700.0f, REACH_RIFLE = 2600.0f, REACH_SNIPER = 8192.0f;
++
++	inline float reachOf(const int type)
++	{
++		switch (type)   // the game's ids (reTS, ts_weapon_info.h)
++		{
++		case 18: case 60: case 61:                                   // Barrett, Meridian, Vulture
++			return REACH_SNIPER;
++		case 4: case 11: case 20: case 26: case 33: case 63:         // the shotguns, the Breaker
++			return REACH_SHOTGUN;
++		case 5: case 13: case 15: case 27: case 32: case 40: case 42:   // rifles and machine guns
++		case 54: case 55: case 58: case 59:                          // Halcyon, Ripsaw, Monsoon, Mauler
++			return REACH_RIFLE;
++		default:                                                     // sidearms, submachine guns, anything else in the hand
++			return REACH_SMALL;
++		}
++	}
++
+ 	// ---- grenades ----
+ 	constexpr float LOOK_EVERY = 0.2f;        // one bot's look, and the one list all bots share
+ 	constexpr int GRENADES_MOST = 16;
+diff --git a/dlls/bot_hand.h b/dlls/bot_hand.h
+--- a/dlls/bot_hand.h
++++ b/dlls/bot_hand.h
+@@ -16,20 +16,24 @@
+ 	constexpr float DROP_EVERY = 3.0f;   // between two "drop"s, as before
+ 	constexpr float BARE_CALM = 6.0f;    // bare hands with a gun on him: this long to pick the lost one up again (CHANGE 24), then the other comes out
+ 	constexpr float BARE_FIGHT = 1.0f;   // the same with an enemy in sight
++	constexpr float FRAG_HELD = 1.0f;    // the frag in the hand of a bot with a kit: this long, then a gun (its throws are quick ones, from the belt)
+ 
+ 	// the game's weapon ids (reTS, ts_weapon_info.h)
+ 	constexpr int NO_WEAPON = 0, FRAG = 24, KNIFE = 25, KATANA = 34, SEAL_KNIFE = 35;
++	constexpr int ARMY_FIRST = 54, ARMY_LAST = 63, ARMY_PISTOL = 62;   // Strategy's own guns: the Halcyon to the Breaker, the Warden a pistol
++
++	inline bool isArmyGun(const int t) { return t >= ARMY_FIRST && t <= ARMY_LAST; }
+ 
+ 	// A gun: not hands, the grenade, a blade, the flag, a rocket launcher (CHANGE 13 and 39 see to those), the mining laser or a tool.
+ 	inline bool isGun(const int t)
+ 	{
+-		return t >= 1 && t <= 44 && t != FRAG && t != KNIFE && t != 29 && t != KATANA && t != SEAL_KNIFE && t != 38 && t != 41;
++		return isArmyGun(t) || (t >= 1 && t <= 44 && t != FRAG && t != KNIFE && t != 29 && t != KATANA && t != SEAL_KNIFE && t != 38 && t != 41);
+ 	}
+ 
+ 	inline bool isPistol(const int t)
+ 	{
+ 		return t == 1 || t == 2 || t == 8 || t == 9 || t == 10 || t == 12 || t == 14 || t == 21 || t == 22 || t == 28 || t == 30 ||
+-			t == 31 || t == 36 || t == 43;
++			t == 31 || t == 36 || t == 43 || t == ARMY_PISTOL;
+ 	}
+ 
+ 	struct Read
+@@ -62,7 +66,7 @@
+ 		int reserve[64];         // of each caliber, -1 not told yet
+ 		int back = 0;            // the gun put away empty, taken up again when it has rounds
+ 		bool wasSpent = false;   // the last look said so
+-		float nextLook = 0.0f, nextAct = 0.0f, bareSince = -1.0f;
++		float nextLook = 0.0f, nextAct = 0.0f, bareSince = -1.0f, fragSince = -1.0f;
+ 
+ 		State() { reset(); }
+ 
+@@ -81,7 +85,7 @@
+ 			back = 0;
+ 			wasSpent = false;
+ 			nextLook = nextAct = 0.0f;
+-			bareSince = -1.0f;
++			bareSince = fragSince = -1.0f;
+ 		}
+ 
+ 		void onWStatus(const int t, const bool has)
+@@ -102,10 +106,13 @@
+ 			reserve[caliber] = rounds;
+ 		}
+ 
+-		// the best gun it owns that is not known to be empty: no pistol if it can be helped; 0 none
++		// the best gun it owns that is not known to be empty: Strategy's own before the others, no pistol if it can be helped; 0 none
+ 		int gun() const
+ 		{
+ 			int pistol = 0;
++			for (int t = ARMY_FIRST; t <= ARMY_LAST; t++)
++				if (!isPistol(t) && bit(owned, t) && !bit(dry, t))
++					return t;
+ 			for (int t = 1; t < 64; t++)
+ 			{
+ 				if (!isGun(t) || !bit(owned, t) || bit(dry, t))
+@@ -139,6 +146,10 @@
+ 				bareSince = -1.0f;
+ 			else if (bareSince < 0.0f)
+ 				bareSince = now;
++			if (r.type != FRAG)
++				fragSince = -1.0f;
++			else if (fragSince < 0.0f || fragSince > now)
++				fragSince = now;
+ 			if (kit && wasSpent)
+ 			{
+ 				put(dry, r.type, true);
+@@ -178,6 +189,12 @@
+ 				if (!want)
+ 					want = -1;
+ 			}
++			else if (r.type == FRAG && now - fragSince >= FRAG_HELD)
++			{
++				want = gun();
++				if (!want)
++					want = -1;
++			}
+ 			if (want >= 0 && want != r.type)
+ 			{
+ 				a.kind = SELECT;
+diff --git a/dlls/bot_mech.h b/dlls/bot_mech.h
+--- a/dlls/bot_mech.h
++++ b/dlls/bot_mech.h
+@@ -85,17 +85,17 @@
+ 		// A gun a man on foot goes back to from his launcher: no blade, no grenade, no thrown knife, no tool, not the launcher itself.
+ 		static bool isGun(const int type)
+ 		{
+-			return type > 0 && type <= 44 && type != 24 && type != 25 && type != 29 && type != 34 && type != 35 && type != 38 && type != WPN_LAUNCHER;
++			return (type >= 54 && type <= 63) || (type > 0 && type <= 44 && type != 24 && type != 25 && type != 29 && type != 34 && type != 35 && type != 38 && type != WPN_LAUNCHER);
+ 		}
+ 
+ 		// The gun beside the launcher (CHANGE 38): the one it had in hand last, else the best of what it owns, 0 for none. The first in the
+-		// list are what a Strategy kit gives beside a launcher: the MG42, the M60, then rifles, then sidearms.
++		// list are what a Strategy kit gives beside a launcher: its own guns (54 to 63), the MG42, the M60, then rifles, then sidearms.
+ 		int gunBeside() const
+ 		{
+ 			if (isGun(otherGun) && owns(otherGun))
+ 				return otherGun;
+ 
+-			constexpr int BEST[] = { 42, 32, 5, 13, 27, 15, 40, 23, 39, 19, 6, 7, 4, 20, 26, 11, 3, 22, 12, 1 };
++			constexpr int BEST[] = { 58, 59, 54, 55, 60, 61, 56, 57, 63, 42, 32, 5, 13, 27, 15, 40, 23, 39, 19, 6, 7, 4, 20, 26, 11, 3, 62, 22, 12, 1 };
+ 
+ 			for (const int type : BEST)
+ 			{
+@@ -103,7 +103,7 @@
+ 					return type;
+ 			}
+ 
+-			for (int type = 1; type < 45; type++)
++			for (int type = 1; type < 64; type++)
+ 			{
+ 				if (isGun(type) && owns(type))
+ 					return type;
+diff --git a/dlls/dll.cpp b/dlls/dll.cpp
+--- a/dlls/dll.cpp
++++ b/dlls/dll.cpp
+@@ -119,6 +119,7 @@
+ cvar_t bot_sight_cvar = { "rcbot_st_sight", "1", 0 }; // CHANGE 52
+ cvar_t bot_bursts_cvar = { "rcbot_bursts", "1", 0 }; // CHANGE 56
+ cvar_t bot_dodge_cvar = { "rcbot_dodge_grenades", "1", 0 };
++cvar_t bot_st_aim_cvar = { "rcbot_st_aim", "1", 0 }; // CHANGE 57
+ 
+ std::FILE* fpMapConfig = nullptr;
+ 
+diff --git a/dlls/rcbot_meta_api.cpp b/dlls/rcbot_meta_api.cpp
+--- a/dlls/rcbot_meta_api.cpp
++++ b/dlls/rcbot_meta_api.cpp
+@@ -74,6 +74,7 @@
+ extern cvar_t bot_sight_cvar;
+ extern cvar_t bot_bursts_cvar;
+ extern cvar_t bot_dodge_cvar;
++extern cvar_t bot_st_aim_cvar;
+ //! Holds engine functionality callbacks
+ enginefuncs_t g_engfuncs;
+ globalvars_t* gpGlobals;
+@@ -403,6 +404,7 @@
+ 	CVAR_REGISTER(&bot_sight_cvar);
+ 	CVAR_REGISTER(&bot_bursts_cvar);
+ 	CVAR_REGISTER(&bot_dodge_cvar);
++	CVAR_REGISTER(&bot_st_aim_cvar);
+ 	// ask the engine to register the CVARs this plugin uses
+ 	/*CVAR_REGISTER (&cheesys_cvar_1);
+ 	CVAR_REGISTER (&cheesys_cvar_2);

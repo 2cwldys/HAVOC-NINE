@@ -89,13 +89,13 @@
     {
       "kind": "amxx",
       "file": "ARP_JailMod.amxx",
-      "sha256": "8ffe58f0dbbf92591b0d47929688c052e6b8fb63d7ca0e5011c6ca484b978714",
+      "sha256": "2c7ff615196361d66fa306d36d774debe6cc8bcdc2bb6e7e3852a322fc583813",
       "note": "build 1.75"
     },
     {
       "kind": "amxx",
       "file": "ARP_NPCs.amxx",
-      "sha256": "92b8d7e5ba077ac8703c180dccde0201927c695e44e29993b70f74fe0639b856",
+      "sha256": "7812a4192b857ad9a278e1322d7627259597ca994821b12bb36afd1fa9ab32d4",
       "note": "build 1.75"
     },
     {
@@ -113,7 +113,7 @@
     {
       "kind": "amxx",
       "file": "ARP_TS.amxx",
-      "sha256": "f0edb5a2525e21ebd8fe01c564779e43b197de84f1bdba2198c4b2a04a6d2302",
+      "sha256": "7cef92da02a4bb94d7643d41a2db65513f209dc1f582301154613e5bfc84079d",
       "note": "build 1.75"
     },
     {
@@ -269,7 +269,7 @@
     {
       "kind": "amxx",
       "file": "ts_matchmode.amxx",
-      "sha256": "e38347bb17c3f19ed5815d2efbaa031a214a611cc8a35f8408e7808ebcf360a6",
+      "sha256": "4d34d60da85a41d09500f44599cae5040048576e3d34383e23a0ca238fc32c3f",
       "note": "build 1.75"
     },
     {
@@ -299,7 +299,7 @@
     {
       "kind": "amxx",
       "file": "tsrp_roambots.amxx",
-      "sha256": "1d7bd4bda0b01d0e3996485ae246b50aa7d54a4faa73c2d8ab3a988d0b75619f",
+      "sha256": "29c551ecc698eb07e492537d972e2095f5b82913cc52445465611a5b48d7ba94",
       "note": "build 1.75"
     },
     {
@@ -341,7 +341,7 @@
     {
       "kind": "meta",
       "file": "rcbot_mm.dll",
-      "sha256": "69bf537fc29e19c7cfe884fdaf044c51dde841f829769e054c7a70b171bbae10",
+      "sha256": "13ecd8dde706746c5f73cf78ffc14657ed860ae2d7b6c965ca95e54e3ab07fc8",
       "note": "build 1.75"
     },
     {
@@ -425,7 +425,7 @@
     {
       "kind": "module",
       "file": "tsx_amxx.dll",
-      "sha256": "adb6afb3649ca8a9bbd5fc50653cb8e224a62cf6cdff1631284eb86c79cbce1f",
+      "sha256": "d3fb9a181b385323b222dffad84f48d769662cc7e6292696103b433ba3992728",
       "note": "build 1.75"
     }
   ]

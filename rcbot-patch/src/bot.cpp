@@ -12061,7 +12061,22 @@ void CBot::WorkViewAngles()
 		{
 			// Get the aim vector of the enemy dependant
 			// on the bots skill, enemy's size and speed.
-			SetViewAngles(GetAimVector(m_pEnemy));
+			if (StratAims())
+			{
+				// as fast in a long frame as in many short ones, and as far ahead of a moving man as the view is behind him (CHANGE 57)
+				const float fTurns = m_fTurnSpeed, fFrame = gpGlobals->time - m_fStratAimed;
+
+				m_fStratAimed = gpGlobals->time;
+				m_vStratAim = GetAimVector(m_pEnemy);
+
+				if ((m_pEnemy->v.flags & (FL_CLIENT | FL_MONSTER)) != 0 && !MechAimsRocket(m_pEnemy))
+					m_vStratAim = m_vStratAim + m_pEnemy->v.velocity * fight::lead(fTurns);
+
+				m_fTurnSpeed = fight::turnDivisor(fTurns, fFrame > 0.0f && fFrame < 1.0f ? fFrame : fight::FRAME_WAS);
+				SetViewAngles(m_vStratAim);
+			}
+			else
+				SetViewAngles(GetAimVector(m_pEnemy));
 		}
 		else
 		{
@@ -13684,6 +13699,7 @@ edict_t* CBot::FindEnemy()
 		edict_t* pBuilding = nullptr;
 		float fBuilding = 0.0f;
 		const bool bRocket = bStrat && RocketReady();   // a loaded launcher: vehicles first (CHANGE 38)
+		const float fReach = bStrat ? fight::reachOf(HandRead().type) : 0.0f;
 		edict_t* pVehicle = nullptr;
 		float fVehicle = 0.0f;
 
@@ -13697,7 +13713,7 @@ edict_t* CBot::FindEnemy()
 				{
 					const float fDistance = DistanceFromEdict(pEntity);
 
-					if (pBuilding == nullptr || fDistance < fBuilding)
+					if (fight::worthRounds(fDistance, bRocket) && (pBuilding == nullptr || fDistance < fBuilding))
 					{
 						pBuilding = pEntity;
 						fBuilding = fDistance;
@@ -13714,6 +13730,10 @@ edict_t* CBot::FindEnemy()
 			}
 
 			if (pEntity == pOldEnemy)
+				continue;
+
+			// a man or a soldier farther off than the gun in its hand fights (bot_fight.h)
+			if (fReach > 0.0f && (pEntity->v.flags & (FL_CLIENT | FL_MONSTER)) != 0 && DistanceFromEdict(pEntity) > fReach)
 				continue;
 
 			if (IsEnemy(pEntity))
@@ -13841,7 +13861,8 @@ edict_t* CBot::FindEnemy()
 		{
 			edict_t* pPost = StratAttackTarget(ENTINDEX(m_pEdict));
 
-			if (pPost != nullptr && IsEnemy(pPost) && DistanceFromEdict(pPost) <= BOT_VIEW_DISTANCE && FVisible(pPost))
+			if (pPost != nullptr && IsEnemy(pPost) && DistanceFromEdict(pPost) <= BOT_VIEW_DISTANCE &&
+				fight::worthRounds(DistanceFromEdict(pPost), bRocket) && FVisible(pPost))
 				m_pEnemy = pPost;
 		}
 
@@ -14054,7 +14075,7 @@ namespace
 	CoverFire g_CoverFires[objplan::SIDES_MOST + 1][COVER_SIDE_FIRES];
 	int g_iCoverNext[objplan::SIDES_MOST + 1] = {};
 
-	bool CoverHeavyGun(const int iType) { return iType == 32 || iType == 42; }   // the M60 and the MG42
+	bool CoverHeavyGun(const int iType) { return iType == 32 || iType == 42 || iType == 58 || iType == 59; }   // the M60, the MG42, the Monsoon and the Mauler
 }
 
 // Whether rounds from the bot's gun get to a place, or to what stands right before it, and meet nobody of its side.
@@ -14326,6 +14347,27 @@ namespace
 }
 
 // Whether the trigger may be held at an enemy so far off, or the burst is over.
+// On Strategy's maps, for a bot on foot (rcbot_st_aim): whether its view is on what it fights, so that a round fired now can meet it (CHANGE 57).
+bool CBot::AimSettled(const float fDist)
+{
+	if (!StratAims() || m_pEnemy == nullptr)
+		return true;
+
+	Vector vWant = UTIL_VecToAngles(m_vStratAim - GetGunPosition());
+
+	vWant.x = -vWant.x;   // the view's pitch is the other way round
+
+	const float fHalf = std::min(std::min(m_pEnemy->v.size.x, m_pEnemy->v.size.y) * 0.5f, 200.0f);
+	const float fMost = fight::settleWithin(fHalf, fDist);
+
+	return std::fabs(cover::turn(0.0f, vWant.y - pev->v_angle.y, 180.0f)) <= fMost && std::fabs(cover::turn(0.0f, vWant.x - pev->v_angle.x, 180.0f)) <= fMost * 1.5f;
+}
+
+bool CBot::StratAims() const
+{
+	return gBotGlobals.IsMod(MOD_TS) && StratOn() && !IsRoamer() && CVAR_GET_FLOAT("rcbot_st_aim") > 0.0f;
+}
+
 bool CBot::BurstHold(const float fDist)
 {
 	if (fDist <= fight::BURST_FROM || pev->fuser4 != 0.0f || CVAR_GET_FLOAT("rcbot_bursts") <= 0.0f)
@@ -21050,6 +21092,10 @@ if ( !HasUser4Mask(MASK_UPGRADE_9) )
 						{
 							RunForCover(vEnemyOrigin);
 							Reload(); // reload the weapon [APG]RoboCop[CL]
+						}
+						else if (!AimSettled(fEnemyDist))
+						{
+							// its view is on the way to him: not yet (CHANGE 57)
 						}
 						else if (BurstHold(fEnemyDist) && (m_fHoldAttackTime > gpGlobals->time || RANDOM_LONG(0, 100) < 90))
 						{

@@ -1,0 +1,18 @@
+// The KV-12 Mauler's v_, p_ and w_ models on the M60's (../../smartpistol/build/smartgun.mjs says how).
+//   node models.mjs [--models <folder with v_/p_/w_m60.mdl>] [--src <folder>] [--out <folder>] [--previews <folder>]
+import { fileURLToPath } from "node:url";
+import { buildGun, argsOf } from "../../smartpistol/build/smartgun.mjs";
+
+const here = (p) => fileURLToPath(new URL(p, import.meta.url));
+const dirs = argsOf({ models: here("../../../H9XASH/ts/models"), src: here("../source"), out: here("../ts/models/h9") });
+const facts = buildGun(
+  {
+    name: "mauler",
+    donor: "m60",
+    root: "m60",
+    textures: { main: ["mauler.png", "mauler.bmp", 0], glow: ["mauler_glow.png", "mauler_glow.bmp", 4] },
+    pTextures: { main: ["mauler_p.png", "mauler_p.bmp", 0], glow: ["mauler_p_glow.png", "mauler_p_glow.bmp", 4] },
+  },
+  dirs,
+);
+console.log(JSON.stringify(facts));

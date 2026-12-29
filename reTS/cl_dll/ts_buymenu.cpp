@@ -116,7 +116,8 @@ static const signed char s_weaponCaliber[TSW_COUNT] = {
 	/*47*/ 0, 0,  // Strategy's Sapper's Torch and construction kit: likewise
 	/*49*/ 0, 0, 0, // its medpack, its sentry kit and its satchel
 	/*52*/ 0,       // EntMod's entity mover
-	/*53*/ 0};      // Strategy's teleporter kit
+	/*53*/ 0,       // Strategy's teleporter kit
+	/*54*/ 4, 6, 1, 2, 4, 4, 8, 8, 2, 3}; // the army guns: Strategy's kits alone, never on the menu
 static int WeaponCaliber(int id) { return (id >= 0 && id < TSW_COUNT) ? s_weaponCaliber[id] : 0; }
 static_assert(sizeof(s_weaponCaliber) / sizeof(s_weaponCaliber[0]) >= TSW_COUNT, "the buy menu's caliber table must hold every weapon id");
 

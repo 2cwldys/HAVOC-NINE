@@ -1,0 +1,18 @@
+// The HR-9 Monsoon's v_, p_ and w_ models on the M60's (../../smartpistol/build/smartgun.mjs says how).
+//   node models.mjs [--models <folder with v_/p_/w_m60.mdl>] [--src <folder>] [--out <folder>] [--previews <folder>]
+import { fileURLToPath } from "node:url";
+import { buildGun, argsOf } from "../../smartpistol/build/smartgun.mjs";
+
+const here = (p) => fileURLToPath(new URL(p, import.meta.url));
+const dirs = argsOf({ models: here("../../../H9XASH/ts/models"), src: here("../source"), out: here("../ts/models/h9") });
+const facts = buildGun(
+  {
+    name: "monsoon",
+    donor: "m60",
+    root: "m60",
+    textures: { main: ["monsoon.png", "monsoon.bmp", 0], glow: ["monsoon_glow.png", "monsoon_glow.bmp", 4] },
+    pTextures: { main: ["monsoon_p.png", "monsoon_p.bmp", 0], glow: ["monsoon_p_glow.png", "monsoon_p_glow.bmp", 4] },
+  },
+  dirs,
+);
+console.log(JSON.stringify(facts));

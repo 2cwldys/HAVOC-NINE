@@ -396,6 +396,9 @@ export function design() {
     const [x0, y0, x1, y1] = b.rect, z = b.z, gap = (q) => [q.at[0][0], q.at[0][1], q.half + 96];
     const ramps = P.ROADS.filter((q) => q.kind === "ramp" && Math.hypot(q.at[0][0] - b.at[0], q.at[0][1] - b.at[1]) < 3000).map(gap);
     const inset = 56, wallH = 64;
+    // The ground's grid cuts the plateau's edge off, by 40 units and more: a wall whose foot is the plateau's height hangs over the bank there, and
+    // bots crawled in under it and never came out (5650 20149, a third of all the bots' stuck time). Each block goes down into the lowest ground under it.
+    const foot = (at, r) => Math.min(z, lowAt(...at, r), lowAt(...at, r / 2)) - 24;
     const edges = [[[x0 + inset, y0 + inset], [x1 - inset, y0 + inset]], [[x1 - inset, y0 + inset], [x1 - inset, y1 - inset]], [[x1 - inset, y1 - inset], [x0 + inset, y1 - inset]], [[x0 + inset, y1 - inset], [x0 + inset, y0 + inset]]];
     for (const [a, c] of edges) {
       const l = Math.hypot(c[0] - a[0], c[1] - a[1]), n = Math.round(l / 192);
@@ -403,7 +406,7 @@ export function design() {
         const f0 = (k + 0.06) / n, f1 = (k + 0.94) / n, p = [lerp(a[0], c[0], f0), lerp(a[1], c[1], f0)], q = [lerp(a[0], c[0], f1), lerp(a[1], c[1], f1)], m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
         if (ramps.some(([rx, ry, rh]) => Math.hypot(m[0] - rx, m[1] - ry) < rh + 100)) continue;
         const yaw = (Math.atan2(c[1] - a[1], c[0] - a[0]) * 180) / Math.PI;
-        obox(m, yaw, Math.hypot(q[0] - p[0], q[1] - p[1]), 40, z - 8, z + wallH, { top: CONC, sides: CONC, bottom: CONC });
+        obox(m, yaw, Math.hypot(q[0] - p[0], q[1] - p[1]), 40, foot(m, Math.hypot(q[0] - p[0], q[1] - p[1]) / 2 + 24), z + wallH, { top: CONC, sides: CONC, bottom: CONC });
         if (k % 3 === 1) obox(m, yaw, 60, 44, z + wallH - 24, z + wallH - 8, HAZARD);
       }
     }
@@ -411,13 +414,13 @@ export function design() {
       const along = Math.abs(rx - x0) < 1 || Math.abs(rx - x1) < 1 ? [0, 1] : [1, 0];
       for (const s of [-1, 1]) {
         const px = rx + along[0] * s * (rh - 24) + (Math.abs(rx - x0) < 1 ? inset : Math.abs(rx - x1) < 1 ? -inset : 0), py = ry + along[1] * s * (rh - 24) + (Math.abs(ry - y0) < 1 ? inset : Math.abs(ry - y1) < 1 ? -inset : 0);
-        boxA(px - 48, py - 48, z - 8, px + 48, py + 48, z + 150, CONC); boxA(px - 50, py - 50, z + 110, px + 50, py + 50, z + 134, HAZARD); boxA(px - 14, py - 14, z + 150, px + 14, py + 14, z + 170, LAMP);
+        boxA(px - 48, py - 48, foot([px, py], 72), px + 48, py + 48, z + 150, CONC); boxA(px - 50, py - 50, z + 110, px + 50, py + 50, z + 134, HAZARD); boxA(px - 14, py - 14, z + 150, px + 14, py + 14, z + 170, LAMP);
         light([px, py, z + 200], [255, 220, 170], 300);
       }
     }
     for (const [cx, cy, sx, sy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x1, y1, -1, -1], [x0, y1, 1, -1]]) { // floodlight masts, aimed in over the yard
       const px = cx + sx * 140, py = cy + sy * 140;
-      boxA(px - 40, py - 40, z - 8, px + 40, py + 40, z + 24, CONC); strut([px, py, z + 24], [px, py, z + 440], 16, IRON);
+      boxA(px - 40, py - 40, foot([px, py], 60), px + 40, py + 40, z + 24, CONC); strut([px, py, z + 24], [px, py, z + 440], 16, IRON);
       obox([px, py], (Math.atan2(-sy, -sx) * 180) / Math.PI + 180, 24, 90, z + 430, z + 470, STEEL); obox([px + sx * 14, py + sy * 14], (Math.atan2(-sy, -sx) * 180) / Math.PI + 180, 8, 80, z + 434, z + 466, LAMP);
       light([px + sx * 40, py + sy * 40, z + 420], [255, 236, 200], 900, { spot: { at: [px + sx * 1300, py + sy * 1100, z], cone: 50, inner: 30 } });
     }

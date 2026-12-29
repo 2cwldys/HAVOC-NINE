@@ -1744,6 +1744,26 @@ Bursts were not measured in a fight: bots hit too seldom beyond 768 units for a 
 0 each: as before.
 
 ===============================================================================
+CHANGE 57: STRATEGY -- ITS OWN GUNS, AND AIM BEFORE FIRE (rcbot-ts-armyguns.patch)
+===============================================================================
+
+    hand::isArmyGun, isGun, isPistol, State::gun, look (bot_hand.h); mech::isGun, gunBeside (bot_mech.h); fight::worthRounds, reachOf, settleWithin,
+    turnDivisor, lead, GUNS (bot_fight.h); CBot::FindEnemy, AimSettled, StratAims, the look at an enemy, CoverHeavyGun (bot.cpp); rcbot_st_aim (dll.cpp,
+    rcbot_meta_api.cpp)
+
+1. Weapons 54 to 63 (docs\STRATEGY.txt 10.2a) are guns. The lists of what is a gun ended at 44, so a bot with one never went back to it.
+2. A bot with a kit that holds the frag for a second takes a gun out. Bots on foot had it in the hand 16 to 35 % of the time; now 0.3 %.
+3. With a gun it shoots at a building or a vehicle only within 1200 units, not from as far as it sees; a loaded launcher as before.
+4. How far a gun fights: shotguns 1100 units, small arms 1700, rifles and machine guns 2600, sniper's rifles as far as it sees.
+5. AIM (rcbot_st_aim, 1; 0: as before). It fires once its view is on the target. Its view turns as fast in a long frame as in many short ones, and
+   leads a moving man by as much as it is behind him. Measured before: half of the rounds left 1.5 to 11 degrees beside the target.
+All on Strategy's maps alone but 1 (whose weapons are only there) and 2 (rcbot_kit_only).
+
+Tested: test_bot_hand.cpp and test_bot_fight.cpp, 0 failed. Matches of bots alone on h9_st_rustwater, 283 s each: rounds whose line met a man, 4 to 7 %
+before 5 and 8 to 16 % after; hits on players with a gun in the hand, 0 to 21 a match before and 6 to 65 after (single matches differ much). More than half
+of the rounds still end in a building or a barricade. Not tried with real players.
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1798,6 +1818,7 @@ REBUILDING
     git apply rcbot-ts-boxes.patch
     git apply rcbot-ts-longnames.patch
     git apply rcbot-ts-b14.patch
+    git apply rcbot-ts-armyguns.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
 In this order. The forty-eight together give, file for file, the source in src\;

@@ -80,7 +80,7 @@ struct Weapon
 // The weapon bar while a slot key holds it open: five columns on their keys, what he carries stacked over each
 struct Bar
 {
-	static const int COLS = 5, ROWS = 17;
+	static const int COLS = 5, ROWS = 24; // ROWS: H9ST_BAR_ROWS (h9_sthud.h)
 	struct Cell
 	{
 		int type = -1;

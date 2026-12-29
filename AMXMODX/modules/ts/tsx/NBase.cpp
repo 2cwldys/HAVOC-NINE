@@ -86,13 +86,14 @@ static cell AMX_NATIVE_CALL is_melee(AMX *amx, cell *params)
 // Strategy's Sapper's Torch, construction kit, medpack, sentry kit and satchel (47 to 51) and EntMod's entity mover (52) and Strategy's teleporter kit (53, none: tools); 38 is TSX's thrown knife and no game weapon, so it has no
 // ammo either. TS 3.0's own library has weapons 0-37 only (TSWEAPON_COUNT_TS30).
 #define TSWEAPON_COUNT_TS30		38
-#define TSWEAPON_COUNT			54
+#define TSWEAPON_COUNT			64
 static const int weaponCaliber[TSWEAPON_COUNT] = {
 	0, 1, 1, 1, 3, 4, 1, 1, 1, 2,
 	2, 3, 5, 6, 7, 4, 1, 12, 8, 7,
 	3, 2, 9, 2, 0, 0, 3, 4, 10, 0,
 	7, 11, 4, 3, 0, 0, 13, 12,
-	0, 14, 15, 8, 16, 1, 7, 17, 0, 0, 0, 0, 0, 0, 0, 0
+	0, 14, 15, 8, 16, 1, 7, 17, 0, 0, 0, 0, 0, 0, 0, 0, 4,
+	6, 1, 2, 4, 4, 8, 8, 2, 3
 };
 
 // The weapon in a player's hands, with its clip and spare rounds brought up to date. The messages tell a new weapon a frame late, and a
@@ -580,7 +581,8 @@ static const int weaponUnitSlots[TSWEAPON_COUNT] = {
 	0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 	0, 0, 0, 0, 7, 1, 0, 0, 0, 0,
 	0, 0, 0, 0, 0, 1, 0, 0,
-	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0
 };
 
 // The game's own functions: the ammo table by caliber (whose iMaxCarry follows the ammocount cvar) and

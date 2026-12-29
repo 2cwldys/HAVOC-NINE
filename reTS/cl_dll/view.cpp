@@ -49,6 +49,7 @@ void VectorAngles(const float* forward, float* angles);
 #include "r_studioint.h"
 #include "com_model.h"
 #include "kbutton.h"
+#include "ts_recoil_calc.h"
 #include "ts_recoil.h"
 #include "../dlls/ts_weapon_info.h"
 #include "ts_emitter.h"
@@ -592,6 +593,7 @@ scratchpad/recoil-live-findings.md (constants live-verified against a cl.viewang
 */
 static Vector g_recoilTarget;  // pending recoil climb (deg): [PITCH] negative = up, [YAW] horizontal
 static Vector g_recoilApplied; // how much of the climb has been eased into the aim so far
+static TSKickReturn g_kickReturn; // H9: the part of the kick the aim gives back by itself (ts_recoil_calc.h); nothing for a TS gun
 
 extern bool g_runfuncs;      // cl_dll/hl/hl_weapons.cpp: this run of the command is its first
 extern float g_flClientSlow; // cl_dll/ts_powerup_hud.cpp: client.dll's slow motion scale 0x100963e8
@@ -685,9 +687,10 @@ static float g_flLastKickTime; // client.dll gun +0x8c0, zeroed when the gun is 
 void TS_ResetLastKickTime()
 {
 	g_flLastKickTime = 0;
+	g_kickReturn.Clear(); // a new life owes no aim to the last one's shots
 }
 
-void TS_AddViewRecoil(float flViewKick, int iFireType, bool bSilenced, bool bDoubleFireRate, float time)
+void TS_AddViewRecoil(float flViewKick, int iFireType, bool bSilenced, bool bDoubleFireRate, float time, float flReturn)
 {
 	float vert = flViewKick * 0.85f;
 	float scale;
@@ -715,6 +718,7 @@ void TS_AddViewRecoil(float flViewKick, int iFireType, bool bSilenced, bool bDou
 		return;
 	g_recoilTarget[PITCH] -= vert; // negative pitch = kick UP
 	g_recoilTarget[YAW] += horiz;
+	g_kickReturn.Kick(-vert, horiz, flReturn);
 	const float slow = (g_flClientSlow != 0.0f) ? g_flClientSlow : 1.0f;
 	float amp = (0.15f - (time - g_flLastKickTime) * slow) * 15.0f;
 	if (amp > 0.001f)
@@ -726,7 +730,35 @@ void TS_AddViewRecoil(float flViewKick, int iFireType, bool bSilenced, bool bDou
 	g_flLastKickTime = time;
 }
 
+// H9: the aim's own way back (s_weapon_info flKickReturn), after this frame's climb
+static void TS_ReturnKick(struct ref_params_s* pparams)
+{
+	if (!g_kickReturn.Owes())
+		return;
+	Vector va;
+	gEngfuncs.GetViewAngles(va);
+	float back[2];
+	const float slow = (g_flClientSlow != 0.0f) ? g_flClientSlow : 1.0f;
+	if (g_kickReturn.Frame(slow * pparams->frametime, va[PITCH], va[YAW], back))
+	{
+		va[PITCH] += back[0];
+		va[YAW] += back[1];
+		gEngfuncs.SetViewAngles(va);
+		pparams->cl_viewangles[PITCH] += back[0];
+		pparams->cl_viewangles[YAW] += back[1];
+	}
+	g_kickReturn.Left(va[PITCH], va[YAW]);
+}
+
+static void TS_ClimbViewRecoil(struct ref_params_s* pparams);
+
 void TS_UpdateViewRecoil(struct ref_params_s* pparams)
+{
+	TS_ClimbViewRecoil(pparams);
+	TS_ReturnKick(pparams);
+}
+
+static void TS_ClimbViewRecoil(struct ref_params_s* pparams)
 {
 	// FUN_10057ed0: ease the climb (applied -> target) at rate min(frametime*15, 1); snap to 0 when the
 	// remaining kick is within ~0.1deg. The delta is committed to the real aim (SetViewAngles) so it
@@ -755,6 +787,7 @@ void TS_UpdateViewRecoil(struct ref_params_s* pparams)
 	// reflect it in THIS frame's render too (next frame GetViewAngles already includes it)
 	pparams->cl_viewangles[PITCH] += dPitch;
 	pparams->cl_viewangles[YAW] += dYaw;
+	g_kickReturn.Climbed(dPitch, dYaw); // the gun moved the aim here, not the player's hand
 }
 
 /*

@@ -379,6 +379,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_weather_volume` | `0.8` | how loud rain, wind, sand and thunder are (0.8). | client library |
 | `cl_h9_windows` | (empty) | "": every window in its own place | client library |
 | `cl_h9_wrist` | `1` | your left wrist comes up with its light, and you hear it, while a window or menu of Apollo RP is open (1); 0: your own view stays as it is, the others still see it on you. | client library |
+| `h9_armyguns` | `63` | the highest weapon id of Strategy's own guns the game library has (54 to 63); set by the library, read by the plugins: leave it | server library |
 | `h9_attach_answer` | (empty) | The game library's answer to h9_attach (the held weapon's attachments), read by the plugin h9_attachments: ok and the weapon's attachments, or why not (off, noplayer, dead, nogun, busy). | server library |
 | `h9_blade` | `1` | 1: the katana cuts and guards in four directions (left, right, overhead, thrust), in every mode, Roleplay and Adventure too, and the knives guard in | server library |
 | `h9_blade_arc` | `120` | degrees in front of him a guard covers | server library |
@@ -947,7 +948,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_factory
 
-`src/st_factory.sma`. Config: `ts_strategy.cfg`. 47 cvars.
+`src/st_factory.sma`. Config: `ts_strategy.cfg`. 48 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -963,6 +964,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_refit_part_time` | `2` | and this many more a changed engine, weapon or facing |
 | `st_refit_refund` | `0.5` | share of a cheaper refit's difference given back to the pool |
 | `st_refit_time` | `10` | seconds a refit takes |
+| `st_start_vehicles` | (empty) | the vehicles each side has at its base when the match goes into play, free: design names with spaces between; the Strategy preset has "buggy buggy apc" |
 | `st_truck_rebuild_cost` | `2000` | a new command truck (st_win_truck 0) |
 | `st_truck_rebuild_time` | `120` | and its build seconds |
 | `st_veh_allow` | `all` | vehicle types a map offers (buggy apc light tank heavy artillery transport gunship walker) |
@@ -1034,7 +1036,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_loadout
 
-`src/st_loadout.sma`. Config: `ts_strategy.cfg`. 13 cvars.
+`src/st_loadout.sma`. Config: `ts_strategy.cfg`. 14 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1051,6 +1053,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_medpack_weapon` | (empty) | the medpack every Medic carries outside the kit, likewise; the shipped config sets 49, the medpack (its heals are st_medic's) |
 | `st_shield_bots` | `25` | percent of the bots' spawns that take it once the side has researched it |
 | `st_tool_weapon` | (empty) | the build tool every player carries outside the kit: a weapon id or "id:count"; the shipped config sets 47, the Sapper's Torch |
+| `st_weapon_file` | `weapons_strategy.txt` | How TS's guns handle on a Strategy map: a file in ts\ (letters, digits, _ - . only) with each gun's accuracy, view kick, accuracy kick, damage and price. |
 
 #### st_mech
 

@@ -86,12 +86,12 @@
 // STRATEGY.txt 10.2, row by row. Weapon ids: docs\WEAPON_DAMAGES.txt.
 stock const St_Kit[] = {
 	// 1 ASSAULT
-	1, 1, 0,  5, 13, 3,  0, 0, 0, 0,     // M4A1 x3 (the insurgents' AK47 x3)
+	1, 1, 0,  54, 55, 3, 0, 0, 0, 0,     // HR-7 Halcyon x3 (the insurgents' KV-7 Ripsaw x3), H9's own (10.2c; the TS gun it stands on where they are not in play)
 	1, 1, 0,  13, 5, 3,  0, 0, 0, 0,     // the other side's rifle: AK47 x3 (the insurgents' M4A1 x3)
 	1, 1, 0,  27, 0, 3,  0, 0, 0, 0,     // M16A4 x3
 	1, 1, 0,  15, 0, 3,  0, 0, 0, 0,     // STEYR-AUG x3
 	1, 1, 11, 40, 0, 3,  0, 0, 0, 0,     // Laser Rifle x3, Energy Weapons
-	1, 2, 0,  22, 0, 2,  0, 0, 0, 0,     // Glock-20C x2
+	1, 2, 0,  62, 0, 2,  0, 0, 0, 0,     // S-9 Warden x2, H9's own, every class's sidearm
 	1, 2, 0,  2, 0, 2,   0, 0, 0, 0,     // Beretta 92F x2
 	1, 2, 0,  14, 0, 2,  0, 0, 0, 0,     // Five-seveN x2
 	1, 2, 0,  1, 0, 2,   0, 0, 0, 0,     // Glock-18 x2
@@ -105,40 +105,40 @@ stock const St_Kit[] = {
 	1, 4, 0,  0, 0, 0,   0, 0, 0, 0,     // no armour
 	1, 4, 1,  0, 0, 0,   0, 0, 0, 50,    // Kevlar 50, Field Armour
 	// 2 COMBAT ENGINEER
-	2, 1, 0,  23, 39, 3, 0, 0, 0, 0,     // UMP x3 (the insurgents' PPSh-41 x3)
+	2, 1, 0,  56, 57, 3, 0, 0, 0, 0,     // HR-3 Kestrel x3 (the insurgents' KV-3 Jackal x3)
 	2, 1, 0,  7, 0, 3,   0, 0, 0, 0,     // MP5K x3
 	2, 1, 2,  4, 0, 3,   0, 0, 0, 0,     // Benelli M3 x3, Improved Arms
-	2, 2, 0,  22, 0, 2,  0, 0, 0, 0,     // Glock-20C x2
+	2, 2, 0,  62, 0, 2,  0, 0, 0, 0,     // S-9 Warden x2
 	2, 3, 0,  0, 0, 0,   0, 0, 2, 1,     // the sentry turret (.turret)
 	2, 3, 0,  0, 0, 0,   0, 0, 3, 3,     // the ammo pack: 3 more spare clips for teammates
 	2, 3, 14, 0, 0, 0,   0, 0, 8, 1,     // combat shielding, Combat Shielding
 	2, 4, 0,  0, 0, 0,   0, 0, 0, 0,
 	2, 4, 1,  0, 0, 0,   0, 0, 0, 50,
 	// 3 MARKSMAN
-	3, 1, 0,  18, 0, 2,  0, 0, 0, 0,     // Barrett M82A1 x2
+	3, 1, 0,  60, 61, 2, 0, 0, 0, 0,     // HR-11 Meridian x2 (the insurgents' KV-50 Vulture x2)
 	3, 1, 2,  15, 0, 3,  0, 0, 0, 0,     // STEYR-AUG x3, Improved Arms
-	3, 2, 0,  22, 0, 2,  0, 0, 0, 0,     // Glock-20C x2
+	3, 2, 0,  62, 0, 2,  0, 0, 0, 0,     // S-9 Warden x2
 	3, 2, 0,  12, 0, 2,  0, 0, 0, 0,     // Desert Eagle x2
 	3, 3, 0,  0, 0, 0,   0, 0, 4, 1,     // the target designator
 	3, 3, 14, 0, 0, 0,   0, 0, 8, 1,     // combat shielding, Combat Shielding
 	3, 4, 0,  0, 0, 0,   0, 0, 0, 0,
 	3, 4, 1,  0, 0, 0,   0, 0, 0, 50,
 	// 4 HEAVY
-	4, 1, 0,  32, 0, 2,  0, 0, 0, 0,     // M60E3 x2
+	4, 1, 0,  58, 59, 2, 0, 0, 0, 0,     // HR-9 Monsoon x2 (the insurgents' KV-12 Mauler x2)
 	4, 1, 11, 42, 0, 2,  0, 0, 0, 0,     // Red Laser MG42 x2, Energy Weapons
 	4, 1, 3,  41, 0, 4,  0, 0, 0, 0,     // the rocket launcher, 4 spare rockets, Anti-Armour Rockets
-	4, 2, 0,  22, 0, 2,  0, 0, 0, 0,     // Glock-20C x2
+	4, 2, 0,  62, 0, 2,  0, 0, 0, 0,     // S-9 Warden x2
 	4, 3, 0,  24, 0, 0,  0, 0, 1, 1,     // 1 frag
 	4, 3, 4,  24, 0, 1,  0, 0, 1, 2,     // 2 frags, Demolitions
 	4, 3, 14, 0, 0, 0,   0, 0, 8, 1,     // combat shielding, Combat Shielding
 	4, 4, 0,  0, 0, 0,   0, 0, 0, 50,    // armour 50, the class's own
 	4, 4, 1,  0, 0, 0,   0, 0, 0, 100,   // heavy armour 100, Field Armour
 	// 5 BREACHER
-	5, 1, 0,  4, 0, 4,   0, 0, 0, 0,     // Benelli M3 x4
+	5, 1, 0,  63, 0, 4,  0, 0, 0, 0,     // S-12 Breaker x4
 	5, 1, 0,  20, 0, 4,  0, 0, 0, 0,     // SPAS-12 x4
 	5, 1, 0,  26, 0, 4,  0, 0, 0, 0,     // Mossberg 500 x4
 	5, 1, 0,  11, 0, 3,  0, 0, 0, 0,     // USAS-12 x3
-	5, 2, 0,  22, 0, 2,  0, 0, 0, 0,     // Glock-20C x2
+	5, 2, 0,  62, 0, 2,  0, 0, 0, 0,     // S-9 Warden x2
 	5, 2, 0,  33, 0, 2,  0, 0, 0, 0,     // Sawed-off x2
 	5, 3, 0,  0, 0, 0,   0, 0, 5, 1,     // 1 demolition charge
 	5, 3, 4,  0, 0, 0,   0, 0, 5, 3,     // 3 demolition charges, Demolitions
@@ -146,7 +146,7 @@ stock const St_Kit[] = {
 	5, 4, 0,  0, 0, 0,   0, 0, 0, 0,
 	5, 4, 1,  0, 0, 0,   0, 0, 0, 50,
 	// 6 MEDIC
-	6, 1, 0,  22, 0, 4,  0, 0, 0, 0,     // Glock-20C x4
+	6, 1, 0,  56, 57, 3, 0, 0, 0, 0,     // HR-3 Kestrel x3 (the insurgents' KV-3 Jackal x3)
 	6, 1, 2,  19, 0, 3,  0, 0, 0, 0,     // MP7-PDW x3, Improved Arms
 	6, 1, 0,  3, 0, 3,   0, 0, 0, 0,     // Mini-Uzi x3
 	6, 2, 0,  25, 0, 0,  0, 0, 0, 0,     // Combat Knife

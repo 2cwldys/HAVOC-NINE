@@ -979,6 +979,12 @@ guesses.
   * Engineers repair vehicles with E, at st_repair_rate_vehicle (25) hp a second. The Repair and Refit Depot repairs
     them faster (5.1).
 
+8.2.1 The vehicles a match starts with (st_start_vehicles; st_factory.sma)
+  * When the match goes into play each side gets the vehicles named in st_start_vehicles, free and at its base, in that order: a list of
+    design names with spaces between ("buggy buggy apc" in the preset; "" for none, the plugin's own default). They count toward the caps and
+    are not given again. Before, nobody had a vehicle until a factory stood and had built one, and bots and players walked the first minutes.
+  * The AI commander uses them as any other vehicle of his side.
+
 8.3 The APC as a spawn: see 11.2.
 
 8.4 Artillery
@@ -2389,7 +2395,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   class lines already have. [R n] means research item n unlocks it. Clips are spare clips.
 
   1  ASSAULT     100 hp, speed 1.00, no perk, no cap
-     Primary     M4A1 (5) x3 for MSR / AK47 (13) x3 for Ins [default]; the other side's rifle x3;
+     Primary     Halcyon (54) x3 for MSR / Ripsaw (55) x3 for Ins [default]; M4A1 (5), AK47 (13) x3;
                  M16A4 (27) x3; STEYR-AUG (15) x3; Laser Rifle (40) x3 [R11]
      Secondary   Glock-20C (22) x2 [default]; Beretta 92F (2), Five-seveN (14), Glock-18 (1), SOCOM-MK23 (9),
                  Desert Eagle (12), Raging Bull (31), Ruger-MK1 (28), x2 each
@@ -2397,7 +2403,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
      Armour      none [default]; Kevlar 50 [R1]
 
   2  COMBAT ENGINEER   100 hp, perk Engineer (build, repair, resupply teammates, engineer doors)
-     Primary     UMP (23) x3 for MSR / PPSh-41 (39) x3 for Ins [default]; MP5K (7) x3;
+     Primary     Kestrel (56) x3 for MSR / Jackal (57) x3 for Ins [default]; UMP (23), PPSh-41 (39), MP5K (7) x3;
                  Benelli M3 (4) x3 [R2]
      Secondary   Glock-20C (22) x2
      Gadget      the construction kit's defences (always, 10.3); sentry turret (.turret, 5.1) [default]
@@ -2405,26 +2411,26 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
      Armour      none [default]; Kevlar 50 [R1]
 
   3  MARKSMAN    85 hp, no perk
-     Primary     Barrett M82A1 (18) x2 [default]; STEYR-AUG (15) x3 [R2]
+     Primary     Meridian (60) x2 for MSR / Vulture (61) x2 for Ins [default]; Barrett M82A1 (18) x2; STEYR-AUG (15) x3 [R2]
      Secondary   Glock-20C (22) x2 [default]; Desert Eagle (12) x2
      Gadget      target designator (10.3) [default]
      Armour      none [default]; Kevlar 50 [R1]
 
   4  HEAVY       200 hp, armour 50, speed 0.60, perk Regeneration
-     Primary     M60E3 (32) x2 [default]; Red Laser MG42 (42) x2 [R11]; rocket launcher (41), 4 in the clip
+     Primary     Monsoon (58) x2 for MSR / Mauler (59) x2 for Ins [default]; M60E3 (32) x2; Red Laser MG42 (42) x2 [R11]; rocket launcher (41), 4 in the clip
                  and 4 spare [R3]
      Secondary   Glock-20C (22) x2
      Gadget      1 M61 frag (24) [default]; 2 frags [R4]
      Armour      50 [default]; Heavy 100 [R1]
 
   5  BREACHER    125 hp, perk Breacher (breach doors, plant charges)
-     Primary     Benelli M3 (4) x4 [default]; SPAS-12 (20) x4; Mossberg 500 (26) x4; USAS-12 (11) x3
+     Primary     Breaker (63) x4 [default]; Benelli M3 (4) x4; SPAS-12 (20) x4; Mossberg 500 (26) x4; USAS-12 (11) x3
      Secondary   Glock-20C (22) x2 [default]; Sawed-off (33) x2
      Gadget      1 demolition charge [default]; 3 charges [R4] (10.3)
      Armour      none [default]; Kevlar 50 [R1]
 
   6  MEDIC       100 hp, perk Medic (his heal in Strategy is the medpack's: the perk's own E-heal is off, 10.3)
-     Primary     Glock-20C (22) x4 [default]; MP7-PDW (19) x3 [R2]; Mini-Uzi (3) x3
+     Primary     Kestrel (56) x3 for MSR / Jackal (57) x3 for Ins [default]; Glock-20C (22) x4; MP7-PDW (19) x3 [R2]; Mini-Uzi (3) x3
      Secondary   Combat Knife (25)
      Gadget      THE MEDPACK (weapon 49, always; 10.3), outside the slots
      Armour      none [default]; Kevlar 50 [R1]
@@ -2451,6 +2457,34 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   WHAT THE BOTS CARRY. A bot takes its primary and its secondary from the same lists, only what its side's research opens,
   the same gun for the same bot, so a side carries a mix; never the rocket launcher. A kit saved before the lists grew keeps
   the same weapons: a Heavy who had the Red Laser MG42 has the M60E3 until Energy Weapons is done, then the MG42 again.
+
+10.2a The side's own guns (ids 54 to 63; reTS ts_weapon_info.cpp, the table guns[])
+  * Ten original designs, five for a side or shared, on h9_st_ maps alone (TS_IsArmyGun): the MSR's are precise and easy to hold, the
+    Insurgents' hit harder and kick more. They are a kit's default; TS's guns stay in the list as other choices. The sidearm of classes 1 to 5
+    is the Warden.
+  * THE KICK. TS's guns throw the view up and leave it there. These throw it little and give most of it back by themselves (flKickReturn, the
+    share given back); what grows in a long burst is the spread.
+
+      id  name      side  class                 damage  seconds a shot  kick  gives back
+      54  Halcyon   MSR   Assault                   31           0.085  0.55        0.80
+      55  Ripsaw    Ins   Assault                   37           0.100  0.95        0.60
+      56  Kestrel   MSR   Engineer, Medic           21           0.066  0.40        0.80
+      57  Jackal    Ins   Engineer, Medic           28           0.095  0.65        0.60
+      58  Monsoon   MSR   Heavy                     29           0.092  0.50        0.75
+      59  Mauler    Ins   Heavy                     36           0.120  0.80        0.55
+      60  Meridian  MSR   Marksman                  95           1.000  3.00        0.80
+      61  Vulture   Ins   Marksman                 125           1.400  5.00        0.60
+      62  Warden    both  sidearm                   30           0.130  1.00        0.70
+      63  Breaker   both  Breacher, a pellet        12           0.225  3.00        0.70
+
+  * h9_armyguns tells the plugins the highest of these ids the game library has (63); without it the kits keep TS's guns.
+  * 64 weapon ids is all the game's masks hold: another weapon needs them widened first.
+
+10.2b The side's forearm guard (cl_dll\h9_handsbracer.h)
+  * The generated hands (h9_customhands 1) take the sleeve of the player model, and nearly every uniform of both sides is black. On an h9_st_ map
+    H9's client paints a guard on both forearms over that sleeve: the MSR's a pale plate with navy edges and a blue light, the
+    Insurgents' a rusted green plate, riveted and strapped, with orange strokes. Hands and sleeves stay the model's. A Mech and a droid keep their arms.
+  * ts_matchmode names the side in the physics key h9hs (1, 2, or 0 none). The saved pictures do not hold the guard, so a change of side is quick.
 
 10.3 New gadgets
   * TARGET DESIGNATOR (Marksman, Recon): it replaces the zoom key's second use. Holding attack2 for 1
@@ -4337,6 +4371,7 @@ countdown.
   st_empty_reset               60     a match with no person connected (players, spectators and those still connecting count; HLTV does
                                       not) is cancelled (amx_match_cancel) after this many seconds: a clean lobby, where bots alone wait
                                       for a person. Never during an AI against AI test. 0: never
+  rcbot_st_aim                 1      (RCBot's) bots fire once their view is on the target, and lead a moving one; 0: as soon as they see it  live
   While st_bots fills a Strategy map it also holds tsm_halt_humans at 0: a person leaving does not halt the others' match over the
   people's numbers alone.
 

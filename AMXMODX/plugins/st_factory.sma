@@ -68,6 +68,7 @@
 #define SF_BUILT     64       // vehicles the factories made, standing or wrecks
 #define SF_TICK      0.5
 #define SF_TASK      72801
+#define SF_FLEET     72811         // the starting vehicles, a task a side
 #define SF_PER_PAGE  7
 #define SF_NAME      24
 #define SF_STOPPED   20.0     // a vehicle slower than this stands still
@@ -144,6 +145,7 @@ new g_req_refit[SF_REQ];        // a refit: its vehicle; 0 a new vehicle
 new bool:g_req_custom[SF_REQ];  // not in the library: the commander may save it
 
 // The vehicles the factories made.
+new g_cv_fleet;
 new g_bv_ent[SF_BUILT];
 new g_bv_side[SF_BUILT];
 new g_bv_d[SF_BUILT][ST_DES_CELLS];
@@ -223,6 +225,8 @@ public plugin_init()
 	g_cv_custom      = register_cvar("st_veh_custom",          "1");     // 0: the stock designs only (8.9)
 	g_cv_max         = register_cvar("st_veh_max",             "12");    // vehicles a side may have standing (the truck not counted)
 	g_cv_scale       = register_cvar("st_veh_scale",           "4");     // and this many more for every tier of tsm_scale_players
+	// what stands at each side's base as play begins, free and for anybody of the side: words of buggy, apc, light, tank, arty, up to 8; "" none
+	g_cv_fleet       = register_cvar("st_start_vehicles",      "");
 	g_cv_queue       = register_cvar("st_veh_queue",           "3");     // orders waiting in a factory besides the one it builds
 	g_cv_reserve     = register_cvar("st_veh_reserve",         "30");    // seconds a requested vehicle is kept for its requester
 	g_cv_slot        = register_cvar("st_veh_build_slot",      "3");     // build seconds added for each filled weapon slot
@@ -2141,9 +2145,148 @@ public task_tick()
 	}
 }
 
+/* ---- the starting vehicles (8.2.1) ------------------------------------------------------------------------------------------ */
+
+/// The stock design a word of st_start_vehicles means, 0 none.
+fleet_design(const word[], name[], len)
+{
+	new const words[][] = { "buggy", "apc", "light", "tank", "arty" };
+	new const names[][] = { "Buggy", "APC", "Light Tank", "Tank", "Artillery" };
+	new const stock_n[] = { ST_STOCK_BUGGY, ST_STOCK_APC, ST_STOCK_LIGHT, ST_STOCK_TANK, ST_STOCK_ARTILLERY };
+	for (new i = 0; i < sizeof words; i++)
+	{
+		if (equali(word, words[i]))
+		{
+			copy(name, len, names[i]);
+			return stock_n[i];
+		}
+	}
+	return 0;
+}
+
+/// Whether a vehicle may stand at a place: level with its base, open sky above its floor, nothing solid within its half length, no other vehicle.
+bool:fleet_clear(const Float:at[3], Float:base_z, Float:out[3])
+{
+	floor_under(at, out);
+	if (floatabs(out[2] - base_z) > 96.0 || engfunc(EngFunc_PointContents, out) != CONTENTS_EMPTY)
+	{
+		return false;
+	}
+	new Float:eye[3], Float:to[3], Float:frac, Float:edge[3];
+	eye = out;
+	eye[2] += 48.0;
+	for (new k = 0; k < 12; k++)
+	{
+		to[0] = eye[0] + floatcos(float(k) * 30.0, degrees) * 170.0;
+		to[1] = eye[1] + floatsin(float(k) * 30.0, degrees) * 170.0;
+		to[2] = eye[2];
+		engfunc(EngFunc_TraceLine, eye, to, DONT_IGNORE_MONSTERS, 0, 0);
+		get_tr2(0, TR_flFraction, frac);
+		if (frac < 1.0)
+		{
+			return false;
+		}
+		floor_under(to, edge);
+		if (floatabs(edge[2] - out[2]) > 40.0)
+		{
+			return false;       // a ledge, a pit or a steep slope
+		}
+	}
+	new list[ST_VEH_MAX], Float:o[3];
+	new n = st_vehicle_list(0, list, ST_VEH_MAX, true);
+	for (new i = 0; i < n; i++)
+	{
+		pev(list[i], pev_origin, o);
+		if (dist2d(o, out) < 360.0)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+/// Puts a side's starting vehicles about its command truck (or its base), each in the nearest clear place, facing as the truck does.
+public task_fleet(task)
+{
+	new side = task - SF_FLEET;
+	if (st_phase() != ST_PHASE_PLAY || !get_pcvar_num(g_cv_on))
+	{
+		return;
+	}
+	new Float:home[3], Float:yaw, Float:barracks[4], Float:radius;
+	if (!st_base_info(side, home, yaw, barracks, radius))
+	{
+		return;
+	}
+	new truck = st_truck_ent(side);
+	if (truck && pev_valid(truck))
+	{
+		new Float:ang[3];
+		pev(truck, pev_origin, home);
+		pev(truck, pev_angles, ang);
+		yaw = ang[1];
+	}
+	new rest[96], word[16], left[96], name[SF_NAME], Float:base[3], Float:at[3], Float:spot[3];
+	floor_under(home, base);
+	get_pcvar_string(g_cv_fleet, rest, charsmax(rest));
+	trim(rest);
+	new ring = 0, turn = 0, put = 0;
+	for (new i = 0; i < 8 && rest[0]; i++)
+	{
+		copy(left, charsmax(left), rest);
+		strtok(left, word, charsmax(word), rest, charsmax(rest), ' ', 1);
+		new n = fleet_design(word, name, charsmax(name));
+		if (!n)
+		{
+			continue;
+		}
+		new bool:found = false;
+		while (ring < 6 && !found)
+		{
+			// ahead first, then to both sides, then farther out
+			new Float:a = yaw + ((turn & 1) ? -1.0 : 1.0) * float((turn + 1) / 2) * 22.5;
+			new Float:far_out = 480.0 + float(ring) * 200.0;
+			at[0] = home[0] + floatcos(a, degrees) * far_out;
+			at[1] = home[1] + floatsin(a, degrees) * far_out;
+			at[2] = base[2] + 128.0;
+			found = fleet_clear(at, base[2], spot);
+			if (++turn >= 16)
+			{
+				turn = 0;
+				ring++;
+			}
+		}
+		if (!found)
+		{
+			break;
+		}
+		new d[ST_DES_CELLS], keys[256], type[8];
+		St_StockDesign(n, d);
+		design_keys(d, name, keys, charsmax(keys));
+		type_name(d, type, charsmax(type));
+		new ent = st_vehicle_spawn(type, side, spot, yaw, keys);
+		if (ent)
+		{
+			built_add(ent, side, d, name);
+			put++;
+		}
+	}
+	if (put)
+	{
+		st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NF_GOOD, side, "Vehicles at the base", "", "%d vehicle%s at the base, free for anybody: walk up and press E.", put, put == 1 ? " stands" : "s stand");
+	}
+}
+
 public st_phase_changed(old, now)
 {
-	#pragma unused old
+	if (now == ST_PHASE_PLAY && old != ST_PHASE_PLAY)
+	{
+		for (new s = 1; s <= St_Sides(); s++)
+		{
+			remove_task(SF_FLEET + s);
+			set_task(1.0 + float(s) * 0.5, "task_fleet", SF_FLEET + s);
+		}
+	}
 	if (now != ST_PHASE_VOTE && now != ST_PHASE_LOBBY && now != ST_PHASE_OFF)
 	{
 		return;

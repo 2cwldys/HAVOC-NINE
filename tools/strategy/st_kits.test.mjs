@@ -75,15 +75,18 @@ test("the Mech is not a class in Strategy (8.5)", () => {
 
 test("today's class lines are the defaults (ts_matchmode.cfg tsm_class1..8)", () => {
   // class: [primary MSR, primary Ins, clips], secondary, gadget
-  assert.equal(K.St_KitWeapon(row(1, P, 0), 1), 5, "Assault: M4A1 for MSR");
-  assert.equal(K.St_KitWeapon(row(1, P, 0), 2), 13, "Assault: AK47 for the insurgents");
-  assert.equal(K.St_KitWeapon(row(2, P, 0), 1), 23, "Engineer: UMP");
-  assert.equal(K.St_KitWeapon(row(2, P, 0), 2), 39, "Engineer: PPSh-41 for the insurgents");
-  assert.equal(K.St_KitWeapon(row(3, P, 0), 2), 18, "Marksman: the Barrett on both sides");
-  assert.equal(K.St_KitWeapon(row(4, P, 0), 1), 32, "Heavy: the M60E3, open from the start");
-  assert.equal(K.St_KitWeapon(row(5, P, 0), 1), 4, "Breacher: the Benelli M3, id 4 (CLASSES.txt's 9 is out of date)");
+  assert.equal(K.St_KitWeapon(row(1, P, 0), 1), 54, "Assault: the HR-7 Halcyon for MSR (10.2c)");
+  assert.equal(K.St_KitWeapon(row(1, P, 0), 2), 55, "Assault: the KV-7 Ripsaw for the insurgents");
+  assert.equal(K.St_KitWeapon(row(2, P, 0), 1), 56, "Engineer: the HR-3 Kestrel");
+  assert.equal(K.St_KitWeapon(row(2, P, 0), 2), 57, "Engineer: the KV-3 Jackal for the insurgents");
+  assert.equal(K.St_KitWeapon(row(3, P, 0), 1), 60, "Marksman: the HR-11 Meridian");
+  assert.equal(K.St_KitWeapon(row(3, P, 0), 2), 61, "Marksman: the KV-50 Vulture for the insurgents");
+  assert.equal(K.St_KitWeapon(row(4, P, 0), 1), 58, "Heavy: the HR-9 Monsoon, open from the start");
+  assert.equal(K.St_KitWeapon(row(4, P, 0), 2), 59, "Heavy: the KV-12 Mauler for the insurgents");
+  assert.equal(K.St_KitWeapon(row(5, P, 0), 1), 63, "Breacher: the S-12 Breaker");
   assert.equal(f(row(5, P, 0), K.ST_KF_CLIPS), 4);
-  assert.equal(K.St_KitWeapon(row(6, P, 0), 1), 22, "Medic: Glock-20C x4");
+  assert.equal(K.St_KitWeapon(row(6, P, 0), 1), 56, "Medic: the HR-3 Kestrel");
+  assert.equal(K.St_KitWeapon(row(6, P, 0), 2), 57, "Medic: the KV-3 Jackal for the insurgents");
   assert.equal(K.St_KitWeapon(row(7, P, 0), 1), 40, "Officer: the laser rifle");
   assert.equal(f(row(7, S, 0), K.ST_KF_WPN2), 34, "Officer: the Katana with the Glock-18");
   assert.equal(K.St_KitWeapon(row(8, P, 0), 1), 15, "Recon: the STEYR-AUG");
@@ -141,10 +144,10 @@ test("research gates the better kit (7, 10.2)", () => {
 
 test("the Assault's rifles and pistols and the Breacher's shotguns, all open from the start", () => {
   const list = (cls, slot, side) => Array.from({ length: K.St_KitCount(cls, slot) }, (_, o) => K.St_KitWeapon(row(cls, slot, o), side));
-  assert.deepEqual(list(1, P, 1), [5, 13, 27, 15, 40]);
-  assert.deepEqual(list(1, P, 2), [13, 5, 27, 15, 40], "the other side's rifle second, for either side");
-  assert.deepEqual(list(1, S, 1), [22, 2, 14, 1, 9, 12, 31, 28]);
-  assert.deepEqual(list(5, P, 1), [4, 20, 26, 11]);
+  assert.deepEqual(list(1, P, 1), [54, 13, 27, 15, 40]);
+  assert.deepEqual(list(1, P, 2), [55, 5, 27, 15, 40], "the other side's rifle second, for either side");
+  assert.deepEqual(list(1, S, 1), [62, 2, 14, 1, 9, 12, 31, 28]);
+  assert.deepEqual(list(5, P, 1), [63, 20, 26, 11]);
   for (const [cls, slot] of [[1, S], [5, P], [5, S]]) {
     for (let o = 0; o < K.St_KitCount(cls, slot); o++) assert.equal(f(row(cls, slot, o), K.ST_KF_NEED), 0);
   }
@@ -152,7 +155,8 @@ test("the Assault's rifles and pistols and the Breacher's shotguns, all open fro
 });
 
 test("a v1 kit keeps the weapons it had", () => {
-  const old = { 1: [5, 27, 15, 40], 4: [42, 32, 41] };
+  // but the M4A1 and the M60E3, whose places MSR's own guns have taken
+  const old = { 1: [54, 27, 15, 40], 4: [42, 58, 41] };
   for (const cls of [1, 4]) old[cls].forEach((wpn, o) => {
     assert.equal(K.St_KitWeapon(row(cls, P, K.St_KitFromV1(cls, P, o)), 1), wpn, `class ${cls} option ${o}`);
   });

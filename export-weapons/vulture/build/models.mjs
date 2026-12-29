@@ -1,0 +1,18 @@
+// The KV-50 Vulture's v_, p_ and w_ models on the M82's (../../smartpistol/build/smartgun.mjs says how).
+//   node models.mjs [--models <folder with v_/p_/w_m82.mdl>] [--src <folder>] [--out <folder>] [--previews <folder>]
+import { fileURLToPath } from "node:url";
+import { buildGun, argsOf } from "../../smartpistol/build/smartgun.mjs";
+
+const here = (p) => fileURLToPath(new URL(p, import.meta.url));
+const dirs = argsOf({ models: here("../../../H9XASH/ts/models"), src: here("../source"), out: here("../ts/models/h9") });
+const facts = buildGun(
+  {
+    name: "vulture",
+    donor: "m82",
+    root: "m82",
+    textures: { main: ["vulture.png", "vulture.bmp", 0], glow: ["vulture_glow.png", "vulture_glow.bmp", 4] },
+    pTextures: { main: ["vulture_p.png", "vulture_p.bmp", 0], glow: ["vulture_p_glow.png", "vulture_p_glow.bmp", 4] },
+  },
+  dirs,
+);
+console.log(JSON.stringify(facts));

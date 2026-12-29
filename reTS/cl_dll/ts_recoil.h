@@ -19,7 +19,8 @@ struct ref_params_s;
 // Called from the predicted fire (CTSGun::StandardFire/AkimboFire, client build). flViewKick = weapon
 // field 0x30 (x0.35 for a pump shotgun in a pump mode, x2 for the linked akimbo shot), iFireType = 0x348,
 // bSilenced = a silencer that is not built in, time = the prediction's gpGlobals->time.
-void TS_AddViewRecoil(float flViewKick, int iFireType, bool bSilenced, bool bDoubleFireRate, float time);
+// flReturn (H9) = the part of this kick the aim gives back by itself (s_weapon_info flKickReturn; ts_recoil_calc.h): 0 is TS's.
+void TS_AddViewRecoil(float flViewKick, int iFireType, bool bSilenced, bool bDoubleFireRate, float time, float flReturn = 0.0f);
 
 // Called once per frame from V_CalcNormalRefdef: eases the recoil into the aim (persistent).
 void TS_UpdateViewRecoil(struct ref_params_s* pparams);

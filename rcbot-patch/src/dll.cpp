@@ -119,6 +119,7 @@ cvar_t bot_cover_cvar = { "rcbot_st_cover", "1", 0 };
 cvar_t bot_sight_cvar = { "rcbot_st_sight", "1", 0 }; // CHANGE 52
 cvar_t bot_bursts_cvar = { "rcbot_bursts", "1", 0 }; // CHANGE 56
 cvar_t bot_dodge_cvar = { "rcbot_dodge_grenades", "1", 0 };
+cvar_t bot_st_aim_cvar = { "rcbot_st_aim", "1", 0 }; // CHANGE 57
 
 std::FILE* fpMapConfig = nullptr;
 

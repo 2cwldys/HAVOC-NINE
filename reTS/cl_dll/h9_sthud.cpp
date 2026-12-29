@@ -248,7 +248,7 @@ void H9StHud_Weapon(int type, int clip, int reserve, const char* mode, const cha
 	h9sthud::HudPainter(HudFrame()).DrawWeapon(w);
 }
 
-static const h9sthud::Bar& Cells(const H9StBarCell (*cells)[17], const int* counts, int selCol, int selRow, int heldType)
+static const h9sthud::Bar& Cells(const H9StBarCell (*cells)[H9ST_BAR_ROWS], const int* counts, int selCol, int selRow, int heldType)
 {
 	static h9sthud::Bar b;
 	b = h9sthud::Bar();
@@ -281,7 +281,7 @@ static const h9sthud::Bar& Cells(const H9StBarCell (*cells)[17], const int* coun
 	return b;
 }
 
-void H9StHud_Bar(const H9StBarCell (*cells)[17], const int* counts, int selCol, int selRow, int heldType, const HSPRITE* icons)
+void H9StHud_Bar(const H9StBarCell (*cells)[H9ST_BAR_ROWS], const int* counts, int selCol, int selRow, int heldType, const HSPRITE* icons)
 {
 	cmdui::Ui& ui = HudFrame();
 	h9sthud::Bar b = Cells(cells, counts, selCol, selRow, heldType);
@@ -295,7 +295,7 @@ void H9StHud_Bar(const H9StBarCell (*cells)[17], const int* counts, int selCol, 
 	h9sthud::HudPainter(ui).DrawBar(b, Picture, (void*)icons);
 }
 
-void H9StHud_Carried(const H9StBarCell (*cells)[17], const int* counts, int heldType, const HSPRITE* icons, int level)
+void H9StHud_Carried(const H9StBarCell (*cells)[H9ST_BAR_ROWS], const int* counts, int heldType, const HSPRITE* icons, int level)
 {
 	if (Board() || H9Veh_InSeat()) // as the weapon's cluster under it (H9StHud_Weapon)
 		return;
