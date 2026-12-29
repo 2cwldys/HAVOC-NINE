@@ -980,6 +980,13 @@ add_executable(gunmotion_test EXCLUDE_FROM_ALL
 	h9_gunmotion.h)
 set_target_properties(gunmotion_test PROPERTIES CXX_STANDARD 17)
 
+# A place past 4096 units from the map's middle in a message of the game's own (common/h9_farspot.h).
+#   cmake --build <dir> --target farspot_test --config Release, then run farspot_test
+add_executable(farspot_test EXCLUDE_FROM_ALL
+	tests/farspot_test.cpp
+	../common/h9_farspot.h)
+set_target_properties(farspot_test PROPERTIES CXX_STANDARD 17)
+
 # How large the army guns' muzzle flash is on the screen (common/h9_gunflash.h).
 #   cmake --build <dir> --target gunflash_test --config Release, then run gunflash_test
 add_executable(gunflash_test EXCLUDE_FROM_ALL

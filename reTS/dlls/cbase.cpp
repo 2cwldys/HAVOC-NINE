@@ -761,21 +761,16 @@ bool CBaseEntity::IsDormant()
 	return FBitSet(pev->flags, FL_DORMANT);
 }
 
+// H9: the original's edge is 4096, the largest map of its engine. Ours go on to 32768 (Rustwater is 61000 wide): out there
+// a frag whose fuse ran out was removed without going off, and a gib as it flew.
+#define H9_WORLD_EDGE 32768
+
 bool CBaseEntity::IsInWorld()
 {
 	// position
-	if (pev->origin.x >= 4096)
-		return false;
-	if (pev->origin.y >= 4096)
-		return false;
-	if (pev->origin.z >= 4096)
-		return false;
-	if (pev->origin.x <= -4096)
-		return false;
-	if (pev->origin.y <= -4096)
-		return false;
-	if (pev->origin.z <= -4096)
-		return false;
+	for (int i = 0; i < 3; i++)
+		if (pev->origin[i] >= H9_WORLD_EDGE || pev->origin[i] <= -H9_WORLD_EDGE)
+			return false;
 	// speed
 	if (pev->velocity.x >= 2000)
 		return false;

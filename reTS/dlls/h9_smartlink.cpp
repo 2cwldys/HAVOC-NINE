@@ -23,6 +23,7 @@
 #include "ts_bullet.h" // UTIL_TraceLine_Expanded
 #include "h9_smartlink.h"
 #include "h9_smartlink_calc.h"
+#include "h9_farspot.h" // H9: places past 4096 units
 
 #include <string.h>
 
@@ -132,6 +133,10 @@ static void Tell(CBasePlayer *shooter, int flags, CBaseEntity *target, const Vec
 	WRITE_SHORT((int)(d.x * 32000.0f));
 	WRITE_SHORT((int)(d.y * 32000.0f));
 	WRITE_SHORT((int)(d.z * 32000.0f));
+	H9FarSpot_Write(src);
+	if (h9far4k::Out(src.x) == 0 && h9far4k::Out(src.y) == 0 && h9far4k::Out(src.z) == 0 && h9far4k::Out(hit.x) | h9far4k::Out(hit.y) | h9far4k::Out(hit.z))
+		WRITE_CHAR(0), WRITE_CHAR(0), WRITE_CHAR(0);
+	H9FarSpot_Write(hit);
 	MESSAGE_END();
 }
 

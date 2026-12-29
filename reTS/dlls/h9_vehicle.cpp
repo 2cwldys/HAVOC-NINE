@@ -77,6 +77,7 @@
 #include "h9_heli_move.h" // the helicopter's flight (DRIVE_AIR; mp.dll change 115); its half of CH9Vehicle is h9_heli_server.h, at this file's end
 #include "usercmd.h"
 #include "in_buttons.h"
+#include "h9_farspot.h" // H9: places past 4096 units
 
 #include <math.h>
 #include <stdio.h>
@@ -124,7 +125,7 @@ void H9Vehicle_Messages()
 	g_iH9VehMsg = REG_USER_MSG("H9Veh", -1);
 	g_iH9VehHudMsg = REG_USER_MSG("H9VehHud", -1);
 	g_iH9VehStMsg = REG_USER_MSG("H9VehSt", -1);
-	g_iH9BlastMsg = REG_USER_MSG("H9Blast", 8);
+	g_iH9BlastMsg = REG_USER_MSG("H9Blast", -1);
 	g_iH9VehCrewMsg = REG_USER_MSG("H9VehCrew", -1);
 	s_iFireMsg = REG_USER_MSG("H9VehFire", 13);
 	s_iSpecMsg = REG_USER_MSG("H9VehSpec", 7);
@@ -3706,6 +3707,7 @@ static void GroundBlast(edict_t* pVehicle, const Vector& muzzle, const Vector& d
 	WRITE_COORD(tr.vecEndPos.z);
 	WRITE_BYTE((int)(yaw * 256.0f / 360.0f) & 255);
 	WRITE_BYTE((int)Clamp(k * (1.0f - 0.4f * tr.flFraction) * 100.0f, 1, 250));
+	H9FarSpot_Write(tr.vecEndPos);
 	MESSAGE_END();
 }
 

@@ -29,6 +29,7 @@
 #include "decals.h"
 #include "explode.h"
 #include "ts_utils.h" // TSExplosion
+#include "h9_farspot.h" // H9: places past 4096 units
 
 // The attacker recorded by CBreakable::Killed so Die's explosion can attribute the blast (the TS
 // original's PTR_BreakableLastpevAttacker global). NULL outside a Killed->Die.
@@ -796,6 +797,7 @@ void CBreakable::Die()
 		// model index here, whose bit pattern happened to clear the flag -> everything clustered forward.
 		WRITE_LONG(m_iShatterDmgType);
 		WRITE_COORD(velMag);
+		H9FarSpot_Write(vecSpot);
 		MESSAGE_END();
 
 		// skip the gib-model TE_BREAKMODEL block; continue to the item-spawn/removal below.

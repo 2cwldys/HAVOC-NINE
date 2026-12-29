@@ -14,9 +14,9 @@ const shots = (rate) => Math.min(16, Math.max(1, Math.round(rate * def("ST_FF_SE
 test("client.dll knows the message and begins where the plugin does", () => {
   assert.equal(def("ST_FF_OP"), +/OP_FARFIRE = (\d+)/.exec(calc)[1]);
   assert.equal(def("ST_FF_NEAR"), 0.4 * +/NEAR_GUN = ([\d.]+)f/.exec(calc)[1]);
-  assert.match(inc, /write_byte\(ST_FF_OP\);\s+write_short\(ent\);(\s+engfunc\(EngFunc_WriteCoord, from\[\d\]\);){3}\s+write_byte\(St_FfShots\(rate\)\);\s+write_byte\(/);
+  assert.match(inc, /write_byte\(ST_FF_OP\);\s+write_short\(ent\);(\s+write_short\(floatround\(from\[\d\]\)\);){3}\s+write_byte\(St_FfShots\(rate\)\);\s+write_byte\(/);
   const read18 = /bool H9Far_Msg[\s\S]*?\n\}/.exec(read("reTS/cl_dll/h9_farfire.cpp"))[0];
-  assert.deepEqual([...read18.matchAll(/READ_(BYTE|SHORT|COORD)\(\)/g)].map((m) => m[1]), ["BYTE", "SHORT", "COORD", "BYTE", "BYTE"]);
+  assert.deepEqual([...read18.matchAll(/READ_(BYTE|SHORT|COORD)\(\)/g)].map((m) => m[1]), ["BYTE", "SHORT", "SHORT", "BYTE", "BYTE"]);
 });
 
 test("no other H9StNote op has its number", () => {

@@ -29,6 +29,7 @@
 #include "ts_particles.h"   // the pool's sprite table, the bullet trail
 #include "ts_bullets.h"
 #include "parsemsg.h"         // H9: the message TSSmart
+#include "h9_farspot.h"
 #include "h9_smartlink_calc.h" // H9: the smart guns' curve and homing (dlls/)
 
 #include <string.h>
@@ -927,6 +928,8 @@ static int MsgTSSmart(const char* name, int size, void* buf)
 		hit[i] = READ_COORD();
 	for (int i = 0; i < 3; i++)
 		dir[i] = (float)READ_SHORT() * (1.0f / 32000.0f);
+	h9far4k::Fix(start, buf, size, 22);
+	h9far4k::Fix(hit, buf, size, 22, 1);
 	if (shooter <= 0 || target <= 0)
 		return 1;
 	// the shooter's own client bent its prediction by the same rule (ev_ts.cpp); the server's word is drawn only when it did not
