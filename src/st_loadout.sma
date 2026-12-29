@@ -98,6 +98,8 @@
 #define KIT_TASK_OPEN    73000     // + player id: the window at death
 #define KIT_TASK_ARMOUR  73200     // + player id: the armour just after an arm
 #define KIT_ARMORIES     16        // most Armories a side is looked at for
+#define KIT_SPAWN_ZONES  5         // held zones the Spawn tab and the picker list
+#define KIT_TAB_ROWS     11        // rows the Spawn tab has (st_menu's 12 less Close)
 #define KIT_SPAWN_ROWS   8         // spawn points the picker lists with a key (keys 2-9)
 #define KIT_KEY_LEN      48
 #define KIT_RES_MAX      31
@@ -156,6 +158,7 @@ new g_last_cls[KIT_SLOTS];                // the class he last chose in the wind
 new g_edit_cls[KIT_SLOTS];                // the class the window shows
 new g_next_cls[KIT_SLOTS];                // a class he asked for, put on at his death (0 none)
 new g_slot_open[KIT_SLOTS];               // the slot list on screen
+new bool:g_shut_told[KIT_SLOTS];                   // told that the zone he picked is shut for now
 new g_spawn_keys[KIT_SLOTS][KIT_SPAWN_ROWS + 1];   // the spawn picker's keys 2-9: core handles
 new g_last_pick[KIT_SLOTS];               // his last spawn pick (a core handle; 0 the default)
 new Float:g_last_pick_org[KIT_SLOTS][3];  // where that point stood, to know a handle given to another point
@@ -1784,6 +1787,10 @@ bool:spawn_usable(h, side)
 	{
 		return false;
 	}
+	if (h > ST_SPAWN_ZONES)
+	{
+		return st_zone_owner(h - ST_SPAWN_ZONES) == side && st_zone_spawn_why(h - ST_SPAWN_ZONES, side) == ST_ZSW_OPEN;
+	}
 	new list[ST_MAX_SPAWNS];
 	new n = st_spawn_list(side, list, ST_MAX_SPAWNS);
 	for (new i = 0; i < n; i++)
@@ -1813,9 +1820,25 @@ keep_spawn(id, side)
 	new want = g_front[side];
 	if (g_last_pick[id])
 	{
+		new z = g_last_pick[id] > ST_SPAWN_ZONES ? g_last_pick[id] - ST_SPAWN_ZONES : 0;
 		if (spawn_usable(g_last_pick[id], side) && same_point(id, g_last_pick[id]))
 		{
 			want = g_last_pick[id];
+			g_shut_told[id] = false;
+		}
+		else if (z && st_zone_spawn_why(z, side) != ST_ZSW_NOT)
+		{
+			// his zone is shut for now: the pick stays, he comes back at the point nearest it unless it opens again before the wave
+			new near = nearest_spawn(side, g_last_pick_org[id]);
+			want = near ? near : g_front[side];
+			if (!g_shut_told[id])
+			{
+				g_shut_told[id] = true;
+				new where[48], why[24];
+				spawn_name(g_last_pick[id], where, charsmax(where));
+				zone_why_text(z, side, why, charsmax(why));
+				st_notify(id, ST_NK_RESPAWN, ST_NL_WARN | ST_NF_PERSONAL, 0, "Zone closed for now", "", "%s: %s. Until it opens you respawn at the point nearest it.", where, why);
+			}
 		}
 		else
 		{
@@ -1872,6 +1895,7 @@ nearest_spawn(side, const Float:at[3])
 pick_spawn(id, h)
 {
 	g_last_pick[id] = h;
+	g_shut_told[id] = false;
 	if (h)
 	{
 		new s, kind, bool:ready;
@@ -1879,7 +1903,73 @@ pick_spawn(id, h)
 	}
 }
 
-/// "Barracks, zone B (Ridge)" or "Radio, near zone D": the point named by the zone it stands in or is nearest to.
+/// Why nobody comes back at a zone now, as the cards and the tab say it; "" while it is open.
+zone_why_text(z, side, out[], len)
+{
+	switch (st_zone_spawn_why(z, side))
+	{
+		case ST_ZSW_OPEN:
+		{
+			out[0] = EOS;
+		}
+		case ST_ZSW_TAKEN:
+		{
+			copy(out, len, "Being taken");
+		}
+		case ST_ZSW_FOE:
+		{
+			copy(out, len, "Enemy near");
+		}
+		case ST_ZSW_FRESH:
+		{
+			formatex(out, len, "Held under %d s", ST_ZSP_HELD);
+		}
+		default:
+		{
+			copy(out, len, "Not yours");
+		}
+	}
+}
+
+/// The zones a side holds that its people may pick, open or not, at most `most`: those nearest the front, in the zones' order, so that a card keeps
+/// its key while others open and shut.
+held_zones(side, out[], most)
+{
+	new all[ST_MAX_ZONES], Float:far[ST_MAX_ZONES], n = 0, zones = min(st_zone_count(), ST_MAX_ZONES);
+	for (new z = 1; z <= zones; z++)
+	{
+		new s, kind, bool:ready, Float:org[3];
+		if (st_spawn_info(ST_SPAWN_ZONES + z, s, kind, ready, org) && s == side)
+		{
+			far[n] = front_far(side, org);
+			all[n++] = ST_SPAWN_ZONES + z;
+		}
+	}
+	while (n > most)
+	{
+		new worst = 0;
+		for (new i = 1; i < n; i++)
+		{
+			if (far[i] > far[worst])
+			{
+				worst = i;
+			}
+		}
+		n--;
+		for (new i = worst; i < n; i++)
+		{
+			all[i] = all[i + 1];
+			far[i] = far[i + 1];
+		}
+	}
+	for (new i = 0; i < n; i++)
+	{
+		out[i] = all[i];
+	}
+	return n;
+}
+
+/// "Barracks, zone B (Ridge)" or "Radio, near zone D": the point named by the zone it stands in or is nearest to. A zone: "Zone B (Ridge)".
 spawn_name(h, out[], len)
 {
 	new s, kind, bool:ready, Float:org[3];
@@ -1941,6 +2031,12 @@ spawn_name(h, out[], len)
 	else
 	{
 		formatex(zone, charsmax(zone), "zone %c", bletter);
+	}
+	if (kind == ST_SPAWN_ZONE)
+	{
+		copy(out, len, zone);
+		out[0] = 'Z';
+		return;
 	}
 	formatex(out, len, "%s, %s%s", kname, bd <= brad ? "" : "near ", zone);
 }
@@ -2369,12 +2465,19 @@ show_spawn(id)
 		}
 		len += formatex(text[len], charsmax(text) - len, "\y1. \wNearest the front  \d%s%s^n", where, chosen ? "" : "  \y<");
 		keys |= (1 << 0);
-		for (new i = 0; i < n && i < KIT_SPAWN_ROWS; i++)
+		new zone[KIT_SPAWN_ZONES], nz = held_zones(side, zone, KIT_SPAWN_ZONES), row = 0;
+		for (new i = 0; i < n + nz && row < KIT_SPAWN_ROWS; i++)
 		{
-			spawn_name(list[i], where, charsmax(where));
-			g_spawn_keys[id][i + 1] = list[i];
-			keys |= (1 << (i + 1));
-			len += formatex(text[len], charsmax(text) - len, "\y%d. \w%s%s^n", i + 2, where, (chosen == list[i]) ? "  \y<" : "");
+			new h = i < n ? list[i] : zone[i - n];
+			if (i >= n && !spawn_usable(h, side))
+			{
+				continue;
+			}
+			row++;
+			spawn_name(h, where, charsmax(where));
+			g_spawn_keys[id][row] = h;
+			keys |= (1 << row);
+			len += formatex(text[len], charsmax(text) - len, "\y%d. \w%s%s^n", row + 1, where, (chosen == h) ? "  \y<" : "");
 		}
 	}
 	// the side's points that cannot take anybody now, greyed, with the reason (at most three)
@@ -3061,7 +3164,7 @@ menu_options(id, slot)
 menu_spawns(id)
 {
 	new side = player_side(id);
-	new list[ST_MAX_SPAWNS], where[48], action[12];
+	new list[ST_MAX_SPAWNS], where[48], action[12], room = 2;
 	new n = (side >= 1) ? st_spawn_list(side, list, ST_MAX_SPAWNS) : 0;
 	if (n <= 0)
 	{
@@ -3081,7 +3184,10 @@ menu_spawns(id)
 		}
 		st_menu_row(STM_ON | (chosen ? 0 : STM_SEL), "Nearest the front", where,
 			"Respawn at the open point nearest the zone your side is fighting for; it moves with the front.", "sp0");
-		for (new i = 0; i < n && i < 8; i++)
+		new zone[KIT_SPAWN_ZONES], nz = held_zones(side, zone, KIT_SPAWN_ZONES);
+		n = min(n, KIT_TAB_ROWS - 1 - nz);
+		room = KIT_TAB_ROWS - 1 - nz - n;
+		for (new i = 0; i < n; i++)
 		{
 			spawn_name(list[i], where, charsmax(where));
 			formatex(action, charsmax(action), "sp%d", list[i]);
@@ -3090,10 +3196,20 @@ menu_spawns(id)
 			st_menu_row(STM_ON | (chosen == list[i] ? STM_SEL : 0), where, left[0] ? left : (chosen == list[i] ? "yours" : ""),
 				"Respawn here while it stands and no enemy is near it.", action);
 		}
+		// the zones the side holds: open ones to pick, the others greyed with the reason
+		for (new i = 0; i < nz; i++)
+		{
+			new why[24];
+			zone_why_text(zone[i] - ST_SPAWN_ZONES, side, why, charsmax(why));
+			spawn_name(zone[i], where, charsmax(where));
+			formatex(action, charsmax(action), "sp%d", zone[i]);
+			st_menu_row((why[0] ? 0 : STM_ON) | (chosen == zone[i] ? STM_SEL : 0), where, why[0] ? why : (chosen == zone[i] ? "yours" : ""),
+				"A held zone: open once held 20 s, with nobody taking it and no enemy within 50 m. A barracks pays as ever.", action);
+		}
 	}
 	// the side's points that cannot take anybody now, greyed with the reason
 	new grey = 0;
-	for (new h = 1; h <= ST_MAX_SPAWNS && grey < 2 && side >= 1; h++)
+	for (new h = 1; h <= ST_MAX_SPAWNS && grey < min(room, 2) && side >= 1; h++)
 	{
 		new s, kind, bool:ready, Float:org[3];
 		if (!st_spawn_info(h, s, kind, ready, org) || s != side || spawn_usable(h, side))
@@ -3259,13 +3375,22 @@ send_respawn(id)
 	write_string(kit);
 	message_end();
 
-	new pt[KIT_SPAWN_CARDS], np = 0;
-	for (new h = 1; h <= ST_MAX_SPAWNS && np < KIT_SPAWN_CARDS; h++)
+	// the points, then the zones; at least three cards for zones where there are as many
+	new pt[KIT_SPAWN_CARDS], np = 0, zone[KIT_SPAWN_CARDS], nz = held_zones(side, zone, KIT_SPAWN_CARDS);
+	for (new h = 1; h <= ST_MAX_SPAWNS && np < KIT_SPAWN_CARDS - min(nz, 3); h++)
 	{
 		if (st_spawn_info(h, s, kind, ready, org) && s == side)
 		{
 			pt[np++] = h;
 		}
+	}
+	if (nz > KIT_SPAWN_CARDS - np)
+	{
+		nz = held_zones(side, zone, KIT_SPAWN_CARDS - np);
+	}
+	for (new i = 0; i < nz; i++)
+	{
+		pt[np++] = zone[i];
 	}
 	engfunc(EngFunc_MessageBegin, MSG_ONE, msg, Float:{0.0, 0.0, 0.0}, id);
 	write_byte(KIT_OP_SPAWNS);
@@ -3274,6 +3399,18 @@ send_respawn(id)
 	{
 		st_spawn_info(pt[i], s, kind, ready, org);
 		new letter = spawn_zone(org, where, 16);   // 8 points in the message's 192 bytes
+		if (kind == ST_SPAWN_ZONE)
+		{
+			// a zone: kind 4, shut because an enemy is near state 2; held too short a time kind 5 and being taken kind 6, both state 3, which a game
+			// that does not know these kinds shows as "closed"
+			new why = st_zone_spawn_why(pt[i] - ST_SPAWN_ZONES, side);
+			write_byte(pt[i]);
+			write_byte(why == ST_ZSW_FRESH ? 5 : (why == ST_ZSW_TAKEN ? 6 : ST_SPAWN_ZONE));
+			write_byte(why == ST_ZSW_OPEN ? 0 : (why == ST_ZSW_FOE ? KIT_SPAWN_ENEMY : 3));
+			write_byte(letter);
+			write_string(where);
+			continue;
+		}
 		for (new j = 0; j < np; j++)
 		{
 			// two of a kind at one place looked the same on their cards: how far from the front each is
