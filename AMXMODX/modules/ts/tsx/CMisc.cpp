@@ -94,7 +94,7 @@ void CPlayer::PutInServer()
 void CPlayer::Connect(const char* ippp)
 {
 	theOne = false;
-	strcpy(ip,ippp);
+	snprintf(ip, sizeof(ip), "%s", ippp ? ippp : ""); // H9: no longer than there is room
 	// Strip the port from the ip
 	for (size_t i = 0; i < sizeof(ip); i++)
 	{
