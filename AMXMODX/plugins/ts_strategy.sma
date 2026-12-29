@@ -3684,9 +3684,16 @@ score_tick(Float:now)
 	{
 		most = g_out[s] ? most : max(most, zones_worth(s));
 	}
+	new holder = g_key_zone > 0 ? g_zone_owner[g_key_zone] : 0, leaders = 0;
 	for (new s = 1; s <= sides; s++)
 	{
-		g_score_rate[s] = g_out[s] ? 0 : St_BleedRate(secs, get_pcvar_num(g_cv_sc_after), zones_worth(s), most, get_pcvar_num(g_cv_sc_bleed));
+		leaders += (!g_out[s] && zones_worth(s) == most) ? 1 : 0;
+	}
+	holder = (holder > 0 && holder <= sides && !g_out[holder] && get_pcvar_num(g_cv_key_w) > 1) ? holder : 0;
+	new against = St_KeyTips(most, holder ? zones_worth(holder) : -1, leaders);
+	for (new s = 1; s <= sides; s++)
+	{
+		g_score_rate[s] = g_out[s] ? 0 : St_BleedRate(secs, get_pcvar_num(g_cv_sc_after), zones_worth(s), s == holder ? most : against, get_pcvar_num(g_cv_sc_bleed));
 		g_score_debt[s] += g_score_rate[s];
 		new due = St_BleedDue(g_score_debt[s]);
 		g_score_debt[s] -= due * 60;

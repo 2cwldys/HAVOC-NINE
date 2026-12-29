@@ -2900,7 +2900,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     A side with none left has lost.
   * THE KEY ZONE (st_key_zone: its letter, "" none; a map names its own in its mapconfig, Rustwater's is E, Furnace Nine, the
     middle of the valley). For the bleeding alone it counts as st_key_zone_weight (2) zones, so 4 zones to 4 is no standstill:
-    who holds it makes the other side bleed, and one zone more elsewhere makes up for it. It has a gold frame and "x2" on
+    who holds it makes the other side bleed. When both then count for as much (4 zones to 3 and the key one), its holder is still the one
+    ahead, by one zone (St_KeyTips): while somebody holds it, somebody bleeds. It has a gold frame and "x2" on
     the match bar and the full map and a ring about its letter on the radar, and everybody is told of it once, 20 seconds into play.
   * They are a score and nothing else. Credits, refineries, the respawn's price and st_respawn_mode work as before
     under both rules; in st_respawn_mode tickets a side has its respawn tickets (4.4) as well, which zones and

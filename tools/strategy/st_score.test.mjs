@@ -126,6 +126,13 @@ test("the key zone breaks a stalemate: as many zones each, and the side without 
   assert.equal(R.St_BleedRate(300, 180, R.St_ZoneWeight(5, false, 2), R.St_ZoneWeight(4, true, 2), 2), 0, "one zone more makes up for it");
 });
 
+test("level with the key zone counted: its holder is still ahead by one", () => {
+  assert.equal(R.St_KeyTips(4, 4, 2), 5, "4 to 3 and the key one");
+  assert.equal(R.St_KeyTips(5, 5, 1), 5, "he leads anyway");
+  assert.equal(R.St_KeyTips(5, 4, 1), 5, "the other leads: he bleeds as before");
+  assert.equal(R.St_KeyTips(4, -1, 2), 4, "nobody holds it");
+});
+
 test("the summary's order: a zone is worth two kills", () => {
   assert.equal(R.St_SummaryPoints(3, 2), 7);
   assert.ok(R.St_SummaryPoints(0, 2) > R.St_SummaryPoints(3, 0));

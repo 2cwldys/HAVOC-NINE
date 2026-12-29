@@ -723,6 +723,17 @@ stock St_ZoneWeight(zones, bool:key, weight)
 	return zones;
 }
 
+/// What the others are measured against in the bleeding: the most any side's zones count for, and one more when the key zone's holder has that most
+/// together with somebody else. So 4 zones to 3 with the key one, level at 4 to 4, still has one side that loses tickets.
+stock St_KeyTips(most, holder, leaders)
+{
+	if (holder == most && leaders > 1)
+	{
+		return most + 1;
+	}
+	return most;
+}
+
 /// A player's place in the match's summary: a zone taken with him in it is worth two kills.
 stock St_SummaryPoints(kills, taken)
 {
