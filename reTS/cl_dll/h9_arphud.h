@@ -30,5 +30,8 @@ void H9ArpHud_Init();
 // "X" away and shows every panel rolled down (h9_minimize.h).
 bool H9ArpHud_RollClick(int mx, int my);
 
+// h9_minimize_all: every panel on the screen that has a "^" is rolled up to its title row.
+void H9ArpHud_RollAll();
+
 // Apollo RP's server sends its HUD here now: this is a roleplay server whatever the map is called.
 bool H9ArpHud_Shown();

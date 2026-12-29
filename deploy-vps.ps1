@@ -484,6 +484,10 @@ if ((On 'deploy.updater_files') -and (Test-Path -LiteralPath (Join-Path $files '
     if ($missing.Count -or $remote['manifest.json'] -ne $mj -or ($blobsThere.Count -ne $blobs.Count)) {
         foreach ($b in $blobs) { $lines.Add("blob $b") }
         $lines.Add("updater-manifest $mj")
+        # the commit this build is made from: the server list's bot shows its ClamAV run on GitHub in the announcement. No git, no line, no badge.
+        $commit = ''
+        try { $commit = [string](& git -C $Here rev-parse --verify HEAD 2>$null | Select-Object -First 1) } catch { }
+        if ($commit -cmatch '^[0-9a-f]{40}$') { $lines.Add("commit $commit"); Say "commit $($commit.Substring(0, 9)): push it, and its ClamAV result comes into the Discord post" }
         # in pieces of at most 400 MB, so they go over several streams at once (manifest.json in the first)
         $pieces = New-Object System.Collections.Generic.List[object]
         $cur = New-Object System.Collections.Generic.List[string]; $cur.Add('manifest.json'); $curSize = 0

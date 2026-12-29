@@ -393,6 +393,12 @@ bool H9StTab_IsUp()
 	return s_md.open;
 }
 
+void H9StTab_Close()
+{
+	if (s_md.open)
+		CloseWindow(true);
+}
+
 bool H9StTab_MenuUp()
 {
 	return s_md.open && s_ui.menu.open;

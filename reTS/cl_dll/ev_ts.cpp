@@ -1258,6 +1258,11 @@ void EV_H9StWork(event_args_t* args)
 	if (args->iparam2 != TS_STWORK_TORCH)
 		return;
 
+	if (EV_IsLocal(idx)) // his own torch works in his hands as a gun that fires (the others see it on his body, StrategyToolUse)
+	{
+		const cl_entity_t* vm = gEngfuncs.GetViewModel();
+		TS_EvWeaponAnim(3 + gEngfuncs.pfnRandomLong(0, 2), vm ? vm->curstate.body : 0); // "shoot1" to "shoot3" of its donor, the UMP
+	}
 	gEngfuncs.pEventAPI->EV_PlaySound(idx, args->origin, CHAN_WEAPON, "h9/sapperstorch/work.wav", 0.65f, ATTN_NORM, 0,
 		PITCH_NORM + gEngfuncs.pfnRandomLong(-6, 6));
 	if (TS_MuzzlePos(idx, TSW_SAPPERSTORCH, 0, tip))

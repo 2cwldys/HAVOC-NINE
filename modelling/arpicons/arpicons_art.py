@@ -755,6 +755,31 @@ def ins_uniform(p):
     uniform(p, OLIVE, (182, 170, 124), ins_badge)
 
 
+def commander_uniform(p):
+    """The Lord Commander's: black armour cloth, the purple of the RepuTenguP's eyes, the Republic's star in gold."""
+    uniform(p, (46, 46, 54), (142, 84, 226), msr_badge)
+    p.line(5.6, 9.6, 10.4, 9.6, 1.0, GOLD)
+    p.line(21.6, 9.6, 26.4, 9.6, 1.0, GOLD)
+
+
+def radio(p):
+    """The handheld radio (ARP_H9Radio): a short aerial, a green display with its channel, the keys and the grille of the speaker."""
+    p.line(11.2, 2.2, 11.2, 10, 1.6, DGRAY)
+    p.ell(10, 1.4, 12.4, 3.8, GRAY, w=0.5)
+    p.rect(17.6, 6.2, 21.2, 10, GRAY, w=0.6)
+    p.rect(8, 9, 24, 30, (62, 66, 74), r=1.8)
+    p.line(9.2, 11, 9.2, 28, 0.7, (108, 114, 124))
+    p.rect(10.4, 11.4, 21.8, 16.8, (18, 46, 26), w=0.6)
+    for x in (12.2, 14.6, 17.0):
+        p.line(x, 12.8, x, 15.4, 1.0, (88, 236, 118))
+    p.ell(18.4, 14.4, 19.4, 15.4, (88, 236, 118), ol=None)
+    p.line(20.4, 12.8, 20.4, 15.4, 0.8, (88, 236, 118))
+    for x in (12.0, 16.0, 20.0):
+        p.rect(x - 1.3, 18.4, x + 1.3, 20.4, GRAY, w=0.4)
+    for y in (22.8, 24.6, 26.4, 28.2):
+        p.line(11.4, y, 20.8, y, 0.7, (26, 28, 34))
+
+
 def smuggler_msr_uniform(p):
     uniform(p, (66, 96, 158), SILV, msr_badge, smuggler=True)
 
@@ -1380,6 +1405,46 @@ def scanning_device(p):
         p.rect(x, 25.4, x + 2.8, 27.6, blue if x != 14.6 else SILV, r=0.4, w=0.4)
 
 
+def faction_turret(p):
+    """The Faction Turret (ARP_H9Turrets): ts_matchmode's sentry gun, two barrels on a head with a red eye, standing on three legs."""
+    dark, mid, light, blue = (46, 50, 58), (88, 94, 106), (150, 158, 172), (70, 130, 235)
+    p.line(15, 18, 5.4, 29.4, 2.4, mid)                       # the legs
+    p.line(17, 18, 26.6, 29.4, 2.4, mid)
+    p.line(16, 18, 16, 29.8, 2.4, light)
+    for x in (3.4, 14.2, 24.8):
+        p.rect(x, 28.6, x + 3.8, 30.6, dark, r=0.6, w=0.5)
+    p.rect(12.6, 15.4, 19.4, 20.6, dark, r=1)                 # the turning ring
+    p.rect(13.6, 17.2, 18.4, 18.6, blue, ol=None)
+    p.rect(17.6, 5.6, 30.6, 8, light, r=0.5, w=0.6)           # the barrels
+    p.rect(17.6, 10, 30.6, 12.4, light, r=0.5, w=0.6)
+    for y in (5.6, 10):
+        p.rect(27.6, y - 0.5, 30.8, y + 2.9, dark, r=0.4, w=0.5)
+    p.rect(3.6, 3, 21, 15.4, mid, r=2.4)                      # the head
+    p.rect(5, 4.4, 19.6, 6.6, light, r=1, ol=None)
+    p.rect(3.6, 11.6, 21, 13.4, blue, ol=None)
+    p.ell(11.4, 6.6, 17.8, 12.2, dark, w=0.6)
+    p.ell(12.8, 7.8, 16.4, 11, (240, 60, 40), ol=None)
+    p.ell(13.4, 8.2, 14.8, 9.4, WHITE, ol=None)
+
+
+def faction_transporter(p):
+    """The Faction Transporter (ARP_H9Turrets): ts_matchmode's pad seen from above its edge, its ring lit and the light rising from it."""
+    dark, mid, light, blue, pale = (46, 50, 58), (88, 94, 106), (150, 158, 172), (60, 130, 240), (170, 214, 255)
+    for x, top, col in ((7.6, 9.4, (30, 66, 130)), (11.6, 4.4, (42, 92, 180)), (15.2, 1.8, blue), (18.8, 5.2, (42, 92, 180)), (22.8, 10, (30, 66, 130))):
+        p.line(x, 21, x, top, 1.5, col)                       # the light
+    p.line(16, 21, 16, 5, 0.7, pale)
+    p.poly([(7, 17.4), (25, 17.4), (31, 25.4), (1, 25.4)], mid)                    # the plate and its front edge
+    p.poly([(1, 25.4), (31, 25.4), (30, 29.6), (2, 29.6)], dark)
+    p.rect(4, 26.6, 9, 28.2, blue, ol=None)
+    p.rect(23, 26.6, 28, 28.2, blue, ol=None)
+    p.rect(13.4, 26.6, 18.6, 28.2, light, ol=None)
+    p.ell(6.4, 18, 25.6, 25, dark, w=0.5)
+    p.ell(7.8, 18.6, 24.2, 24.4, blue, ol=None)
+    p.ell(10.4, 19.6, 21.6, 23.4, (18, 34, 72), ol=None)
+    p.ell(13.2, 20.4, 18.8, 22.6, pale, ol=None)
+    p.poly([(12.6, 13.4), (16, 8.6), (19.4, 13.4), (17.2, 13.4), (17.2, 17), (14.8, 17), (14.8, 13.4)], WHITE, w=0.7)
+
+
 def lens(p, glass, deep, light, rim, rim_light, glint):
     """A lens ground from crystal, standing turned a little away in its ring: the ring's far edge seen beyond the glass, the glass deeper towards its rim,
     the curve of its face caught by a light crescent, and a glint."""
@@ -1599,6 +1664,9 @@ LATER = {
     "Cuffs": cuffs,
     # Uniforms (ARP_Uniforms, configs\arp\uniforms.ini): a new uniform with a picture of its own is a line here, uniform(p, cloth, trim, badge)
     "MSR Uniform": msr_uniform,
+    "Lord Commander's Uniform": commander_uniform,
+    # The radio (ARP_H9Radio)
+    "Radio": radio,
     "Insurgent Uniform": ins_uniform,
     "Smuggler's MSR Uniform": smuggler_msr_uniform,
     "Smuggler's Insurgent Uniform": smuggler_ins_uniform,
@@ -1694,6 +1762,9 @@ LATER = {
     "Titanium Plate": titanium_plate,
     "Iridium Ingot": iridium_ingot,
     "Smelter": smelter,
+    # What the recruiters sell to set up (ARP_H9Turrets)
+    "Faction Turret": faction_turret,
+    "Faction Transporter": faction_transporter,
 }
 
 # Items that are named with something more behind it, each with a name of its own ("Ship Deed AB-0001"): the picture of the name they start with.

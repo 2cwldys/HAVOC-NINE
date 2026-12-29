@@ -159,6 +159,13 @@ AMX Mod X as H9 ships it is built for servers past 32 slots.
           place later. Every source compiled again from an empty folder, as the build before. 479232 bytes,
           SHA256 : ADB6AFB3649CA8A9BBD5FC50653CB8E224A62CF6CDFF1631284EB86C79CBCE1F.
 
+  modules\ts\tsx\usermsg.cpp, CMisc.cpp (2026-12-29)
+          A light rocket that hurts a player no longer ends the server. Client_TSHealth_End copied the classname of what hurt him into
+          16 bytes; "h9_mechrocket_light" (19 letters) and "h9_veh_artyshell" (16) ran past them, and Windows stopped the process
+          (c0000409 in tsx_amxx.dll, a Strategy match). The name is now read where it lies; an address is copied with its limit. Every source
+          compiled again from an empty folder, as the build before. 479232 bytes,
+          SHA256 : 3BEE77885E30073DC8B8F45ECB0B56CD33ED255ACF4B3264B2A6183B90A80A12.
+
   modules\ts\tsx\CMisc.h, moduleconfig.cpp, NBase.cpp, Utils.cpp (2026-12-28)
           Weapons 54 to 63, Strategy's own guns: known by name; the tables hold ten weapons more, so kung fu's statistics are 64 and a custom
           weapon's begin at 65. 500736 bytes,
@@ -168,3 +175,7 @@ AMX Mod X as H9 ships it is built for servers past 32 slots.
           An inflictor's class name is read where it stands and a player's address copied within its buffer: a hit by an entity with a class name of 16 letters or
           more stopped the server. 500736 bytes,
           SHA256 : 96F20B3A26763669BC4FD80EB38F6232F4780C1AC23E784612785441CAF778F4.
+
+  Strategy's own guns together with 1.76
+          The sources of the entries above as one, BUILT 2026-12-29. 500736 bytes,
+          SHA256 : 29C06BE85EA076305DA9341791D26A3BD2A0A592A844DC9BE5D5264C97D069DE.

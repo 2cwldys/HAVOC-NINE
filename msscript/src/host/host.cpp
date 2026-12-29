@@ -107,6 +107,7 @@ static cvar_t s_Cvars[] = {
 	{"ms_allowdev", "0", 0},
 	{"msscript_slowmonsters", "1", FCVAR_SERVER}, // a player's slow motion slows the monsters he sees (slowmo.cpp)
 	{"msscript_soundreach", "1", 0}, // how far monsters are heard, times the reach of sounds.cpp; 0: as their scripts have it
+	{"msscript_stepreach", "1", 0}, // times how far their steps alone are heard (250 units, a big one's 400); 0: no steps at all
 	{"msscript_soundwalls", "0.35", 0}, // the part of that way a monster's sound goes through a wall or floor; 1: walls stop nothing, 0: nothing is heard through them
 	{"msscript_soundlog", "0", 0}, // 1: every sound a script starts or stops on the console (sounds.cpp)
 	{"msscript_mode", "auto", FCVAR_SERVER}, // adventure, rp, survival, off; auto: by the map's name (world.cpp)

@@ -160,6 +160,7 @@ cvar_t spectacularness = {"spectacularness", "1", FCVAR_SERVER};
 cvar_t respawnnumber = {"respawnnumber", "1", FCVAR_SERVER};
 cvar_t customweapons = {"customweapons", "", FCVAR_SERVER};
 cvar_t banfortk = {"banfortk", "0", FCVAR_SERVER};
+cvar_t h9_story_jumpkick = {"h9_story_jumpkick", "0", FCVAR_SERVER}; // H9: 1: on a roleplay or adventure map a jump alone kicks people too, as TS has it
 cvar_t dmgreport = {"dmgreport", "0", FCVAR_SERVER};
 cvar_t botarmor = {"botarmor", "0", FCVAR_SERVER};
 
@@ -304,8 +305,10 @@ static void cmd_saveweapons()
 }
 
 void H9SubBsp_Init(); // h9_subbsp.cpp
+void H9UseHint_Init(); // h9_usehint.cpp: h9_usehint
 void H9CtxAnim_Init(); // h9_ctxanim.cpp: the contextual animations, the command h9_anim
 void H9Heal_Init(); // h9_heal.cpp: the light about a player being healed, h9_healfx
+void H9BotTorch_Init(); // h9_bottorch.cpp: Strategy's bots work with the torch in their hands, h9_bot_torch
 void H9Blade_Init(); // h9_blade.cpp: the katana's directional fight, the cvars h9_blade*
 void H9Gore_Init(); // h9_gore.cpp: what a blow takes off, the cvars h9_gore*
 void H9Factions_Init(); // h9_factions.cpp: factions that players make, the command h9_faction
@@ -326,6 +329,7 @@ extern void H9BlastLegs_Register();
 void GameDLLInit()
 {
 	H9SubBsp_Init();
+	H9UseHint_Init();
 	H9ShipTrip_Init();
 	H9CtxAnim_Init();
 	H9Factions_Init();
@@ -333,6 +337,7 @@ void GameDLLInit()
 	H9Gore_Init();
 	H9Blade_Init();
 	H9Heal_Init();
+	H9BotTorch_Init();
 	H9Attach_Init();
 	H9EntMover_Init();
 	H9SentryKit_Init();
@@ -457,6 +462,7 @@ void GameDLLInit()
 	CVAR_REGISTER(&spectacularness);
 	CVAR_REGISTER(&customweapons);
 	CVAR_REGISTER(&banfortk);
+	CVAR_REGISTER(&h9_story_jumpkick);
 	CVAR_REGISTER(&dmgreport); // USER-APPROVED IMPROVEMENT: the original never registers it, so its cheat-gated prints are unreachable there
 	CVAR_REGISTER(&botarmor);
 

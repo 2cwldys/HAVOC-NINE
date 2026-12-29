@@ -8,7 +8,11 @@
 #include "ts_hud.h"
 #include "h9_theme.h"
 #include "h9_minimize.h"
+#include "h9_freemouse.h" // the key that frees the mouse
 #include "h9_minimize_v2.h"
+#include "h9_vgui.h"    // H9Vgui_MinimizeAll
+#include "h9_arphud.h"  // H9ArpHud_RollAll
+#include "ms/objpanel.h" // MSObjPanel_RollAll
 #include "h9_cmdui_engine.h" // H9CmdUi_ArpFrame
 #include "vgui_H9Panel.h"    // H9PanelV2_Arp
 
@@ -177,6 +181,44 @@ void CmdRestore()
 		H9Min_Restore(s_Shelf.Newest());
 }
 
+// h9_minimize_all: every window on the screen goes to its tab (one that has no "_" is rolled up), and every HUD panel to its title row. Not a menu: it waits for a key,
+// and the one this was picked in (M, HUD options) is about to go by itself
+void CmdMinimizeAll()
+{
+	if (!H9Min_On())
+	{
+		gEngfuncs.Con_Printf("h9_minimize_all: cl_h9_minimize is 0, nothing is minimized.\n");
+		return;
+	}
+	H9Vgui_MinimizeAll();
+	for (int k = h9min::NONE + 1; k < h9min::KINDS; k++)
+	{
+		if (k == h9min::MENU || k == h9min::PANEL || !Up(k))
+			continue;
+		const H9MinOwner& o = s_Owners[k];
+		if (o.show)
+			H9Min_Minimize(k, s_szOpened[k]);
+		else if (o.roll && o.rolled && !o.rolled(s_szOpened[k]))
+			o.roll(s_szOpened[k], true);
+	}
+	H9ArpHud_RollAll();
+	MSObjPanel_RollAll();
+}
+
+// h9_restore_all: every minimized window comes back where it was, and whatever is rolled up is rolled down. What an X has closed stays closed (h9_hud_reopen)
+void CmdRestoreAll()
+{
+	if (!H9Min_On())
+		return;
+	while (s_Shelf.n > 0)
+		RestoreAt(0, true);
+	for (int k = h9min::NONE + 1; k < h9min::KINDS; k++)
+		if (k != h9min::PANEL && s_Owners[k].roll && s_Owners[k].rolled && Up(k) && s_Owners[k].rolled(s_szOpened[k]))
+			s_Owners[k].roll(s_szOpened[k], false);
+	H9Vgui_RollDownAll();
+	H9Min_ForgetMark(h9min::MARK_HUD);
+}
+
 // ---- the tabs at the top of the screen -------------------------------------------------------------------------------------------
 
 void Fill(int x, int y, int w, int h, int r, int g, int b, int a)
@@ -241,11 +283,15 @@ void DrawTabs()
 	for (int i = 0; i < n; i++)
 		want[i] = TSHud_StringWidth(H9Min_Title(i)) + pad * 2;
 
-	// without a cursor the tabs cannot be clicked: the words after them name the key that brings the newest back
-	char hint[64] = "", key[24];
+	// without a cursor the tabs cannot be clicked: the words after them name the key that brings the cursor up, and the one that brings the
+	// newest back
+	char hint[80] = "", key[24], mouse[24];
 	if (!g_iVisibleMouse)
 	{
-		if (RestoreKey(key, sizeof(key)))
+		const bool restore = RestoreKey(key, sizeof(key));
+		if (H9FreeMouse_Key(mouse, sizeof(mouse)))
+			snprintf(hint, sizeof(hint), restore ? "%s FREES THE MOUSE, %s RESTORES" : "%s FREES THE MOUSE", mouse, key);
+		else if (restore)
 			snprintf(hint, sizeof(hint), "%s RESTORES", key);
 		else
 			snprintf(hint, sizeof(hint), "BIND A KEY TO h9_restore");
@@ -309,6 +355,8 @@ void H9Min_Init()
 	gEngfuncs.pfnAddCommand("h9_minimize", CmdMinimize);
 	gEngfuncs.pfnAddCommand("h9_rollup", CmdRollup);
 	gEngfuncs.pfnAddCommand("h9_restore", CmdRestore);
+	gEngfuncs.pfnAddCommand("h9_minimize_all", CmdMinimizeAll);
+	gEngfuncs.pfnAddCommand("h9_restore_all", CmdRestoreAll);
 	s_Hud.Init();
 	gHUD.AddHudElem(&s_Hud);
 }

@@ -1,0 +1,122 @@
+diff --git a/dlls/bot.cpp b/dlls/bot.cpp
+index 69ffd35250a0db079e858e9737d2d4f9b143a71f..ac474dbe9061c670a5f87c29d21bcf4f8e158a24 100644
+--- a/dlls/bot.cpp
++++ b/dlls/bot.cpp
+@@ -54,6 +54,9 @@
+ #else
+ #include "h_export_meta.h"
+ #include "meta_api.h"
++#ifndef _WIN32
++#include <dlfcn.h> // CHANGE 61
++#endif
+ #endif
+ #include "cbase.h" // Need CBASE for classify()
+ //#include "player.h"
+@@ -864,11 +867,61 @@ namespace
+ 		return objplan::vehIsEnemy(iSide, static_cast<int>(pEnt->v.team), pEnt->v.iuser3 != 0, pEnt->v.takedamage != DAMAGE_NO);
+ 	}
+ 
+-	// CHANGE 60: the chest of a man who can be shot in this vehicle's hatch or at its open gun (mp.dll keeps it in pev->movedir, 0 0 0: nobody),
+-	// when nothing but the vehicle and he himself is between it and vEye. Bullets do next to nothing to a tank; to him they do all they do to a man.
++	// CHANGE 61: mp.dll's H9_ExposedAt, looked up once: which of the people in a vehicle's open seats, or at a tower's gun, can be hit from vEye,
++	// and where (his seat + 1, a tower's man 1, 0 nobody). It knows each seat's shield, rim and door. nullptr: an older mp.dll.
++	typedef int (*EXPOSEDAT_FN)(const edict_t* pEnt, const float* pEye, const edict_t* pSelf, float* pAt);
++
++	EXPOSEDAT_FN GameExposedAt()
++	{
++		static bool bLooked = false;
++		static EXPOSEDAT_FN pFn = nullptr;
++
++		if (bLooked || gpGamedllFuncs == nullptr || gpGamedllFuncs->dllapi_table == nullptr)
++			return pFn;
++
++		bLooked = true;
++		void* pInGame = reinterpret_cast<void*>(gpGamedllFuncs->dllapi_table->pfnSpawn);
++#ifdef _WIN32
++		MEMORY_BASIC_INFORMATION mem;
++
++		if (pInGame != nullptr && VirtualQuery(pInGame, &mem, sizeof mem))
++			pFn = reinterpret_cast<EXPOSEDAT_FN>(GetProcAddress(static_cast<HMODULE>(mem.AllocationBase), "H9_ExposedAt"));
++#else
++		Dl_info info;
++
++		if (pInGame != nullptr && dladdr(pInGame, &info))
++			if (void* pLib = dlopen(info.dli_fname, RTLD_NOW))
++				pFn = reinterpret_cast<EXPOSEDAT_FN>(dlsym(pLib, "H9_ExposedAt"));
++#endif
++		return pFn;
++	}
++
++	// CHANGE 60, 61: somebody of this vehicle or tower who is not behind steel, where to aim at him from vEye. Bullets do next to nothing to a tank
++	// or a tower; to him they do all they do to a man. Drivers and passengers of a buggy, hatch and door gunners, the man at a tower's gun.
+ 	bool StratGunnerAt(edict_t* pEnt, const Vector& vEye, edict_t* pSelf, Vector& vAt)
+ 	{
+-		if (!StratIsVehicle(pEnt) || pEnt->v.iuser3 != 0 || pEnt->v.movedir == Vector(0, 0, 0))
++		if (pEnt == nullptr || pEnt->free)
++			return false;
++
++		const bool bVehicle = StratIsVehicle(pEnt);
++
++		if (!bVehicle && std::strcmp(STRING(pEnt->v.classname), "turret") != 0)
++			return false;
++
++		if (const EXPOSEDAT_FN pFn = GameExposedAt())
++		{
++			float flAt[3] = {0.0f, 0.0f, 0.0f};
++			const float flEye[3] = {vEye.x, vEye.y, vEye.z};
++
++			if (pFn(pEnt, flEye, pSelf, flAt) <= 0)
++				return false;
++
++			vAt = Vector(flAt[0], flAt[1], flAt[2]);
++			return true;
++		}
++
++		// an older mp.dll: the first of them, in pev->movedir (0 0 0: nobody)
++		if (!bVehicle || pEnt->v.iuser3 != 0 || pEnt->v.movedir == Vector(0, 0, 0))
+ 			return false;
+ 
+ 		vAt = pEnt->v.movedir;
+@@ -11451,6 +11504,7 @@ Vector CBot::GetAimVector(const edict_t* pBotEnemy)
+ {
+ 	Vector vEnemyOrigin;
+ 	bool bMechRocket = false;
++	bool bExposed = false;   // it aims at somebody in a vehicle or at a tower's gun (CHANGE 61)
+ 
+ 	if (/*gBotGlobals.IsMod(MOD_SVENCOOP) &&*/ gBotGlobals.IsMod(MOD_GEARBOX) && pBotEnemy->v.flags & FL_MONSTER)
+ 	{
+@@ -11485,11 +11539,14 @@ Vector CBot::GetAimVector(const edict_t* pBotEnemy)
+ 	{
+ 		vEnemyOrigin = EntityOrigin(pBotEnemy);
+ 
+-		// Strategy (CHANGE 60): with anything but a rocket, the man in the vehicle's hatch
++		// Strategy (CHANGE 60, 61): with anything but a rocket, whoever of the vehicle's or the tower's people is not behind steel
+ 		Vector vGunner;
+ 
+ 		if (gBotGlobals.IsMod(MOD_TS) && StratOn() && !MechAimsRocket(pBotEnemy) && StratGunnerAt(const_cast<edict_t*>(pBotEnemy), GetGunPosition(), m_pEdict, vGunner))
++		{
+ 			vEnemyOrigin = vGunner;
++			bExposed = true;
++		}
+ 	}
+ 
+ 	switch (gBotGlobals.m_iCurrentMod)
+@@ -11579,7 +11636,8 @@ Vector CBot::GetAimVector(const edict_t* pBotEnemy)
+ 				fSpeed = 0.1f;
+ 		}
+ 
+-		const Vector vEnemyFactors = pBotEnemy->v.size / 2 + pBotEnemy->v.velocity;
++		// how far it may miss by goes with the size of what it aims at: a man's, not the whole vehicle's (CHANGE 61)
++		const Vector vEnemyFactors = (bExposed ? Vector(32.0f, 32.0f, 72.0f) : pBotEnemy->v.size) / 2 + pBotEnemy->v.velocity;
+ 
+ 		// snipers better aim,
+ 		//if (gBotGlobals.IsMod(MOD_TFC) && pev->playerclass == TFC_CLASS_SNIPER)
+@@ -13844,7 +13902,7 @@ edict_t* CBot::FindEnemy()
+ 		const bool bRocket = bStrat && RocketReady();   // a loaded launcher: vehicles first (CHANGE 38)
+ 		edict_t* pVehicle = nullptr;
+ 		float fVehicle = 0.0f;
+-		edict_t* pGunner = nullptr;   // the nearest vehicle whose gunner can be shot: before any building (CHANGE 60)
++		edict_t* pGunner = nullptr;   // the nearest vehicle with somebody who can be shot: before any building (CHANGE 60)
+ 		float fGunner = 0.0f;
+ 
+ 		while ((pEntity = m_pVisibles->nextVisible()) != nullptr)//!tempStack.IsEmpty() )

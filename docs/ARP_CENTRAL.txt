@@ -76,6 +76,19 @@ since that copy is lost.
 The line is in ts\addons\amxmodx\configs\arp\arp.cfg and counts from the next map on.
 "Turning it off" below has the steps, and what happens to characters and ships.
 
+  arp_h9_central_local 1   while havoc9.org cannot be reached, the players go on with characters
+                           of this server's own database after a wait (the default)
+  arp_h9_central_local 0   never: everybody waits at the character screen until it answers, and
+                           whoever is in play keeps their character
+
+The official server has 0, and vps\windows\update-game.ps1 keeps it through updates.
+
+NO ACCOUNT, NO PLAY. On a map that uses the central database nobody is in the world without a
+character of a linked havoc9.org account. From the moment they join until that character is in
+play a player cannot move, shoot, be seen or be hurt, and no character can be made without an
+account. A banner says what is missing: type .link in the chat. The characters come up by
+themselves once the game is linked; nobody has to reconnect.
+
 It also needs to be enrolled with havoc9.org and authenticated (H9_PRESENCE.txt). A
 server that is not authenticated uses its local database for that map. For central, what
 the server runs must be the official plugin list on every map, a roleplay map too: a
@@ -369,7 +382,7 @@ it, so the owner takes it on again there (the answer names those ships). h9web m
 the same for the dead from before this: off their crews, kept in their graves.
 
 Cloning Insurance (arp_h9_cloning 1 in arp.cfg; 0: no such item). A doctor sells it for
-arp_h9_cloning_price credits (250000): on h9_tsrp_hive the Medical Division Cloning Officer, outside
+arp_h9_cloning_price credits (75000): on h9_tsrp_hive the Medical Division Cloning Officer, outside
 the Midgar Lab in Alexandria, by the console of its gate. While permanent death is on, a
 character that dies with one in its inventory is not buried: the death uses the policy up, and
 the character comes back as from any death (what it carried goes into the body as at any death
@@ -386,6 +399,12 @@ where it is and covers the next death that would be permanent.
 
 Everybody in the server is told: the name in red at the top of the screen for a few seconds, who
 killed it or what it died of, and a short sound (arp_h9_ck_notice 0: nobody is told).
+
+The name of the dead is gone too: nobody can give it to a new character, on any account, in any
+letter case (h9web migration 49; the graves there were are on the list from the start). A site
+admin releases one name or resets the whole list at havoc9.org, Admin panel, CK names. For tests
+a server can let names be used again with h9_ck_reusename 1; the site takes that from a dedicated
+server or a site admin's own game only.
 
 Quitting does not help: the death is sent with the last save. If havoc9.org does not answer,
 the player waits at the screen until it does.
@@ -437,6 +456,8 @@ all of it.
                                                  without a uniform
   arp_central_model <name or #userid> off        give the player their own model back
   arp_opendoor                                   open the door you look at, locked or not, or shut it
+  arp_bring, arp_goto, arp_sendback, arp_hold and arp_release <name or #userid>
+                                                 move and hold players (ARP_CENTRAL_ADM_COMMANDS.txt)
 
 The model is a folder of models\player on that server. It goes over the player's
 uniform and faction model, and stays with the character until it is taken back. Each
@@ -506,6 +527,7 @@ game is held at "CONNECTING TO THE CENTRAL DATABASE", never handed his local cha
 gets the character screen once the key is there. If it does not come within 150 seconds of the
 map's start (or of the key's loss), the map plays on this server's own database and everybody
 who waited is told: "you play this server's own (local) character, not your central one".
+With arp_h9_central_local 0 the map never does: they go on waiting until the link is there.
 A server h9_presence does not reach at all (not enrolled, no account) goes local after 30 s,
 as before. Central never ends while a central character is in play: those players read
 "CENTRAL DATABASE: RECONNECTING", keep their character, and everything is sent once the link is

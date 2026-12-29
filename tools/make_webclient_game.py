@@ -46,7 +46,7 @@ Usage, on Windows or Linux, from TSM or from a clone of the repository:
     --h9xash <dir>         the game (default: <root>\\H9XASH)
     --out <dir>            where the package goes (default: <root>\\webclient-build\\stage)
     --stock-config <cfg>   the config.cfg a new player starts with (default: the game's own,
-                           <h9xash>\\ts\\config.stock.cfg, which h9xash.bat gives a first run; else TS 3.0's,
+                           <h9xash>\\ts\\config.stock.cfg, which the engine runs while there is none; else TS 3.0's,
                            <root>\\reTS\\game\\ts\\config.cfg or <root>\\ts3.0\\ts\\config.cfg)
     --engine-build <dir>   an emscripten build of xash3d-fwgs, waf's out folder or the same layout
                            (default: <root>\\webclient-bin, the tracked builds, when it is there)
@@ -79,7 +79,8 @@ GAMEDIR = os.environ.get("WEB_GAMEDIR") or "ts"
 
 # Never served, whatever the rules below say: the run stops before writing if one is selected.
 NEVER_NAMES = {"ts_advertise.cfg", "user_id.ini", "userid_resolved.cfg", "bot.pid", "mail.env",
-               "accounts.json", ".xash_id", "networking.ini", "terms_seen.ini"}
+               "accounts.json", ".xash_id", "networking.ini", "terms_seen.ini",
+               "updater.ini", "needs_hd.ini"}
 NEVER_EXT = (".key", ".env", ".pem")
 
 # Under ts\ and valve\: folders that are the server's, a player's own (saves, the engine's font
@@ -446,7 +447,7 @@ def main():
         sys.exit("--out must not be inside H9XASH")
     stock = a.stock_config
     if not stock:
-        # the Windows game's first run copies ts\config.stock.cfg to config.cfg: the browser starts from the same file
+        # the Windows game runs ts\config.stock.cfg while there is no config.cfg: the browser starts from the same file
         candidates = [os.path.join(h9, GAMEDIR, "config.stock.cfg"),
                       os.path.join(os.path.dirname(h9), "reTS", "game", GAMEDIR, "config.cfg"),
                       os.path.join(os.path.dirname(h9), "ts3.0", GAMEDIR, "config.cfg")]

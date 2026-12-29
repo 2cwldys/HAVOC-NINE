@@ -221,6 +221,7 @@ struct equipstate_t
 };
 static cvar_t s_WearCvar = {"msscript_wear", "100", FCVAR_SERVER | FCVAR_UNLOGGED}; // full clips a gun fires from new to broken; 0: nothing wears
 static cvar_t s_FoundCvar = {"msscript_found_wear", "3 12", FCVAR_SERVER | FCVAR_UNLOGGED}; // how worn a weapon off the ground is, from and to (0 as new, 15 broken)
+static cvar_t s_KitGuns = {"msscript_kit_guns", "0", FCVAR_SERVER | FCVAR_UNLOGGED}; // 1: a new character's kit has its guns too (classes.cpp); 0: what is no gun, the knife
 #define WEAR_HITS 6.0f	 // a blade's hits for each of those clips
 #define WEAR_BLOWS 3.0f // the blows an armour takes for each
 #define WEAR_CLIP 10	 // a smaller clip wears a gun as one of so many rounds
@@ -1513,6 +1514,7 @@ void MSEquip_Activate()
 		REG_SVR_COMMAND("msscript_crit", Cmd_Crit);
 		CVAR_REGISTER(&s_WearCvar);
 		CVAR_REGISTER(&s_FoundCvar);
+		CVAR_REGISTER(&s_KitGuns);
 		void MSElements_Register(); // elements.cpp: msscript_element, the weapons' elements and the monsters' takedmg
 		MSElements_Register();
 	}
@@ -1905,6 +1907,9 @@ bool MSEquip_Command(edict_t *pEdict)
 	return true;
 }
 
+// An item of a kit that is left out: its guns, with msscript_kit_guns 0
+static bool KitLeavesOut(const char *pszKind) { return !CVAR_GET_FLOAT("msscript_kit_guns") && !strnicmp(pszKind, "gun_", 4); }
+
 // A copy of a starting item: a weapon rolled at the lowest tier (Worn, rated near the power: the loot is better),
 // anything else plain. The cell, -1 when it could not be given
 static int GiveKitItem(CBasePlayer *pPlayer, const char *pszKind, int Power)
@@ -1927,6 +1932,8 @@ void MSEquip_GiveKit(CBasePlayer *pPlayer, int Class)
 	for (int k = 0; pKit[k]; k++)
 	{
 		const char *pszKind = pKit[k];
+		if (KitLeavesOut(pszKind))
+			continue;
 		int Cell = GiveKitItem(pPlayer, pszKind, Power);
 		if (Cell < 0)
 		{
@@ -1936,11 +1943,29 @@ void MSEquip_GiveKit(CBasePlayer *pPlayer, int Class)
 		msstring Said;
 		int Slot = MSItem_Slot(MSItem_Kind(pszKind));
 		if (MSHost_Mode() == MSMODE_RP && Slot >= 0)
-			continue; // carried: in a city nobody starts with guns in the hands
+			continue; // carried: in a city nobody starts with weapons in the hands
 		if (!MSInv_Equipped(pPlayer, Cell) && !MSEquip_Use(pPlayer, Cell, Said))
 			ALERT(at_console, "msscript: %s's kit: %s\n", STRING(pPlayer->pev->netname), Said.c_str());
 	}
 	MSClass_SetKitDone(pPlayer);
+}
+
+// A character made in a city comes to an adventure map with its kit's knife in the bag: whoever has nothing equipped at all, and a
+// blade with him, has it in the hand
+static void BladeInHand(CBasePlayer *pPlayer)
+{
+	for (int s = 0; s < MSSLOTS_KEYED; s++)
+		if (SlotKind(pPlayer, s))
+			return;
+	for (int i = 0; i < pPlayer->m_Inventory.size(); i++)
+	{
+		const msitemkind_t *pKind = CellKind(pPlayer, i);
+		if (!pKind || pKind->Type != MSITEM_WEAPON || MSItem_Slot(pKind) < 0 || StandIn(pKind) <= TSW_KUNGFU || CaliberOf(StandIn(pKind)) > 0)
+			continue;
+		msstring Said;
+		MSEquip_Use(pPlayer, i, Said);
+		return;
+	}
 }
 
 // A character made before the kits had a gun for each slot: once (its kit mark, classes.cpp), each empty weapon slot is
@@ -1951,8 +1976,13 @@ void MSEquip_FillKit(CBasePlayer *pPlayer)
 	int Class = pPlayer ? MSClass_Of(pPlayer) : MSCLASS_NONE;
 	if (MSHost_Mode() == MSMODE_RP) // on the next adventure map
 		return;
-	if (!pPlayer || (Class < 0 && g_MSClassesOn) || MSClass_KitDone(pPlayer))
+	if (!pPlayer || (Class < 0 && g_MSClassesOn))
 		return;
+	if (MSClass_KitDone(pPlayer))
+	{
+		BladeInHand(pPlayer);
+		return;
+	}
 	const char *const *pKit = MSClass_Kit(Class);
 	int Power = MSRoll_Power(pPlayer);
 	for (int s = 0; s < MSSLOTS_KEYED; s++)
@@ -1974,7 +2004,7 @@ void MSEquip_FillKit(CBasePlayer *pPlayer)
 			for (int k = 0; pKit[k] && Best < 0; k++)
 			{
 				const msitemkind_t *pKind = MSItem_Kind(pKit[k]);
-				if (pKind && pKind->Type == MSITEM_WEAPON && MSItem_Slot(pKind) == s)
+				if (pKind && pKind->Type == MSITEM_WEAPON && MSItem_Slot(pKind) == s && !KitLeavesOut(pKit[k]))
 					Best = GiveKitItem(pPlayer, pszGiven = pKit[k], Power);
 			}
 		if (Best < 0)

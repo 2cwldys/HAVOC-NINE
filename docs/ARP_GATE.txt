@@ -14,6 +14,7 @@ The adventure maps themselves go on from one to the next as they always did; the
    match goes on when anybody leaves, then games players run on their own PCs and announced). One of them is picked at random, a dedicated one when there
    is one, and your game goes there. When none is open, or havoc9.org does not answer, an adventure map of this game is picked at random and your game
    starts it as your own, as if you had picked it.
+   Alone, you stand still as soon as you pick it. With a squad or a crew a menu asks first who comes along: press 1 to start.
    Never a VACUUM MAP (docs\ARP_UNIFORMS.txt, 12: adv_space_ maps and configs\arp\space_maps.ini, where a player without a space suit chokes): an open
    server on one is left out, and the random map of this game is never one. A vacuum map is gone to by hand only. A map space_maps.ini marks
    shiponly is not the gate's at all: it is left out of the list below and of every random trip, and only a ship goes there.

@@ -99,6 +99,14 @@
     "engine-h9-updatewait.patch": {
       "status": "native-only",
       "why": "When the main menu's update row (mainui-h9-update.patch) says Up to Date or Ahead of Update. The browser build does not show that row."
+    },
+    "engine-h9-hdoffer.patch": {
+      "status": "native-only",
+      "why": "The offer of the HD textures starts H9XASH-Updater (engine-h9-update.patch) and keeps its answer in the game folder. The browser build has neither."
+    },
+    "mainui-h9-hdoffer.patch": {
+      "status": "native-only",
+      "why": "The question of engine-h9-hdoffer.patch in the main menu. The browser build has no HD textures to install."
     }
   }
 }

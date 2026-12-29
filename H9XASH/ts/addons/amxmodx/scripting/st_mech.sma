@@ -48,6 +48,7 @@
 #include <h9_mechpilot>
 #include <tsm_api>
 #include <st_api>
+#include <st_dev>
 #include <st_side>
 #include <st_vff>
 
@@ -1537,7 +1538,7 @@ public Float:nat_repair(plugin, params)
 
 public cmd_walker(id, level, cid)
 {
-	if (!cmd_access(id, level, cid, 1))
+	if (!St_DevAccess(id, level, cid, 1))
 	{
 		return PLUGIN_HANDLED;
 	}

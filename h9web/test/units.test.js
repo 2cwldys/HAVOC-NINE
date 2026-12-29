@@ -16,6 +16,7 @@ import { resolveConfig, loadSecrets } from "../lib/config.js";
 import { createDataBox, loadDataKey } from "../lib/datakey.js";
 import { serveStatic } from "../lib/static.js";
 import { backupDatabase } from "../lib/db.js";
+import { Router, HttpError } from "../lib/http.js";
 
 test("usernames: length, characters, case and look-alikes", () => {
   assert.equal(checkUsername("Neo").ok, true);
@@ -339,4 +340,17 @@ test("database files: the database and its backups are for the service's user on
     process.umask(old);
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("router: \"not now\" is in the log once a minute, a plain refusal is not", async () => {
+  const told = [], router = new Router({ log: { warn: (event, o) => told.push([event, o]), error: () => {} } });
+  router.add("GET", "/api/x/busy", () => { throw new HttpError(503, "busy", "Later."); });
+  router.add("GET", "/api/x/no", () => { throw new HttpError(403, "no", "No."); });
+  const ask = async (url) => {
+    const res = { headersSent: false, setHeader() {}, getHeader() {}, writeHead(s) { this.status = s; this.headersSent = true; }, end() {} };
+    await router.handle({ method: "GET", url, headers: {}, socket: { remoteAddress: "127.0.0.1" }, on() {}, resume() {} }, res);
+    return res.status;
+  };
+  assert.deepEqual([await ask("/api/x/busy?who=me"), await ask("/api/x/busy"), await ask("/api/x/no")], [503, 503, 403]);
+  assert.deepEqual(told, [["http.not_now", { route: "GET /api/x/busy", status: 503, code: "busy" }]]);
 });

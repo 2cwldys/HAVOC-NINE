@@ -314,6 +314,7 @@ new g_paid[ST_SIDES + 1][SA_COSTS], g_paidrich[ST_SIDES + 1][SA_COSTS], g_paidmi
 new Float:g_hplace[SA_ENTS][2], Float:g_hlast[SA_ENTS], g_htimes[SA_ENTS];   // where it hung last, when, and how often there
 new Float:g_hsince[SA_ENTS], bool:g_hsaid[SA_ENTS], g_hangs[ST_SIDES + 1];   // since when a unit has not got on, and how many did not for 20 s
 // vehicles
+new Float:g_vman[ST_VEH_MAX + 1], Float:g_vfrom[ST_VEH_MAX + 1][3], bool:g_vaway[ST_VEH_MAX + 1], g_vtold[ST_VEH_MAX + 1];   // standing at the base with a driver: since when, where, gone, lines told (veh_stand)
 new Float:g_vsince[ST_VEH_MAX + 1], g_vent[ST_VEH_MAX + 1], bool:g_vrep[ST_VEH_MAX + 1], Float:g_vheld[ST_VEH_MAX + 1];
 new g_vn[ST_SIDES + 1], g_vforce[ST_SIDES + 1];
 new Float:g_vnext[ST_SIDES + 1];
@@ -4627,12 +4628,13 @@ crew_pick(side, const Float:at[3], bool:gunner, Float:now, bool:ground = false)
 		{
 			continue;   // it was sent to a wheel a moment ago and did not get there: another one goes
 		}
-		if ((role == SA_R_OP || role == SA_R_FLANK) && g_op[side] >= ST_AIO_SPLIT && g_rop[e] == g_oser[side])
-		{
-			continue;   // in the fight
-		}
 		new Float:o[3];
 		pev(e, pev_origin, o);
+		if ((role == SA_R_OP || role == SA_R_FLANK) && g_op[side] >= ST_AIO_SPLIT && g_rop[e] == g_oser[side]
+			&& (oldplan(side) || flat(o, at) > 3000.0 || flat(o, g_oat[side]) < 6000.0))
+		{
+			continue;   // in the fight; one who has only just set out may turn round, and drives there
+		}
 		new Float:d = flat(o, at) + (bot && !gunner ? 1500.0 : 0.0);   // a bot at the gun is worth more than at the wheel
 		if (d < 7000.0 && (!best || d < bd))
 		{
@@ -5145,6 +5147,8 @@ vehicle_job(side, Float:now)
 			g_vent[h] = ent;
 			g_vsince[h] = now;
 			g_vstill[h] = now;
+			g_vman[h] = 0.0;
+			g_vaway[h] = false;
 			g_vrep[h] = false;
 			g_vjam[h] = g_vpark[h] = 0;
 			g_vgain[h] = now;
@@ -5183,9 +5187,9 @@ vehicle_job(side, Float:now)
 			continue;   // else a player's to use
 		}
 		new bool:human, drv = driver_of(side, ent, human);
-		if (human)
+		if (human && (!drv || (drv <= g_maxplayers && st_seat_busy(drv))))
 		{
-			continue;   // a person's: never touched
+			continue;   // a person's, at its wheel or with a crew he called: never touched. Where he only rides, its driver goes on with his job
 		}
 		if (type == ST_VEH_SUPPLY && get_cvar_num("st_supply_ai"))
 		{
@@ -5197,6 +5201,7 @@ vehicle_job(side, Float:now)
 		}
 		new Float:at[3];
 		pev(ent, pev_origin, at);
+		veh_stand(side, h, ent, type, drv, at, now);
 		new pct = hpmax > 0.0 ? floatround(hp * 100.0 / hpmax) : 100;
 		new bool:rep = StAi_Repair(g_vrep[h], pct);
 		if (!oldplan(side))
@@ -5260,6 +5265,10 @@ vehicle_job(side, Float:now)
 		}
 		new still = floatround(now - g_vstill[h]), foes = foes_near(side, at, SA_VREACH), wait = get_pcvar_num(g_cv_vwait), s, order, Float:pt[3], groups;
 		new bool:sent = st_unit_info(drv, s, order, pt, groups) && order != ST_ORDER_NONE && order != ST_ORDER_HOLD && flat(pt, at) > 700.0;
+		if (still >= 3 && vehicle_pilot(ent) == ST_PILOT_DRIVE)
+		{
+			make_way(side, ent, at, now);
+		}
 		if (StAi_CrewOut(still, wait, foes, true, sent, rep))
 		{
 			// stuck: the whole crew goes on foot, and nobody gets in again for a while
@@ -5282,12 +5291,13 @@ vehicle_job(side, Float:now)
 		if (!(crew & 2))
 		{
 			new e = crew_coming(side, ent, SA_R_GUN);
-			if (e && now - g_rat[e] > 60.0)
+			new bool:goes = vehicle_pilot(ent) == ST_PILOT_DRIVE;
+			if (e && (now - g_rat[e] > 60.0 || (goes && pev_valid(e) && out_of_reach(e, at))))
 			{
-				set_role(e, SA_R_FREE);
+				set_role(e, SA_R_FREE);   // it does not come, or the vehicle has gone without it: on foot
 				e = 0;
 			}
-			if (!e && now >= g_vheld[h] && now >= g_vgun[h] && !human_near(side, at, 350.0))
+			if (!e && !goes && st_gun_man(ent) < 1 && now >= g_vheld[h] && now >= g_vgun[h] && !human_near(side, at, 350.0))
 			{
 				e = crew_pick(side, at, true, now, true);
 				new Float:o[3];
@@ -5578,6 +5588,96 @@ bool:veh_jam(side, h, ent, drv, const Float:at[3], Float:now)
 	return false;
 }
 
+bool:out_of_reach(e, const Float:at[3])
+{
+	new Float:o[3];
+	pev(e, pev_origin, o);
+	return flat(o, at) > 700.0;
+}
+
+/// A vehicle that should drive and stands: its own men on foot about it step to the side, away from its long axis.
+make_way(side, ent, const Float:at[3], Float:now)
+{
+	new Float:ang[3], Float:sx, Float:sy, n = 0;
+	pev(ent, pev_angles, ang);
+	sx = -floatsin(ang[1], degrees);
+	sy = floatcos(ang[1], degrees);
+	for (new i = 0; i < g_un[side]; i++)
+	{
+		new e = g_ul[side][i], Float:o[3];
+		if (!pev_valid(e) || (e <= g_maxplayers && st_vehicle_seat(e)) || (pev(e, pev_effects) & EF_NODRAW) || g_role[e] == SA_R_BUILD)
+		{
+			continue;
+		}
+		pev(e, pev_origin, o);
+		if (flat(o, at) > 270.0 || floatabs(o[2] - at[2]) > 150.0)
+		{
+			continue;
+		}
+		new Float:to = (o[0] - at[0]) * sx + (o[1] - at[1]) * sy < 0.0 ? -300.0 : 300.0;
+		o[0] = o[0] + sx * to;
+		o[1] = o[1] + sy * to;
+		if (order_to(e, ST_ORDER_MOVE, o) == ST_ORDER_GIVEN)
+		{
+			g_onext[e] = now + 3.0;
+			n++;
+		}
+	}
+	if (n)
+	{
+		ailog(side, "vehicle %d cannot get on at %.0f %.0f: %d of its own men step aside", ent, at[0], at[1], n);
+	}
+}
+
+/// How long a vehicle stands at the base with somebody at its wheel, and what for: into the log as it leaves, and each half minute it does not.
+veh_stand(side, h, ent, type, drv, const Float:at[3], Float:now)
+{
+	if (g_vaway[h])
+	{
+		return;
+	}
+	if (!drv || g_vman[h] <= 0.0)
+	{
+		g_vman[h] = drv ? now : 0.0;
+		g_vfrom[h] = at;
+		g_vtold[h] = 0;
+		if (flat(at, g_hpos[side]) > SA_HOME)
+		{
+			g_vaway[h] = true;
+		}
+		return;
+	}
+	if (type == ST_VEH_ARTY)
+	{
+		return;
+	}
+	new stood = floatround(now - g_vman[h]), bool:off = flat(at, g_vfrom[h]) > 500.0;
+	if (!off && stood < (g_vtold[h] + 1) * 30)
+	{
+		return;
+	}
+	new s, order, Float:pt[3], groups, n = 0, line[256];
+	st_unit_info(drv, s, order, pt, groups);
+	for (new p = 1; p <= g_maxplayers && !off; p++)
+	{
+		new Float:o[3];
+		if (is_user_alive(p) && st_side(p) == side && !st_vehicle_seat(p))
+		{
+			pev(p, pev_origin, o);
+			if (flat(o, at) < 260.0)
+			{
+				new ps, porder, Float:ppt[3], pg;
+				st_unit_info(p, ps, porder, ppt, pg);
+				n += formatex(line[n], charsmax(line) - n, " %d(role %d order %d, %.0f to go, %d s)", p, g_role[p], porder, flat(ppt, o), g_ride[p] == ent ? floatround(now - g_ridet[p]) : -1);
+			}
+		}
+	}
+	ailog(side, "vehicle %d (type %d) %s the base %d s after its driver got in: order %d, pilot %d, seats %d, soldiers %d;%s", ent, type, off ? "left" : "STANDS at", stood, order, vehicle_pilot(ent),
+		pev(ent, pev_iuser2), st_riders(ent), line);
+	g_vaway[h] = off;
+	g_vtold[h]++;
+}
+
 /// Where a vehicle without a job waits: down the way to the front, each at a place of its own, off the factory's pad and the depot's. true when it was sent.
 bool:veh_parks(side, e, h, const Float:at[3], const Float:home[3], Float:now)
 {
@@ -5688,7 +5788,7 @@ vehicle_orders(side, Float:now)
 			copy(bname, charsmax(bname), name);
 		}
 	}
-	new money = purse(side, bs + 60);
+	new money = purse(side, bs + 60 + (!oldplan(side) && g_vn[side] < 1 ? 250 : 0));   // the first vehicle before one more tower
 	if (!best || money < bcost)
 	{
 		return;
@@ -9407,7 +9507,7 @@ bool:attack_with(side, e, i, f)
 bool:drive_one(side, e, i, Float:now, const Float:home[3])
 {
 	new veh = g_rarg[e], h = pev_valid(veh) ? st_vehicle_of(veh) : 0, bool:human;
-	if (!h || driver_of(side, veh, human) != e || human)
+	if (!h || driver_of(side, veh, human) != e)
 	{
 		// still on the way to it; walked out of a corner meanwhile it is told again
 		new s, order, Float:pt[3], groups;
@@ -9449,11 +9549,17 @@ bool:drive_one(side, e, i, Float:now, const Float:home[3])
 		pev(veh, pev_origin, at);
 		return order_to(e, ST_ORDER_HOLD, at) == ST_ORDER_GIVEN;   // it stands while its gunner mends a track
 	}
-	if (!(crew & 2) && gunner && now - g_rat[gunner] < 45.0)
+	pev(veh, pev_origin, at);
+	new bool:goes = StAp_VehGoes(flat(at, home) < SA_HOME, g_vman[h] > 0.0 ? floatround(now - g_vman[h]) : 0);   // whoever is still on his way to it
+	if (goes || st_gun_man(veh) > 0)
+	{
+		crew |= 2;   // no wait for a gunner: it has stood long enough, or a soldier has the gun (he takes no seat)
+	}
+	if (!(crew & 2) && gunner && now - g_rat[gunner] < (oldplan(side) ? 45.0 : 25.0))
 	{
 		return false;   // it waits for its gunner
 	}
-	if (!(crew & 2) && type != ST_VEH_ARTY && now - g_vsince[h] < 75.0 && pev_valid(veh) && seat_room(side))
+	if (!(crew & 2) && type != ST_VEH_ARTY && now - g_vsince[h] < (oldplan(side) ? 75.0 : 20.0) && pev_valid(veh) && seat_room(side))   // with nobody at it the vehicle lays its gun itself
 	{
 		pev(veh, pev_origin, at);
 		if (flat(at, home) < SA_HOME)
@@ -9461,7 +9567,7 @@ bool:drive_one(side, e, i, Float:now, const Float:home[3])
 			return false;   // new and still at the base: the next wave brings a bot for the gun
 		}
 	}
-	if (type == ST_VEH_APC && riders_coming(side, veh, now) > 0)
+	if (type == ST_VEH_APC && !goes && riders_coming(side, veh, now) > 0)
 	{
 		pev(veh, pev_origin, at);
 		if (flat(at, home) < SA_HOME)
@@ -9489,6 +9595,18 @@ bool:drive_one(side, e, i, Float:now, const Float:home[3])
 		{
 			at = g_tat[side];
 			return send(e, ST_ORDER_ATTACKMOVE, at, 0, f, 500.0);
+		}
+		if (!oldplan(side) && g_front[side] && type != ST_VEH_SUPPLY)
+		{
+			// no attack it could join: to the side's foremost zone, to fight what comes there, and the next attack takes it along from there. It
+			// stood at the factory until then, for minutes
+			new zn[4], Float:front[3], Float:zr, Float:zh, zb, zs;
+			if (st_zone_info(g_front[side], zn, charsmax(zn), front, zr, zh, zb, zs))
+			{
+				front[0] += float((i % 3) - 1) * 380.0;
+				front[1] += float((i % 5) - 2) * 330.0;
+				return flat(front, at) > 1300.0 && send(e, ST_ORDER_ATTACKMOVE, front, 0, f, 900.0);
+			}
 		}
 		return !oldplan(side) && vehicle_pilot(veh) != ST_PILOT_DRIVE && veh_parks(side, e, h, at, home, now);
 	}

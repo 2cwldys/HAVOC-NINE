@@ -46,7 +46,7 @@ Ships without the central database, kept by this server alone: arp_h9_central 0 
    another server) sets a mech that stands on its deck down on the bay's pad beside it, on the free spot nearest to it, else beside a spawn
    point of the map, with everything it has, and its owner is told. A piloted mech is a player aboard: the ship does not leave with him
    (he is told to climb out and pack it up), and a clear puts him onto the pad in his mech like everybody else. A trip refuses a mech
-   aboard, piloted or standing, as before. A faction turret is not set down on a ship at all: "A turret can't stand on a ship."
+   aboard, piloted or standing, as before. A faction turret or transporter is not set down on a ship at all: "A turret can't stand on a ship."
  * STASH. The Dock Master stashes a ship that stands in one of his bays, and brings it out again. Every port on every map of this
    server can bring out a stashed ship. The owner does not need the deed for that.
  * SOMEBODY IS ABOARD. The ship is not stashed then. "Clear the ship and stash it" starts a countdown for the people aboard, puts
@@ -119,6 +119,9 @@ Ships without the central database, kept by this server alone: arp_h9_central 0 
  * THE SHAKE (arp_h9_ships_shake, 15 percent in arp.cfg; 100 = the game DLL's own). How hard the ship shakes while this plugin runs its
    engines (the countdown, the cruise, the slow-down) and in the jolt at the end of a cruise. A landing and a take-off shake the
    ground by it too (the game DLL reads it).
+ * NOBODY HOLDS UP A LANDING. A player, bot or NPC under a ship that comes down is put beside the pad, and the ship goes on. When somebody
+   who flew with it has arrived, a landing that is still going on is over at once (h9_ship_down), so nobody waits in an empty bay.
+ * A TERMINAL OR A FUEL PORT THAT REFUSES somebody makes the sound of a refusal, beside the words.
  * FROM THE SKY (arp_h9_ships_from_sky, 1 in arp.cfg). Where a bay is under the sky, a landing begins with the whole ship over the
    sky's brush and comes down through it, and a take-off goes up into it (4096 units over the pad at most). A bay under a roof
    is as before.

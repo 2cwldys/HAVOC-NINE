@@ -538,6 +538,8 @@ struct HudPainter
 	HudKit kit;
 	explicit HudPainter(Ui& u) : ui(u), kit(u) {}
 
+	bool live = true; // the title row's boxes can be clicked: a cursor is up
+
 	void Paint(const Look& l, int px, int py, bool rollHot, bool closeHot)
 	{
 		kit.k = l.k;
@@ -610,8 +612,12 @@ struct HudPainter
 			kit.Title(x0, y + kit.Z(21 + i * HEAD_ROW), l.row[i].text, 14, l.red ? BAD : TEXT, 255);
 		if (l.boxes)
 		{
+			const float was = ui.Faded();
+			if (!live)
+				ui.Fade(was * 0.35f); // no cursor is up: they cannot be clicked now
 			kit.TitleBtn(x + l.roll.x0, y + l.roll.y0, (float)(l.roll.x1 - l.roll.x0), (float)(l.roll.y1 - l.roll.y0), l.rolled ? HudKit::TB_UNROLL : HudKit::TB_ROLL, rollHot);
 			kit.TitleBtn(x + l.close.x0, y + l.close.y0, (float)(l.close.x1 - l.close.x0), (float)(l.close.y1 - l.close.y0), HudKit::TB_CLOSE, closeHot);
+			ui.Fade(was);
 		}
 		if (l.rolled && l.heads)
 			return;

@@ -89,6 +89,7 @@
 #include <h9_ai_sight>
 #include <st_sphere>   // the walk over the entities near a point: never a loop on the engine's own search
 #include <st_side>
+#include <st_botwork>   // a bot at work holds the torch
 #include <st_tower>
 #include <st_vff>
 #include <st_field>
@@ -121,7 +122,6 @@
 #define SB_MT_NONE       0
 #define SB_RENDER_NORMAL 0
 #define SB_RENDER_TEXTURE 2
-#define SB_RENDER_ADD    5
 #define SB_FX_NONE       0
 #define SB_FX_SHELL      19
 #define SB_EF_NODRAW     128
@@ -225,6 +225,7 @@ new g_ad_handle[SB_ADOPT_MAX];
 // RESEARCH (7): one item at a time a side, at a finished Research Lab, paid in full as it starts. What is finished is st_loadout's to
 // keep (st_research_set). An item with a cvar in g_res_cvar is offered while that is not 0 (14, 18 and 19: their plugins register them).
 #define SB_RES_ITEMS 20
+#define SB_RES_PAGE 8        // of them on one page of the window
 new const g_res_name[SB_RES_ITEMS + 1][] = { "", "Field Armour", "Improved Arms", "Anti-Armour Rockets", "Demolitions",
 	"Reinforced Barricades", "Heavy Chassis", "Ballistics", "Walker Program", "Rotor Flight", "Gunship Armament", "Energy Weapons",
 	"Orbital Lance", "Heavy Hull", "Combat Shielding",
@@ -552,7 +553,7 @@ public plugin_init()
 	g_cv_tower_turn   = register_cvar("st_tower_turn",            "120");    // degrees a second the head turns
 	g_cv_tower_spread = register_cvar("st_tower_spread",          "2.0");    // degrees: a round's cone, half angle
 	g_cv_tower_vehicles = register_cvar("st_tower_vehicles",      "1");      // 1: it shoots manned enemy buggies, trucks, helicopters
-	g_cv_tower_armour = register_cvar("st_tower_armour",          "0");      // 1: tanks and other armour too
+	g_cv_tower_armour = register_cvar("st_tower_armour",          "1");      // 1: tanks and other armour too (a tenth of a round gets through, a man in a hatch is hit whole)
 	g_cv_tower_trail  = register_cvar("st_tower_trail_every",     "2");      // draw the M60's bullet for every Nth round
 	g_cv_tower_man    = register_cvar("st_tower_man",             "1");      // 1: a player may take the gun (mp.dll reads it)
 	g_cv_aa_max = register_cvar("st_aa_tower_max", "2");                     // Anti-Air Towers a side
@@ -713,6 +714,13 @@ public st_phase_changed(old, now)
 	if (!task_exists(SB_TASK_TICK))
 	{
 		set_task(SB_TICK, "task_tick", SB_TASK_TICK, "", 0, "b");
+	}
+	if (now == ST_PHASE_END)
+	{
+		for (new id = 1; id < SB_SLOTS; id++)
+		{
+			ghost_off(id);   // nothing is placed any more
+		}
 	}
 	if (now == ST_PHASE_LOBBY || now == ST_PHASE_VOTE)
 	{
@@ -4315,8 +4323,8 @@ ghost_on(id, kind)
 		set_pev(ent, pev_classname, "st_ghost");
 		set_pev(ent, pev_movetype, SB_MT_NONE);
 		set_pev(ent, pev_solid, SB_SOLID_NOT);
-		set_pev(ent, pev_rendermode, SB_RENDER_ADD);
-		set_pev(ent, pev_renderamt, 100.0);
+		set_pev(ent, pev_rendermode, SB_RENDER_TEXTURE);   // as a frame (look)
+		set_pev(ent, pev_renderamt, 130.0);
 		set_pev(ent, pev_renderfx, SB_FX_SHELL);
 		set_pev(ent, pev_owner, id);
 		g_ghost[id] = ent;
@@ -5424,6 +5432,7 @@ public nat_build_work(plugin, params)
 	g_tool_ent[id] = ent;
 	g_tool_rate[id] = max(rate, 0);
 	g_tool_until[id] = get_gametime() + (is_user_bot(id) ? 0.7 : 0.3);   // a bot is told every half second
+	St_BotWork(id, ent);
 	return 1;
 }
 
@@ -6755,6 +6764,13 @@ public st_menu_build(id, tab, page)
 		{
 			st_menu_row(STM_HEAD, "Build a Research Lab first", "");
 		}
+		// twelve rows with Close are the most a page shows, and the heading, "More research" and Cancel need theirs
+		new offered = 0, at = 0;
+		for (new item = 1; item <= SB_RES_ITEMS; item++)
+		{
+			offered += res_need(item) >= 0 ? 1 : 0;
+		}
+		new each = offered <= SB_RES_PAGE + 1 ? offered : SB_RES_PAGE, first = max(page, 0) * each;
 		new tip[96];
 		for (new item = 1; item <= SB_RES_ITEMS; item++)
 		{
@@ -6762,6 +6778,11 @@ public st_menu_build(id, tab, page)
 			if (need < 0)
 			{
 				continue;   // not in this milestone: hidden, not greyed (19)
+			}
+			at++;
+			if (at <= first || at > first + each)
+			{
+				continue;   // on another page
 			}
 			new action[8], flags = 0, prog = -1;
 			formatex(action, charsmax(action), "r%d", item);
@@ -6818,6 +6839,11 @@ public st_menu_build(id, tab, page)
 			}
 			st_menu_row(flags, g_res_name[item], note, tip, action, prog);
 			st_menu_verb("Research");
+		}
+		if (offered > first + each)
+		{
+			formatex(note, charsmax(note), "%d more", offered - first - each);
+			st_menu_row(STM_ON | STM_MORE | STM_GAP, "More research", note, "", "rmore");
 		}
 		if (g_res_item[side])
 		{
@@ -6907,6 +6933,11 @@ public st_menu_do(id, tab, page, ent, const action[])
 	if (tab == -1)
 	{
 		menu_ctx_do(id, ent, action);
+		return;
+	}
+	if (equal(action, "rmore"))
+	{
+		st_menu_page(id, page + 1);
 		return;
 	}
 	if (equal(action, "bmore"))

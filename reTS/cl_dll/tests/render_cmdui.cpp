@@ -8,8 +8,52 @@
 
 using namespace cmdui;
 
+// render_cmdui <fonts folder> many: a text in 250 sizes of every face, as many windows of many sizes ask for: none may come out in the plain HUD font.
+struct ManyGfx : RasterGfx
+{
+	int plainTexts = 0, freed = 0, made = 0;
+	explicit ManyGfx(const char* fonts) : RasterGfx(640, 1080, fonts) {}
+	int PlainText(int x, int, int, const char*, Rgb) override { plainTexts++; return x; }
+	int PlainTextW(const char* s) override { plainTexts++; return (int)strlen(s) * 8; }
+	int Upload(const char* name, int w, int h, const uint8_t* rgba) override { made++; return RasterGfx::Upload(name, w, h, rgba); }
+	void Free(int, const char*) override { freed++; }
+};
+static int Many(const char* fonts)
+{
+	ManyGfx g(fonts);
+	Ui ui(g);
+	int bad = 0;
+	// all in one frame: over the limit the nearest size stands in, as wide as the size asked for
+	ui.Begin(1.0f, 10.0f);
+	for (int px = 10; px < 60; px++)
+		for (int f = 0; f < F_COUNT; f++)
+		{
+			const int w = ui.TextW("35 / 139", f, (float)px), w2 = ui.TextW("35 / 139", f, (float)px * 2);
+			ui.Text(10, 100, "35 / 139", f, (float)px, TEXT);
+			bad += w <= 0 || w2 < w * 1.7f || w2 > w * 2.3f;
+		}
+	printf("one frame: %d sizes kept, %d plain texts, %d widths off\n", ui.Atlases(), g.plainTexts, bad);
+	bad += g.plainTexts > 0 || ui.Atlases() > 96 || g.freed > 0;
+	// one window after the other: the sizes of the windows shut long ago make room
+	const int made = g.made;
+	for (int t = 0; t < 60; t++)
+	{
+		ui.Begin(1.0f, 20.0f + t * 3);
+		for (int f = 0; f < F_COUNT; f++)
+			ui.Text(10, 100, "35", f, 120.0f + t, TEXT);
+	}
+	printf("in turn: %d made, %d freed, %d kept, %d plain texts\n", g.made - made, g.freed, ui.Atlases(), g.plainTexts);
+	bad += g.plainTexts > 0 || ui.Atlases() > 96 || g.made - made != 300 || g.made - g.freed != ui.Atlases();
+	ui.Drop();
+	bad += ui.Atlases() != 0 || g.made != g.freed;
+	printf("%s\n", bad ? "FAILED" : "ok");
+	return bad ? 1 : 0;
+}
+
 int main(int argc, char** argv)
 {
+	if (argc == 3 && strcmp(argv[2], "many") == 0)
+		return Many(argv[1]);
 	if (argc < 3)
 	{
 		fprintf(stderr, "render_cmdui <fonts folder> <out.ppm> [plain]\n");

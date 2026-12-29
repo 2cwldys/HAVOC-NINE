@@ -66,6 +66,8 @@ void LinkUserMessages()
 	gmsgHealth = REG_USER_MSG("Health", 1); // original TS wire size = 1 byte (health byte-capped)
 	gmsgDamage = REG_USER_MSG("Damage", 12);
 	gmsgBattery = REG_USER_MSG("Battery", 2);
+	void H9UseHint_Link(); // h9_usehint.cpp: H9Use
+	H9UseHint_Link();
 	gmsgTrain = REG_USER_MSG("Train", 1);
 	//gmsgHudText = REG_USER_MSG( "HudTextPro", -1 );
 	gmsgHudText = REG_USER_MSG("HudText", -1); // we don't use the message but 3rd party addons may!

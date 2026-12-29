@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2627584 bytes
-SHA256        : AFBA80F3C3024022F6F5558830091E7799D0170AC79F8D752F67AA00AC9F9A46
+Size          : 2646528 bytes
+SHA256        : DD57BE37C194C7F4F34B60F91C754B08097AA60B14B78EE060B77E4025140543
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -915,8 +915,52 @@ History
 
     msscript_mm.dll MD5 : 015d6e99c921f7051be94ea6b650d6b4
 
-89. Strategy's soldiers with the army guns (BUILT 2026-12-29; branch strategy-rustwater)
+90. Monsters' footsteps are no longer heard across the map (2026-12-28; branch tester-fixes)
+    core\scriptcmds.cpp: the Stealth Mutant's script gives "playsound" two and more files; the second one was read as the attenuation, 0, and that is
+    a sound for the whole map. One of the files plays now, with a normal reach, and its script says playrandomsound.
+    host\sounds.cpp, msscript_sounds.h: a step carries 250 units, a big monster's 400 (the Brute, Huge, Lobber, Great Shambler, the boss mech), both
+    softer than before, times msscript_stepreach (1, new). The Great Shambler's and the boss mech's steps count as steps, by their event. A loop
+    (a breath, wings) begins and ends for each player as he comes into its reach, walls counted. msscript_soundlog 1 says how far each sound
+    carries and who gets it.
+
+91. A new character starts without guns, and people bleed red (2026-12-28; branch tester-fixes)
+    plugin\equip.cpp: msscript_kit_guns (0, new). 0: of the starting kit only what is no gun is given, the Combat Knife: in the bag in a city, in the
+    hand on an adventure map. 1: the Beretta and the M3 as before. Characters that are there already keep what they have.
+    plugin\gore.cpp: an NPC whose script names no blood colour has 0, and that counted as green. A person's is red: by his race, or in a player's
+    model (citizens, soldiers, guards, the doctor, salesmen). Mutants keep theirs.
+
+    msscript_mm.dll MD5 : c424f1c30d65d7664f481a6f19f954d8
+
+92. Strategy: soldiers carry a commander's orders out (2026-12-28; branch tester-fixes)
+    plugin\guards.cpp
+    - ROUND: a building or a parked vehicle in the way is walked round by its corners (the bots' own rule, rcbot-patch\src\bot_round.h); a corner that
+      proves shut is left alone for 8 seconds; points of the way that lie inside one are left out.
+    - Its own side of a point is 28 off it, not 40: it stopped 16 short of that and the point did not count as passed (48), so it stood there.
+    - A fight on the way ends when the foe has been out of sight for 3 seconds; on a move also when it has not hurt the soldier for 6.
+    - Its point is reached within 96 across the floor and 128 up or down, as st_units counts it; with somebody else on the spot it stands within 160.
+    - One that stands in a building or a vehicle is put out of it, 216 units at the most.
+    plugin\lurkers.cpp MSLurk_LongPath: a soldier or a point off the net takes the nearest point within 1500 units. It had no way at all.
+    WalkTo settles the nearest point first (a heap), 16 points' walks are kept, and those of a net that grows are good for 20 seconds: with every
+    soldier under orders the walks over 16,384 points held the server up for half a second and more.
+    With st_units.amxx: a group sent to one point spreads out there.
+
+    msscript_mm.dll MD5 : 7280712ce4397bd864b0b7cbc6471cb2
+
+93. A stray blow at somebody peaceful does not count (2026-12-29; branch tester-fixes)
+    plugin\accident.cpp, accident_calc.h (new; test\accident.cpp), guards.cpp MSGuards_Fights, tsgame.cpp, plugin.cpp
+    A player's first light blow at a citizen, trader or guard who fights nobody does no damage and wakes nobody; the wanted system is told, and
+    tells the player. The next one within a minute counts, as does any over arp_h9_accident_most (60) and any explosion.
+    arp_h9_accident 0: every blow counts, as before. The same rule for the roleplay bots is in ARP_H9Wanted.amxx.
+
+    msscript_mm.dll MD5 : 138d1a51b54a3dbf55f54722763990df
+
+94. Strategy's soldiers with the army guns (BUILT 2026-12-29; branch strategy-rustwater)
     plugin\guards.cpp: AI soldiers and zone defenders carry the army guns; a soldier's rounds are counted in the last controller of the gun that
-    follows him, from which client.dll item 395 draws the flash. plugin\abilities.cpp, TSBoom: three more bytes for a blast past 4096 units.
+    follows him, from which client.dll item 407 draws the flash. plugin\abilities.cpp, TSBoom: three more bytes for a blast past 4096 units.
 
     msscript_mm.dll MD5 : c0ffe771a5fec831befc085285a0c1c3
+
+95. Strategy, together with 1.76; branch strategy-rustwater
+    The sources of items 90 to 94 as one. Item 94 was built before main's 90 to 93 came in. BUILT 2026-12-29.
+
+    msscript_mm.dll MD5 : 73a7edad60156c472ac0dc4c99cbb62e

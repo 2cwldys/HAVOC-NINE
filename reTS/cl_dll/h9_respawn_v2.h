@@ -7,7 +7,8 @@
 // st_loadout.sma sends the points once a second to a dead player whose game says _h9stn 2, as two H9StNote messages:
 //   OP_SPAWN      byte 7, byte flags (1 nobody of the side respawns now), byte chosen handle (0 automatic), byte class, byte killer's slot,
 //                 short metres to him (-1 not known), string where automatic goes, string the kit
-//   OP_SPAWNS     byte 8, byte count, then for each: byte handle, byte kind (1 barracks, 2 radio, 3 vehicle), byte state (SP_*), byte zone letter,
+//   OP_SPAWNS     byte 8, byte count, then for each: byte handle, byte kind (1 barracks, 2 radio, 3 vehicle, 4 a held zone, 5 one held too
+//                 short a time and 6 one that is being taken, these two always SP_CLOSED), byte state (SP_*), byte zone letter,
 //                 string the zone's name
 // A pick goes back as "st_spawn_at <handle>".
 //
@@ -24,6 +25,7 @@ namespace h9respawn
 const int OP_SPAWN = 7, OP_SPAWNS = 8;
 const int MAX_POINTS = 8;    // cards 2 to 9
 const float STALE = 3.0f;    // seconds without a message before the cards go
+enum { K_ZONE = 4, K_ZONE_FRESH = 5, K_ZONE_TAKEN = 6 };
 enum { SP_OPEN = 0, SP_NOT_READY = 1, SP_ENEMY = 2, SP_CLOSED = 3 };
 
 struct Point
@@ -94,8 +96,8 @@ inline bool ParseSpawns(const void* buf, int size, Info& io)
 	return true;
 }
 
-inline const char* KindName(int k) { return k == 1 ? "Barracks" : (k == 2 ? "Radio" : (k == 3 ? "Vehicle" : "Spawn point")); }
-inline const char* KindIcon(int k) { return k == 1 ? "barracks" : (k == 2 ? "radio" : (k == 3 ? "vehicles" : "spawn")); }
+inline const char* KindName(int k) { return k == 1 ? "Barracks" : (k == 2 ? "Radio" : (k == 3 ? "Vehicle" : (k >= K_ZONE && k <= K_ZONE_TAKEN ? "Held zone" : "Spawn point"))); }
+inline const char* KindIcon(int k) { return k == 1 ? "barracks" : (k == 2 ? "radio" : (k == 3 ? "vehicles" : (k >= K_ZONE && k <= K_ZONE_TAKEN ? "zone" : "spawn"))); }
 
 struct Model
 {
@@ -285,7 +287,7 @@ struct Painter
 				snprintf(at, sizeof(at), "point %d", p->handle);
 			static const char* const why[4] = {"", "not ready", "enemy near", "closed"};
 			if (off)
-				snprintf(sub, sizeof(sub), "%s: %s", at, why[p->state & 3]);
+				snprintf(sub, sizeof(sub), "%s: %s", at, p->kind == K_ZONE_FRESH ? "just taken" : p->kind == K_ZONE_TAKEN ? "being taken" : why[p->state & 3]);
 			else
 				snprintf(sub, sizeof(sub), "%s", at);
 		}

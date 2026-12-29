@@ -23,7 +23,7 @@ faction nobody could get a uniform, so there he has his faction's models as befo
 
 The smugglers' copies are sold by the Black Market NPCs of h9_tsrp_hive and h9_tsrp_newbyzantium for 200000 each. An admin gives a plain
 uniform by its NUMBER:
-  arp_createitems "<player>" 97 1       the MSR Uniform (98 the Insurgent Uniform, 99 and 100 the smugglers' copies)
+  arp_createitems "<player>" <number> 1
 ARP refuses the name "MSR Uniform" because it is also inside "Smuggler's MSR Uniform". The numbers are docs\ARP_ITEMS.txt's;
 arp_h9_uniforms_list prints the ones of the running map. A shop's sell line may use the name: it takes the shortest that fits.
 
@@ -33,7 +33,7 @@ THE SPACE SUIT (section 12) is a uniform too: one item, sold by the Dock Master 
 from his look, and it keeps him alive on a vacuum map, where a player without one chokes.
 
 Each uniform has its own picture in the inventory window and over a dropped pack (sprites\h9_arpicons.spr, frames 96 to 99: a
-folded shirt, blue with a gold star for the Republic, olive with a red armband for the Insurrection; the smugglers' copies are darker
+folded shirt, blue with a gold star for the Republic, black and purple for its Lord Commander, olive with a red armband for the Insurrection; the smugglers' copies are darker
 and carry a yellow contraband tag). A dropped uniform lies on the floor as every ARP item does: the pack model with its picture over
 it. A folded-uniform world model of its own can come later.
 
@@ -56,6 +56,9 @@ uniform's model is put on again.
 ---------------------
 A player's faction is his team field (pev team), the same the force reads: 1 Middle Sea Republic, 2 Insurrection, 3 Proletarians.
   A plain uniform: only a member of its faction.
+  A job's uniform ("job=Lord Commander" in uniforms.ini): only who holds that job. It comes off within a second when he loses it. As shipped the
+  Lord Commander's Uniform: RepuTenguP and its seven variants, which are in no faction's list and which custom clothing refuses
+  (arp_h9_uniforms_custom_block). The recruiting office gives it to the Lord Commander in place of the MSR Uniform.
   A smuggler's uniform ("anyone=1" in uniforms.ini): a member of any faction, while arp_h9_uniforms_disguise is 1. With that switch
   0 it is its faction's alone, like a plain one.
 One uniform at a time: putting on a second takes the first off (the model he gets back at the end is still the one from before the
@@ -112,6 +115,7 @@ loads (ARP registers its items then): a change counts at the next map. The keys:
   [name]        the item's name: 1 to 32 characters, no |. It is also how the inventory finds the picture.
   description   the item's description, at most 63 characters (ARP cuts the rest)
   faction       msr, ins or pro (also 1, 2, 3 or the team's name): who may wear it
+  job           the one job that wears it, by its name: job=Lord Commander. No line: every member of the faction
   anyone        1: a disguise (section 3). No line: 0.
   custom        1: custom clothing (section 3): no faction, models, variants or cover lines are needed; it asks for a model's name. No line: 0.
   cover         the name a disguised wearer passes for. No line: Republic soldier, Insurgent or Citizen, by the faction.
@@ -199,13 +203,14 @@ CVARS (plugin default / configs\arp\arp.cfg)
   "Uniforms can be worn only while the faction models are in force ..."    arp_h9_forcemodel is 0, team play is not running on the
                                    map, or ARP_ForceModel is not loaded (the log says so at map load).
   "Only the Middle Sea Republic may wear the MSR Uniform."    his team is another faction's.
+  "Only the Lord Commander may wear the Lord Commander's Uniform."   a uniform with a job= line, and he holds another job.
   "Disguises are switched off ..."  a smuggler's copy while arp_h9_uniforms_disguise is 0.
   "None of the ... models is installed on this server."  every model of the list is missing from models\player.
   "Custom clothing is switched off on this server."     arp_h9_uniforms_custom is 0.
   "That model is not installed on this server."         no models\player\<name>\<name>.mdl here (the name is case sensitive on a Linux server).
   "That model belongs to a faction ..."                 the name is in arp_h9_models_msr, _ins or _pro.
   A base or a variant is missing from the picker: the picker shows the uniform's list only. Many variants are installed but not in
-      arp_h9_models_msr (the RepuTenguCH, G, MR, O, P, R, W, W2 and Y skins, repuheavy_dust and the other repuheavy and fem skins):
+      arp_h9_models_msr (the RepuTenguCH, G, MR, O, R, W, W2 and Y skins, repuheavy_dust and the other repuheavy and fem skins):
       add them to the list (the force then allows them too) or give the uniform a list of its own.
   The item is not there at all: uniforms.ini is missing or its section was skipped: the log at map load says "[ARP] uniforms: ..."
       for each skipped section and how many were read; arp_h9_uniforms_list prints what was registered.
@@ -356,7 +361,7 @@ all is given its faction's female models (arp_h9_models_msr, _ins or _pro) for h
 What the stock lists have today:
   MSR (arp_h9_models_msr): female, repuheavy_fem_pack and the medic repuheavy_fem_m with its variants (_dust, _soot, _mud, _blooded, _stripped,
     _sootbld, _smashed, _nhelm, _pack); blond, the medic's repuheavy_bfem_m_nhelm and repuheavy_bfem_m_pack. Every other base has no female model:
-    RepuHeavyGld, repughillie, HeavyTengu, RepuHeavyW, RepuTengu and its skins (RepuTenguCH, G, MR, O, P, R, W, W2, Y), repuheavy_recon,
+    RepuHeavyGld, repughillie, HeavyTengu, RepuHeavyW, RepuTengu and its skins (RepuTenguCH, G, MR, O, R, W, W2, Y), repuheavy_recon,
     repuheavy_pack's other skins (repuheavy_soot_blood, repuheavy_blooded). A woman of the Republic picks from these in any MSR uniform.
   Insurrection (arp_h9_models_ins): ins_prole_fem, ins_medic_fem (female), ins_prole_bfem (blond). No female model for XCCPSoldier-wartorn,
     XCCPmutant, XCCPsgts and its skins, XCCPsgg, XCCPRurik and its skins, ins_prole_helm, ins_medic_belt.

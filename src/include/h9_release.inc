@@ -1,1 +1,1 @@
-#define H9_RELEASE "1.75"
+#define H9_RELEASE "1.76"

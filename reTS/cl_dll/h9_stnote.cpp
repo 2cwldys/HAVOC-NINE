@@ -545,7 +545,7 @@ void DrawHint(cmdui::Ui& ui, float now)
 		CountHint(id);
 	if (!s_cards.Up(now) || Value(s_cvHints, 1) == 0.0f)
 		return;
-	if (H9StTab_IsUp() || H9FullMap_IsUp() || H9VehDes_IsUp() || H9TeamSel_IsUp() || H9Commander_IsUp() || H9Respawn_IsUp())
+	if (H9StTab_IsUp() || H9FullMap_IsUp() || H9VehDes_IsUp() || H9TeamSel_IsUp() || H9Commander_IsUp() || H9Respawn_IsUp() || H9StHud_SummaryUp())
 	{
 		s_cards.End(now);
 		return;
@@ -585,6 +585,7 @@ public:
 		// the UI v2 look (cl_h9_st_ui 1): the same layout with the new look's sizes, drawn through the command UI
 		cmdui::Ui* ui = H9CmdUi_On() ? &H9CmdUi_Frame() : nullptr;
 		const Metrics m = ui ? MetricsV2(CurrentMetrics(), *ui, ScreenWidth) : CurrentMetrics();
+		H9CmdUiBatch batch;
 		{
 			// other plugins' HUD texts, as panels where they put them
 			if (ui)

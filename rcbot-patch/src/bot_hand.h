@@ -19,7 +19,7 @@ namespace hand
 	constexpr float FRAG_HELD = 1.0f;    // the frag in the hand of a bot with a kit: this long, then a gun (its throws are quick ones, from the belt)
 
 	// the game's weapon ids (reTS, ts_weapon_info.h)
-	constexpr int NO_WEAPON = 0, FRAG = 24, KNIFE = 25, KATANA = 34, SEAL_KNIFE = 35;
+	constexpr int NO_WEAPON = 0, FRAG = 24, KNIFE = 25, KATANA = 34, SEAL_KNIFE = 35, FLASHLIGHT = 46;
 	constexpr int ARMY_FIRST = 54, ARMY_LAST = 63, ARMY_PISTOL = 62;   // Strategy's own guns: the Halcyon to the Breaker, the Warden a pistol
 
 	inline bool isArmyGun(const int t) { return t >= ARMY_FIRST && t <= ARMY_LAST; }
@@ -44,6 +44,13 @@ namespace hand
 		int reserve = 0;
 		bool reloading = false;
 	};
+
+	// Whether the reload key reloads what is in the hand (CHANGE 57). With bare hands and with a blade it is the block, and there is nothing to load
+	// in a grenade or the held flashlight. A hand that could not be read: as before.
+	inline bool reloads(const Read& r)
+	{
+		return !r.ok || (r.type != NO_WEAPON && r.type != FRAG && r.type != KNIFE && r.type != KATANA && r.type != SEAL_KNIFE && r.type != FLASHLIGHT);
+	}
 
 	// no round in the gun and none to load
 	inline bool spent(const Read& r)

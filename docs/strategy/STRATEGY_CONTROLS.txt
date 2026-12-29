@@ -55,6 +55,7 @@ IN A VEHICLE
   Attack, attack2  fire the seat's weapon group (first, second)
   F                cycle the seat's weapon group: first, second, both (a seat with two guns)
   Q or middle mouse  deploy / pack up the artillery (driver or gunner)
+  T                the AI passengers out, or in again (the driver, or the first person behind him; .passengers)
   R                camera: the seat's eye or from behind (drivers and passengers begin behind, gunners at the sight)
   G                driver: smoke, when the vehicle carries it (a helicopter: flares)
   Hold E on vehicle  its menu: Drive, Gunner, Passenger, Refit
@@ -127,7 +128,7 @@ CHAT AND CONSOLE COMMANDS (typed in chat with a dot, or in the console)
   .aicommander              give your side's empty chair to the AI commander
   .aihints                  the AI commander's suggestions to you, off or on
   .mine                     Combat Engineer: lay a mine, or lift the one beside you (the command st_mine, for a key)
-  .spawn [n]                choose your respawn point
+  .spawn [n]                choose your respawn point: a barracks, a radio, a vehicle or a quiet zone your side holds
   .volunteer  .unvolunteer  stand for / withdraw from commander
   .vote                     the menu of the vote open on your side
   .command                  take the empty commander's chair
