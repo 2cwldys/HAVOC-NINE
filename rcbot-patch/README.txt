@@ -2035,13 +2035,13 @@ REBUILDING
     git apply rcbot-ts-squad.patch          (CHANGE 65's first part; made before CHANGE 64)
     MSBuild dlls\HPB_bot.vcxproj /t:Rebuild /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The fifty-five without rcbot-ts-squad.patch give, file for file, the source in src\ but for CHANGES 65 and 66
+In this order. The fifty-five without rcbot-ts-squad.patch give, file for file, the source in src\ but for CHANGES 65, 66 and 67
 (src\ is what the shipped DLL is built from);
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
 apply those to the working tree, without --index (all fifty-five applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of src\, CHANGES 65, 66 and 68 included.
+the build of src\, CHANGES 65 to 68 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).
