@@ -630,6 +630,7 @@ public:
 	float RepairBy(float amount);
 	void RemoveNow();
 	int Deploy(bool on); // DEPLOY_*: what came of it (the artillery's takes time, and only stopped)
+	bool PersonDrives() { return gpGlobals->time < m_flDroveAt + 4 && Crew(DriverSeat(T())) != NULL; } // so a bot at the gun does not lower the legs
 	void SetMarks(int n, const int* slot, const int* kind, const Vector* at);
 	bool NextTarget(int slot); // the artillery gunner's target: -2 the next, -1 his own aim, else a mark's slot
 	int DeployState() const { return m_iDeploy; }
@@ -803,6 +804,7 @@ private:
 	int m_nCmds = 0;            // his commands since the last think
 	float m_flSilent = 0;       // seconds of thinks with none
 	float m_flAskedOff = 0;     // seconds the driver has held W or S with its legs down (PackByKeys)
+	float m_flDroveAt = -100;   // when a person at its wheel last held W or S
 	float m_flNextBreak = 0;    // the next crush of what it struck
 	float m_flLost = 0, m_flLostAt = 0; // the speed lost against a wall lately, for its sound
 	// keys
@@ -3225,7 +3227,10 @@ void CH9Vehicle::DriverNow()
 #define H9VEH_ASK_OFF 0.7f // seconds held
 void CH9Vehicle::PackByKeys(CBasePlayer* pDriver, int buttons, float dt)
 {
-	if (!SlowDeploy(T()) || (m_iDeploy != DEP_SET && m_iDeploy != DEP_DOWN) || (pDriver->pev->flags & FL_FAKECLIENT) ||
+	const bool person = (pDriver->pev->flags & FL_FAKECLIENT) == 0;
+	if (person && (buttons & (IN_FORWARD | IN_BACK)) != 0)
+		m_flDroveAt = gpGlobals->time;
+	if (!SlowDeploy(T()) || (m_iDeploy != DEP_SET && m_iDeploy != DEP_DOWN) || !person ||
 		(buttons & (IN_FORWARD | IN_BACK)) == 0 || StCvar("st_arty_drive_pack", 1) == 0)
 	{
 		m_flAskedOff = 0;
@@ -4326,6 +4331,8 @@ static bool VehicleAct(CBasePlayer* pPlayer, const char* action, const char* arg
 			return false;
 		const int state = pVehicle->DeployState();
 		const bool on = arg && *arg ? atoi(arg) != 0 : (state == DEP_TRAVEL || state == DEP_UP);
+		if (on && (pPlayer->pev->flags & FL_FAKECLIENT) && StCvar("st_arty_drive_pack", 1) != 0 && pVehicle->PersonDrives())
+			return false; // a bot gunner waits until the person who drives has stood for a while
 		const int why = pVehicle->Deploy(on);
 		if (why == DEPLOY_MOVING)
 			ClientPrint(pPlayer->pev, HUD_PRINTCENTER, "Stop first: it deploys only standing still");

@@ -1685,7 +1685,8 @@ guesses.
   - DEPLOY: Q (or the middle mouse) for its driver or gunner, or st_vehicle_act(id, "deploy"), standing still:
     st_arty_deploy (6) seconds to lower the two legs and the spade, the same to pack up; from the first moment of a
     deploy to the end of a pack-up it cannot move (turning back halfway goes from where the legs are). A person at the
-    wheel who holds W or S for 0.7 s packs it up too, unless another person is at its gun (st_arty_drive_pack 1). Not deployed,
+    wheel who holds W or S for 0.7 s packs it up too, unless another person is at its gun, and a bot at the gun lowers the legs only 4 s after
+    the driver last held them (st_arty_drive_pack 1). Not deployed,
     the gun rests in its travel lock over the cab and cannot fire.
   - TARGET: its gunner's own aim (the point he looks at, within his sight; not the sky) or one of the side's MARKS:
     the commander's attack marks (st_arty_radar 1: not these) and
