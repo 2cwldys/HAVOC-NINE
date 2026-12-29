@@ -11,7 +11,8 @@
  * of his own); st_party_do the same from the console. The Strategy window's Team tab has them as rows.
  * HIS BOTS STAY WITH HIM. They have his follow order (st_units), each with a place of its own about him: out of his field of fire, apart from
  * one another, in no doorway, on ground it can walk to (spots; include\st_party.inc has the rules), kept while it is good. Whom he shoots at
- * they shoot at first, when they see him. In a vehicle they take the free seats (st_seats), those without one stay near it; more than 3000
+ * they shoot at first, when they see him. In a vehicle they take the free seats (st_seats; who gets out for a fight
+ * there does it st_seats' way: where it stops, or at his T), those without one stay near it; more than 3000
  * away they are the commander's until he is on foot again. An order of his own (Nearby AI) stands before all this. When he comes back from
  * the dead, those far from him give their places to nearer ones.
  * A PLAYER'S ORDER WINS: a bot with another player's order or behind an Officer (.follow) leaves the squad and is not taken.
@@ -64,6 +65,7 @@ new g_foe[PA_SLOTS];               // whom a leader shot at last
 new Float:g_foe_at[PA_SLOTS];
 new g_rides[PA_SLOTS], Float:g_call_at[PA_SLOTS], g_calls[PA_SLOTS];   // the vehicle a leader sits in; when his squad is called to it again; how often
 new bool:g_lead_dead[PA_SLOTS];
+new bool:g_lent[PA_SLOTS];         // st_seats has it: called to a seat, or out of his vehicle for a fight (its orders may bear the commander's name)
 
 public plugin_natives()
 {
@@ -150,6 +152,7 @@ put_out(id)
 		}
 	}
 	g_has[id] = false;
+	g_lent[id] = false;
 	g_party[id] = 0;
 	g_side[id] = 0;
 	g_since[id] = 0;
@@ -354,7 +357,7 @@ public tick()
 		}
 		if (is_user_bot(i))
 		{
-			new who = g_party[i] ? st_unit_person(i) : 0;
+			new who = (g_party[i] && !g_lent[i]) ? st_unit_person(i) : 0;
 			if (g_party[i] && ((g_dead[i] && alive) || (who && who != g_lead[side][g_party[i]]) || st_unit_officer(i)))
 			{
 				put_out(i);   // back from the dead: the nearest one takes the place; or another player's now
@@ -493,13 +496,18 @@ lead_on(lead)
 			continue;
 		}
 		new s, order, Float:pt[3], groups, who = st_unit_person(b);
-		if (!st_unit_info(b, s, order, pt, groups) || (who && who != lead))
+		new bool:busy = st_seat_busy(b) != 0;
+		new bool:unit = st_unit_info(b, s, order, pt, groups) != 0, bool:follows = order == ST_ORDER_FOLLOW && who == lead;
+		if (busy && rides && !follows)
+		{
+			g_lent[b] = true;
+		}
+		if (!unit || (who && who != lead && !g_lent[b]))
 		{
 			continue;
 		}
 		pev(b, pev_origin, o);
-		new bool:follows = order == ST_ORDER_FOLLOW && who == lead;
-		if (!St_PartyFollows(st_vehicle_seat(b, seat) != 0, rides != 0, st_seat_busy(b) != 0, who == lead && !follows, floatround(get_distance_f(o, me))))
+		if (!St_PartyFollows(st_vehicle_seat(b, seat) != 0, rides != 0, !follows && (busy || g_lent[b]), who == lead && !follows, floatround(get_distance_f(o, me))))
 		{
 			if (follows && rides)
 			{
@@ -517,6 +525,7 @@ lead_on(lead)
 			}
 		}
 		g_mine[b] = true;
+		g_lent[b] = false;
 		find_spot(b, lead);
 		st_unit_spot(b, g_has[b], g_spot[b], g_foe[lead]);
 	}
