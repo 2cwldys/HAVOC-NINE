@@ -532,13 +532,18 @@ static const gdweapon_t s_Weapons[] = {
 	{25, "models/p_knife.mdl", "", 0, 30, 0, 0}, // the melee weapons: no rounds, no end
 	{34, "models/p_katana.mdl", "", 0, 45, 0, 0},
 	{35, "models/p_sealknife.mdl", "", 0, 20, 0, 0},
+	{25, "models/h9/p_trenchknife.mdl", "", 0, 30, 0, 0}, // these two as a Strategy map has them (reTS's h9_fieldgear)
+	{34, "models/h9/p_saber.mdl", "", 0, 45, 0, 0},
 };
+// The row of a weapon; the combat knife's and the katana's second rows (a Strategy map's own looks) only there
 static const gdweapon_t *WeaponOf(int Id)
 {
+	const bool Own = (Id == 25 || Id == 34) && MSHost_Strategy() && CvarNum("h9_fieldgear", 0) != 0;
+	const gdweapon_t *pFound = NULL;
 	for (size_t i = 0; i < ARRAYSIZE(s_Weapons); i++)
-		if (s_Weapons[i].Id == Id)
-			return &s_Weapons[i];
-	return NULL;
+		if (s_Weapons[i].Id == Id && (!pFound || Own))
+			pFound = &s_Weapons[i];
+	return pFound;
 }
 
 // The loadouts: [0] the Republic's, [1] the Insurrection's, [2] any other side's. Read as the map starts, their models and sounds

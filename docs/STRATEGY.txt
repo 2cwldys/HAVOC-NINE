@@ -2517,6 +2517,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * THE FIRE SOUNDS are mastered together (tools\strategy\gun_sounds.py, after each gun's own make_sounds.py): an open-air tail and the loudness
     of TS's guns. tools\strategy\gun_loudness.mjs measures them.
 
+  * THE FRAG, THE KATANA AND THE KNIFE (24, 34, 25) keep TS's numbers and names but wear H9's own models here, and the frag has its own pin,
+    lever and bounce (export-weapons/fieldgear). h9_fieldgear 0 gives TS's back at the next map; no other map ever has these.
   * h9_armyguns tells the plugins the highest of these ids the game library has (63); without it the kits keep TS's guns.
   * 64 weapon ids is all the game's masks hold: another weapon needs them widened first.
 
