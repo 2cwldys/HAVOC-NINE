@@ -28,6 +28,7 @@
 #include "ts_emitter.h" // TS map fog
 #include "h9_racefx.h" // H9: the race cars' tyre marks, spray, shadow and brake lights, and the race weather
 #include "h9_gore.h" // H9: wounds, pieces and blood
+#include "h9_sidemark.h"
 #include "h9_ctxanim.h" // H9: the contextual animations' glow
 #include "h9_shielding.h" // H9: combat shielding
 #include "h9_carmenu.h" // H9: the rally car menu's showroom shadow
@@ -55,6 +56,7 @@ void DLLEXPORT HUD_DrawNormalTriangles()
 	gHUD.m_Spectator.DrawOverview();
 	MSCharSel_DrawBackdrop();
 	H9Gore_DrawSolid(); // H9: wounds, pieces, blood on walls and floors (h9_gore.cpp); nothing when cl_h9_gore is 0
+	H9SideMark_Draw(); // H9: the side marks on Strategy's soldiers (h9_sidemark.cpp); nothing outside Strategy
 }
 
 

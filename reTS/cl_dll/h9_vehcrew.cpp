@@ -17,6 +17,7 @@
 #include <string.h>
 
 #include "h9_vehcrew.h"
+#include "h9_sidemark.h"
 #include "h9_vehcrew_calc.h"
 #include "h9_vehicle_view.h"
 #include "../dlls/h9_vehicle_calc.h" // TowerGunOfModel
@@ -436,6 +437,8 @@ bool CStudioModelRenderer::StudioDrawCrew(int flags)
 	m_nTopColor = d.top;
 	m_nBottomColor = d.bottom;
 	IEngineStudio.StudioSetRemapColors(m_nTopColor, m_nBottomColor);
+	if (!d.own && d.player > 0)
+		H9SideMark_Note(m_pCurrentEntity, m_pStudioHeader, d.body, *m_pbonetransform, &lighting, H9SideMark_OfPlayer(d.player), m_nFrameCount);
 	StudioRenderModel();
 	return true;
 }

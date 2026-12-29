@@ -6648,6 +6648,12 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  crosshair (1); 0 the old green names and
                                  dots. H9's client.dll; saved
                                  (docs\STRATEGY.txt 15.2b)
+ cl_h9_st_sidemark 0|1           Strategy: soldiers wear a cloth in their
+                                 side's colour: the first side a band on each
+                                 upper arm, the second a sash across the
+                                 body, neutral defenders a belt (1); 0 none.
+                                 H9's client.dll; saved (docs\STRATEGY.txt
+                                 15.2c)
  cl_h9_match_ui 0|1              the match modes (Team Elimination, Siege,
                                  Uplink, Assault, Capture the Flag, Wave
                                  Survival, Mech Warrior, every h9_tdm_ map)

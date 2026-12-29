@@ -47,6 +47,7 @@ struct GoreHull
 #include "h9_farspot.h"
 
 #include "h9_gore.h"
+#include "h9_sentside.h"
 #include "h9_ragdoll.h"
 #include "h9_gore_stain.h"
 #include "h9_weather.h"
@@ -668,8 +669,9 @@ bool DressOf(int e, Dressed& d)
 	d.model = ent->model;
 	d.body = ent->curstate.body;
 	d.skin = ent->curstate.skin;
-	d.top = ent->curstate.colormap & 0xff;
-	d.bottom = ent->curstate.colormap >> 8 & 0xff;
+	const int colours = h9sentside::Colours(ent->curstate.colormap); // (a Strategy soldier's side is no colour)
+	d.top = colours & 0xff;
+	d.bottom = colours >> 8 & 0xff;
 	return d.model != nullptr && d.model->type == mod_studio;
 }
 
