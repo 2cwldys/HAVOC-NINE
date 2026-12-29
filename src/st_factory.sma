@@ -2447,13 +2447,17 @@ fleet_tick()
 	}
 }
 
-/// How many people play on a side.
+/// How many people play on a side. The umpires of the AI match (st_aitest) pass for people everywhere; nothing is kept for them.
 people_of(side)
 {
-	new n = 0;
+	new n = 0, auth[12];
 	for (new p = 1; p <= g_maxplayers; p++)
 	{
-		n += (is_user_connected(p) && !is_user_bot(p) && st_side(p) == side) ? 1 : 0;
+		if (is_user_connected(p) && !is_user_bot(p) && st_side(p) == side)
+		{
+			get_user_authid(p, auth, charsmax(auth));
+			n += equal(auth, "ID_BOT") ? 0 : 1;
+		}
 	}
 	return n;
 }
