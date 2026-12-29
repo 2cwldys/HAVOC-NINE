@@ -28,6 +28,7 @@ extern playermove_t* pmove; // pm_shared.cpp: the client's player move, the engi
 #include "ref_params.h"
 #include "Exports.h"
 #include "parsemsg.h" // H9Blast
+#include "h9_farspot.h"
 #include "ms/ms_charsel.h"
 
 #include "h9_chatbubble.h" // H9_IsCloaked
@@ -1164,6 +1165,7 @@ int MsgFunc_H9Blast(const char* name, int size, void* buf)
 	V3 at;
 	at.x = READ_COORD(), at.y = READ_COORD(), at.z = READ_COORD();
 	const int yaw = READ_BYTE(), strength = READ_BYTE();
+	h9far4k::Fix(&at.x, buf, size, 8);
 	if (READ_OK() && strength > 0)
 		GroundBlast(at, yaw * 6.2831853f / 256.0f, strength / 100.0f);
 	return 1;

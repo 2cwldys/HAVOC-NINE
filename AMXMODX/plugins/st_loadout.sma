@@ -85,6 +85,7 @@
 #include <h9_uinfo>
 #include <st_side>
 
+#define GUNS_BEFORE "weapons_before_strategy.txt"   // the guns as they were before this map (st_weapon_file)
 #define PLUGIN  "TS Strategy Loadout"
 #define VERSION "0.1"
 #define AUTHOR  "tsm"
@@ -99,6 +100,9 @@
 #define KIT_TASK_OPEN    73000     // + player id: the window at death
 #define KIT_TASK_ARMOUR  73200     // + player id: the armour just after an arm
 #define KIT_ARMORIES     16        // most Armories a side is looked at for
+#define KIT_SPAWN_ZONES  5         // held zones the Spawn tab and the picker list
+#define KIT_CHOOSING_SECS 3.0      // he chose in the window this recently: it is not closed under his hands
+#define KIT_TAB_ROWS     11        // rows the Spawn tab has (st_menu's 12 less Close)
 #define KIT_SPAWN_ROWS   8         // spawn points the picker lists with a key (keys 2-9)
 #define KIT_KEY_LEN      48
 #define KIT_RES_MAX      31
@@ -119,18 +123,22 @@ new const g_res_name[ST_RES_COUNT + 1][] = {"", "Field Armour", "Improved Arms",
 	"Reinforced Barricades", "Heavy Chassis", "Ballistics", "Walker Program", "Rotor Flight", "Gunship Armament", "Energy Weapons",
 	"Orbital Lance", "Heavy Hull", "Combat Shielding",
 	"Smoke and Flares", "Reactive Armour", "Cage Armour", "Mines", "Anti-Air", "Logistics Management"};
-new const g_wpn_name[46][] = {"Kung fu", "Glock-18", "Beretta 92F", "Mini-Uzi", "Benelli M3", "M4A1", "MP5SD", "MP5K",
+new const g_wpn_name[64][] = {"Kung fu", "Glock-18", "Beretta 92F", "Mini-Uzi", "Benelli M3", "M4A1", "MP5SD", "MP5K",
 	"Akimbo Berettas", "SOCOM-MK23", "Akimbo MK23", "USAS-12", "Desert Eagle", "AK47", "Five-seveN", "STEYR-AUG", "Akimbo Mini-Uzi",
 	"Skorpion", "Barrett M82A1", "MP7-PDW", "SPAS-12", "Golden Colts", "Glock-20C", "UMP", "M61 frag", "Combat Knife", "Mossberg 500",
 	"M16A4", "Ruger-MK1", "Briefcase", "Akimbo Five-seveN", "Raging Bull", "M60E3", "Sawed-off", "Katana", "Seal Knife",
 	"Contender G2", "Akimbo Skorpions", "Throwing Knife", "PPSh-41", "Laser Rifle", "Rocket launcher", "Red Laser MG42",
-	"Smart Pistol", "Smart SMG", "Mining Laser"};
+	"Smart Pistol", "Smart SMG", "Mining Laser", "Flashlight", "Sapper's Torch", "Construction Kit", "Medpack", "Sentry Kit", "Satchel",
+	"Entity Mover", "Teleporter", "HR-7 Halcyon",
+	"KV-7 Ripsaw", "HR-3 Kestrel", "KV-3 Jackal", "HR-9 Monsoon", "KV-12 Mauler", "HR-11 Meridian", "KV-50 Vulture", "S-9 Warden", "S-12 Breaker"};
 
 new g_killer[KIT_SLOTS], g_kill_m[KIT_SLOTS];   // who killed him last (0 nobody) and from how many metres, for the respawn screen
 new g_side_was[KIT_SLOTS], Float:g_join_until[KIT_SLOTS];   // the side each was last seen on; a side just joined: until then the window comes back up after a HUD reset
 new g_cv_open_join;
 new g_cv_on, g_cv_block_buy, g_cv_open_death, g_cv_open_spawn, g_cv_window, g_cv_armory_range, g_cv_resupply, g_cv_days;
 new g_cv_limits, g_cv_tool, g_cv_ckit, g_cv_medpack, g_cv_shield_bots;
+new g_cv_guns;
+new bool:g_guns_on;          // st_weapon_file is in play: GUNS_BEFORE goes back as the map ends
 
 new bool:g_have_st = true;     // ts_strategy is loaded (its natives are bound)
 new bool:g_have_tsm = true;    // ts_matchmode is loaded
@@ -155,6 +163,7 @@ new g_last_cls[KIT_SLOTS];                // the class he last chose in the wind
 new g_edit_cls[KIT_SLOTS];                // the class the window shows
 new g_next_cls[KIT_SLOTS];                // a class he asked for, put on at his death (0 none)
 new g_slot_open[KIT_SLOTS];               // the slot list on screen
+new bool:g_shut_told[KIT_SLOTS];                   // told that the zone he picked is shut for now
 new g_spawn_keys[KIT_SLOTS][KIT_SPAWN_ROWS + 1];   // the spawn picker's keys 2-9: core handles
 new g_last_pick[KIT_SLOTS];               // his last spawn pick (a core handle; 0 the default)
 new Float:g_last_pick_org[KIT_SLOTS][3];  // where that point stood, to know a handle given to another point
@@ -283,6 +292,7 @@ public plugin_init()
 	g_cv_ckit          = register_cvar("st_kit_weapon",             "");
 	g_cv_medpack       = register_cvar("st_medpack_weapon",         "");
 	g_cv_shield_bots   = register_cvar("st_shield_bots",            "25");
+	g_cv_guns          = register_cvar("st_weapon_file",            "weapons_strategy.txt");
 
 	// TS's equipment menu: what it sends (ts_matchmode's cmd_blockbuy lists the same). rst_cfg is ts_matchmode's wash: passed.
 	register_clcmd("tkw",     "cmd_block_buy");
@@ -344,6 +354,7 @@ public plugin_cfg()
 
 public plugin_end()
 {
+	guns_off();
 	if (g_cc_was >= 0)
 	{
 		new pc = get_cvar_pointer("tsm_classchange");
@@ -357,6 +368,59 @@ public plugin_end()
 		nvault_close(g_vault);
 		g_vault = INVALID_HANDLE;
 	}
+}
+
+/// Strategy's own handling of TS's guns (st_weapon_file: the kick, the accuracy and the damage of each; docs\STRATEGY.txt 10.2b). The game keeps
+/// its table from map to map, so what stands now is saved first and put back as the map ends. Each client builds its own anew at every map.
+guns_on()
+{
+	new file[64];
+	get_pcvar_string(g_cv_guns, file, charsmax(file));
+	trim(file);
+	if (!file[0])
+	{
+		return;
+	}
+	for (new i = 0; file[i]; i++)
+	{
+		if (!isalnum(file[i]) && file[i] != '_' && file[i] != '-' && file[i] != '.')
+		{
+			log_amx("[ST KIT] st_weapon_file: a file name in the game's folder, letters, digits, _ - and . only.");
+			return;
+		}
+	}
+	if (!file_exists(file))
+	{
+		log_amx("[ST KIT] st_weapon_file: no %s in the game's folder: TS's own handling stays.", file);
+		return;
+	}
+	if (file_exists(GUNS_BEFORE))
+	{
+		delete_file(GUNS_BEFORE);
+	}
+	server_cmd("saveweapons %s", GUNS_BEFORE);
+	server_exec();
+	if (!file_exists(GUNS_BEFORE))
+	{
+		log_amx("[ST KIT] could not save the guns as they are (%s): st_weapon_file is left out.", GUNS_BEFORE);
+		return;
+	}
+	g_guns_on = true;
+	server_cmd("loadweapons %s", file);
+	server_exec();
+	log_amx("[ST KIT] the guns handle as %s says.", file);
+}
+
+/// The guns as they were before this map.
+guns_off()
+{
+	if (!g_guns_on)
+	{
+		return;
+	}
+	g_guns_on = false;
+	server_cmd("loadweapons %s", GUNS_BEFORE);
+	server_exec();
 }
 
 /// THE ONE GATE: a Strategy map, ts_strategy and ts_matchmode loaded, st_loadout 1.
@@ -400,6 +464,7 @@ claim()
 			player_in(id);
 		}
 	}
+	guns_on();
 	class_rules();
 	// ts_matchmode's tsm_classchange 1 offers its siege class menu to anyone at any time: Strategy picks classes in its own window
 	new pc = get_cvar_pointer("tsm_classchange");
@@ -412,6 +477,8 @@ claim()
 	log_amx("[ST KIT] kits and the spawn screen on (build %s); armories %s.", KIT_BUILD,
 		g_have_bld ? "read from the core" : "not found: the core has no st_building_info yet");
 }
+
+new g_look_tab[KIT_SLOTS], g_look_page[KIT_SLOTS], Float:g_did_at[KIT_SLOTS];   // the window's page he looks at, and when he last chose in it
 
 public st_phase_changed(old, now)
 {
@@ -428,6 +495,20 @@ public st_phase_changed(old, now)
 			if (valid_id(id) && !is_user_bot(id) && player_side(id) >= 1)
 			{
 				open_window(id);
+			}
+		}
+	}
+	if (now == ST_PHASE_PLAY)
+	{
+		// the match runs: the window the countdown opened goes by itself, or a player who does not know it stands blind behind it. It
+		// stays for whoever is choosing in it, and M brings it back
+		new Float:t = get_gametime();
+		for (new id = 1; id < KIT_SLOTS; id++)
+		{
+			remove_task(KIT_TASK_OPEN + id);
+			if (valid_id(id) && !is_user_bot(id) && has_window(id) && g_look_tab[id] == ST_TAB_LOADOUT && g_look_page[id] == 0 && t - g_did_at[id] > KIT_CHOOSING_SECS)
+			{
+				st_menu_close(id);
 			}
 		}
 	}
@@ -599,7 +680,8 @@ player_in(id)
 	load_kit(id);
 }
 
-/// The stored kits: "v2:<last class>:<32 digits, the option of each slot of classes 1 to 8>"; a "v1" one is read as the same weapons (St_KitFromV1).
+/// The stored kits: "v3:<last class>:<32 digits, the option of each slot of classes 1 to 8>"; a "v1" or "v2" one is read as the same weapons
+/// where the lists still have them (St_KitFromV1, St_KitFromV2).
 load_kit(id)
 {
 	if (g_vault == INVALID_HANDLE || !g_key[id][0])
@@ -612,7 +694,8 @@ load_kit(id)
 		return;
 	}
 	new bool:v1 = equal(data, "v1:", 3) != 0;
-	if ((!v1 && !equal(data, "v2:", 3)) || data[4] != ':' || strlen(data) < 5 + ST_KIT_CLASSES * ST_SLOT_COUNT)
+	new bool:v2 = equal(data, "v2:", 3) != 0;
+	if ((!v1 && !v2 && !equal(data, "v3:", 3)) || data[4] != ':' || strlen(data) < 5 + ST_KIT_CLASSES * ST_SLOT_COUNT)
 	{
 		return;
 	}
@@ -627,6 +710,10 @@ load_kit(id)
 			{
 				d = St_KitFromV1(c, s, d);
 			}
+			if (v1 || v2)
+			{
+				d = St_KitFromV2(c, s, d);
+			}
 			g_want[id][c][s] = (d >= 0 && d < ST_KIT_MAXOPT) ? d : 0;
 		}
 	}
@@ -639,7 +726,7 @@ save_kit(id)
 		return;
 	}
 	new data[64], p;
-	p = formatex(data, charsmax(data), "v2:%d:", clamp(g_last_cls[id], 0, ST_KIT_CLASSES));
+	p = formatex(data, charsmax(data), "v3:%d:", clamp(g_last_cls[id], 0, ST_KIT_CLASSES));
 	for (new c = 1; c <= ST_KIT_CLASSES; c++)
 	{
 		for (new s = 1; s <= ST_SLOT_COUNT; s++)
@@ -749,6 +836,19 @@ bool:gets_medpack(id)
 	return player_class(id) > 0 && player_class(id) == tsm_class_of_perk(TSM_PERK_MEDIC);
 }
 
+/// A row's weapon for a side (St_KitWeapon), and TS's own gun in place of one of H9's army guns (docs\STRATEGY.txt 10.2a) that is not in play:
+/// a game library without it, or h9_customweapons 0. The same gun ts_matchmode's custom_standin gives.
+kit_wpn(row, side)
+{
+	new w = St_KitWeapon(row, side);
+	if (w >= 54 && (!cvar_exists("h9_armyguns") || w > get_cvar_num("h9_armyguns") || (cvar_exists("h9_customweapons") && !get_cvar_num("h9_customweapons"))))
+	{
+		new const donor[] = { 5, 13, 7, 23, 32, 32, 18, 18, 9, 4 };   // 54 to 63
+		return w - 54 < sizeof donor ? donor[w - 54] : 0;
+	}
+	return w;
+}
+
 /*
  * The weapons a player is armed with, as pairs (weapon, clips) in giving order: primary, secondary, the gadget's, then (tools) the
  * build tool, the construction kit and the medpack, which take no slot. Returns how many pairs.
@@ -763,7 +863,7 @@ kit_weapons(id, cls, wpn[], clips[], most, bool:tools = true)
 		{
 			continue;
 		}
-		new w = St_KitWeapon(row, side);
+		new w = kit_wpn(row, side);
 		if (w > 0 && n < most)
 		{
 			wpn[n] = w;
@@ -883,6 +983,12 @@ public tsm_armed(id)
 	set_task(0.2, "task_armour", KIT_TASK_ARMOUR + id);
 
 	new cls = player_class(id), side = player_side(id), phase = st_phase();
+	if (!is_user_bot(id) && menu_page(id) != 0)
+	{
+		// the kit menu he left open tells of the life before ("Marksman (next spawn)" to one who is a Marksman): its first page, written again
+		g_edit_cls[id] = 0;
+		show_main(id, -1);
+	}
 	if (St_KitClass(cls) && side >= 1 && phase >= ST_PHASE_VOTE && phase <= ST_PHASE_PLAY && g_fw_played != -1)
 	{
 		new ret;
@@ -939,6 +1045,10 @@ public task_armour(task)
 		arm_shield(id, true);
 		give_mg42(id);
 		give_tools(id);
+		if (is_user_bot(id))
+		{
+			hold_first(id);   // the frag is the last thing given: a bot went about with it in its hand until it met somebody
+		}
 	}
 }
 
@@ -949,7 +1059,7 @@ public task_armour(task)
 give_mg42(id)
 {
 	new row = kit_row(id, player_class(id), ST_SLOT_PRIMARY);
-	if (row < 0 || St_KitWeapon(row, player_side(id)) != 42)
+	if (row < 0 || kit_wpn(row, player_side(id)) != 42)
 	{
 		return;
 	}
@@ -1025,7 +1135,7 @@ give_one(id, w, base, bonus, cap, pct)
 	}
 	ts_setuserslots(id, 999);
 	new gave = ts_giveweapon(id, w, clips, 0);
-	if (gave && gun && clips > 0 && pct > 0 && w <= 40)
+	if (gave && gun && clips > 0 && pct > 0 && (w <= 40 || w >= 54))   // 54 on: Strategy's own guns
 	{
 		new m_clip, m_ammo, m_mode, m_extra;
 		if (ts_getuserwpn(id, m_clip, m_ammo, m_mode, m_extra) == w && m_clip > 0)
@@ -1130,7 +1240,7 @@ kit_label(row, side, out[], len)
 			return;
 		}
 	}
-	new w = St_KitWeapon(row, side), ins = St_KitField(row, ST_KF_WPN_INS);
+	new w = kit_wpn(row, side), ins = St_KitField(row, ST_KF_WPN_INS);
 	new p, a[20], b[20];
 	wpn_name(w, a, charsmax(a));
 	if (side < 1 && ins > 0)
@@ -1161,6 +1271,12 @@ kit_label(row, side, out[], len)
 
 wpn_name(w, out[], len)
 {
+	// Strategy's own frag, sword and knife (h9_fieldgear) have names of their own, as the game says them (reTS h9_sentrykit.cpp)
+	if ((w == 24 || w == 25 || w == 34) && get_cvar_num("h9_fieldgear"))
+	{
+		copy(out, len, w == 24 ? "Frag Grenade" : (w == 25 ? "Trench Knife" : "Field Saber"));
+		return;
+	}
 	if (w >= 0 && w < sizeof g_wpn_name)
 	{
 		copy(out, len, g_wpn_name[w]);
@@ -1313,9 +1429,16 @@ public ev_death()
 		pev(killer, pev_origin, b);
 		g_kill_m[id] = min(floatround(get_distance_f(a, b) / 39.37), 9999);
 	}
-	// a game that draws the respawn screen has it at once; the kit is one key of it
+	// a game that draws the respawn screen has it at once; the kit is one key of it (L). So a window left on the Loadout or Spawn tab goes,
+	// or it covers the cards and the wait; it stays for whoever is choosing in it, as when the match starts to run. Nothing opens it here
+	// again: st_loadout_open_death below is for a game without that screen, and an opening still waiting from the spawn is dropped
 	if (has_respawn(id))
 	{
+		remove_task(KIT_TASK_OPEN + id);
+		if (has_window(id) && (g_look_tab[id] == ST_TAB_LOADOUT || g_look_tab[id] == ST_TAB_SPAWN) && get_gametime() - g_did_at[id] > KIT_CHOOSING_SECS)
+		{
+			st_menu_close(id);
+		}
 		send_respawn(id);
 		return;
 	}
@@ -1671,11 +1794,35 @@ front_spawn(side)
 	return (pick >= 0) ? list[pick] : 0;
 }
 
+/// Units from a place to the nearest zone the side does not hold; -1 when it holds them all.
+Float:front_far(side, const Float:org[3])
+{
+	new Float:best = -1.0, zones = min(st_zone_count(), ST_MAX_ZONES);
+	for (new z = 1; z <= zones; z++)
+	{
+		new name[2], Float:at[3], Float:radius, Float:height, base, start;
+		if (st_zone_owner(z) == side || !st_zone_info(z, name, charsmax(name), at, radius, height, base, start))
+		{
+			continue;
+		}
+		new Float:d = get_distance_f(org, at);
+		if (best < 0.0 || d < best)
+		{
+			best = d;
+		}
+	}
+	return best;
+}
+
 bool:spawn_usable(h, side)
 {
 	if (h <= 0)
 	{
 		return false;
+	}
+	if (h > ST_SPAWN_ZONES)
+	{
+		return st_zone_owner(h - ST_SPAWN_ZONES) == side && st_zone_spawn_why(h - ST_SPAWN_ZONES, side) == ST_ZSW_OPEN;
 	}
 	new list[ST_MAX_SPAWNS];
 	new n = st_spawn_list(side, list, ST_MAX_SPAWNS);
@@ -1706,9 +1853,25 @@ keep_spawn(id, side)
 	new want = g_front[side];
 	if (g_last_pick[id])
 	{
+		new z = g_last_pick[id] > ST_SPAWN_ZONES ? g_last_pick[id] - ST_SPAWN_ZONES : 0;
 		if (spawn_usable(g_last_pick[id], side) && same_point(id, g_last_pick[id]))
 		{
 			want = g_last_pick[id];
+			g_shut_told[id] = false;
+		}
+		else if (z && st_zone_spawn_why(z, side) != ST_ZSW_NOT)
+		{
+			// his zone is shut for now: the pick stays, he comes back at the point nearest it unless it opens again before the wave
+			new near = nearest_spawn(side, g_last_pick_org[id]);
+			want = near ? near : g_front[side];
+			if (!g_shut_told[id])
+			{
+				g_shut_told[id] = true;
+				new where[48], why[24];
+				spawn_name(g_last_pick[id], where, charsmax(where));
+				zone_why_text(z, side, why, charsmax(why));
+				st_notify(id, ST_NK_RESPAWN, ST_NL_WARN | ST_NF_PERSONAL, 0, "Zone closed for now", "", "%s: %s. Until it opens you respawn at the point nearest it.", where, why);
+			}
 		}
 		else
 		{
@@ -1765,6 +1928,7 @@ nearest_spawn(side, const Float:at[3])
 pick_spawn(id, h)
 {
 	g_last_pick[id] = h;
+	g_shut_told[id] = false;
 	if (h)
 	{
 		new s, kind, bool:ready;
@@ -1772,7 +1936,73 @@ pick_spawn(id, h)
 	}
 }
 
-/// "Barracks, zone B (Ridge)" or "Radio, near zone D": the point named by the zone it stands in or is nearest to.
+/// Why nobody comes back at a zone now, as the cards and the tab say it; "" while it is open.
+zone_why_text(z, side, out[], len)
+{
+	switch (st_zone_spawn_why(z, side))
+	{
+		case ST_ZSW_OPEN:
+		{
+			out[0] = EOS;
+		}
+		case ST_ZSW_TAKEN:
+		{
+			copy(out, len, "Being taken");
+		}
+		case ST_ZSW_FOE:
+		{
+			copy(out, len, "Enemy near");
+		}
+		case ST_ZSW_FRESH:
+		{
+			formatex(out, len, "Held under %d s", ST_ZSP_HELD);
+		}
+		default:
+		{
+			copy(out, len, "Not yours");
+		}
+	}
+}
+
+/// The zones a side holds that its people may pick, open or not, at most `most`: those nearest the front, in the zones' order, so that a card keeps
+/// its key while others open and shut.
+held_zones(side, out[], most)
+{
+	new all[ST_MAX_ZONES], Float:far[ST_MAX_ZONES], n = 0, zones = min(st_zone_count(), ST_MAX_ZONES);
+	for (new z = 1; z <= zones; z++)
+	{
+		new s, kind, bool:ready, Float:org[3];
+		if (st_spawn_info(ST_SPAWN_ZONES + z, s, kind, ready, org) && s == side)
+		{
+			far[n] = front_far(side, org);
+			all[n++] = ST_SPAWN_ZONES + z;
+		}
+	}
+	while (n > most)
+	{
+		new worst = 0;
+		for (new i = 1; i < n; i++)
+		{
+			if (far[i] > far[worst])
+			{
+				worst = i;
+			}
+		}
+		n--;
+		for (new i = worst; i < n; i++)
+		{
+			all[i] = all[i + 1];
+			far[i] = far[i + 1];
+		}
+	}
+	for (new i = 0; i < n; i++)
+	{
+		out[i] = all[i];
+	}
+	return n;
+}
+
+/// "Barracks, zone B (Ridge)" or "Radio, near zone D": the point named by the zone it stands in or is nearest to. A zone: "Zone B (Ridge)".
 spawn_name(h, out[], len)
 {
 	new s, kind, bool:ready, Float:org[3];
@@ -1835,6 +2065,12 @@ spawn_name(h, out[], len)
 	{
 		formatex(zone, charsmax(zone), "zone %c", bletter);
 	}
+	if (kind == ST_SPAWN_ZONE)
+	{
+		copy(out, len, zone);
+		out[0] = 'Z';
+		return;
+	}
 	formatex(out, len, "%s, %s%s", kname, bd <= brad ? "" : "near ", zone);
 }
 
@@ -1850,6 +2086,39 @@ send_menu(id, keys, const text[], time, const amx[], const panel[], const title[
 		h9vgui_menu_mouse(true);
 	}
 	h9vgui_menu_send(id, keys, text, time, amx);
+}
+
+/// The page of the kit menu he has open (its menu id), 0 none.
+menu_page(id)
+{
+	static page[4];
+	if (!page[0])
+	{
+		page[0] = register_menuid(MENU_MAIN);
+		page[1] = register_menuid(MENU_CLASS);
+		page[2] = register_menuid(MENU_SLOT);
+		page[3] = register_menuid(MENU_SPAWN);
+	}
+	new menu, keys;
+	get_user_menu(id, menu, keys);
+	for (new i = 0; menu > 0 && i < sizeof page; i++)
+	{
+		if (menu == page[i])
+		{
+			return menu;
+		}
+	}
+	return 0;
+}
+
+/// He sat down in a vehicle: the kit menu goes, it would hide a third of what he drives or shoots at.
+public st_vehicle_crew(ent, id, seat, bool:in)
+{
+	if (in && active() && valid_id(id) && is_user_connected(id) && !is_user_bot(id) && menu_page(id) != 0)
+	{
+		g_edit_cls[id] = 0;
+		show_menu(id, 0, "^n", 1);
+	}
 }
 
 /// The class the window shows: the one he picked in it, else the one asked for, else the one he plays, else his last.
@@ -2229,12 +2498,19 @@ show_spawn(id)
 		}
 		len += formatex(text[len], charsmax(text) - len, "\y1. \wNearest the front  \d%s%s^n", where, chosen ? "" : "  \y<");
 		keys |= (1 << 0);
-		for (new i = 0; i < n && i < KIT_SPAWN_ROWS; i++)
+		new zone[KIT_SPAWN_ZONES], nz = held_zones(side, zone, KIT_SPAWN_ZONES), row = 0;
+		for (new i = 0; i < n + nz && row < KIT_SPAWN_ROWS; i++)
 		{
-			spawn_name(list[i], where, charsmax(where));
-			g_spawn_keys[id][i + 1] = list[i];
-			keys |= (1 << (i + 1));
-			len += formatex(text[len], charsmax(text) - len, "\y%d. \w%s%s^n", i + 2, where, (chosen == list[i]) ? "  \y<" : "");
+			new h = i < n ? list[i] : zone[i - n];
+			if (i >= n && !spawn_usable(h, side))
+			{
+				continue;
+			}
+			row++;
+			spawn_name(h, where, charsmax(where));
+			g_spawn_keys[id][row] = h;
+			keys |= (1 << row);
+			len += formatex(text[len], charsmax(text) - len, "\y%d. \w%s%s^n", row + 1, where, (chosen == h) ? "  \y<" : "");
 		}
 	}
 	// the side's points that cannot take anybody now, greyed, with the reason (at most three)
@@ -2280,7 +2556,7 @@ public spawn_key(id, key)
 			pick_spawn(id, h);
 			new where[48];
 			spawn_name(h, where, charsmax(where));
-			st_notify(id, ST_NK_RESPAWN, ST_NF_PERSONAL, 0, "Respawn point", "", "You respawn at the %s.", where);
+			st_notify(id, ST_NK_RESPAWN, ST_NF_PERSONAL, 0, "Respawn point", "", "You respawn at %s%s.", h > ST_SPAWN_ZONES ? "" : "the ", where);
 		}
 		else
 		{
@@ -2768,6 +3044,8 @@ public st_menu_build(id, tab, page)
 	{
 		return;
 	}
+	g_look_tab[id] = tab;
+	g_look_page[id] = page;
 	if (tab == ST_TAB_LOADOUT)
 	{
 		if (page == 1)
@@ -2919,7 +3197,7 @@ menu_options(id, slot)
 menu_spawns(id)
 {
 	new side = player_side(id);
-	new list[ST_MAX_SPAWNS], where[48], action[12];
+	new list[ST_MAX_SPAWNS], where[48], action[12], room = 2;
 	new n = (side >= 1) ? st_spawn_list(side, list, ST_MAX_SPAWNS) : 0;
 	if (n <= 0)
 	{
@@ -2939,7 +3217,10 @@ menu_spawns(id)
 		}
 		st_menu_row(STM_ON | (chosen ? 0 : STM_SEL), "Nearest the front", where,
 			"Respawn at the open point nearest the zone your side is fighting for; it moves with the front.", "sp0");
-		for (new i = 0; i < n && i < 8; i++)
+		new zone[KIT_SPAWN_ZONES], nz = held_zones(side, zone, KIT_SPAWN_ZONES);
+		n = min(n, KIT_TAB_ROWS - 1 - nz);
+		room = KIT_TAB_ROWS - 1 - nz - n;
+		for (new i = 0; i < n; i++)
 		{
 			spawn_name(list[i], where, charsmax(where));
 			formatex(action, charsmax(action), "sp%d", list[i]);
@@ -2948,10 +3229,20 @@ menu_spawns(id)
 			st_menu_row(STM_ON | (chosen == list[i] ? STM_SEL : 0), where, left[0] ? left : (chosen == list[i] ? "yours" : ""),
 				"Respawn here while it stands and no enemy is near it.", action);
 		}
+		// the zones the side holds: open ones to pick, the others greyed with the reason
+		for (new i = 0; i < nz; i++)
+		{
+			new why[24];
+			zone_why_text(zone[i] - ST_SPAWN_ZONES, side, why, charsmax(why));
+			spawn_name(zone[i], where, charsmax(where));
+			formatex(action, charsmax(action), "sp%d", zone[i]);
+			st_menu_row((why[0] ? 0 : STM_ON) | (chosen == zone[i] ? STM_SEL : 0), where, why[0] ? why : (chosen == zone[i] ? "yours" : ""),
+				"A held zone: open once held 20 s, with nobody taking it and no enemy within 50 m. A barracks pays as ever.", action);
+		}
 	}
 	// the side's points that cannot take anybody now, greyed with the reason
 	new grey = 0;
-	for (new h = 1; h <= ST_MAX_SPAWNS && grey < 2 && side >= 1; h++)
+	for (new h = 1; h <= ST_MAX_SPAWNS && grey < min(room, 2) && side >= 1; h++)
 	{
 		new s, kind, bool:ready, Float:org[3];
 		if (!st_spawn_info(h, s, kind, ready, org) || s != side || spawn_usable(h, side))
@@ -2975,6 +3266,7 @@ public st_menu_do(id, tab, page, ent, const action[])
 	{
 		return;
 	}
+	g_did_at[id] = get_gametime();
 	new msg[80];
 	if (tab == -1)
 	{
@@ -3116,13 +3408,22 @@ send_respawn(id)
 	write_string(kit);
 	message_end();
 
-	new pt[KIT_SPAWN_CARDS], np = 0;
-	for (new h = 1; h <= ST_MAX_SPAWNS && np < KIT_SPAWN_CARDS; h++)
+	// the points, then the zones; at least three cards for zones where there are as many
+	new pt[KIT_SPAWN_CARDS], np = 0, zone[KIT_SPAWN_CARDS], nz = held_zones(side, zone, KIT_SPAWN_CARDS);
+	for (new h = 1; h <= ST_MAX_SPAWNS && np < KIT_SPAWN_CARDS - min(nz, 3); h++)
 	{
 		if (st_spawn_info(h, s, kind, ready, org) && s == side)
 		{
 			pt[np++] = h;
 		}
+	}
+	if (nz > KIT_SPAWN_CARDS - np)
+	{
+		nz = held_zones(side, zone, KIT_SPAWN_CARDS - np);
+	}
+	for (new i = 0; i < nz; i++)
+	{
+		pt[np++] = zone[i];
 	}
 	engfunc(EngFunc_MessageBegin, MSG_ONE, msg, Float:{0.0, 0.0, 0.0}, id);
 	write_byte(KIT_OP_SPAWNS);
@@ -3131,6 +3432,32 @@ send_respawn(id)
 	{
 		st_spawn_info(pt[i], s, kind, ready, org);
 		new letter = spawn_zone(org, where, 16);   // 8 points in the message's 192 bytes
+		if (kind == ST_SPAWN_ZONE)
+		{
+			// a zone: kind 4, shut because an enemy is near state 2; held too short a time kind 5 and being taken kind 6, both state 3, which a game
+			// that does not know these kinds shows as "closed"
+			new why = st_zone_spawn_why(pt[i] - ST_SPAWN_ZONES, side);
+			write_byte(pt[i]);
+			write_byte(why == ST_ZSW_FRESH ? 5 : (why == ST_ZSW_TAKEN ? 6 : ST_SPAWN_ZONE));
+			write_byte(why == ST_ZSW_OPEN ? 0 : (why == ST_ZSW_FOE ? KIT_SPAWN_ENEMY : 3));
+			write_byte(letter);
+			write_string(where);
+			continue;
+		}
+		for (new j = 0; j < np; j++)
+		{
+			// two of a kind at one place looked the same on their cards: how far from the front each is
+			new s2, kind2, bool:ready2, Float:org2[3], where2[24];
+			if (j != i && st_spawn_info(pt[j], s2, kind2, ready2, org2) && kind2 == kind && spawn_zone(org2, where2, 16) == letter)
+			{
+				new Float:far = front_far(side, org);
+				if (far >= 0.0)
+				{
+					formatex(where, 16, "%d m to front", floatround(far / 39.37));
+				}
+				break;
+			}
+		}
 		write_byte(pt[i]);
 		write_byte(kind);
 		write_byte(spawn_usable(pt[i], side) ? 0 : (ready ? 3 : (kind == ST_SPAWN_BARRACKS ? KIT_SPAWN_ENEMY : 1)));
@@ -3170,7 +3497,7 @@ menu_spawn_pick(id, h)
 		pick_spawn(id, h);
 		new where[48];
 		spawn_name(h, where, charsmax(where));
-		st_menu_note(id, STM_NOTE_DONE, "You respawn at the %s.", where);
+		st_menu_note(id, STM_NOTE_DONE, "You respawn at %s%s.", h > ST_SPAWN_ZONES ? "" : "the ", where);
 	}
 	else
 	{

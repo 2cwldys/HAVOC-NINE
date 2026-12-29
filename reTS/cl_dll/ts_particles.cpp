@@ -1623,11 +1623,83 @@ static void TSP_BlastLight(const Vector& at)
 // 70 out, 25..30 fps) and gun_smoke_add.spr puffs (scale x 48, size mag x 0.7, 54 out, 2..10 fps),
 // both raised by half their size, barely falling (0.01), bright 0.3, growing at 0.1, drag 3.3; the
 // light 32 units up; one scintille_metal.spr flash of size mag x 2 growing at 2 and fading at 0.05.
+#include "h9_farfire.h"
+#include "h9_farfire_calc.h"
+#include "h9_stblast_calc.h"
+#include "h9_strategy_hud.h" // H9Strategy_OnMap
+#include "h9_vehdust.h"      // H9VehDust_Smoke
 void H9Snd_Explosion(const float* origin); // H9 (h9_watersounds.cpp): in or near water, a big splash and a muffled boom
+
+// H9 Strategy (cl_h9_st_blast): the fire over in a third of a second, then thin grey smoke that covers what is behind it a little; TS's smoke
+// adds light, and over a pale floor it was a white glow for seconds. docs\STRATEGY.txt 10.2k.
+static bool TSP_StrategyBlast(const Vector& origin, int mag)
+{
+	static cvar_t* s_cv = nullptr;
+	if (!s_cv)
+		s_cv = gEngfuncs.pfnGetCvarPointer("cl_h9_st_blast");
+	if (!s_cv || s_cv->value == 0 || !H9Strategy_OnMap())
+		return false;
+	const int fire = TSP_RegisterSprite("sprites/grenade_asplode.spr", 5), glint = TSP_RegisterSprite("sprites/scintille_metal.spr", 5);
+	if (fire == -1 || glint == -1)
+		return false;
+
+	static struct { Vector at; float t; } s_last[8];
+	static int s_next = 0;
+	const float now = TSP_Now();
+	int before = 0;
+	for (const auto& l : s_last)
+		before += l.t > 0 && now - l.t >= 0 && now - l.t < h9blast::NEAR_SECONDS && (l.at - origin).Length() < h9blast::NEAR_UNITS ? 1 : 0;
+	s_last[s_next].at = origin, s_last[s_next].t = now;
+	s_next = (s_next + 1) % 8;
+	const h9blast::Look look = h9blast::LookOf((float)mag, before);
+
+	TSParticle* p = TSP_Scratch();
+	p->active = true;
+	p->spriteIdx = (short)fire;
+	p->gravity = 0.01f;
+	p->size = look.fireSize;
+	p->bright = 0.3f;
+	p->accelRate = 0.1f;
+	p->drag = 3.3f;
+	p->pos = origin + Vector(0, 0, look.fireSize * 0.5f);
+	for (int i = 0; i < look.fire; i++)
+	{
+		p->vel = Vector(gEngfuncs.pfnRandomFloat(-70.0f, 70.0f), gEngfuncs.pfnRandomFloat(-70.0f, 70.0f), gEngfuncs.pfnRandomFloat(0.0f, 70.0f));
+		p->frameRate = look.fireRate + gEngfuncs.pfnRandomFloat(0.0f, 6.0f);
+		if (TSP_Commit(p, NULL, NULL) == -1)
+			break;
+	}
+
+	TSP_BlastLight(origin + Vector(0, 0, 32));
+
+	p = TSP_Scratch();
+	p->active = true;
+	p->spriteIdx = (short)glint;
+	p->fadeRate = 0.08f;
+	p->bright = 1.0f;
+	p->size = look.glint;
+	p->pos = origin + Vector(0, 0, look.glint * 0.5f);
+	p->frame = TSP_RandomFrame(glint);
+	p->accelRate = 1.0f;
+	TSP_Commit(p, NULL, NULL);
+
+	static const unsigned char grey[3] = {100, 97, 92};
+	const float turn = gEngfuncs.pfnRandomFloat(0.0f, 6.28f);
+	for (int i = 0; i < look.smoke; i++)
+	{
+		float at[3];
+		h9blast::PuffAt(look, i, turn, at);
+		for (int k = 0; k < 3; k++)
+			at[k] += origin[k];
+		H9VehDust_Smoke(at, look.scale, look.alpha, look.life, look.rise, grey);
+	}
+	return true;
+}
 
 void TSP_Explosion(const Vector& origin, int mag)
 {
 	H9Snd_Explosion(origin);
+	H9Far_Blast(origin, mag, g_flClientSlow); // H9 Strategy: its rumble from far away; the blast's own sound then carries less far
 	static const char* const s_boom[5] = {"explo/explode.wav", "explo/explode1.wav", "explo/explode2.wav",
 		"explo/explode3.wav", "explo/explode4.wav"};
 	const int k = gEngfuncs.pfnRandomLong(0, 4);
@@ -1635,9 +1707,11 @@ void TSP_Explosion(const Vector& origin, int mag)
 	{
 		const int pitch = 100 - (int)(g_flClientSlow * -300.0f);
 		gEngfuncs.pEventAPI->EV_PlaySound(0, (float*)&origin, CHAN_STATIC, s_boom[k],
-			gEngfuncs.pfnRandomFloat(0.92f, 1.0f), 0.2f, 0, pitch);
+			gEngfuncs.pfnRandomFloat(0.92f, 1.0f), H9Far_On() ? h9far::BLAST_ATTN : 0.2f, 0, pitch);
 	}
 	TSP_BlastPush(origin, 512.0f, (float)(mag * 10));
+	if (TSP_StrategyBlast(origin, mag))
+		return;
 
 	int idx = TSP_RegisterSprite("sprites/grenade_asplode.spr", 5);
 	if (idx == -1)

@@ -1216,6 +1216,108 @@ void compile_weapons_info()
     SetSpartaWeapon(TSW_SMARTSMG, 0.005f, 0.4f, 0.003f, 16.0f);
   }
 
+  // The army guns (H9 additions, TS_IsArmyGun; docs/STRATEGY.txt 10.2a): Strategy's own weapons. MSR's are precise and easy to hold; the
+  // kick is small, most of it settles back by itself (flKickReturn), and long bursts are paid for in spread (flRecoil a shot).
+  // The HR-7 Halcyon, MSR's assault rifle: the M4A1's row whole, for its models sit on the M4A1's arms (export-weapons/halcyon).
+  {
+    s_weapon_info &h = g_weaponInfo[TSW_HALCYON];
+    h = g_weaponInfo[TSW_M4];
+    h.pszName = "HR-7 Halcyon";
+    h.pszViewModel = "models/h9/v_halcyon.mdl";
+    h.pszPlayerModel = "models/h9/p_halcyon.mdl";
+    h.pszPlayerModelSil = nullptr;
+    h.pszWorldModel = "models/h9/w_halcyon.mdl";
+    h.pszFireSound = "h9/halcyon/fire.wav";
+    h.pszAltSound = nullptr;
+    h.iPrice = 0;
+    h.attachSupported = 0;
+    h.attachBuiltin = 0;
+    h.iBodySilencer = 0;
+    h.iBodyLaser = 0;
+    h.iBodyFlash = 0;
+    h.iBodyScope = 0;
+    h.iBodyLaserFlash = -1;
+    h.iAkimboType = -1;
+    h.iSingleType = TSW_HALCYON;
+    h.flFireRate = 0.085f; // 706 rounds a minute
+    // its own animations (export-weapons/halcyon/build/anims.mjs): every shot of a burst plays the one kick, so the 0.2 s blend between two
+    // different sequences does not water it down (the M4A1's row draws one of two for each shot); block 6, the last round, leaves the bolt open
+    h.animBlock[4] = h.animBlock[3];
+    h.animBlockHold[4] = h.animBlockHold[3];
+    h.flKickReturn = 0.8f;
+    SetSpartaWeapon(TSW_HALCYON, 0.0035f, 0.55f, 0.0053f, 31.0f);
+  }
+
+  // The other nine, each the row of the TS gun whose arms and animations its models ride (the donor). The insurgents' hit harder and kick more than
+  // MSR's; the pistol and the shotgun are either side's. clip 0: the donor's. A sniper rifle keeps its donor's built-in scope.
+  {
+    struct ArmyGun
+    {
+      tsweapon_t id, donor;
+      const char *name, *v, *p, *w, *fire;
+      int clip;
+      float rate, spread, kick, recoil, damage, giveBack;
+    };
+    static const ArmyGun guns[] = {
+      {TSW_RIPSAW, TSW_AK47, "KV-7 Ripsaw", "models/h9/v_ripsaw.mdl", "models/h9/p_ripsaw.mdl", "models/h9/w_ripsaw.mdl", "h9/ripsaw/fire.wav", 0, 0.1f, 0.0045f, 0.85f, 0.0064f, 37.0f, 0.6f},
+      {TSW_KESTREL, TSW_MP5K, "HR-3 Kestrel", "models/h9/v_kestrel.mdl", "models/h9/p_kestrel.mdl", "models/h9/w_kestrel.mdl", "h9/kestrel/fire.wav", 0, 0.066f, 0.0115f, 0.4f, 0.0041f, 21.0f, 0.8f},
+      {TSW_JACKAL, TSW_MAC10, "KV-3 Jackal", "models/h9/v_jackal.mdl", "models/h9/p_jackal.mdl", "models/h9/w_jackal.mdl", "h9/jackal/fire.wav", 32, 0.09f, 0.0135f, 0.6f, 0.0057f, 28.0f, 0.6f},
+      {TSW_MONSOON, TSW_M60, "HR-9 Monsoon", "models/h9/v_monsoon.mdl", "models/h9/p_monsoon.mdl", "models/h9/w_monsoon.mdl", "h9/monsoon/fire.wav", 0, 0.092f, 0.01f, 0.5f, 0.0053f, 29.0f, 0.75f},
+      {TSW_MAULER, TSW_M60, "KV-12 Mauler", "models/h9/v_mauler.mdl", "models/h9/p_mauler.mdl", "models/h9/w_mauler.mdl", "h9/mauler/fire.wav", 0, 0.12f, 0.0115f, 0.75f, 0.0071f, 36.0f, 0.55f},
+      {TSW_MERIDIAN, TSW_BARRETT, "HR-11 Meridian", "models/h9/v_meridian.mdl", "models/h9/p_meridian.mdl", "models/h9/w_meridian.mdl", "h9/meridian/fire.wav", 7, 1.0f, 0.0005f, 3.0f, 0.05f, 92.0f, 0.8f},
+      {TSW_VULTURE, TSW_BARRETT, "KV-50 Vulture", "models/h9/v_vulture.mdl", "models/h9/p_vulture.mdl", "models/h9/w_vulture.mdl", "h9/vulture/fire.wav", 0, 1.1f, 0.001f, 4.2f, 0.07f, 98.0f, 0.6f},
+      {TSW_WARDEN, TSW_MK23, "S-9 Warden", "models/h9/v_warden.mdl", "models/h9/p_warden.mdl", "models/h9/w_warden.mdl", "h9/warden/fire.wav", 0, 0.13f, 0.008f, 1.0f, 0.0092f, 30.0f, 0.7f},
+      {TSW_BREAKER, TSW_BENELLIM3, "S-12 Breaker", "models/h9/v_breaker.mdl", "models/h9/p_breaker.mdl", "models/h9/w_breaker.mdl", "h9/breaker/fire.wav", 0, 0.225f, 0.034f, 3.0f, 0.0f, 14.0f, 0.7f},
+    };
+    for (const ArmyGun &a : guns)
+    {
+      s_weapon_info &h = g_weaponInfo[a.id];
+      h = g_weaponInfo[a.donor];
+      h.pszName = a.name;
+      h.pszViewModel = a.v;
+      h.pszPlayerModel = a.p;
+      h.pszPlayerModelSil = nullptr;
+      h.pszWorldModel = a.w;
+      h.pszFireSound = a.fire;
+      h.pszAltSound = nullptr;
+      h.iPrice = 0;
+      if (a.clip)
+        h.iClip = a.clip;
+      if (a.id == TSW_KESTREL || a.id == TSW_JACKAL) // one kick for every shot, as the Halcyon's row says; nothing holds their bolts open
+        for (int k = 4; k <= 6; k++)
+        {
+          h.animBlock[k] = h.animBlock[3];
+          h.animBlockHold[k] = h.animBlockHold[3];
+        }
+      const int scope = TS_IsHeavySniper(a.id) ? 8 : 0;
+      h.attachSupported = scope;
+      h.attachBuiltin = scope;
+      h.iBodySilencer = 0;
+      h.iBodyLaser = 0;
+      h.iBodyFlash = 0;
+      h.iBodyScope = 0;
+      h.iBodyLaserFlash = -1;
+      h.iAkimboType = -1;
+      h.iSingleType = a.id;
+      h.flFireRate = a.rate;
+      h.flKickReturn = a.giveBack;
+      SetSpartaWeapon(a.id, a.spread, a.kick, a.recoil, a.damage);
+    }
+    // guns with first-person animations of their own (export-weapons/<gun>/build/anims.mjs): every shot plays the one sequence, for the client's
+    // 0.2 s blend between two different ones waters the kick down (TS draws one of two for each shot). Block 6, the last round, stays apart
+    static const tsweapon_t ownAnims[] = {TSW_WARDEN, TSW_MERIDIAN, TSW_VULTURE, TSW_MONSOON, TSW_MAULER};
+    for (const tsweapon_t id : ownAnims)
+    {
+      s_weapon_info &h = g_weaponInfo[id];
+      h.animBlock[4] = h.animBlock[5] = h.animBlock[3];
+      h.animBlockHold[4] = h.animBlockHold[5] = h.animBlockHold[3];
+    }
+    g_weaponInfo[TSW_MERIDIAN].animBlock[6] = g_weaponInfo[TSW_VULTURE].animBlock[6] = 4; // shoot2, their last round (the Barrett's row plays shoot2 for any)
+    // the Breaker's rack, heard by everyone (events/pump.sc); its two rack sequences are one
+    g_weaponInfo[TSW_BREAKER].pszAltSound = "h9/breaker/rack.wav";
+    g_weaponInfo[TSW_BREAKER].animBlock[14] = g_weaponInfo[TSW_BREAKER].animBlock[13];
+  }
+
   // The mining laser (H9 addition, TSW_MININGLASER; docs/ARP_MINING.txt). A tool for mining, not a weapon: Apollo RP's crystals
   // break only under its beam, and it barely hurts people or monsters (3 a hit). The row starts as the M60E3's, whole: its models
   // are the M60's with the laser on its bones (export-weapons/mininglaser), so the animation blocks, the gunbash, the draw, fire and

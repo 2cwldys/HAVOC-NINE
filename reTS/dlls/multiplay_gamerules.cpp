@@ -1273,7 +1273,7 @@ static const char* TSKillWeaponName(CBasePlayer* pVictim, entvars_t* pKiller, en
 	else if (strncmp(killer_weapon_name, "shrapnel", 9) == 0)
 		killer_weapon_name = "Shrapnel";
 	else if (strncmp(killer_weapon_name, "grenade", 8) == 0) // @0x10c734 = "handgrenade"+4
-		killer_weapon_name = "M61 Grenade";
+		killer_weapon_name = get_weapon_info(TSW_M61)->pszName; // "M61 Grenade"; Strategy's own is a "Frag Grenade" (H9FieldGear_ResolveAssets)
 	else if (strcmp(killer_weapon_name, "h9_mechrocket_light") == 0) // Strategy's light rocket launcher
 		killer_weapon_name = "Light Rocket";
 	else if (strncmp(killer_weapon_name, "h9_mechrocket", 14) == 0) // the Mech rocket launcher's rocket

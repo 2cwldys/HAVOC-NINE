@@ -215,6 +215,29 @@ native st_tickets_add(side, amount);
  */
 native st_respawn_mode(&cost = 0);
 
+/* ---- natives: the tickets rules (STRATEGY.txt 13.0, st_win_mode 1) ----------------------------- */
+
+/** The rules this match is won by, read as its countdown starts: ST_RULES_SCORE (match tickets, the base, the time limit) or ST_RULES_TOTAL. */
+native st_win_rules();
+
+/** The match tickets a side has left (0 under the other rules, before the countdown). start is set to what each side began with. */
+native st_score(side, &start = 0);
+
+/** The match tickets a minute a side loses now for holding fewer zones; 0 none. */
+native st_score_bleed(side);
+
+/** The seconds left of st_match_time; -1 with no time limit or under the other rules. */
+native st_score_left();
+
+/** A side's finished barracks that stand: with none, and no command truck (st_truck_alive), its base is destroyed. */
+native st_base_barracks(side);
+
+/** How near a side's base is to that end: 0 not near, 1 its truck is gone and only barracks keep it alive, 2 the last barracks fell and only the truck does. */
+native st_base_edge(side);
+
+/** The key zone of a match by tickets (st_key_zone, 13.0), which counts st_key_zone_weight times for the bleeding; 0 none. */
+native st_key_zone();
+
 /* ---- natives: the map's objects (zones, resource nodes) ------------------------------------ */
 
 /*
@@ -261,6 +284,13 @@ native st_zone_taker(zone);
 
 /** How far the taker is, 0 to 100 (st_zones passes it to st_zone_report as it goes); -1 when nobody is taking it, or not told. */
 native st_zone_progress(zone);
+
+/** Whether men of a side may come back at a zone now (St_ZoneSpawn: its own, held for a while, nobody taking it, no enemy near). Always 0 with
+ * st_zone_spawns 0. Who comes back there is another matter: bots where their AI commander sends them (st_ai_zone), people where they picked it. */
+native st_zone_opens(zone, side);
+
+/** For people's picks (st_zone_spawns_people): ST_ZSW_OPEN, or why nobody comes back at a zone now (st_rules.inc). ST_ZSW_NOT with either cvar 0. */
+native st_zone_spawn_why(zone, side);
 
 /**
  * st_zones: how many enemy buildings standing in a zone keep a side from moving it now (12.2, st_zone_buildings), and the nth of them
@@ -377,7 +407,8 @@ native st_spawn_report(spawn, bool:ready);
 /** A side's spawn points that a player could respawn at now, into out (at most max). Returns how many. */
 native st_spawn_list(side, out[], max);
 
-/** A spawn point's side, kind, ready state and place. 1 when there is such a point. */
+/** A spawn point's side, kind, ready state and place. 1 when there is such a point. A held zone people may pick has one too: handle ST_SPAWN_ZONES +
+ * the zone's, kind ST_SPAWN_ZONE, ready while it is open. st_spawn_list does not name them: no side respawns for its zones alone. */
 native st_spawn_info(spawn, &side, &kind, &bool:ready, Float:origin[3]);
 
 /** Whether a side can respawn now: it has a ready barracks and, in the credits mode, the credits for one (or, with st_base_respawn 1, the match is not yet in play). */
@@ -425,7 +456,7 @@ forward st_ai_commander_changed(side, on);
 /** A side's credit pool changed by delta, to pool. */
 forward st_pool_changed(side, pool, delta);
 
-/** The match is won: winner 1 or 2 (0 a draw), reasons the ST_WIN_* bits that decided it: every goal switched on, or ST_WIN_WIPE, or ST_WIN_TIME (0: an admin or the core). Sent before ts_matchmode ends the round. */
+/** The match is won: winner 1 or 2 (0 a draw), reasons the ST_WIN_* bits that decided it: every goal switched on, or ST_WIN_WIPE, or ST_WIN_TIME; under the tickets rules ST_WIN_SCORE, ST_WIN_BASE or ST_WIN_TIME (0: an admin or the core). Sent before ts_matchmode ends the round. */
 forward st_match_won(winner, reasons);
 
 /** A side's respawns stopped (open false: no ready barracks, or no credits for one; its dead wait) or run again (open true). */
@@ -1160,6 +1191,10 @@ native st_ai_on_way(side, const Float:at[3], room);
 /** st_aicmdr: the spawn point a dead bot of an AI-led side is wanted at (st_ai_spawns): near a place under attack, the attack's target or, for an
  * Engineer, a frame that waits. 0: the one nearest the front, and always for a person. st_loadout asks. */
 native st_ai_spawn(id);
+
+/** st_aicmdr: the held zone a dead bot of an AI-led side is wanted at instead of its spawn point (st_zone_spawns), because that is much nearer to
+ * where he is needed; 0: none, and always for a person. ts_strategy asks as it places him. */
+native st_ai_zone(id);
 
 /** st_aicmdr: what an AI-led side's bots should answer with their classes (st_ai_classes): enemy armour, aircraft and men on foot seen lately,
  * and whether it attacks a building. 0, and nothing set: a person leads it, or st_ai_classes 0. */

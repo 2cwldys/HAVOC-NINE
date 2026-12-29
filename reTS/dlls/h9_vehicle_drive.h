@@ -1319,6 +1319,13 @@ inline float GunnerScore(float dist, int kind, bool cannon)
 	return kind == GUN_INFANTRY ? dist * 0.6f : dist;
 }
 
+// Whether a target at `dist` is within the gun's work: men from no farther than `men` for an MG (0: as far as the rest), for past it a man
+// on foot has nothing to answer with and does not see what kills him.
+inline bool GunnerReaches(float dist, int kind, bool cannon, float men)
+{
+	return dist <= (cannon ? GUN_CANNON_REACH : GUN_MG_REACH) && (cannon || kind != GUN_INFANTRY || men <= 0 || dist <= men);
+}
+
 // One of its own side near the line from the gun `from` to the target `to`: within `round` of it, before the target. The gunner holds his
 // fire, or takes another target. `near`: closer to the gun than this he stands under the barrel, not in the line.
 const float GUN_FRIEND_ROUND = 44.0f, GUN_FRIEND_UNDER = 60.0f;

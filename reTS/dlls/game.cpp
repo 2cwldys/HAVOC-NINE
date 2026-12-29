@@ -74,6 +74,8 @@ cvar_t h9_rocket_light = {"h9_rocket_light", "1", FCVAR_SERVER}; // Strategy's l
 cvar_t h9_rocket_light_has = {"h9_rocket_light_has", "1", FCVAR_SERVER};
 cvar_t h9_sentrykit = {"h9_sentrykit", "1", FCVAR_SERVER}; // Strategy's sentry kit in the hands (50) is in this game library
 cvar_t h9_satchel = {"h9_satchel", "0", FCVAR_SERVER}; // 1: Strategy's satchel in the hand (51) is in this game library and its models are here (set at each map)
+cvar_t h9_fieldgear = {"h9_fieldgear", "1", FCVAR_SERVER}; // H9: Strategy's maps give the frag, the katana and the knife H9's own models (0: TS's); read as a map starts
+cvar_t h9_armyguns = {"h9_armyguns", "63", FCVAR_SERVER}; // the highest of Strategy's army guns (54 up) in this game library
 cvar_t h9_matchkits = {"h9_matchkits", "0", FCVAR_SERVER}; // set by ts_matchmode before a map of the match mode loads: its Engineers hold the turret and the pads as weapons 50 and 53; 0 again when they are not here
 cvar_t h9_teleporter = {"h9_teleporter", "0", FCVAR_SERVER}; // 1: Strategy's teleporter kit in the hands (53) is in this game library and its models are here (set at each map)
 // reTS addition, not in TS 3.0 (reference/DEVIATIONS.md): 1 plays the weapons H9 adds to TS (the PPSh-41, the laser rifle
@@ -142,6 +144,7 @@ cvar_t roundtime = {"roundtime", "150", FCVAR_SERVER};
 cvar_t respawntime = {"respawntime", "3", FCVAR_SERVER};
 cvar_t damagemult = {"damagemult", "0.0", FCVAR_SERVER};
 cvar_t slowmatch = {"slowmatch", "1.0", FCVAR_SERVER};
+cvar_t st_slowmotion = {"st_slowmotion", "0", FCVAR_SERVER}; // H9: 1: Strategy maps too give a killer TS's slow motion, blur and streak powers
 cvar_t nopowerup = {"nopowerup", "0.0", FCVAR_SERVER};
 cvar_t botlearn = {"botlearn", "0.0", FCVAR_SERVER};
 cvar_t realbullet = {"realbullet", "0.0", FCVAR_SERVER};
@@ -319,7 +322,10 @@ void H9SentryKit_Init(); // h9_sentrykit.cpp: Strategy's sentry kit in the hands
 void H9QuickThrow_Init(); // h9_quickthrow.cpp: the cvar h9_grenade_enemiesonly
 void H9Vehicle_Init(); // h9_vehicle.cpp: Strategy's vehicles, the commands h9_veh_board, _leave, _repair, _remove, _deploy, _list
 void H9TowerMan_Init(); // h9_towerman.cpp: Strategy's MG Tower, st_tower_man_hp
+void TSGun_AimInit(); // ts_gun.cpp: aiming with Strategy's army guns, st_aim
+void H9Soldier_Init(); // h9_soldier.cpp: Strategy's infantry movement, st_move and its numbers
 void H9Para_Init(); // h9_parachute.cpp: Strategy's parachute, st_parachute, _height, _speed
+extern void H9BlastLegs_Register();
 
 void GameDLLInit()
 {
@@ -341,6 +347,9 @@ void GameDLLInit()
 	H9Vehicle_Init();
 	H9TowerMan_Init();
 	H9Para_Init();
+	H9Soldier_Init();
+	H9BlastLegs_Register(); // H9 Strategy: st_blast_legs (player.cpp)
+	TSGun_AimInit();
 	// @0xb5aa0: the server commands first, then the engine cvar pointers, then the cvars
 	H9Instance_Commands(); // H9: h9_duel, for src/ts_duel.sma
 	g_engfuncs.pfnAddServerCommand("addbot", cmd_addbot);
@@ -402,6 +411,8 @@ void GameDLLInit()
 	CVAR_REGISTER(&h9_sentrykit);
 	CVAR_REGISTER(&h9_satchel);
 	CVAR_REGISTER(&h9_teleporter);
+	CVAR_REGISTER(&h9_armyguns);
+	CVAR_REGISTER(&h9_fieldgear);
 	CVAR_REGISTER(&h9_matchkits);
 	CVAR_REGISTER(&h9_rocket_light);
 	CVAR_REGISTER(&h9_rocket_light_has);
@@ -438,6 +449,7 @@ void GameDLLInit()
 	CVAR_REGISTER(&respawntime);
 	CVAR_REGISTER(&damagemult);
 	CVAR_REGISTER(&slowmatch);
+	CVAR_REGISTER(&st_slowmotion);
 	CVAR_REGISTER(&botlearn);
 	CVAR_REGISTER(&nopowerup);
 	CVAR_REGISTER(&realbullet);

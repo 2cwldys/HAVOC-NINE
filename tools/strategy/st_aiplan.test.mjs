@@ -282,6 +282,19 @@ test("vehicles that stand with their crew: aside twice, then on foot; repairs on
   assert.deepEqual([[true, true, 6], [true, false, 5], [false, true, 19], [false, true, 20], [false, false, 99]].map((a) => !!R.StAp_VehParks(...a)), [true, false, false, true, false]);
 });
 
+test("a factory's pad has room, and no vehicle holds its crew at the base", () => {
+  const P = (...a) => !!R.StAp_PadRoom(...a);
+  assert.equal(P(100, 800), false, "rustwater's west wall: the nose is in it");
+  assert.equal(P(330, 450), true); assert.equal(P(800, 200), false);
+  const H = (s, o = {}) => R.StAp_BaseHold(s, o.sent ?? true, o.personal ?? false, o.foes ?? 0, o.mending ?? false, o.moves ?? 0);
+  assert.deepEqual([59, 60, 600].map((s) => H(s)), [0, 1, 1]);
+  assert.deepEqual([0, 1, 2, 5].map((moves) => H(60, { moves })), [1, 1, 2, 2]);
+  assert.equal(H(900, { personal: true, moves: 2 }), 0, "a person's vehicle is never touched");
+  assert.equal(H(900, { foes: 1 }), 0, "it fights");
+  assert.deepEqual([60, 239, 240].map((s) => H(s, { mending: true })), [0, 0, 1]);
+  assert.deepEqual([60, 179, 180].map((s) => H(s, { sent: false })), [0, 0, 2]);
+});
+
 test("the final push: when it begins, when it stops, the waves", () => {
   const P = (o = {}) => { const s = { m: 20, bar: 1, danger: 0, own: 30, foes: 25, ours: 4, theirs: 4, left: 12, ...o }; return !!R.StAp_Pushes(s.m, s.bar, s.danger, s.own, s.foes, s.ours, s.theirs, s.left); };
   assert.equal(P(), false, "level at 20 minutes: not yet");
@@ -361,6 +374,61 @@ test("a spawn point is worth more the nearer it is, less under enemy eyes, nothi
   assert.equal(w(0, 0, 0), -1);
   assert.ok(w(3000, 0, 2) < w(9000, 0, 40) && w(3000, 0, 2) > 0, "its last supplies are kept while another will do");
   assert.ok(w(90000, 2, 1) > 0);
+});
+
+test("a dead bot comes back at a held zone only when that is much nearer; one of four stays for a vehicle that waits at the base", () => {
+  const z = (n, zone, point, idle) => !!R.StAp_ZoneBack(n, zone, point, idle);
+  assert.equal(z(1, 5000, 16000, 0), true);
+  assert.equal(z(1, 5000, 5000 + R.ST_AZ_GAIN - 1, 0), false, "hardly nearer: the barracks");
+  assert.equal(z(1, -1, 16000, 0), false, "no zone");
+  assert.equal(z(1, 5000, -1, 0), true, "no spawn point for it");
+  assert.deepEqual([0, 1, 2, 3, 4].map((n) => z(n, 5000, 16000, 2)), [false, true, true, true, false]);
+});
+
+test("a person under fire: one enemy is enough while he is alone, and never more than five come", () => {
+  const p = R.StAp_PersonNeeds;
+  assert.deepEqual([p(0, 1), p(1, 1), p(1, 2), p(1, 3), p(3, 1), p(12, 1), p(2, 8)], [0, 3, 2, 0, 5, 5, 0]);
+});
+
+test("the reserve: half at home in danger, one of four while nothing threatens the base", () => {
+  const home = (danger, tempo) => [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => R.StAp_ReserveHome(i, danger, tempo)).length;
+  assert.deepEqual([home(0, false), home(0, true), home(20, true)], [4, 2, 4]);
+});
+
+test("an attack goes on while its men are on their way there", () => {
+  assert.equal(!!R.StAp_CallOff(12, 1, 6, 25, 60, 0), true);
+  assert.equal(!!R.StAp_CallOff(12, 1, 6, 25, 60, 8), false, "eight are coming back to it");
+  assert.equal(!!R.StAp_CallOff(12, 1, 6, 100, 160, 8), true, "nothing moves there");
+});
+
+test("a target is worth more where the enemy, a person of ours or our vanguard is", () => {
+  assert.deepEqual([R.StAp_LateGo(1, 10), R.StAp_LateGo(1, 10, R.ST_TEMPO_WAIT), R.StAp_CloseUp(8, 14, 0, 10), R.StAp_CloseUp(8, 14, 0, 10, R.ST_TEMPO_WAIT)].map(Boolean), [false, true, true, false], "shorter waits");
+  const w = R.StAp_TempoWorth;
+  assert.equal(w(false, false, false, 1), 0);
+  assert.ok(w(true, false, false, 0) > 0 && w(false, true, false, 0) > 0 && w(false, false, true, 0) > w(true, true, false, 0));
+  const fail = (n) => w(true, false, false, n) - 90 * n;   // what StAi_TargetScore takes for each failure
+  assert.ok(fail(0) - fail(1) === 20 && fail(1) - fail(2) === 90, "the first failure weighs little, the next as ever");
+});
+
+test("the vanguard: the attack keeps six men and what it needs, and nobody goes ahead where the zone is fought for", () => {
+  const v = R.StAp_Vanguard;
+  assert.deepEqual([v(25, 5, 0), v(16, 7, 0), v(14, 12, 0), v(11, 5, 0), v(40, 7, 0), v(25, 5, 3)], [14, 8, 0, 5, 14, 0]);
+  assert.deepEqual([[3, 0], [4, 0], [4, 4], [4, 5]].map(([a, f]) => !!R.StAp_GoesStraight(a, f, false)), [false, true, true, false]);
+  assert.deepEqual([0, 2, 3].map((f) => !!R.StAp_GoesStraight(0, f, true)), [true, true, false], "a free zone: straight to it");
+});
+
+test("a retake of the key zone gathers a little before the side's own nearest zone, never nearer than any attack", () => {
+  assert.deepEqual([32, 30, 11, 9, 0].map((b) => R.StAp_RetakeKeep(b)), [29, 27, 8, 8, 8]);
+});
+
+test("one of five of the bots sits at a wheel or a gun; who only rides gets out before the fight", () => {
+  assert.deepEqual([[24, 3], [24, 4], [6, 1], [6, 2]].map(([b, s]) => !!R.StAp_SeatRoom(b, s)), [true, false, true, false]);
+  assert.deepEqual([2800, 2801].map((a) => !!R.StAp_CarrierStops(a)), [true, false]);
+  assert.deepEqual([[2800, 0], [2801, 0], [9000, 1]].map(([a, f]) => !!R.StAp_RiderOut(a, f)), [true, false, true]);
+});
+
+test("a vehicle at the base goes twelve seconds after its driver got in, whoever is still on his way to it", () => {
+  assert.deepEqual([[true, 0], [true, 11], [true, 12], [false, 60]].map(([b, s]) => !!R.StAp_VehGoes(b, s)), [false, false, true, false]);
 });
 
 test("a rescue wave: more enemies than its own people there, three who wait, a spawn point near enough", () => {
@@ -464,4 +532,35 @@ test("three and four sides: no second ore node to be had, credits idle: the fact
   const have = { 1: 1, 2: 1, 3: 1, 5: 1 };
   assert.equal(next({ phase: O, have, nodes: 0, credits: 4000 }), "nothing", "with two sides it waits, as before");
   assert.equal(next({ phase: O, have: { ...have, 2: p(1, 0, 4000, 3) }, nodes: 0, credits: 4000 }), "factory");
+});
+
+test("packs: fives by the way they have to go, only who is ahead waits, and the attack keeps its men", () => {
+  // a line of men two steps apart: walking (a step a second) and waiting by the rule, all are together and none stands for long
+  const men = Array.from({ length: 20 }, (_, i) => ({ s: 30 + i * 2, waited: 0 }));
+  const packs = [];
+  for (const m of men) {
+    const p = packs.at(-1);
+    if (p && R.StAp_PackTakes(p.length, m.s - p[0].s)) p.push(m); else packs.push([m]);
+  }
+  assert.deepEqual(packs.map((p) => p.length), [5, 5, 5, 5]);
+  for (let t = 0; t < 100; t++) {
+    for (const p of packs) {
+      const gaps = p.map((m) => Math.max(0, ...p.map((o) => o.s - m.s).filter((g) => g <= R.ST_PACK_REACH)));
+      assert.ok(gaps.some((g) => g < 3), "somebody of every pack always walks");
+      p.forEach((m, i) => { if (R.StAp_PackWaits(m.s, gaps[i], 0, m.waited)) m.waited++; else m.s = Math.max(0, m.s - 1); });
+    }
+  }
+  for (const p of packs) {
+    assert.ok(p.every((m) => m.s === 0), "all are there");
+    assert.ok(p.every((m) => m.waited <= 12));
+  }
+  assert.equal(R.StAp_PackTakes(3, 9), false, "too far behind the first");
+  assert.equal(R.StAp_PackWaits(20, 5, 1, 0), false, "not with an enemy near");
+  assert.deepEqual([R.StAp_PackNeed(5, 25), R.StAp_PackNeed(5, 7), R.StAp_PackNeed(14, 25)], [8, 5, 14]);
+  assert.deepEqual([R.StAp_PackSecond(8, 20, 5), R.StAp_PackSecond(8, 13, 5), R.StAp_PackSecond(8, 11, 5), R.StAp_PackSecond(9, 20, 14)], [8, 5, 0, 6]);
+  // on a leg of his way only while he walks to a place near its end: not who stands in the yard beside it
+  assert.deepEqual([R.StAp_LegGoes(true, 200), R.StAp_LegGoes(true, 600), R.StAp_LegGoes(false, 0)], [true, false, false]);
+  assert.deepEqual([R.StAp_PackGoes(8, 8, 98, 98), R.StAp_PackGoes(7, 8, 150, 98), R.StAp_PackGoes(12, 8, 60, 98)], [true, false, false]);
+  assert.deepEqual([R.StAp_PackBuilders(13, 39), R.StAp_PackBuilders(2, 39), R.StAp_PackBuilders(4, 6)], [7, 2, 2]);
+  assert.deepEqual([R.StAp_PackBails(10, 1, false, 0), R.StAp_PackBails(10, 1, true, 3000), R.StAp_PackBails(10, 2, true, 9000), R.StAp_PackBails(10, 0, false, 0), R.StAp_PackBails(30, 3, false, 0)], [true, false, true, false, false]);
 });

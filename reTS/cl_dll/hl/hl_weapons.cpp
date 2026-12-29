@@ -30,8 +30,10 @@
 #include "../com_weapons.h"
 #include "../demo.h"
 
+#include "h9_aim.h" // H9 Strategy: the aim's bits (common/)
 #include "ts_gun.h" // CTSGun — predicted client-side so its viewmodel anims stick (step 3b)
 #include "h9_vehicle_view.h" // H9Veh_InSeat: a vehicle's crew fires the vehicle's guns, not his own
+#include "h9_soldier_view.h" // H9 Strategy: H9Soldier_Predict
 #include "h9_blade_hud.h" // H9: the katana's directional fight
 
 // Pool of client side entities/entvars_t
@@ -51,6 +53,7 @@ float g_flApplyVel = 0.0;
 // with (0x1018d188), both set by the weapon prediction below.
 int g_iTSLaserSettled = 0;
 float g_flTSSpreadAdd = 0;
+int g_iTSPredStunt = 0; // H9: iuser4 (the stunt bits) as the command being predicted found it (CTSGun::AimFrame)
 int g_iTSPowerups = 0; // the predicted player's powerup bits (client.dll 0x1018a464)
 bool g_irunninggausspred = false;
 
@@ -105,6 +108,25 @@ bool TS_LocalHoldPosition()
 	if (0 != gEngfuncs.pDemoAPI->IsPlayingback())
 		return g_iTSDemoHold != 0;
 	return g_TSGun.m_bHoldPosition;
+}
+
+// H9 Strategy: the aim as the last command left it (h9_aimview.cpp): the gun in hand, whether it can be aimed, his speed; true while he aims.
+static int s_iAimBits, s_iAimWeapon;
+static float s_flAimSpeed;
+static void NoteAim(const clientdata_t& cd)
+{
+	const bool live = cd.health > 0 && cd.iuser1 == 0 && cd.m_iId == TSGUN_WEAPON_ID;
+	s_iAimWeapon = live ? (int)cd.vuser3[0] : 0;
+	s_iAimBits = live && TS_IsArmyGun(s_iAimWeapon) ? cd.iuser3 : 0;
+	s_flAimSpeed = sqrtf(cd.velocity[0] * cd.velocity[0] + cd.velocity[1] * cd.velocity[1]);
+}
+bool TS_LocalAim(int& weapon, bool& can, float& speed)
+{
+	const bool live = 0 == gEngfuncs.pDemoAPI->IsPlayingback();
+	weapon = s_iAimWeapon;
+	can = live && (s_iAimBits & h9aim::IU3_CAN) != 0;
+	speed = s_flAimSpeed;
+	return can && (s_iAimBits & h9aim::IU3_ON) != 0;
 }
 
 // The MG42's turn limit (input.cpp CL_CreateMove): while it is mounted the view's yaw is kept within MG42_TURN_LIMIT degrees
@@ -805,6 +827,7 @@ void HUD_WeaponsPostThink(local_state_s* from, local_state_s* to, usercmd_t* cmd
 	player.pev->flags = from->client.flags;
 	// H9: the MG42's mount bits, the server's verdict (ts_weapon_info.h MG42_IU3_*), which its prediction reads
 	player.pev->iuser3 = from->client.iuser3;
+	g_iTSPredStunt = from->client.iuser4;
 
 	player.pev->deadflag = from->client.deadflag;
 	player.pev->waterlevel = from->client.waterlevel;
@@ -813,8 +836,8 @@ void HUD_WeaponsPostThink(local_state_s* from, local_state_s* to, usercmd_t* cmd
 	player.pev->weaponanim = from->client.weaponanim;
 	player.pev->viewmodel = from->client.viewmodel;
 	player.m_flNextAttack = from->client.m_flNextAttack;
-	player.m_flNextAmmoBurn = from->client.fuser2;
-	player.m_flAmmoStartCharge = from->client.fuser3;
+	// (H9: fuser2 and fuser3 are not HL's egon here, which TS has not: the movement's own, pm_shared/h9_soldiermove.cpp)
+	H9Soldier_Predict(to->client.iuser4, to->client.fuser3, (to->client.flags & FL_DUCKING) != 0, from->client.velocity);
 	// clientdata.iuser4 carries the stunt flags (pev->iuser4), which the stunt prediction reads. The
 	// powerup bits ride vuser1.y: TS 3.0's UpdateClientData (0xa0475) sends (float)m_iPowerups there and
 	// client.dll (0x10003949) reads it into the predicted player.
@@ -899,8 +922,6 @@ void HUD_WeaponsPostThink(local_state_s* from, local_state_s* to, usercmd_t* cmd
 	to->client.fov = player.m_iFOV;
 	to->client.weaponanim = player.pev->weaponanim;
 	to->client.m_flNextAttack = player.m_flNextAttack;
-	to->client.fuser2 = player.m_flNextAmmoBurn;
-	to->client.fuser3 = player.m_flAmmoStartCharge;
 	to->client.maxspeed = player.pev->maxspeed;
 
 	//HL Weapons
@@ -1014,7 +1035,8 @@ void HUD_WeaponsPostThink(local_state_s* from, local_state_s* to, usercmd_t* cmd
 				to->client.ammo_nails = (float)it.leftClip;                  // akimbo LEFT barrel (cd+0x70)
 				to->client.vuser1[2] = (float)it.active;
 				// the MG42's mount goes on from one predicted command to the next, as the server's client data carries it
-				if (wt == TSW_MG42)
+				// (and so do the aim and its stance, common/h9_aim.h)
+				if (wt == TSW_MG42 || TS_IsArmyGun(wt))
 				{
 					to->client.vuser2[2] = g_TSGun.m_bHoldPosition ? 1.0f : 0.0f;
 					to->client.iuser3 = player.pev->iuser3;
@@ -1076,18 +1098,6 @@ void HUD_WeaponsPostThink(local_state_s* from, local_state_s* to, usercmd_t* cmd
 		to->client.m_flNextAttack = -0.001;
 	}
 
-	to->client.fuser2 -= cmd->msec / 1000.0;
-	if (to->client.fuser2 < -0.001)
-	{
-		to->client.fuser2 = -0.001;
-	}
-
-	to->client.fuser3 -= cmd->msec / 1000.0;
-	if (to->client.fuser3 < -0.001)
-	{
-		to->client.fuser3 = -0.001;
-	}
-
 	// client.dll 0x10004083: on a first prediction the spread accumulator recovers by a tenth of the
 	// weapon frame time, to 0, and the crosshair reads it.
 	if (g_runfuncs)
@@ -1144,6 +1154,8 @@ void DLLEXPORT HUD_PostRunCmd(struct local_state_s* from, struct local_state_s* 
 		to->client.velocity = to->client.velocity - forward * g_flApplyVel * 5;
 		g_irunninggausspred = false;
 	}
+
+	NoteAim(to->client);
 
 	// All games can use FOV state
 	g_lastFOV = to->client.fov;

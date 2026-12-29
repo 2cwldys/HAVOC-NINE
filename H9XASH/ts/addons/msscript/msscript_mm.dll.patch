@@ -953,3 +953,15 @@ History
     arp_h9_accident 0: every blow counts, as before. The same rule for the roleplay bots is in ARP_H9Wanted.amxx.
 
     msscript_mm.dll MD5 : 138d1a51b54a3dbf55f54722763990df
+
+94. Strategy's soldiers with the army guns (BUILT 2026-12-29; branch strategy-rustwater)
+    plugin\guards.cpp: AI soldiers and zone defenders carry the army guns; a soldier's rounds are counted in the last controller of the gun that
+    follows him, from which client.dll item 407 draws the flash. plugin\abilities.cpp, TSBoom: three more bytes for a blast past 4096 units.
+
+    msscript_mm.dll MD5 : c0ffe771a5fec831befc085285a0c1c3
+
+95. Strategy, together with 1.76; branch strategy-rustwater
+    The sources of items 90 to 94 as one. Item 94 was built before main's 90 to 93 came in. BUILT 2026-12-29.
+
+    msscript_mm.dll MD5 : 65f949acf2fd594c1bcd5cff0e428747
+    msscript_mm.dll SHA256 : 148F4159D02F4C65ACA22FE03403DF0795C71A87F17A2C77E1737AA4935B78CF

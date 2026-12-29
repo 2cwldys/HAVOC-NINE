@@ -34,6 +34,10 @@
 #include "h9_npcgait.h" // H9: a creature in a TS player model walks with its legs and holds its weapon with its upper body (cl_h9_npc_gait)
 #include "h9_hands.h" // H9: the generated first-person hands (h9_customhands 1)
 #include "h9_ownweapons.h" // H9: the player's own weapon models over the custom hands copies
+#include "../dlls/ts_weapon_info.h" // H9: which view models are the army guns' (ArmyGunShot)
+#include "h9_aimview.h" // H9: H9Aim_Calm
+#include "h9_bonenames.h"
+#include "h9_strategy_hud.h" // H9Strategy_OnMap
 #include "parsemsg.h"
 
 Vector g_tsPlayerGunAtt[MAX_PLAYERS_HUD][4];
@@ -47,6 +51,56 @@ const float* TS_PlayerGunAtt(int idx, int n)
 	cl_entity_t* ent = gEngfuncs.GetEntityByIndex(idx);
 	fallback = ent ? Vector(ent->origin) : Vector(0, 0, 0);
 	return fallback;
+}
+// H9 Strategy: where an army gun's muzzle is in another's hands. No p_ model has attachments, and the player models' own are for a gun of one
+// length: the end of the mesh in the right hand's bone is taken instead (its bones lie along the barrel). docs\STRATEGY.txt 10.2e
+static Vector s_h9Muzzle[MAX_PLAYERS_HUD];
+static float s_h9MuzzleTime[MAX_PLAYERS_HUD];
+
+const float* H9_PlayerMuzzle(int idx)
+{
+	const bool fresh = idx >= 1 && idx < MAX_PLAYERS_HUD && s_h9MuzzleTime[idx] > 0 && fabs(gEngfuncs.GetClientTime() - s_h9MuzzleTime[idx]) < 0.25f;
+	return fresh ? (const float*)s_h9Muzzle[idx] : nullptr;
+}
+
+static bool H9_GunMuzzle(const studiohdr_t* hdr, float (*bones)[3][4], float* out)
+{
+	const mstudiobone_t* b = (const mstudiobone_t*)((const byte*)hdr + hdr->boneindex);
+	int hand = 0;
+	while (hand < hdr->numbones && 0 != strcmp(b[hand].name, "Bip01 DX Mano"))
+		hand++;
+	if (hand == hdr->numbones || hdr->numbodyparts < 1)
+		return false;
+	const mstudiobodyparts_t* part = (const mstudiobodyparts_t*)((const byte*)hdr + hdr->bodypartindex);
+	float end = -9999;
+	float sum[3] = {0, 0, 0};
+	int n = 0;
+	for (int pass = 0; pass < 2; pass++) // how far it reaches, then the middle of what is there
+		for (int p = 0; p < hdr->numbodyparts; p++) // all of them: these guns' first part is empty
+		{
+			const mstudiomodel_t* mesh = (const mstudiomodel_t*)((const byte*)hdr + part[p].modelindex);
+			const byte* of = (const byte*)hdr + mesh->vertinfoindex;
+			const Vector* v = (const Vector*)((const byte*)hdr + mesh->vertindex);
+			for (int i = 0; i < mesh->numverts; i++)
+			{
+				if (of[i] != hand)
+					continue;
+				if (pass == 0 && v[i][0] > end)
+					end = v[i][0];
+				if (pass == 1 && v[i][0] > end - 0.5f)
+				{
+					for (int k = 0; k < 3; k++)
+						sum[k] += v[i][k];
+					n++;
+				}
+			}
+		}
+	if (n == 0)
+		return false;
+	for (int k = 0; k < 3; k++)
+		sum[k] /= n;
+	VectorTransform(sum, bones[hand], out);
+	return true;
 }
 #include "GameStudioModelRenderer.h"
 #include "h9_rallyfx.h" // H9RallyFx_NoteExhaust
@@ -1040,6 +1094,24 @@ float CStudioModelRenderer::StudioEstimateFrame(mstudioseqdesc_t* pseqdesc)
 	return f;
 }
 
+// H9 Strategy: a shot's sequence on an army gun's view model (its stock file, a hands copy or the player's own). Such a shot starts at its
+// first frame, with no 0.2 s blend from the idle, or the first shot's kick would be half gone before it is seen.
+static bool ArmyGunShot(const model_t* model, const char* label)
+{
+	if (model == nullptr || strstr(label, "shoot") == nullptr)
+		return false;
+	const size_t len = strlen(model->name);
+	for (int i = TSW_HALCYON; TS_IsArmyGun(i); i++)
+	{
+		const char* view = get_weapon_info((tsweapon_t)i)->pszViewModel; // models/h9/v_<gun>.mdl
+		const char* file = view != nullptr ? strchr(view, '/') : nullptr;
+		const size_t tail = file != nullptr ? strlen(file) : 0;
+		if (tail != 0 && len >= tail && 0 == stricmp(model->name + len - tail, file))
+			return true;
+	}
+	return false;
+}
+
 /*
 ====================
 StudioSetupBones
@@ -1128,6 +1200,15 @@ void CStudioModelRenderer::StudioSetupBones()
 		}
 	}
 
+	// H9 Strategy: an army gun's shot while its owner aims shows a part of its movement only, or the gun would stand in front of the target
+	// until it comes down (h9_aim.h calm). What is left out goes toward the first idle's first frame.
+	if (m_pCurrentEntity == gEngfuncs.GetViewModel() && H9Aim_Calm() > 0 && ArmyGunShot(m_pRenderModel, pseqdesc->label))
+	{
+		mstudioseqdesc_t* idle = (mstudioseqdesc_t*)((byte*)m_pStudioHeader + m_pStudioHeader->seqindex);
+		StudioCalcRotations(pos2, q2, idle, StudioGetAnim(m_pRenderModel, idle), 0);
+		StudioSlerpBones(q, pos, q2, pos2, H9Aim_Calm());
+	}
+
 	// ENGINE-COMPAT SHIM (cont.81): xash's CL_CompareTimestamps treats animtime deltas
 	// <= 1ms as "unchanged", and its sequence-change latch only runs when animtime changed —
 	// so on a high-fps listen server the latch RANDOMLY misses a swap and the 0.2s pose
@@ -1161,7 +1242,8 @@ void CStudioModelRenderer::StudioSetupBones()
 	if (m_fDoInterp &&
 		0 != m_pCurrentEntity->latched.sequencetime &&
 		(m_pCurrentEntity->latched.sequencetime + 0.2 > m_clTime) &&
-		(m_pCurrentEntity->latched.prevsequence < m_pStudioHeader->numseq))
+		(m_pCurrentEntity->latched.prevsequence < m_pStudioHeader->numseq) &&
+		!(m_pCurrentEntity == gEngfuncs.GetViewModel() && ArmyGunShot(m_pRenderModel, pseqdesc->label)))
 	{
 		// blend from last sequence
 		static float pos1b[MAXSTUDIOBONES][3];
@@ -1420,11 +1502,16 @@ void CStudioModelRenderer::StudioMergeBones(model_t* m_pSubModel)
 	pbones = (mstudiobone_t*)((byte*)m_pStudioHeader + m_pStudioHeader->boneindex);
 
 
+	const bool h9Alias = H9Strategy_OnMap();
 	for (i = 0; i < m_pStudioHeader->numbones; i++)
 	{
+		// H9 Strategy: a weapon's bones have the Italian names of TS's player models; a body with the English ones (the zone defenders' "soldier")
+		// had it hang in the air where its own file puts it (h9_bonenames.h)
+		char h9Other[32];
+		const bool h9Both = h9Alias && h9bones::English(pbones[i].name, h9Other, sizeof(h9Other));
 		for (j = 0; j < m_nCachedBones; j++)
 		{
-			if (stricmp(pbones[i].name, m_nCachedBoneNames[j]) == 0)
+			if (stricmp(pbones[i].name, m_nCachedBoneNames[j]) == 0 || (h9Both && stricmp(h9Other, m_nCachedBoneNames[j]) == 0))
 			{
 				MatrixCopy(m_rgCachedBoneTransform[j], (*m_pbonetransform)[i]);
 				MatrixCopy(m_rgCachedLightTransform[j], (*m_plighttransform)[i]);
@@ -1655,6 +1742,15 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 	{
 		cl_entity_t* ent = gEngfuncs.GetEntityByIndex(m_pCurrentEntity->index);
 		memcpy(ent->attachment, m_pCurrentEntity->attachment, sizeof(Vector) * 4);
+	}
+	if (m_pCurrentEntity->curstate.movetype == MOVETYPE_FOLLOW && (flags & STUDIO_RENDER) != 0)
+	{
+		// H9 Strategy: where an AI soldier's muzzle is
+		extern bool TS_IsArmyGunModel(const model_t* m);
+		extern void TS_NpcGunDrawn(int gun, const float* muzzle);
+		float muzzle[3];
+		if (TS_IsArmyGunModel(m_pCurrentEntity->model) && H9_GunMuzzle(m_pStudioHeader, *m_pbonetransform, muzzle))
+			TS_NpcGunDrawn(m_pCurrentEntity->index, muzzle);
 	}
 	if ((flags & STUDIO_EVENTS) != 0)
 	{
@@ -2214,6 +2310,9 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 
 
 			StudioMergeBones(pweaponmodel);
+			extern bool TS_IsArmyGunModel(const model_t* m);
+			if (saveent.index > 0 && saveent.index < MAX_PLAYERS_HUD) // H9 Strategy: his muzzle, for the flash and the tracer
+				s_h9MuzzleTime[saveent.index] = TS_IsArmyGunModel(pweaponmodel) && H9_GunMuzzle(m_pStudioHeader, *m_pbonetransform, s_h9Muzzle[saveent.index]) ? gEngfuncs.GetClientTime() : 0;
 			// H9: the held flashlight's one bone in his fist (or at his gun's attachment, a model with no arm posed)
 			if (h9Torch)
 			{

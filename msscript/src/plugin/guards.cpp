@@ -526,16 +526,32 @@ static const gdweapon_t s_Weapons[] = {
 	{37, "models/p_skorpion_ak.mdl", "weapons/tmp/fire.wav", 3, 16, 5, 40},
 	// H9's reTS: the mining laser, on the M60's bones and held as it is; a player's barely hurts, a guard's hits as the M60 (POST GUNS)
 	{45, "models/h9/p_mininglaser.mdl", "h9/mg42/fire.wav", 2, 39, 5, 100},
+	// H9's reTS: Strategy's own ten (ts_weapon_info.cpp guns[]), on a Strategy map alone (GameHas)
+	{54, "models/h9/p_halcyon.mdl", "h9/halcyon/fire.wav", 2, 31, 3, 30},
+	{55, "models/h9/p_ripsaw.mdl", "h9/ripsaw/fire.wav", 2, 37, 3, 30},
+	{56, "models/h9/p_kestrel.mdl", "h9/kestrel/fire.wav", 2, 21, 4, 30},
+	{57, "models/h9/p_jackal.mdl", "h9/jackal/fire.wav", 2, 28, 4, 32},
+	{58, "models/h9/p_monsoon.mdl", "h9/monsoon/fire.wav", 2, 29, 5, 100},
+	{59, "models/h9/p_mauler.mdl", "h9/mauler/fire.wav", 2, 36, 5, 100},
+	{60, "models/h9/p_meridian.mdl", "h9/meridian/fire.wav", 2, 92, 1, 7},
+	{61, "models/h9/p_vulture.mdl", "h9/vulture/fire.wav", 2, 98, 1, 5},
+	{62, "models/h9/p_warden.mdl", "h9/warden/fire.wav", 1, 30, 2, 12},
+	{63, "models/h9/p_breaker.mdl", "h9/breaker/fire.wav", 2, 14, 1, 7},
 	{25, "models/p_knife.mdl", "", 0, 30, 0, 0}, // the melee weapons: no rounds, no end
 	{34, "models/p_katana.mdl", "", 0, 45, 0, 0},
 	{35, "models/p_sealknife.mdl", "", 0, 20, 0, 0},
+	{25, "models/h9/p_trenchknife.mdl", "", 0, 30, 0, 0}, // these two as a Strategy map has them (reTS's h9_fieldgear)
+	{34, "models/h9/p_saber.mdl", "", 0, 45, 0, 0},
 };
+// The row of a weapon; the combat knife's and the katana's second rows (a Strategy map's own looks) only there
 static const gdweapon_t *WeaponOf(int Id)
 {
+	const bool Own = (Id == 25 || Id == 34) && MSHost_Strategy() && CvarNum("h9_fieldgear", 0) != 0;
+	const gdweapon_t *pFound = NULL;
 	for (size_t i = 0; i < ARRAYSIZE(s_Weapons); i++)
-		if (s_Weapons[i].Id == Id)
-			return &s_Weapons[i];
-	return NULL;
+		if (s_Weapons[i].Id == Id && (!pFound || Own))
+			pFound = &s_Weapons[i];
+	return pFound;
 }
 
 // The loadouts: [0] the Republic's, [1] the Insurrection's, [2] any other side's. Read as the map starts, their models and sounds
@@ -547,8 +563,14 @@ static cvar_t s_LoadoutCvar[3] = {{"msscript_soldier_weapons_msr", "", FCVAR_SER
 static cvar_t s_Disarm = {"msscript_soldier_disarm", "35", FCVAR_SERVER}; // percent of the near blows of bare hands or a blade that knock its weapon away
 static int LoadoutOf(int Side) { return Side == 1 ? 0 : Side == 2 ? 1 : 2; }
 
-// POST GUNS. A weapon the game library has: the mining laser (45) only with reTS's h9_mininglaser
-static bool GameHas(int Id) { return Id != 45 || CvarNum("h9_mininglaser", 0) != 0; }
+// POST GUNS. A weapon the game library has: the mining laser (45) only with reTS's h9_mininglaser, Strategy's own guns (54 up) only on its
+// maps and up to reTS's h9_armyguns (0 without it)
+static bool GameHas(int Id)
+{
+	if (Id >= 54)
+		return MSHost_Strategy() && CvarNum("h9_armyguns", 0) >= Id && CvarNum("h9_customweapons", 1) != 0;
+	return Id != 45 || CvarNum("h9_mininglaser", 0) != 0;
+}
 
 // A gun of guards.ini: TS's number, or the name of its p_ model (m60, mininglaser); 0: none of the table's
 static int GunWord(const char *pszWord)
@@ -590,7 +612,7 @@ static std::vector<int> ParseLoadout(const std::string &Text, std::vector<int> *
 			for (p++; *p >= '0' && *p <= '9'; p++)
 				;
 		}
-		if (WeaponOf(Id) && std::find(List.begin(), List.end(), Id) == List.end())
+		if (WeaponOf(Id) && GameHas(Id) && std::find(List.begin(), List.end(), Id) == List.end())
 		{
 			List.push_back(Id);
 			if (pMags)
@@ -604,9 +626,12 @@ static void LoadLoadouts()
 {
 	static const char *s_Bots[3] = {"tsrp_roambots_msr_weapons", "tsrp_roambots_insurgent_weapons", NULL};
 	static const char *s_Default[3] = {"5,22", "13,22", "22"};
+	static const char *s_Army[3] = {"54,62", "55,62", "62"}; // on a Strategy map: the sides' own, unless the cvar names others
 	for (int l = 0; l < 3; l++)
 	{
 		std::string Text = CvarText(s_LoadoutCvar[l].name, "");
+		if (GameHas(62) && (Text.empty() || Text == s_LoadoutCvar[l].string && l == 2))
+			Text = s_Army[l];
 		if (Text.empty() && s_Bots[l])
 		{
 			Text = CvarText(s_Bots[l], "");
@@ -946,6 +971,7 @@ static void Equip(soldier_t &S, CMSMonster *pBody)
 	pBody->m_IdleAnim = s_Idle[h];
 	pBody->SetScriptVar("H9_GUN_SOUND", pW->Sound);
 	pBody->SetScriptVar("H9_GUN_ROUNDS", pW->Rounds);
+	pBody->SetScriptVar("H9_GUN_FLASH", pW->Id >= 54 ? 1 : 0); // Strategy's own guns: each round is told (Cmd_Round), and the client draws their flash
 	pBody->SetScriptVar("H9_GUN_IDLE", s_Idle[h]);
 	pBody->SetScriptVar("H9_GUN_AIM", s_Aim[h]);
 	pBody->SetScriptVar("H9_GUN_SHOOT", s_Shoot[h]);
@@ -3288,6 +3314,16 @@ void MSGuards_MapStart()
 		s_Gun = Gun;
 	}
 	PrecachePostWords();
+	// Strategy's own guns need no line of guards.ini: reTS has their models and sounds in the game already
+	for (size_t i = 0; i < ARRAYSIZE(s_Weapons); i++)
+	{
+		const gdweapon_t &W = s_Weapons[i];
+		if (W.Id < 54 || !GameHas(W.Id) || !FileThere(W.Model) || std::find(s_PostGuns.begin(), s_PostGuns.end(), W.Id) != s_PostGuns.end())
+			continue;
+		PRECACHE_MODEL((char *)W.Model);
+		PRECACHE_SOUND((char *)W.Sound);
+		s_PostGuns.push_back(W.Id);
+	}
 }
 
 // A player left: a newcomer in the slot is nobody's attacker
@@ -3479,6 +3515,23 @@ static void Cmd_Fired()
 	}
 }
 
+// msscript_soldier_round <soldier>: it fires one round of an army gun. The gun in its hand counts it in its last controller, which goes to the
+// clients with the entity, and theirs draws the flash at the gun's own muzzle (reTS cl_dll/ev_ts.cpp TS_NpcGunSeen).
+static void Cmd_Round()
+{
+	int Me = atoi(CMD_ARGV(1));
+	for (size_t i = 0; i < s_Men.size() + s_Free.size(); i++)
+	{
+		soldier_t &S = i < s_Men.size() ? s_Men[i] : s_Free[i - s_Men.size()];
+		CMSMonster *pBody = BodyOf(S);
+		if (!pBody || pBody->entindex() != Me)
+			continue;
+		if (edict_t *pGun = GunOf(S))
+			pGun->v.controller[3]++;
+		return;
+	}
+}
+
 static void Cmd_Shot()
 {
 	int Me = atoi(CMD_ARGV(1)), Him = atoi(CMD_ARGV(2));
@@ -3666,6 +3719,7 @@ void MSGuards_Register()
 		CVAR_REGISTER(&s_LoadoutCvar[l]);
 	CVAR_REGISTER(&s_Melee);
 	REG_SVR_COMMAND("msscript_soldier_fired", Cmd_Fired);
+	REG_SVR_COMMAND("msscript_soldier_round", Cmd_Round);
 	CVAR_REGISTER(&s_Disarm);
 	CVAR_REGISTER(&s_WarsCvar); // SOLDIERS AT WAR
 	CVAR_REGISTER(&s_AsideCvar); // JAMS

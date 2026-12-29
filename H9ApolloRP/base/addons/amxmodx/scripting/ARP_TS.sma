@@ -109,7 +109,10 @@ new g_GunStats[TS_MAX_WEAPONS][WEAPON] =
 	// H9: 52, EntMod's entity mover: no item (an admin's tool, given by EntMod alone)
 	{0,0},
 	// H9: 53, Strategy's teleporter kit: no item (h9_st_ maps alone)
-	{0,0}
+	{0,0},
+	// H9: 54 to 63, Strategy's army guns: no items (h9_st_ maps alone)
+	{0,0},
+	{0,0},{0,0},{0,0},{0,0},{0,0},{0,0},{0,0},{0,0},{0,0}
 }
 
 new g_WeaponAmmo[TS_MAX_WEAPONS] =
@@ -168,7 +171,9 @@ new g_WeaponAmmo[TS_MAX_WEAPONS] =
 	0,//"sentrykit" (H9: 50, Strategy's, no rounds)
 	0,//"satchel" (H9: 51, Strategy's, no rounds)
 	0,//"entmover" (H9: 52, EntMod's, no rounds)
-	0//"teleporter" (H9: 53, Strategy's, no rounds)
+	0,//"teleporter" (H9: 53, Strategy's, no rounds)
+	0,//"halcyon" (H9: 54, Strategy's, no item)
+	0,0,0,0,0,0,0,0,0// 55 to 63: the other army guns, likewise
 }
 
 new g_AmmoTypes[TS_MAX_WEAPONS] =
@@ -227,7 +232,9 @@ new g_AmmoTypes[TS_MAX_WEAPONS] =
 	0,//"sentrykit" (H9: 50, no rounds)
 	0,//"satchel" (H9: 51, no rounds)
 	0,//"entmover" (H9: 52, no rounds)
-	0//"teleporter" (H9: 53, no rounds)
+	0,//"teleporter" (H9: 53, no rounds)
+	0,//"halcyon" (H9: 54, no item)
+	0,0,0,0,0,0,0,0,0// 55 to 63: the other army guns, likewise
 }
 
 new Handle:g_SqlHandle
@@ -404,7 +411,10 @@ public ARP_RegisterItems()
 		// H9: 52, EntMod's entity mover: no item
 		{"",""},
 		// H9: 53, Strategy's teleporter kit: no item
-		{"",""}
+		{"",""},
+		// H9: 54 to 63, Strategy's army guns: no items
+		{"",""},
+		{"",""},{"",""},{"",""},{"",""},{"",""},{"",""},{"",""},{"",""},{"",""}
 	}
 	
 	for(new Count;Count < TS_MAX_WEAPONS;Count++)

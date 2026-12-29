@@ -27,7 +27,10 @@
 #include "pm_debug.h"
 #include "TS_pm_shared.h"
 #include "h9_rally.h"
+#include "../common/h9_stmaterial.h"
+#include "../common/h9_aim.h" // H9 Strategy: aiming with the army guns
 #include "h9_parachute.h" // H9 Strategy: the parachute (docs\STRATEGY.txt 8.24)
+#include "h9_soldiermove.h" // H9 Strategy: the infantry's movement (docs\STRATEGY.txt 10.6)
 #include <stdio.h>	// NULL
 #include <string.h> // strcpy
 #include <stdlib.h> // atoi
@@ -289,7 +292,8 @@ char PM_FindTextureType(const char* name)
 		}
 	}
 
-	return CHAR_TEX_CONCRETE;
+	const char own = H9St_Material(name); // H9: the Strategy maps' own textures say it by their names
+	return own != 0 ? own : CHAR_TEX_CONCRETE;
 }
 
 void PM_PlayStepSound(int step, float fvol)
@@ -2197,8 +2201,17 @@ void PM_Duck()
 	if (pmove->iuser4 & TSPM_STUNT_MASK)
 		return;
 
-	// Prevent ducking if the iuser3 variable is set (a living player's MG42 bits do not count)
-	if (0 != (pmove->iuser3 & ~TSPM_MG42_BITS) || 0 != pmove->dead)
+	// H9 Strategy: getting up from the ground he is crouched for a moment, whatever he presses
+	if (H9Soldier_GettingUp())
+	{
+		pmove->cmd.forwardmove *= PLAYER_DUCKING_MULTIPLIER;
+		pmove->cmd.sidemove *= PLAYER_DUCKING_MULTIPLIER;
+		pmove->cmd.upmove *= PLAYER_DUCKING_MULTIPLIER;
+		return;
+	}
+
+	// Prevent ducking if the iuser3 variable is set (a living player's MG42 and aim bits do not count)
+	if (0 != (pmove->iuser3 & ~(TSPM_MG42_BITS | h9aim::IU3_BITS)) || 0 != pmove->dead)
 	{
 		// Try to unduck
 		if ((pmove->flags & FL_DUCKING) != 0)
@@ -2789,7 +2802,7 @@ void PM_Jump()
 	// play the morfy_jump(_guns) flight pose + airwheel, and the landing play superjump_land. There is NO
 	// sustained hover: the arc is pure physics (hit a ceiling -> you fall). This REPLACES the stock HL
 	// forward long-jump ("slj") module — TS's superjump is vertical, not a forward launch.
-	const bool cansuperjump = atoi(pmove->PM_Info_ValueForKey(pmove->physinfo, "mj")) == 1;
+	const bool cansuperjump = atoi(pmove->PM_Info_ValueForKey(pmove->physinfo, "mj")) == 1 && !H9Soldier_OnFoot(); // H9: no superjump for a Strategy soldier; a Mech keeps its own
 
 	// Acclerate upward
 	// If we are ducking...
@@ -3083,6 +3096,21 @@ void PM_CheckParamters()
 		pmove->cmd.upmove *= fRatio;
 	}
 
+	// H9 Strategy: the infantry's run and sprint
+	if (H9Soldier_OnFoot())
+	{
+		H9Soldier_Speed();
+		spd = sqrt(pmove->cmd.forwardmove * pmove->cmd.forwardmove + pmove->cmd.sidemove * pmove->cmd.sidemove + pmove->cmd.upmove * pmove->cmd.upmove);
+	}
+
+	// H9 Strategy: whoever aims an army gun walks (common/h9_aim.h; the bit is set and predicted by dlls/ts_gun.cpp CTSGun::AimFrame)
+	if ((pmove->iuser3 & h9aim::IU3_ON) != 0 && 0 == pmove->dead && 0 == pmove->spectator && spd > pmove->maxspeed * h9aim::kWalk)
+	{
+		const float keep = pmove->maxspeed * h9aim::kWalk / V_min(spd, pmove->maxspeed);
+		pmove->cmd.forwardmove *= keep;
+		pmove->cmd.sidemove *= keep;
+	}
+
 	// TS SUPER-JUMP flight — VARIABLE JUMP HEIGHT (RE PM_CheckParamters @0xe9c94). While the superjump is
 	// airborne-active (iuser4 bit 0x100000 = WHEEL_DONE, set by CTSStunt::Play from the DUCK+JUMP's WHEEL_TRIG
 	// 0x200000), reduce air control and GATE GRAVITY on the JUMP button: HOLD jump to keep climbing under low
@@ -3234,6 +3262,8 @@ void PM_PlayerMove(qboolean server)
 	// Are we running server code?
 	pmove->server = server;
 
+	H9Soldier_Command(); // H9 Strategy: the infantry's movement, whether it is on and its numbers
+
 	// Adjust speeds etc.
 	PM_CheckParamters();
 
@@ -3329,6 +3359,7 @@ void PM_PlayerMove(qboolean server)
 	if (para)
 		pmove->cmd.buttons &= ~IN_JUMP; // space holds the parachute open: no wall scramble, no jump
 
+	H9Soldier_Stance(pLadder != NULL || para); // H9 Strategy: lying down and getting up
 	TSHandle(); // TS stunt prediction (dive/prone hull + low view + launch velocity)
 
 	PM_Duck();

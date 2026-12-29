@@ -89,13 +89,13 @@
     {
       "kind": "amxx",
       "file": "ARP_JailMod.amxx",
-      "sha256": "e656d31a95273ee66179013d96ad21d4c8f6587b9dd94e07f8c20e2a42889f1d",
+      "sha256": "0e3b7becea9abb3e57df79566645d3ee7144bd8a1b2ae462a8cbb9db68a25193",
       "note": "build 1.76"
     },
     {
       "kind": "amxx",
       "file": "ARP_NPCs.amxx",
-      "sha256": "bfbbebdd57414344bfc0f8dc6a34e2b226538e99335a62e56739c7f5d807a890",
+      "sha256": "e22dc4cad74e6bbd0f664796a0b694d3e7610fee75b46c172d1f357fdc9c5e8c",
       "note": "build 1.76"
     },
     {
@@ -113,7 +113,7 @@
     {
       "kind": "amxx",
       "file": "ARP_TS.amxx",
-      "sha256": "1c7874cd3a75a0e58f357436dafda78913ce61f22e4bfc0538d8aa4902c80b8a",
+      "sha256": "d5c9e568e4a4d4d3bd253c8aa68286ef1f0a8360bfbf0948181ea0c0bd48a007",
       "note": "build 1.76"
     },
     {
@@ -137,7 +137,7 @@
     {
       "kind": "amxx",
       "file": "h9_compete.amxx",
-      "sha256": "9baaf2f3dd58e4b385a16eb26a3002d84abe15847cba664bae1fe185ac4279af",
+      "sha256": "5906feca638f4f97c12e6aff618b93286770aa440c8ee297067605fa6b2f1746",
       "note": "build 1.76"
     },
     {
@@ -269,7 +269,7 @@
     {
       "kind": "amxx",
       "file": "ts_matchmode.amxx",
-      "sha256": "e856946b409122d109734ee28747ce66b4d5ba0e59e9ac1eadc8ab6a18fd9560",
+      "sha256": "c0413e6ee8aae98184237977bf8566b58b8cefa6e2f75ee8afb0a78556017e76",
       "note": "build 1.76"
     },
     {
@@ -335,13 +335,13 @@
     {
       "kind": "meta",
       "file": "msscript_mm.dll",
-      "sha256": "dd57be37c194c7f4f34b60f91c754b08097aa60b14b78ee060b77e4025140543",
+      "sha256": "148f4159d02f4c65aca22fe03403df0795c71a87f17a2c77e1737aa4935b78cf",
       "note": "build 1.76"
     },
     {
       "kind": "meta",
       "file": "rcbot_mm.dll",
-      "sha256": "aa3a1db2301b03e1f887cebbafe4a48ae63c1b47eab0bd3fb2a9455c2642719c",
+      "sha256": "a0625444085dde94c42a7fba626f25f6180f2de10eb386d6ac3c28aa585cf88b",
       "note": "build 1.76"
     },
     {
@@ -425,7 +425,7 @@
     {
       "kind": "module",
       "file": "tsx_amxx.dll",
-      "sha256": "3bee77885e30073dc8b8f45ecb0b56cd33ed255acf4b3264b2a6183b90a80a12",
+      "sha256": "29c06be85ea076305da9341791d26a3bd2a0a592a844dc9be5d5264c97d069de",
       "note": "build 1.76"
     }
   ]

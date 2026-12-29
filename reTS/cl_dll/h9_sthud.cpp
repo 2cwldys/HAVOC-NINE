@@ -11,13 +11,17 @@
 #include "h9_sthud.h"
 #include "h9_matchui.h" // H9MatchUi_On: the match modes' new look
 #include "h9_sthud_v2.h"
+#include "h9_stgoal_v2.h"
 #include "h9_vote_v2.h"
+#include "h9_stsum_v2.h"
+#include "h9_sttab.h" // H9StTab_Close
 #include "h9_fullmap.h"
 #include "h9_force_v2.h"
 #include "h9_respawn.h"        // H9Respawn_IsUp: it has the wave's clock itself
 #include "h9_vehicle_view.h"   // H9Veh_InSeat
 #include "h9_stnote.h"         // H9StNote_Status, H9StNote_Live: the side's status and what he is placing
 #include "../dlls/ts_weapon_info.h"
+#include "h9_fieldgear.h"      // H9FieldGear_Name
 #include "ms/weaponslots.h"    // MSSlots_HeldName, MSSlots_On
 #include "ms/abilityhud.h"     // MSAbilityHud_Shown
 #include "ms/implanthud.h"
@@ -37,6 +41,7 @@ float s_flShown = -1.0f; // when the objective cluster was last drawn
 int s_x, s_y, s_w, s_h;
 h9vote::Vote s_vote; // his side's vote, once a second while one stands
 float s_flVoteShown = -1.0f;
+h9stsum::Summary s_sum; // how the last match went, while it shows
 h9sthud::Shield s_shield; // his combat shield, for the weapon bar
 h9force::State s_force; // his FORCE WAVE, while he commands
 h9force::Box s_forceBox;
@@ -72,6 +77,8 @@ const char* WeaponName(int type)
 	const s_weapon_info* tube = type == TSW_MECHROCKET ? get_weapon_info(TSW_MECHROCKET) : nullptr;
 	if (tube && tube->iClip == 1 && tube->iSalvo == 1) // Strategy's light launcher: the server told this game its numbers (ts_mechrocket.cpp)
 		return "Light Rocket";
+	if (const char* own = H9FieldGear_Name(type))
+		return own;
 	const char* held = MSSlots_HeldName(type);
 	return held ? held : (type == TSW_MELEE ? "Kung fu" : get_weapon_info((tsweapon_t)type)->pszName);
 }
@@ -84,11 +91,14 @@ void Picture(void* ctx, int type, float cx, float cy, float w, float h, cmdui::R
 		return;
 	struct model_s* spr = (struct model_s*)gEngfuncs.GetSpritePointer(icons[type]);
 	triangleapi_s* tri = gEngfuncs.pTriAPI;
-	if (!spr || 0 == tri->SpriteTexture(spr, 0))
+	if (!spr)
 		return;
 	const float k = a / 255.0f / 255.0f;
+	H9CmdUi_Break();
 	static const float uv[4][2] = {{0, 1}, {0, 0}, {1, 0}, {1, 1}};
 	const float v[4][2] = {{cx - w / 2, cy + h / 2}, {cx - w / 2, cy - h / 2}, {cx + w / 2, cy - h / 2}, {cx + w / 2, cy + h / 2}};
+	if (0 == tri->SpriteTexture(spr, 0)) // after the break: it binds
+		return;
 	tri->CullFace(TRI_NONE);
 	tri->RenderMode(kRenderTransAdd);
 	tri->Begin(TRI_QUADS);
@@ -248,7 +258,7 @@ void H9StHud_Weapon(int type, int clip, int reserve, const char* mode, const cha
 	h9sthud::HudPainter(HudFrame()).DrawWeapon(w);
 }
 
-static const h9sthud::Bar& Cells(const H9StBarCell (*cells)[17], const int* counts, int selCol, int selRow, int heldType)
+static const h9sthud::Bar& Cells(const H9StBarCell (*cells)[H9ST_BAR_ROWS], const int* counts, int selCol, int selRow, int heldType)
 {
 	static h9sthud::Bar b;
 	b = h9sthud::Bar();
@@ -281,7 +291,7 @@ static const h9sthud::Bar& Cells(const H9StBarCell (*cells)[17], const int* coun
 	return b;
 }
 
-void H9StHud_Bar(const H9StBarCell (*cells)[17], const int* counts, int selCol, int selRow, int heldType, const HSPRITE* icons)
+void H9StHud_Bar(const H9StBarCell (*cells)[H9ST_BAR_ROWS], const int* counts, int selCol, int selRow, int heldType, const HSPRITE* icons)
 {
 	cmdui::Ui& ui = HudFrame();
 	h9sthud::Bar b = Cells(cells, counts, selCol, selRow, heldType);
@@ -295,7 +305,18 @@ void H9StHud_Bar(const H9StBarCell (*cells)[17], const int* counts, int selCol, 
 	h9sthud::HudPainter(ui).DrawBar(b, Picture, (void*)icons);
 }
 
-void H9StHud_Carried(const H9StBarCell (*cells)[17], const int* counts, int heldType, const HSPRITE* icons, int level)
+bool H9StHud_KillPicture(const char* weapon, float cx, float cy, float w, float h, unsigned char r, unsigned char g, unsigned char b, int a)
+{
+	const HSPRITE* icons = gHUD.m_TSWeaponBar.Icons();
+	const int type = H9FieldGear_ByKill(weapon);
+	if (type < 0 || !icons[type])
+		return false;
+	if (a > 0)
+		Picture((void*)icons, type, cx, cy, w, h, cmdui::Rgb{r, g, b}, a);
+	return true;
+}
+
+void H9StHud_Carried(const H9StBarCell (*cells)[H9ST_BAR_ROWS], const int* counts, int heldType, const HSPRITE* icons, int level)
 {
 	if (Board() || H9Veh_InSeat()) // as the weapon's cluster under it (H9StHud_Weapon)
 		return;
@@ -304,6 +325,11 @@ void H9StHud_Carried(const H9StBarCell (*cells)[17], const int* counts, int held
 
 void H9StHud_Objective()
 {
+	if (!Board() && H9StHud_SummaryUp())
+	{
+		int x, y, w, h;
+		h9stsum::Painter(H9CmdUi_Frame()).Draw(s_sum, H9Strategy_Model(), gHUD.m_flTime, H9Vgui_MatchBar(x, y, w, h) ? (float)(y + h) : 0.0f);
+	}
 	if (Board()) // it says the sides, their zones and the map itself
 		return;
 	const h9note::Status* s = FreshStatus();
@@ -326,15 +352,52 @@ void H9StHud_Objective()
 	h9sthud::HudPainter::More more;
 	more.sides = H9StNote_Sides().have ? &H9StNote_Sides() : nullptr;
 	more.zone = H9StNote_LiveShown(h9note::LIVE_ZONE);
+	if (more.zone && !H9Commander_IsUp() && H9StGoal_Get().kind == h9goal::G_DESTROY && strstr(more.zone->text, "DESTROY"))
+		more.zone = nullptr; // his goal's strip names the building and how far it is
 	if (Since(s_flForceShown) && s_forceBox.w > 0)
 		more.freeHalf = s_forceBox.x - ScreenWidth / 2 - ui.S(8), more.freeFrom = s_forceBox.y + s_forceBox.h + ui.S(8);
-	const float bottom = h9sthud::HudPainter(ui).DrawObjective(m, &shown, name, (!wave || wave->value != 0.0f) && !H9Respawn_IsUp(), gHUD.m_flTime, 18, true, &s_clusterEnd, &more);
+	// a living soldier needs no wave's clock (cl_h9_st_simple); the respawn screen has its own
+	const bool clock = (!wave || wave->value != 0.0f) && !H9Respawn_IsUp() && !H9StGoal_Simple();
+	const h9goal::Goal& goal = H9StGoal_Get();
+	// laid out twenty times a second, and at once when what is in it changes; drawn as it was in the frames between
+	static H9CmdUiKeep keep;
+	const unsigned key = (more.zone ? 1u : 0u) | (clock ? 2u : 0u) | (H9Commander_IsUp() ? 4u : 0u) | (H9Respawn_IsUp() ? 8u : 0u) | (H9Respawn_OwnsWatch() ? 16u : 0u) |
+		(shown.vote > 0 ? 32u : 0u) | (shown.mutiny > 0 ? 64u : 0u) | (unsigned)goal.kind << 8 | (unsigned)(goal.ent & 0xFFF) << 16;
+	if (H9CmdUi_KeepDraw(keep, key, 0.05f))
+	{
+		s_flShown = gHUD.m_flTime;
+		DrawVote((float)s_h);
+		return;
+	}
+	float bottom = h9sthud::HudPainter(ui).DrawObjective(m, &shown, name, clock, gHUD.m_flTime, 18, true, &s_clusterEnd, &more);
+	// in the ring of the goal's own zone the zone's bar says what happens there: one line, not two
+	// "you come back by yourself": his respawn screen says it larger, and back alive (a second before the next goal comes) it is no longer true
+	bool told = H9StGoal_Get().kind == h9goal::G_SPAWN && (H9Respawn_IsUp() || !H9Respawn_OwnsWatch());
+	float at[3];
+	const float far = H9StGoal_Dist(at);
+	if (more.zone && far >= 0.0f && (H9StGoal_Get().flags & h9goal::F_ATZONE) != 0)
+		for (int i = 1; i <= h9st::MAX_ZONES; i++)
+			told = told || (m.zones[i].have && fabsf(m.zones[i].x - at[0]) < 64.0f && fabsf(m.zones[i].y - at[1]) < 64.0f && far < m.zones[i].radius);
+	if (!H9Commander_IsUp() && !told) // his view has what he does along its bottom
+		bottom = h9goal::Painter(ui).Strip(H9StGoal_Get(), bottom, H9StGoal_Dist(nullptr), gHUD.m_flTime);
+	H9CmdUi_KeepEnd(keep);
 	s_w = (int)(m.sides > 2 && more.width > ui.S(700) ? more.width : ui.S(700));
 	s_x = (ScreenWidth - s_w) / 2;
 	s_y = 0;
 	s_h = (int)bottom;
 	s_flShown = gHUD.m_flTime;
 	DrawVote(bottom);
+}
+
+// Asked before the frame is drawn: what was drawn last (H9StHud_ObjectiveShown) is a frame late as the vote or the match begins.
+bool H9StHud_OwnsBar()
+{
+	if (!H9StHud_On() || Board())
+		return false;
+	if (H9StHud_SummaryUp())
+		return true; // it says who won and how long is left, larger
+	const h9note::Status* s = FreshStatus();
+	return s_vote.Shown(gHUD.m_flTime) || (s && s->ext && s->clock > 0);
 }
 
 bool H9StHud_ObjectiveShown()
@@ -365,6 +428,24 @@ bool H9StHud_VoteMsg(const void* buf, int size)
 		return false;
 	s_vote.at = gHUD.m_flTime;
 	return true;
+}
+
+bool H9StHud_SummaryMsg(const void* buf, int size)
+{
+	const bool was = H9StHud_SummaryUp();
+	if (!h9stsum::Parse(buf, size, gHUD.m_flTime, s_sum))
+		return false;
+	if (!was && H9StHud_SummaryUp())
+		H9StTab_Close(); // a Strategy window left open stood over it for as long as it stays
+	return true;
+}
+bool H9StHud_SummaryUp()
+{
+	return H9StHud_On() && s_sum.Shown(gHUD.m_flTime);
+}
+void H9StHud_SummaryGone()
+{
+	s_sum = h9stsum::Summary();
 }
 
 bool H9StHud_ShieldMsg(const void* buf, int size)

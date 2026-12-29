@@ -294,7 +294,7 @@ static Drive Run(const Type& t, const DriveNet& net, const V3& from, float yaw, 
 		}
 		const int btn = PilotStep(d.p, t, TypeTop(t), d.b, &m, dt);
 		d.sum = d.sum * 31 + btn;
-		DriveStep(t, m, d.b, InputOf(btn, true, false), TypeTop(t), dt);
+		DriveStep(t, m, d.b, PilotInputOf(btn), TypeTop(t), dt);
 		d.steps++;
 		d.lowest = fminf(d.lowest, d.b.origin.z);
 		if (d.b.fall < -250)
@@ -472,7 +472,7 @@ static void TestStates()
 	for (int i = 0; i < 300; i++)
 	{
 		const int btn = PilotStep(p, t, TypeTop(t), b, &m, 0.02f);
-		DriveStep(t, m, b, InputOf(btn, true, false), TypeTop(t), 0.02f);
+		DriveStep(t, m, b, PilotInputOf(btn), TypeTop(t), 0.02f);
 		fastest = fmaxf(fastest, b.mo.speed);
 	}
 	char what[128];
@@ -486,7 +486,7 @@ static void TestStates()
 	for (int i = 0; i < 500; i++)
 	{
 		const int btn = PilotStep(p, t, TypeTop(t), b, &count, 0.02f);
-		DriveStep(t, count, b, InputOf(btn, true, false), TypeTop(t), 0.02f);
+		DriveStep(t, count, b, PilotInputOf(btn), TypeTop(t), 0.02f);
 	}
 	const float perSecond = count.looks / 6.0f / 10.0f;
 	snprintf(what, sizeof(what), "it looks ahead at most ten times a second (%.1f)", perSecond);
@@ -516,6 +516,9 @@ static void TestReplanAndGunner()
 	}
 	// the gunner
 	Expect(GunnerScore(1000, GUN_VEHICLE, true) < GunnerScore(800, GUN_INFANTRY, true), "the cannon goes for a vehicle before nearer infantry");
+	Expect(GunnerReaches(1900, GUN_INFANTRY, false, 2000) && !GunnerReaches(2100, GUN_INFANTRY, false, 2000), "an MG takes men within their reach only");
+	Expect(GunnerReaches(3400, GUN_VEHICLE, false, 2000) && GunnerReaches(3400, GUN_INFANTRY, false, 0) && GunnerReaches(5000, GUN_INFANTRY, true, 2000) &&
+		!GunnerReaches(3600, GUN_VEHICLE, false, 0), "a vehicle, a cannon, and 0 are by the gun's own reach");
 	Expect(GunnerScore(1000, GUN_INFANTRY, false) < GunnerScore(800, GUN_VEHICLE, false), "an MG goes for infantry before a nearer vehicle");
 	Expect(GunnerFires(2.0f, GUN_SETTLE, true, 2000) && !GunnerFires(2.0f, GUN_SETTLE * 0.5f, true, 2000), "laid and settled it fires; not before");
 	Expect(!GunnerFires(3.0f, 1.0f, true, 2000) && GunnerFires(3.0f, 1.0f, false, 2000), "the cannon wants 2.5 degrees, an MG 5");
@@ -802,7 +805,7 @@ struct Traffic
 					PilotReplanned(c.p, way, n);
 				}
 				const int btn = PilotStep(c.p, *c.t, TypeTop(*c.t), c.b, &w, dt);
-				DriveStep(*c.t, w, c.b, InputOf(btn, true, false), TypeTop(*c.t), dt);
+				DriveStep(*c.t, w, c.b, PilotInputOf(btn), TypeTop(*c.t), dt);
 				struck += w.struck;
 				rammed = Max(rammed, w.rammed);
 				if (Len(w.pushed) > 0)

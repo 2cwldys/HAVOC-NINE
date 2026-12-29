@@ -52,8 +52,8 @@ void PrecacheAllTSWeapons()
 			H9EntMover_Precache(); // H9: EntMod's phaser: the view model alone, and only where EntMod runs
 			continue;
 		}
-		if (TS_IsStrategyTool(i) && !TS_ToolHere(i))
-			continue; // H9: Strategy's tools, only on a Strategy map, the Engineer's two kits on a match map too
+		if (TS_IsStrategyOnly(i) && !TS_ToolHere(i))
+			continue; // H9: Strategy's tools and army guns, only on a Strategy map, the Engineer's two kits on a match map too
 		const s_weapon_info *wi = get_weapon_info((tsweapon_t)i);
 		if (wi->pszViewModel)   PRECACHE_MODEL((char *)wi->pszViewModel);
 		if (wi->pszPlayerModel) PRECACHE_MODEL((char *)wi->pszPlayerModel);

@@ -24,6 +24,7 @@
 //
 
 #include "hud.h"
+#include "h9_fieldgear.h"
 #include "h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "parsemsg.h"
@@ -60,6 +61,16 @@ static const int s_weaponColumn[] = {
 	/*44 smartsmg  */ 3, /*45 mininglaser*/4, /*46 flashlight*/ 1, /*47 sapperstorch*/1,
 	/*48 buildkit  */ 1, /*49 medpack   */ 1, /*50 sentrykit */ 1, /*51 satchel   */ 1,
 	/*52 entmover  */ 1, /*53 teleporter*/ 1,
+	/*54 halcyon   */ 4,
+	/*55 ripsaw    */ 4,
+	/*56 kestrel   */ 3,
+	/*57 jackal    */ 3,
+	/*58 monsoon   */ 4,
+	/*59 mauler    */ 4,
+	/*60 meridian  */ 4,
+	/*61 vulture   */ 4,
+	/*62 warden    */ 2,
+	/*63 breaker   */ 4,
 };
 
 // Per-tsweapon_t select-grid row (0..16), each weapon's s_weapon_info +0x85 byte, read from every
@@ -83,6 +94,16 @@ static const int s_weaponRow[] = {
 	/*49 medpack   */ 10, /*50 sentrykit */ 11, /*51 satchel   */ 12, // and the medpack, the sentry kit and the satchel, the rows after them
 	/*52 entmover  */ 13, // EntMod's entity mover, the row after those
 	/*53 teleporter*/ 14, // Strategy's teleporter kit, the next one (16 is the shield's)
+	/*54 halcyon   */ 16, // the rifles' last row in TS's 17; the army guns after it need H9ST_BAR_ROWS
+	/*55 ripsaw    */ 17,
+	/*56 kestrel   */ 9,
+	/*57 jackal    */ 10,
+	/*58 monsoon   */ 18,
+	/*59 mauler    */ 19,
+	/*60 meridian  */ 20,
+	/*61 vulture   */ 21,
+	/*62 warden    */ 11,
+	/*63 breaker   */ 22,
 };
 
 // Per-tsweapon_t icon sprite base name → sprites/weapons/<name>.spr (the files the
@@ -102,6 +123,8 @@ static const char* const s_spriteName[] = {
 	"satchel", // 51: Strategy's satchel, its own picture once it is drawn (none: its name)
 	"entmover", // 52: EntMod's entity mover, its own picture (EntMod4, p_phaser.mdl through smartpistol's hudsprite.mjs)
 	"teleporter", // 53: Strategy's teleporter kit, its own picture (export-weapons/teleporter/build/previews.mjs)
+	"halcyon", // 54: the HR-7 Halcyon, its own picture (export-weapons/halcyon, through smartpistol's hudsprite.mjs)
+	"ripsaw", "kestrel", "jackal", "monsoon", "mauler", "meridian", "vulture", "warden", "breaker", // 55 to 63: the other army guns, likewise
 };
 // Strategy: his combat shield is the last cell of the tools' column while he has one (h9_sthud.h H9ST_BAR_SHIELD)
 static const int SHIELD_COL = 1, SHIELD_ROW = 16;
@@ -213,6 +236,18 @@ void CHudTSWeaponBar::Think()
 	// (key 0 / cancelselect) — there is no timer-based close (FUN_1004f220 / FUN_1004d2cf).
 }
 
+static const int GEAR[3] = {TSW_M61, TSW_KNIFE, TSW_KATANA};
+
+const HSPRITE* CHudTSWeaponBar::Icons()
+{
+	// one id for two launchers: the server tells whoever has the light one that it holds a single rocket (ts_mechrocket.cpp)
+	m_hIcon[TSW_MECHROCKET] = m_hLauncher[m_hLauncher[1] != 0 && get_weapon_info(TSW_MECHROCKET)->iClip == 1 ? 1 : 0];
+	const bool own = H9FieldGear_Here();
+	for (int i = 0; i < 3; i++)
+		m_hIcon[GEAR[i]] = own && m_hGear[i] != 0 ? m_hGear[i] : m_hGearTS[i];
+	return m_hIcon;
+}
+
 bool CHudTSWeaponBar::VidInit()
 {
 	if (!H9VidInit_Resize())
@@ -231,6 +266,13 @@ bool CHudTSWeaponBar::VidInit()
 			continue;
 		sprintf(path, "sprites/weapons/%s.spr", s_spriteName[t]);
 		m_hIcon[t] = SPR_Load(path);
+	}
+	static const char* const gear[3] = {"frag", "trenchknife", "saber"};
+	for (int i = 0; i < 3; i++)
+	{
+		m_hGearTS[i] = m_hIcon[GEAR[i]];
+		sprintf(path, "sprites/weapons/%s.spr", gear[i]);
+		m_hGear[i] = SPR_Load(path);
 	}
 	m_hLauncher[0] = m_hIcon[TSW_MECHROCKET];
 	m_hLauncher[1] = SPR_Load("sprites/weapons/lightrocket.spr");
@@ -346,7 +388,7 @@ int CHudTSWeaponBar::FindOwned(int from, bool fNext, int colOnly) const
 // The grid cell (row, column): the owned weapon there, or -1 (client.dll this+0x164).
 int CHudTSWeaponBar::CellType(int row, int col) const
 {
-	if (row < 0 || row > 16 || col < 0 || col > 10)
+	if (row < 0 || row >= H9ST_BAR_ROWS || col < 0 || col > 10)
 		return -1;
 	for (int t = 0; t < TSW_COUNT_LOCAL && t < TSW_COUNT; t++)
 	{
@@ -455,9 +497,9 @@ void CHudTSWeaponBar::SelectSlot(int slot)
 		{
 			bool found = false;
 			int row = m_selRow + 1;
-			if (row > 16)
+			if (row >= H9ST_BAR_ROWS)
 				row = 1;
-			for (; row < 17 && !found; row++)
+			for (; row < H9ST_BAR_ROWS && !found; row++)
 			{
 				if (CellType(row, m_selCol) != -1)
 				{
@@ -470,7 +512,7 @@ void CHudTSWeaponBar::SelectSlot(int slot)
 				m_selRow = 1;
 				if (CellType(1, slot) == -1)
 				{
-					while (m_selRow < 17)
+					while (m_selRow < H9ST_BAR_ROWS)
 					{
 						m_selRow++;
 						if (CellType(m_selRow, slot) != -1)
@@ -485,7 +527,7 @@ void CHudTSWeaponBar::SelectSlot(int slot)
 			if (CellType(0, slot) == -1)
 			{
 				bool found = false;
-				while (!found && ++m_selRow <= 16)
+				while (!found && ++m_selRow < H9ST_BAR_ROWS)
 					found = CellType(m_selRow, slot) != -1;
 				if (!found)
 					m_selRow = 1;
@@ -497,7 +539,7 @@ void CHudTSWeaponBar::SelectSlot(int slot)
 	}
 
 	int row = m_selRow + 1;
-	if (row > 16)
+	if (row >= H9ST_BAR_ROWS)
 		row = 0;
 	m_selRow = row;
 	do
@@ -505,7 +547,7 @@ void CHudTSWeaponBar::SelectSlot(int slot)
 		const int at = CellType(row, slot);
 		if (at != -1 && at != H9ST_BAR_SHIELD) // at once and with no look: the keys walk the weapons, the wheel reaches the shield
 			break;
-		if (++row > 16)
+		if (++row >= H9ST_BAR_ROWS)
 			row = 0;
 	} while (m_selRow != row);
 	m_selRow = row;
@@ -544,8 +586,7 @@ void CHudTSWeaponBar::CloseSelect()
 
 bool CHudTSWeaponBar::Draw(float flTime)
 {
-	// one id for two launchers: the server tells whoever has the light one that it holds a single rocket (ts_mechrocket.cpp)
-	m_hIcon[TSW_MECHROCKET] = m_hLauncher[m_hLauncher[1] != 0 && get_weapon_info(TSW_MECHROCKET)->iClip == 1 ? 1 : 0];
+	Icons();
 	// client.dll's weapon bar Draw (0x1004d3f0) draws the bar after the laser dot, only while nohud is 0
 	// and the player is neither dead for the HUD nor spectating; with the select open (and no demo
 	// playing) in full, else passively.
@@ -597,11 +638,11 @@ int CHudTSWeaponBar::ShowEquipment() const
 // level: 0 the open bar, else the shut one's cl_showequipment.
 void CHudTSWeaponBar::DrawStrategyBar(int level)
 {
-	static H9StBarCell cells[5][17];
+	static H9StBarCell cells[5][H9ST_BAR_ROWS];
 	int counts[5] = {}, selRow = -1;
 	for (int col = 1; col <= 5; col++)
 	{
-		for (int row = 0; row < 17; row++)
+		for (int row = 0; row < H9ST_BAR_ROWS; row++)
 		{
 			const int t = CellType(row, col);
 			if (t < 0)
@@ -672,7 +713,7 @@ void CHudTSWeaponBar::DrawBar(bool passive)
 		}
 
 		int y = 0x1c;
-		for (int row = 0; row < 17; row++)
+		for (int row = 0; row < H9ST_BAR_ROWS; row++)
 		{
 			const int t = CellType(row, col);
 			if (t < 0)
@@ -775,7 +816,7 @@ int CHudTSWeaponBar::DrawnBottom(int x0, int x1) const
 		if (!passive && bottom < 0x1c)
 			bottom = 0x1c;
 		int cells = 0;
-		for (int row = 0; row < 17; row++)
+		for (int row = 0; row < H9ST_BAR_ROWS; row++)
 		{
 			if (CellType(row, col) >= 0)
 				cells++;

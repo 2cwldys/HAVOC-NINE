@@ -284,6 +284,22 @@ game's own ids are 0 to 37, the PPSh-41's 39, the laser rifle's 40, the Mech lau
   Mining Laser           3  #
 
 
+5b. STRATEGY'S OWN GUNS (h9_st_ maps alone; docs\STRATEGY.txt 10.2a)
+--------------------------------------------------------------------
+
+  id  weapon        damage  seconds a shot
+  54  Halcyon           31           0.085
+  55  Ripsaw            37           0.100
+  56  Kestrel           21           0.066
+  57  Jackal            28           0.095
+  58  Monsoon           29           0.092
+  59  Mauler            36           0.120
+  60  Meridian          95           1.000
+  61  Vulture          125           1.400
+  62  Warden            30           0.130
+  63  Breaker           12 a pellet  0.225
+
+
 6. WHERE THE NUMBERS LIVE
 -------------------------
 

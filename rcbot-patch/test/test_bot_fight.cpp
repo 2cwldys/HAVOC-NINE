@@ -20,7 +20,7 @@ extern "C" int run()
 	}
 	for (const Gun& g : GUNS)
 	{
-		const int r = rounds(g);
+		const int r = rounds(g, 1200.0f);
 		const float p = pause(g, r);
 		is(r >= BURST_LEAST && r <= BURST_MOST && p >= PAUSE_LEAST && p < 1.0f, "a burst and a pause of a sensible length");
 		// fired as the game fires: the clip runs down while held; 4 s of it
@@ -66,6 +66,50 @@ extern "C" int run()
 		is(half.x > 190.0f && half.x < 210.0f && half.z > 60.0f, "0.4 s left: on its way");
 		is(full.x > 500.0f && full.z < 5.0f, "the whole fuse: on the floor");
 	}
+	// walls and hulls: near with a gun, as far as it sees with a loaded launcher
+	is(fight::worthRounds(600.0f, false) && fight::worthRounds(1200.0f, false), "a wall near by");
+	is(!fight::worthRounds(1201.0f, false) && !fight::worthRounds(3500.0f, false), "none far off with a gun");
+	is(fight::worthRounds(3500.0f, true), "a rocket goes farther");
+	// the aim: on him before a shot, and as fast at 12 frames a second as at 100
+	is(fight::settleWithin(16.0f, 1000.0f) > 0.9f && fight::settleWithin(16.0f, 1000.0f) < 1.2f, "a man at 1000 units: a degree");
+	is(fight::settleWithin(fight::HEAD_HALF, 1000.0f) < 0.6f, "a head over a wall: half a degree");
+	is(fight::steadies(0.0f) > 1.1f && fight::steadies(1.0f) < 0.8f && fight::steadies(60.0f) > 0.4f, "its hand gets steadier, never quite still");
+	{
+		fight::Halt h;
+		is(!h.step(false, false, 10.0f) && h.step(true, false, 10.1f) && h.step(true, false, 12.0f), "it stands to fire");
+		is(!h.step(true, false, 12.6f) && !h.step(true, false, 13.5f) && h.step(true, false, 14.0f), "goes on a little, stands again");
+		is(h.step(true, true, 14.5f) && h.step(true, false, 15.0f) && !h.step(true, false, 15.2f), "hit: it goes on sooner");
+		is(!h.step(false, false, 20.0f) && h.step(true, false, 20.1f) && !h.step(false, false, 20.2f), "nobody there any more: it goes on at once");
+		is(h.step(true, false, 1.0f), "a new map's clock");
+	}
+	is(fight::settleWithin(16.0f, 40.0f) == fight::SETTLE_WIDEST && fight::settleWithin(16.0f, 8000.0f) == fight::SETTLE_LEAST, "within bounds");
+	for (const float d : { 2.0f, 7.5f, 12.0f })
+	{
+		float slow = 100.0f, fast = 100.0f;
+		for (int i = 0; i < 5; i++)
+			slow -= slow / fight::turnDivisor(d, 0.08f);
+		for (int i = 0; i < 40; i++)
+			fast -= fast / fight::turnDivisor(d, 0.01f);
+		is(std::fabs(slow - fast) < 0.1f, "the same after 0.4 s, whatever the frame");
+		is(std::fabs(fight::turnDivisor(d, 0.01f) - d) < 0.01f, "unchanged at 100 frames a second");
+	}
+	is(fight::turnDivisor(1.0f, 0.05f) == 1.0f && fight::turnDivisor(12.0f, 5.0f) >= 1.0f, "never past him");
+	// how far a gun fights: shotgun, submachine gun, rifle, sniper's rifle
+	is(fight::reachOf(63) < fight::reachOf(56) && fight::reachOf(57) < fight::reachOf(54) && fight::reachOf(55) < fight::reachOf(60), "each farther than the last");
+	is(fight::reachOf(62) == fight::reachOf(22) && fight::reachOf(58) == fight::reachOf(32) && fight::reachOf(61) == fight::reachOf(18), "Strategy's own as TS's of their kind");
+	for (int t = 0; t < 64; t++)
+		is(fight::reachOf(t) > 768.0f, "bursts begin within every gun's reach");
+	for (const fight::Gun& g : fight::GUNS)
+	{
+		// an army gun's burst gets shorter with the distance and never opens far beyond a man's width; the others' stays as long as their kick lets it
+		is(fight::rounds(g, 800.0f) >= fight::rounds(g, 1500.0f) && fight::rounds(g, 1500.0f) >= fight::rounds(g, 2500.0f), "farther, shorter");
+		is(fight::rounds(g, 2500.0f) >= fight::BURST_LEAST, "two at the least");
+		if (g.grow <= 0.0f)
+			is(fight::rounds(g, 2500.0f) == fight::rounds(g), "as before");
+		else
+			is(fight::opened(g, fight::rounds(g, 2000.0f)) > 0.0f && fight::opened(g, 40) <= fight::SPREAD_MOST, "it opens, and not for ever");
+	}
+	is(std::fabs(3.5f + fight::opened(*fight::gunOf(54), 4) * 1000.0f) < 45.0f && fight::rounds(*fight::gunOf(54), 1000.0f) <= 5, "the Halcyon at 1000");
 	std::printf("%d checks, %d failed\n", n, bad);
 	return bad;
 }

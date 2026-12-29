@@ -64,6 +64,8 @@
 #include "bot_frag.h"
 #include "bot_cover.h"
 #include "bot_fight.h"
+#include "bot_march.h"
+#include "bot_detour.h"
 #include "bot_client.h"
 #include "megahal.h"
 #include "bot_ga.h"
@@ -3290,11 +3292,30 @@ public:
 
 	// Bursts, live grenades and where a shot came from (rcbot-patch CHANGE 56, bot.cpp, FIGHTING; bot_fight.h has the rules)
 	bool BurstHold(float fDist);
+	bool AimSettled(float fDist);   // CHANGE 62: its view is on what it fights
+	bool StratAims() const;
+	Vector StratAimAt(const edict_t* pEnemy, float fLead);   // CHANGE 63: what shows of him, led by his way and its own
+	void FireMove();                        // CHANGE 63: it stands to fire, and fires only what can meet its enemy
+	void MarchMove();                       // CHANGE 66: no stunts with Strategy's own movement; the sprint, the crouch and lying down
+	march::State m_March;
+	bool FireLine(const edict_t* pEnemy, float fDist) const;
+	Vector m_vStratAim = Vector(0, 0, 0);   // where it aims
+	Vector m_vStratErr = Vector(0, 0, 0);   // its hand's error: -1 to 1 each way
+	float m_fStratErr = 0.0f;               // the next one from then
+	bool m_bStratHead = false;              // only his head shows
+	bool m_bStratOpen = false;   // and whether nothing stands before that part of him
+	float m_fStratAimed = 0.0f;             // and when it last turned to it
 	void FightThink();
 	void DodgeThink();
 	void DodgeMove();
 
 	fight::State m_Fight;
+
+	// Round what was built in the way on Strategy's maps (rcbot-patch CHANGE 63, bot.cpp, DETOURS; bot_detour.h has the rule)
+	Vector Detour(const Vector& vTo);
+	int DetourStuck();   // CHANGE 64
+
+	detour::State m_Detour;
 
 	// Objective play (rcbot-patch CHANGE 11, bot.cpp, BOT OBJECTIVES): while tsm_bot_objectives is 1 on a map that
 	// ts_assault, ts_uplink or ts_ctf runs, a bot goes to the capture points, fetches and carries the uplink and the

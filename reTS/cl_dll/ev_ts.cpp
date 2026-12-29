@@ -42,6 +42,7 @@
 #include "ts_particles.h"   // TS_ImpactEffect — the byte-ported per-surface impact dispatcher
 #include "ts_bullets.h"     // the client bullet simulation (realbullet / slow motion)
 #include "ts_attachments.h" // TS_AttachPlayerWasAdded — the third-person gun smoke gate
+#include "h9_stimpact.h" // H9 Strategy: what a round strikes sounds like it
 #include "h9_watersounds.h" // H9: splashes, the blast in water, the whizzes, the crack of incoming fire
 #include "h9_body.h" // H9: H9Body_NoteKickEvent (the first-person body, cl_h9_body)
 #include "h9_gestures.h" // H9: the MG42's arm gestures on players' models (cl_h9_gestures)
@@ -53,6 +54,12 @@
 #include "h9_medpack_fx.h"       // H9 Strategy: the medpack's heal effects (EV_H9StWork hands TS_STWORK_HEAL_* to them)
 #include "h9_blade_hud.h" // H9: the katana's directional fight
 
+#include "h9_farfire.h"
+#include "h9_aimview.h" // H9 Strategy: how far a gun is aimed
+#include "../common/h9_aim.h"
+#include "../common/h9_reach.h"
+#include "h9_strategy_hud.h" // H9Strategy_OnMap
+#include "../common/h9_gunflash.h"
 #include <string.h>
 #include <math.h>
 
@@ -87,6 +94,16 @@ static const char* const s_fireSound[] = {
 	/*51*/ nullptr,                   // nor its satchel
 	/*52*/ nullptr,                   // nor EntMod's entity mover
 	/*53*/ nullptr,                   // nor Strategy's teleporter kit
+	/*54*/ "h9/halcyon/fire.wav",     // the HR-7 Halcyon's own report (export-weapons/halcyon/build/make_sounds.py)
+	/*55*/ "h9/ripsaw/fire.wav",
+	/*56*/ "h9/kestrel/fire.wav",
+	/*57*/ "h9/jackal/fire.wav",
+	/*58*/ "h9/monsoon/fire.wav",
+	/*59*/ "h9/mauler/fire.wav",
+	/*60*/ "h9/meridian/fire.wav",
+	/*61*/ "h9/vulture/fire.wav",
+	/*62*/ "h9/warden/fire.wav",
+	/*63*/ "h9/breaker/fire.wav",
 };
 
 // Silenced fire sound, indexed by tsweapon_t — used when the weapon has a SILENCER attached
@@ -123,6 +140,7 @@ static const char* const s_fireSilSound[] = {
 	/*51*/ nullptr, // nor the satchel
 	/*52*/ nullptr, // nor the entity mover
 	/*53*/ nullptr, // nor the teleporter kit
+	/*54*/ nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, // nor the army guns, to 63
 };
 
 // Muzzle-flash grip for tsweapon_t `w`: true = one-handed (pistols + akimbo barrels) -> the small
@@ -203,6 +221,48 @@ static const char* EV_MechGunSound(int idx)
 	return first ? "h9/mechminigun/start.wav" : "h9/mechminigun/fire.wav";
 }
 
+// H9 Strategy: its own guns' larger flash and their tracers (cl_h9_st_gunfx, registered by H9Far_Init; docs\STRATEGY.txt 10.2e)
+static bool ArmyFx(int weaponType)
+{
+	static cvar_t* s_cv = nullptr;
+	if (s_cv == nullptr)
+		s_cv = gEngfuncs.pfnGetCvarPointer("cl_h9_st_gunfx");
+	return TS_IsArmyGun(weaponType) && s_cv != nullptr && s_cv->value != 0.0f;
+}
+
+// One round in three draws a tracer, a machine gun's one in two; none at arm's length, where it would only be a flicker.
+static bool TS_MuzzlePos(int idx, int weaponType, int side, float* pos);
+static void ArmyTracer(int idx, int weaponType, int seed, const Vector& src, const Vector& dir)
+{
+	if (!ArmyFx(weaponType) || TSBullets_RealBullet() || get_weapon_info((tsweapon_t)weaponType)->iPellets > 1 || seed % (TS_IsHeavyMG(weaponType) ? 2 : 3) != 0)
+		return;
+	float muzzle[3];
+	if (!TS_MuzzlePos(idx, weaponType, 0, muzzle))
+		return;
+	Vector end = src + dir * 6000.0f;
+	pmtrace_t tr;
+	gEngfuncs.pEventAPI->EV_SetTraceHull(2);
+	gEngfuncs.pEventAPI->EV_PlayerTrace((float*)&src, end, PM_WORLD_ONLY, -1, &tr);
+	if ((tr.endpos - src).Length() > 400.0f)
+		gEngfuncs.pEfxAPI->R_TracerEffect(muzzle, tr.endpos);
+}
+
+// The army guns' flash for the man who fires: a size on the screen, clear of the crosshair, smaller and fainter aimed (common/h9_gunflash.h).
+extern Vector v_origin, v_angles; // view.cpp: the eye
+static float ArmyFlashScale(int weaponType, bool big, const float* pos, float* light)
+{
+	const float fov = gHUD.m_iFOV > 0 ? (float)gHUD.m_iFOV : 90.0f, now = H9Aim_Fov(fov);
+	const float t = h9flash::TanHalf(now), zoom = h9aim::Of(weaponType).zoom;
+	const float aimed = zoom > 1 ? h9aim::Clamp01((h9flash::TanHalf(fov) / t - 1) / (zoom - 1)) : 0;
+	Vector fwd, right, up, d;
+	AngleVectors(v_angles, fwd, right, up);
+	d = Vector(pos[0], pos[1], pos[2]) - v_origin;
+	const float ahead = V_max(DotProduct(d, fwd), 8.0f);
+	const float x = DotProduct(d, right) / (2 * ahead * t), y = DotProduct(d, up) / (2 * ahead * t);
+	*light = h9flash::Light(aimed);
+	return h9flash::Scale(h9flash::Width(big, sqrtf(x * x + y * y), aimed, gEngfuncs.pfnRandomFloat(-1.0f, 1.0f)), ahead, t);
+}
+
 static void EV_TSMuzzleFlare(int idx, int weaponType, int side, bool silenced)
 {
 	// ALL weapons use the same muzzle flash sprite at the gun's barrel attachment: gun_muzzle.spr when
@@ -246,20 +306,87 @@ static void EV_TSMuzzleFlare(int idx, int weaponType, int side, bool silenced)
 	}
 	else
 	{
-		const float* att0 = TS_PlayerGunAtt(idx, att); // the renderer-fed anchor cache, never cl_entity.attachment
+		const float* own = ArmyFx(weaponType) ? H9_PlayerMuzzle(idx) : nullptr; // H9 Strategy: the muzzle of the gun he holds, long or short
+		const float* att0 = own ? own : TS_PlayerGunAtt(idx, att); // the renderer-fed anchor cache, never cl_entity.attachment
 		pos[0] = att0[0]; pos[1] = att0[1]; pos[2] = att0[2];
 	}
-	const float scale = energy ? 0.75f : rocket ? 1.5f : 0.5f;
+	// H9 Strategy's own guns: a flash of a set size on the screen, two or three frames long, each a picture and a turn of its own; another man's larger still, to
+	// be found by from afar
+	const bool army = !silenced && ArmyFx(weaponType);
+	const bool big = army && (TS_IsHeavyMG(weaponType) || TS_IsHeavySniper(weaponType) || fwi->iPellets > 1);
+	if (army && vmView && (!ent->model || (gHUD.m_iFOV > 0 && gHUD.m_iFOV < 60)))
+		return; // through a scope, or as it comes up: his gun is not drawn, and its muzzle is where it last was
+	float light = 1.0f;
+	const float scale = energy ? 0.75f : rocket ? 1.5f : army ? (vmView ? ArmyFlashScale(weaponType, big, pos, &light) : big ? 1.19f : 0.91f) : 0.5f;
 	// A muzzle flash is a single brief pop — a very short life and NO frame-cycle (FTENT_SPRCYCLE
 	// kept it animating/visible far too long, "slow enough to walk around"). One frame, gone fast.
 	struct tempent_s* flare = gEngfuncs.pEfxAPI->R_TempSprite(pos, vec3_origin, scale, spr,
-		kRenderTransAdd, kRenderFxNoDissipation, 1.0f, energy ? 0.035f : rocket ? 0.06f : 0.01f, 0);
-	if (energy && flare != nullptr)
+		kRenderTransAdd, kRenderFxNoDissipation, light, energy ? 0.035f : rocket ? 0.06f : army ? 0.025f : 0.01f, 0);
+	if ((energy || army) && flare != nullptr)
 	{
 		// one of the sprite's four frames, turned a random way, so that no two shots flash alike
 		flare->entity.curstate.frame = (float)gEngfuncs.pfnRandomLong(0, 3);
 		flare->entity.angles[2] = gEngfuncs.pfnRandomFloat(0.0f, 360.0f);
 	}
+}
+
+// H9 Strategy: an AI soldier (msscript) is no player and has no fire event: the gun that follows him counts his rounds in its last controller
+// (guards.cpp Cmd_Round), which no p_ model has a use for. The renderer notes where the muzzle was as it draws the gun (TS_NpcGunDrawn); every
+// entity passes TS_NpcGunSeen each frame before the temporary ones are stepped, so the flash is on the screen in that same frame. Put there by
+// the renderer, it waited for the next frame, and at 40 frames a second or fewer its 0.025 s were over before it was ever drawn.
+static struct { int model, rounds; float at; float muzzle[3]; } s_npcGun[2048];
+void TS_NpcGunDrawn(int gun, const float* muzzle)
+{
+	if (gun <= 0 || gun >= 2048)
+		return;
+	s_npcGun[gun].at = gEngfuncs.GetClientTime();
+	VectorCopy(muzzle, s_npcGun[gun].muzzle);
+}
+
+bool TS_IsArmyGunModel(const model_t* m)
+{
+	if (!m || 0 != strncmp(m->name, "models/h9/p_", 12))
+		return false;
+	for (int t = TSW_HALCYON; t < TSW_COUNT; t++)
+	{
+		const char* name = TS_IsArmyGun(t) ? get_weapon_info((tsweapon_t)t)->pszPlayerModel : nullptr;
+		if (name && 0 == strcmp(name, m->name))
+			return true;
+	}
+	return false;
+}
+
+static void TS_NpcGunFlash(const char* model, float* muzzle)
+{
+	for (int t = TSW_HALCYON; t < TSW_COUNT; t++)
+	{
+		const s_weapon_info* wi = get_weapon_info((tsweapon_t)t);
+		if (!wi->pszPlayerModel || 0 != strcmp(wi->pszPlayerModel, model))
+			continue;
+		const int spr = ArmyFx(t) ? gEngfuncs.pEventAPI->EV_FindModelIndex("sprites/gun_muzzle2.spr") : 0;
+		if (spr <= 0)
+			return;
+		const bool big = TS_IsHeavyMG(t) || TS_IsHeavySniper(t) || wi->iPellets > 1;
+		if (struct tempent_s* flare = gEngfuncs.pEfxAPI->R_TempSprite(muzzle, vec3_origin, big ? 1.19f : 0.91f, spr, kRenderTransAdd, kRenderFxNoDissipation, 1.0f, 0.025f, 0))
+		{
+			flare->entity.curstate.frame = (float)gEngfuncs.pfnRandomLong(0, 3);
+			flare->entity.angles[2] = gEngfuncs.pfnRandomFloat(0.0f, 360.0f);
+		}
+		return;
+	}
+}
+
+void TS_NpcGunSeen(const cl_entity_t* gun)
+{
+	if (gun->index <= 0 || gun->index >= 2048 || gun->curstate.movetype != MOVETYPE_FOLLOW)
+		return;
+	auto& g = s_npcGun[gun->index];
+	const int rounds = gun->curstate.controller[3];
+	if (g.model != gun->curstate.modelindex)
+		g.model = gun->curstate.modelindex, g.at = -1; // the first sight of it
+	else if (g.rounds != rounds && gun->model && g.at >= 0 && fabs(gEngfuncs.GetClientTime() - g.at) < 0.25f) // drawn just now: its muzzle is known
+		TS_NpcGunFlash(gun->model->name, g.muzzle);
+	g.rounds = rounds;
 }
 
 // Where the firing gun's muzzle is: the viewmodel's attachment for the local player in first person, else the
@@ -279,7 +406,8 @@ static bool TS_MuzzlePos(int idx, int weaponType, int side, float* pos)
 	}
 	else
 	{
-		const float* a = TS_PlayerGunAtt(idx, att);
+		const float* own = ArmyFx(weaponType) ? H9_PlayerMuzzle(idx) : nullptr;
+		const float* a = own ? own : TS_PlayerGunAtt(idx, att);
 		pos[0] = a[0];
 		pos[1] = a[1];
 		pos[2] = a[2];
@@ -308,6 +436,7 @@ void EV_TSBulletHit(int idx, const float* src, const float* end, pmtrace_t& tr, 
 		// (player/monster bbox) -> flesh.
 		physent_t* pe = gEngfuncs.pEventAPI->EV_GetPhysent(tr.ent);
 		char chType = CHAR_TEX_CONCRETE;
+		char thing = 0;
 		bool isBrush = pe && (pe->solid == SOLID_BSP || pe->movetype == MOVETYPE_PUSH || tr.ent == 0);
 		if (isBrush)
 		{
@@ -323,6 +452,14 @@ void EV_TSBulletHit(int idx, const float* src, const float* end, pmtrace_t& tr, 
 		else
 		{
 			chType = CHAR_TEX_FLESH; // player/monster — server already sprays blood
+			// H9 Strategy: a vehicle or a building does not bleed; it sounds by itself where the server does not ring it (h9_stimpact.cpp)
+			if (H9Imp_On())
+			{
+				bool rings = false;
+				thing = H9Imp_Thing(gEngfuncs.pEventAPI->EV_IndexFromTrace(&tr), rings);
+				if (thing != 0 && !rings)
+					chType = thing;
+			}
 		}
 
 		// Bullet-hole decal — laid CLIENT-side, matching the ORIGINAL (its server ShootBulletsPlayer
@@ -371,7 +508,7 @@ void EV_TSBulletHit(int idx, const float* src, const float* end, pmtrace_t& tr, 
 		for (int i = 0; i < 3; i++)
 			pos[i] = tr.endpos[i] + tr.plane.normal[i] * 2.0f;
 
-		TS_ImpactEffect(pos, tr.plane.normal, mode, chType);
+		TS_ImpactEffect(pos, tr.plane.normal, mode, thing != 0 ? thing : chType);
 		if (energy)
 			TSPlasma_Impact(pos, style); // the plasma's glow, on a wall and on a player alike
 
@@ -391,6 +528,8 @@ void EV_TSBulletHit(int idx, const float* src, const float* end, pmtrace_t& tr, 
 				sprintf(ric, TSPlasma_HitSound(style), gEngfuncs.pfnRandomLong(1, 3)); // the plasma's own, no ricochet
 			else
 				sprintf(ric, "debris/ric%d.wav", gEngfuncs.pfnRandomLong(1, 5));
+			if (!energy && H9Imp_On() && !H9Imp_Strike(pos, chType, pitch))
+				return; // H9 Strategy: the surface's own sound, and no ricochet after this one
 			// Entity 0 (the WORLD), so the sound is spatialised AT the impact `pos` and attenuates with
 			// distance (ATTN_NORM) — NOT on the shooter's entity (idx), which would glue it to your ear.
 			// It's a client-side one-shot (no server static-sound spawn), so no "hear it as you approach".
@@ -483,7 +622,7 @@ static int TS_SmartBend(int idx, const Vector& src, const Vector& dir, float tra
 //    path, by the damage (x 8 for caliber 3), swirling for calibers 5, 8 and 13;
 //  - each pellet k = 1..pellets turns the aim by a seeded angle (seed + k, -pi..pi) and radius
 //    1 - u^3 (u seeded seed + k + 1, 0..the caliber's flMult) in the right/up plane scaled by the
-//    spread, and goes the caliber's iMaxTravel. With realbullet on or this client slowed it is handed
+//    spread, and goes the caliber's iMaxTravel (H9: farther on a Strategy map, common/h9_reach.h, as do the 4096s). With realbullet on or this client slowed it is handed
 //    to the client bullet simulation; else it is traced (PM_STUDIO_BOX, the shooter not solid) and a
 //    hit lays its impact and decal and leaves range multiplier x damage x the caliber's flFactor2;
 //  - if that is over 5 (and the mode is not 1, and nothing was handed on), the last pellet goes on up
@@ -498,11 +637,13 @@ static void TS_FireCore(int idx, const Vector& fwd, const Vector& right, const V
 	event_api_t* ev = gEngfuncs.pEventAPI;
 	const bool real = TSBullets_RealBullet();
 	const s_ammo_info* ai = get_ammo_info(caliber);
+	const bool far_ = H9Strategy_OnMap(); // H9: a rifle's round goes on past TS's 8192 there, as on the server (common/h9_reach.h)
+	const float travel = h9reach::Of(caliber, (float)ai->iMaxTravel, far_);
 	pmtrace_t tr;
 
 	if (mode == 2)
 	{
-		Vector end = src + dir * 4096.0f;
+		Vector end = src + dir * h9reach::Through(caliber, far_);
 		ev->EV_SetUpPlayerPrediction(0, 1);
 		ev->EV_PushPMStates();
 		ev->EV_SetSolidPlayers(idx - 1);
@@ -514,7 +655,7 @@ static void TS_FireCore(int idx, const Vector& fwd, const Vector& right, const V
 		return;
 	}
 
-	Vector end = src + dir * 4096.0f;
+	Vector end = src + dir * h9reach::Through(caliber, far_);
 	ev->EV_PlayerTrace((float*)&src, end, PM_STUDIO_BOX, -1, &tr);
 	const Vector hit = tr.endpos;
 	const Vector mid = (src + hit) * 0.5f;
@@ -565,7 +706,7 @@ static void TS_FireCore(int idx, const Vector& fwd, const Vector& right, const V
 		const float y = r * sinf(ang);
 		for (int i = 0; i < 3; i++)
 			s_vecCoreDir[i] = x * right[i] * spreadX + y * up[i] * spreadY + dir[i];
-		end = src + s_vecCoreDir * (float)ai->iMaxTravel;
+		end = src + s_vecCoreDir * travel;
 		if (real)
 		{
 			// H9: the local player's own smart round that would miss homes on a lock (the server's FireBullet does the same)
@@ -582,7 +723,7 @@ static void TS_FireCore(int idx, const Vector& fwd, const Vector& right, const V
 				unit = unit.Normalize();
 				Vector smartHit;
 				if (TS_SmartMiss(straight))
-					homing = TS_SmartBend(idx, src, unit, (float)ai->iMaxTravel, smartHit);
+					homing = TS_SmartBend(idx, src, unit, travel, smartHit);
 				ev->EV_PopPMStates();
 				if (homing)
 					TSSmart_NoteOwnBend();
@@ -601,7 +742,7 @@ static void TS_FireCore(int idx, const Vector& fwd, const Vector& right, const V
 		if (mode != 2 && TS_IsSmartWeapon(s_iCoreWeapon) && TS_SmartMiss(tr))
 		{
 			Vector smartHit;
-			if (TS_SmartBend(idx, src, s_vecCoreDir, (float)ai->iMaxTravel, smartHit))
+			if (TS_SmartBend(idx, src, s_vecCoreDir, travel, smartHit))
 			{
 				TSSmart_Curve(src, s_vecCoreDir, smartHit);
 				TSSmart_NoteOwnBend();
@@ -1335,7 +1476,7 @@ void EV_TSReload(event_args_t* args)
 	{
 		// the per-shell shuck — heard by everyone, the loader included
 		gEngfuncs.pEventAPI->EV_PlaySound(idx, args->origin, CHAN_WEAPON,
-			"weapons/insert-shell.wav", TS_MeleeVolume(), 0.8f, 0, TS_MeleeSoundPitch());
+			weaponType == TSW_BREAKER ? "h9/breaker/insert.wav" : "weapons/insert-shell.wav", TS_MeleeVolume(), 0.8f, 0, TS_MeleeSoundPitch());
 		return;
 	}
 	if (phase == 10)
@@ -1604,6 +1745,7 @@ void EV_TSFire(event_args_t* args)
 		TS_FireCore(idx, fwd, right, up, (unsigned char)wi->iPellets, vecSrc, fwd, args->fparam1, args->fparam2,
 			wi->flDamage, wi->iKnifeType, (unsigned char)wi->iCaliber, args->bparam2);
 		s_iCoreWeapon = -1;
+		ArmyTracer(idx, weaponType, args->bparam2, vecSrc, s_vecCoreDir);
 	}
 
 	// The silenced flag = iparam2 & 1 (dossier-attachments §1b/§5 — the fire-sound alt branch
@@ -1629,6 +1771,8 @@ void EV_TSFire(event_args_t* args)
 		gEngfuncs.pEventAPI->EV_PlaySound(idx, origin, CHAN_WEAPON, snd,
 			silShot ? gEngfuncs.pfnRandomFloat(0.84f, 0.92f) : VOL_NORM,
 			silShot ? ATTN_NORM * 2.0f : ATTN_NORM, 0, pitch);
+		if (!silenced)
+			H9Far_Shot(idx, weaponType, origin, slow); // H9 Strategy: how it sounds from far away (h9_farfire.cpp)
 	}
 }
 
@@ -1723,6 +1867,8 @@ void EV_TSFireLinked(event_args_t* args)
 		gEngfuncs.pEventAPI->EV_PlaySound(idx, origin, CHAN_WEAPON, snd,
 			silShot ? gEngfuncs.pfnRandomFloat(0.84f, 0.92f) : VOL_NORM,
 			silShot ? ATTN_NORM * 2.0f : ATTN_NORM, 0, pitch);
+		if (!silenced)
+			H9Far_Shot(idx, weaponType, origin, H9ImplantFx_SoundSlow(idx)); // H9 Strategy: how it sounds from far away (h9_farfire.cpp)
 	}
 }
 

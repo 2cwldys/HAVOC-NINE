@@ -3,6 +3,7 @@
 // the radar, the crosshair, the panels at the top right, the Strategy window and the commander's view, at 800x600 to 2560x1440.
 //   cl /std:c++17 /EHsc /I.. stnote_test.cpp && stnote_test.exe
 #include "../h9_stnote_calc.h"
+#include "../h9_stsum_v2.h"
 #include "../h9_stnote_draw.h"
 #include "../h9_commander_calc.h"
 
@@ -458,7 +459,40 @@ static void TestSides()
 	CHECK(ParseSides(told, sizeof(told), s) && s.out == 2 && s.holding == 4 && s.zones[4] == 1);
 	const unsigned char odd[] = {OP_SIDES, 7, 0, 3, 2, 1, 1, 4, 255, 9, 2, 1, 255, 9};
 	CHECK(ParseSides(odd, sizeof(odd), s) && s.out == 15 && s.holding == 0);
-	CHECK(ParseSides(b, sizeof(b), s) && s.commander[3] == 0 && s.zones[4] == 0 && s.out == 0);
+	CHECK(ParseSides(b, sizeof(b), s) && s.commander[3] == 0 && s.zones[4] == 0 && s.out == 0 && !s.score);
+	// a match won by tickets: after the two sides' own, or after the four's
+	const unsigned char by2[] = {OP_SIDES, 128, 0, 3, 4, 1, 1, 2, 1, 0x08, 0x07, 1, 0x2C, 0x01, 20, 0};
+	CHECK(ParseSides(by2, sizeof(by2), s) && s.score && s.left == 1800 && s.bleeds == 1 && s.tickets[1] == 300 && s.tickets[2] == 20 && s.commander[3] == 0 && s.running);
+	const unsigned char key[] = {OP_SIDES, 128, 0, 3, 4, 1, 1, 2, 1, 0x08, 0x07, 1, 0x2C, 0x01, 20, 0, 5};
+	CHECK(s.key == 0 && ParseSides(key, sizeof(key), s) && s.key == 5 && s.tickets[2] == 20 && s.left == 1800);
+	CHECK(ParseSides(by2, sizeof(by2), s) && s.key == 0);
+	{
+		// the match's summary: its head, then a side's best
+		h9stsum::Summary u;
+		const unsigned char early[] = {22, 1, 0};
+		CHECK(!h9stsum::Parse(early, sizeof(early), 5.0f, u)); // a side's best before the head
+		const unsigned char head[] = {22, 0, 2, 1, 1, 15, 0x5D, 0x06, 2, 0, 0, 3, 61, 0, 4, 5, 88, 0, 6, 70, 0, 2, 5, 7, 1, 3, 2, 24, 'w', 'h', 'y', 0};
+		CHECK(h9stsum::Parse(head, sizeof(head), 5.0f, u) && u.winner == 2 && u.own == 1 && u.score && u.secs == 1629 && u.side[2].tickets == 88 && u.side[2].kills == 70 && u.side[1].buildings == 4);
+		CHECK(u.me.kills == 7 && u.me.zones == 3 && u.place == 2 && u.of == 24 && 0 == strcmp(u.why, "why") && u.Shown(6.0f) && !u.Shown(4.0f));
+		const unsigned char best[] = {22, 2, 2, 9, 1, 2, 0, 'A', 0, 8, 2, 1, 1, 'B', 'c', 0};
+		CHECK(h9stsum::Parse(best, sizeof(best), 5.0f, u) && u.n[2] == 2 && u.best[2][1].me && 0 == strcmp(u.best[2][1].name, "Bc") && u.n[1] == 0);
+		const int hold = u.hold;
+		CHECK(u.Shown(5.0f) && u.Shown(5.0f + hold + h9stsum::TAIL - 0.1f) && !u.Shown(5.0f + hold + h9stsum::TAIL)); // on past its seconds, not for ever
+		{
+			h9stsum::Summary over = u;
+			const unsigned char gone[] = {22, 0, 0, 0, 1, 0, 0, 0, 0};
+			CHECK(h9stsum::Parse(gone, sizeof(gone), 9.0f, over) && over.winner == 2 && over.Shown(5.0f + hold - 0.1f) && !over.Shown(5.0f + hold)); // the match left its end
+		}
+		CHECK(!h9stsum::Parse(best, sizeof(best) - 1, 5.0f, u) && !h9stsum::Parse(head, sizeof(head) - 1, 5.0f, u) && u.winner == 2);
+	}
+	s.at = 10.0f;
+	CHECK(s.Left(10.0f) == 1800 && s.Left(15.5f) == 1795 && s.Left(5000.0f) == 0);
+	CHECK(!ParseSides(by2, sizeof(by2) - 1, s) && s.tickets[1] == 300);
+	const unsigned char endless[] = {OP_SIDES, 128, 0, 3, 4, 1, 1, 2, 1, 0xFF, 0xFF, 0, 5, 0, 6, 0};
+	CHECK(ParseSides(endless, sizeof(endless), s) && s.score && s.Left(99.0f) == -1);
+	const unsigned char by4[] = {OP_SIDES, 7, 0, 3, 2, 1, 1, 4, 255, 9, 2, 1, 2, 0, 1, 60, 0, 12, 1, 0, 2, 0, 3, 0, 4, 0};
+	CHECK(ParseSides(by4, sizeof(by4), s) && s.score && s.out == 2 && s.bleeds == 12 && s.tickets[4] == 4 && s.left == 60);
+	CHECK(ParseSides(told, sizeof(told), s) && !s.score && s.tickets[1] == 0);
 }
 
 static void TestStatusAndLive()
@@ -575,6 +609,8 @@ static void TestRouter()
 	CHECK(0 == strcmp(n.title, "Admin") && 0 == strcmp(n.detail, "Admin: map changes"));
 	CHECK(RouteLine("Get out of the red ring\nNOW", true, n));
 	CHECK((n.flags & F_PERSONAL) && 0 == strcmp(n.title, "Notice") && 0 == strcmp(n.detail, "Get out of the red ring NOW"));
+	CHECK(RouteLine("MG Tower\nattack fires, the mouse aims", true, n)); // a short first line is the heading
+	CHECK(0 == strcmp(n.title, "MG Tower") && 0 == strcmp(n.detail, "attack fires, the mouse aims"));
 	CHECK(RouteLine("[LANCE] ORBITAL STRIKE INBOUND", false, n) && n.kind == K_LANCE);
 	CHECK(RouteLine("[Siege] hold the gate", false, n) && 0 == strcmp(n.title, "Siege"));
 	CHECK(RouteLine("[] x", false, n) && 0 == strcmp(n.detail, "[] x"));

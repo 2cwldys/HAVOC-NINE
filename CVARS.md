@@ -313,21 +313,36 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_shovepose` | `1` | a shove or a press (h9_shovemod) moves the player's arms, in your own view and on every player you see (1); 0: no arm moves for either. | client library |
 | `cl_h9_show_reinforce` | `1` | the line that counts down this side's next respawn wave (1); 0 hides it, whatever the server's tsm_show_reinforce says | client library |
 | `cl_h9_splashes` | `1` | a foot in a rain puddle splashes (1): drops that arc out and fall, a ring and a quiet wet step, more at a run and from a landing, hardly any crouched; a foot in a fresh pool of blood | client library |
+| `cl_h9_st_aim_sens` | `1` | the mouse while aiming: 1 slowed as much as the view is closer, less slower. | client library |
+| `cl_h9_st_aim_toggle` | `0` | Strategy, aiming its own guns: 0 hold attack2, 1 press it to aim and again to stop. | client library |
+| `cl_h9_st_blast` | `1` | Strategy: 1 the fire of a blast is short and its smoke thin and grey, 0 as TS's. | client library |
+| `cl_h9_st_callouts` | `0.8` | Strategy: how loud the side's voice on the radio is (0.8); 0 off. | client library |
 | `cl_h9_st_cam_dist` | `5000` | the commander's view: the camera's distance as it opens (5000); the wheel changes it. | client library |
 | `cl_h9_st_cam_edge` | `1` | the commander's view: 1 the cursor at the screen's edge pans; 0 not. | client library |
 | `cl_h9_st_cam_pitch` | `60` | Strategy's commander's view: how far down the camera looks (60; 90 straight down). | client library |
 | `cl_h9_st_cam_speed` | `1` | the commander's view: how fast it pans (1). | client library |
 | `cl_h9_st_chatsound` | `1` | Strategy: a soft sound when another player writes in chat (1); 2 for team chat only; 0 the game's own sound. | client library |
 | `cl_h9_st_chatsound_volume` | `0.5` | how loud it is (0.5). | client library |
+| `cl_h9_st_farfire` | `1` | Strategy: guns and explosions far away have a dull, late sound of their own: its volume (1), 0 off. | client library |
+| `cl_h9_st_gunfx` | `1` | Strategy's own ten guns: a larger muzzle flash, and tracers: 1 on, 0 as TS's guns. | client library |
+| `cl_h9_st_gunsway` | `1` | Strategy: how much the army guns trail a turn, lean into a sidestep and dip on landing in one's own hands; less while aiming, 0 none. | client library |
+| `cl_h9_st_hints` | `1` | Strategy's hints (1): a card with the keys the first times you take a seat, stand in a zone and so on; 0 none. | client library |
+| `cl_h9_st_hints_seen` | (empty) | how often you have seen each hint; the game keeps it. | client library |
+| `cl_h9_st_hitmark` | `1` | Strategy: a marker at the crosshair and a quiet sound when your shot hurts an enemy: white a man, gold his head, amber corners a machine, grey nothing done, red the last | client library |
+| `cl_h9_st_hitmark_volume` | `0.7` | how loud that sound is (0.7); 0 the marker alone. | client library |
+| `cl_h9_st_impacts` | `1` | Strategy: a round sounds like what it strikes (earth, stone, metal, wood), sparks on machines and buildings, and snaps past when it was fired from afar: 1 on, 0 as TS. | client library |
 | `cl_h9_st_markers` | `1` | Strategy's world markers, 1 the glow and the icons, 2 the icons alone, 0 off | client library |
+| `cl_h9_st_mix` | `1` | Strategy's sound mix: the loud sounds share a budget, the radio gets room, steps stand out: 1 on, 0 the engine's plain sum, 2 on and its state in the console twice a second. | client library |
+| `cl_h9_st_motd` | `0` | Strategy maps: the server's welcome text comes by itself at a join, before the window to pick a side (1), or not (0; the motd command shows it any time). | client library |
 | `cl_h9_st_notices` | `1` | Strategy's notices as popups (1): the side's news (a vehicle or building lost, a zone taken, research done, the commander, the Lance...) as toasts under the radar at the | client library |
-| `cl_h9_st_notices_max` | `3` | the notices on show at once (3); more wait in one "more notices" toast and the history. | client library |
+| `cl_h9_st_notices_max` | `3` | the notices on show at once (3; at most 2 for a plain soldier, cl_h9_st_simple 1); more wait in one "more notices" toast and the history. | client library |
 | `cl_h9_st_notices_sound` | `1` | a soft sound for each new notice, by its priority (1); 0 silent. | client library |
 | `cl_h9_st_plates` | `1` | Strategy: name and health over teammates and your side's vehicles, more under the crosshair (1); 0 the old green names and dots. | client library |
 | `cl_h9_st_radar` | `1` | Strategy's round radar at the top right (1): nodes, zones in their holders' colours, your side's players, vehicles, truck and buildings, the enemies your side has spotted and the | client library |
 | `cl_h9_st_radar_range` | `4000` | the radar's radius in units: 2000, 4000 or 8000 | client library |
 | `cl_h9_st_radar_rotate` | `1` | 1: the radar turns with your view, what is ahead is up; 0: north is up. | client library |
 | `cl_h9_st_radar_size` | `22` | the radar's diameter in percent of the screen's height (22). | client library |
+| `cl_h9_st_simple` | `1` | a plain soldier's screen (1): no next wave clock while you live, no dots for the AI units' ways, only the ore nodes near you, and the commander's calm notices only in the | client library |
 | `cl_h9_st_teamcolors` | `1` | Strategy: vehicles and buildings of a side whose colour is not the shipped blue or red (st_side1_color to st_side4_color) wear that colour and its emblem (1); 0 as the models | client library |
 | `cl_h9_st_ui` | `1` | the new look of Strategy's HUD, command view, scoreboard and E menus (1); 0: the look of before. | client library |
 | `cl_h9_st_uiscale` | `1` | the size of Strategy's screens and HUD (1). | client library |
@@ -354,17 +369,20 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_ui_opacity` | `1` | how solid the panels of the HUD and the windows are (1; Customize, Game options); text, icons and bars stay as they are. | client library |
 | `cl_h9_uinfo_pack` | `1` | 1 (default): H9's one-flag userinfo keys (_h9corpse, _h9wx, _msabil, ...) go to a server that reads it as ONE key, _h9f, which leaves room in the userinfo for TS's team key; 0 sends | client library |
 | `cl_h9_usehint` | `1` | beside the crosshair stands what your use key does with what you look at, "Press E to use" (1); 0: only the server's own texts say it. | client library |
-| `cl_h9_veh_chase` | `0` | Strategy's vehicles: 0 your view from your seat's eye, 1 from behind the vehicle (R in a vehicle switches it). | client library |
+| `cl_h9_veh_chase` | `0` | Strategy's vehicles, in a seat that lays a gun: 0 the view is its sight, 1 from behind the vehicle (R in such a seat switches it). | client library |
+| `cl_h9_veh_chase_drive` | `1` | the same for the driver and the passengers: 1 (the default) from behind the vehicle, 0 the seat's eye. | client library |
 | `cl_h9_veh_crew` | `1` | the people in a vehicle's open seats: 1 each player's own model, his hands on the gun or the wheel; 0 nobody (the buggy keeps its own figures). | client library |
 | `cl_h9_veh_debug` | `0` | Strategy's vehicles: 1 writes the state of the driver's prediction on his HUD. | client library |
 | `cl_h9_veh_dust` | `2` | what a vehicle's wheels and tracks throw up: snow, sand or dirt in the ground's own colour, spray on wet ground (2); 1 half as much, 0 none. | client library |
 | `cl_h9_veh_flash` | `1` | the fire, light and smoke at the muzzle of a vehicle's gun: 1 on, 0 off. | client library |
+| `cl_h9_veh_follow` | `1` | 1: the driver's and passengers' view turns with the vehicle, and comes round behind it when the mouse is left alone; 0 it stays where it looked. | client library |
 | `cl_h9_veh_fx` | `1` | exhaust from every vehicle in view, and what its wheels throw up: 1 on, 0 off. | client library |
 | `cl_h9_veh_hud` | `1` | the vehicle crew's HUD (hull, armour by facing, guns, seats, the crosshair and where the gun points): 1 on, 0 off. | client library |
 | `cl_h9_veh_lerp` | `1` | Strategy's vehicles: 1 another player's vehicle is drawn between its packets, so that it moves evenly; 0 where the last packet had it. | client library |
 | `cl_h9_veh_marks` | `1` | Strategy's vehicles: 1 track and tyre marks on the ground behind every vehicle in view (a tank's links, the wheels' ribbons), 0 none. | client library |
 | `cl_h9_veh_marks_life` | `30` | how long a track or tyre mark lasts before it fades away (2 to 300; 30). | client library |
 | `cl_h9_veh_predict` | `1` | Strategy's vehicles: 1 your own vehicle moves on your screen the moment you press a key, and the server corrects it, eased; 0 it waits for the server. | client library |
+| `cl_h9_veh_sens` | `1` | the mouse at a vehicle's gun, times (1 as on foot). | client library |
 | `cl_h9_vgui` | `1` | a server's panels (1): the side and class menus and Apollo RP's menus on H9's purple art, in the game's fonts, their number keys as ever; ESC closes one. | client library |
 | `cl_h9_vgui_b` | `196` | the blue part (0 to 255) of the colour of H9's panels | client library |
 | `cl_h9_vgui_g` | `66` | the green part (0 to 255) of the colour of H9's panels | client library |
@@ -383,6 +401,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_weather_volume` | `0.8` | how loud rain, wind, sand and thunder are (0.8). | client library |
 | `cl_h9_windows` | (empty) | "": every window in its own place | client library |
 | `cl_h9_wrist` | `1` | your left wrist comes up with its light, and you hear it, while a window or menu of Apollo RP is open (1); 0: your own view stays as it is, the others still see it on you. | client library |
+| `h9_armyguns` | `63` | the highest weapon id of Strategy's own guns the game library has (54 to 63); set by the library, read by the plugins: leave it | server library |
 | `h9_arp_radar` | `1` | the radar of Roleplay and Adventure at the top left, where the server has one (1). | client library |
 | `h9_arp_radar_range` | `1500` | units from the middle to the rim, 300 to 8000 | client library |
 | `h9_arp_radar_rotate` | `1` | 1: it turns with you, ahead is up (1); 0: north is up. | client library |
@@ -431,6 +450,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_duel_indicators` | `1` | 0: no player's game shows the directions of cuts and guards, his own or an enemy's, on any map | server library |
 | `h9_entmover_answer` | (empty) | The answer to the last h9_entmover: held, gone, or why not (noplayer, dead, bot, nomodels, refused). | server library |
 | `h9_factions` | `1` | the game library's half: 0 makes everybody on team 4 teammates | server library |
+| `h9_fieldgear` | `1` | Strategy's maps: the frag, the katana and the knife wear H9's own models, names and pictures; 0: TS's. | server library |
 | `h9_flashlight` | `1` | the same for the held flashlight (weapon 46), Apollo RP's Flashlight item in the hand. | server library |
 | `h9_gore` | `1` | 1: a killing blow, or hits on a body, can take off a head, an arm or a leg, of players, bots and the adventure's monsters. | server library |
 | `h9_gore_blade` | `40` | percent for a limb to come off by a killing blow of a blade, at the damage of h9_gore_blade_damage; a harder blow has more | server library |
@@ -515,6 +535,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_veh_crew_bodies` | `1` | a destroyed vehicle's crew are bodies beside it, some in pieces; 0 all in pieces | server library |
 | `h9_veh_hatch_open` | `1` | the gunners in the hatches of tank, APC and artillery and in the helicopters' doors can be shot; 0 not (docs\STRATEGY.txt 8.1) | server library |
 | `h9_veh_pilot_debug` | `0` | 1 draws each AI-driven Strategy vehicle's way (reTS's pilot, docs\STRATEGY.txt 8.10.10) for everyone, once a second; 2 also prints where each is and how it goes in the server's console | server library |
+| `h9_veh_seat_notice` | `1` | a seat's name and keys as a line at every boarding: 1 to everybody, 2 not to a game that shows them as a hint (st_guide.amxx sets this on Strategy's maps), 0 never | server library |
 | `h9_veh_shell_gib` | `1` | a tank's or artillery's shell blows apart whom it strikes and kills, and most of those beside it; a rocket whom it strikes (docs\STRATEGY.txt 8.17); 0 as any blast | server library |
 | `h9_veh_soldier_gun` | `1` | soldier at a turret's gun; 0: nobody | server library |
 | `h9_veh_tank_reload` | `5.5` | seconds a tank's cannon takes to load the next shell (1 to 30), for people, bots and AI crews | server library |
@@ -524,9 +545,23 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `mp_racewarmup` | `10` | Seconds before a race's countdown begins. | server library |
 | `mp_teamchange_spectate` | `1` | 1: a team change puts a living player in spectate for 5 seconds, as in TS 3.0; 0: they stay in play | server library |
 | `mp_teammodels_force` | `1` | 0: the server leaves player models alone; 1: it gives each player a model of their team, as TS 3.0 does; 2: a model of the player's own team list is kept, any other is put back | server library |
+| `st_aim` | `1` | 1: attack2 held aims the side's own guns (not the sniper rifles, which have scopes), and running from the hip widens their cone; 0: attack2 is TS's | server library |
+| `st_aim_bots` | `1` | the share of that wider cone a running bot has (it never aims); 0: none | server library |
+| `st_blast_legs` | `1` | Strategy: the share of a blast's damage that a hit on the legs does (0 to 1); 0.5 is TS's rule (docs\STRATEGY.txt 10.2l) | server library |
+| `st_move` | `0` | 1: on a Strategy map nobody wall jumps, climbs walls, dives, cartwheels or superjumps; +speed sprints, +alt1 lies down; 0: TS's movement | server library |
+| `st_move_crawl` | `60` | units a second, lying | server library |
+| `st_move_crouch` | `0.75` | times an army gun's cone and kick, crouched and still | server library |
+| `st_move_pause` | `1.2` | seconds from getting up until he can lie down again | server library |
+| `st_move_prone` | `0.55` | times an army gun's cone and kick, lying and still | server library |
+| `st_move_rest` | `8` | seconds until all of it is back | server library |
+| `st_move_run` | `260` | units a second, class speed 1.00 | server library |
+| `st_move_sprint` | `365` | the same, sprinting | server library |
+| `st_move_stamina` | `7` | seconds a full breath lasts; 0: no sprint | server library |
 | `st_parachute` | `1` | 0: no parachutes (docs\STRATEGY.txt 8.24) | server library |
 | `st_parachute_height` | `400` | units under the feet it needs to open | server library |
 | `st_parachute_speed` | `200` | units a second one falls under it | server library |
+| `st_reach` | `1` | Strategy: 1: sniper rifles' rounds carry 32768 units, rifles' and machine guns' 16384; 0: TS's 8192 (docs\STRATEGY.txt 10.2m) | server library |
+| `st_slowmotion` | `0` | 1: a kill on a Strategy map gives TS's slow motion, blur and streak powers, as in the other modes; 0: the battle runs at one speed | server library |
 | `st_tank_blast` | `1` | how strongly a Strategy tank's or artillery piece's shot lifts what lies on the ground under its muzzle (snow, puddles, sand, dust), drawn by each player's game: 1 as built, up to 2.5, 0 off (then st_vfx_ground's clouds) (docs\STRATEGY.txt 8.12) | server library |
 | `st_tower_man_hp` | `100` | health of the soldier at a tower's gun | server library |
 
@@ -757,11 +792,12 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_aicmdr
 
-`src/st_aicmdr.sma`. Config: `ts_strategy.cfg`. 32 cvars.
+`src/st_aicmdr.sma`. Config: `ts_strategy.cfg`. 36 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `st_ai_aggression` | `50` | 0 careful to 100 bold |
+| `st_ai_assault` | `1` | 1: by tickets it goes for the enemy's truck and barracks with everybody once it is ahead |
 | `st_ai_atgun` | `1` | 1: with st_atgun 1 it builds Anti-Tank Guns by the ways enemy vehicles come, once it has met some, and its bot Engineers stand a sentry by one; 0: none |
 | `st_ai_classes` | `1` | 1: its bots' classes lean to the armour, men and buildings it has met; 0: fixed shares |
 | `st_ai_crush` | `1` | 1: AI tank drivers go a little out of their way to run over an enemy sentry (with st_sentry_crush 1); 0: they do not |
@@ -783,12 +819,15 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_ai_muster` | `0` | 1: an attack from far away gathers at the barracks first |
 | `st_ai_notice_every` | `25` | seconds between two lines of its plan |
 | `st_ai_oldplan` | `0` | tests only: the side (3: both) that plays the plan of before |
+| `st_ai_pack` | `1` | 1: the men of an attack walk in fives, it goes with 8 or more when the side has them, a fifth of the side builds at the most, and a crew leaves a vehicle that |
 | `st_ai_posts` | `1` | 1: men on guard stand behind cover and face the enemy, far refineries get a guard; 0: they do not |
 | `st_ai_push` | `1` | 1: ahead, or late in a match, everything that can move goes in waves until the enemy has nothing left; 0: single attacks |
+| `st_ai_retake` | `0` | 1: the key zone, when the enemy holds it, is retaken all together from the side's own nearest zone; 0: as any other attack. |
 | `st_ai_scout` | `1` | 1: it sends one man or a buggy to look where nobody of its side has looked for two minutes (needs st_duty 1); 0: it does not |
 | `st_ai_shells` | `1` | 1: it marks targets for its artillery |
 | `st_ai_smoke` | `1` | 1: its crews use smoke when hit and driving off and a flare on a lock; its tanks carry smoke; 0: flares against a missile only |
 | `st_ai_spawns` | `1` | 1: its dead bots come back where they are needed, a wave saves a place; 0: at the front |
+| `st_ai_tempo` | `1` | 1: an attack goes on while men are on their way to it, the reserve stands at the front, persons under fire get help first; 0: as before |
 | `st_ai_veh_wait` | `40` | seconds a gunner sits in a standing vehicle with no enemy near; 0 for ever |
 | `st_ai_vehicles` | `1` | 0: it orders and crews no vehicles |
 | `st_ai_walker` | `1` | 1: it researches and orders the Mech walker and a bot fights in it with the attack, two men beside it; 0: walkers are people's only |
@@ -804,17 +843,19 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_antiveh
 
-`src/st_antiveh.sma`. Config: `ts_strategy.cfg`. 16 cvars.
+`src/st_antiveh.sma`. Config: `ts_strategy.cfg`. 18 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `st_rocket_light` | `1` | 1: the light launcher is offered |
 | `st_rocket_light_cost` | `100` | 1: the light rocket launcher is offered (needs mp.dll's part; on by default since 22 Dec 2026, not tried in a game; 0 turns it off). |
-| `st_rocket_light_damage` | `400` | Rockets beside the loaded one, a rocket's damage, seconds to reload (mp.dll reads these three). |
+| `st_rocket_light_damage` | `500` | Rockets beside the loaded one (bought at the Armory), a rocket's damage to what it strikes, to a tank (by the distance to its middle, as any blast), seconds to reload (mp.dll reads these four). |
 | `st_rocket_light_kit` | `1` | 1: a Heavy spawns with a launcher (light, or four-rocket once researched) |
+| `st_rocket_light_kit_spare` | `2` | a Heavy's spare rockets as he spawns |
 | `st_rocket_light_refill` | `40` | price of filling it |
-| `st_rocket_light_reload` | `8` | Rockets beside the loaded one, a rocket's damage, seconds to reload (mp.dll reads these three). |
+| `st_rocket_light_reload` | `8` | Rockets beside the loaded one (bought at the Armory), a rocket's damage to what it strikes, to a tank (by the distance to its middle, as any blast), seconds to reload (mp.dll reads these four). |
 | `st_rocket_light_spare` | `2` | rockets beside the loaded one |
+| `st_rocket_light_tank` | `400` | its damage to a tank |
 | `st_satchel` | `1` | .satchel stick or throw a satchel; an enemy Combat Engineer takes one off |
 | `st_satchel_building` | `400` | to the building it sits on |
 | `st_satchel_carry` | `2` | Carried by one man at once, and out at once for a side. |
@@ -839,7 +880,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_build
 
-`src/st_build.sma`. Config: `ts_strategy.cfg`. 81 cvars.
+`src/st_build.sma`. Config: `ts_strategy.cfg`. 82 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -862,6 +903,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_barracks_guard_cost` | `50` | credits each reinforcement soldier costs from the pool (0 free) |
 | `st_barracks_guards` | `2` | free AI soldiers beside a barracks when it finishes building (they do not come back by themselves) |
 | `st_barracks_guards_max` | `4` | the most the commander's "Reinforce barracks guards" refills one to (8 top) |
+| `st_barracks_zones` | `0` | 1: a barracks may also stand in a zone its side holds (Rustwater's map config: 1) |
 | `st_barricade_max` | `60` | barricades a side may have standing |
 | `st_barricade_reach` | `2000` | barricades also within this of a held zone's centre |
 | `st_barricade_research_hp` | `0.5` | Reinforced Barricades: this much more health for every barricade of the side |
@@ -925,6 +967,15 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_truck_vehicle` | `1` | 1: the drivable h9_veh_truck (only the commander drives it; deployed it is the HQ); 0: M1's static truck |
 | `st_wreck_time` | `60` | seconds a wreck stays and blocks placing |
 
+#### st_callouts
+
+`src/st_callouts.sma`. Config: `ts_strategy.cfg`. 2 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_callouts` | `1` | 1: zones taken and lost, the base under attack, tickets low, enemy armour near and the end are said to the side's persons (cl_h9_st_callouts); 0: not |
+| `st_ticket_tick` | `1` | 1: while the side has few tickets left its persons hear each one go; 0: not |
+
 #### st_command
 
 `src/st_command.sma`. Config: `ts_strategy.cfg`. 5 cvars.
@@ -965,7 +1016,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_factory
 
-`src/st_factory.sma`. Config: `ts_strategy.cfg`. 47 cvars.
+`src/st_factory.sma`. Config: `ts_strategy.cfg`. 56 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -981,8 +1032,12 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_refit_part_time` | `2` | and this many more a changed engine, weapon or facing |
 | `st_refit_refund` | `0.5` | share of a cheaper refit's difference given back to the pool |
 | `st_refit_time` | `10` | seconds a refit takes |
+| `st_start_air` | (empty) | aircraft that stand at the base later: words of heli, gunship, up to 2; the Strategy preset has "heli" |
+| `st_start_air_time` | `480` | seconds of play until then, and until a lost one comes again |
+| `st_start_vehicles` | (empty) | the vehicles each side has at its base when the match goes into play, free: design names with spaces between; the Strategy preset has "buggy buggy apc" |
 | `st_truck_rebuild_cost` | `2000` | a new command truck (st_win_truck 0) |
 | `st_truck_rebuild_time` | `120` | and its build seconds |
+| `st_veh_abandon` | `180` | seconds an empty vehicle stands far from everybody of its side before it is taken back; 0 never |
 | `st_veh_allow` | `all` | vehicle types a map offers (buggy apc light tank heavy artillery transport gunship walker) |
 | `st_veh_allow1` | (empty) | side 1's own list; empty: st_veh_allow |
 | `st_veh_allow2` | (empty) | side 2's own list; empty: st_veh_allow |
@@ -1000,6 +1055,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_veh_cost_transport` | `1.0` | the price of the transport times this |
 | `st_veh_cost_walker` | `1.0` | the price of the walker times this |
 | `st_veh_custom` | `1` | 0: the stock designs only (8.9) |
+| `st_veh_keep` | `1` | buggies at the base no bot drives off while people play on the side |
 | `st_veh_max` | `12` | vehicles a side may have standing (the truck and wrecks not counted); 0 no total |
 | `st_veh_max_apc` | `0` | a side's cap on the apc: 0 the game's, -1 none |
 | `st_veh_max_artillery` | `0` | a side's cap on the artillery: 0 the game's, -1 none |
@@ -1011,10 +1067,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_veh_max_tanks` | `4` | light, medium and heavy tanks a side in all; 0 no limit |
 | `st_veh_max_transport` | `0` | a side's cap on the transport: 0 the game's, -1 none |
 | `st_veh_max_walker` | `0` | a side's cap on the walker: 0 the game's, -1 none |
+| `st_veh_pool` | `6` | the most of them a side has standing, at the base and in the field; 0 no limit |
 | `st_veh_queue` | `3` | orders waiting in a factory besides the one it builds; 0 no limit |
+| `st_veh_recycle` | `0.25` | the share of its price the pool gets (one the side paid for) |
 | `st_veh_request_max` | `1` | requests one player may have waiting; 0 no limit |
 | `st_veh_request_time` | `120` | seconds a request waits for the commander (0 for ever) |
 | `st_veh_reserve` | `30` | seconds a requested vehicle is kept for its requester |
+| `st_veh_respawn` | `45` | seconds until one of them stands there again after it was destroyed or driven off (buggies); 0 never |
+| `st_veh_respawn_heavy` | `180` | the same for the other types |
 | `st_veh_scale` | `4` | and this many more for every tier of tsm_scale_players |
 
 #### st_forcewave
@@ -1027,6 +1087,23 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_forcewave_cooldown` | `180` | seconds between two of one side |
 | `st_forcewave_cost` | `500` | its price from the side's pool |
 | `st_forcewave_min` | `1` | players who must be waiting |
+
+#### st_guide
+
+`src/st_guide.sma`. Config: `ts_strategy.cfg`. 2 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_goal` | `1` | each person's next goal as a line and a marker on his screen (st_guide.amxx, docs\STRATEGY.txt 15.11); 0 none; 2 bots get one too (nothing is sent), for tests |
+| `st_hints` | `1` | cards with the keys the first times something comes up; 0 none |
+
+#### st_hitmark
+
+`src/st_hitmark.sma`. Config: `ts_strategy.cfg`. 1 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_hitmark` | `1` | 1: a person's hits on the enemy are told to his game, which draws a marker (cl_h9_st_hitmark); 0: not |
 
 #### st_lance
 
@@ -1052,7 +1129,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_loadout
 
-`src/st_loadout.sma`. Config: `ts_strategy.cfg`. 14 cvars.
+`src/st_loadout.sma`. Config: `ts_strategy.cfg`. 15 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1070,6 +1147,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_medpack_weapon` | (empty) | the medpack every Medic carries outside the kit, likewise; the shipped config sets 49, the medpack (its heals are st_medic's) |
 | `st_shield_bots` | `25` | percent of the bots' spawns that take it once the side has researched it |
 | `st_tool_weapon` | (empty) | the build tool every player carries outside the kit: a weapon id or "id:count"; the shipped config sets 47, the Sapper's Torch |
+| `st_weapon_file` | `weapons_strategy.txt` | How TS's guns handle on a Strategy map: a file in ts\ (letters, digits, _ - . only) with each gun's accuracy, view kick, accuracy kick, damage and price. |
 
 #### st_mech
 
@@ -1171,13 +1249,15 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_seats
 
-`src/st_seats.sma`. Config: `ts_strategy.cfg`. 4 cvars.
+`src/st_seats.sma`. Config: `ts_strategy.cfg`. 6 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
+| `st_veh_best_seat` | `1` | 1: E gives a person the wheel, else a gun, else a place, and a bot in a better seat changes places with him; 0: the nearest free seat |
 | `st_veh_call` | `1` | 1: "Call a crew" brings bots to the free seats |
 | `st_veh_call_cooldown` | `10` | seconds between two calls of one player |
 | `st_veh_call_radius` | `1500` | how far a bot hears the call |
+| `st_veh_passengers_out` | `1` | 1: the AI passengers of a vehicle a person is in get out where it stops for a fight; 0: only when told (T in the seat) |
 | `st_veh_take_bot_seat` | `1` | 1: a person may take the seat a bot or soldier holds (st_seats.amxx, docs\STRATEGY.txt 8.18) |
 
 #### st_sentry
@@ -1308,12 +1388,13 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_vehicles
 
-`src/st_vehicles.sma`. Config: `ts_strategy.cfg`. 28 cvars.
+`src/st_vehicles.sma`. Config: `ts_strategy.cfg`. 31 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `st_arty_damage` | `300` | an artillery shell's damage |
 | `st_arty_deploy` | `6` | seconds the artillery takes to deploy its legs, and to pack them up (8.4) |
+| `st_arty_drive_pack` | `1` | 1: a person at its wheel who holds W or S packs it up (not with a person at the gun) |
 | `st_arty_max` | `10000` | the artillery's greatest range |
 | `st_arty_min` | `2000` | the artillery's least range |
 | `st_arty_radar` | `0` | 1: the commander's attack marks are no target for the artillery (8.4: they need a Radar Mast, not built yet) |
@@ -1322,10 +1403,12 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_arty_spread` | `150` | the most a shell lands from its mark, at the greatest range (nearer, less) |
 | `st_gunship` | `1` | 0: no gunship is made (8.16) |
 | `st_repair_rate_vehicle` | `25` | hp a second the Sapper's Torch repairs a vehicle of the side (8.2); an Engineer st_build_eng_rate times as fast |
+| `st_veh_ai_men_reach` | `2000` | how far an AI gunner's machine gun on a vehicle shoots at men on foot (3500 at vehicles and buildings; 0: men as well) |
 | `st_veh_ammo` | `1` | 0: the vehicles' guns never run dry |
 | `st_veh_crew_dies` | `1` | 1: everyone aboard dies when it is destroyed (8.1); 0: put out beside it |
 | `st_veh_heat` | `1` | 0: no heat and no overheating (8.9.5) |
 | `st_veh_heat_warn` | `80` | the heat the crew's HUD flashes and warns at |
+| `st_veh_mg_men` | `0.6` | the share of its damage a vehicle's machine gun does to men (1: all of it) |
 | `st_veh_overheat_time` | `4` | seconds an overheated vehicle cannot fire or move; back with 40 heat |
 | `st_veh_rearm` | `10` | percent of a full load a second on a depot's or a factory's pad |
 | `st_veh_restart` | `50` | percent a turn of the starter brings a stalled engine back |
@@ -1417,7 +1500,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_zones
 
-`src/st_zones.sma`. Config: `ts_strategy.cfg`. 9 cvars.
+`src/st_zones.sma`. Config: `ts_strategy.cfg`. 10 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1428,6 +1511,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_zone_radius` | `512` | a zone's radius where the map gives none |
 | `st_zone_score` | `5` | above 0: each capturer gets the match's zone points (tsm_score_zone); 0: none |
 | `st_zone_soldiers` | `1` | 1: msscript's soldiers of a side capture |
+| `st_zone_sounds` | `1` | 1: a side hears its own zone taken or lost, who takes one a tick a second; 0: a bell and a buzzer to all |
 | `st_zone_speedup` | `0.5` | more speed for each further capturer |
 | `st_zone_time` | `30` | seconds one player takes a neutral zone; an enemy's is worn to neutral first |
 
@@ -1544,7 +1628,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsm_alarm_msg_attack` | `YOUR TEAM IS CURRENTLY SIEGING THE MAP` | The attacking side's line, in the same place, the same way. |
 | `tsm_alarm_vol` | `0.3` | its volume, 0.0 to 1.0 |
 | `tsm_ammo_mags` | `2` | spare magazines of every ammo type [cfg 6] |
-| `tsm_arm_delay` | `2.5` | seconds between writing a loadout and the respawn that applies it |
+| `tsm_arm_delay` | `2.5` | seconds between writing a loadout and the respawn that applies it; on a Strategy map a person has his gun 0.1 s after the spawn |
 | `tsm_arm_order` | `0` | 1 issues the class line back to front, so the first weapon is in hand [cfg 1] |
 | `tsm_autofill` | `1` | fill a short side at a round's start: 0 never, 1 from late joiners, 2 spectators too |
 | `tsm_balance_gap` | `1` | the largest allowed difference in side sizes |
@@ -1853,7 +1937,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ts_strategy
 
-`src/ts_strategy.sma`. Config: `ts_strategy.cfg`. 77 cvars.
+`src/ts_strategy.sma`. Config: `ts_strategy.cfg`. 92 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1873,10 +1957,20 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_foes` | `1` | 1: publish arp_h9_guard_foes from the players' teams for msscript and RCBot |
 | `st_gamedesc` | `Strategy` | the browser's game name while it runs |
 | `st_hud` | `1` | 1: each player's credits, commander, zones, votes and holds on screen |
+| `st_info_lines` | `0` | 1: AMXX's timed information line (amx_imessage in amxx.cfg, "Welcome to ...") comes up on Strategy maps too; read as the map is claimed |
+| `st_key_zone` | (empty) | by tickets: the letter of the zone that counts more for that loss (a map's mapconfig names it; Rustwater's is E); "" none |
+| `st_key_zone_weight` | `2` | how many zones it counts for |
 | `st_lobby_min_side` | `1` | players each side needs to end the lobby, its bots counting as fill; never below 1 |
+| `st_lobby_soon` | `20` | seconds of it left at the most once every human on the server has a side; 0 never cut short |
 | `st_lobby_time` | `90` | seconds of lobby (warmup) before a match; it begins once this is up, each side has its players and a human is on a side (.ready does not start it) |
 | `st_mark_life` | `0` | seconds a commander's mark stays; 0: until taken away or a new match |
 | `st_mark_merge` | `512` | a new mark this near one of its kind moves that one |
+| `st_match_bleed` | `2` | by tickets: lost a minute for each zone a side holds fewer than the other |
+| `st_match_bleed_after` | `180` | by tickets: seconds of play before that |
+| `st_match_death` | `1` | by tickets: what a death costs |
+| `st_match_tickets` | `60` | by tickets: what each side begins with |
+| `st_match_tickets_perplayer` | `4` | by tickets: more for each player of the fuller side |
+| `st_match_time` | `30` | by tickets: minutes until the side with more wins; 0: no limit |
 | `st_mutant_every` | `20` | seconds between two of them, on average |
 | `st_mutant_max` | `12` | roaming mutants alive at once, 32 at most |
 | `st_mutants` | `1` | 1: msscript's mutants roam and attack anyone (msscript_mutants_match from st_mutant_max); 0: none roam. |
@@ -1889,7 +1983,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_mutiny_ratio` | `0.5` | Yes must be more than this share of the side's humans, the commander not counted |
 | `st_mutiny_time` | `30` | seconds a mutiny vote is open |
 | `st_neutral_defenders` | `6` | neutral defenders holding each field zone at the countdown; 0: none |
-| `st_neutral_gun` | `ak47 m16 aug m4` | Their rifles, one a post in turn (TS's numbers or the names of p_ models; "": pistols only). |
+| `st_neutral_gun` | `ripsaw halcyon jackal kestrel` | Their rifles, one a post in turn (TS's numbers or the names of p_ models; "": pistols only). |
 | `st_neutral_kind` | `soldiers` | soldiers, mutants or mixed (half and half, rounded towards soldiers) |
 | `st_neutral_model` | `soldier` | the defenders' player model (precached by the map's arp\maps\&lt;map&gt;\guards.ini) |
 | `st_neutral_respawn` | `0` | 0: cleared defenders never come back; else seconds a neutral zone stays empty of players before they do. |
@@ -1913,21 +2007,26 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_sides` | `2` | sides a match may have, 2 to 4, with a base on the map for each; read as the map loads. |
 | `st_sides_play` | `2` | written by the plugin: the sides in play |
 | `st_start_credits` | `1500` | each side's credits at the countdown |
+| `st_summary` | `1` | 1: the match's summary on every H9 screen as it ends |
 | `st_tickets_base` | `300` | the tickets mode: tickets at the countdown |
 | `st_tickets_cap` | `2000` | the tickets mode: the most tickets |
 | `st_tickets_perplayer` | `5` | the tickets mode: more for each player |
 | `st_timelimit` | `0` | minutes; then more goals, zones, paying refineries, value standing; 0: no limit |
 | `st_truck_income` | `5` | credits a deployed truck adds each tick |
 | `st_viewdist` | `60000` | The farthest a Strategy map is seen, units (docs\STRATEGY.txt 20.4): sv_zmax comes down to this / 1.73 when the map's own far clip is farther, and the haze ends there; 0 the map's own. |
+| `st_vote_alone` | `12` | the most of it on a side where only the AI commander stands; 0 = the whole of it |
 | `st_vote_draft_time` | `15` | seconds of the draft when nobody stood; 0: no draft, the chair stays empty |
 | `st_vote_majority` | `0.5` | more than this share of the side's humans wins the vote at once; 0: never |
 | `st_vote_time` | `30` | seconds of the commander vote |
 | `st_win_buildings` | `1` | goal: every enemy building and frame gone |
 | `st_win_hold` | `60` | seconds every goal that is on must stay met before the match is won |
+| `st_win_mode` | `0` | how a match is won: 1 by tickets (the enemy's run out, his truck and barracks destroyed, or more of them at the time limit); 0 total victory, the goals below |
 | `st_win_nodes` | `1` | goal: every node refined by the side and paying |
 | `st_win_truck` | `1` | goal: the enemy truck destroyed |
 | `st_win_wipe` | `0` | the tickets mode: 1, a side with no tickets and nobody alive loses at once |
 | `st_win_zones` | `1` | goal: every zone held |
+| `st_zone_spawns` | `1` | 1: bots led by an AI commander may come back at a zone their side holds (quiet, held 20 seconds) when it is nearer to the fight; their barracks is needed and pays as ever; |
+| `st_zone_spawns_people` | `1` | 1: people may pick such a zone themselves, on the respawn cards or the Spawn tab (docs\STRATEGY.txt 11.3); 0: bots only |
 | `st_zone_ticket_tick` | `30` | the tickets mode: seconds between those |
 | `st_zone_tickets` | `1` | the tickets mode: tickets a held zone adds each zone tick |
 | `tsm_team1_tag_h9` | (empty) | Side 1's short tag, which stands where there is no room for its name. |

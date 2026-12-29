@@ -17,7 +17,7 @@
 #endif
 #define _tsconst_included
 
-#define TSMAX_WEAPONS 60	// 38 TS 3.0 weapons (0-37) + throwing knife + H9's 39-53 + kung fu stats (54) + 5 custom weapon slots (55-59)
+#define TSMAX_WEAPONS 70	// 38 TS 3.0 weapons (0-37) + throwing knife + H9's 39-63 + kung fu stats (64) + 5 custom weapon slots (65-69)
 
 #define TSPWUP_NONE			0
 #define TSPWUP_RANDOM			0
@@ -116,6 +116,16 @@ enum {
   TSW_SATCHEL, // 51: Strategy's satchel charge in the hand (likewise; st_antiveh)
   TSW_ENTMOVER, // 52: EntMod's entity mover, the phaser (H9's reTS only; EntMod's weapon_entmover alone gives it)
   TSW_TELEPORTER, // 53: Strategy's teleporter kit (H9's reTS only; st_tpad's h9_teleporter_set alone gives it)
+  TSW_HALCYON, // 54: the HR-7 Halcyon, Strategy's MSR assault rifle (H9's reTS only, only on h9_st_ maps, not in the buy menu)
+  TSW_RIPSAW, // 55: the KV-7 Ripsaw, the insurgents' assault rifle, likewise
+  TSW_KESTREL, // 56: the HR-3 Kestrel, MSR's submachine gun, likewise
+  TSW_JACKAL, // 57: the KV-3 Jackal, the insurgents' submachine gun, likewise
+  TSW_MONSOON, // 58: the HR-9 Monsoon, MSR's light machine gun, likewise
+  TSW_MAULER, // 59: the KV-12 Mauler, the insurgents' light machine gun, likewise
+  TSW_MERIDIAN, // 60: the HR-11 Meridian, MSR's sniper rifle, likewise
+  TSW_VULTURE, // 61: the KV-50 Vulture, the insurgents' sniper rifle, likewise
+  TSW_WARDEN, // 62: the S-9 Warden, either side's sidearm, likewise
+  TSW_BREAKER, // 63: the S-12 Breaker, either side's shotgun, likewise
 };
 
 /* The Specialists 3.0 names for ids the list above names after older weapons. */
@@ -173,6 +183,16 @@ valid tsweaponid in TS_GiveWeapon
 51: "Satchel" (likewise)
 52: "Entity Mover" (H9's reTS only, and TS_GiveWeapon cannot give it: EntMod's weapon_entmover does)
 53: "Teleporter" (H9's reTS only, and TS_GiveWeapon cannot give it: the plugin st_tpad does)
+54: "HR-7 Halcyon" (H9's reTS only, only on a Strategy map: h9_st_)
+55: "KV-7 Ripsaw" (likewise)
+56: "HR-3 Kestrel" (likewise)
+57: "KV-3 Jackal" (likewise)
+58: "HR-9 Monsoon" (likewise)
+59: "KV-12 Mauler" (likewise)
+60: "HR-11 Meridian" (likewise)
+61: "KV-50 Vulture" (likewise)
+62: "S-9 Warden" (likewise)
+63: "S-12 Breaker" (likewise)
 
 valid pwuptype in TS_GivePwUp
 

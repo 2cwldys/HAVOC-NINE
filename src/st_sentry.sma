@@ -40,6 +40,7 @@
 #include <st_side>
 #include <st_botwork>   // a bot at work holds the torch
 #include <st_smoke>
+#include <st_farfire>
 #include <h9_wear>
 
 #define PLUGIN  "ST Sentry"
@@ -91,6 +92,7 @@ new Float:g_slow_until[SN_MAX];   // h9_ai_sight: no first shot before this
 new Float:g_wear[SN_MAX], Float:g_hit[SN_MAX];   // h9_wear.inc's clocks: its smoke, the sparks of a hit
 new Float:g_hp[SN_MAX], Float:g_repair_at[SN_MAX], Float:g_ready_at[SN_MAX], Float:g_seek_at[SN_MAX], Float:g_shot_at[SN_MAX];
 new Float:g_yaw[SN_MAX];
+new Float:g_far_at[SN_MAX];        // st_farfire: when those far away are told of its fire again
 
 // Each Engineer's kits: how many, and the health of each (a picked-up sentry's; the full health for a new one).
 new g_kits[SN_SLOTS];
@@ -759,6 +761,7 @@ fire(t, const Float:pivot[3], Float:yaw, Float:pitch, Float:blur)
 	if (g_shots[t]++ % 2 == 0)
 	{
 		emit_sound(ent, CHAN_WEAPON, g_fire_snd[random(sizeof g_fire_snd)], 0.9, ATTN_NORM, 0, PITCH_NORM);
+		St_FarFire(ent, muzzle, get_pcvar_float(g_cv_rate) * 0.5, g_far_at[t]);
 	}
 	new bool:monster = hostile_monster(hit);
 	if (monster || (hit >= 1 && hit <= g_maxplayers && is_user_alive(hit) && side_of(hit) && side_of(hit) != g_side[t]))

@@ -132,6 +132,23 @@ static void TestDamage()
 	Expect(HitFacing(Make(0.2f, 0, 1), false) == FACE_FRONT, "a bullet from high ahead is not splash: by its yaw");
 	Expect(HitFacing(Make(0, 0, 1), false) == FACE_REAR && HitFacing(Make(0, 0, -1), true) == FACE_REAR, "straight up or down: the rear");
 
+	{	// 8.23: light rockets an armoured carrier and a tank take, by the side they come from (nothing else hurting it)
+		const auto hits = [](int type, int facing, float damage) {
+			Health v;
+			HealthInit(v, TypeOf(type).hull, TypeOf(type).plates, TypeOf(type).plateArmour);
+			int n = 0;
+			while (v.hull > 0 && n < 99)
+			{
+				ApplyHit(v, facing, damage);
+				n++;
+			}
+			return n;
+		};
+		Expect(hits(TYPE_APC, FACE_REAR, 500) == 3 && hits(TYPE_APC, FACE_LEFT, 500) == 3 && hits(TYPE_APC, FACE_RIGHT, 500) == 3 && hits(TYPE_APC, FACE_FRONT, 500) == 4,
+			"light rockets of 500: a carrier dies to 3 from the rear or a side, 4 from the front");
+		Expect(hits(TYPE_TANK, FACE_REAR, 400) == 6 && hits(TYPE_TANK, FACE_LEFT, 400) == 7 && hits(TYPE_TANK, FACE_FRONT, 400) == 7, "a tank takes 400 of each: 6, 7 and 7 as before");
+	}
+
 	// armour first, then the hull
 	Health h;
 	const Type& tank = TypeOf(TYPE_TANK);
@@ -194,6 +211,21 @@ static void TestSeats()
 	Expect(NearestFreeSeat(tank, 0, Make(-60, 90, 0)) == 2, "beside the turret's left: the commander's");
 	Expect(NearestFreeSeat(tank, 1u, Make(150, 60, 0)) != 0, "a taken seat is passed over");
 	Expect(NearestFreeSeat(tank, 7u, Make(0, 0, 0)) == -1, "a full tank: none");
+	// a person's seat (st_veh_best_seat): the wheel, a gun, a place, wherever he stands
+	Expect(BestFreeSeat(tank, 0, Make(-60, -80, 0)) == 0 && BestFreeSeat(apc, 0, Make(-250, 0, 0)) == 0, "the wheel first, from the back too");
+	Expect(BestFreeSeat(tank, 1, Make(150, 60, 0)) == 1 && BestFreeSeat(apc, 1, Make(-250, 0, 0)) == 1, "then the gun");
+	Expect(BestFreeSeat(tank, 3, Make(150, 60, 0)) == 2 && BestFreeSeat(apc, 3, Make(-250, 0, 0)) >= 2, "then the next gun, or a place");
+	Expect(BestFreeSeat(tank, 7, Make(0, 0, 0)) == -1, "a full tank: none");
+	Expect(BestFreeSeat(TypeOf(TYPE_HELI), 1, Make(0, 0, 0)) == 2, "a helicopter's door gun before its co-pilot's place");
+	for (int k = TYPE_NONE + 1; k < TYPE_COUNT; k++)
+		if (HasRow(k))
+			for (unsigned taken = 0; taken < (1u << TypeOf(k).nSeats); taken++)
+			{
+				const int seat = BestFreeSeat(TypeOf(k), taken, Make(-60, 80, 0));
+				Expect(seat < 0 ? NearestFreeSeat(TypeOf(k), taken, Make(0, 0, 0)) < 0 : !SeatTaken(taken, seat) && TypeOf(k).seats[seat].role != ROLE_HQ, "always a free one, never the command seat");
+			}
+	Expect(!DriverBarred(0, 5, true) && !DriverBarred(DRIVER_PEOPLE, 5, false) && !DriverBarred(5, 5, true), "who may drive");
+	Expect(DriverBarred(DRIVER_PEOPLE, 5, true) && DriverBarred(DRIVER_PEOPLE, 0, false) && DriverBarred(DRIVER_NOBODY, 5, false) && DriverBarred(4, 5, false), "who may not");
 	Expect(NearestFreeSeat(apc, 0, Make(-250, 0, 0)) >= 2, "behind the APC: a passenger's seat");
 	Expect(CanSwitch(tank, 1u, 0, 1) && !CanSwitch(tank, 3u, 0, 1) && !CanSwitch(tank, 1u, 0, 0) && !CanSwitch(tank, 1u, 0, 3) &&
 			   !CanSwitch(tank, 1u, 0, -1),
@@ -262,7 +294,7 @@ static void TestTurret()
 	const Type& tank = TypeOf(TYPE_TANK);
 	Turret tu;
 	float turned = TurretStep(tu, 90, 0, tank.traverse, tank.elevate, tank.gunMin, tank.gunMax, 0.5f);
-	Expect(Near(tu.yaw, 20, 0.01f) && Near(turned, 20, 0.01f), "40 degrees a second: half a second turns 20");
+	Expect(Near(tu.yaw, 27.5f, 0.01f) && Near(turned, 27.5f, 0.01f), "55 degrees a second: half a second turns 27.5");
 	for (int i = 0; i < 20; i++)
 		TurretStep(tu, 90, 0, tank.traverse, tank.elevate, tank.gunMin, tank.gunMax, 0.1f);
 	Expect(Near(tu.yaw, 90, 0.01f), "it reaches the aim and stops there");
@@ -272,7 +304,7 @@ static void TestTurret()
 	Expect(Near(tu.yaw, -170, 0.01f), "the short way across the back, not 340 degrees round");
 	tu = Turret();
 	TurretStep(tu, 0, 60, tank.traverse, tank.elevate, tank.gunMin, tank.gunMax, 0.5f);
-	Expect(Near(tu.pitch, 10, 0.01f), "the gun rises at 20 degrees a second");
+	Expect(Near(tu.pitch, 15, 0.01f), "the gun rises at 30 degrees a second");
 	for (int i = 0; i < 30; i++)
 		TurretStep(tu, 0, 60, tank.traverse, tank.elevate, tank.gunMin, tank.gunMax, 0.1f);
 	Expect(Near(tu.pitch, tank.gunMax, 0.01f), "and stops at its top (+20)");
@@ -355,12 +387,33 @@ static void TestHandling()
 	pivot.turn = 1;
 	Drive p;
 	p.Run(tank, pivot, 1, 0.02f);
-	Expect(Near(p.yaw, tank.turnRate, 0.5f) && Near(p.x, 0, 0.01f) && Near(p.y, 0, 0.01f), "a tank pivots in place at its turn rate");
+	Expect(Near(p.m.yawRate, tank.turnRate, 0.5f) && Near(p.x, 0, 0.01f) && Near(p.y, 0, 0.01f), "a tank pivots in place at its turn rate");
+	Expect(Near(p.yaw, tank.turnRate * (1 - TRACK_BUILD / 2), 1.0f), "which it has built up in a fifth of a second");
+	const float held = p.yaw;
+	Input rest;
+	p.Run(tank, rest, 0.5f, 0.02f);
+	Expect(p.m.yawRate == 0 && p.yaw - held < 6, "let go, it stops within six degrees");
 	Input right;
 	right.turn = -1;
 	Drive pr;
 	pr.Run(tank, right, 1, 0.02f);
-	Expect(pr.yaw < -tank.turnRate + 0.5f, "D turns it right");
+	Expect(pr.m.yawRate < -tank.turnRate + 0.5f, "D turns it right");
+	{
+		// the buggy at its top: the tyres hold so much, a tap of the key is a small turn, and slow it turns as tight as ever
+		const Type& buggy = TypeOf(TYPE_BUGGY);
+		const float top = TypeTop(buggy);
+		Motion m;
+		Input l;
+		l.push = l.turn = 1;
+		for (int i = 0; i < 100; i++)
+			m.speed = top, Step(buggy, top, m, l, 0, true, false, 0.01f);
+		Expect(m.yawRate > 55 && m.yawRate < 95, "the buggy at its top turns, and does not spin");
+		Expect(Near(SteerLock(buggy, 200, top), buggy.maxSteer * (1 - 0.4f * 200 / top), 0.01f), "slow, its wheels turn as far as they go");
+		for (int k = TYPE_NONE + 1; k < TYPE_COUNT; k++)
+			if (HasRow(k) && TypeOf(k).drive == DRIVE_WHEELED)
+				for (float v = 0; v <= TypeTop(TypeOf(k)); v += 5)
+					Expect(SteerLock(TypeOf(k), v, TypeTop(TypeOf(k))) > 5, "steerable at every speed");
+	}
 	Input fwdLeft;
 	fwdLeft.push = 1;
 	fwdLeft.turn = 1;
@@ -577,7 +630,7 @@ static void TestArty()
 	Expect(Near(tu.yaw, 0, 0.01f) && Near(tu.pitch, 2.5f, 0.01f), "then it comes round over the cab at 2.5, never lower");
 	Turret tank;
 	TurretStepOf(TypeOf(TYPE_TANK), tank, 90, -10, 0.1f);
-	Expect(Near(tank.yaw, 4, 0.01f) && Near(tank.pitch, -2, 0.01f), "the tank's turret steps as before");
+	Expect(Near(tank.yaw, 5.5f, 0.01f) && Near(tank.pitch, -3, 0.01f), "the tank's turret steps as before");
 	// the deploy
 	Expect(Near(DeployShare(10, 10, 6), 0, 0.001f) && Near(DeployShare(13, 10, 6), 0.5f, 0.001f) && Near(DeployShare(20, 10, 6), 1, 0.001f) &&
 			   Near(DeployShare(5, 5, 0), 1, 0.001f),
@@ -1041,6 +1094,29 @@ static void TestRiders()
 				Expect(ExposedOf(type, s) != nullptr, "every open seat has what shows of its rider");
 }
 
+// The tank's gunner sees over his own turret: its roof (st_tank.mdl: to x 33.6 ahead, z 95) does not stand before his crosshair at any angle the gun
+// reaches, nor with the hull 15 degrees nose up or down.
+static void TestGunnerSees()
+{
+	// the Anti-Tank Gun's eye is before its sight's lens (export-weapons/strategy/buildings/atgun/shape.mjs: 12.1 ahead, 53.6 up, 2.3 round) however
+	// the gun is laid, and over the shield's lower wings
+	const TowerGun& at = *TowerGunOf(TOWER_AT);
+	for (float p = at.down; p <= at.up; p += 1)
+	{
+		float ahead, left, up;
+		TowerEye(at, p, ahead, left, up);
+		const float s = sinf(p * RAD), c = cosf(p * RAD), x = 12.1f - at.pin[0], z = 53.6f - at.pin[1] - 2.3f;
+		Expect(ahead > at.pin[0] + x * c - z * s + 2 && up > 51, "the Anti-Tank Gun's gunner looks from before its sight");
+	}
+	const Type& t = TypeOf(TYPE_TANK);
+	for (int yaw = -180; yaw < 180; yaw += 30)
+	{
+		const V3 eye = TurnYaw(SeatEye(t, 1, (float)yaw, 0), t.turretPivot, (float)-yaw);
+		for (float down = 0; down <= -t.gunMin + 15; down += 1)
+			Expect(eye.z - Max(33.6f - eye.x, 0) * tanf(down * RAD) > 95 + 4, "the tank's gunner looks over the turret's roof"); // (4: the near plane)
+	}
+}
+
 // The gun goes to the point under the crosshair, from the seat and from the camera behind, on level ground and on slopes: how far the gun's line
 // passes from what he aims at, once the turret has turned there. aim_near: from here on out the gun reaches a standing man's middle.
 struct AimRow
@@ -1197,6 +1273,7 @@ static void TestSides()
 
 int main()
 {
+	TestGunnerSees();
 	TestSides();
 	TestAim();
 	TestBore();

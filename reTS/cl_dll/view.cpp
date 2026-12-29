@@ -49,11 +49,14 @@ void VectorAngles(const float* forward, float* angles);
 #include "r_studioint.h"
 #include "com_model.h"
 #include "kbutton.h"
+#include "ts_recoil_calc.h"
 #include "ts_recoil.h"
 #include "../dlls/ts_weapon_info.h"
 #include "ts_emitter.h"
 #include "h9_quickthrow.h"
 #include "h9_blade_hud.h" // H9Blade_Watched
+#include "h9_aimview.h" // H9 Strategy: aiming with its guns
+#include "h9_soldier_view.h" // H9 Strategy: the gun lowered at a sprint
 #include "ts_attachments.h" // TS_Spots_Feed (the flashlight cones)
 
 extern engine_studio_api_t IEngineStudio;
@@ -269,11 +272,21 @@ float V_CalcBob(struct ref_params_s* pparams)
 			s_bobOffset[i] = (float)(side * pparams->right[i] * 0.3 + pparams->forward[i] * forwardScale + up * pparams->up[i] * 0.11);
 		s_bobPitch = up * pitchScale * 0.25f;
 	}
+	// H9 Strategy: aimed, an army gun swings less about its place at rest, and its sight stays on the target (h9_aimview.cpp)
+	const float share = H9Aim_Bob();
+	if (share < 1.0f)
+	{
+		for (int i = 0; i < 3; i++)
+		{
+			const float rest = pparams->forward[i] * 0.75f;
+			s_bobOffset[i] = rest + (s_bobOffset[i] - rest) * share;
+		}
+	}
 	s_bobOffset[0] *= grip;
 	s_bobOffset[1] *= grip;
-	s_bobOffset[2] = (float)((0.5 - s_bobAmp * 0.65) + s_bobOffset[2]) * grip;
+	s_bobOffset[2] = (float)((0.5 - s_bobAmp * 0.65 * share) + s_bobOffset[2]) * grip;
 	V_SmoothBobHeight(s_bobOffset, pparams);
-	return s_bobAmp;
+	return s_bobAmp * share;
 }
 
 /*
@@ -592,6 +605,7 @@ scratchpad/recoil-live-findings.md (constants live-verified against a cl.viewang
 */
 static Vector g_recoilTarget;  // pending recoil climb (deg): [PITCH] negative = up, [YAW] horizontal
 static Vector g_recoilApplied; // how much of the climb has been eased into the aim so far
+static TSKickReturn g_kickReturn; // H9: the part of the kick the aim gives back by itself (ts_recoil_calc.h); nothing for a TS gun
 
 extern bool g_runfuncs;      // cl_dll/hl/hl_weapons.cpp: this run of the command is its first
 extern float g_flClientSlow; // cl_dll/ts_powerup_hud.cpp: client.dll's slow motion scale 0x100963e8
@@ -685,9 +699,10 @@ static float g_flLastKickTime; // client.dll gun +0x8c0, zeroed when the gun is 
 void TS_ResetLastKickTime()
 {
 	g_flLastKickTime = 0;
+	g_kickReturn.Clear(); // a new life owes no aim to the last one's shots
 }
 
-void TS_AddViewRecoil(float flViewKick, int iFireType, bool bSilenced, bool bDoubleFireRate, float time)
+void TS_AddViewRecoil(float flViewKick, int iFireType, bool bSilenced, bool bDoubleFireRate, float time, float flReturn)
 {
 	float vert = flViewKick * 0.85f;
 	float scale;
@@ -715,6 +730,7 @@ void TS_AddViewRecoil(float flViewKick, int iFireType, bool bSilenced, bool bDou
 		return;
 	g_recoilTarget[PITCH] -= vert; // negative pitch = kick UP
 	g_recoilTarget[YAW] += horiz;
+	g_kickReturn.Kick(-vert, horiz, flReturn);
 	const float slow = (g_flClientSlow != 0.0f) ? g_flClientSlow : 1.0f;
 	float amp = (0.15f - (time - g_flLastKickTime) * slow) * 15.0f;
 	if (amp > 0.001f)
@@ -726,7 +742,35 @@ void TS_AddViewRecoil(float flViewKick, int iFireType, bool bSilenced, bool bDou
 	g_flLastKickTime = time;
 }
 
+// H9: the aim's own way back (s_weapon_info flKickReturn), after this frame's climb
+static void TS_ReturnKick(struct ref_params_s* pparams)
+{
+	if (!g_kickReturn.Owes())
+		return;
+	Vector va;
+	gEngfuncs.GetViewAngles(va);
+	float back[2];
+	const float slow = (g_flClientSlow != 0.0f) ? g_flClientSlow : 1.0f;
+	if (g_kickReturn.Frame(slow * pparams->frametime, va[PITCH], va[YAW], back))
+	{
+		va[PITCH] += back[0];
+		va[YAW] += back[1];
+		gEngfuncs.SetViewAngles(va);
+		pparams->cl_viewangles[PITCH] += back[0];
+		pparams->cl_viewangles[YAW] += back[1];
+	}
+	g_kickReturn.Left(va[PITCH], va[YAW]);
+}
+
+static void TS_ClimbViewRecoil(struct ref_params_s* pparams);
+
 void TS_UpdateViewRecoil(struct ref_params_s* pparams)
+{
+	TS_ClimbViewRecoil(pparams);
+	TS_ReturnKick(pparams);
+}
+
+static void TS_ClimbViewRecoil(struct ref_params_s* pparams)
 {
 	// FUN_10057ed0: ease the climb (applied -> target) at rate min(frametime*15, 1); snap to 0 when the
 	// remaining kick is within ~0.1deg. The delta is committed to the real aim (SetViewAngles) so it
@@ -755,6 +799,7 @@ void TS_UpdateViewRecoil(struct ref_params_s* pparams)
 	// reflect it in THIS frame's render too (next frame GetViewAngles already includes it)
 	pparams->cl_viewangles[PITCH] += dPitch;
 	pparams->cl_viewangles[YAW] += dYaw;
+	g_kickReturn.Climbed(dPitch, dYaw); // the gun moved the aim here, not the player's hand
 }
 
 /*
@@ -1090,6 +1135,12 @@ void V_CalcNormalRefdef(struct ref_params_s* pparams)
 	// Then forward by (80 - the HUD field of view) x 0.15 (0x100685a7): a zoomed gun sits further out.
 	for (i = 0; i < 3; i++)
 		view->origin[i] += (80 - gHUD.m_iFOV) * 0.15f * pparams->forward[i];
+
+	// H9 Strategy: an aimed gun comes to the middle (h9_aimview.cpp)
+	H9Aim_Gun(view->origin, pparams->forward, pparams->right, pparams->up);
+	H9Aim_Motion(view->origin, view->angles, pparams->forward, pparams->right, pparams->up, pparams->cl_viewangles, pparams->simvel, 0 != pparams->onground, 0 != pparams->paused ? 0.0f : pparams->frametime);
+
+	H9Soldier_Gun(view->origin, view->angles, pparams->forward, pparams->right, pparams->up, 0 != pparams->paused ? 0.0f : pparams->frametime); // H9 Strategy: lowered at a sprint
 
 	// pushing the view origin down off of the same X/Z plane as the ent's origin will give the
 	// gun a very nice 'shifting' effect when the player looks up/down. If there is a problem
@@ -2172,6 +2223,11 @@ void DLLEXPORT V_CalcRefdef(struct ref_params_s* pparams)
 	// H9 Strategy: a vehicle seat's view, his seat's eye with his own mouse look (nothing out of a seat; h9_vehicle_view.cpp)
 	if (0 == pparams->intermission && 0 == pparams->spectator && 0 == g_iUser1)
 		H9Veh_ApplyCamera(pparams);
+	if (pparams->nextView == 0)
+	{
+		extern void H9Mix_View(const float* origin, const float* angles, int entity);
+		H9Mix_View(pparams->vieworg, pparams->viewangles, pparams->viewentity); // H9 Strategy: where he hears from (h9_stmix.cpp)
+	}
 
 	// The screen fade, set every frame (client.dll 0x10069bd0..0x10069e1e): the slow motion tint while
 	// cl_slowfade is not 0 and the slow factor is under 1, alpha (1 - slow) x 50, else nothing; while the

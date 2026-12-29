@@ -15,7 +15,9 @@
 
 #include <stdio.h>
 #include <string.h>
-#include "../h9_sthud.h" // H9StHud_StoryEdges, H9StHud_OverVitals
+#include "../h9_sthud.h" // H9StHud_StoryEdges, H9StHud_OverVitals, H9StHud_ChatFloor
+#include "../h9_strategy_hud.h" // H9Strategy_OnMap
+#include "../h9_stnote.h" // H9StNote_KilledAI
 
 namespace
 {
@@ -25,6 +27,7 @@ Log s_log;
 bool s_bInited = false;
 cvar_t* s_pArpFeed = nullptr;
 cvar_t* s_pKeys = nullptr; // cl_h9_log_keys: PgUp and PgDn look back through the log
+cvar_t* s_pStHits = nullptr; // cl_h9_st_hitlines: the lines of blows on a Strategy map
 const char HINT[] = "PgUp: older  PgDn: newer";
 int s_top = 0; // the panel's top as last drawn; 0 before any draw (then the screen's height is said)
 float s_topAt = -1000;
@@ -43,6 +46,14 @@ int __MsgFunc_MSLog(const char* pszName, int iSize, void* pbuf)
 {
 	(void)pszName;
 	const unsigned char* buf = (const unsigned char*)pbuf;
+	// a Strategy map: the hit marker and the red edge say each hit, and a line for every round is only in the way
+	if (iSize > 2 && buf[0] == OP_LINE && (buf[1] == KIND_ATTACK || buf[1] == KIND_ATTACKED) && s_pStHits && s_pStHits->value == 0 && H9Strategy_OnMap())
+		return 1;
+	// there a soldier of the AI's he killed is a row of the kill feed, as a player is
+	static const char SLAIN[] = "You've slain ";
+	if (iSize > 2 && buf[0] == OP_LINE && 0 == strncmp((const char*)buf + 2, SLAIN, sizeof(SLAIN) - 1) && memchr(buf, 0, iSize) != nullptr &&
+		H9StNote_KilledAI((const char*)buf + 2 + sizeof(SLAIN) - 1))
+		return 1;
 	if (Decode(buf, iSize, Now(), s_log, TextRoom(ScreenWidth), Width) && iSize > 2 && buf[0] == OP_LINE)
 	{
 		char line[MSG_MAX + 16];
@@ -97,6 +108,11 @@ public:
 			H9StHud_OverVitals(panel.x, top, w, 0);
 			panel.y = top + 4 - mslog::SHIELD_ROOM - panel.h;
 		}
+		else if (H9Strategy_OnMap() && H9StHud_ChatFloor(left, top)) // clear of the health and class panel
+		{
+			panel.x = left;
+			panel.y = top - 8 - panel.h;
+		}
 		H9Win_Show(s_iWin, panel.w, panel.h, panel.x, panel.y);
 		for (int i = 0; i < n; i++)
 		{
@@ -135,6 +151,7 @@ void MSEventLog_Init()
 	CVAR_CREATE("_mslog", want, 0); // the protocol of msscript's event log this game reads (MSLog); 0: the server sends none
 	s_pArpFeed = CVAR_CREATE("cl_h9_arpfeed", "1", FCVAR_ARCHIVE); // Apollo RP's lines to the player in the event log; 0: in the chat
 	s_pKeys = CVAR_CREATE("cl_h9_log_keys", "1", FCVAR_ARCHIVE);	 // PgUp and PgDn look back through the event log; 0: they keep their binds
+	s_pStHits = CVAR_CREATE("cl_h9_st_hitlines", "0", FCVAR_ARCHIVE); // 1: "You hit the ... for 21 damage" on a Strategy map as well
 	gEngfuncs.pfnHookUserMsg("MSLog", __MsgFunc_MSLog);
 	s_log.Clear();
 	s_iWin = H9Win_Add("log", h9win::PART);

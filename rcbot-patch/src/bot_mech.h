@@ -85,17 +85,17 @@ namespace mech
 		// A gun a man on foot goes back to from his launcher: no blade, no grenade, no thrown knife, no tool, not the launcher itself.
 		static bool isGun(const int type)
 		{
-			return type > 0 && type <= 44 && type != 24 && type != 25 && type != 29 && type != 34 && type != 35 && type != 38 && type != WPN_LAUNCHER;
+			return (type >= 54 && type <= 63) || (type > 0 && type <= 44 && type != 24 && type != 25 && type != 29 && type != 34 && type != 35 && type != 38 && type != WPN_LAUNCHER);
 		}
 
 		// The gun beside the launcher (CHANGE 38): the one it had in hand last, else the best of what it owns, 0 for none. The first in the
-		// list are what a Strategy kit gives beside a launcher: the MG42, the M60, then rifles, then sidearms.
+		// list are what a Strategy kit gives beside a launcher: its own guns (54 to 63), the MG42, the M60, then rifles, then sidearms.
 		int gunBeside() const
 		{
 			if (isGun(otherGun) && owns(otherGun))
 				return otherGun;
 
-			constexpr int BEST[] = { 42, 32, 5, 13, 27, 15, 40, 23, 39, 19, 6, 7, 4, 20, 26, 11, 3, 22, 12, 1 };
+			constexpr int BEST[] = { 58, 59, 54, 55, 60, 61, 56, 57, 63, 42, 32, 5, 13, 27, 15, 40, 23, 39, 19, 6, 7, 4, 20, 26, 11, 3, 62, 22, 12, 1 };
 
 			for (const int type : BEST)
 			{
@@ -103,7 +103,7 @@ namespace mech
 					return type;
 			}
 
-			for (int type = 1; type < 45; type++)
+			for (int type = 1; type < 64; type++)
 			{
 				if (isGun(type) && owns(type))
 					return type;

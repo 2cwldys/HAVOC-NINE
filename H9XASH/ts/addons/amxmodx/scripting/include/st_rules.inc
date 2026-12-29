@@ -24,7 +24,13 @@
 #define ST_WIN_GOALS      15   // the four goals
 #define ST_WIN_WIPE       16   // NOT a goal but a win of its own (st_win_wipe, the tickets mode only): the other side has no tickets and nobody alive
 #define ST_WIN_ALLBITS    31
-#define ST_WIN_TIME       32   // not a condition: the reason given when st_timelimit decided the match
+#define ST_WIN_TIME       32   // not a condition: the reason given when st_timelimit (st_match_time in the tickets rules) decided the match
+#define ST_WIN_SCORE      64   // the tickets rules (st_win_mode 1): the other side's match tickets ran out
+#define ST_WIN_BASE       128  // the tickets rules: the other side's base is destroyed (St_BaseLost)
+
+// The rules a match is won by (st_win_mode, read as the countdown starts).
+#define ST_RULES_TOTAL    0    // total victory: every goal switched on, held together (13.1)
+#define ST_RULES_SCORE    1    // match tickets, the enemy's base, a time limit (13.0)
 
 // What a respawn costs (st_respawn_mode).
 #define ST_RESPAWN_CREDITS 0   // st_respawn_cost credits from the side's pool; an empty pool respawns nobody (the default)
@@ -35,6 +41,8 @@
 #define ST_SPAWN_BARRACKS 1    // a standing, finished barracks: a side respawns only while it has one
 #define ST_SPAWN_RADIO    2    // a respawn radio (the Officer's forward spawn): usable only while a barracks stands
 #define ST_SPAWN_APC      3    // an APC (M3): usable only while a barracks stands
+#define ST_SPAWN_ZONE     4    // a zone the side holds (st_zone_spawns_people): its handle is ST_SPAWN_ZONES + the zone's; usable while it is quiet
+#define ST_SPAWN_ZONES    100  // past every handle of st_spawn_add's (ST_MAX_SPAWNS), and with 32 zones still a byte
 
 // Why a mutiny may not start (St_MutinyMayStart).
 #define ST_MUTINY_OK      0
@@ -386,6 +394,40 @@ stock bool:St_SpawnUsable(kind, bool:ready, barracks_ready)
 	return barracks_ready > 0;
 }
 
+#define ST_ZSP_HELD   20       // seconds a zone is held before anybody comes back at it
+#define ST_ZSP_FOE    2000     // no enemy nearer to it than this
+
+/// Whether men of a side may come back at a zone (st_zone_spawns): its own, not a base's, held for a while, nobody taking it and no enemy near it. A zone
+/// that is fought over is not refilled at its flag: those who come back walk to it from the one behind.
+stock bool:St_ZoneSpawn(bool:own, bool:base, held, bool:taken, foe_dist)
+{
+	return St_ZoneSpawnWhy(own, base, held, taken, foe_dist) == ST_ZSW_OPEN;
+}
+
+#define ST_ZSW_OPEN   0        // men come back there now
+#define ST_ZSW_NOT    1        // never: another's, or a base
+#define ST_ZSW_TAKEN  2        // somebody is taking it
+#define ST_ZSW_FOE    3        // an enemy is near
+#define ST_ZSW_FRESH  4        // held too short a time
+
+/// Why men do not come back at a zone, for the cards and the Spawn tab: ST_ZSW_*. What is most pressing comes first.
+stock St_ZoneSpawnWhy(bool:own, bool:base, held, bool:taken, foe_dist)
+{
+	if (!own || base)
+	{
+		return ST_ZSW_NOT;
+	}
+	if (taken)
+	{
+		return ST_ZSW_TAKEN;
+	}
+	if (foe_dist >= 0 && foe_dist < ST_ZSP_FOE)
+	{
+		return ST_ZSW_FOE;
+	}
+	return held < ST_ZSP_HELD ? ST_ZSW_FRESH : ST_ZSW_OPEN;
+}
+
 /*
  * Whether a side's respawns run (its waves on): it has a usable barracks (barracks_ok: St_CanRespawn) and, in the credits mode,
  * its pool pays for the cheapest respawn (price: St_RespawnPrice of weight 1; 0: free). The tickets mode leaves the empty
@@ -534,6 +576,17 @@ stock St_LobbyWait(left, humans1, bots1, humans2, bots2, min)
 	return ST_LOBBY_GO;
 }
 
+/// The seconds the lobby still lasts: st_lobby_time's, and st_lobby_soon's (0: never cut) at most once nobody is left who has not picked a side.
+/// people: humans on a side; undecided: humans on none, or still coming in.
+stock St_LobbyLeft(left, soon, people, undecided)
+{
+	if (soon > 0 && people > 0 && undecided == 0 && left > soon)
+	{
+		return soon;
+	}
+	return left;
+}
+
 /// The seconds a decided match is held before it goes back to ts_matchmode (st_end_time, 2.5): 0 to ST_END_MOST.
 #define ST_END_MOST       120
 stock St_EndHold(seconds)
@@ -547,4 +600,189 @@ stock St_EndHold(seconds)
 		return ST_END_MOST;
 	}
 	return seconds;
+}
+
+/* ---- the tickets rules (13.0, st_win_mode 1): match tickets that only go down, the base, the time limit ------------------------------ */
+
+/*
+ * Match tickets are a score of their own, not the respawns' tickets of st_respawn_mode (which refineries and zones add to): they
+ * begin equal, a death takes st_match_death of them, and a side that holds fewer zones than the side with most bleeds
+ * st_match_bleed a minute for each zone it is behind. A side is OUT when it has none left, or when its base is destroyed.
+ */
+
+/// Both sides' tickets at the countdown: st_match_tickets, and st_match_tickets_perplayer for each player of the fuller side. At least 1.
+stock St_ScoreStart(base, perplayer, players)
+{
+	new n = base + perplayer * players;
+	if (n < 1)
+	{
+		return 1;
+	}
+	return n;
+}
+
+/// Tickets a minute a side bleeds: rate for each zone it holds fewer than the side with the most. Not before `after` seconds of play.
+stock St_BleedRate(secs, after, mine, most, rate)
+{
+	if (secs < after || rate <= 0 || mine >= most)
+	{
+		return 0;
+	}
+	return (most - mine) * rate;
+}
+
+/// Whole tickets in a bleeding debt, which grows by the rate a minute (St_BleedRate) each second: 60 of it are one ticket.
+stock St_BleedDue(debt)
+{
+	new n = 0;
+	new left = debt;
+	while (left >= 60)
+	{
+		left -= 60;
+		n++;
+	}
+	return n;
+}
+
+/// Whether a side's base is destroyed: its command truck is gone, so nothing can be built, and it has no finished barracks, so nobody comes back.
+stock bool:St_BaseLost(bool:truck_placed, bool:truck_alive, barracks)
+{
+	return truck_placed && !truck_alive && barracks <= 0;
+}
+
+/// How near its base is to that: 0 not near, 1 the truck is gone and only barracks keep it alive, 2 the truck stands and no barracks does. A side that
+/// has not built its first barracks yet (had) is not near anything: the match has only begun.
+stock St_BaseEdge(bool:truck_placed, bool:truck_alive, barracks, bool:had)
+{
+	if (!truck_placed || (truck_alive && barracks > 0))
+	{
+		return 0;
+	}
+	if (!truck_alive)
+	{
+		return 1;
+	}
+	if (had)
+	{
+		return 2;
+	}
+	return 0;
+}
+
+/// Who has won when sides fall out (out[side], sides 1 to n): the one side left, 0 while two or more are left, -1 when none is (settled by St_ScoreBetter).
+stock St_LastIn(const out[], n)
+{
+	new left = 0;
+	new who = -1;
+	for (new s = 1; s <= n; s++)
+	{
+		if (!out[s])
+		{
+			left++;
+			who = s;
+		}
+	}
+	if (left > 1)
+	{
+		return 0;
+	}
+	return who;
+}
+
+/// At the time limit, or when all fell out in one second: more tickets, then more zones, then more value in buildings standing: 1 or 2, 0 even.
+stock St_ScoreBetter(tickets1, tickets2, zones1, zones2, value1, value2)
+{
+	if (tickets1 != tickets2)
+	{
+		return St_Larger(tickets1, tickets2);
+	}
+	if (zones1 != zones2)
+	{
+		return St_Larger(zones1, zones2);
+	}
+	if (value1 != value2)
+	{
+		return St_Larger(value1, value2);
+	}
+	return 0;
+}
+
+/// The lowest of the marks 100, 50 and 20 a side's tickets came down to between two looks; 0 none. Not a mark that more than two thirds of the start are.
+stock St_LowMark(was, now, start)
+{
+	new mark = 0;
+	if (was > 100 && now <= 100 && start >= 150)
+	{
+		mark = 100;
+	}
+	if (was > 50 && now <= 50 && start >= 75)
+	{
+		mark = 50;
+	}
+	if (was > 20 && now <= 20 && start >= 30)
+	{
+		mark = 20;
+	}
+	return mark;
+}
+
+/// The minutes left the clock just came down to: 10, 5 or 1, 0 none (was and now are seconds left). None in the match's first minute (total: its seconds).
+stock St_TimeMark(was, now, total)
+{
+	new mark = 0;
+	if (total > 660 && was > 600 && now <= 600)
+	{
+		mark = 10;
+	}
+	if (total > 360 && was > 300 && now <= 300)
+	{
+		mark = 5;
+	}
+	if (total > 120 && was > 60 && now <= 60)
+	{
+		mark = 1;
+	}
+	return mark;
+}
+
+/// Who leads on tickets: a new leader only once he is `by` ahead, so that two sides level with each other do not change it every death. 0 nobody yet.
+stock St_ScoreLeader(leader, tickets1, tickets2, by)
+{
+	if (tickets1 >= tickets2 + by)
+	{
+		return 1;
+	}
+	if (tickets2 >= tickets1 + by)
+	{
+		return 2;
+	}
+	return leader;
+}
+
+/// What a side's zones count for the bleeding: the key zone (st_key_zone) counts for `weight` of them, so that two sides with as many zones each still
+/// have one that loses tickets. With no key zone, or a weight below 2, one is one.
+stock St_ZoneWeight(zones, bool:key, weight)
+{
+	if (key && weight > 1)
+	{
+		return zones + weight - 1;
+	}
+	return zones;
+}
+
+/// What the others are measured against in the bleeding: the most any side's zones count for, and one more when the key zone's holder has that most
+/// together with somebody else. So 4 zones to 3 with the key one, level at 4 to 4, still has one side that loses tickets.
+stock St_KeyTips(most, holder, leaders)
+{
+	if (holder == most && leaders > 1)
+	{
+		return most + 1;
+	}
+	return most;
+}
+
+/// A player's place in the match's summary: a zone taken with him in it is worth two kills.
+stock St_SummaryPoints(kills, taken)
+{
+	return kills + taken * 2;
 }

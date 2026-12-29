@@ -24,6 +24,7 @@ namespace fight
 		int type;
 		float kick;   // degrees a shot throws the view up: 0.85 of flViewKick, both barrels of an akimbo
 		float rate;   // seconds between two shots
+		float cone = 0.0f, grow = 0.0f;   // (CHANGE 63) an army gun's spread and how much of flRecoil a shot adds to it
 	};
 
 	// The automatics that kick enough for it, by the game's ids (reTS, ts_weapon_info.cpp: Sparta(), flFireRate). Not here: the Skorpion and the smart
@@ -43,6 +44,12 @@ namespace fight
 		{ 39, 1.70f, 0.067f },   // PPSh-41
 		{ 40, 1.91f, 0.075f },   // laser rifle
 		{ 42, 1.28f, 0.109f },   // MG42
+		{ 54, 0.47f, 0.085f, 0.0035f, 0.0053f },   // HR-7 Halcyon
+		{ 55, 0.72f, 0.100f, 0.0045f, 0.0064f },   // KV-7 Ripsaw
+		{ 56, 0.34f, 0.066f, 0.0115f, 0.0041f },   // HR-3 Kestrel
+		{ 57, 0.51f, 0.090f, 0.0135f, 0.0057f },   // KV-3 Jackal
+		{ 58, 0.42f, 0.092f, 0.0100f, 0.0053f },   // HR-9 Monsoon
+		{ 59, 0.64f, 0.120f, 0.0115f, 0.0071f },   // KV-12 Mauler
 	};
 
 	inline const Gun* gunOf(const int type)
@@ -59,6 +66,39 @@ namespace fight
 	inline int rounds(const Gun& g)
 	{
 		return std::min(std::max(static_cast<int>(BURST_KICK / g.kick), BURST_LEAST), BURST_MOST);
+	}
+
+	// SPREAD (CHANGE 63). The army guns open up in a burst (mp.dll, CTSGun::ScaleSpread): a shot adds twice the gun's growth, a tenth a second goes.
+	constexpr float SPREAD_FALLS = 0.1f, SPREAD_MOST = 0.1f;
+	constexpr float SPREAD_ROOM = 16.0f;     // units: a man's width; a burst ends when its rounds go wider than that
+	constexpr float SPREAD_TIMES = 1.6f;     // or, where its first round goes about as wide already, than so many times that one
+	constexpr float SPREAD_REST = 0.25f;     // and its pause is that long at least
+
+	inline float opened(const Gun& g, const int shots)
+	{
+		float a = 0.0f;
+
+		for (int i = 0; i < shots; i++)
+			a = std::min(std::max(a - SPREAD_FALLS * g.rate, 0.0f) + (1.0f - g.rate) * g.grow * 2.0f, SPREAD_MOST);
+
+		return a;
+	}
+
+	// How many rounds a burst has at a distance.
+	inline int rounds(const Gun& g, const float dist)
+	{
+		const int most = rounds(g);
+
+		if (g.grow <= 0.0f)
+			return most;
+
+		const float room = std::max(SPREAD_ROOM, g.cone * dist * SPREAD_TIMES);
+		int n = BURST_LEAST;
+
+		while (n < most && (g.cone + opened(g, n)) * dist <= room)
+			n++;
+
+		return n;
 	}
 
 	// How long the kick of so many rounds takes to settle: it falls by 10 degrees a second and half of itself (pm_shared, PM_DropPunchAngle).
@@ -105,14 +145,131 @@ namespace fight
 
 			const int shots = from - clip;
 
-			if (shots < rounds(*g))
+			if (shots < rounds(*g, dist))
 				return true;
 
 			rest = now + pause(*g, shots);
+			if (g->grow > 0.0f)
+				rest = std::max(rest, now + std::max(opened(*g, shots) / SPREAD_FALLS, SPREAD_REST));
 			from = clip;
 			return false;
 		}
 	};
+
+	// ---- walls and hulls ----
+	// Bullets do a tenth to a building and to most vehicles. A bot with nobody in sight took the nearest one it could see, however far off, for its
+	// enemy: it stood where it was and emptied its gun at a wall 3500 units away (three rounds in four of the infantry's, h9_st_rustwater). With a
+	// gun it shoots at one only from here; a loaded rocket launcher reaches as far as it sees.
+	constexpr float HULL_REACH = 1200.0f;
+
+	inline bool worthRounds(const float dist, const bool rocket)
+	{
+		return rocket || dist <= HULL_REACH;
+	}
+
+	// ---- the aim (rcbot_st_aim) ----
+	// A bot pulled the trigger as soon as it had an enemy, its view still on the way to him. Measured in matches on h9_st_rustwater: half of the rounds
+	// left 1.5 to 11 degrees beside a man who takes up one, and beside a running player always behind him (8 degrees in the middle), because the view
+	// went a share of the way every frame, a twelfth, however long the frame was.
+	constexpr float SETTLE_SPARE = 3.0f;     // units beside him that still count as on him (CHANGE 63: 10 let every second round go past him)
+	constexpr float SETTLE_LEAST = 0.4f, SETTLE_WIDEST = 14.0f;   // degrees
+	constexpr float FRAME_WAS = 0.01f;       // the frame the share a frame was made for
+	constexpr float LEAD_MOST = 0.2f;
+
+	// How far beside its aim point, in degrees, the view may be for a shot at something this wide (half of it) this far off.
+	inline float settleWithin(const float half, const float dist)
+	{
+		const float a = std::atan2(half + SETTLE_SPARE, std::max(dist, 1.0f)) * 57.29578f;
+
+		return std::min(std::max(a, SETTLE_LEAST), SETTLE_WIDEST);
+	}
+
+	// The divisor the view turns by in a frame this long, for one that turns by `divisor` in a frame of a hundredth of a second.
+	inline float turnDivisor(const float divisor, const float frame)
+	{
+		if (divisor <= 1.0f)
+			return 1.0f;
+
+		const float n = std::min(std::max(frame, FRAME_WAS), 0.25f) / FRAME_WAS;
+
+		return 1.0f / (1.0f - std::pow(1.0f - 1.0f / divisor, n));
+	}
+
+	// How long the view is behind what it follows, which is how far ahead of a moving man it aims.
+	inline float lead(const float divisor)
+	{
+		return std::min(std::max(divisor - 1.0f, 0.0f) * FRAME_WAS, LEAD_MOST);
+	}
+
+	// ---- deliberate fire (CHANGE 63) ----
+	// Three rounds in four at soldiers behind sandbags went into the sandbags: seen by his head alone he was aimed at in the middle. And bots fired at
+	// 1000 units and more while they ran, their view always behind their own steps.
+	constexpr float HEAD_HALF = 5.0f;        // half as wide as what shows of a man over his cover
+	constexpr float CHEST = 0.11f;           // of his height over his middle: where he is widest
+	constexpr float HALT_FROM = 450.0f;      // from here on it stands to fire
+	constexpr float HALT_FOR = 2.4f, HALT_REST = 1.3f, HALT_HIT = 0.6f;
+	constexpr float REACH_MORE = 1.15f;      // it lets go of a man this much farther off than its gun fights
+	constexpr float BUILDING_NEAR = 500.0f;  // a building it was not sent for is worth a gun's rounds only from here
+	constexpr float SHORT_OF = 18.0f;        // rounds that end so much before him do not meet him
+
+	// How much of its aiming error is left after so long with him in sight.
+	inline float steadies(const float seenFor)
+	{
+		return std::min(std::max(1.15f - 0.4f * seenFor, 0.45f), 1.15f);
+	}
+
+	// Stands to fire, goes on for a moment, stands again; hit while it stands it goes on sooner.
+	struct Halt
+	{
+		float from = 0.0f, until = 0.0f, rest = 0.0f;
+
+		bool step(const bool want, const bool hit, const float now)
+		{
+			if (until > now + HALT_FOR + 1.0f || rest > now + HALT_FOR + HALT_REST + 1.0f)
+				*this = Halt();              // a new map's clock
+
+			if (now < until)
+			{
+				if (hit && until > now + HALT_HIT)
+				{
+					until = now + HALT_HIT;
+					rest = until + HALT_REST;
+				}
+				if (!want)
+					until = now;
+				return want;
+			}
+
+			if (!want || now < rest)
+				return false;
+
+			from = now;
+			until = now + HALT_FOR;
+			rest = until + HALT_REST;
+			return true;
+		}
+	};
+
+	// ---- how far a gun fights ----
+	// On Strategy's wide maps a bot saw a man 4000 units off, stopped and fired at him with whatever it held. From farther than this it goes on with its
+	// order and takes him for a target when it is nearer; a sniper's rifle reaches as far as the bot sees.
+	constexpr float REACH_SHOTGUN = 1100.0f, REACH_SMALL = 1700.0f, REACH_RIFLE = 2600.0f, REACH_SNIPER = 8192.0f;
+
+	inline float reachOf(const int type)
+	{
+		switch (type)   // the game's ids (reTS, ts_weapon_info.h)
+		{
+		case 18: case 60: case 61:                                   // Barrett, Meridian, Vulture
+			return REACH_SNIPER;
+		case 4: case 11: case 20: case 26: case 33: case 63:         // the shotguns, the Breaker
+			return REACH_SHOTGUN;
+		case 5: case 13: case 15: case 27: case 32: case 40: case 42:   // rifles and machine guns
+		case 54: case 55: case 58: case 59:                          // Halcyon, Ripsaw, Monsoon, Mauler
+			return REACH_RIFLE;
+		default:                                                     // sidearms, submachine guns, anything else in the hand
+			return REACH_SMALL;
+		}
+	}
 
 	// ---- grenades ----
 	constexpr float LOOK_EVERY = 0.2f;        // one bot's look, and the one list all bots share
@@ -158,6 +315,8 @@ namespace fight
 		float turnTo = 0.0f;                  // it looks where it was hit from until then
 		float from[3] = {};
 		float health = 0.0f;
+		Halt halt;                            // CHANGE 63
+		float halted = 0.0f;                  // its health when it last looked whether to stand
 	};
 }
 #endif

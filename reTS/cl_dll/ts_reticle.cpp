@@ -30,6 +30,7 @@
 
 #include <math.h>
 #include "h9_racehud.h" // H9: H9RaceHud_Driving
+#include "h9_aimview.h" // H9 Strategy: aiming with its guns
 
 extern "C" int CL_IsThirdPerson(); // in_camera.cpp (engine export, C linkage)
 
@@ -68,6 +69,12 @@ static bool TS_ToScreen(const Vector& point, int& x, int& y)
 	x = (int)((1.0f + screen[0]) * ScreenWidth / 2);
 	y = (int)((1.0f - screen[1]) * ScreenHeight / 2);
 	return true;
+}
+
+// H9: where the third-person crosshair stands on the screen (the hit marker, h9_hitmark.cpp). False, and x and y kept, behind the view.
+bool TS_AimScreen(int& x, int& y)
+{
+	return TS_ToScreen(s_vecAimPoint, x, y);
 }
 
 // client.dll 0x1004acc0, run by the status draw while nohud is 0 and the player is alive and playing:
@@ -355,7 +362,10 @@ void CHudTSReticle::DrawCrosshair()
 		if (type != 0 && type != 25 && type != 24)
 		{
 			extern float g_flTSSpreadAdd;
-			gap = (int)(g_flTSSpreadAdd * 160.0f + (laser ? 0x0c : 0x16));
+			// H9: Strategy's own guns show the spread a burst has gathered at its real size on the screen, so that one sees when to let go
+			const float scale = TS_IsArmyGun(type) ? ScreenWidth * 0.5f / tanf(V_max(H9Aim_Fov(gHUD.m_iFOV), 40.0f) * 0.00872665f) : 160.0f;
+			// (and what running from the hip opens and aiming closes, h9_aimview.cpp)
+			gap = V_max(6, (int)((g_flTSSpreadAdd + H9Aim_Cross(type)) * scale + (laser ? 0x0c : 0x16)));
 		}
 		if (g_iTSAimTarget == 1)
 		{

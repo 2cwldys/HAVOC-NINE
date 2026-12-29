@@ -20,9 +20,10 @@ int main(int argc, char** argv)
 		is(id("TSW_M61") == FRAG && id("TSW_KNIFE") == KNIFE && id("TSW_KATANA") == KATANA && id("TSW_SEALKNIFE") == SEAL_KNIFE, "blades and the grenade");
 		for (const char* t : { "TSW_FLAG", "TSW_MECHROCKET", "TSW_MININGLASER", "TSW_FLASHLIGHT", "TSW_SAPPERSTORCH", "TSW_BUILDKIT", "TSW_MEDPACK", "TSW_SENTRYKIT", "TSW_SATCHEL", "TSW_UNUSED" })
 			is(id(t) > 0 && !isGun(id(t)), t);
-		for (const char* t : { "TSW_M4", "TSW_AK47", "TSW_M60", "TSW_MG42", "TSW_LASERRIFLE", "TSW_PPSH41", "TSW_SMARTSMG", "TSW_BARRETT", "TSW_SPAS12", "TSW_M16" })
+		for (const char* t : { "TSW_M4", "TSW_AK47", "TSW_M60", "TSW_MG42", "TSW_LASERRIFLE", "TSW_PPSH41", "TSW_SMARTSMG", "TSW_BARRETT", "TSW_SPAS12", "TSW_M16",
+			"TSW_HALCYON", "TSW_RIPSAW", "TSW_KESTREL", "TSW_JACKAL", "TSW_MONSOON", "TSW_MAULER", "TSW_MERIDIAN", "TSW_VULTURE", "TSW_BREAKER" })
 			is(isGun(id(t)) && !isPistol(id(t)), t);
-		for (const char* t : { "TSW_GLOCK18", "TSW_BERETTA", "TSW_BERETTA_AKIMBO", "TSW_MK23", "TSW_MK23_AKIMBO", "TSW_DESERT", "TSW_FNH", "TSW_GOLD", "TSW_GLOCK22", "TSW_RUGER", "TSW_FNH_AKIMBO", "TSW_BULL", "TSW_CONTENDER", "TSW_SMARTPISTOL" })
+		for (const char* t : { "TSW_GLOCK18", "TSW_BERETTA", "TSW_BERETTA_AKIMBO", "TSW_MK23", "TSW_MK23_AKIMBO", "TSW_DESERT", "TSW_FNH", "TSW_GOLD", "TSW_GLOCK22", "TSW_RUGER", "TSW_FNH_AKIMBO", "TSW_BULL", "TSW_CONTENDER", "TSW_SMARTPISTOL", "TSW_WARDEN" })
 			is(isGun(id(t)) && isPistol(id(t)), t);
 	}
 	// with a kit nothing is ever dropped, whatever the hand holds
@@ -100,6 +101,21 @@ int main(int argc, char** argv)
 		State s = kitOf({ 5, 22, 47 });
 		s.back = 5;
 		is(s.look(holds(47, 1, 0), true, false, 99.0f).kind == NONE, "a tool in hand");
+	}
+	// the frag stays in the hand after the kit is given (its throws come from the belt): a gun after a second, Strategy's own first
+	{
+		State s = kitOf({ 24, 5, 54, 62 });
+		is(s.look(holds(24, 1, 0), true, false, 10.0f).kind == NONE && s.look(holds(24, 1, 0), true, false, 10.9f).kind == NONE, "a frag for a second");
+		Act a = s.look(holds(24, 1, 0), true, false, 11.0f);
+		is(a.kind == SELECT && a.type == 54, "then the kit's rifle");
+		is(s.look(holds(54, 30, 90), true, false, 12.1f).kind == NONE, "which is kept");
+		is(s.look(holds(24, 1, 0), true, false, 13.0f).kind == NONE, "a new second for a new frag");
+		State q = kitOf({ 24 });
+		q.look(holds(24, 1, 0), true, false, 10.0f);
+		is(q.look(holds(24, 1, 0), true, false, 12.0f).kind == NONE, "no gun: the frag stays");
+		State w = kitOf({ 24, 54 });
+		w.look(holds(24, 1, 0), false, false, 10.0f);
+		is(w.look(holds(24, 1, 0), false, false, 12.0f).kind == NONE, "without a kit nothing changes");
 	}
 	std::printf("%d checks, %d failed\n", n, bad);
 	return bad != 0;

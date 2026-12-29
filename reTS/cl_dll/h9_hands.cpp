@@ -21,6 +21,9 @@ then the other weapons the player carries (H9Hands_Carry, from the weapon bar), 
 THE FILES (made by the worker; the folder, the names and when they are made again are in h9_handsbake.cpp): the baked picture of
 a view model for a player model, in the player model's own folder, models/player/<model>/<model>_h9hands_<view>_<w>x<h>_... .
 
+THE SIDE'S GUARD. On a map of Strategy the server names his side in the physics key h9hs, and the side's forearm guard is painted over
+the sleeve of a finished arms picture as it lands (h9_handsbracer.h). The files hold the picture without it.
+
 THE TEXTURE. The engine's render interface (HUD_GetRenderInterface, Xash3D's) makes the baked picture a texture of its own,
 once for each view model and player model; for the view model's draw its texture slot points at it, and right after at the
 model's own texture again. Without the render interface, or without a worker thread, nothing changes.
@@ -36,11 +39,13 @@ model's own texture again. Without the render interface, or without a worker thr
 #include "h9_hands.h"
 #include "h9_handsgen.h"
 #include "h9_handsbake.h"
+#include "h9_handsbracer.h"
 #include "h9_gore.h" // H9Gore_ViewHands
 #include "ts_weapon_info.h"
 #include "event_api.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <string>
 #include <vector>
@@ -147,6 +152,7 @@ bool H9Render_Bind(int texture)
 namespace
 {
 const char kKey[] = "h9hg"; // the physics key ts_matchmode sets to 1 while this player's hands are generated
+const char kSideKey[] = "h9hs"; // the side whose forearm guard is painted over them: 1 MSR, 2 Insurgents
 
 // a view model: what the worker found in it, the texture of each picture on the screen now, and for which player model it
 // was asked
@@ -170,6 +176,7 @@ struct ViewEntry
 
 std::vector<ViewEntry> s_views;
 std::string s_player;   // the player model the bakes are for
+int s_side = 0;         // the side whose forearm guard is on the arms (kSideKey), 0 none
 std::string s_meleeFor; // the player model v_melee was queued for
 bool s_carry[TSW_COUNT];             // the weapons the server says he has
 std::string s_carryFor[TSW_COUNT];   // the player model each one's picture was queued for
@@ -286,7 +293,7 @@ void FreeTexture(ViewEntry& v, int kind)
 }
 
 // A baked picture lands: the texture is made (the one main-thread cost of it) and takes the place of the one before it.
-void Land(const h9hg::BakeResult& r)
+void Land(h9hg::BakeResult& r)
 {
 	if (r.player != s_player)
 		return;
@@ -311,6 +318,8 @@ void Land(const h9hg::BakeResult& r)
 	// The one before goes first: the engine answers a name it has with the texture it has, so when a player model changed and changed
 	// back, freeing it afterwards took away the texture just "made", and the default hands blinked in until it was baked again.
 	FreeTexture(*v, r.kind);
+	if (r.kind == h9hg::kArms)
+		h9hg::PaintBracer(r.rgba.data(), r.width, r.height, s_side);
 	const int tex = s_api->GL_CreateTexture(name, r.width, r.height, r.rgba.data(), flags);
 	if (tex <= 0)
 	{
@@ -346,7 +355,14 @@ void AskCarried(h9hg::Baker& b)
 		const s_weapon_info* wi = get_weapon_info((tsweapon_t)t);
 		if (wi == nullptr || wi->pszViewModel == nullptr || !StartsWith(wi->pszViewModel, root))
 			continue;
-		const std::string copy = std::string("models/matchmode/default/") + (wi->pszViewModel + strlen(root));
+		std::string copy = std::string("models/matchmode/default/") + (wi->pszViewModel + strlen(root));
+		// Strategy's own frag, sword and knife (h9_fieldgear): the server's row, not this one, has their names
+		if (const char* own = t == TSW_M61 ? "h9/v_frag.mdl" : t == TSW_KATANA ? "h9/v_saber.mdl" : t == TSW_KNIFE ? "h9/v_trenchknife.mdl" : nullptr)
+		{
+			const std::string path = std::string("models/matchmode/default/") + own;
+			if (gEngfuncs.pEventAPI->EV_FindModelIndex(path.c_str()) > 0)
+				copy = path;
+		}
 		if (gEngfuncs.pEventAPI->EV_FindModelIndex(copy.c_str()) <= 0)
 			continue; // the server has no such copy
 		ViewEntry* v = FindView(copy);
@@ -416,6 +432,19 @@ bool H9Hands_Begin(struct model_s* model, void* studiohdr)
 	const std::string player = LocalModel();
 	if (player.empty())
 		return !Hold(model->name);
+
+	// the side changed: the same pictures are asked for again (they are in their files) and land with the new side's guard
+	const char* sideKey = gEngfuncs.PhysInfo_ValueForKey(kSideKey);
+	const int side = sideKey != nullptr ? atoi(sideKey) : 0;
+	if (side != s_side)
+	{
+		s_side = side;
+		s_player.clear();
+		for (ViewEntry& e : s_views)
+			e.landedFor[0].clear(), e.landedFor[1].clear();
+		for (std::string& s : s_carryFor)
+			s.clear();
+	}
 
 	// a new player model: the work for the one before is called off, and what each view model has stays on the screen until the new
 	// picture lands

@@ -881,7 +881,7 @@ boom(const Float:at[3])
 		engfunc(EngFunc_SetOrigin, spot, at);
 		if (g_snd_boom)
 		{
-			emit_sound(spot, CHAN_AUTO, SND_BOOM, 1.0, ATTN_NORM, 0, PITCH_NORM);
+			emit_sound(spot, CHAN_AUTO, SND_BOOM, 1.0, 0.4, 0, PITCH_NORM);
 		}
 		if (g_snd_down)
 		{

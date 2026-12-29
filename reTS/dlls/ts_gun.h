@@ -119,6 +119,14 @@ public:
 	bool MG42CanMount();                         // lying down, or the gun rested on cover in front of the view
 	void MG42Mount(bool bMount, bool bForceAnim); // deploy (true) or fold (false) the bipod: anim, models, sound, timers
 	void MG42Frame();                            // every frame it is wielded: the server's verdict, and the fold when it is lost
+	// H9 Strategy: aiming with the army guns on attack2 (common/h9_aim.h, st_aim)
+	void HandsFrame();                           // H9 Strategy: no attack while he sprints, lies down or gets up (common/h9_soldier.h)
+	float StanceScale() const;                   // ... and how much steadier an army gun is crouched and lying
+	bool AimFrame();                             // every frame such a gun is wielded: whether it can, whether he does; true: attack2 is taken
+	void AimSet(bool on, bool anim);
+	void AimAllow();                             // the server writes its word
+	bool AimCan() const;                         // the server's word (IU3_CAN)
+	float Aimed() const;                         // 0 from the hip to 1 fully aimed
 	bool MG42Mounted() const { return m_weaponType == TSW_MG42 && m_bHoldPosition; }
 	void KnifeFire();                            // @KnifeFire__6CTSGun @0x74044 — knife slash AND throw (item+0x24)
 	void CCombatAttack();                    // @CCombatAttack — kung-fu contextual punch/kick (reads IN_ATTACK/IN_ATTACK2)
@@ -173,6 +181,7 @@ public:
 	                              //   without it we fell through to the stock CBasePlayerWeapon::Holster)
 	void HolsterWeapon();         // @HolsterWeapon @0x85698 — park state + reset to bare hands (kungfu draw)
 	void SelectWeapon(int type);  // @SelectWeapon — wield an owned type (HolsterWeapon->deploy)
+	bool Unstow(); // H9: the weapon a seat or a tower put away (Holster), back in his hands
 	void GetBetterWeapon(int exclude);// @GetBetterWeapon — auto-select next owned by priority
 	void DropWeapon(int type, bool fThrow); // @DropWeapon__6CTSGun — drop an owned item from the arsenal
 	bool MultiplyClips();             // infinite-clip powerup: multiply the held reserve
@@ -195,6 +204,7 @@ public:
 	const s_weapon_info *m_pActiveInfo = nullptr; // +0xd0 — the active weapon's static template
 	int m_ammoReserve[TS_NUM_CALIBERS] = {};   // spare rounds PER CALIBER (gun+0xd4 in the .so)
 	int m_lastType = TSW_MELEE; // previously-wielded type (for the `lastinv` toggle, player+0xa1c)
+	int m_iStowed = 0; // H9: the weapon in his hands when Holster put it away
 	int m_fireMode = TSFM_SEMI; // ACTIVE fire-mode (= m_arsenalMode[m_active])
 	bool m_bHoldPosition = false; // ACTIVE weapon's hold-position stance (= m_pActiveItem+0x2c); see SecondaryAttack
 	float m_flMG42Yaw = 0;        // the view's yaw when the MG42 was mounted: the middle of its turn limit

@@ -310,6 +310,11 @@ void DLLEXPORT HUD_Frame(double time)
 		extern void H9Snd_Frame();
 		if (h9InGame)
 			H9Snd_Frame(); // H9: bubbles behind grenades sinking in water (h9_watersounds.cpp, cl_h9_watertrails)
+		extern void H9Mix_Frame();
+		H9Mix_Frame(); // H9 Strategy: the mix, on its maps (h9_stmix.cpp)
+		extern void H9Far_Frame();
+		if (h9InGame)
+			H9Far_Frame(); // H9 Strategy: the far reports that have arrived (h9_farfire.cpp)
 	}
 	h9customvgui::Frame(); // H9: h9_customvgui, the console colour and a line when it changes (h9_customvgui.h)
 	gHUD.m_TSPowerUp.InterpolateSlow((float)time); // 0x10055ae0, the slow factor's easing

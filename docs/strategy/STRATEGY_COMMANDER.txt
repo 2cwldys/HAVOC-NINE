@@ -36,7 +36,7 @@ LEAVING THE CHAIR
    nothing; driving the truck counts as being in it. When the time runs out you are removed and a replacement vote starts.
  * .resign removes you at once; you may stand again in the same vote.
  * Disconnecting or moving to spectators removes you at once.
- * Truck destroyed: with the default (st_win_truck 1) the match ends and your side loses.
+ * Truck destroyed: your side can build nothing more, and loses the match as soon as its last barracks falls too.
 
 THE MUTINY. Any human of the side except you can type .mutiny. It cannot start in the first 120 seconds of your term, within
 180 seconds of a failed mutiny, from a player who started one in the last 300 seconds, or on a side with fewer than 2 humans.
@@ -63,7 +63,8 @@ WHAT ONLY YOU CAN DO
 
 LIMITS ON YOU
  * You spend only what the pool holds, and never below the respawn reserve (150 credits): only respawns may spend those.
- * You place only inside your build area: within 4000 units of the DEPLOYED truck, or 2500 of one of your finished barracks.
+ * You place only inside your build area: within 4000 units of the DEPLOYED truck, or 2500 of one of your finished barracks. On Rustwater a barracks may
+   also stand in a zone your side holds: put one near the front, or everybody walks four minutes.
    A refinery is the exception: it goes on any free node in a zone your side holds, or a neutral zone that is cleared and not
    being taken.
  * Not within 1200 of an enemy building or frame, inside a zone the enemy holds, inside a no-build volume, on a slope over 30
@@ -269,13 +270,19 @@ Energy Weapons first.
 WINNING AND LOSING
 ------------------
 
-A side wins by meeting every goal that is on, all at once, for 60 seconds: every node refined and held, the enemy truck
+BY TICKETS (the default, st_win_mode 1). Each side's tickets stand in the bar at the top. A death costs one; the side with fewer
+zones loses 2 a minute for each zone it is behind. A side loses at 0 tickets, or at once when its command truck AND its last
+finished barracks are gone. After 30 minutes the side with more tickets wins. The key zone (the gold frame) counts double for
+that loss. So: hold one zone more than they do, or as many with the key one, and they must come to you; keep a second barracks standing, so that the loss of the truck is not the end; and when you are far behind,
+their base is the way back: truck first, so that they cannot rebuild, then the barracks.
+
+TOTAL VICTORY (st_win_mode 0). A side wins by meeting every goal that is on, all at once, for 60 seconds: every node refined and held, the enemy truck
 destroyed, every zone held (both bases included), every enemy building and frame gone (barricades, radios and turrets do not
 count). The HUD shows progress for both sides. No zone can be taken while a finished enemy building or defence stands in it. With no
-barracks, a side cannot respawn. Protect your truck: with the default, its loss ends the match. An optional time limit decides
+barracks, a side cannot respawn. Protect your truck: its loss is one goal met for good. An optional time limit decides
 by goals met, then zones held, then paying refineries, then building value.
 
-For long matches, expect 90 minutes to 3 hours between even sides; a clearly stronger side finishes in 30 to 60.
+By total victory, expect 90 minutes to 3 hours between even sides; a clearly stronger side finishes in 30 to 60.
 
 
 A COMMANDER'S CHECKLIST

@@ -15,6 +15,7 @@
 #include "ts_gamerules.h" // TSGameRules (the customweapons flag/absorbs)
 #include "ts_utils.h"     // TSHudMessageOne/All
 #include "ts_mechrocket.h" // TSMechRocketResolveAssets
+#include "studio.h"        // the sound events in a view model (PrecacheHandSounds)
 
 #include <string.h>
 
@@ -58,6 +59,44 @@ CBaseEntity *TSFoundRandomEntity(char *pszClassname)
 	return arr[RANDOM_LONG(0, n - 1)];
 }
 
+// H9 Strategy: the sounds an army gun's hands make in its reload and draw. They are events in its own view model (5004, played by the
+// client), so the model itself says which they are: ours alone (h9/...), and only what is on disk (a precache of a missing file stops the
+// map). Precached, they are downloaded with the gun by a player who has no copy.
+static void PrecacheHandSounds(const char *model)
+{
+	int length = 0;
+	byte *file = LOAD_FILE_FOR_ME((char *)model, &length);
+	if (!file)
+		return;
+	const studiohdr_t *hdr = (const studiohdr_t *)file;
+	const auto fits = [length](int at, int count, size_t size) { return at >= 0 && count >= 0 && at <= length && (size_t)count <= (size_t)(length - at) / size; };
+	if (length >= (int)sizeof(studiohdr_t) && fits(hdr->seqindex, hdr->numseq, sizeof(mstudioseqdesc_t)))
+	{
+		const mstudioseqdesc_t *seq = (const mstudioseqdesc_t *)(file + hdr->seqindex);
+		for (int i = 0; i < hdr->numseq; i++)
+		{
+			if (!fits(seq[i].eventindex, seq[i].numevents, sizeof(mstudioevent_t)))
+				continue;
+			const mstudioevent_t *ev = (const mstudioevent_t *)(file + seq[i].eventindex);
+			for (int e = 0; e < seq[i].numevents; e++)
+			{
+				if (ev[e].event != 5004 || strncmp(ev[e].options, "h9/", 3) != 0)
+					continue;
+				char name[sizeof(ev[e].options) + 1], path[sizeof(name) + 8];
+				int wavLength = 0;
+				snprintf(name, sizeof(name), "%.*s", (int)sizeof(ev[e].options), ev[e].options);
+				snprintf(path, sizeof(path), "sound/%s", name);
+				byte *wav = LOAD_FILE_FOR_ME(path, &wavLength);
+				if (!wav)
+					continue;
+				FREE_FILE(wav);
+				PRECACHE_SOUND((char *)STRING(ALLOC_STRING(name)));
+			}
+		}
+	}
+	FREE_FILE(file);
+}
+
 // @0x8f320 TSPrecache — the map-window precache of the whole TS asset set (called from
 // CWorld::Precache; the original's exact list + order, analysis_ff_util §9). Fixes every
 // "late precache" console warning (grenbounce via PrecacheOther("m61_grenade"), the
@@ -86,6 +125,9 @@ void TSPrecache(void)
 
 	TSMechRocketResolveAssets(); // the Mech rocket launcher's row takes the models that are on disk before the loop reads it
 
+	extern void H9FieldGear_ResolveAssets(bool strategy); // h9_sentrykit.cpp
+	H9FieldGear_ResolveAssets(TS_StrategyToolsHere());    // H9: Strategy's own frag, sword and knife
+
 	// 2. the weapon-table loop (models + sounds per weapon, @0x8f59b)
 	for (int i = 0; i < TSW_COUNT; i++)
 	{
@@ -95,8 +137,8 @@ void TSPrecache(void)
 			H9EntMover_Precache(); // H9: EntMod's phaser: the view model alone, and only where EntMod runs
 			continue;
 		}
-		if (TS_IsStrategyTool(i) && !TS_ToolHere(i))
-			continue; // H9: Strategy's tools, only where they are (ts_weapons.cpp TS_ToolHere)
+		if (TS_IsStrategyOnly(i) && !TS_ToolHere(i))
+			continue; // H9: Strategy's tools and army guns, only where they are (ts_weapons.cpp TS_ToolHere)
 		const s_weapon_info *wi = get_weapon_info((tsweapon_t)i);
 		if (wi->pszShellModel && wi->pszShellModel[0])
 			PRECACHE_MODEL((char *)wi->pszShellModel);
@@ -112,6 +154,10 @@ void TSPrecache(void)
 			PRECACHE_SOUND((char *)wi->pszFireSound);
 		if (wi->pszAltSound && wi->pszAltSound[0])
 			PRECACHE_SOUND((char *)wi->pszAltSound);
+		if (i == TSW_BREAKER)
+			PRECACHE_SOUND("h9/breaker/insert.wav"); // each shell going in (EV_TSReload, phase 9)
+		if (wi->pszViewModel && (TS_IsArmyGun(i) || strcmp(wi->pszViewModel, "models/h9/v_frag.mdl") == 0))
+			PrecacheHandSounds(wi->pszViewModel);
 	}
 
 	// 3. the post-loop fixed set

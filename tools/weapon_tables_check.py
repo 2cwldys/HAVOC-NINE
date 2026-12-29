@@ -151,6 +151,7 @@ TABLES = [
     ("H9ApolloRP/base/addons/amxmodx/scripting/ARP_TS.sma", "g_WeaponAmmo", TSW_COUNT, "ARP: every id's ammunition"),
     ("H9ApolloRP/base/addons/amxmodx/scripting/ARP_TS.sma", "g_AmmoTypes", TSW_COUNT, "ARP: every id's ammunition item"),
     ("H9ApolloRP/base/addons/amxmodx/scripting/ARP_TS.sma", "TSWeaponNames", TSW_COUNT, "ARP: every id's item name"),
+    ("H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Guns.sma", "g_WorldModel", TSW_COUNT, "ARP: the model every id is thrown as"),
     ("H9ApolloRP/base/addons/amxmodx/scripting/ARP_NPCs.sma", "g_WeaponAmmo", TSW_COUNT, "ARP: the dealer's refill of every id"),
     ("msscript/src/plugin/equip.cpp", "s_Caliber", TSW_COUNT, "msscript: the reserve every id draws from"),
     ("msscript/src/plugin/equip.cpp", "s_GearItem", TSW_COUNT, "msscript: the gear item every id becomes on an adventure"),

@@ -221,6 +221,7 @@ struct Type
 	float accel, brake, coast;
 	float turnRate;  // tracked: the pivot's degrees a second at a standstill; wheeled: the steering's degrees a second
 	float maxSteer;  // wheeled: the front wheels' greatest angle
+	float grip;      // wheeled: the sideways pull its tyres hold, units a second squared; faster than that allows the wheels turn less (0: no limit)
 	float frontDist, rearDist, track; // the four ground points: the front and rear axle (or the tracks' ends) and the width between
 	float length, width, height;      // the body, for collision; the origin is on the ground at its middle
 	float maxStep;                    // the highest rise it climbs
@@ -366,8 +367,8 @@ inline Type MakeTank()
 	t.bulletScale = 0.10f;
 	t.turretPivot = Make(-20, 0, 62);
 	t.gunPivot = Make(28, 0, 81);
-	t.traverse = 40;
-	t.elevate = 20;
+	t.traverse = 55;
+	t.elevate = 30;
 	t.gunMin = -10;
 	t.gunMax = 20;
 	t.driverTurret = true; // 8.1: the driver fires the main gun when nobody sits in the gunner's seat
@@ -381,7 +382,8 @@ inline Type MakeTank()
 #endif
 	t.nSeats = 3;
 	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(112, 22, 62), Make(88, 22, 30));
-	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_TURRET, Make(-3, -24, 98.5f), Make(-22, -24, 48), true);
+	// at the front of the sight's box, over the roof's front edge (x 33.6, z 95): 3.5 over the roof further back, the roof filled his view from 12 degrees down
+	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_TURRET, Make(24, -24, 106), Make(-22, -24, 48), true);
 #if H9_HATCH_MODELS
 	t.seats[2] = SeatOf("Commander", ROLE_COMMANDER, ON_TURRET, Make(-58.5f, 25, 123.05f), Make(-37, 25, 48), false, 2, -25, 60, true);
 #else
@@ -566,7 +568,7 @@ inline Type MakeTruck()
 	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_GUN, Make(66, 0, 141), Make(64, 0, 80), true, -1, 0, 0, true);
 #endif
 	t.seats[2] = SeatOf("Passenger 1", ROLE_PASSENGER, ON_HULL, Make(98, -26, 100), Make(70, -26, 60));
-	t.seats[3] = SeatOf("Passenger 2", ROLE_PASSENGER, ON_HULL, Make(20, -30, 88), Make(20, -30, 52), false, -1, 0, 0, true);
+	t.seats[3] = SeatOf("Passenger 2", ROLE_PASSENGER, ON_HULL, Make(20, -30, 132), Make(20, -30, 52), false, -1, 0, 0, true); // in the bed: he looks over the cab, not at its rear wall
 	t.seats[4] = SeatOf("Command", ROLE_HQ, ON_HULL, Make(98, 0, 102), Make(52, 0, 60)); // in the cab, behind the two front seats: closed
 	t.drivePerFrame = 63;
 	t.seqIdle = 0;
@@ -614,7 +616,8 @@ inline Type MakeBuggy()
 	t.accel = 560;
 	t.brake = 1200;
 	t.coast = 260;
-	t.turnRate = 140;
+	t.turnRate = 100;
+	t.grip = 1300; // at its top 77 degrees a second; without it 147, and a touch of A or D threw it round
 	t.maxSteer = 32;
 	t.frontDist = 68;
 	t.rearDist = 64;
@@ -728,7 +731,7 @@ inline Type MakeArty()
 	t.nWeapons = 1;
 	t.weapons[0] = Wpn("Howitzer", WPN_ARTY, ON_GUN, Make(201, 0, 110), 300, 400, 6.0f, 0, 0, 0.5f, 0);
 	t.nSeats = 2;
-	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(112, 24, 108), Make(98, 24, 58));
+	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(128, 24, 114), Make(98, 24, 58));
 #if H9_HATCH_MODELS
 	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_TURRET, Make(-54, 25, 150.5f), Make(-54, 24, 92), true);
 #else
@@ -870,7 +873,7 @@ inline Type MakeGunship()
 	t.weapons[3] = Wpn("Door MG (right)", WPN_MG, ON_HULL, Make(16, -71.7f, 57.4f), 33, 0, 1.0f / 9.0f, 0.03f, 0, 0, 3);
 	t.seats[0] = SeatOf("Pilot", ROLE_DRIVER, ON_HULL, Make(75, 17, 72), Make(69, 17, 43), false, 0, -25, 12);
 	t.seats[0].yawMax = 10;
-	t.seats[1] = SeatOf("Gunner", ROLE_COMMANDER, ON_HULL, Make(75, -17, 72), Make(69, -17, 43), false, 1, -50, 5);
+	t.seats[1] = SeatOf("Gunner", ROLE_COMMANDER, ON_HULL, Make(120, 0, 10), Make(69, -17, 43), false, 1, -50, 5); // his sight, under the gun: from his place in the cockpit the dash hid all that is lower than 15 degrees, and the gun goes to 50
 	t.seats[1].yawMax = 90;
 	t.seats[2] = SeatOf("Door gunner", ROLE_COMMANDER, ON_HULL, Make(16, 9.5f, 68.3f), Make(16, 10, 43), false, 2, -45, 20, true);
 	t.seats[3] = SeatOf("Door gunner", ROLE_COMMANDER, ON_HULL, Make(16, -9.5f, 68.3f), Make(16, -10, 43), false, 3, -45, 20, true);
@@ -1434,6 +1437,32 @@ inline int NearestFreeSeat(const Type& t, unsigned occupied, V3 local)
 	return best;
 }
 
+// The free seat a person who climbs in gets (st_veh_best_seat): the wheel, else a gun (the lowest seat with one), else the nearest seat.
+// -1: full.
+inline int BestFreeSeat(const Type& t, unsigned occupied, V3 local)
+{
+	for (int pass = 0; pass < 2; pass++)
+		for (int i = 0; i < t.nSeats; i++)
+		{
+			const Seat& s = t.seats[i];
+			if (SeatTaken(occupied, i) || s.role == ROLE_HQ)
+				continue;
+			if (pass == 0 ? s.role == ROLE_DRIVER : (s.turret || s.weapon >= 0))
+				return i;
+		}
+	return NearestFreeSeat(t, occupied, local);
+}
+
+// Whether a vehicle may not be driven by this one (pev iuser4, h9_veh_driver): 0 anyone may, -1 nobody, DRIVER_PEOPLE no bot and no AI, else
+// that player alone.
+const int DRIVER_NOBODY = -1, DRIVER_PEOPLE = -2;
+inline bool DriverBarred(int keeper, int player, bool bot)
+{
+	if (keeper == 0)
+		return false;
+	return keeper == DRIVER_PEOPLE ? bot || player <= 0 : (player <= 0 || player != keeper);
+}
+
 // Whether a player in seat `from` may move to seat `to` (the number keys 1..8 are seats 0..7): a seat of the type, and free.
 inline bool CanSwitch(const Type& t, unsigned occupied, int from, int to)
 {
@@ -1943,7 +1972,7 @@ struct TowerGun
 	const char* title;
 	float eye[3];      // his eye with the gun level: ahead, left, up
 	float pin[2];      // the gun's pin, ahead and up
-	bool tilts;        // his eye goes round the pin with the gun (he stands behind its sight); false: he sits still beside it
+	bool tilts;        // his eye goes round the pin with the gun (he stands behind its sight); false: it stays: the Anti-Tank Gun's, before its sight's lens and the shield's slit, which would cover the crosshair
 	float down, up;    // how far the gun is laid, degrees
 	float back, left;  // the middle of what can be hit of him, behind the building's middle and to the left
 	float low, high, head, half; // ... from here up to there, the head from here, half as wide
@@ -1954,7 +1983,7 @@ inline const TowerGun* TowerGuns(int& n)
 {
 	static const TowerGun g[] = {
 		{TOWER_MG, "st_tower", "MG Tower", {-12, 0, 105}, {5, 92}, true, -60, 60, 11, 0, 79, 114, 101, 11, 64},
-		{TOWER_AT, "st_atgun", "Anti-Tank Gun", {-13.5f, 21, 53.6f}, {3, 44}, false, -20, 25, 19, 21, 17, 62, 48, 11, 0},
+		{TOWER_AT, "st_atgun", "Anti-Tank Gun", {18, 21, 54}, {3, 44}, false, -20, 25, 19, 21, 17, 62, 48, 11, 0},
 	};
 	n = (int)(sizeof(g) / sizeof(g[0]));
 	return g;
@@ -2224,15 +2253,31 @@ struct Input
 	int turn = 0;  // 1 A (left), -1 D (right)
 	bool brake = false;
 	bool stalled = false; // the engine is out (stalled, overheated): no drive; it rolls on and a wheeled one still steers (Step)
+	bool sharp = false;   // the AI at the wheel: a tracked hull's turn starts and ends at once, as its pilot steers by it
 	int tracks = 0;       // the tracks shot off (TRACK_LEFT, TRACK_RIGHT)
 };
 
 struct Motion
 {
 	float speed = 0; // along the nose, negative backwards
-	float steer = 0; // a wheeled vehicle's front wheels, degrees, + left
+	float steer = 0; // a wheeled vehicle's front wheels, degrees, + left; a tracked one's turn as it builds up (TRACK_FULL: all of it)
 	float yawRate = 0; // degrees a second, last step
 };
+
+const float TRACK_FULL = 30.0f;  // Motion::steer of a tracked hull that turns as fast as it can
+const float TRACK_BUILD = 0.22f; // seconds the turn takes to build up, and two thirds of that to end: tons do not start and stop at once
+
+// The greatest angle a wheeled vehicle's front wheels take at a speed: less near the top, and no more than its tyres hold.
+inline float SteerLock(const Type& t, float speed, float top)
+{
+	float lock = t.maxSteer * (1 - 0.4f * Clamp(fabsf(speed) / (top > 1 ? top : 1), 0, 1));
+	if (t.grip > 0 && fabsf(speed) > 1)
+	{
+		const float holds = atanf(t.grip * Max(t.frontDist + t.rearDist, 1) / (speed * speed)) / RAD;
+		lock = lock < holds ? lock : holds;
+	}
+	return lock;
+}
 
 // One step of the handling. `top` is the design's top speed, `slope` the hull's pitch (nose up), `stalled` holds the engine (no drive).
 // Returns the turn of the hull, degrees (+ left). Tracked: A and D turn the hull at turnRate at a standstill (a pivot in place), less
@@ -2256,7 +2301,7 @@ inline float Step(const Type& t, float top, Motion& m, const Input& in, float sl
 	const float share = Clamp(fabsf(m.speed) / top, 0, 1);
 	if (t.drive == DRIVE_WHEELED)
 	{
-		const float lock = t.maxSteer * (1 - 0.4f * share);
+		const float lock = SteerLock(t, m.speed, top);
 		const float want = in.turn == 0 ? 0 : (in.turn > 0 ? lock : -lock);
 		m.steer = Approach(want, m.steer, t.turnRate * (want == 0 ? 1.5f : 1.0f) * dt);
 	}
@@ -2298,7 +2343,9 @@ inline float Step(const Type& t, float top, Motion& m, const Input& in, float sl
 	float yawRate;
 	if (t.drive == DRIVE_TRACKED)
 	{
-		yawRate = grounded && !stalled ? in.turn * t.turnRate * (off ? TRACK_TURN : 1) * (1 - 0.45f * share) : 0;
+		const float want = grounded && !stalled ? in.turn * TRACK_FULL : 0;
+		m.steer = in.sharp ? want : Approach(want, m.steer, (want == 0 || want * m.steer < 0 ? 1.5f : 1.0f) * TRACK_FULL / TRACK_BUILD * dt);
+		yawRate = grounded ? m.steer / TRACK_FULL * t.turnRate * (off ? TRACK_TURN : 1) * (1 - 0.45f * share) : 0;
 		if (off && grounded) // the track that is left pushes it round to the bare side (backing, the other way)
 			yawRate += (off == TRACK_LEFT ? 1 : -1) * TRACK_PULL * Clamp(m.speed / top, -1, 1);
 	}

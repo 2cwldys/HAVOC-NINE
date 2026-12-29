@@ -184,6 +184,13 @@ target_sources(client PRIVATE
 	h9_vehdust.cpp
 	h9_helifx.cpp
 	h9_vehflash.cpp
+	h9_hitmark.cpp
+	h9_farfire.cpp
+	h9_stmix.cpp
+	h9_aimview.cpp
+	h9_fieldgear.cpp
+	h9_stimpact.cpp
+	h9_callouts.cpp
 	h9_screencopy.cpp
 	h9_arphud.cpp
 	h9_arpctx.cpp
@@ -227,6 +234,7 @@ target_sources(client PRIVATE
 	h9_stplates.cpp
 	h9_vehcrew.cpp
 	h9_parachute_view.cpp
+	h9_soldier_view.cpp
 	h9_vehicle_view.cpp
 	h9_vehicle_pred.cpp
 	h9_teamchat.cpp
@@ -365,6 +373,7 @@ target_sources(client PRIVATE
 	../pm_shared/TS_pm_shared.cpp
 	../pm_shared/pm_shared.cpp
 	../pm_shared/h9_rally.cpp
+	../pm_shared/h9_soldiermove.cpp
 
 	../public/interface.cpp
 
@@ -408,6 +417,7 @@ target_sources(client PRIVATE
 	h9_respawn.h
 	h9_respawn_v2.h
 	h9_vote_v2.h
+	h9_stsum_v2.h
 	h9_force_v2.h
 	h9_vehhud_v2.h
 	h9_cmdhud_v2.h
@@ -427,6 +437,7 @@ target_sources(client PRIVATE
 	h9_mdlpic.h
 	h9_panel_v2.h
 	h9_sthud_v2.h
+	h9_stgoal_v2.h
 	h9_sttab_model.h
 	h9_sttab_ui.h
 	h9_stnote.h
@@ -471,6 +482,22 @@ target_sources(client PRIVATE
 	h9_helifx_calc.h
 	h9_vehflash.h
 	h9_vehflash_calc.h
+	h9_hitmark.h
+	h9_hitmark_calc.h
+	h9_farfire.h
+	h9_stmix.h
+	h9_stmix_calc.h
+	h9_aimview.h
+	h9_soldier_view.h
+	h9_bonenames.h
+	h9_fieldgear.h
+	h9_gunmotion.h
+	h9_stimpact.h
+	h9_callouts.h
+	h9_stimpact_calc.h
+	../common/h9_stmaterial.h
+	../common/h9_aim.h
+	h9_farfire_calc.h
 	h9_screencopy.h
 	h9_weather_body.inl
 	h9_weather_body_calc.h
@@ -516,6 +543,7 @@ target_sources(client PRIVATE
 	h9_chatbubble.h
 	h9_watersounds.h
 	h9_body.h
+	h9_handsbracer.h
 	h9_handsgen.h
 	h9_handsbake.h
 	h9_hands.h
@@ -657,6 +685,13 @@ target_sources(client PRIVATE
 
 	../public/interface.h)
 
+# The aim's way back after a kick alone (ts_recoil_calc.h, s_weapon_info flKickReturn).
+#   cmake --build <dir> --target recoil_test --config Release, then run recoil_test
+add_executable(recoil_test EXCLUDE_FROM_ALL
+	tests/recoil_test.cpp
+	ts_recoil_calc.h)
+target_include_directories(recoil_test PRIVATE .)
+
 # The race HUD's arithmetic and layout alone, with no engine; given a folder it also draws the HUD into PNG pictures there.
 #   cmake --build <dir> --target racehud_test --config Release, then run racehud_test [<folder> [<a .map>]]
 add_executable(racehud_test EXCLUDE_FROM_ALL
@@ -733,6 +768,10 @@ set_target_properties(render_teampaint PROPERTIES CXX_STANDARD 17)
 add_executable(render_sthud_v2 EXCLUDE_FROM_ALL tests/render_sthud_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_sthud_v2.h h9_stnote_calc.h h9_strategy_calc.h h9_cmdui.h h9_cmdui_kit.h)
 target_include_directories(render_sthud_v2 PRIVATE . ../dlls)
 set_target_properties(render_sthud_v2 PROPERTIES CXX_STANDARD 17)
+# The player's next goal and the hints (h9_stgoal_v2.h), their rules and pictures: render_stgoal_v2 [<fonts folder> <out folder> [backdrop.ppm|-] [W H]]
+add_executable(render_stgoal_v2 EXCLUDE_FROM_ALL tests/render_stgoal_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_stgoal_v2.h h9_marker_v2.h h9_sthud_v2.h h9_stnote_calc.h h9_strategy_calc.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_stgoal_v2 PRIVATE . ../dlls)
+set_target_properties(render_stgoal_v2 PROPERTIES CXX_STANDARD 17)
 # The race and rally HUD in the UI v2 look (h9_racehud_v2.h), every scene, and that no piece meets another: render_race_v2 <fonts folder> [<out folder> [backdrop.ppm|-]]
 add_executable(render_race_v2 EXCLUDE_FROM_ALL tests/render_race_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_racehud_v2.h h9_racehud_draw.h h9_rallyhud_draw.h h9_cmdui.h h9_cmdui_kit.h)
 target_include_directories(render_race_v2 PRIVATE . ../dlls)
@@ -932,6 +971,90 @@ add_executable(vehflash_test EXCLUDE_FROM_ALL
 	h9_vehflash_calc.h)
 target_include_directories(vehflash_test PRIVATE .)
 set_target_properties(vehflash_test PROPERTIES CXX_STANDARD 17)
+
+# Gunfire from far away (h9_farfire_calc.h): how loud a gun is at every distance, the voices; it prints the table.
+#   cmake --build <dir> --target farfire_test --config Release, then run farfire_test
+add_executable(farfire_test EXCLUDE_FROM_ALL
+	tests/farfire_test.cpp
+	h9_farfire_calc.h)
+target_include_directories(farfire_test PRIVATE .)
+set_target_properties(farfire_test PROPERTIES CXX_STANDARD 17)
+
+# Strategy's mix (h9_stmix_calc.h): what a sound is, the budget of the loud ones, the room for the radio.
+#   cmake --build <dir> --target stmix_test --config Release, then run stmix_test
+add_executable(stmix_test EXCLUDE_FROM_ALL
+	tests/stmix_test.cpp
+	h9_stmix_calc.h)
+target_include_directories(stmix_test PRIVATE .)
+set_target_properties(stmix_test PROPERTIES CXX_STANDARD 17)
+
+# Aiming with Strategy's guns (common/h9_aim.h): the table's bounds, the cone by speed and aim, when the aim ends.
+#   cmake --build <dir> --target aim_test --config Release, then run aim_test
+add_executable(aim_test EXCLUDE_FROM_ALL
+	tests/aim_test.cpp
+	../common/h9_aim.h)
+set_target_properties(aim_test PROPERTIES CXX_STANDARD 17)
+
+# How Strategy's infantry moves (common/h9_soldier.h): the key, the sprint and its breath, lying down and getting up, the stance and the gun.
+#   cmake --build <dir> --target soldier_test --config Release, then run soldier_test
+add_executable(soldier_test EXCLUDE_FROM_ALL
+	tests/soldier_test.cpp
+	../common/h9_soldier.h)
+set_target_properties(soldier_test PROPERTIES CXX_STANDARD 17)
+
+# How far a round goes on a Strategy map (common/h9_reach.h).
+#   cmake --build <dir> --target reach_test --config Release, then run reach_test
+add_executable(reach_test EXCLUDE_FROM_ALL
+	tests/reach_test.cpp
+	../common/h9_reach.h)
+set_target_properties(reach_test PROPERTIES CXX_STANDARD 17)
+
+# How the army guns move in the hands (h9_gunmotion.h): the same at any frame rate, small, back to rest, all but still while aimed.
+#   cmake --build <dir> --target gunmotion_test --config Release, then run gunmotion_test
+add_executable(gunmotion_test EXCLUDE_FROM_ALL
+	tests/gunmotion_test.cpp
+	h9_gunmotion.h)
+set_target_properties(gunmotion_test PROPERTIES CXX_STANDARD 17)
+
+# A place past 4096 units from the map's middle in a message of the game's own (common/h9_farspot.h).
+#   cmake --build <dir> --target farspot_test --config Release, then run farspot_test
+add_executable(farspot_test EXCLUDE_FROM_ALL
+	tests/farspot_test.cpp
+	../common/h9_farspot.h)
+set_target_properties(farspot_test PROPERTIES CXX_STANDARD 17)
+
+# What a blast looks like in Strategy (h9_stblast_calc.h): how much is seen through its smoke.
+#   cmake --build <dir> --target stblast_test --config Release, then run stblast_test
+add_executable(stblast_test EXCLUDE_FROM_ALL
+	tests/stblast_test.cpp
+	h9_stblast_calc.h
+	h9_vehdust_calc.h)
+set_target_properties(stblast_test PROPERTIES CXX_STANDARD 17)
+
+# How large the army guns' muzzle flash is on the screen (common/h9_gunflash.h).
+#   cmake --build <dir> --target gunflash_test --config Release, then run gunflash_test
+add_executable(gunflash_test EXCLUDE_FROM_ALL
+	tests/gunflash_test.cpp
+	../common/h9_gunflash.h)
+set_target_properties(gunflash_test PROPERTIES CXX_STANDARD 17)
+
+# What Strategy's surfaces are made of and how a round sounds on them (common/h9_stmaterial.h, h9_stimpact_calc.h).
+#   cmake --build <dir> --target stimpact_test --config Release, then run stimpact_test
+add_executable(stimpact_test EXCLUDE_FROM_ALL
+	tests/stimpact_test.cpp
+	h9_stimpact_calc.h
+	../common/h9_stmaterial.h)
+set_target_properties(stimpact_test PROPERTIES CXX_STANDARD 17)
+
+# The hit marker (h9_hitmark_calc.h): its message, shapes and times; given a fonts folder and a file it draws every kind.
+#   cmake --build <dir> --target hitmark_test --config Release, then run hitmark_test [<fonts folder> <out.ppm>]
+add_executable(hitmark_test EXCLUDE_FROM_ALL
+	tests/hitmark_test.cpp
+	tests/cmdui_raster.h
+	h9_cmdui.cpp
+	h9_hitmark_calc.h)
+target_include_directories(hitmark_test PRIVATE .)
+set_target_properties(hitmark_test PROPERTIES CXX_STANDARD 17)
 
 # The parachute's rules and movement (pm_shared/h9_parachute.h): when it opens and closes, how it falls.
 #   cmake --build <dir> --target parachute_test --config Release, then run parachute_test

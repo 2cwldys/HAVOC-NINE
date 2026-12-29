@@ -3824,6 +3824,7 @@
        The weapons of the soldiers of the Republic, the Insurrection and any other side, as TS's weapon numbers ("5,22", or the bots'
        "5:3,22:2"), at most 4, the first in their hands. "": the bots' own (tsrp_roambots_msr_weapons, tsrp_roambots_insurgent_weapons). Read
        when a map starts. A soldier fires each with its own sound, burst and stance, one-handed or two-handed.
+       On a Strategy map ("" for the two sides, "22" for the others): the Halcyon, the Ripsaw and the Warden ("54,62", "55,62", "62").
    msscript_soldier_melee  (msscript cvar, default 25)
        The melee weapon a soldier takes after its guns, as TS's number (25 the combat knife, 34 the katana, 35 the seal knife), when its
        loadout has none. 0: its fists. Each gun carries its magazine (TS's) times one plus the loadout's spare magazines ("5:3": the M4A1
@@ -5500,6 +5501,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      whoever hosts a game from the menu may not, unless st_dev_h9admin is 0.
  amx_st_credits <1|2> <amount>   (admin)
      Add credits to a side's pool (negative takes away), to test.
+ amx_st_score <1|2> <amount>     (admin)
+     Adds match tickets to a side (a negative amount takes them away), for a
+     test. Only in a match won by tickets (st_win_mode 1).
  amx_st_end <0|1|2>              (admin)
      End the match now: that side wins, 0 a draw. The win is held
      st_end_time seconds before the match mode takes the match back.
@@ -5557,10 +5561,13 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      Sent by the game from a click on the map: a ping for your side.
  st_designate                    (player, Marksman and Recon)
       Marks the point you look at for your side's artillery for 30 seconds (the target designator), as holding attack2 on it for a
-      second does. For a key of your own: bind <key> st_designate.
+      second does. F3 sends it while neither F3 nor the
+      command has a bind (controls menu, STRATEGY, or bind <key> st_designate).
  amx_st_duty [side <0|1|2>]      (admin, ADMIN_KICK; side: ADMIN_CFG)
       The bots that are out to heal, to repair or for rounds (st_duty.amxx), and the map's numbers. side 1 or 2: a test, only that side's bots
       have duties until the map ends; 0: both.
+ amx_st_goals                    (admin, ADMIN_KICK)
+      The goal each player has now and how often it changed on this map (st_guide.amxx; docs\STRATEGY.txt 15.11).
  amx_st_designator               (admin, ADMIN_KICK)
       The designator marks that stand (st_designator.amxx), and the map's numbers.
  amx_st_menu                     (admin console)
@@ -5797,9 +5804,13 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
 
  Seats shared with bots (st_seats.amxx; docs\STRATEGY.txt 8.18):
  st_takeseat  /  .takeseat       take a seat a bot or soldier of your side
-                                 holds (also in the vehicle's E menu)
+                                 holds (also in the vehicle's E menu; in the
+                                 vehicle the seat's number key, 1 to 8)
  st_botsout  /  .botsout         every bot and soldier out of your vehicle
  st_crew  /  .crew               call the idle bots near to its free seats
+ st_passengers  /  .passengers   the AI passengers out, or in again: T in the
+                                 seat, for the driver or the first person
+                                 behind him
 
  Helicopters: the pilot's G drops flares (st_heli_flares,
  st_heli_flare_time).
@@ -5879,7 +5890,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  amx_st_factory                   (admin, ADMIN_KICK) the queues, requests,
      the factories' vehicles and the libraries
  h9_veh_seat <1-8>               (client; sent by the number keys in a
-                                 vehicle) move to that seat when it is free
+                                 vehicle) move to that seat when it is free,
+                                 or a bot's (st_seats.amxx)
  h9_veh_camera                   (client) switch the vehicle camera, as R
  h9_veh_board <player> <vehicle> [<seat 1-8>]   (server console; plugins)
      Seat a player (a bot) in a vehicle entity: the seat, or the free one
@@ -6715,8 +6727,31 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  cl_h9_st_notices_sound 0|1      a soft sound for each new notice, by its
                                  priority (1); 0 silent. H9's client.dll;
                                  saved
- cl_h9_st_notices_max <1-6>      the notices on show at once (3); more wait
+ cl_h9_st_notices_max <1-6>      the notices on show at once (3; at most 2 for
+                                 a plain soldier, cl_h9_st_simple 1); more wait
                                  in one "more notices" toast and the history.
+                                 H9's client.dll; saved
+ cl_h9_st_hints 0|1              Strategy's hints (1): a card with the keys
+                                 the first times you take a seat, stand in a
+                                 zone and so on; 0 none. H9's client.dll;
+                                 saved (docs\STRATEGY.txt 15.11)
+ cl_h9_st_hints_seen "<digits>"  how often you have seen each hint; the game
+                                 keeps it. "" shows them all anew. Saved
+ cl_h9_st_hitlines 0|1          Strategy maps: "You hit the ... for 21
+                                 damage" and "... hits you" at the bottom left
+                                 (1), or not (0; the hit marker says it).
+                                 H9's client.dll; saved
+ cl_h9_st_motd 0|1               Strategy maps: the server's welcome text
+                                 comes by itself at a join, before the
+                                 window to pick a side (1), or not (0; the
+                                 motd command shows it any time). H9's
+                                 client.dll; saved
+ cl_h9_st_simple 0|1             a plain soldier's screen (1): no next wave
+                                 clock while you live, no dots for the AI
+                                 units' ways, only the ore nodes near you,
+                                 and the commander's calm notices only in the
+                                 history (st_notices); a commander sees
+                                 everything. 0: everything for everybody.
                                  H9's client.dll; saved
  st_notices                      the notices' history: the last 32, newest
                                  first, where the toasts stand (12 seconds,
@@ -6728,10 +6763,67 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  cl_h9_st_notices_state          what the notices have received, merged and
                                  held back, and the history, in the console.
                                  H9's client.dll
- cl_h9_veh_chase 0|1             Strategy's vehicles: 0 your view from your
-                                 seat's eye, 1 from behind the vehicle (R in a
-                                 vehicle switches it). H9's client.dll; saved
-                                 (docs\STRATEGY.txt 8.10)
+ cl_h9_veh_chase 0|1             Strategy's vehicles, in a seat that lays a
+                                 gun: 0 the view is its sight, 1 from behind
+                                 the vehicle (R in such a seat switches it).
+                                 H9's client.dll; saved (docs\STRATEGY.txt
+                                 8.10)
+ cl_h9_veh_chase_drive 0|1       the same for the driver and the passengers: 1
+                                 (the default) from behind the vehicle, 0 the
+                                 seat's eye. H9's client.dll; saved
+ cl_h9_veh_follow 0|1            1: the driver's and passengers' view turns
+                                 with the vehicle, and comes round behind it
+                                 when the mouse is left alone; 0 it stays
+                                 where it looked. H9's client.dll; saved
+ cl_h9_veh_sens 0.2..3           the mouse at a vehicle's gun, times (1 as on
+                                 foot). H9's client.dll; saved
+ cl_h9_st_hitmark 0|1            Strategy: a marker at the crosshair and a
+                                 quiet sound when your shot hurts an enemy:
+                                 white a man, gold his head, amber corners a
+                                 machine, grey nothing done, red the last
+                                 hit. H9's client.dll; saved
+                                 (docs\STRATEGY.txt 10.2c)
+ cl_h9_st_hitmark_volume 0..1    how loud that sound is (0.7); 0 the marker
+                                 alone. H9's client.dll; saved
+ cl_h9_st_aim_toggle 0|1         Strategy, aiming its own guns: 0 hold
+                                 attack2, 1 press it to aim and again to
+                                 stop. H9's client.dll; saved
+                                 (docs\STRATEGY.txt 10.2f)
+ cl_h9_st_aim_sens 0.05..        the mouse while aiming: 1 slowed as much as
+                                 the view is closer, less slower. H9's
+                                 client.dll; saved
+ cl_h9_st_farfire 0..2           Strategy: guns and explosions far away have
+                                 a dull, late sound of their own: its volume
+                                 (1), 0 off. H9's client.dll; saved
+                                 (docs\STRATEGY.txt 10.2d)
+ cl_h9_st_impacts 0|1            Strategy: a round sounds like what it
+                                 strikes (earth, stone, metal, wood), sparks
+                                 on machines and buildings, and snaps past
+                                 when it was fired from afar: 1 on, 0 as TS.
+                                 H9's client.dll; saved
+                                 (docs\STRATEGY.txt 10.2g)
+ cl_h9_st_mix 0|1|2              Strategy's sound mix: the loud sounds share
+                                 a budget, the radio gets room, steps stand
+                                 out: 1 on, 0 the engine's plain sum, 2 on
+                                 and its state in the console twice a second.
+                                 H9's client.dll; saved
+                                 (docs\STRATEGY.txt 10.2h)
+ cl_h9_st_gunsway 0..1           Strategy: how much the army guns trail a
+                                 turn, lean into a sidestep and dip on
+                                 landing in one's own hands; less while
+                                 aiming, 0 none. H9's client.dll; saved
+                                 (docs\STRATEGY.txt 10.2j)
+ cl_h9_st_callouts 0..1          Strategy: how loud the side's voice on
+                                 the radio is (0.8); 0 off. H9's
+                                 client.dll; saved
+                                 (docs\STRATEGY.txt 15.12)
+ cl_h9_st_blast 0|1              Strategy: 1 the fire of a blast is short and
+                                 its smoke thin and grey, 0 as TS's. H9's
+                                 client.dll; saved
+                                 (docs\STRATEGY.txt 10.2k)
+ cl_h9_st_gunfx 0|1              Strategy's own ten guns: a larger muzzle
+                                 flash, and tracers: 1 on, 0 as TS's guns.
+                                 H9's client.dll; saved
  cl_h9_veh_hud 0|1               the vehicle crew's HUD (hull, armour by
                                  facing, guns, seats, the crosshair and where
                                  the gun points): 1 on, 0 off. H9's
@@ -6787,7 +6879,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  it reads how each side looks and four sides). H9's client.dll
  _h9stn                          the userinfo key through which the server
                                  learns whether this game shows Strategy's
-                                 notices (1 while cl_h9_st_notices is 1); a
+                                 notices (1 while cl_h9_st_notices is 1, 4
+                                 with cl_h9_st_ui 1: the goal and hints too); a
                                  game without it gets the old chat, centre
                                  and HUD lines. H9's client.dll
  cl_h9_arphud_mech 0|1           the MECH panel (1): the mech you pilot, its
@@ -8140,6 +8233,13 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       word proletarian): the brown hand
  tsm_rp_hands_prolefem     prole_     the same for the dark glove of prole_fem and
                                       prole_bfem
+ h9_fieldgear              1          Strategy's maps: the frag, the katana and
+                                      the knife wear H9's own models, names
+                                      and pictures; 0: TS's.
+                                      Read as a map starts
+ h9_armyguns               63         the highest weapon id of Strategy's own guns
+                                      the game library has (54 to 63); set by
+                                      the library, read by the plugins: leave it
  h9_customhands            1          custom first-person hands and kicking legs:
                                       1 the generated hands: every player's
                                       hands, sleeves and kick pants and boots
@@ -8203,7 +8303,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  tsm_loadout               9:3,25:0   what a player spawns holding without a
                                       class (id:clips pairs)
  tsm_arm_delay             2.5        seconds between writing a loadout and the
-                                      respawn that applies it
+                                      respawn that applies it; on a Strategy map a
+                                      person has his gun 0.1 s after the spawn
  tsm_arm_order             0          1 issues the class line back to front, so
                                       the first weapon is in hand [cfg 1]
  tsm_wpn_extra             0          attachments on every class weapon (bitmask:
@@ -8735,9 +8836,14 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       it begins once this is up, each side has
                                       its players and a human is on a side
                                       (.ready does not start it)
+ st_lobby_soon             20         seconds of it left at the most once every
+                                      human on the server has a side; 0 never
+                                      cut short
  st_lobby_min_side         1          players each side needs to end the lobby,
                                       its bots counting as fill; never below 1
  st_vote_time              30         seconds of the commander vote
+ st_vote_alone             12         the most of it on a side where only the AI
+                                      commander stands; 0 = the whole of it
  st_vote_draft_time        15         seconds of the draft when nobody stood;
                                       0: no draft, the chair stays empty
  st_vote_majority          0.5        more than this share of the side's
@@ -8782,6 +8888,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       player; 0 none
  st_ai_notice_every        25         seconds between two lines of its plan
  st_ai_log                 0          1: its decisions to logs\st_ai
+ st_ai_assault             1          1: by tickets it goes for the enemy's truck and
+                                      barracks with everybody once it is ahead
  st_ai_push                1          1: ahead, or late in a match, everything
                                       that can move goes in waves until the
                                       enemy has nothing left; 0: single attacks
@@ -8821,6 +8929,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       smoke; 0: flares against a missile only
  st_ai_groups              1          1: its men who are late for an attack follow
                                       it three together; 0: one by one
+ st_ai_pack                1          1: the men of an attack walk in fives, it
+                                      goes with 8 or more when the side has
+                                      them, a fifth of the side builds at the
+                                      most, and a crew leaves a vehicle that
+                                      will not last; 0: as before
  st_ai_help                1          1: its free men go to one of its people who
                                       is outnumbered; 0: they do not
  st_ai_classes             1          1: its bots' classes lean to the armour, men
@@ -8830,6 +8943,14 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_ai_spawns              1          1: its dead bots come back where they are
                                       needed, a wave saves a place; 0: at the
                                       front
+ st_ai_tempo               1          1: an attack goes on while men are on their
+                                      way to it, the reserve stands at the
+                                      front, persons under fire get help first;
+                                      0: as before
+ st_ai_retake              0          1: the key zone, when the enemy holds it, is
+                                      retaken all together from the side's own
+                                      nearest zone; 0: as any other attack. Not
+                                      shown to win it back: 3 tries, none did
  st_ai_muster              0          1: an attack from far away gathers at the
                                       barracks first
  st_ai_veh_wait            40         seconds a gunner sits in a standing
@@ -8872,8 +8993,35 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       tsm_classN order
  st_respawn_wave           25         seconds between a side's respawn waves
                                       while it has a barracks (and credits)
+ st_zone_spawns            1          1: bots led by an AI commander may come back
+                                      at a zone their side holds (quiet, held 20
+                                      seconds) when it is nearer to the fight;
+                                      their barracks is needed and pays as ever;
+                                      0: only at spawn points
+ st_zone_spawns_people     1          1: people may pick such a zone themselves,
+                                      on the respawn cards or the Spawn tab
+                                      (docs\STRATEGY.txt 11.3); 0: bots only
  st_base_respawn           1          1: before play a side respawns at its
                                       base, barracks or not, free
+ st_win_mode               1          how a match is won: 1 by tickets (the
+                                      enemy's run out, his truck and barracks
+                                      destroyed, or more of them at the time
+                                      limit); 0 total victory, the goals below
+ st_match_tickets          60         by tickets: what each side begins with
+ st_match_tickets_perplayer 4         by tickets: more for each player of the
+                                      fuller side
+ st_match_death            1          by tickets: what a death costs
+ st_match_bleed            2          by tickets: lost a minute for each zone a
+                                      side holds fewer than the other
+ st_match_bleed_after      180        by tickets: seconds of play before that
+ st_key_zone               ""         by tickets: the letter of the zone that counts
+                                      more for that loss (a map's mapconfig names
+                                      it; Rustwater's is E); "" none
+ st_key_zone_weight        2          how many zones it counts for
+ st_summary                1          1: the match's summary on every H9 screen as
+                                      it ends
+ st_match_time             30         by tickets: minutes until the side with
+                                      more wins; 0: no limit
  st_win_nodes              1          goal: every node refined by the side and
                                       paying
  st_win_truck              1          goal: the enemy truck destroyed
@@ -8885,7 +9033,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       refineries, value standing; 0: no limit
  st_neutral_defenders      6          neutral defenders holding each field zone
                                       at the countdown; 0: none
- st_neutral_gun            ak47 m16 aug m4  their rifles, one a post in turn
+ st_neutral_gun            ripsaw halcyon jackal kestrel  their rifles, one a post in turn
  st_neutral_kind           soldiers   soldiers, mutants or mixed (half and half,
                                       rounded towards soldiers)
  st_neutral_respawn        0          0: cleared defenders never come back;
@@ -8974,6 +9122,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       (cl_h9_st_chatsound) off here
  h9_veh_tank_reload        5.5        seconds a tank's cannon takes to load the next
                                       shell (1 to 30), for people, bots and AI crews
+ h9_veh_seat_notice        1          a seat's name and keys as a line at every
+                                      boarding: 1 to everybody, 2 not to a game
+                                      that shows them as a hint (st_guide.amxx
+                                      sets this on Strategy's maps), 0 never
  h9_veh_hatch_open         1          the gunners in the hatches of tank, APC and
                                       artillery and in the helicopters' doors can be
                                       shot; 0 not (docs\STRATEGY.txt 8.1)
@@ -9080,6 +9232,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       buildings in it are destroyed: 1 all with
                                       defences and barricades; 2 not the
                                       barricades; 0 only in the enemy's base
+ st_zone_sounds            1          1: a side hears its own zone taken or lost,
+                                      who takes one a tick a second; 0: a bell
+                                      and a buzzer to all
 
  STRATEGY'S BUILDINGS  (st_build.amxx; its cvars are in configs\ts_strategy.cfg)
 
@@ -9088,6 +9243,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_build_radius_truck     4000       the build area round the truck (a base's
                                       own radius wins)
  st_build_radius_barracks  2500       and round each finished barracks
+ st_barracks_zones         0          1: a barracks may also stand in a zone its
+                                      side holds (Rustwater's map config: 1)
  st_barricade_reach        2000       barricades also within this of a held
                                       zone's centre
  st_build_enemy_gap        1200       nothing this close to an enemy building
@@ -9395,7 +9552,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_rocket_light_cost      100        its price
  st_rocket_light_refill    40         price of filling it
  st_rocket_light_spare     2          rockets beside the loaded one
- st_rocket_light_damage    400        a rocket's damage
+ st_rocket_light_damage    500        a rocket's damage
+ st_rocket_light_tank      400        its damage to a tank
+ st_rocket_light_kit_spare 2          a Heavy's spare rockets as he spawns
  st_rocket_light_reload    8          seconds to reload
  h9_satchel                0/1        set by mp.dll at each map: 1 while the
                                       satchel's three models are there. The
@@ -9423,6 +9582,13 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       Engineer st_build_eng_rate times as fast
  st_arty_deploy            6          seconds the artillery takes to deploy
                                       its legs, and to pack them up (8.4)
+ st_veh_mg_men             0.6        the share of its damage a vehicle's
+                                      machine gun does to men (1: all of it)
+ st_veh_ai_men_reach       2000       how far an AI gunner's machine gun on a
+                                      vehicle shoots at men on foot (3500 at
+                                      vehicles and buildings; 0: men as well)
+ st_arty_drive_pack        1          1: a person at its wheel who holds W or S
+                                      packs it up (not with a person at the gun)
  st_arty_min               2000       the artillery's least range
  st_arty_max               10000      the artillery's greatest range
  st_arty_damage            300        an artillery shell's damage
@@ -9490,6 +9656,12 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_bot_classes            1          each side's bots are a mix of classes
                                       within st_class_limits, people first;
                                       0: all as tsm_bot_class says
+ st_goal                   1          each person's next goal as a line and a
+                                      marker on his screen (st_guide.amxx,
+                                      docs\STRATEGY.txt 15.11); 0 none; 2 bots
+                                      get one too (nothing is sent), for tests
+ st_hints                  1          cards with the keys the first times
+                                      something comes up; 0 none
  st_duty                   0 (cfg 1)  1: bot Medics go to the wounded of their
                                       side and bot Engineers to its damaged
                                       vehicles and buildings (st_duty.amxx);
@@ -9548,6 +9720,26 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       by their bones only where one stands before
                                       it; 0: everything every time, by the bones
                                       (rcbot_mm.dll)
+ rcbot_st_aim              1          1: on Strategy's maps bots fire once their
+                                      aim is on the target, and lead a moving
+                                      one; 0: as soon as they see it
+ rcbot_st_aim_error        0.5        degrees a bot's hand is off a man on
+                                      Strategy's maps when it first sees him;
+                                      less the longer it does (rcbot_mm.dll)
+ rcbot_st_halt             1          1: on Strategy's maps a bot with a gun and a
+                                      man in its sights 450 units off or more
+                                      stands for up to 2.4 seconds to fire, then
+                                      goes on; 0: it fires as it runs
+                                      (rcbot_mm.dll)
+ rcbot_st_march            1          1: on Strategy's maps, with st_move 1, bots
+                                      sprint with nobody near, crouch to fire
+                                      from 600 units off and lie down where they
+                                      are posted; 0: they run and stand. No
+                                      stunts either way (rcbot_mm.dll)
+ rcbot_st_detour           1          1: on Strategy's maps bots walk round
+                                      buildings and parked vehicles that stand
+                                      in their way; 0: straight on, as before
+                                      (rcbot_mm.dll)
  rcbot_bursts              1          1: from 768 units on bots fire automatics in
                                       short bursts, by how much each gun kicks;
                                       0: they hold the trigger (rcbot_mm.dll)
@@ -9566,7 +9758,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       against vehicles and buildings, and
                                       st_antiveh gives it to them
                                       (rcbot_mm.dll)
- rcbot_st_wptfree          0          1: bots leave out waypoints that a
+ rcbot_st_wptfree          1          1: bots leave out waypoints that a
                                       building or a parked vehicle stands on
                                       (rcbot_mm.dll)
  st_empty_reset            60         a match with no person left is
@@ -9585,6 +9777,28 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       vehicle of its side on its pad
  st_truck_rebuild_cost     2000       a new command truck (st_win_truck 0)
  st_truck_rebuild_time     120        and its build seconds
+ st_start_vehicles         ""         the vehicles each side has at its base
+                                      when the match goes into play, free:
+                                      design names with spaces between; the
+                                      Strategy preset has "buggy buggy apc"
+ st_veh_respawn            45         seconds until one of them stands there
+                                      again after it was destroyed or driven
+                                      off (buggies); 0 never
+ st_veh_respawn_heavy      180        the same for the other types
+ st_veh_pool               6          the most of them a side has standing, at
+                                      the base and in the field; 0 no limit
+ st_veh_keep               1          buggies at the base no bot drives off
+                                      while people play on the side
+ st_start_air              ""         aircraft that stand at the base later:
+                                      words of heli, gunship, up to 2; the
+                                      Strategy preset has "heli"
+ st_start_air_time         480        seconds of play until then, and until a
+                                      lost one comes again
+ st_veh_abandon            180        seconds an empty vehicle stands far from
+                                      everybody of its side before it is taken
+                                      back; 0 never
+ st_veh_recycle            0.25       the share of its price the pool gets
+                                      (one the side paid for)
  st_factory_who            0          0: anyone of a side orders a library
                                       design at his factory, paid from the
                                       pool; 1: the commander alone
@@ -9746,6 +9960,13 @@ st_side4_picture          ""         the same, side 4
  st_veh_looks_apc          ""         looks the designer offers for the apc
  st_veh_looks_truck        ""         looks the designer offers for the truck
  st_veh_looks_buggy        ""         looks the designer offers for the buggy
+ st_veh_best_seat          1          1: E gives a person the wheel, else a
+                                      gun, else a place, and a bot in a better
+                                      seat changes places with him; 0: the
+                                      nearest free seat
+ st_veh_passengers_out     1          1: the AI passengers of a vehicle a person
+                                      is in get out where it stops for a
+                                      fight; 0: only when told (T in the seat)
  st_veh_take_bot_seat      1          1: a person may take the seat a bot or
                                       soldier holds (st_seats.amxx,
                                       docs\STRATEGY.txt 8.18)
@@ -9802,6 +10023,60 @@ st_side4_picture          ""         the same, side 4
  st_veh_looks_arty         ""         looks the designer offers for the arty
  st_veh_looks_heli         ""         looks the designer offers for the heli
 
+ THE HIT MARKER  (st_hitmark.amxx; configs\ts_strategy.cfg;
+ docs\STRATEGY.txt 10.2c)
+
+ st_hitmark                1          1: a person's hits on the enemy are told
+                                      to his game, which draws a marker
+                                      (cl_h9_st_hitmark); 0: not
+
+ THE SIDE'S VOICE ON THE RADIO  (st_callouts.amxx;
+ configs\ts_strategy.cfg; docs\STRATEGY.txt 15.12)
+
+ st_callouts               1          1: zones taken and lost, the base under
+                                      attack, tickets low, enemy armour near
+                                      and the end are said to the side's
+                                      persons (cl_h9_st_callouts); 0: not
+ st_ticket_tick            1          1: while the side has few tickets left its
+                                      persons hear each one go; 0: not
+
+ AIMING WITH THE ARMY GUNS  (mp.dll; configs\ts_strategy.cfg;
+ docs\STRATEGY.txt 10.2f)
+
+ st_blast_legs             1          Strategy: the share of a blast's damage
+                                      that a hit on the legs does (0 to 1);
+                                      0.5 is TS's rule (docs\STRATEGY.txt
+                                      10.2l)
+ st_aim                    1          1: attack2 held aims the side's own guns
+                                      (not the sniper rifles, which have
+                                      scopes), and running from the hip widens
+                                      their cone; 0: attack2 is TS's
+ st_aim_bots               1          the share of that wider cone a running bot
+                                      has (it never aims); 0: none
+ st_reach                  1          Strategy: 1: sniper rifles' rounds carry
+                                      32768 units, rifles' and machine guns'
+                                      16384; 0: TS's 8192 (docs\STRATEGY.txt
+                                      10.2m)
+
+ THE INFANTRY'S MOVEMENT  (mp.dll; configs\ts_strategy.cfg;
+ docs\STRATEGY.txt 10.6)
+
+ st_move                   0          1: on a Strategy map nobody wall jumps,
+                                      climbs walls, dives, cartwheels or
+                                      superjumps; +speed sprints, +alt1 lies
+                                      down; 0: TS's movement
+ st_move_run               260        units a second, class speed 1.00
+ st_move_sprint            365        the same, sprinting
+ st_move_stamina           7          seconds a full breath lasts; 0: no sprint
+ st_move_rest              8          seconds until all of it is back
+ st_move_crawl             60         units a second, lying
+ st_move_pause             1.2        seconds from getting up until he can lie
+                                      down again
+ st_move_crouch            0.75       times an army gun's cone and kick,
+                                      crouched and still
+ st_move_prone             0.55       times an army gun's cone and kick,
+                                      lying and still
+
  THE VEHICLES' SHOT EFFECTS  (st_vfx.amxx; configs\ts_strategy.cfg;
  docs\STRATEGY.txt 8.12)
 
@@ -9849,6 +10124,12 @@ st_side4_picture          ""         the same, side 4
                                       340); 0 the map's own. A mapconfig may set
                                       it; a change in play is applied within 2 s,
                                       both ways (docs\STRATEGY.txt 20.4)
+ st_info_lines             0          1: AMXX's timed information line (amx_imessage
+                                      in amxx.cfg, "Welcome to ...") comes up on
+                                      Strategy maps too; read as the map is claimed
+ st_slowmotion             0          1: a kill on a Strategy map gives TS's slow
+                                      motion, blur and streak powers, as in the other
+                                      modes; 0: the battle runs at one speed
  st_truck_deploy           10         seconds to deploy or pack up the truck
  st_truck_enemy_gap        2500       it deploys no nearer an enemy building
  st_truck_slope            15         nor on ground steeper than this, degrees

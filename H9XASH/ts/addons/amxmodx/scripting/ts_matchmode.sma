@@ -249,6 +249,7 @@ new g_cv_tpad, g_cv_tpad_per, g_cv_tpad_cd, g_cv_tpad_hp, g_cv_tpad_resist;
 #define TSM_TASK_KITS      90750
 new const g_kit_view[KIT_KINDS][] = { "models/h9/v_sentrykit.mdl", "models/h9/v_teleporter.mdl" };   // weapons 50 and 53 of H9's reTS
 new const g_kit_cmd[KIT_KINDS][] = { "h9_sentrykit_set", "h9_teleporter_set" };
+new bool:g_map_army;                  // a map of Strategy (h9_st_)
 new bool:g_kit_map;                   // a match map (no Strategy map) on a game library that has the two weapons
 new bool:g_kit_rp;                    // a roleplay or adventure map on such a library, with Apollo RP's ARP_H9Turrets: the kits are items there (FACTION TURRETS)
 new bool:g_kit_ready[KIT_KINDS][MAXPL]; // Apollo RP: he used the item, so its kit is among his weapons
@@ -508,7 +509,9 @@ new Float:g_own_next[MAXPL];          // the next look at what the menu says
  * TSM_HAND_INDEX is Xash3D's protocol MAX_MODELS (12 model bits): a model index past
  * it cannot be mapped, and the stock hand is left in place instead.
  */
-#define TSM_HANDS           50
+#define TSM_HANDS           63
+#define TSM_HANDS_ARMY      50      // the first of Strategy's own guns in g_hand_files (weapon 54), ten of them
+#define TSM_HANDS_GEAR      60      // the first of Strategy's own frag, sword and knife (h9_fieldgear), the last three
 #define TSM_HAND_INDEX      4096
 #define TSM_HAND_SETS       8
 #define TSM_HAND_MSR        0
@@ -521,6 +524,9 @@ new Float:g_own_next[MAXPL];          // the next look at what the menu says
 #define TSM_HAND_PROLEFEM   7
 // The physics key that tells H9's client a player's hands are generated (h9_customhands 1, not a Mech and not a droid): "1", or "0".
 #define TSM_HG_KEY          "h9hg"
+// The physics key that names the side whose forearm guard H9's client paints over the generated hands (cl_dll/h9_handsbracer.h): "1"
+// the Middle Sea Republic, "2" the Insurgents, "0" none. Sent on Strategy's maps (h9_st_) alone.
+#define TSM_HS_KEY          "h9hs"
 // The class perks (TSM_PERK_*) are in include\tsm_api.inc, which mode plugins share.
 
 // The regeneration tick's task id. A server-wide task, so it needs an id that cannot
@@ -934,6 +940,7 @@ new Float:g_rp_hand_at[MAXPL];
 new bool:g_hg_own[MAXPL];
 new Float:g_hg_at[MAXPL];
 new g_hg_key[MAXPL];
+new g_hs_key[MAXPL];             // the value of TSM_HS_KEY last sent, plus one (0 none yet)
 new bool:g_hg_made[MAXPL];         // his hands are generated, as fw_updateclientdata read it for this update
 
 // Ambient music queue. One track at a time, for each player who has not turned it
@@ -1254,6 +1261,7 @@ new bool:g_has_smartpistol; // the game library has the smart pistol (weapon 43)
 new bool:g_has_smartsmg;    // the game library has the smart SMG (weapon 44): reTS registers h9_smartsmg
 new bool:g_has_mininglaser; // the game library has the mining laser (weapon 45): reTS registers h9_mininglaser
 new bool:g_has_flashlight;  // the game library has the held flashlight (weapon 46): reTS registers h9_flashlight
+new g_army_top;             // the highest of Strategy's own guns (54 up) the game library has, 0 none: reTS registers h9_armyguns
 new g_pc_customweapons; // h9_customweapons, which reTS registers (1 plays the PPSh-41 and the laser rifle, 0 is TS 3.0's own roster); 0 where the library has none
 
 // Facing for each team spawn. Only meaningful for config-placed spawns -- the
@@ -1359,35 +1367,36 @@ new g_lo_clips[MAXPL][TSM_LOADOUT_MAX];
 // takes of the 81 a player carries, and the attachments it mounts (1 silencer, 2 laser, 4 light, 8 scope). The smart pistol (43) and
 // the smart SMG (44) are not sold (price 0: lr_cart_add_weapon refuses them); they are Apollo RP's and the adventure's guns. Nor is
 // the mining laser (45), a tool: Apollo RP's Dock Master sells it and its Crafting Bench makes it, nor the held flashlight (46),
-// Apollo RP's Flashlight item in the hand.
-new const TSM_LR_PRICE[54] =
+// Apollo RP's Flashlight item in the hand, nor Strategy's own guns (54 on).
+new const TSM_LR_PRICE[64] =
 {
 	0, 850, 900, 1300, 3000, 4500, 2500, 1500, 0, 700,
 	0, 5100, 1050, 3000, 1250, 5000, 0, 1100, 9000, 2800,
 	2100, 2600, 1300, 2300, 1000, 100, 2500, 2500, 1500, 0,
-	0, 2100, 8000, 1900, 2900, 100, 1500, 0, 0, 2000, 5200, 0, 8000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+	0, 2100, 8000, 1900, 2900, 100, 1500, 0, 0, 2000, 5200, 0, 8000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 };
-new const TSM_LR_SLOTS[54] =
+new const TSM_LR_SLOTS[64] =
 {
 	0, 10, 10, 20, 40, 40, 25, 20, 0, 10,
 	0, 40, 15, 40, 10, 30, 0, 15, 70, 25,
 	30, 20, 10, 30, 7, 1, 40, 40, 5, 0,
-	0, 15, 70, 20, 10, 1, 15, 0, 0, 35, 40, 0, 70, 10, 25, 70, 0, 0, 0, 0, 0, 0, 0, 0
+	0, 15, 70, 20, 10, 1, 15, 0, 0, 35, 40, 0, 70, 10, 25, 70, 0, 0, 0, 0, 0, 0, 0, 0, 40, 40, 25, 30, 70, 70, 40, 40, 10, 30
 };
-new const TSM_LR_SUPPORT[54] =
+new const TSM_LR_SUPPORT[64] =
 {
 	0, 7, 7, 1, 14, 15, 14, 15, 0, 7,
 	0, 6, 11, 8, 7, 3, 0, 0, 2, 11,
 	6, 0, 7, 15, 0, 0, 6, 14, 2, 0,
-	0, 10, 0, 2, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+	0, 10, 0, 2, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 };
-new const TSM_LR_NAME[54][] =
+new const TSM_LR_NAME[64][] =
 {
 	"", "Glock-18", "Beretta 92F", "Mini-Uzi", "Benelli M3", "M4A1", "MP5SD", "MP5K", "", "SOCOM-MK23",
 	"", "USAS-12", "Desert Eagle", "AK47", "Five-seveN", "STEYR-AUG", "", "Skorpion", "Barrett M82A1", "MP7-PDW",
 	"SPAS-12", "Golden Colts", "Glock-20C", "UMP", "M61 Grenade", "Combat Knife", "Mossberg 500", "M16A4", "Ruger-MK1", "",
 	"", "Raging Bull", "M60E3", "Sawed-off", "Katana", "Seal Knife", "Contender G2", "", "", "PPSh-41", "Laser Rifle", "",
-	"Red Laser MG42", "Smart Pistol", "Smart SMG", "Mining Laser", "Flashlight", "", "", "", "", "", "", ""
+	"Red Laser MG42", "Smart Pistol", "Smart SMG", "Mining Laser", "Flashlight", "", "", "", "", "", "", "", "HR-7 Halcyon",
+	"KV-7 Ripsaw", "HR-3 Kestrel", "KV-3 Jackal", "HR-9 Monsoon", "KV-12 Mauler", "HR-11 Meridian", "KV-50 Vulture", "S-9 Warden", "S-12 Breaker"
 };
 #define TSM_LR_SLOT_CAP     81      // the slots a player carries; the equipment menu refuses a loadout past it
 #define TSM_LR_KEVLAR_COST  1900
@@ -4990,7 +4999,20 @@ new const g_hand_files[TSM_HANDS][] =
 	"h9/v_flashlight.mdl",
 	"h9/v_entmover.mdl",
 	"h9/v_sentrykit.mdl",
-	"h9/v_teleporter.mdl"
+	"h9/v_teleporter.mdl",
+	"h9/v_halcyon.mdl",
+	"h9/v_ripsaw.mdl",
+	"h9/v_kestrel.mdl",
+	"h9/v_jackal.mdl",
+	"h9/v_monsoon.mdl",
+	"h9/v_mauler.mdl",
+	"h9/v_meridian.mdl",
+	"h9/v_vulture.mdl",
+	"h9/v_warden.mdl",
+	"h9/v_breaker.mdl",
+	"h9/v_frag.mdl",
+	"h9/v_saber.mdl",
+	"h9/v_trenchknife.mdl"
 };
 
 // The sets: their folders under models/matchmode/, in the order of TSM_HAND_MSR, TSM_HAND_INSURGENT, TSM_HAND_DEFAULT,
@@ -5095,6 +5117,18 @@ precache_hands()
 			continue;
 		}
 		// the Engineer's kits: on a match map alone (on a Strategy map st_tools has their copies)
+		// Strategy's own guns: where the game library has them, on a Strategy map alone
+		if (i >= TSM_HANDS_GEAR)
+		{
+			if (!cvar_exists("h9_fieldgear") || !get_cvar_num("h9_fieldgear") || !equali(g_mapname, "h9_st_", 6))
+			{
+				continue;
+			}
+		}
+		else if (i >= TSM_HANDS_ARMY && !custom_present(TSW_HALCYON + i - TSM_HANDS_ARMY))
+		{
+			continue;
+		}
 		if ((equal(g_hand_files[i], "h9/v_sentrykit.mdl") || equal(g_hand_files[i], "h9/v_teleporter.mdl")) && !g_kit_map && !g_kit_rp)
 		{
 			continue;
@@ -5655,6 +5689,7 @@ public plugin_precache()
 	g_has_smartsmg = cvar_exists("h9_smartsmg") != 0;
 	g_has_mininglaser = cvar_exists("h9_mininglaser") != 0;
 	g_has_flashlight = cvar_exists("h9_flashlight") != 0;
+	g_army_top = cvar_exists("h9_armyguns") ? min(get_cvar_num("h9_armyguns"), TSW_BREAKER) : 0;
 	g_pc_customweapons = get_cvar_pointer("h9_customweapons");
 	if (g_xash && !cvar_exists("sv_visiblemaxplayers"))
 	{
@@ -5751,6 +5786,7 @@ public plugin_precache()
 	g_map_tp = teamplay;
 	set_cvar_num("mp_teamplay", teamplay ? 1 : 0);
 	// The Engineer's turret and pads as weapons: asked for here, before the world precaches the weapons (reTS h9_sentrykit.cpp).
+	g_map_army = bool:equali(g_mapname, "h9_st_", 6);
 	g_kit_map = g_map_h9 && !equali(g_mapname, "h9_st_", 6) && cvar_exists("h9_matchkits");
 	g_kit_rp = !g_kit_map && (g_map_rp || adventure_map(g_mapname)) && cvar_exists("h9_matchkits") && is_plugin_loaded("ARP_H9Turrets.amxx", true) >= 0;
 	if (cvar_exists("h9_matchkits"))
@@ -12099,7 +12135,7 @@ resolve_loadout(id)
 		}
 		strtok(pair, wpart, charsmax(wpart), cpart, charsmax(cpart), ':', 1);
 		new w = str_to_num(wpart);
-		if (w < 1 || w > TSM_WPN_ROCKET)
+		if (w < 1 || (w > TSM_WPN_ROCKET && !(TSW_HALCYON <= w <= TSW_BREAKER)))   // Strategy's own guns too; the MG42 is st_loadout's to give
 		{
 			continue;
 		}
@@ -12159,6 +12195,38 @@ custom_standin(w)
 		{
 			return TSW_M60E3;
 		}
+		case TSW_HALCYON:
+		{
+			return TSW_M4A1;
+		}
+		case TSW_RIPSAW:
+		{
+			return TSW_AK47;
+		}
+		case TSW_KESTREL:
+		{
+			return TSW_MP5K;
+		}
+		case TSW_JACKAL:
+		{
+			return TSW_UMP;
+		}
+		case TSW_MONSOON, TSW_MAULER:
+		{
+			return TSW_M60E3;
+		}
+		case TSW_MERIDIAN, TSW_VULTURE:
+		{
+			return TSW_M82A1;
+		}
+		case TSW_WARDEN:
+		{
+			return TSW_MK23;
+		}
+		case TSW_BREAKER:
+		{
+			return TSW_M3;
+		}
 	}
 	return 0;
 }
@@ -12200,6 +12268,11 @@ custom_present(w)
 		{
 			return g_has_mininglaser ? 1 : 0;
 		}
+		case TSW_HALCYON, TSW_RIPSAW, TSW_KESTREL, TSW_JACKAL, TSW_MONSOON, TSW_MAULER, TSW_MERIDIAN, TSW_VULTURE, TSW_WARDEN, TSW_BREAKER:
+		{
+			// a Strategy map's alone: the game library refuses them anywhere else
+			return (w <= g_army_top && equali(g_mapname, "h9_st_", 6)) ? 1 : 0;
+		}
 	}
 	return 0;
 }
@@ -12224,6 +12297,10 @@ lo_wpn(id, ci, team, i)
 /// launcher (41) is passed over by is_gun_id: no ammo native is asked about it.
 top_weapon_id()
 {
+	if (g_army_top >= TSW_HALCYON)
+	{
+		return g_army_top;
+	}
 	if (g_has_mininglaser)
 	{
 		return TSW_MININGLASER;
@@ -12675,7 +12752,13 @@ issue_armament(id)
 			delay = 0.5;
 		}
 
-		if (g_state == ST_FREEZE)
+		if (g_state == ST_FREEZE && equal(g_mode_name, "strategy") && !is_user_bot(id))
+		{
+			// Strategy: the freeze is a person's first look at the war, and bare hands were all he saw of it for 2.4 s. The burst
+			// the slots below spread is the bots'.
+			delay = 0.1;
+		}
+		else if (g_state == ST_FREEZE)
 		{
 			new Float:room = float(g_freeze_left) - 1.0;
 			if (room < 0.5)
@@ -13222,7 +13305,8 @@ stock bool:is_gun_id(w)
 	switch (w)
 	{
 		case TSW_KUNG_FU, TSW_M61GRENADE, TSW_CKNIFE, TSW_C4, TSW_KATANA,
-			TSW_SKNIFE, TSW_TKNIFE, TSW_FLASHLIGHT:
+			TSW_SKNIFE, TSW_TKNIFE, TSW_FLASHLIGHT, TSW_SAPPERSTORCH, TSW_BUILDKIT, TSW_MEDPACK, TSW_SENTRYKIT, TSW_SATCHEL,
+			TSW_ENTMOVER, TSW_TELEPORTER:
 		{
 			return false;
 		}
@@ -13297,7 +13381,7 @@ top_up_reserve(target, rounds)
 
 	// Pass 1: the baseline, read BEFORE any write. That is what makes one
 	// caliber gain exactly `rounds` however many guns of it are carried.
-	new pre[TSW_MININGLASER + 1];
+	new pre[TSW_BREAKER + 1];   // to the highest id top_weapon_id gives
 	new top = top_weapon_id();
 	for (new w = 1; w <= top; w++)
 	{
@@ -14650,7 +14734,7 @@ public cmd_ammo(id)
 
 	// Pass 1: the baseline, read BEFORE any write. Shared calibers therefore
 	// share one baseline, which is what keeps the +25 per-caliber once.
-	new pre[TSW_MININGLASER + 1];
+	new pre[TSW_BREAKER + 1];   // to the highest id top_weapon_id gives
 	new top = top_weapon_id();
 	// Only the guns he carries: the game takes spare rounds of any caliber from whoever has a gun at all, so all of them used to be
 	// filled, and a player whose own guns were full spent the pack on none of them.
@@ -22598,6 +22682,12 @@ public task_wave_tick()
 			}
 		}
 
+		if (g_wave_secs[team] < 0.0 && equal(g_mode_name, "strategy"))
+		{
+			wait_panel_close(id);
+			continue;       // its waves are off (no barracks, or the battle is decided): "RESPAWN WAVE IN 3s" stood there and never counted
+		}
+
 		new bool:waiting = g_revive_pending[id] || joining;
 		new bool:officer = (class_is_officer(id) && is_user_alive(id) && !g_elim[id]);
 		// tsm_show_reinforce: a living player of a side that has a wave clock sees it too, as the Officer does, and so does a teammate
@@ -24034,6 +24124,7 @@ public fw_updateclientdata(id, sendweapons, cd_handle)
 	}
 	g_hg_made[id] = made;
 	hg_key(id, made);
+	hs_key(id);
 	return FMRES_IGNORED;
 }
 
@@ -24180,6 +24271,27 @@ hg_key(id, bool:on)
 	}
 	g_hg_key[id] = want;
 	engfunc(EngFunc_SetPhysicsKeyValue, id, TSM_HG_KEY, on ? "1" : "0");
+}
+
+/// The side whose forearm guard is painted over the player's generated hands (TSM_HS_KEY): his own on a map of Strategy, none anywhere
+/// else; set only when it changes, and never on a bot.
+hs_key(id)
+{
+	if (!g_map_army || is_user_bot(id))
+	{
+		return;
+	}
+	new side = get_pcvar_num(g_cv_enabled) ? g_match_team[id] : 0;
+	if (side != 1 && side != 2)
+	{
+		side = 0;
+	}
+	if (g_hs_key[id] == side + 1)
+	{
+		return;
+	}
+	g_hs_key[id] = side + 1;
+	engfunc(EngFunc_SetPhysicsKeyValue, id, TSM_HS_KEY, (side == 1) ? "1" : (side == 2) ? "2" : "0");
 }
 
 /// 1 while the engine has room for another effect entity: a bullet is made only while more than 64 places are free of its limit,
@@ -30101,7 +30213,10 @@ public task_go_live()
 	show_hudmessage(0, " ");
 
 	set_hudmessage(0, 255, 0, -1.0, 0.32, 0, 0.0, 1.5, 0.0, 0.3, 4);
-	h9vgui_alert(0, "tsm.live", H9V_NOTICE_BANNER, "LIVE", 0, 255, 0, 0.32, 1.5, 0.3);
+	if (!equal(g_mode_name, "strategy"))   // there a commander is voted for now, and everybody stands still
+	{
+		h9vgui_alert(0, "tsm.live", H9V_NOTICE_BANNER, "LIVE", 0, 255, 0, 0.32, 1.5, 0.3);
+	}
 
 	// A fresh round is not sudden death, whatever the last one ended as.
 	g_sudden = false;
@@ -32565,6 +32680,7 @@ player_left(id)
 	g_hg_own[id] = false;
 	g_hg_at[id] = 0.0;
 	g_hg_key[id] = 0;
+	g_hs_key[id] = 0;
 	g_locked_out[id] = false;
 	g_spectator[id] = false;
 	remove_task(id + 1000);
@@ -35286,7 +35402,12 @@ public task_tick()
 	bar_hud("WARMUP -- PLAYERS HELD^n%s^n^n%s: %d/%d ready^n%s: %d/%d ready",
 		reason, t1, r1, n1, t2, r2, n2);
 	// The bar has two lines: the ready counts take the reason's place while they are what is missing.
-	if (equal(reason, "WAITING FOR EVERYONE TO TYPE .ready"))
+	if (g_mode_hud[0] && equal(g_mode_name, "strategy"))
+	{
+		// a mode that begins its match itself (Strategy's lobby) says what is waited for: .ready does nothing there
+		bar_set(186, 116, 255, -1, 0.0, "STRATEGY LOBBY^n%s", g_mode_hud);
+	}
+	else if (equal(reason, "WAITING FOR EVERYONE TO TYPE .ready"))
 	{
 		bar_set(186, 116, 255, -1, 0.0, "WARMUP -- PLAYERS HELD^nTYPE .ready -- %s %d/%d -- %s %d/%d",
 			t1, r1, n1, t2, r2, n2);

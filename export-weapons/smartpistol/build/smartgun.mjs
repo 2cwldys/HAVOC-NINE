@@ -200,6 +200,47 @@ const gunTris = (src) =>
   posed(src, { seq: 0, frame: 0 }).tris.filter((t) => !HANDS.test(t.tex?.name ?? ""));
 
 /**
+ * The parts whose names match, scaled about the middle of their top and moved (the v_ model's units). For p_ alone (gun.pPart): a wide
+ * magazine or ammunition box goes into the left sleeve of a player's fixed pose. First person and the gun on the floor keep it whole.
+ */
+export function movedPart(parts, { match, scale = [1, 1, 1], shift = [0, 0, 0] }) {
+  const b = boxOf(parts.filter((x) => match.test(x.name)).flatMap((x) => x.tris.flatMap((t) => t.map((c) => c.p))));
+  const about = [(b.mn[0] + b.mx[0]) / 2, (b.mn[1] + b.mx[1]) / 2, b.mx[2]];
+  const at = (p) => p.map((x, k) => about[k] + (x - about[k]) * scale[k] + shift[k]);
+  return parts.map((x) => (match.test(x.name) ? { ...x, tris: x.tris.map((t) => t.map((c) => ({ ...c, p: at(c.p) }))) } : x));
+}
+
+/**
+ * The stock made small: behind x = behind, k times as long, its lowest point `low` under its top and the whole of it raised by lift. The change
+ * comes in over the first 1.5 units, so that nothing tears at the grip. For p_ alone (gun.pStock): held at the hip a deep stock goes through
+ * the right sleeve.
+ */
+export function smallStock(parts, { behind, k, top, low, lift = 0 }) {
+  const deep = top - Math.min(...parts.flatMap((x) => x.tris.flatMap((t) => t.map((c) => (c.p[0] < behind ? c.p[2] : top)))));
+  const at = (p) => {
+    if (p[0] >= behind) return p;
+    const w = Math.min(1, (behind - p[0]) / 1.5), under = Math.max(0, top - p[2]);
+    return [behind - (behind - p[0]) * k, p[1], p[2] + w * (under * (1 - Math.min(1, low / deep)) + lift)];
+  };
+  return parts.map((x) => ({ ...x, tris: x.tris.map((t) => t.map((c) => ({ ...c, p: at(c.p) }))) }));
+}
+
+/**
+ * The stock's inside made solid, first person only (gun.lined): aimed, the gun comes up to the eye, the near plane cuts its stock open and one
+ * would look through it. Every face with a corner behind x = to (frame 0, the eye at 0) has a dark one looking inward, at the texel uv.
+ */
+function linedStock(parts, root, { to, uv }) {
+  const inner = (t) => {
+    const [a, b, c] = t.map((v) => v.p), u = sub3(b, a), w = sub3(c, a);
+    const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n) || 1;
+    return [t[0], t[2], t[1]].map((v) => ({ p: v.p.map((x, k) => x - (n[k] / l) * 0.02), uv }));
+  };
+  const more = parts.filter((pt) => pt.bone === root && pt.texture === "main")
+    .map((pt) => ({ ...pt, name: `${pt.name}_in`, tris: pt.tris.filter((t) => t.some((c) => c.p[0] < to)).map(inner) }));
+  return [...parts, ...more.filter((pt) => pt.tris.length)];
+}
+
+/**
  * gun: { name: "smartpistol", donor: "glock18", root: "pistolaz", textures: { main: [png, bmpName, flags] ... },
  *        pTextures: {...} }
  */
@@ -224,7 +265,7 @@ export function buildGun(gun, dirs) {
   for (let bp = 1; bp < vInfo.bodyparts.length; bp++)
     for (let m = 1; m < vInfo.bodyparts[bp].models.length; m++) bare = clearModel(bare, { bodypart: bp, model: m });
   bare = pruneVerts(bare);
-  const vPieces = piecesFor(v.parts, vInfo.bones, vPose, (p) => p);
+  const vPieces = piecesFor(gun.lined ? linedStock(v.parts, gun.root, gun.lined) : v.parts, vInfo.bones, vPose, (p) => p);
   let { mdl: vMdl, reports: vRep } = putAll(bare, vPieces, vTex, gun.name);
   // attachments 0 and 1: the new muzzle and a point 6 units ahead of it along the barrel (+x at frame 0)
   {
@@ -257,7 +298,8 @@ export function buildGun(gun, dirs) {
   facts.p.scale = scale;
   facts.p.donorSize = { v: sub3(vBox.mx, vBox.mn), p: sub3(pBox.mx, pBox.mn) };
   const toP = (p) => add3(p.map((x) => x * scale), T);
-  const pPieces = piecesFor(low.parts, pInfo.bones, pPose, toP, "Bip01 DX Mano");
+  const short = (parts) => (gun.pStock ? smallStock(parts, gun.pStock) : parts);
+  const pPieces = piecesFor(short(gun.pPart ? movedPart(low.parts, gun.pPart) : low.parts), pInfo.bones, pPose, toP, "Bip01 DX Mano");
   let { mdl: pMdl, reports: pRep } = putAll(clearModel(pSrc, { bodypart: 0, model: 0 }), pPieces, pTex, gun.name);
   pMdl = setModelName(pMdl, `p_${gun.name}.mdl`);
   facts.p.tris = count(low.parts);

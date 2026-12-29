@@ -85,6 +85,9 @@ with this install -- with additive changes:
  30. Bare hands and blades are not reloaded: a bot with nothing in its hands no longer walks about blocking (see CHANGE 57)
  31. Round a building, not at it: in Strategy a bot walks round a building or a parked vehicle in its way and never jumps at one (see CHANGE 58)
  32. min_bots -1 and max_bots -1 leave the bots to the plugin, also after a map change; max_bots -1 kicks nobody as a player joins (see CHANGE 59)
+ 33. Strategy: bots walk round buildings, stand to fire at the body they see, and burst by the army guns' spread (see CHANGE 63)
+ 34. Strategy with the infantry's own movement (st_move 1): no stunts; a sprint on the way, a crouch to fire, lying down at a post (see CHANGE 66)
+ 35. Strategy: a vehicle that moves is not walked round as a parked one, and no bot jumps at a building on its way round it (see CHANGE 64)
 
 Win32, MetaMod Release, MSVC v145.
 
@@ -1747,6 +1750,82 @@ Bursts were not measured in a fight: bots hit too seldom beyond 768 units for a 
 0 each: as before.
 
 ===============================================================================
+CHANGE 62: STRATEGY -- ITS OWN GUNS, AND AIM BEFORE FIRE (rcbot-ts-armyguns.patch)
+===============================================================================
+
+    hand::isArmyGun, isGun, isPistol, State::gun, look (bot_hand.h); mech::isGun, gunBeside (bot_mech.h); fight::worthRounds, reachOf, settleWithin,
+    turnDivisor, lead, GUNS (bot_fight.h); CBot::FindEnemy, AimSettled, StratAims, the look at an enemy, CoverHeavyGun (bot.cpp); rcbot_st_aim (dll.cpp,
+    rcbot_meta_api.cpp)
+
+1. Weapons 54 to 63 (docs\STRATEGY.txt 10.2a) are guns. The lists of what is a gun ended at 44, so a bot with one never went back to it.
+2. A bot with a kit that holds the frag for a second takes a gun out. Bots on foot had it in the hand 16 to 35 % of the time; now 0.3 %.
+3. With a gun it shoots at a building or a vehicle only within 1200 units, not from as far as it sees; a loaded launcher as before.
+4. How far a gun fights: shotguns 1100 units, small arms 1700, rifles and machine guns 2600, sniper's rifles as far as it sees.
+5. AIM (rcbot_st_aim, 1; 0: as before). It fires once its view is on the target. Its view turns as fast in a long frame as in many short ones, and
+   leads a moving man by as much as it is behind him. Measured before: half of the rounds left 1.5 to 11 degrees beside the target.
+All on Strategy's maps alone but 1 (whose weapons are only there) and 2 (rcbot_kit_only).
+
+Tested: test_bot_hand.cpp and test_bot_fight.cpp, 0 failed. Matches of bots alone on h9_st_rustwater, 283 s each: rounds whose line met a man, 4 to 7 %
+before 5 and 8 to 16 % after; hits on players with a gun in the hand, 0 to 21 a match before and 6 to 65 after (single matches differ much). More than half
+of the rounds still end in a building or a barricade. Not tried with real players.
+
+===============================================================================
+CHANGE 63: STRATEGY -- ROUND THE BUILDINGS, AND FIRE THAT IS MEANT (rcbot-ts-armyguns.patch, with CHANGE 62)
+===============================================================================
+
+    bot_detour.h (new); fight::steadies, Halt, opened, rounds by distance, the numbers of the aim (bot_fight.h); CBot::Detour, StratAimAt, FireLine,
+    FireMove, BodyPart, AimSettled, FindEnemy, WptsUnder (bot.cpp); rcbot_st_detour, rcbot_st_aim_error, rcbot_st_halt, rcbot_st_wptfree now 1 (dll.cpp,
+    rcbot_meta_api.cpp)
+
+Where bots stood pressed against something, it was a building of the match: the waypoints are laid on the empty map, and a barracks, a refinery or a wall
+stood on a way between two of them. Where their rounds went: over men who crouch behind sandbags (the box of a soldier stays that of one who stands),
+from a gun that still swung because its man ran, and at refineries nobody had told them to shoot at.
+
+1. DETOURS (rcbot_st_detour, 1): on its straight way to the next point a bot goes round the boxes of the buildings and parked vehicles within 1000 units,
+   the shortest way round their corners (at most 24 boxes, four times a second); a corner the ground shuts is left out. One of its own it runs into
+   it passes on his right. rcbot_st_wptfree is 1 now: no way over a waypoint something stands on. A man's boxes are listed once for all bots, every 5 s.
+2. HALTS (rcbot_st_halt, 1): with a gun and a man in its sights 450 units off or more it stands for up to 2.4 seconds to fire, then goes on for 1.3;
+   hit, it goes on sooner.
+3. THE BODY, NOT THE BOX: it aims at the chest's bone, or the head's where only the head shows, in the pose the man is in. Its hand is off by
+   rcbot_st_aim_error degrees (0.5) at first and by less the longer it sees him.
+4. A trigger let go: nobody there, a dead man, a man or a vehicle beyond its gun's reach, or a line that ends in something before him. Suppressing fire
+   (CHANGE 51), the launcher and a door in the way keep their own rules. A building it has no order to attack: within 500 units only, 1200 before.
+5. BURSTS of the army guns (54 to 59) end when the spread is wider than 16 units at the target, or 1.6 times the first round's, and the pause is long
+   enough for it to close. TS's own guns as in CHANGE 56.
+6. THE WAY TO A PLACE WITH NO WAYPOINT NEAR: Rustwater has places 2700 units from the nearest one, and an attack's rally point may lie there. A bot
+   under an order asked for no path at all then and ran straight at it from its base, into the wall, to and fro. It takes the path to the waypoint
+   nearest the place now (ObjWaypointToward) and walks the rest; past that waypoint it is not sent back to it, unless it got nowhere. Three failed
+   asks for a far place are asked again after 4 seconds.
+4 also counts here: men crouch behind sandbags, and where the line to the chest is blocked it aims at the head; a round that would end more than 18 units
+short of him is not fired.
+All on Strategy's maps alone (6: whoever is under a commander's order, which is Strategy).
+
+Tested: test_bot_detour.cpp (315 checks) and test_bot_fight.cpp (761), 0 failed. Nine matches of 48 bots on
+h9_st_rustwater, 7 minutes each, together with the AI commander's changes of the same night (STRATEGY.txt 3.8: PACKS, LEGS); five without, four with:
+    pressed against something, of the seconds they meant to walk    3.3 8.0 3.6 3.3 3.1 per cent    2.0 1.4 2.2 2.1
+    rounds that hit a man, a mutant or a vehicle                   17 33 28 21 36 per cent         36 29 43 28
+    rounds that ended in something before the target                10 2 11 5 8 per cent            3 2 1 2
+    men of an attack at the target at once, of those who set out   16 of 113                       79 of 197
+    server's processor seconds                                     86 79 82 88 74                  78 80 85 79
+About half of the rounds still end in a building: most of them just passed a man crouching at a sandbag wall. Kills are too few and too uneven to
+say that either side got better at them.
+Not tried with real players.
+
+===============================================================================
+CHANGE 66: STRATEGY -- THE INFANTRY'S MOVEMENT (in src\ alone, no .patch of its own yet)
+===============================================================================
+
+    bot_march.h (new; every rule); CBot::MarchMove (bot.cpp), the last word before the command goes to the engine; rcbot_st_march (dll.cpp,
+    rcbot_meta_api.cpp)
+
+mp.dll's st_move 1 (docs\STRATEGY.txt 10.6) takes TS's stunts off a Strategy map and gives a sprint (IN_RUN) and lying down (+alt1). A bot presses the stunt
+key for nothing else there, whatever asked for it. With rcbot_st_march 1 it sprints when it has seen no enemy and taken no hit for 2.5 seconds and runs
+straight ahead, from 70 per cent of its breath down to 5; it crouches when it stands to fire (CHANGE 63) at a man from 600 units off; and it lies down
+where it is posted, from 900. What gets it up again, and where it does not lie down, is in bot_march.h. With st_move 0 all of it is as before.
+
+Tested: test_bot_march.cpp (22 checks, 0 failed).
+
+===============================================================================
 CHANGE 57: BARE HANDS ARE NOT RELOADED (rcbot-ts-barehands.patch)
 ===============================================================================
 
@@ -1818,6 +1897,23 @@ How far a bot misses goes with the size of what it aims at, and that was the who
 With an mp.dll from before it, CHANGE 60 stays as it was.
 
 ===============================================================================
+CHANGE 64: STRATEGY -- A VEHICLE'S SPEED, AND NO JUMP ON THE WAY ROUND (rcbot-ts-ways.patch)
+===============================================================================
+
+    bot.cpp (StratRoundThing; CBot::DetourStuck, Detour, CheckStuck); detour::corner, isShut, shut, AT, JUMPED (bot_detour.h)
+
+1. CHANGE 58 goes round a vehicle only when it stands, and asked its velocity. That is always 0 for mp.dll's vehicles, so a moving one counted as
+   parked. The speed is in pev->fuser2.
+2. A bot that did not get on beside a building jumped at it although CHANGE 63 walks round: the stuck code asked CHANGE 58 alone, which knows only
+   what is right ahead. In a match of 7 minutes with 48 bots 297 of those jumps were at a building or a parked vehicle. It asks for the boxes of
+   CHANGE 63 as well now. At one there is no jump; and on its way round a corner that corner is shut for 8 seconds, and it goes the other way.
+All on Strategy's maps alone, and 2 only while rcbot_st_detour is on.
+
+Tested: test_bot_detour.cpp (319 checks), 0 failed. One match each of 48 bots on h9_st_rustwater, 7 minutes, before and after: 297 and 87 times
+a bot did not get on beside a building or a parked vehicle; before, each was a jump, after, none (by the code; the matches differ in other changes
+too). Not tried with real players.
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1877,14 +1973,16 @@ REBUILDING
     git apply rcbot-ts-ownfill.patch
     git apply rcbot-ts-hatch.patch
     git apply rcbot-ts-exposed.patch
+    git apply rcbot-ts-armyguns.patch
+    git apply rcbot-ts-ways.patch
     MSBuild dlls\HPB_bot.vcxproj /t:Rebuild /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The fifty-three together give, file for file, the source in src\;
+In this order. The fifty-four together give, file for file, the source in src\ but for CHANGE 66;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
-apply those to the working tree, without --index (all fifty-three applied to the working
+apply those to the working tree, without --index (all fifty-four applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of all fifty-three, CHANGE 61 included.
+the build of all fifty-four, CHANGE 64 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).

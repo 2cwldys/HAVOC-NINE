@@ -458,9 +458,9 @@ stock bool:StAp_Together(near, have, waited, patience)
  *   mine    his steps to the target       pack   the steps within which six of ten of the attack are       foes   enemies near him
  *   waited  seconds he has waited in this attack already
  */
-stock bool:StAp_CloseUp(mine, pack, foes, waited)
+stock bool:StAp_CloseUp(mine, pack, foes, waited, most = 25)
 {
-	return mine >= 6 && pack - mine >= 4 && foes <= 0 && waited < 25;
+	return mine >= 6 && pack - mine >= 4 && foes <= 0 && waited < most;
 }
 
 /// How many more enemies than friends are about one of its people, when he needs help: two seen at least. 0: he does not. own counts him too.
@@ -469,10 +469,80 @@ stock StAp_NeedsHelp(foes, own)
 	return (foes >= 2 && foes > own) ? foes - own : 0;
 }
 
-/// Whether those who come late to an attack that has gone in follow it now: three together, or the first of them has waited 25 seconds.
-stock bool:StAp_LateGo(late, waited)
+/// The same for a person of the side: one enemy is enough when he is alone, and two come more than for an AI's man. own counts him too.
+stock StAp_PersonNeeds(foes, own)
 {
-	return late >= 3 || (late > 0 && waited >= 25);
+	return (foes >= 1 && foes + 1 > own - 1) ? StAp_Min(foes - own + 3, 5) : 0;
+}
+
+/// Whether one of the reserve waits at home (st_ai_tempo): half of it while the base is in danger, else one of four, the others where the fight is.
+stock bool:StAp_ReserveHome(i, danger, bool:tempo)
+{
+	return (tempo && danger <= 0) ? i % 4 == 1 : i % 2 == 1;
+}
+
+/// What a zone is worth on top as a target (st_ai_tempo): where the enemy is met, where a person of ours fights, and most where our vanguard stands
+/// already: the enemies seen there would send the attack to empty ground. The first attack that failed (fails) on one where the enemy is weighs little: its
+/// men come back near by, and the next wave goes in again.
+stock StAp_TempoWorth(bool:theirs, bool:person, bool:vanguard, fails)
+{
+	return (theirs ? 45 : 0) + (person ? 40 : 0) + (vanguard ? 90 : 0) + (theirs && fails > 0 ? 70 : 0);
+}
+
+/// The vanguard (st_ai_tempo): how many of an attack on a neutral zone nobody fights for go ahead to the zone that opens when it falls, the one
+/// between the bases. The attack keeps what it needs, six at the least; fewer than four stay with it.
+stock StAp_Vanguard(men, need, foes)
+{
+	if (foes >= 3)
+	{
+		return 0;
+	}
+	new over = StAp_Min(men - StAp_Max(need + 1, 6), 14);
+	return over < 4 ? 0 : over;
+}
+
+/// Whether an attack goes in at once, without gathering (st_ai_tempo): on a neutral zone where at most two enemies were seen (foes: without its neutral
+/// defenders), or when four or more of its men stand at the target already, a vanguard as a rule, and no more enemies than they are.
+stock bool:StAp_GoesStraight(there, foes, bool:free)
+{
+	return (free && foes < 3) || (there >= 4 && foes <= there);
+}
+
+/// How many bots of a side may sit in its ground vehicles as drivers and gunners (st_ai_tempo): one of five, two at the least. The others fight on
+/// foot: a vehicle takes its soldiers as drivers then, or waits.
+stock bool:StAp_SeatRoom(bots, seated)
+{
+	return seated < StAp_Max((bots) / 5, 2);
+}
+
+#define ST_VEH_LEAVES  12   // seconds a vehicle at the base waits for its gunner and riders once somebody is at its wheel: then it goes with whoever is in
+
+/// Whether a vehicle at the base goes now, whoever is still on his way to it. stood: seconds since its driver got in. The waits for a gunner and for
+/// riders each start again with every man sent, so they need an end of their own.
+stock bool:StAp_VehGoes(bool:base, stood)
+{
+	return base && stood >= ST_VEH_LEAVES;
+}
+
+/// Whether one who only rides gets out now (st_ai_tempo): a transport stops before the fight and is no place to fight from. away: the vehicle's way to
+/// the target; foes: enemies near the vehicle.
+stock bool:StAp_RiderOut(away, foes)
+{
+	return away <= 2800 || foes > 0;
+}
+
+/// Whether an APC stops where it is (st_ai_tempo): it brings men to a fight for a zone and stays out of it, for its gun would do all the killing there.
+stock bool:StAp_CarrierStops(away)
+{
+	return away <= 2800;
+}
+
+#define ST_TEMPO_WAIT  10   // and with st_ai_tempo they wait so long at the most, those who close up too: they come back near the fight
+
+/// Whether those who come late to an attack that has gone in follow it now: three together, or the first of them has waited 25 seconds.
+stock bool:StAp_LateGo(late, waited, most = 25)
+{
+	return late >= 3 || (late > 0 && waited >= most);
 }
 
 /* ---- the scout (st_ai_scout) --------------------------------------------------------------------------------------------------------------------- */
@@ -625,14 +695,15 @@ stock bool:StAp_NotAgain(fails, before, available)
  * Whether a running attack is called off.
  *   came   men that got to the target so far     there   of them there now     foes   enemies it sees there
  *   quiet  seconds since anything was won there (damage to a building, a building less, the zone turning)      secs   it runs
+ *   behind its men on their way there (st_ai_tempo): those who come back near the fight carry it on
  */
-stock bool:StAp_CallOff(came, there, foes, quiet, secs)
+stock bool:StAp_CallOff(came, there, foes, quiet, secs, behind = 0)
 {
 	if (secs < 40)
 	{
 		return false;
 	}
-	if (came >= 5 && there * 4 < came && foes > there && quiet >= 20)
+	if (came >= 5 && there * 4 < came && foes > there + behind && quiet >= 20)
 	{
 		return true;              // three of four are gone and more of them stand there than of us
 	}
@@ -753,6 +824,19 @@ stock StAp_SpawnFor(n, bool:engineer, foes, bool:attacking, bool:frames)
 		return ST_ASP_HELP;
 	}
 	return attacking ? ST_ASP_ATTACK : ST_ASP_FRONT;
+}
+
+#define ST_AZ_GAIN   1500     // a zone must be so much nearer than the spawn point
+
+/// Whether a dead bot comes back at a held zone and not at his spawn point (st_zone_spawns). n: a number of his own; zone, point: how far each is from
+/// where he is needed, -1 none; idle: vehicles at the base that wait for a crew: one of four comes back there for them.
+stock bool:StAp_ZoneBack(n, zone, point, idle)
+{
+	if (zone < 0 || (idle > 0 && n % 4 == 0))
+	{
+		return false;
+	}
+	return point < 0 || zone + ST_AZ_GAIN <= point;
 }
 
 /// A respawn wave to save a place: more enemies there than its own people, enough who wait, credits for it and a spawn point near enough to matter.
@@ -911,6 +995,31 @@ stock StAp_VehJam(bool:gaveup, idle, level)
 		return 0;
 	}
 	return level >= 2 ? 2 : 1;
+}
+
+/// Whether a factory's pad has the room a vehicle needs to drive off it: how far it is open ahead and to its better side, from the pad's middle.
+stock bool:StAp_PadRoom(ahead, side)
+{
+	return ahead >= 330 && side >= 450;
+}
+
+/**
+ * The last resort for a vehicle that holds its crew at the base: 0 nothing, 1 it is set down on a free place of the base, 2 its crew gets out for good.
+ *   stood     seconds it has not got away from one place there, somebody at its wheel      sent    whether it is told to go somewhere
+ *   personal  a person is in it, near it or gave its driver an order: never touched        foes    enemies its gun could reach
+ *   mending   it waits for its repairs                                                     moves   how often it was set down elsewhere already
+ */
+stock StAp_BaseHold(stood, bool:sent, bool:personal, foes, bool:mending, moves)
+{
+	if (personal || foes > 0 || stood < 60 || (mending && stood < 240))
+	{
+		return 0;
+	}
+	if (!sent)
+	{
+		return stood >= 180 ? 2 : 0;    // it may wait there for the next attack, not for minutes
+	}
+	return moves < 2 ? 1 : 2;
 }
 
 /// Whether a damaged vehicle goes back: only where a finished depot mends it, and not for ever (secs: since it turned back; again: since it last gave that up, -1 never).
@@ -1226,4 +1335,202 @@ stock StAp_ZoneOf(bool:foe, bool:lives)
 		return 30;
 	}
 	return foe ? 70 : 45;
+}
+
+/* ---- packs (st_ai_pack): the men of an attack walk in fives, and it keeps men enough ----------------------------------------------------------------- */
+
+#define ST_PACK_MEN     5     // men a pack
+#define ST_PACK_REACH   8     // steps along the way: who is farther behind than that is not waited for, and does not come into the same pack
+#define ST_PACK_FORCE   8     // the force an attack wants at least, when the side has it
+
+/// Whether the next man (sorted by the way he has to go) still comes into a pack: inPack men in it already, gap steps between its first man and him.
+stock bool:StAp_PackTakes(inPack, gap)
+{
+	return inPack < ST_PACK_MEN && gap <= ST_PACK_REACH;
+}
+
+/// Whether a man on the way to the rally point waits for the hindmost of his pack. Only who is well ahead of him waits, so the last man never does and
+/// the pack closes up: when everybody waited for whoever came behind, 17 of 25 stood still along the way.
+///   steps   his way to the rally point       gap   steps the hindmost of the pack is behind him       waited   seconds so far
+stock bool:StAp_PackWaits(steps, gap, foes, waited)
+{
+	return steps >= 4 && gap >= 3 && foes <= 0 && waited < 12;
+}
+
+/// Whether a man is on the leg of his way he would be given now: he walks (an attack move) to a place near its end. Whoever stands or defends near it is
+/// not, however near it is.
+stock bool:StAp_LegGoes(bool:walks, dist)
+{
+	return walks && dist <= 250;
+}
+
+/// The force an attack goes with: ST_PACK_FORCE, or six of ten where the side has no more to send.
+stock StAp_PackNeed(need, force)
+{
+	return StAp_Max(need, StAp_Min(ST_PACK_FORCE, (force * 6) / 10));
+}
+
+/// Whether a gathered attack goes in though most of the others are still on their way: it has the whole force it wants, and its patience is over. A side
+/// that waited for nearly half of everybody stood at its rally point for three minutes.
+stock bool:StAp_PackGoes(near, need, waited, patience)
+{
+	return near >= need && waited >= patience;
+}
+
+/// How many men a second group may have: the attack keeps ST_PACK_FORCE men and what it needs, and fewer than four go nowhere.
+stock StAp_PackSecond(size, men, need)
+{
+	new left = StAp_Min(size, men - StAp_Max(need, ST_PACK_FORCE));
+	return left < 4 ? 0 : left;
+}
+
+/// How many build at the same time: a fifth of the side's people. A third of them left three men for an attack.
+stock StAp_PackBuilders(want, units)
+{
+	return StAp_Min(want, StAp_Max((units) / 5, 2));
+}
+
+/// Whether the crew gives up a vehicle that will not last: hardly any health (pct), an enemy in reach of it, and nothing that mends it near enough
+/// (mends: it is on its way to a pad; far: the way there). They fight on foot instead of burning with it.
+stock bool:StAp_PackBails(pct, foes, bool:mends, far)
+{
+	return pct <= 15 && foes > 0 && (!mends || far > 5000);
+}
+
+/* ---- the tickets rules (13.0, st_win_mode 1): zones stop the bleeding, the truck and the barracks are the base -------------------------------- */
+
+/// What a zone is worth more for the tickets' sake: behind, every zone slows its own bleeding; level, one more makes the enemy bleed; one taken from
+/// him (his) counts twice. Ahead: nothing more, what it has is enough.
+stock StAp_ScoreZone(ours, theirs, bool:his)
+{
+	if (ours > theirs)
+	{
+		return 0;
+	}
+	return 50 + StAp_Min(theirs - ours, 4) * 25 + (his ? 40 : 0);
+}
+
+/// What a target in his base is worth more: his truck and his barracks are what he lives by, the last of them above everything; the rest wins nothing.
+///   truck, barracks   what the target is       stands   his truck stands       left   his finished barracks
+stock StAp_ScoreBase(bool:truck, bool:barracks, bool:stands, left)
+{
+	if (!truck && !barracks)
+	{
+		return -60;
+	}
+	if ((truck && left < 1) || (barracks && !stands && left <= 1))
+	{
+		return 400;                // it falls and the match is won
+	}
+	if (barracks && !stands)
+	{
+		return 200;
+	}
+	return truck ? 60 : 40;
+}
+
+/// How much more enemies count (StAp threat, men) at a thing of its own that is all that keeps its base alive.
+stock StAp_ScoreGuard(foes, bool:last)
+{
+	return (foes > 0 && last) ? 5 : 0;
+}
+
+/// Its stance under these rules: with fewer zones than he has it goes for zones, whatever else it would do, unless it defends or recovers, or one more
+/// blow at his base wins the match (near).
+stock StAp_ScoreStance(stance, ours, theirs, bool:near)
+{
+	if (stance == ST_AIS_BUILD || stance == ST_AIS_ATTACK || stance == ST_AIS_EXPAND)
+	{
+		if (near)
+		{
+			return ST_AIS_ATTACK;
+		}
+		return ours < theirs ? ST_AIS_EXPAND : stance;
+	}
+	return stance;
+}
+
+/**
+ * Whether everybody goes for his base now, besides StAp_Pushes: his truck or his last barracks is gone, so that the rest is near; or the tickets are being
+ * lost for good and the base is the only way left to win.
+ *   minutes  of play      barracks   its finished ones      danger   0 to 100      own, foes   the forces (StAp_Pushes)
+ *   near     one of the two is gone       mine, his   match tickets       start   what both began with       left   seconds, -1 no limit
+ */
+stock bool:StAp_ScorePushes(minutes, barracks, danger, own, foes, bool:near, mine, his, start, left)
+{
+	if (barracks < 1 || danger >= 70 || own < 6)
+	{
+		return false;
+	}
+	if (near)
+	{
+		return own * 10 >= foes * 7;
+	}
+	if (minutes < 10 || mine >= his)
+	{
+		return false;
+	}
+	if (his - mine > (start) / 4 && mine * 3 < start)
+	{
+		return true;               // a quarter behind with a third left
+	}
+	return left >= 0 && left < 360 && his - mine > (start) / 10;
+}
+
+/// What the key zone is worth on top (it counts double for the bleeding): it alone can turn the bleeding round, whoever has more zones.
+stock StAp_KeyZone(bool:his)
+{
+	return his ? 160 : 120;
+}
+
+/// The men at the gathering point without whom a retake (st_ai_retake) does not leave at all: fewer would walk into the zone one by one.
+#define ST_RETAKE_MEN 5
+
+/// How many steps short of the key zone a retake gathers: a little before the side's own nearest place, `best` steps from it, never nearer than any attack.
+stock StAp_RetakeKeep(best)
+{
+	return (best - 3 > 8) ? best - 3 : 8;
+}
+
+/**
+ * Whether the side goes for his base with everybody now, long before the final push: a base is two to four minutes' walk away, so an attack on it that
+ * begins only when the match is nearly over comes too late.
+ *   army       it has an army (its phase)        since    seconds since the last such attack ended, -1 none yet      barracks  its finished ones
+ *   danger     0 to 100                          own, foes   the forces (StAp_Pushes)                                ours, theirs   zones, the key one counted
+ *   mine, his  match tickets                     start    what both began with                                       left     seconds, -1 no limit
+ * Ahead (more zones, or as many and no fewer tickets), or when he has a third of his tickets left; never with too little time to get there.
+ */
+stock bool:StAp_Assaults(bool:army, since, barracks, danger, own, foes, ours, theirs, mine, his, start, left)
+{
+	if (!army || barracks < 1 || danger >= 50 || own < 10 || own * 10 < foes * 7)
+	{
+		return false;
+	}
+	if ((since >= 0 && since < 240) || (left >= 0 && left < 240))
+	{
+		return false;
+	}
+	if (his * 3 <= start || ours > theirs)
+	{
+		return true;
+	}
+	return ours == theirs && mine >= his;
+}
+
+/// What a target of such an attack is worth on top: only his truck and his barracks (his base), the nearer to its middle the better; everything else
+/// of his wins nothing. dist: from the middle of his base.
+stock StAp_AssaultWorth(bool:truck, bool:barracks, dist)
+{
+	if (!truck && !barracks)
+	{
+		return -700;
+	}
+	return (truck ? 120 : 60) - StAp_Min((dist) / 100, 200);
+}
+
+/// Whether an assault that has been going in for `waited` seconds goes on although nobody (or hardly anybody) came yet: it walks for minutes, and
+/// what stops any other attack after four of them is not meant for it. Not when two of three are gone.
+stock bool:StAp_AssaultWalks(came, have, start, waited)
+{
+	return came < 3 && have >= 3 && have * 100 >= start * 35 && waited < 420;
 }

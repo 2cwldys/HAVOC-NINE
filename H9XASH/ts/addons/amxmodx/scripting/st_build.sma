@@ -95,6 +95,7 @@
 #include <st_field>
 #include <st_factory>   // ST_TRUCK_* and the deploy rules (8.8)
 #include <st_smoke>
+#include <st_farfire>
 #include <st_menu>      // the Strategy window's Build, Research and Raze tabs, and the context rows of buildings, frames, the truck and nodes
 #include <h9_vgui>
 
@@ -121,7 +122,6 @@
 #define SB_MT_NONE       0
 #define SB_RENDER_NORMAL 0
 #define SB_RENDER_TEXTURE 2
-#define SB_RENDER_ADD    5
 #define SB_FX_NONE       0
 #define SB_FX_SHELL      19
 #define SB_EF_NODRAW     128
@@ -131,7 +131,8 @@
 
 #define SB_SPR_BOOM   "sprites/zerogxplode.spr"
 #define SB_SPR_SMOKE  "sprites/steam1.spr"
-#define SB_SND_BOOM   "weapons/explode4.wav"
+#define SB_SND_BOOM   "h9/strategy/collapse.wav"         // a building coming down (tools\strategy\match_sounds.py)
+#define SB_SND_FALL   "h9/strategy/collapse_small.wav"   // a barricade
 #define SB_SND_METAL  "debris/metal2.wav"
 #define SB_SND_HAMMER "debris/metal1.wav"
 #define SB_SND_DONE   "buttons/bell1.wav"
@@ -186,13 +187,14 @@ new Float:g_kmscale[ST_KINDS + 1];
 new bool:g_kmodel_ok[ST_KINDS + 1];
 
 new g_hand[SB_HANDS], g_hand_ent[SB_HANDS], g_hand_rate[SB_HANDS], Float:g_hand_until[SB_HANDS];   // AI soldiers at work: on what, how fast, until when
-new g_cv_rad_truck, g_cv_rad_bar, g_cv_enemy_gap, g_cv_workers, g_cv_auto, g_cv_eng_rate, g_cv_repair, g_cv_repair_pause;
+new g_cv_rad_truck, g_cv_rad_bar, g_cv_bar_zones, g_cv_enemy_gap, g_cv_workers, g_cv_auto, g_cv_eng_rate, g_cv_repair, g_cv_repair_pause;
 new g_cv_bdmg_bullet, g_cv_bdmg_frame, g_cv_bdmg_monster, g_cv_warn, g_cv_wreck, g_cv_bar_max, g_cv_bar_reach, g_cv_frames_max;
 new g_cv_place_cd, g_cv_raze_time, g_cv_raze_refund, g_cv_raze_frame, g_cv_raze_hurt, g_cv_bounty, g_cv_node_wreck, g_cv_cmd_reach;
 new g_cv_start_bar, g_cv_eng_range, g_cv_place_range, g_cv_slope, g_cv_spawn_gap, g_cv_node_gap, g_cv_boom_dmg, g_cv_boom_rad;
 new g_cv_tower_classic, g_cv_tower_aim, g_cv_tower_turn, g_cv_tower_spread, g_cv_tower_vehicles, g_cv_tower_armour, g_cv_tower_trail, g_cv_tower_man;
 new g_tw_target[SB_MAX], Float:g_tw_since[SB_MAX], Float:g_tw_seen[SB_MAX], Float:g_tw_yaw[SB_MAX], Float:g_tw_pitch[SB_MAX], Float:g_tw_step[SB_MAX];
 new g_tw_round[SB_MAX];
+new Float:g_far_at[SB_MAX];        // st_farfire: when those far away are told of a tower's fire again
 new g_aa_target[SB_MAX], g_aa_seq[SB_MAX], Float:g_aa_look[SB_MAX];
 new g_cv_aa_max, g_cv_aa_reload;
 // the Anti-Tank Gun: its target is a handle of st_vehicles' table (g_tw_target), its aim leads what moves
@@ -492,6 +494,7 @@ public plugin_precache()
 	g_spr_ring = precache_model(SB_SPR_RING);
 	g_spr_smoke = precache_model(SB_SPR_SMOKE);
 	precache_sound(SB_SND_BOOM);
+	precache_sound(SB_SND_FALL);
 	precache_sound(SB_SND_METAL);
 	precache_sound(SB_SND_HAMMER);
 	precache_sound(SB_SND_DONE);
@@ -523,6 +526,7 @@ public plugin_init()
 	g_cv_warn         = register_cvar("st_attack_warn",           "20");     // seconds between "under attack" warnings per building
 	g_cv_wreck        = register_cvar("st_wreck_time",            "60");     // seconds a wreck stays
 	g_cv_bar_max      = register_cvar("st_barricade_max",         "60");     // barricades per side, frames included
+	g_cv_bar_zones    = register_cvar("st_barracks_zones",        "0");      // 1: a barracks may also stand in a zone its side holds
 	g_cv_bar_reach    = register_cvar("st_barricade_reach",       "2000");   // barricades also within this of a held zone's centre
 	g_cv_frames_max   = register_cvar("st_frames_max",            "4");      // unbuilt building frames at once
 	g_cv_place_cd     = register_cvar("st_place_cooldown",        "1.0");    // seconds between one player's placements
@@ -710,6 +714,13 @@ public st_phase_changed(old, now)
 	if (!task_exists(SB_TASK_TICK))
 	{
 		set_task(SB_TICK, "task_tick", SB_TASK_TICK, "", 0, "b");
+	}
+	if (now == ST_PHASE_END)
+	{
+		for (new id = 1; id < SB_SLOTS; id++)
+		{
+			ghost_off(id);   // nothing is placed any more
+		}
 	}
 	if (now == ST_PHASE_LOBBY || now == ST_PHASE_VOTE)
 	{
@@ -1207,7 +1218,8 @@ look(s)
 	set_solid(ent, g_kind[s] == ST_KIND_HEDGEHOG ? SB_SOLID_NOT : SB_SOLID_BBOX);
 	if (frame)
 	{
-		set_pev(ent, pev_rendermode, SB_RENDER_ADD);
+		// blended, not added: added to sunlit ground a frame was a white glare from close by, with nothing of it to be made out
+		set_pev(ent, pev_rendermode, SB_RENDER_TEXTURE);
 		set_pev(ent, pev_renderamt, 150.0);
 		set_pev(ent, pev_renderfx, SB_FX_SHELL);
 		new Float:tint[3];
@@ -1484,9 +1496,17 @@ destroy(s, attacker)
 	write_short(g_spr_boom);
 	write_byte(St_KindBarricade(g_kind[s]) ? 25 : 50);   // scale, tenths
 	write_byte(15);
-	write_byte(0);
+	write_byte(4);   // without the engine's own bang: the building's fall has its sound
 	message_end();
-	emit_sound(ent, CHAN_WEAPON, SB_SND_BOOM, VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
+	// a building falling is heard some 2800 units away, a barricade 1250; the building itself is gone in a moment, so the place has the sound
+	if (St_KindBarricade(g_kind[s]))
+	{
+		engfunc(EngFunc_EmitAmbientSound, 0, org, SB_SND_FALL, VOL_NORM, ATTN_NORM, 0, random_num(92, 108));
+	}
+	else
+	{
+		engfunc(EngFunc_EmitAmbientSound, 0, org, SB_SND_BOOM, VOL_NORM, 0.35, 0, random_num(94, 104));
+	}
 	if (!St_KindBarricade(g_kind[s]))
 	{
 		blast(ent, org);
@@ -2848,6 +2868,7 @@ tower_round(s, const Float:muzzle[3], const Float:aim[3], by)
 		message_end();
 	}
 	emit_sound(ent, CHAN_WEAPON, SB_SND_FIRE, 0.8, ATTN_NORM, 0, PITCH_NORM);
+	St_FarFire(ent, muzzle, get_pcvar_float(g_cv_tower_rate), g_far_at[s]);
 	if (hit <= 0 || !pev_valid(hit))
 	{
 		return;
@@ -2946,6 +2967,7 @@ tower_classic(s, Float:now)
 	write_coord(floatround(aim[2]));
 	message_end();
 	emit_sound(ent, CHAN_WEAPON, SB_SND_FIRE, 0.8, ATTN_NORM, 0, PITCH_NORM);
+	St_FarFire(ent, muzzle, rate, g_far_at[s]);
 	ExecuteHamB(Ham_TakeDamage, best, ent, ent, get_pcvar_float(g_cv_tower_dmg), SB_DMG_BULLET | SB_DMG_NEVERGIB);
 }
 
@@ -3881,8 +3903,8 @@ bool:in_reach(side, kind, const Float:org[3])
 			bar = d;
 		}
 	}
-	new bool:barricade = St_KindBarricade(kind);
-	if (barricade)
+	new bool:barricade = St_KindBarricade(kind), bool:ahead = kind == ST_KIND_BARRACKS && get_pcvar_num(g_cv_bar_zones) > 0;
+	if (barricade || ahead)
 	{
 		new zn = st_zone_count();
 		for (new z = 1; z <= zn; z++)
@@ -3894,6 +3916,10 @@ bool:in_reach(side, kind, const Float:org[3])
 			new name[4], Float:at[3], Float:radius, Float:height, base, start;
 			st_zone_info(z, name, charsmax(name), at, radius, height, base, start);
 			new d = floatround(get_distance_f(org, at));
+			if (ahead && float(d) <= radius && St_ForwardZone(side, st_zone_owner(z), st_zone_taker(z)))
+			{
+				return true;   // st_barracks_zones: a barracks in a zone it holds, the front's respawn
+			}
 			if (zone < 0 || d < zone)
 			{
 				zone = d;
@@ -4297,8 +4323,8 @@ ghost_on(id, kind)
 		set_pev(ent, pev_classname, "st_ghost");
 		set_pev(ent, pev_movetype, SB_MT_NONE);
 		set_pev(ent, pev_solid, SB_SOLID_NOT);
-		set_pev(ent, pev_rendermode, SB_RENDER_ADD);
-		set_pev(ent, pev_renderamt, 100.0);
+		set_pev(ent, pev_rendermode, SB_RENDER_TEXTURE);   // as a frame (look)
+		set_pev(ent, pev_renderamt, 130.0);
 		set_pev(ent, pev_renderfx, SB_FX_SHELL);
 		set_pev(ent, pev_owner, id);
 		g_ghost[id] = ent;

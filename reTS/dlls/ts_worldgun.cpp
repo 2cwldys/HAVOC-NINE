@@ -460,8 +460,8 @@ void CTSGroundWeapon::Spawn()
 	Precache();
 
 	const s_weapon_info *wi = get_weapon_info((tsweapon_t)tsweaponid);
-	// @0xa1b55: a type with no name (kung fu, a gap); H9: or one of Strategy's tools off a Strategy map (not precached there)
-	if (!wi || !wi->pszName || wi->pszName[0] == '\0' || tsweaponid == TSW_ENTMOVER || (TS_IsStrategyTool(tsweaponid) && !TS_ToolHere(tsweaponid)))
+	// @0xa1b55: a type with no name (kung fu, a gap); H9: or one of Strategy's tools or army guns off a Strategy map (not precached there)
+	if (!wi || !wi->pszName || wi->pszName[0] == '\0' || tsweaponid == TSW_ENTMOVER || (TS_IsStrategyOnly(tsweaponid) && !TS_ToolHere(tsweaponid)))
 	{
 		// unfilled weapon row -> self-delete (orig: SetThink(SUB_Remove) + nextthink 0.1).
 		SetThink(&CTSGroundWeapon::SUB_Remove);

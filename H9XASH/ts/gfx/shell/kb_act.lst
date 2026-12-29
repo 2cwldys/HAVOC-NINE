@@ -79,6 +79,7 @@
 "blank"					"STRATEGY:"
 "blank"					"=========================="
 "st_nearby"				"Orders to nearby AI"
+"st_designate"			"Mark a target (designator)"
 "blank"					"=========================="
 "blank"					"OTHERS:"
 "blank"					"=========================="

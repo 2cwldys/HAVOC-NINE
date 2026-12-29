@@ -77,6 +77,7 @@
 #include "actionutility.h"
 #include "bot_objective.h"
 #include "bot_briefcase.h"
+#include "studio.h"
 
 #include "usercmd.h"
 
@@ -525,6 +526,7 @@ namespace
 	constexpr float OBJ_WPT_Z_RANGE = 72.0f;          // a ring's waypoints lie within this of its floor and that height
 	constexpr float OBJ_RING_WPT_SHARE = 0.6f;        // a ring's waypoints lie within this share of its radius, as far as a bot counts as at it
 	constexpr float OBJ_GUARD_RADIUS = 192.0f;        // how near its flag a guard stands
+	constexpr float OBJ_TOWARD_RANGE = 6000.0f;      // and the nearest one to an order's mark, at most this far (CHANGE 63)
 	constexpr float OBJ_NEAR_WPT_RANGE = 400.0f;      // the nearest waypoint to a mark with none inside, at most this far
 	constexpr float OBJ_HERE_SHARE = 0.6f;            // a bot is at a ring when this share of its radius from the middle
 	constexpr float OBJ_STRAIGHT_FLAT = 160.0f;       // within this across the floor a bot walks straight to its mark
@@ -535,6 +537,7 @@ namespace
 	constexpr float OBJ_HUNT_CLOSE = 64.0f;           // a hunter stops this near the carrier it hunts
 	constexpr float OBJ_RETRACK_MOVE = 300.0f;        // a carrier that moved this far since a path was asked for needs a new one
 	constexpr float OBJ_ASK_AGAIN = 2.0f;             // seconds before a bot asks for another path
+	constexpr float OBJ_ASK_FAR = 2.0f;               // and before one sent far, whose asks are spent, asks anew (CHANGE 63)
 	constexpr int OBJ_ASKS_PER_MARK = 3;              // paths a bot asks for toward one mark before it just walks
 	constexpr float OBJ_PROGRESS_DISTANCE = 64.0f;    // walking straight, this far from where it last got to is progress
 	constexpr float OBJ_OFF_FAR = 3000.0f;            // OFF THE WAYPOINTS (CHANGE 36): the nearest waypoint is looked for this far
@@ -764,7 +767,7 @@ namespace
 
 		if (!bVehicle && std::strcmp(STRING(pEnt->v.classname), "st_building") != 0 && std::strcmp(STRING(pEnt->v.classname), "turret") != 0)
 			return false;
-		if (bVehicle && pEnt->v.velocity.Length2D() > 40.0f)
+		if (bVehicle && std::fabs(pEnt->v.fuser2) > 40.0f)   // its speed; its velocity is always 0 (CHANGE 64)
 			return false;
 
 		return pEnt->v.absmax.z - pBot->v.absmin.z > around::HOP && pEnt->v.absmin.z < pBot->v.absmax.z;
@@ -988,6 +991,7 @@ namespace
 		bool bOff = false;                 // none is: no path can start here, it walks straight
 		bool bOffAlt = false;              // to the other of the two places it can walk to: the mark, or the nearest waypoint
 		int iOffWpt = -1;                  // that waypoint
+		bool bNowhere = false;             // its straight walk got nowhere: a path, though its waypoint lies behind it (CHANGE 63)
 		float fNextLook = 0.0f;            // when it looks for a drop ahead again
 		Vector vOffTo = Vector(0, 0, 0);   // where it walks to until then
 	};
@@ -1291,6 +1295,31 @@ namespace
 			iWpt = WaypointLocations.NearestWaypoint(vPlace, OBJ_NEAR_WPT_RANGE, -1, false, false, true);
 
 		return iWpt;
+	}
+
+	// The waypoint nearest an order's mark, however far (CHANGE 63): there are places with none for 2700 units, and a bot sent to one of them
+	// asked for no path at all and ran straight at it from where it was, into the wall of its own base.
+	int ObjWaypointToward(const Vector& vPlace)
+	{
+		int iBest = ObjNearestWaypoint(vPlace);
+
+		if (iBest != -1)
+			return iBest;
+
+		float fBest = OBJ_TOWARD_RANGE;
+
+		for (int i = 0; i < num_waypoints; i++)
+		{
+			const float f = ObjWaypointUsable(i) ? (WaypointOrigin(i) - vPlace).Length() : fBest;
+
+			if (f < fBest)
+			{
+				fBest = f;
+				iBest = i;
+			}
+		}
+
+		return iBest;
 	}
 
 	// The waypoints a bot may stand on in the ring around a row's mark: up to OBJ_RING_WPTS of those within fHold across the
@@ -2164,7 +2193,11 @@ namespace
 
 	WptUnder g_Under;
 
-	void WptsUnder(const bool bOn)
+	// The boxes of the buildings and parked vehicles as of the last look: what a bot walks round (CHANGE 63)
+	Vector g_vUnderLow[256], g_vUnderHigh[256];
+	int g_nUnderBoxes = 0;
+
+	void WptsUnder(const bool bOn, const bool bFlags)
 	{
 		const float fNow = gpGlobals->time;
 
@@ -2176,11 +2209,14 @@ namespace
 
 		g_Under.fNext = fNow + 5.0f;
 
-		static Vector vLow[256], vHigh[256];
-		int nBoxes = 0;
+		Vector* const vLow = g_vUnderLow;
+		Vector* const vHigh = g_vUnderHigh;
+		int& nBoxes = g_nUnderBoxes;
 		int iVeh[64];
 		Vector vVeh[64];
 		int nVeh = 0;
+
+		nBoxes = 0;
 
 		const auto add = [&](const edict_t* pEnt)
 		{
@@ -2240,7 +2276,7 @@ namespace
 		{
 			bool bIn = false;
 
-			if (!(waypoints[w].flags & W_FL_DELETED))
+			if (bFlags && !(waypoints[w].flags & W_FL_DELETED))
 			{
 				const Vector& v = waypoints[w].origin;
 
@@ -2277,7 +2313,9 @@ namespace
 		{
 			g_Obj.fNextRead = gpGlobals->time + OBJ_REFRESH_EVERY;
 			ObjRefresh();
-			WptsUnder(StratOn() && CVAR_GET_FLOAT("rcbot_st_wptfree") > 0.0f);
+			const bool bFree = CVAR_GET_FLOAT("rcbot_st_wptfree") > 0.0f;
+
+			WptsUnder(StratOn() && (bFree || CVAR_GET_FLOAT("rcbot_st_detour") > 0.0f), bFree);
 		}
 
 		return g_Obj;
@@ -8007,6 +8045,7 @@ bool CBot::ObjLookForNewTasks(const int iSchedule)
 		st.fNextAsk = 0.0f;
 		st.bHere = false;
 		st.bWalking = false;
+		st.bNowhere = false;
 
 		AddTask(CBotTask(BOT_TASK_TS_OBJECTIVE, iSchedule));
 		return true;
@@ -8527,7 +8566,7 @@ void CBot::ObjRunTask(bool& bDone)
 			iGoal = world.iWpt[iRing][iIndex % nGoals];
 		}
 		else if (bNearestNow)
-			iGoal = ObjNearestWaypoint(vMark);
+			iGoal = st.bCmd ? ObjWaypointToward(vMark) : ObjNearestWaypoint(vMark);
 		else
 			iGoal = iNearWpt;
 
@@ -8606,7 +8645,7 @@ void CBot::ObjRunTask(bool& bDone)
 
 			if (bAsk)
 			{
-				iGoal = ObjNearestWaypoint(vMark);
+				iGoal = st.bCmd ? ObjWaypointToward(vMark) : ObjNearestWaypoint(vMark);
 				st.vPathFor = vMark;
 			}
 		}
@@ -8616,10 +8655,16 @@ void CBot::ObjRunTask(bool& bDone)
 		// already at that waypoint: nothing to walk to by path
 		if (iGoal < 0 || objplan::flatDist(WaypointOrigin(iGoal).x, WaypointOrigin(iGoal).y, vOrigin.x, vOrigin.y) <= OBJ_AT_GOAL)
 			bAsk = false;
+
+		// nearer its mark than that waypoint is: the path would lead back (CHANGE 63), unless it got nowhere from here
+		if (bAsk && st.bCmd && !st.bNowhere && !detour::pathHelps((WaypointOrigin(iGoal) - vMark).Length2D(), fFlat))
+			bAsk = false;
 	}
 
 	if (bAsk)
 	{
+		st.bNowhere = false;
+
 		if (!bTrack)
 			st.iGoalWpt = iGoal;
 
@@ -8680,6 +8725,13 @@ void CBot::ObjRunTask(bool& bDone)
 	else
 		SetMoveVector(vMark);
 
+	// a far mark is no straight walk (CHANGE 63): bots whose three asks had failed ran to and fro along the base's wall, and that was progress
+	if (st.bCmd && !bOff && !bNearMark && fFlat > OBJ_OFF_STRAIGHT && st.nAsks >= OBJ_ASKS_PER_MARK && fNow >= st.fNextAsk + OBJ_ASK_FAR)
+	{
+		st.iGoalWpt = -1;
+		st.nAsks = 0;
+	}
+
 	if (!st.bWalking)
 	{
 		st.bWalking = true;
@@ -8701,6 +8753,7 @@ void CBot::ObjRunTask(bool& bDone)
 			st.fNextAsk = fNow + OBJ_ASK_AGAIN;
 			st.bWalking = false;
 			st.bOffAlt = !st.bOffAlt;
+			st.bNowhere = true;
 
 			if (bOff)
 				g_Off.nNowhere++;
@@ -12270,7 +12323,23 @@ void CBot::WorkViewAngles()
 		{
 			// Get the aim vector of the enemy dependant
 			// on the bots skill, enemy's size and speed.
-			SetViewAngles(GetAimVector(m_pEnemy));
+			if (StratAims())
+			{
+				// as fast in a long frame as in many short ones, and as far ahead of a moving man as the view is behind him (CHANGE 62)
+				const float fTurns = m_fTurnSpeed, fFrame = gpGlobals->time - m_fStratAimed;
+
+				m_fStratAimed = gpGlobals->time;
+				m_vStratAim = GetAimVector(m_pEnemy);
+				m_bStratHead = false;
+
+				if ((m_pEnemy->v.flags & (FL_CLIENT | FL_MONSTER)) != 0 && !MechAimsRocket(m_pEnemy))
+					m_vStratAim = StratAimAt(m_pEnemy, fight::lead(fTurns));   // (CHANGE 63)
+
+				m_fTurnSpeed = fight::turnDivisor(fTurns, fFrame > 0.0f && fFrame < 1.0f ? fFrame : fight::FRAME_WAS);
+				SetViewAngles(m_vStratAim);
+			}
+			else
+				SetViewAngles(GetAimVector(m_pEnemy));
 		}
 		else
 		{
@@ -13169,8 +13238,11 @@ void CBot::WorkMoveDirection()
 	{
 		Vector vRound;
 
-		// Strategy (CHANGE 58): round a building or a standing vehicle in the way
-		if (gBotGlobals.IsMod(MOD_TS) && iCurrentClimbState == BOT_CLIMB_NONE && StratOn() &&
+		// Strategy: round a building or a standing vehicle in the way, by the boxes of all that stands near (Detour, CHANGE 63); with
+		// rcbot_st_detour 0 by what it meets (CHANGE 58)
+		if (CVAR_GET_FLOAT("rcbot_st_detour") > 0.0f)
+			fAngle = UTIL_YawAngleBetweenOrigin(pev, Detour(m_vMoveToVector));
+		else if (gBotGlobals.IsMod(MOD_TS) && iCurrentClimbState == BOT_CLIMB_NONE && StratOn() &&
 			StratRound(m_pEdict, m_vMoveToVector, m_pBlockingDoor, vRound))
 			fAngle = UTIL_YawAngleBetweenOrigin(pev, vRound);
 		else
@@ -13747,6 +13819,8 @@ void CBot::RunPlayerMove()
 
 	CoverMove();   // (CHANGE 51)
 	DodgeMove();   // (CHANGE 56)
+	FireMove();    // (CHANGE 63)
+	MarchMove();   // (CHANGE 66)
 
 	// A roaming citizen walks (CHANGE 8), and runs only while it fights, a faction's bot also as RoamRuns says (CHANGE 21). The next frame's move is
 	// worked out from the walk, and this one is held to it as well, whatever set it (getting
@@ -13900,8 +13974,10 @@ edict_t* CBot::FindEnemy()
 		edict_t* pBuilding = nullptr;
 		float fBuilding = 0.0f;
 		const bool bRocket = bStrat && RocketReady();   // a loaded launcher: vehicles first (CHANGE 38)
+		const float fReach = bStrat ? fight::reachOf(HandRead().type) : 0.0f;
 		edict_t* pVehicle = nullptr;
 		float fVehicle = 0.0f;
+		const edict_t* pOrdered = bStrat ? StratAttackTarget(ENTINDEX(m_pEdict)) : nullptr;
 		edict_t* pGunner = nullptr;   // the nearest vehicle with somebody who can be shot: before any building (CHANGE 60)
 		float fGunner = 0.0f;
 
@@ -13915,7 +13991,9 @@ edict_t* CBot::FindEnemy()
 				{
 					const float fDistance = DistanceFromEdict(pEntity);
 
-					if (pBuilding == nullptr || fDistance < fBuilding)
+					// with a gun: a building it was sent for, one that shoots, a vehicle; another only near by (CHANGE 63)
+					if (fight::worthRounds(fDistance, bRocket) && (bRocket || fDistance <= fight::BUILDING_NEAR || StratIsVehicle(pEntity) ||
+						pEntity == pOrdered) && (pBuilding == nullptr || fDistance < fBuilding))
 					{
 						pBuilding = pEntity;
 						fBuilding = fDistance;
@@ -13940,6 +14018,10 @@ edict_t* CBot::FindEnemy()
 			}
 
 			if (pEntity == pOldEnemy)
+				continue;
+
+			// a man or a soldier farther off than the gun in its hand fights (bot_fight.h)
+			if (fReach > 0.0f && (pEntity->v.flags & (FL_CLIENT | FL_MONSTER)) != 0 && DistanceFromEdict(pEntity) > fReach)
 				continue;
 
 			if (IsEnemy(pEntity))
@@ -14060,7 +14142,8 @@ edict_t* CBot::FindEnemy()
 			m_pEnemyRep = nullptr;
 		}
 
-		if (m_pEnemy == nullptr && pGunner != nullptr)
+		// one within reach of the gun in its hand (bot_fight.h)
+		if (m_pEnemy == nullptr && pGunner != nullptr && (fReach <= 0.0f || fGunner <= fReach))
 			m_pEnemy = pGunner;
 
 		if (m_pEnemy == nullptr && pBuilding != nullptr)
@@ -14070,7 +14153,8 @@ edict_t* CBot::FindEnemy()
 		{
 			edict_t* pPost = StratAttackTarget(ENTINDEX(m_pEdict));
 
-			if (pPost != nullptr && IsEnemy(pPost) && DistanceFromEdict(pPost) <= BOT_VIEW_DISTANCE && FVisible(pPost))
+			if (pPost != nullptr && IsEnemy(pPost) && DistanceFromEdict(pPost) <= BOT_VIEW_DISTANCE &&
+				fight::worthRounds(DistanceFromEdict(pPost), bRocket) && FVisible(pPost))
 				m_pEnemy = pPost;
 		}
 
@@ -14283,7 +14367,7 @@ namespace
 	CoverFire g_CoverFires[objplan::SIDES_MOST + 1][COVER_SIDE_FIRES];
 	int g_iCoverNext[objplan::SIDES_MOST + 1] = {};
 
-	bool CoverHeavyGun(const int iType) { return iType == 32 || iType == 42; }   // the M60 and the MG42
+	bool CoverHeavyGun(const int iType) { return iType == 32 || iType == 42 || iType == 58 || iType == 59; }   // the M60, the MG42, the Monsoon and the Mauler
 }
 
 // Whether rounds from the bot's gun get to a place, or to what stands right before it, and meet nobody of its side.
@@ -14555,6 +14639,517 @@ namespace
 }
 
 // Whether the trigger may be held at an enemy so far off, or the burst is over.
+// On Strategy's maps, for a bot on foot (rcbot_st_aim): whether its view is on what it fights, so that a round fired now can meet it (CHANGE 62).
+bool CBot::AimSettled(const float fDist)
+{
+	if (!StratAims() || m_pEnemy == nullptr)
+		return true;
+
+	Vector vWant = UTIL_VecToAngles(m_vStratAim - GetGunPosition());
+
+	vWant.x = -vWant.x;   // the view's pitch is the other way round
+
+	const float fHalf = m_bStratHead ? fight::HEAD_HALF : std::min(std::min(m_pEnemy->v.size.x, m_pEnemy->v.size.y) * 0.5f, 200.0f);
+	const float fMost = fight::settleWithin(fHalf, fDist);
+
+	return std::fabs(cover::turn(0.0f, vWant.y - pev->v_angle.y, 180.0f)) <= fMost && std::fabs(cover::turn(0.0f, vWant.x - pev->v_angle.x, 180.0f)) <= fMost * 1.5f;
+}
+
+bool CBot::StratAims() const
+{
+	return gBotGlobals.IsMod(MOD_TS) && StratOn() && !IsRoamer() && CVAR_GET_FLOAT("rcbot_st_aim") > 0.0f;
+}
+
+// Where the head (or the chest) of a man's model is in the pose he stands in. A soldier who crouches behind sandbags keeps the box of one who stands, and
+// the rounds aimed at the box's chest went over him. false: his model has no such part, or it lies outside his box (aim at the box then).
+static bool BodyPart(const edict_t* pEnemy, const bool bHead, Vector& vAt)
+{
+	struct HitBox   // mstudiobbox_t of the model's file: the dlls' own studio.h has only its head
+	{
+		int bone, group;
+		float low[3], high[3];
+	};
+	struct Parts
+	{
+		const void* of;
+		short head, chest;
+	};
+	static Parts known[512];
+
+	if ((pEnemy->v.flags & (FL_CLIENT | FL_MONSTER)) == 0 || pEnemy->v.modelindex <= 0 || pEnemy->v.modelindex >= 512)
+		return false;
+
+	const studiohdr_t* pHead = static_cast<const studiohdr_t*>(GET_MODEL_PTR(const_cast<edict_t*>(pEnemy)));
+
+	if (pHead == nullptr)
+		return false;
+
+	Parts& part = known[pEnemy->v.modelindex];
+
+	if (part.of != pHead)
+	{
+		const HitBox* pBox = reinterpret_cast<const HitBox*>(reinterpret_cast<const byte*>(pHead) + pHead->hitboxindex);
+
+		part.of = pHead;
+		part.head = part.chest = -1;
+		for (int i = 0; i < pHead->numhitboxes; i++)
+		{
+			if (pBox[i].group == 1 && part.head < 0)
+				part.head = static_cast<short>(pBox[i].bone);
+			if (pBox[i].group == 2 && part.chest < 0)
+				part.chest = static_cast<short>(pBox[i].bone);
+		}
+	}
+
+	const short iBone = bHead ? part.head : part.chest;
+
+	if (iBone < 0 || iBone >= pHead->numbones)
+		return false;
+
+	Vector vBone = vAt, vTurn;
+
+	GET_BONE_POSITION(pEnemy, iBone, vBone, vTurn);
+
+	const Vector vMid = pEnemy->v.absmin + pEnemy->v.size / 2;
+
+	if (std::fabs(vBone.x - vMid.x) > 40.0f || std::fabs(vBone.y - vMid.y) > 40.0f || std::fabs(vBone.z - vMid.z) > pEnemy->v.size.z * 0.5f + 8.0f)
+		return false;
+
+	vAt = vBone;
+	return true;
+}
+
+// DELIBERATE FIRE (CHANGE 63)
+//
+// Where it aims at a man on Strategy's maps: at his chest, or at his head where that is all that shows of him, ahead by his way less its own (its view
+// is that much behind), beside it by its hand's error (rcbot_st_aim_error degrees), which gets less the longer it sees him.
+Vector CBot::StratAimAt(const edict_t* pEnemy, const float fLead)
+{
+	const float fNow = gpGlobals->time;
+
+	m_bStratHead = !HasCondition(BOT_CONDITION_SEE_ENEMY_BODY) && HasCondition(BOT_CONDITION_SEE_ENEMY_HEAD);
+
+	if (m_fStratErr <= fNow || m_fStratErr > fNow + 2.0f)
+	{
+		m_fStratErr = fNow + RANDOM_FLOAT(0.5f, 1.1f);
+		m_vStratErr = Vector(RANDOM_FLOAT(-1.0f, 1.0f), RANDOM_FLOAT(-1.0f, 1.0f), RANDOM_FLOAT(-1.0f, 1.0f));
+	}
+
+	Vector vAt;
+
+	// the chest, or the head when sandbags stand before the chest: what it sees of him is a guess by his box, a line to the part itself is not
+	for (int i = m_bStratHead ? 1 : 0; i < 2; i++)
+	{
+		TraceResult tr;
+
+		m_bStratHead = i == 1;
+		if (!BodyPart(pEnemy, m_bStratHead, vAt))
+		{
+			vAt = m_bStratHead ? pEnemy->v.origin + pEnemy->v.view_ofs : EntityOrigin(pEnemy);
+			if (!m_bStratHead)
+				vAt.z += pEnemy->v.size.z * fight::CHEST;
+		}
+
+		UTIL_TraceLine(GetGunPosition(), vAt, dont_ignore_monsters, dont_ignore_glass, m_pEdict, &tr);
+		m_bStratOpen = tr.flFraction >= 1.0f || tr.pHit == pEnemy;
+		if (m_bStratOpen)
+			break;
+	}
+
+	const float fDist = (vAt - GetGunPosition()).Length();
+	const float fError = std::min(std::max(CVAR_GET_FLOAT("rcbot_st_aim_error"), 0.0f), 10.0f) * 0.0174533f * fDist *
+		fight::steadies(std::max(fNow - m_fFirstSeeEnemyTime, 0.0f)) * haze::blur(HazeSight(), fDist);
+
+	return vAt + m_vStratErr * fError + (pEnemy->v.velocity - pev->velocity) * fLead;
+}
+
+// Whether a round along its view gets as far as its enemy and meets none of its own on the way.
+bool CBot::FireLine(const edict_t* pEnemy, const float fDist) const
+{
+	TraceResult tr;
+	const Vector vGun = GetGunPosition();
+
+	UTIL_MakeVectors(pev->v_angle);
+	UTIL_TraceLine(vGun, vGun + gpGlobals->v_forward * (fDist + 64.0f), dont_ignore_monsters, dont_ignore_glass, m_pEdict, &tr);
+
+	edict_t* pHit = tr.pHit;
+
+	if (tr.flFraction >= 1.0f || pHit == pEnemy)
+		return true;
+
+	if (pHit != nullptr && !FNullEnt(pHit))
+	{
+		if (AirIsOwn(pHit, pev->team))
+			return false;
+		if ((pHit->v.flags & (FL_CLIENT | FL_MONSTER)) != 0)
+			return true;                 // another of theirs stands before him
+	}
+
+	// at a building or a vehicle: its box is wide, the middle of it is no measure. Somebody in an open seat or at a tower's gun has a place (CHANGE 61)
+	if ((pEnemy->v.flags & (FL_CLIENT | FL_MONSTER)) == 0)
+	{
+		Vector vAt;
+
+		return StratGunnerAt(const_cast<edict_t*>(pEnemy), vGun, m_pEdict, vAt) &&
+			(Vector(tr.vecEndPos) - vGun).Length() >= (vAt - vGun).Length() - fight::SHORT_OF;
+	}
+
+	return (Vector(tr.vecEndPos) - vGun).Length() >= fDist - fight::SHORT_OF;
+}
+
+// Right before its command goes to the engine: with a gun in its hands and a man in its sights it stands to fire (rcbot_st_halt), and it lets the
+// trigger go where the round would end in something else, the man is farther off than the gun fights, or there is nobody. Suppressing fire (CHANGE 51)
+// and the launcher have their own rules.
+void CBot::FireMove()
+{
+	const float fNow = gpGlobals->time;
+	const bool bHit = pev->health < m_Fight.halted;
+
+	m_Fight.halted = pev->health;
+
+	if (!StratAims() || !IsAlive() || (pev->effects & EF_NODRAW) != 0 || pev->fuser4 != 0.0f)
+		return;
+
+	edict_t* pEnemy = m_pEnemy;
+
+	if (pEnemy != nullptr && (FNullEnt(pEnemy) || pEnemy->free))
+		pEnemy = nullptr;
+
+	if (pEnemy == nullptr && (pev->button & IN_ATTACK) == 0)
+		return;
+
+	const hand::Read gun = HandRead();
+
+	if (!gun.ok || !hand::isGun(gun.type))
+		return;
+
+	const bool bSuppress = m_Cover.fireTo > fNow && m_Cover.fireTo < fNow + cover::FIRE_FOR + 1.0f;
+
+	if (pEnemy == nullptr)
+	{
+		if (!bSuppress)
+			pev->button &= ~IN_ATTACK;
+		return;
+	}
+
+	const bool bMan = (pEnemy->v.flags & (FL_CLIENT | FL_MONSTER)) != 0;
+	const float fDist = DistanceFromEdict(pEnemy);
+	const bool bInReach = fDist <= fight::reachOf(gun.type) * fight::REACH_MORE;
+
+	if (bMan && CVAR_GET_FLOAT("rcbot_st_halt") > 0.0f)
+	{
+		const bool bWant = fDist >= fight::HALT_FROM && bInReach && !gun.reloading && gun.clip > 0 && HasCondition(BOT_CONDITION_SEE_ENEMY) &&
+			EntityIsAlive(pEnemy) && m_bStratOpen && m_Fight.runTo <= fNow && pev->waterlevel < 2 && (pev->flags & FL_ONGROUND) != 0;
+
+		if (m_Fight.halt.step(bWant, bHit, fNow))
+		{
+			m_fMoveSpeed = 0.0f;
+			m_fStrafeSpeed = 0.0f;
+			pev->button &= ~(IN_JUMP | IN_ALT1 | IN_FORWARD | IN_BACK | IN_MOVELEFT | IN_MOVERIGHT);
+		}
+	}
+
+	if ((pev->button & IN_ATTACK) == 0 || bSuppress || pEnemy == m_pBlockingDoor)
+		return;
+
+	if (((bMan || StratIsVehicle(pEnemy)) && !bInReach) || (bMan && !EntityIsAlive(pEnemy)) || !FireLine(pEnemy, fDist))
+		pev->button &= ~IN_ATTACK;
+}
+
+// THE INFANTRY'S MOVEMENT (CHANGE 66)
+//
+// With st_move 1 a Strategy map has its own: no stunt, a sprint, lying down (mp.dll, h9_soldier.cpp). The last word before the command goes: whatever
+// pressed TS's stunt key (the perceptron, a sighting, a squad) is let go of, and bot_march.h says when it sprints, crouches or lies down.
+void CBot::MarchMove()
+{
+	if (!StratOn() || IsRoamer() || CVAR_GET_FLOAT("st_move") <= 0.0f)
+		return;
+
+	pev->button &= ~(IN_ALT1 | march::KEY);
+
+	if (!IsAlive() || (pev->effects & EF_NODRAW) != 0 || pev->fuser4 != 0.0f)
+		return;
+
+	const float fNow = gpGlobals->time;
+	const bool bLies = (pev->iuser4 & march::LYING) == march::LYING;
+
+	if (CVAR_GET_FLOAT("rcbot_st_march") <= 0.0f)
+	{
+		if (bLies && (pev->button & IN_JUMP) == 0)
+			pev->button |= IN_JUMP;
+		return;
+	}
+
+	edict_t* pEnemy = m_pEnemy;
+
+	if (pEnemy != nullptr && (FNullEnt(pEnemy) || pEnemy->free))
+		pEnemy = nullptr;
+
+	const bool bSeen = pEnemy != nullptr && HasCondition(BOT_CONDITION_SEE_ENEMY) && EntityIsAlive(pEnemy);
+	const float fFeet = pev->absmin.z + 1.0f;
+	march::Now n = {};
+
+	n.time = fNow;
+	n.seen = bSeen;
+	n.hit = pev->health < m_March.health;
+	m_March.health = pev->health;
+	n.ground = (pev->flags & FL_ONGROUND) != 0 && pev->waterlevel < 2 && !IsOnLadder();
+	n.forward = m_fMoveSpeed;
+	n.side = m_fStrafeSpeed;
+	n.full = std::max(m_fMaxSpeed, 1.0f);
+	n.to = -1.0f;
+	n.spent = pev->fuser2;
+	n.halted = m_Fight.halt.until > fNow && m_fMoveSpeed == 0.0f && m_fStrafeSpeed == 0.0f;
+	n.dist = pEnemy != nullptr ? DistanceFromEdict(pEnemy) : 0.0f;
+	n.lies = bLies;
+	n.at[0] = pev->origin.x;
+	n.at[1] = pev->origin.y;
+
+	if (bSeen && (n.halted || bLies) && (m_March.nextLook <= fNow || m_March.nextLook > fNow + 1.0f))
+	{
+		m_March.nextLook = fNow + march::LOOK_EVERY;
+
+		const Vector vFeet(pev->origin.x, pev->origin.y, fFeet);
+		const Vector vEnd = m_bStratOpen ? m_vStratAim : EntityOrigin(pEnemy);
+		const auto open = [&](const float fUp)
+		{
+			TraceResult tr;
+
+			UTIL_TraceLine(vFeet + Vector(0.0f, 0.0f, fUp), vEnd, dont_ignore_monsters, dont_ignore_glass, m_pEdict, &tr);
+			return tr.flFraction >= 0.98f || tr.pHit == pEnemy;
+		};
+
+		m_March.openLow = open(30.0f);    // the eyes of one who crouches and of one who lies, over his feet
+		m_March.openLying = open(18.0f);
+		m_March.room = false;
+
+		if (!bLies && m_March.posted(fNow) && m_March.openLying)
+		{
+			// a doorway or a passage: walls at both sides; or one of its own close by
+			const float fYaw = pev->v_angle.y * frag::RAD;
+			const Vector vSide(-std::sin(fYaw) * 64.0f, std::cos(fYaw) * 64.0f, 0.0f), vMid = vFeet + Vector(0.0f, 0.0f, 24.0f);
+			TraceResult a, b;
+
+			UTIL_TraceLine(vMid, vMid + vSide, ignore_monsters, m_pEdict, &a);
+			UTIL_TraceLine(vMid, vMid - vSide, ignore_monsters, m_pEdict, &b);
+			m_March.room = a.flFraction >= 1.0f || b.flFraction >= 1.0f;
+
+			for (int i = 1; i <= gpGlobals->maxClients && m_March.room; i++)
+			{
+				const edict_t* p = INDEXENT(i);
+
+				if (p != nullptr && p != m_pEdict && !p->free && (p->v.flags & FL_CLIENT) && p->v.deadflag == DEAD_NO && p->v.team == pev->team &&
+					(p->v.origin - pev->origin).Length() < 80.0f)
+					m_March.room = false;
+			}
+		}
+	}
+
+	n.openLow = m_March.openLow;
+	n.openLying = m_March.openLying;
+	n.room = m_March.room;
+
+	const march::Do d = march::step(m_March, n);
+
+	if (bLies)
+	{
+		// jump and crouch are what gets it up: only when it means to
+		pev->button &= ~(IN_JUMP | IN_DUCK);
+		if (d.up)
+			pev->button |= IN_JUMP;
+		return;
+	}
+
+	if (d.sprint)
+		pev->button |= march::KEY;
+	if (d.crouch)
+		pev->button |= IN_DUCK;
+	if (d.down)
+		pev->button |= IN_ALT1;
+}
+
+// DETOURS (CHANGE 63)
+//
+// The waypoints were laid on the empty map: a building that goes up between two of them, or before the place an order leads to, stands in the walk, and
+// a bot ran against it until the order lapsed. On its straight way to vTo it goes round the boxes of the buildings and the parked vehicles near it
+// (g_vUnderLow, anew every 5 s) by the shortest way round their corners, a corner the ground shuts left out. And past one of its own whom it walks
+// into it goes on his right. rcbot_st_detour 0: straight, as before.
+Vector CBot::Detour(const Vector& vTo)
+{
+	const float fNow = gpGlobals->time;
+
+	if (!gBotGlobals.IsMod(MOD_TS) || !StratOn() || IsRoamer() || !IsAlive() || CVAR_GET_FLOAT("rcbot_st_detour") <= 0.0f)
+		return vTo;
+
+	detour::State& s = m_Detour;
+
+	if (s.until > fNow + 1.0f || s.sideTo > fNow + 2.0f || s.slowSince > fNow)
+		s = detour::State();   // a new map's clock
+
+	Vector vGo = vTo;
+
+	if (s.until > fNow && std::fabs(s.aim[0] - vTo.x) < 64.0f && std::fabs(s.aim[1] - vTo.y) < 64.0f)
+	{
+		if (s.round)
+			vGo = Vector(s.to[0], s.to[1], vTo.z);
+	}
+	else
+	{
+		// the boxes near it, the nearest ones where there are many
+		detour::Box b[detour::BOXES_MOST];
+		float fFar[detour::BOXES_MOST];
+		int n = 0;
+		const float fFeet = pev->absmin.z;
+
+		for (int i = 0; i < g_nUnderBoxes; i++)
+		{
+			const Vector& l = g_vUnderLow[i];
+			const Vector& h = g_vUnderHigh[i];
+			const float fX = std::max(std::max(l.x - pev->origin.x, pev->origin.x - h.x), 0.0f);
+			const float fY = std::max(std::max(l.y - pev->origin.y, pev->origin.y - h.y), 0.0f);
+			const float f = fX * fX + fY * fY;
+			detour::Box q;
+
+			q.lo[0] = l.x; q.lo[1] = l.y; q.lo[2] = l.z;
+			q.hi[0] = h.x; q.hi[1] = h.y; q.hi[2] = h.z;
+
+			if (f > detour::LOOK * detour::LOOK || !detour::stands(q, fFeet))
+				continue;
+
+			int k = n;
+
+			if (n == detour::BOXES_MOST)
+			{
+				k = 0;
+				for (int j = 1; j < n; j++)
+					k = fFar[j] > fFar[k] ? j : k;
+				if (fFar[k] <= f)
+					continue;
+			}
+			else
+				n++;
+
+			b[k] = q;
+			fFar[k] = f;
+		}
+
+		// no farther ahead than the boxes were asked for
+		const Vector vWay = Vector(vTo.x - pev->origin.x, vTo.y - pev->origin.y, 0.0f);
+		const float fWay = vWay.Length();
+		const float fCut = fWay > detour::LOOK ? detour::LOOK / fWay : 1.0f;
+		const detour::Spot from = { pev->origin.x, pev->origin.y };
+		const detour::Spot to = { from.x + vWay.x * fCut, from.y + vWay.y * fCut };
+		detour::Spot out = to;
+		int iShut[6], nShut = 0, iCorner = -1;
+
+		// the corners it could not get past a moment ago (CHANGE 64)
+		for (int i = 0; i < n * 4 && nShut < 5; i++)
+		{
+			if (detour::isShut(s, detour::corner(b[i / 4], i % 4), fNow))
+				iShut[nShut++] = i;
+		}
+
+		while (n > 0 && detour::way(b, n, from, to, iShut, nShut, out, iCorner) && iCorner >= 0 && nShut < 6)
+		{
+			TraceResult tr;
+			const Vector vUp = pev->origin + Vector(0.0f, 0.0f, 20.0f);
+
+			TRACE_HULL(vUp, Vector(out.x, out.y, vUp.z), true, human_hull, m_pEdict, &tr);
+
+			if (tr.flFraction >= 1.0f || tr.fStartSolid || tr.vecPlaneNormal.z > 0.6f)
+				break;
+
+			iShut[nShut++] = iCorner;
+			iCorner = -1;
+		}
+
+		s.round = iCorner >= 0;
+		s.to[0] = out.x;
+		s.to[1] = out.y;
+		s.aim[0] = vTo.x;
+		s.aim[1] = vTo.y;
+		s.until = fNow + detour::EVERY * RANDOM_FLOAT(0.8f, 1.2f);
+
+		if (s.round)
+			vGo = Vector(out.x, out.y, vTo.z);
+	}
+
+	// held up by one of its own
+	if (s.sideTo <= fNow)
+	{
+		if (pev->velocity.Length2D() > 60.0f || (pev->flags & FL_ONGROUND) == 0)
+			s.slowSince = 0.0f;
+		else if (s.slowSince <= 0.0f)
+			s.slowSince = fNow;
+		else if (fNow - s.slowSince > detour::HELD)
+		{
+			const Vector vDir = Vector(vGo.x - pev->origin.x, vGo.y - pev->origin.y, 0.0f).Normalize();
+
+			s.slowSince = 0.0f;
+
+			for (int i = 1; i <= gpGlobals->maxClients; i++)
+			{
+				const edict_t* pMate = INDEXENT(i);
+
+				if (pMate == nullptr || pMate->free || pMate == m_pEdict || (pMate->v.effects & EF_NODRAW) != 0 || pMate->v.deadflag != DEAD_NO)
+					continue;
+
+				const Vector vHim = Vector(pMate->v.origin.x - pev->origin.x, pMate->v.origin.y - pev->origin.y, 0.0f);
+
+				if (vHim.Length() < 60.0f && std::fabs(pMate->v.origin.z - pev->origin.z) < 72.0f && DotProduct(vHim, vDir) > 8.0f)
+				{
+					s.sideTo = fNow + detour::PAST;
+					break;
+				}
+			}
+		}
+	}
+
+	if (s.sideTo > fNow)
+	{
+		const Vector vDir = Vector(vGo.x - pev->origin.x, vGo.y - pev->origin.y, 0.0f).Normalize();
+		const float fRad = -detour::PAST_BY * 0.0174533f;
+
+		vGo = Vector(pev->origin.x + (vDir.x * std::cos(fRad) - vDir.y * std::sin(fRad)) * 100.0f,
+			pev->origin.y + (vDir.x * std::sin(fRad) + vDir.y * std::cos(fRad)) * 100.0f, vGo.z);
+	}
+
+	return vGo;
+}
+
+// It does not get on (CHANGE 64): 0 at none of the boxes it walks round, 1 at one, which no jump helps against, 2 at one on its way round a corner:
+// that corner is shut for a while, and it goes the other way.
+int CBot::DetourStuck()
+{
+	const float fNow = gpGlobals->time;
+
+	if (!gBotGlobals.IsMod(MOD_TS) || !StratOn() || IsRoamer() || !IsAlive() || CVAR_GET_FLOAT("rcbot_st_detour") <= 0.0f)
+		return 0;
+
+	const detour::Spot me = { pev->origin.x, pev->origin.y };
+	bool bAt = false;
+
+	for (int i = 0; i < g_nUnderBoxes && !bAt; i++)
+	{
+		detour::Box q;
+
+		for (int k = 0; k < 3; k++)
+		{
+			q.lo[k] = g_vUnderLow[i][k];
+			q.hi[k] = g_vUnderHigh[i][k];
+		}
+		bAt = q.hi[2] > pev->absmin.z + detour::JUMPED && q.lo[2] < pev->absmin.z + detour::TALL && detour::within(q, me, detour::AT);
+	}
+
+	if (!bAt)
+		return 0;
+	if (!m_Detour.round || m_Detour.until <= fNow - 1.0f)
+		return 1;
+
+	detour::shut(m_Detour, { m_Detour.to[0], m_Detour.to[1] }, fNow);
+	return 2;
+}
+
 bool CBot::BurstHold(const float fDist)
 {
 	if (fDist <= fight::BURST_FROM || pev->fuser4 != 0.0f || CVAR_GET_FLOAT("rcbot_bursts") <= 0.0f)
@@ -21283,6 +21878,10 @@ if ( !HasUser4Mask(MASK_UPGRADE_9) )
 							RunForCover(vEnemyOrigin);
 							Reload(); // reload the weapon [APG]RoboCop[CL]
 						}
+						else if (!AimSettled(fEnemyDist))
+						{
+							// its view is on the way to him: not yet (CHANGE 62)
+						}
 						else if (BurstHold(fEnemyDist) && (m_fHoldAttackTime > gpGlobals->time || RANDOM_LONG(0, 100) < 90))
 						{
 							//	if ( DotProductFromOrigin(&vEnemyOrigin) > 0.8 )
@@ -22749,7 +23348,7 @@ void CBot::CheckStuck()
 			{
 				UnSetLadderAngleAndMovement();
 			}
-			else if (!gBotGlobals.IsMod(MOD_TS) || !StratOn() || !StratStuckAt(m_pEdict)) // jump (maybe hit an obstacle)
+			else if (!gBotGlobals.IsMod(MOD_TS) || !StratOn() || (!StratStuckAt(m_pEdict) && DetourStuck() == 0)) // jump (maybe hit an obstacle)
 				JumpAndDuck();   // CHANGE 58: never at a building or a vehicle in Strategy
 
 			if (IsSkulk())
@@ -22809,11 +23408,14 @@ void CBot::CheckStuck()
 	}
 	else if (m_fStuckTime + 1.0f < gpGlobals->time)
 	{
-		if (iCurrentClimbState == BOT_CLIMB_NONE && gBotGlobals.IsMod(MOD_TS) && StratOn() && StratStuckAt(m_pEdict))
-			m_fStuckTime = gpGlobals->time;   // the other way round now (CHANGE 58)
+		const bool bStrat = iCurrentClimbState == BOT_CLIMB_NONE && gBotGlobals.IsMod(MOD_TS) && StratOn();
+		const int iDetour = bStrat ? DetourStuck() : 0;
+
+		if (iDetour == 2 || (bStrat && StratStuckAt(m_pEdict)))
+			m_fStuckTime = gpGlobals->time;   // the other way round now (CHANGE 58, 64)
 		else
 		{
-			if (iCurrentClimbState == BOT_CLIMB_NONE)
+			if (iCurrentClimbState == BOT_CLIMB_NONE && iDetour == 0)
 				JumpAndDuck();
 
 			gotStuck();

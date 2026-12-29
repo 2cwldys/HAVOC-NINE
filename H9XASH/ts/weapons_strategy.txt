@@ -1,0 +1,107 @@
+//===========================================
+//How TS's guns handle on Strategy maps (st_weapon_file, docs\STRATEGY.txt 10.2b)
+//values are : |weapon id|accuracy|view kick|accuracy kick|damage|cost|
+//
+//view kick: degrees a shot lifts the aim (x 0.85). Far below TS's own.
+//accuracy kick: what each shot adds to the spread, which falls by 0.1 a second:
+//short bursts stay true, a held trigger opens up.
+//accuracy, damage and cost are TS's own. The guns H9 adds (39 and up) are not
+//here: the game sends clients only 0 to 37.
+//===========================================
+
+//Glock-18 (TS: view kick 2.2, accuracy kick 0.0065)
+1 0.010000 0.800000 0.006500 24.000000 850
+
+//Beretta 92F (TS: view kick 2.5, accuracy kick 0)
+2 0.010000 1.100000 0.004000 27.000000 900
+
+//Mini-Uzi (TS: view kick 1.75, accuracy kick 0.0065)
+3 0.020000 0.600000 0.005500 20.000000 1300
+
+//Benelli M3 (TS: view kick 13, accuracy kick 0)
+4 0.035000 4.000000 0.000000 12.000000 3000
+
+//M4A1 (TS: view kick 3.75, accuracy kick 0.004)
+5 0.005000 0.750000 0.007000 33.000000 4500
+
+//MP5SD (TS: view kick 1.25, accuracy kick 0.005)
+6 0.005000 0.450000 0.005000 19.000000 2500
+
+//MP5K (TS: view kick 2.25, accuracy kick 0.003)
+7 0.020000 0.600000 0.005200 23.000000 1500
+
+//Akimbo Berettas (TS: view kick 2.5, accuracy kick 0)
+8 0.020000 1.100000 0.004000 27.000000 900
+
+//SOCOM-MK23 (TS: view kick 4, accuracy kick 0)
+9 0.010000 1.600000 0.004000 33.000000 700
+
+//Akimbo MK23 (TS: view kick 4, accuracy kick 0)
+10 0.020000 1.600000 0.004000 33.000000 700
+
+//USAS-12 (TS: view kick 4, accuracy kick 0)
+11 0.065000 1.600000 0.000000 7.000000 5100
+
+//Desert Eagle (TS: view kick 7.5, accuracy kick 0.0125)
+12 0.005000 3.000000 0.012500 49.000000 1050
+
+//AK47 (TS: view kick 5.5, accuracy kick 0.0001)
+13 0.002500 1.000000 0.007800 39.000000 3000
+
+//Five-seveN (TS: view kick 1.5, accuracy kick 0.01)
+14 0.002500 0.800000 0.006000 23.000000 1250
+
+//STEYR-AUG (TS: view kick 2, accuracy kick 0.01)
+15 0.005000 0.650000 0.007200 29.000000 5000
+
+//Akimbo Mini-Uzi (TS: view kick 1.75, accuracy kick 0.0065)
+16 0.040000 0.800000 0.005500 20.000000 1300
+
+//Skorpion (TS: view kick 0.5, accuracy kick 0.0015)
+17 0.025000 0.400000 0.004500 16.000000 1100
+
+//Barrett M82A1 (TS: view kick 10, accuracy kick 0.1)
+18 0.001000 4.000000 0.100000 185.000000 9000
+
+//MP7-PDW (TS: view kick 1, accuracy kick 0.0065)
+19 0.005000 0.450000 0.005200 16.000000 2800
+
+//SPAS-12 (TS: view kick 10, accuracy kick 0)
+20 0.050000 3.500000 0.000000 12.000000 2100
+
+//Golden Colts (TS: view kick 5.5, accuracy kick 0)
+21 0.007500 2.000000 0.000000 40.000000 2600
+
+//Glock-20C (TS: view kick 5, accuracy kick 0.0125)
+22 0.010000 1.700000 0.008000 39.000000 1300
+
+//UMP (TS: view kick 3, accuracy kick 0)
+23 0.015000 0.750000 0.006200 31.000000 2300
+
+//Mossberg 500 (TS: view kick 8.5, accuracy kick 0)
+26 0.045000 4.000000 0.000000 16.000000 2500
+
+//M16A4 (TS: view kick 4, accuracy kick 0.005)
+27 0.001500 0.850000 0.006500 40.000000 2500
+
+//Ruger-MK1 (TS: view kick 0.35, accuracy kick 0.008)
+28 0.005000 0.350000 0.004000 15.000000 1500
+
+//Akimbo Five-seveN (TS: view kick 1.5, accuracy kick 0.01)
+30 0.005000 0.800000 0.006000 23.000000 1250
+
+//Raging Bull (TS: view kick 13, accuracy kick 0)
+31 0.002500 4.500000 0.000000 95.000000 2100
+
+//M60E3 (TS: view kick 1.5, accuracy kick 0.005)
+32 0.015000 0.700000 0.006800 33.000000 8000
+
+//Sawed-off (TS: view kick 10, accuracy kick 0)
+33 0.070000 4.500000 0.000000 21.000000 1900
+
+//Contender G2 (TS: view kick 7.5, accuracy kick 0)
+36 0.001000 3.000000 0.000000 100.000000 1500
+
+//Akimbo Skorpions (TS: view kick 0.5, accuracy kick 0.003)
+37 0.050000 0.500000 0.004500 16.000000 1100
+

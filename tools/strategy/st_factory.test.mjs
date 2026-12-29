@@ -468,3 +468,38 @@ test("the AI's fittings: every one can be built with what the side has researche
     }
   }
 });
+
+test("the base's own vehicles: the first at once, the next once it was lost or away long enough, and never past the pool", () => {
+  const due = (had, home, gone, wait, first, standing, most) => R.St_FleetDue(had, home, gone, wait, first, standing, most);
+  assert.ok(due(false, false, 0, 45, 0, 0, 6)); // play begins
+  assert.ok(!due(false, false, 479, 480, 480, 0, 0)); // the aircraft waits for its time
+  assert.ok(due(false, false, 480, 480, 480, 0, 0));
+  assert.ok(!due(true, true, 999, 45, 0, 1, 6)); // it stands there
+  assert.ok(!due(true, false, 44, 45, 0, 1, 6));
+  assert.ok(due(true, false, 45, 45, 0, 1, 6));
+  assert.ok(!due(true, false, 999, 45, 0, 6, 6)); // six in the field already
+  assert.ok(due(true, false, 999, 45, 0, 60, 0)); // no limit
+  assert.ok(!due(true, false, 9999, 0, 0, 0, 6)); // once a match
+});
+
+test("an abandoned vehicle goes after its time; a quarter of a bought one's price comes back", () => {
+  assert.ok(!R.St_VehAbandoned(179, 180));
+  assert.ok(R.St_VehAbandoned(180, 180));
+  assert.ok(!R.St_VehAbandoned(99999, 0));
+  assert.equal(R.St_RecycleRefund(1000, 25), 250);
+  assert.equal(R.St_RecycleRefund(0, 25), 0);
+  assert.equal(R.St_RecycleRefund(1000, 0), 0);
+});
+
+test("a vehicle rolls out along the pad where a wall is right ahead", () => {
+  assert.deepEqual([[800, 100, 100], [250, 800, 800], [100, 800, 300], [100, 300, 800], [100, 800, 800], [100, 90, 100]].map((a) => R.St_PadTurn(...a)), [0, 0, 90, -90, 90, 0]);
+});
+
+test("buggies kept for people: none without people, a third of the people past three on top, never more than stand there", () => {
+  assert.equal(R.St_KeptForPeople(0, 2, 5), 0);
+  assert.equal(R.St_KeptForPeople(1, 2, 5), 2);
+  assert.equal(R.St_KeptForPeople(3, 2, 5), 2);
+  assert.equal(R.St_KeptForPeople(4, 2, 5), 3);
+  assert.equal(R.St_KeptForPeople(8, 2, 3), 3);
+  assert.equal(R.St_KeptForPeople(2, 0, 3), 0);
+});

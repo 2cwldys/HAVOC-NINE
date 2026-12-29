@@ -23,7 +23,14 @@ EVERYONE, ON FOOT
   Right mouse (Medpack)     heal yourself
   Left mouse (Sentry Kit)   place the turret where its ghost stands (green); right mouse or R turns it 15 degrees
   Left mouse (Teleporter)   lay the pad where its ghost lies (green)
-  Hold attack2 1 s          Marksman, Recon: place a target designator mark (30 s)
+  Shift, held (+speed)      (only with the server's st_move 1, which is off as shipped) sprint while you run forward: faster, for about 7 seconds; a thin bar over your health shows what is left while it is
+                            not full. No firing and no aiming meanwhile; the trigger or the aim ends it, and the gun takes a moment to come up
+  Q or middle mouse (+alt1) (with st_move 1 as well) lie down, the way you were running; Q, jump or crouch gets you up. You can turn, crawl, fire, aim and reload
+                            lying. Crouched your side's guns are steadier than standing, lying steadiest, while you keep still
+                            (no dives, wall jumps, wall climbs, cartwheels or superjumps in Strategy then; with st_move 0 TS's movement is as it was)
+  Hold right mouse (the side's own guns)  aim: closer view, truer fire, smaller kick, and you walk
+                            (cl_h9_st_aim_toggle 1: press to aim, press again to stop); the sniper rifles: the scope
+  Hold attack2 1 s          Marksman, Recon: place a target designator mark (30 s); not while aiming a gun: then F3
   Hold E 2 s                Officer: plant the respawn radio; Breacher: (planned) plant a charge
   Zoom key                  steps the radar range 2000, 4000, 8000
   say_team                  team chat (the [TEAM] window)
@@ -31,6 +38,8 @@ EVERYONE, ON FOOT
   N                         the full-screen map, open and close (bind h9_st_map to use another key): wheel zooms, drag moves,
                             HOME shows the whole map or where you are, a click pings or marks, ESC closes; you can keep walking
   F1 to F4                  answer the vote strip under the zones
+  F3 (no vote up)           Marksman, Recon: the target designator's mark on what you look at, at once, with any weapon in hand (a bind of
+                            your own on F3 stays; the key is under STRATEGY in the controls menu)
   F4 (no vote up)           NEARBY AI, orders to your side's bots and soldiers near you: get in my vehicle, follow me, hold
                             here, attack what I look at, help build, all out of my vehicle, back to the commander (a bind
                             of your own on F4 stays; the key is under STRATEGY in the controls menu; chat: .ai)
@@ -42,8 +51,8 @@ IN A VEHICLE
 
   Key / action     What it does
   ---------------  ------------------------------------------------------------------------
-  E (tap)          get into the free seat nearest you; again, get out
-  1 to 8           move to that seat when it is free
+  E (tap)          get in: the wheel if it is free or a bot has it (it moves over), else a gun, else a place; again, get out
+  1 to 8           move to that seat when it is free; a bot in it changes places with you
   W, S             drive forward / back (driver)
   A, D             steer (driver)
   Jump             brake (ground driver)
@@ -51,7 +60,8 @@ IN A VEHICLE
   Attack, attack2  fire the seat's weapon group (first, second)
   F                cycle the seat's weapon group: first, second, both (a seat with two guns)
   Q or middle mouse  deploy / pack up the artillery (driver or gunner)
-  R                camera: the seat's eye or from behind (a helicopter defaults to behind)
+  T                the AI passengers out, or in again (the driver, or the first person behind him; .passengers)
+  R                camera: the seat's eye or from behind (drivers and passengers begin behind, gunners at the sight)
   G                driver: smoke, when the vehicle carries it (a helicopter: flares)
   Hold E on vehicle  its menu: Drive, Gunner, Passenger, Refit
                      also: take a bot's seat, call a crew, put the bots out
@@ -123,7 +133,7 @@ CHAT AND CONSOLE COMMANDS (typed in chat with a dot, or in the console)
   .aicommander              give your side's empty chair to the AI commander
   .aihints                  the AI commander's suggestions to you, off or on
   .mine                     Combat Engineer: lay a mine, or lift the one beside you (the command st_mine, for a key)
-  .spawn [n]                choose your respawn point
+  .spawn [n]                choose your respawn point: a barracks, a radio, a vehicle or a quiet zone your side holds
   .volunteer  .unvolunteer  stand for / withdraw from commander
   .vote                     the menu of the vote open on your side
   .command                  take the empty commander's chair
@@ -176,10 +186,21 @@ CLIENT CVARS (each player's own)
   cl_h9_st_cam_edge 1       edge pan on / off
   cl_h9_st_cam_speed 1      pan speed times (0.2 to 4)
   cl_h9_sttab 1             the Strategy window on the menu key; 0 the server's text menu
-  cl_h9_veh_chase 0         vehicle camera behind (1) or the seat's eye (0); cl_h9_heli_chase 1 for helicopters
+  cl_h9_veh_chase_drive 1   drivers and passengers: camera behind (1) or the seat's eye (0); cl_h9_heli_chase 1 for helicopters
+  cl_h9_veh_chase 0         the same for a seat with a gun
+  cl_h9_veh_follow 1        the driver's camera turns with the vehicle and comes round behind it
+  cl_h9_veh_sens 1          the mouse at a vehicle's gun, times (0.2 to 3)
   cl_h9_veh_predict 1       predict your own vehicle's movement
   cl_h9_st_chatsound 1      a soft sound on other players' chat; 2 team chat only, 0 the game's own; cl_h9_st_chatsound_volume 0.5
   cl_h9_st_uiscale 1        the size of Strategy's screens and HUD
+  cl_h9_st_hitmark 1        a marker when your shot hurts an enemy (0 off); cl_h9_st_hitmark_volume 0.7
+  cl_h9_st_aim_toggle 0     1: right mouse switches aiming on and off; 0: hold it. cl_h9_st_aim_sens 1 the mouse while aiming
+  cl_h9_st_farfire 1        guns and blasts far away sound dull and late: the volume (0 off)
+  cl_h9_st_callouts 0.8     how loud your side's voice on the radio is (0 off)
+  cl_h9_st_impacts 1        rounds sound like what they strike, and snap past (0 off)
+  cl_h9_st_gunsway 1        your gun trails a turn, leans, dips on landing (0 off)
+  cl_h9_st_blast 1          blasts leave thin grey smoke (0 TS's white glow)
+  cl_h9_st_gunfx 1          the side's own guns: larger flash, tracers (0 off)
   cl_h9_veh_dust 2          snow, sand and dirt behind vehicles; 1 half, 0 none
   cl_h9_veh_flash 1         fire and smoke at the vehicles' guns (0 off)
   cl_h9_veh_crew 1          the people in the vehicles' open seats (0 off)

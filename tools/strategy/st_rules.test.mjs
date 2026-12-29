@@ -37,7 +37,7 @@ const R = toJs(fs.readFileSync(INC, "latin1"));
 test("the include turns into JavaScript, every rule there", () => {
   for (const f of ["St_Majority", "St_Before", "St_VotePick", "St_MutinyMayStart", "St_MutinyResult", "St_WinMask", "St_HoldStep",
     "St_Wins", "St_WinDecide", "St_TimeWinner", "St_RefineryPays", "St_PoolAfter", "St_CanSpend", "St_TicketsStart",
-    "St_CanRespawn", "St_SpawnUsable", "St_RespawnOpen", "St_RespawnPrice", "St_GoalsMet", "St_GoalsCount", "St_ZoneBit", "St_CanTake", "St_ZoneTakeable", "St_NodeState", "St_MarkSlot", "St_LobbySideOk", "St_LobbyWait", "St_EndHold"]) {
+    "St_CanRespawn", "St_SpawnUsable", "St_RespawnOpen", "St_RespawnPrice", "St_GoalsMet", "St_GoalsCount", "St_ZoneBit", "St_CanTake", "St_ZoneTakeable", "St_NodeState", "St_MarkSlot", "St_LobbySideOk", "St_LobbyWait", "St_LobbyLeft", "St_EndHold"]) {
     assert.equal(typeof R[f], "function", f);
   }
   assert.equal(R.ST_WIN_ALLBITS, R.ST_WIN_NODES | R.ST_WIN_TRUCK | R.ST_WIN_ZONES | R.ST_WIN_BUILDINGS | R.ST_WIN_WIPE);
@@ -180,6 +180,24 @@ test("respawning: only with a barracks; radios and APCs only while one stands (1
   assert.equal(R.St_SpawnUsable(R.ST_SPAWN_APC, false, 2), false, "an APC not deployed");
 });
 
+test("men come back at a zone of their own that is quiet: held a while, nobody taking it, no enemy near, no base (st_zone_spawns)", () => {
+  const z = (o = {}) => { const a = { own: true, base: false, held: R.ST_ZSP_HELD, taken: false, foe: -1, ...o }; return !!R.St_ZoneSpawn(a.own, a.base, a.held, a.taken, a.foe); };
+  assert.equal(z(), true);
+  assert.equal(z({ foe: R.ST_ZSP_FOE }), true);
+  for (const o of [{ own: false }, { base: true }, { held: R.ST_ZSP_HELD - 1 }, { taken: true }, { foe: R.ST_ZSP_FOE - 1 }]) assert.equal(z(o), false, JSON.stringify(o));
+});
+
+test("why a held zone takes nobody now, for the cards and the Spawn tab (St_ZoneSpawnWhy)", () => {
+  const w = (o = {}) => { const a = { own: true, base: false, held: R.ST_ZSP_HELD, taken: false, foe: -1, ...o }; return R.St_ZoneSpawnWhy(a.own, a.base, a.held, a.taken, a.foe); };
+  assert.equal(w(), R.ST_ZSW_OPEN);
+  assert.equal(w({ own: false }), R.ST_ZSW_NOT);
+  assert.equal(w({ base: true }), R.ST_ZSW_NOT, "a base is never one");
+  assert.equal(w({ taken: true, foe: 10, held: 0 }), R.ST_ZSW_TAKEN, "being taken is said first");
+  assert.equal(w({ foe: R.ST_ZSP_FOE - 1, held: 0 }), R.ST_ZSW_FOE);
+  assert.equal(w({ held: R.ST_ZSP_HELD - 1 }), R.ST_ZSW_FRESH);
+  assert.ok(R.ST_SPAWN_ZONES > 64 && R.ST_SPAWN_ZONES + 32 < 256, "a zone's handle is past every spawn point's and fits a byte");
+});
+
 test("respawns cost credits by default (11.4); tickets and free are the other modes", () => {
   const C = R.ST_RESPAWN_CREDITS, T = R.ST_RESPAWN_TICKETS, F = R.ST_RESPAWN_FREE;
   assert.equal(R.St_RespawnPrice(C, 10, 1), 10, "most classes");
@@ -233,6 +251,14 @@ test("a new mark's slot: the same kind near it, else the first empty, else the o
   assert.equal(R.St_MarkSlot(kinds, order, 0, 1, -1), -1);
   assert.equal(R.St_MarkSlot(kinds, order, n, R.ST_MARK_NONE, -1), -1);
   assert.equal(R.ST_MARK_RALLY, R.ST_MARK_KINDS);
+});
+
+test("the lobby is short once every human here has a side", () => {
+  assert.equal(R.St_LobbyLeft(84, 20, 1, 0), 20, "the only human has picked");
+  assert.equal(R.St_LobbyLeft(84, 20, 3, 1), 84, "one still picks or comes in");
+  assert.equal(R.St_LobbyLeft(84, 20, 0, 0), 84, "nobody on a side");
+  assert.equal(R.St_LobbyLeft(12, 20, 1, 0), 12, "never longer than it was");
+  assert.equal(R.St_LobbyLeft(84, 0, 1, 0), 84, "st_lobby_soon 0");
 });
 
 test("the lobby ends when its time is up and each side has its players, bots filling (2.1)", () => {

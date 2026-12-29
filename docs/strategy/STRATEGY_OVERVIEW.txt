@@ -48,9 +48,10 @@ WHAT IT IS, IN ONE PAGE
  * The commander buys vehicles: buggies, APCs, tanks, artillery, the Mech walker, and helicopters at a Helipad
    (see STRATEGY_VEHICLES.txt).
  * The map is split into control zones, taken by standing in them. Nodes sit inside zones.
- * By default there is no clock. A side wins by meeting EVERY goal that is switched on at once: every node refined and
-   held, the enemy truck destroyed, every zone held, every enemy building gone. Expect long matches (30 minutes to a few
-   hours).
+ * HOW TO WIN: run the enemy out of TICKETS, or destroy their command truck and every barracks. Each death costs a side a
+   ticket, and the side that holds fewer zones keeps losing more. After 30 minutes the side with more tickets wins.
+   (A server may play the older rules, st_win_mode 0: every node, every zone, the truck and every building at once, no
+   clock, a few hours.)
 
 
 A MATCH, START TO FINISH
@@ -60,7 +61,7 @@ A MATCH, START TO FINISH
 
  1. LOBBY. Players join a side, pick a class and a kit, and walk their own base. Nobody can build, research or spend, and
     a death costs nothing. A player who wants to command types .volunteer (or ticks "Stand for commander" on the TEAM
-    tab). The lobby lasts 90 seconds (st_lobby_time), and longer until each side has a player and a human is on a side;
+    tab). The lobby lasts 90 seconds (st_lobby_time), at most 20 once everybody has a side (st_lobby_soon), and longer until each side has a player and a human is on a side;
     the warmup bar counts it down. .ready does nothing here; an admin's amx_st_start cuts it short (STRATEGY.txt 2.1).
  2. COMMANDER VOTE. Both sides vote at once, for their own volunteers. More than half of a side's humans for one
     candidate wins at once; otherwise the most votes after 30 seconds. No volunteers: a draft lists every human of the
@@ -71,8 +72,8 @@ A MATCH, START TO FINISH
  4. LIVE. Every field zone starts neutral and held by neutral defenders (AI soldiers that shoot BOTH sides).
     Each side pushes out, clears the nearest field zones, takes them, and puts refineries on their nodes. The sides
     usually first meet in the middle after a few minutes of clearing.
- 5. END. The winner is shown with how it was won ("TOTAL VICTORY", or the goals that were on, or "WINS ON TIME", or
-    "FORFEITED"), then an end scoreboard of kills, deaths, captures, building points and the commander's credits spent.
+ 5. END. The winner is shown with how it was won (the other side out of tickets, its base destroyed, more tickets when
+    time was up, or a forfeit), then an end scoreboard of kills, deaths, captures, building points and the commander's credits spent.
     After about 15 seconds the server goes back to the lobby or to the next map; every building, frame and vehicle is
     removed.
 
