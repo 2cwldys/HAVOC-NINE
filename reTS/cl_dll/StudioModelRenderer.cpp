@@ -52,6 +52,49 @@ const float* TS_PlayerGunAtt(int idx, int n)
 	fallback = ent ? Vector(ent->origin) : Vector(0, 0, 0);
 	return fallback;
 }
+// H9 Strategy: where an army gun's muzzle is in another's hands. No p_ model has attachments, and the player models' own are for a gun of one
+// length: the end of the mesh in the right hand's bone is taken instead (its bones lie along the barrel). docs\STRATEGY.txt 10.2e
+static Vector s_h9Muzzle[MAX_PLAYERS_HUD];
+static float s_h9MuzzleTime[MAX_PLAYERS_HUD];
+
+const float* H9_PlayerMuzzle(int idx)
+{
+	const bool fresh = idx >= 1 && idx < MAX_PLAYERS_HUD && s_h9MuzzleTime[idx] > 0 && fabs(gEngfuncs.GetClientTime() - s_h9MuzzleTime[idx]) < 0.25f;
+	return fresh ? (const float*)s_h9Muzzle[idx] : nullptr;
+}
+
+static bool H9_GunMuzzle(const studiohdr_t* hdr, float (*bones)[3][4], float* out)
+{
+	const mstudiobone_t* b = (const mstudiobone_t*)((const byte*)hdr + hdr->boneindex);
+	int hand = 0;
+	while (hand < hdr->numbones && 0 != strcmp(b[hand].name, "Bip01 DX Mano"))
+		hand++;
+	if (hand == hdr->numbones || hdr->numbodyparts < 1)
+		return false;
+	const mstudiobodyparts_t* part = (const mstudiobodyparts_t*)((const byte*)hdr + hdr->bodypartindex);
+	const mstudiomodel_t* mesh = (const mstudiomodel_t*)((const byte*)hdr + part->modelindex);
+	const byte* of = (const byte*)hdr + mesh->vertinfoindex;
+	const Vector* v = (const Vector*)((const byte*)hdr + mesh->vertindex);
+	float end = -9999;
+	for (int i = 0; i < mesh->numverts; i++)
+		if (of[i] == hand && v[i][0] > end)
+			end = v[i][0];
+	float sum[3] = {0, 0, 0};
+	int n = 0;
+	for (int i = 0; i < mesh->numverts; i++)
+		if (of[i] == hand && v[i][0] > end - 0.5f)
+		{
+			for (int k = 0; k < 3; k++)
+				sum[k] += v[i][k];
+			n++;
+		}
+	if (n == 0)
+		return false;
+	for (int k = 0; k < 3; k++)
+		sum[k] /= n;
+	VectorTransform(sum, bones[hand], out);
+	return true;
+}
 #include "GameStudioModelRenderer.h"
 #include "h9_rallyfx.h" // H9RallyFx_NoteExhaust
 #include "h9_vehicle_view.h" // H9Veh_Controller: the local crew's turret and steered wheels
@@ -1665,8 +1708,12 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 	}
 	if (m_pCurrentEntity->curstate.movetype == MOVETYPE_FOLLOW && (flags & STUDIO_RENDER) != 0)
 	{
-		extern void TS_NpcGunDrawn(const cl_entity_t* gun);
-		TS_NpcGunDrawn(m_pCurrentEntity); // H9 Strategy: where an AI soldier's muzzle is
+		// H9 Strategy: where an AI soldier's muzzle is
+		extern bool TS_IsArmyGunModel(const model_t* m);
+		extern void TS_NpcGunDrawn(int gun, const float* muzzle);
+		float muzzle[3];
+		if (TS_IsArmyGunModel(m_pCurrentEntity->model) && H9_GunMuzzle(m_pStudioHeader, *m_pbonetransform, muzzle))
+			TS_NpcGunDrawn(m_pCurrentEntity->index, muzzle);
 	}
 	if ((flags & STUDIO_EVENTS) != 0)
 	{
@@ -2226,6 +2273,9 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 
 
 			StudioMergeBones(pweaponmodel);
+			extern bool TS_IsArmyGunModel(const model_t* m);
+			if (saveent.index > 0 && saveent.index < MAX_PLAYERS_HUD) // H9 Strategy: his muzzle, for the flash and the tracer
+				s_h9MuzzleTime[saveent.index] = TS_IsArmyGunModel(pweaponmodel) && H9_GunMuzzle(m_pStudioHeader, *m_pbonetransform, s_h9Muzzle[saveent.index]) ? gEngfuncs.GetClientTime() : 0;
 			// H9: the held flashlight's one bone in his fist (or at his gun's attachment, a model with no arm posed)
 			if (h9Torch)
 			{

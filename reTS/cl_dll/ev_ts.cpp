@@ -304,7 +304,8 @@ static void EV_TSMuzzleFlare(int idx, int weaponType, int side, bool silenced)
 	}
 	else
 	{
-		const float* att0 = TS_PlayerGunAtt(idx, att); // the renderer-fed anchor cache, never cl_entity.attachment
+		const float* own = ArmyFx(weaponType) ? H9_PlayerMuzzle(idx) : nullptr; // H9 Strategy: the muzzle of the gun he holds, long or short
+		const float* att0 = own ? own : TS_PlayerGunAtt(idx, att); // the renderer-fed anchor cache, never cl_entity.attachment
 		pos[0] = att0[0]; pos[1] = att0[1]; pos[2] = att0[2];
 	}
 	// H9 Strategy's own guns: a flash of a set size on the screen, two or three frames long, each a picture and a turn of its own; another man's larger still, to
@@ -332,12 +333,25 @@ static void EV_TSMuzzleFlare(int idx, int weaponType, int side, bool silenced)
 // entity passes TS_NpcGunSeen each frame before the temporary ones are stepped, so the flash is on the screen in that same frame. Put there by
 // the renderer, it waited for the next frame, and at 40 frames a second or fewer its 0.025 s were over before it was ever drawn.
 static struct { int model, rounds; float at; float muzzle[3]; } s_npcGun[2048];
-void TS_NpcGunDrawn(const cl_entity_t* gun)
+void TS_NpcGunDrawn(int gun, const float* muzzle)
 {
-	if (gun->index <= 0 || gun->index >= 2048)
+	if (gun <= 0 || gun >= 2048)
 		return;
-	s_npcGun[gun->index].at = gEngfuncs.GetClientTime();
-	VectorCopy(gun->attachment[0], s_npcGun[gun->index].muzzle);
+	s_npcGun[gun].at = gEngfuncs.GetClientTime();
+	VectorCopy(muzzle, s_npcGun[gun].muzzle);
+}
+
+bool TS_IsArmyGunModel(const model_t* m)
+{
+	if (!m || 0 != strncmp(m->name, "models/h9/p_", 12))
+		return false;
+	for (int t = TSW_HALCYON; t < TSW_COUNT; t++)
+	{
+		const char* name = TS_IsArmyGun(t) ? get_weapon_info((tsweapon_t)t)->pszPlayerModel : nullptr;
+		if (name && 0 == strcmp(name, m->name))
+			return true;
+	}
+	return false;
 }
 
 static void TS_NpcGunFlash(const char* model, float* muzzle)
@@ -390,7 +404,8 @@ static bool TS_MuzzlePos(int idx, int weaponType, int side, float* pos)
 	}
 	else
 	{
-		const float* a = TS_PlayerGunAtt(idx, att);
+		const float* own = ArmyFx(weaponType) ? H9_PlayerMuzzle(idx) : nullptr;
+		const float* a = own ? own : TS_PlayerGunAtt(idx, att);
 		pos[0] = a[0];
 		pos[1] = a[1];
 		pos[2] = a[2];
