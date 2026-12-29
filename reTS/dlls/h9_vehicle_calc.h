@@ -382,7 +382,8 @@ inline Type MakeTank()
 #endif
 	t.nSeats = 3;
 	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(112, 22, 62), Make(88, 22, 30));
-	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_TURRET, Make(-3, -24, 98.5f), Make(-22, -24, 48), true);
+	// at the front of the sight's box, over the roof's front edge (x 33.6, z 95): 3.5 over the roof further back, the roof filled his view from 12 degrees down
+	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_TURRET, Make(24, -24, 106), Make(-22, -24, 48), true);
 #if H9_HATCH_MODELS
 	t.seats[2] = SeatOf("Commander", ROLE_COMMANDER, ON_TURRET, Make(-58.5f, 25, 123.05f), Make(-37, 25, 48), false, 2, -25, 60, true);
 #else
@@ -567,7 +568,7 @@ inline Type MakeTruck()
 	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_GUN, Make(66, 0, 141), Make(64, 0, 80), true, -1, 0, 0, true);
 #endif
 	t.seats[2] = SeatOf("Passenger 1", ROLE_PASSENGER, ON_HULL, Make(98, -26, 100), Make(70, -26, 60));
-	t.seats[3] = SeatOf("Passenger 2", ROLE_PASSENGER, ON_HULL, Make(20, -30, 88), Make(20, -30, 52), false, -1, 0, 0, true);
+	t.seats[3] = SeatOf("Passenger 2", ROLE_PASSENGER, ON_HULL, Make(20, -30, 132), Make(20, -30, 52), false, -1, 0, 0, true); // in the bed: he looks over the cab, not at its rear wall
 	t.seats[4] = SeatOf("Command", ROLE_HQ, ON_HULL, Make(98, 0, 102), Make(52, 0, 60)); // in the cab, behind the two front seats: closed
 	t.drivePerFrame = 63;
 	t.seqIdle = 0;
@@ -728,7 +729,7 @@ inline Type MakeArty()
 	t.nWeapons = 1;
 	t.weapons[0] = Wpn("Howitzer", WPN_ARTY, ON_GUN, Make(201, 0, 110), 300, 400, 6.0f, 0, 0, 0.5f, 0);
 	t.nSeats = 2;
-	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(112, 24, 108), Make(98, 24, 58));
+	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(128, 24, 114), Make(98, 24, 58));
 #if H9_HATCH_MODELS
 	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_TURRET, Make(-54, 25, 150.5f), Make(-54, 24, 92), true);
 #else
@@ -870,7 +871,7 @@ inline Type MakeGunship()
 	t.weapons[3] = Wpn("Door MG (right)", WPN_MG, ON_HULL, Make(16, -71.7f, 57.4f), 33, 0, 1.0f / 9.0f, 0.03f, 0, 0, 3);
 	t.seats[0] = SeatOf("Pilot", ROLE_DRIVER, ON_HULL, Make(75, 17, 72), Make(69, 17, 43), false, 0, -25, 12);
 	t.seats[0].yawMax = 10;
-	t.seats[1] = SeatOf("Gunner", ROLE_COMMANDER, ON_HULL, Make(75, -17, 72), Make(69, -17, 43), false, 1, -50, 5);
+	t.seats[1] = SeatOf("Gunner", ROLE_COMMANDER, ON_HULL, Make(120, 0, 10), Make(69, -17, 43), false, 1, -50, 5); // his sight, under the gun: from his place in the cockpit the dash hid all that is lower than 15 degrees, and the gun goes to 50
 	t.seats[1].yawMax = 90;
 	t.seats[2] = SeatOf("Door gunner", ROLE_COMMANDER, ON_HULL, Make(16, 9.5f, 68.3f), Make(16, 10, 43), false, 2, -45, 20, true);
 	t.seats[3] = SeatOf("Door gunner", ROLE_COMMANDER, ON_HULL, Make(16, -9.5f, 68.3f), Make(16, -10, 43), false, 3, -45, 20, true);

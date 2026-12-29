@@ -9370,7 +9370,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_rocket_light_cost      100        its price
  st_rocket_light_refill    40         price of filling it
  st_rocket_light_spare     2          rockets beside the loaded one
- st_rocket_light_damage    400        a rocket's damage
+ st_rocket_light_damage    500        a rocket's damage
+ st_rocket_light_tank      400        its damage to a tank
+ st_rocket_light_kit_spare 2          a Heavy's spare rockets as he spawns
  st_rocket_light_reload    8          seconds to reload
  h9_satchel                0/1        set by mp.dll at each map: 1 while the
                                       satchel's three models are there. The
