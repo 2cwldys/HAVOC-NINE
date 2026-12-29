@@ -31,6 +31,7 @@
 #include <st_factory>
 #include <st_duty>
 #include <st_guide>
+#include <st_kits>
 #include <h9_uinfo>
 
 #define PLUGIN  "ST Guide"
@@ -50,6 +51,7 @@
 #define GD_ORDER     2
 #define GD_ATZONE    4
 #define GD_TITLE     48
+#define GD_CAN_AIM   2         // in a living player's iuser3: attack2 aims the gun in his hands (reTS common/h9_aim.h IU3_CAN)
 #define GD_LINE      56
 
 // a goal's key: what it is about. The same key is the same goal, whatever is said of it
@@ -1161,6 +1163,15 @@ hints_for(id, side, Float:now)
 				}
 			}
 		}
+	}
+	if ((pev(id, pev_iuser3) & GD_CAN_AIM) && hint(id, ST_HINT_AIM, now, "Aim your gun", "Hold {A}: closer view, truer rounds, less kick. You walk while you do. Firing at a run is for close by."))
+	{
+		return;
+	}
+	if (now - g_spawned[id] > 20.0 && st_kit_gadget(id) == ST_GADGET_DESIGNATOR && get_cvar_num("st_designator") > 0
+		&& hint(id, ST_HINT_MARK, now, "You can mark targets", "Look at an enemy building or vehicle and press {g}: your side's artillery and the Orbital Lance can fire at the mark."))
+	{
+		return;
 	}
 	new kind = g_kind[id], Float:d = kind != ST_GOAL_NONE && (g_flags[id] & GD_PLACE) ? flat(o, g_at[id]) : 99999.0;
 	if (g_src[id] == ST_GS_HERE && kind == ST_GOAL_CAPTURE

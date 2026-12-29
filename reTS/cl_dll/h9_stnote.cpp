@@ -189,20 +189,21 @@ void PlayFor(int snd)
 	}
 }
 
-const char* const NEARBY = "st_nearby";
-
 const char* KeyOf(const char* cmd)
 {
 	return gEngfuncs.Key_LookupBinding ? gEngfuncs.Key_LookupBinding(cmd) : nullptr;
 }
 
-bool s_bF4Taken = false; // F4 was pressed and runs a command of the player's own
+bool s_bTaken[13]; // this F key was pressed and runs a command of the player's own
 
 const char* LookKey(const char* cmd, void*)
 {
 	const char* k = KeyOf(cmd);
-	if ((!k || !k[0]) && 0 == strcmp(cmd, NEARBY) && h9keys::DefaultNearby(s_bF4Taken ? "x" : "", k))
-		return "F4";
+	int n;
+	const h9keys::Own* own = h9keys::Owns(n);
+	for (int i = 0; i < n; i++)
+		if (0 == strcmp(cmd, own[i].cmd) && h9keys::IsDefault(s_bTaken[own[i].f] ? "x" : "", k))
+			return own[i].name;
 	return k;
 }
 
@@ -982,16 +983,23 @@ void H9StNote_Init()
 }
 // ---- end H9 Strategy notices -----------------------------------------------------------------------------------------------------------------
 
-// The key of "orders to nearby AI" (st_seats.sma's st_nearby) on a Strategy map: F4 as long as the player has bound neither (h9_stkeys.h).
+// The keys some commands have on a Strategy map as long as the player has bound neither (h9_stkeys.h): F4 st_nearby (st_seats.sma), F3
+// st_designate (st_designator.sma).
 // Nothing is written into his settings. The vote strip takes F1 to F4 before this while it shows.
 bool H9StKeys_Event(bool down, int keynum, const char* binding)
 {
-	if (keynum != K_F4)
-		return false;
-	s_bF4Taken = binding && binding[0];
-	if (!H9Strategy_OnMap() || H9StTab_IsUp() || gEngfuncs.Con_IsVisible() || !h9keys::DefaultNearby(binding, KeyOf(NEARBY)))
-		return false;
-	if (down)
-		gEngfuncs.pfnServerCmd(NEARBY);
-	return true;
+	int n;
+	const h9keys::Own* own = h9keys::Owns(n);
+	for (int i = 0; i < n; i++)
+	{
+		if (keynum != K_F1 + own[i].f - 1)
+			continue;
+		s_bTaken[own[i].f] = binding && binding[0];
+		if (!H9Strategy_OnMap() || H9StTab_IsUp() || gEngfuncs.Con_IsVisible() || !h9keys::IsDefault(binding, KeyOf(own[i].cmd)))
+			return false;
+		if (down)
+			gEngfuncs.pfnServerCmd(own[i].cmd);
+		return true;
+	}
+	return false;
 }

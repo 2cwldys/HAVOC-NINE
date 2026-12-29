@@ -1162,7 +1162,12 @@ void CTSGun::MG42Frame()
 // on the others attack2 did nothing or tilted the gun, and the client moves the view model instead. With st_aim 0 all is as TS has it.
 #ifndef CLIENT_DLL
 static cvar_t st_aim = {"st_aim", "1", FCVAR_SERVER}; // Strategy: the army guns' attack2 aims; 0: TS's stance
-void TSGun_AimInit() { CVAR_REGISTER(&st_aim); }
+static cvar_t st_aim_bots = {"st_aim_bots", "1", FCVAR_SERVER}; // the share of a running man's wider cone that a running bot has
+void TSGun_AimInit()
+{
+	CVAR_REGISTER(&st_aim);
+	CVAR_REGISTER(&st_aim_bots);
+}
 bool H9Veh_Rides(CBaseEntity *pEntity); // h9_vehicle.cpp
 #else
 extern int g_iTSPredStunt; // hl/hl_weapons.cpp: iuser4 as this command found it
@@ -1414,11 +1419,15 @@ void CTSGun::StandardFire(const s_weapon_info *wi)
 	// fold it into this shot's cone, so sustained fire walks the spread out (it recovers in PreThink).
 	// silenced = attach bit0 present and NOT integral (an MP5SD's built-in silencer doesn't count)
 	const bool sfSilenced = (m_items[m_weaponType].attach & 1) != 0 && (wi->attachBuiltin & 1) == 0;
-	// H9 Strategy: from the hip on the move wider, aimed tighter (common/h9_aim.h); not a bot, nor with st_aim 0
+	// H9 Strategy: from the hip on the move wider, aimed tighter (common/h9_aim.h); a bot only the first; not with st_aim 0
 	const h9aim::Gun &aim = h9aim::Of(m_weaponType);
 	const float aimed = AimCan() ? Aimed() : 0.0f;
 	if (AimCan())
 		flSpread = h9aim::Cone(aim, flSpread, m_pPlayer->pev->velocity.Length2D(), aimed);
+#ifndef CLIENT_DLL
+	else if (aim.aims && (m_pPlayer->pev->flags & FL_FAKECLIENT) != 0 && st_aim.value != 0 && TS_StrategyToolsHere())
+		flSpread = h9aim::BotCone(aim, flSpread, m_pPlayer->pev->velocity.Length2D(), st_aim_bots.value);
+#endif
 	const float flGrowth = h9aim::Growth(aim, wi->flRecoil, aimed);
 	// Two weapons fire worse on the move (StandardFire 0x8256c-0x82674); every other gun keeps its
 	// standing growth however fast the player goes.

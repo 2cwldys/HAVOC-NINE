@@ -146,7 +146,9 @@ stock bool:St_GoalLinked(links, held)
 #define ST_HINT_CHAIR    15   // he commands
 #define ST_HINT_FRAME    16
 #define ST_HINT_BARRED   17   // enemy buildings keep the zone
-#define ST_HINT_KINDS    17
+#define ST_HINT_AIM      18   // his gun aims on attack2
+#define ST_HINT_MARK     19   // his class has the target designator
+#define ST_HINT_KINDS    19
 
 #define ST_HINT_GAP      14   // seconds between two cards
 #define ST_HINT_AGAIN    90   // and before the same one comes again

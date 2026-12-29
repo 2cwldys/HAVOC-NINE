@@ -35,6 +35,7 @@
 #include "h9_hands.h" // H9: the generated first-person hands (h9_customhands 1)
 #include "h9_ownweapons.h" // H9: the player's own weapon models over the custom hands copies
 #include "../dlls/ts_weapon_info.h" // H9: which view models are the army guns' (ArmyGunShot)
+#include "h9_aimview.h" // H9: H9Aim_Calm
 #include "parsemsg.h"
 
 Vector g_tsPlayerGunAtt[MAX_PLAYERS_HUD][4];
@@ -1115,6 +1116,15 @@ void CStudioModelRenderer::StudioSetupBones()
 			s = (m_pCurrentEntity->curstate.blending[1] * dadt + m_pCurrentEntity->latched.prevblending[1] * (1.0 - dadt)) / 255.0;
 			StudioSlerpBones(q, pos, q3, pos3, s);
 		}
+	}
+
+	// H9 Strategy: an army gun's shot while its owner aims shows a part of its movement only, or the gun would stand in front of the target
+	// until it comes down (h9_aim.h calm). What is left out goes toward the first idle's first frame.
+	if (m_pCurrentEntity == gEngfuncs.GetViewModel() && H9Aim_Calm() > 0 && ArmyGunShot(m_pRenderModel, pseqdesc->label))
+	{
+		mstudioseqdesc_t* idle = (mstudioseqdesc_t*)((byte*)m_pStudioHeader + m_pStudioHeader->seqindex);
+		StudioCalcRotations(pos2, q2, idle, StudioGetAnim(m_pRenderModel, idle), 0);
+		StudioSlerpBones(q, pos, q2, pos2, H9Aim_Calm());
 	}
 
 	// ENGINE-COMPAT SHIM (cont.81): xash's CL_CompareTimestamps treats animtime deltas

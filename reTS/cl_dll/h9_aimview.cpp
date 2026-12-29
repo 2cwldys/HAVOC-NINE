@@ -115,6 +115,8 @@ void H9Aim_Gun(float* origin, const float* forward, const float* right, const fl
 		origin[i] += k * (g.ahead * forward[i] - g.left * right[i] + g.up * up[i]);
 }
 
+float H9Aim_Calm() { return s_at <= 0 ? 0 : h9aim::Of(s_gun).calm * Eased(); }
+
 float H9Aim_Cross(int weapon)
 {
 	int gun = 0;
