@@ -5717,6 +5717,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  vehicle the seat's number key, 1 to 8)
  st_botsout  /  .botsout         every bot and soldier out of your vehicle
  st_crew  /  .crew               call the idle bots near to its free seats
+ st_passengers  /  .passengers   the AI passengers out, or in again: T in the
+                                 seat, for the driver or the first person
+                                 behind him
 
  Helicopters: the pilot's G drops flares (st_heli_flares,
  st_heli_flare_time).
@@ -9781,6 +9784,9 @@ st_side4_picture          ""         the same, side 4
                                       gun, else a place, and a bot in a better
                                       seat changes places with him; 0: the
                                       nearest free seat
+ st_veh_passengers_out     1          1: the AI passengers of a vehicle a person
+                                      is in get out where it stops for a
+                                      fight; 0: only when told (T in the seat)
  st_veh_take_bot_seat      1          1: a person may take the seat a bot or
                                       soldier holds (st_seats.amxx,
                                       docs\STRATEGY.txt 8.18)

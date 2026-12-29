@@ -4,8 +4,9 @@
  *                 not climb back for a while. Never a person's seat, never an enemy's vehicle.
  *   E GETS IN     a person who boards with E gets the best seat there is: the wheel, else a gun, else a place. The game library gives a
  *                 free one (h9_vehicle.cpp, st_veh_best_seat); a bot in a better one changes places with him here, under way too.
+ *   PASSENGERS    the AI passengers of a vehicle with a person in it get out where it stops for a fight, and at that person's word (T).
  *   CALL A CREW   the free seats behind the wheel are offered to the side's nearest idle bots; the people near are told.
- * Menu rows: st_menu. Keys: st_takeseat, st_botsout, st_crew (also .takeseat, .botsout, .crew in chat).
+ * Menu rows: st_menu. Keys: st_takeseat, st_botsout, st_crew, st_passengers (also .takeseat, .botsout, .crew, .passengers in chat).
  * ASCII only, explicit braces, no warnings. GPLv3.
  */
 
@@ -14,6 +15,7 @@
 #include <st_api>
 #include <st_factory>
 #include <st_seats>
+#include <st_side>
 
 #define PLUGIN  "ST Seats"
 #define VERSION "0.1"
@@ -41,6 +43,10 @@ new Float:g_truck_said[ST_PEOPLE];  // when he was last told about the command t
 new g_cv_best;
 new Float:g_call_from[ST_PEOPLE][3];
 new Float:g_next_call[ST_PEOPLE];
+new g_cv_auto;                      // st_veh_passengers_out
+new g_out_of[ST_PEOPLE], Float:g_out_at[ST_PEOPLE];   // a bot passenger that got out for a person: of which vehicle, when
+new g_out_men[ST_VEH_MAX + 1][8];   // ... and the soldiers, by vehicle
+new g_halves[ST_VEH_MAX + 1], g_hent[ST_VEH_MAX + 1], bool:g_kept[ST_VEH_MAX + 1], Float:g_keptat[ST_VEH_MAX + 1][3];   // half seconds it has stood; which vehicle that is; they were told to get in here
 
 public plugin_precache()
 {
@@ -98,6 +104,9 @@ public plugin_init()
 	register_clcmd("say .takeseat", "cmd_take");
 	register_clcmd("say .botsout", "cmd_out");
 	register_clcmd("say .crew", "cmd_crew");
+	g_cv_auto = register_cvar("st_veh_passengers_out", "1");   // 1: the AI passengers of a person's vehicle get out where it stops for a fight
+	register_clcmd("st_passengers", "cmd_passengers");
+	register_clcmd("say .passengers", "cmd_passengers");
 	set_task(0.5, "watch", _, _, _, "b");
 	register_forward(FM_PlayerPreThink, "fw_think");
 }
@@ -111,6 +120,7 @@ public client_disconnected(id)
 	g_use_at[id] = 0.0;
 	g_board_at[id] = 0.0;
 	g_truck_said[id] = 0.0;
+	g_out_of[id] = 0;
 }
 
 public plugin_end()
@@ -766,9 +776,362 @@ call_crew(id, ent, most = ST_VEH_SEATS)
 	return n;
 }
 
+/* ---- the passengers of a person's vehicle -------------------------------------------------------------------------------------- */
+
+/// The persons in a vehicle: a bit a seat; first: the one in the first of those seats.
+persons_in(ent, &first)
+{
+	new bits = 0, best = 99;
+	first = 0;
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		new seat;
+		if (is_user_connected(p) && !is_user_bot(p) && st_vehicle_seat(p, seat) == ent && seat > 0)
+		{
+			bits |= 1 << (seat - 1);
+			if (seat < best)
+			{
+				best = seat;
+				first = p;
+			}
+		}
+	}
+	return bits;
+}
+
+/// The AI in a vehicle's passenger seats, bots and soldiers. The men at the wheel and at the guns are none.
+ai_passengers(ent, type, crew, out[], most)
+{
+	new n = 0, seat;
+	for (new p = 1; p <= g_maxplayers && n < most; p++)
+	{
+		if (is_user_connected(p) && is_user_bot(p) && st_vehicle_seat(p, seat) == ent && seat > 1 && (crew & (1 << (seat - 1))) && St_VehSeatRole(type, seat) == ST_ROLE_PASSENGER)
+		{
+			out[n++] = p;
+		}
+	}
+	if (st_riders(ent) < 1)
+	{
+		return n;
+	}
+	new list[64], Float:v[3], Float:o[3], Float:at[3], gun = st_gun_man(ent);
+	new m = st_units_list(pev(ent, pev_team), list, sizeof list, ST_UNIT_SOLDIER);
+	pev(ent, pev_vuser4, v);
+	pev(ent, pev_origin, at);
+	for (new i = 0; i < m && n < most; i++)
+	{
+		pev(list[i], pev_origin, o);
+		if (list[i] != gun && list[i] != floatround(v[1]) && (pev(list[i], pev_effects) & EF_NODRAW) && get_distance_f(o, at) < 96.0)
+		{
+			out[n++] = list[i];   // hidden in it, as st_units carries a rider
+		}
+	}
+	return n;
+}
+
+/// What a vehicle has come to: a zone that is not the side's (its number), else an enemy building it knows (ent). false: neither is near.
+bool:place_near(side, const Float:at[3], &zone, &building, name[], len)
+{
+	zone = building = 0;
+	new Float:bd = 99999.0;
+	for (new z = 1; z <= st_zone_count(); z++)
+	{
+		new zname[32], Float:o[3], Float:radius, Float:height, base, start;
+		if (!st_zone_info(z, zname, charsmax(zname), o, radius, height, base, start))
+		{
+			continue;
+		}
+		o[2] = at[2];
+		new Float:d = get_distance_f(o, at);
+		if (St_SeatsZone(st_zone_owner(z), side, floatround(d), floatround(radius)) && d < bd)
+		{
+			bd = d;
+			zone = z;
+			copy(name, len, zname);
+		}
+	}
+	if (zone)
+	{
+		return true;
+	}
+	bd = 1800.0;
+	for (new b = 1; b <= st_building_max(); b++)
+	{
+		new bs, e, kind, bool:alive, bool:ready, Float:o[3];
+		if (!st_building_info(b, bs, e, kind, alive, ready) || !alive || bs < 1 || !St_IsFoe(side, bs) || !pev_valid(e) || !st_side_knows_building(side, b))
+		{
+			continue;
+		}
+		pev(e, pev_origin, o);
+		o[2] = at[2];
+		if (get_distance_f(o, at) < bd)
+		{
+			bd = get_distance_f(o, at);
+			building = e;
+		}
+	}
+	copy(name, len, building ? "an enemy building" : "");
+	return building > 0;
+}
+
+/// The enemies near a point, players and soldiers; where: the nearest one.
+foes_at(side, const Float:at[3], Float:reach, Float:where[3])
+{
+	new n = 0, list[64], Float:o[3], Float:bd = reach;
+	for (new foe = St_NextFoe(side, 0); foe; foe = St_NextFoe(side, foe))
+	{
+		new m = st_units_list(foe, list, sizeof list, ST_UNIT_SOLDIER);
+		for (new i = 1; i <= g_maxplayers + m; i++)
+		{
+			new e = i <= g_maxplayers ? i : list[i - g_maxplayers - 1];
+			if (i <= g_maxplayers ? (!is_user_alive(e) || st_side(e) != foe) : !pev_valid(e))
+			{
+				continue;
+			}
+			pev(e, pev_origin, o);
+			new Float:d = get_distance_f(o, at);
+			if (d <= reach)
+			{
+				n++;
+				if (d <= bd)
+				{
+					bd = d;
+					where = o;
+				}
+			}
+		}
+	}
+	return n;
+}
+
+/// The AI passengers get out and fight for what is here; with nothing near they stay about the vehicle. How many; name: for what.
+passengers_out(ent, h, type, crew, name[], len)
+{
+	new who[8], n = ai_passengers(ent, type, crew, who, sizeof who), side = pev(ent, pev_team), zone, building, Float:at[3], Float:foe[3], seat;
+	name[0] = 0;
+	if (n < 1)
+	{
+		return 0;
+	}
+	pev(ent, pev_origin, at);
+	place_near(side, at, zone, building, name, len);
+	new bool:foes = !zone && !building && foes_at(side, at, 1500.0, foe) > 0;
+	new Float:now = get_gametime(), men = 0, out = 0;
+	arrayset(g_out_men[h], 0, sizeof g_out_men[]);
+	for (new i = 0; i < n; i++)
+	{
+		new p = who[i];
+		if (p <= g_maxplayers)
+		{
+			g_call_veh[p] = 0;
+			release(p);
+			if (st_vehicle_seat(p, seat) == ent)
+			{
+				st_vehicle_unboard(p);
+			}
+			if (st_vehicle_seat(p, seat) == ent)
+			{
+				continue;   // no room beside it
+			}
+			g_out_of[p] = ent;
+			g_out_at[p] = now;
+			g_held[p] = now + float(ST_SEATS_FIGHT_SECS);   // the AI commander lets them fight here first
+		}
+		else
+		{
+			g_out_men[h][men++] = p;
+		}
+		out++;
+		if (zone)
+		{
+			st_unit_order(p, ST_ORDER_CAPTURE, at, zone);
+		}
+		else if (building)
+		{
+			st_unit_order(p, ST_ORDER_ATTACK, at, building);
+		}
+		else if (foes)
+		{
+			st_unit_order(p, ST_ORDER_ATTACKMOVE, foe, 0);
+		}
+		else
+		{
+			st_unit_order(p, ST_ORDER_DEFEND, at, 0);
+		}
+	}
+	return out;
+}
+
+/// Those who got out of a vehicle for a person get in again. How many come.
+passengers_in(id, ent, h, type, crew)
+{
+	new n = 0, room = 0, Float:at[3], Float:o[3], Float:now = get_gametime(), seat;
+	pev(ent, pev_origin, at);
+	for (new s = 2; s <= g_count[type]; s++)
+	{
+		room += (St_VehSeatRole(type, s) == ST_ROLE_PASSENGER && !(crew & (1 << (s - 1)))) ? 1 : 0;
+	}
+	room -= st_riders(ent);
+	for (new p = 1; p <= g_maxplayers && n < room; p++)
+	{
+		if (g_out_of[p] != ent || now - g_out_at[p] > 240.0 || !is_user_alive(p) || !is_user_bot(p) || st_side(p) != st_side(id) || st_vehicle_seat(p, seat))
+		{
+			continue;
+		}
+		pev(p, pev_origin, o);
+		if (get_distance_f(o, at) > 2500.0 || st_unit_order(p, ST_ORDER_BOARD, at, ent) != ST_ORDER_GIVEN)
+		{
+			continue;
+		}
+		g_out_of[p] = 0;
+		g_held[p] = 0.0;
+		g_call_veh[p] = ent;
+		g_call_by[p] = id;
+		g_call_at[p] = now;
+		g_call_in[p] = true;
+		g_call_from[p] = at;
+		n++;
+	}
+	for (new i = 0; i < sizeof g_out_men[] && n < room; i++)
+	{
+		new e = g_out_men[h][i], s, order, groups, Float:pt[3];
+		g_out_men[h][i] = 0;
+		if (e <= g_maxplayers || !pev_valid(e) || !st_unit_info(e, s, order, pt, groups) || s != st_side(id))
+		{
+			continue;
+		}
+		pev(e, pev_origin, o);
+		if (get_distance_f(o, at) <= 2500.0 && st_unit_order(e, ST_ORDER_BOARD, at, ent) == ST_ORDER_GIVEN)
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+/// Every half second: a vehicle with a person and AI passengers in it that stands where there is a fight.
+passengers_watch()
+{
+	new most = min(st_vehicle_max(), ST_VEH_MAX);
+	for (new h = 1; h <= most; h++)
+	{
+		new ent, type, side, bool:alive, crew, Float:hp, Float:maxhp, Float:v[3], Float:at[3], first;
+		if (!st_vehicle_info(h, ent, type, side, alive, crew, hp, maxhp) || !alive || !pev_valid(ent) || type < 1 || type > ST_VEH_TYPES || type == ST_VEH_WALKER)
+		{
+			g_hent[h] = 0;
+			continue;
+		}
+		if (g_hent[h] != ent)
+		{
+			g_hent[h] = ent;
+			g_halves[h] = 0;
+			g_kept[h] = false;
+			arrayset(g_out_men[h], 0, sizeof g_out_men[]);
+		}
+		pev(ent, pev_velocity, v);
+		pev(ent, pev_origin, at);
+		g_halves[h] = vector_length(v) < 60.0 ? g_halves[h] + 1 : 0;
+		if (g_kept[h] && get_distance_f(at, g_keptat[h]) > 800.0)
+		{
+			g_kept[h] = false;
+		}
+		if (g_halves[h] < 4 || g_kept[h] || !persons_in(ent, first) || (flyer(type) && airborne(ent)))
+		{
+			continue;
+		}
+		new who[8];
+		if (ai_passengers(ent, type, crew, who, sizeof who) < 1)
+		{
+			continue;
+		}
+		new Float:home[3], Float:yaw, Float:bb[4], Float:radius, Float:foe[3], zone, building, name[32];
+		st_base_info(side, home, yaw, bb, radius);
+		home[2] = at[2];
+		new bool:place = place_near(side, at, zone, building, name, charsmax(name)), foes = place ? 0 : foes_at(side, at, 1500.0, foe);
+		if (!St_SeatsEmpty(g_halves[h], place, foes, get_distance_f(home, at) < floatmax(radius, 3500.0), g_kept[h]))
+		{
+			continue;
+		}
+		new n = passengers_out(ent, h, type, crew, name, charsmax(name));
+		if (n > 0)
+		{
+			tell_out(ent, n, name);
+		}
+	}
+}
+
+/// The persons aboard read who got out, and what for.
+tell_out(ent, n, const name[])
+{
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		new seat;
+		if (is_user_connected(p) && !is_user_bot(p) && st_vehicle_seat(p, seat) == ent)
+		{
+			st_notify(p, ST_NK_VEHICLE, ST_NL_INFO | ST_NF_GOOD | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Passengers", "", "%d passenger%s out%s%s.", n, n == 1 ? " gets" : "s get", name[0] ? ": " : "", name);
+		}
+	}
+	log_amx("[STRATEGY] vehicle %d with a person in it: %d passengers out (%s).", ent, n, name[0] ? name : "nothing near");
+}
+
+/// T in a seat, st_passengers, .passengers: the AI passengers out, or in again.
+public cmd_passengers(id)
+{
+	new seat, crew, first, name[32];
+	new ent = is_user_alive(id) ? st_vehicle_seat(id, seat) : 0;
+	new type = ent ? own_vehicle(id, ent, crew) : 0, h = ent ? st_vehicle_of(ent) : 0;
+	if (!type || h < 1 || h > ST_VEH_MAX)
+	{
+		refuse(id, "Sit in a vehicle of your side for that.");
+		return PLUGIN_HANDLED;
+	}
+	new persons = persons_in(ent, first);
+	if (!St_SeatsBoss(seat, persons))
+	{
+		refuse(id, "Whoever sits before you gives that order.");
+		return PLUGIN_HANDLED;
+	}
+	if (flyer(type) && airborne(ent))
+	{
+		refuse(id, "Nobody gets out in the air.");
+		return PLUGIN_HANDLED;
+	}
+	new who[8];
+	if (ai_passengers(ent, type, crew, who, sizeof who) > 0)
+	{
+		new n = passengers_out(ent, h, type, crew, name, charsmax(name));
+		if (n > 0)
+		{
+			tell_out(ent, n, name);
+		}
+		else
+		{
+			refuse(id, "There is no room to get out here.");
+		}
+		return PLUGIN_HANDLED;
+	}
+	new n = passengers_in(id, ent, h, type, crew);
+	g_kept[h] = true;   // they stay in until it has driven on
+	pev(ent, pev_origin, g_keptat[h]);
+	if (n > 0)
+	{
+		st_notify(id, ST_NK_VEHICLE, ST_NL_INFO | ST_NF_GOOD | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Passengers", "", "%d passenger%s in.", n, n == 1 ? " gets" : "s get");
+		log_amx("[STRATEGY] vehicle %d: %d passengers told to get in again.", ent, n);
+	}
+	else
+	{
+		call_crew(id, ent);   // nobody of its own is about: whoever is near
+	}
+	return PLUGIN_HANDLED;
+}
+
 public watch()
 {
 	new Float:now = get_gametime();
+	if (get_pcvar_num(g_cv_auto) && st_active() && st_phase() == ST_PHASE_PLAY)
+	{
+		passengers_watch();
+	}
 	for (new p = 1; p <= g_maxplayers; p++)
 	{
 		new where, sits = is_user_connected(p) ? st_vehicle_seat(p, where) : 0;

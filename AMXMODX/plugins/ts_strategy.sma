@@ -4681,6 +4681,7 @@ public tsm_armed(id)
 	{
 		place_player(id, h);
 	}
+	g_home[id] = side;   // where the wave puts him is his place: home_update has no say in it
 	if (g_sp_stock[h] > 0)
 	{
 		g_sp_stock[h]--;   // at once, so that a whole wave cannot take more than is there
