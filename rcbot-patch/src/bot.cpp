@@ -14660,8 +14660,8 @@ bool CBot::StratAims() const
 	return gBotGlobals.IsMod(MOD_TS) && StratOn() && !IsRoamer() && CVAR_GET_FLOAT("rcbot_st_aim") > 0.0f;
 }
 
-// Where the head (or the chest) of a man's model is in the pose he stands in. A soldier who crouches behind sandbags keeps the box of one who stands, and
-// the rounds aimed at the box's chest went over him. false: his model has no such part, or it lies outside his box (aim at the box then).
+// Where the head (or the chest) of a man's model is in the pose he is in, whatever his box and his view_ofs say (a guard's are 47 units over his head,
+// CHANGE 68). false: his model has no such part, or it lies outside his box (aim at the box then).
 static bool BodyPart(const edict_t* pEnemy, const bool bHead, Vector& vAt)
 {
 	struct HitBox   // mstudiobbox_t of the model's file: the dlls' own studio.h has only its head
@@ -14698,6 +14698,32 @@ static bool BodyPart(const edict_t* pEnemy, const bool bHead, Vector& vAt)
 				part.head = static_cast<short>(pBox[i].bone);
 			if (pBox[i].group == 2 && part.chest < 0)
 				part.chest = static_cast<short>(pBox[i].bone);
+		}
+
+		// a model whose boxes have no groups (the neutral defenders' soldier has 30, all of group 0): by its bones' names (CHANGE 68)
+		if (part.head < 0 || part.chest < 0)
+		{
+			constexpr int BONE_BYTES = 112;   // mstudiobone_t of the model's file; its name comes first, 32 characters
+			const char* const pBones = reinterpret_cast<const char*>(pHead) + pHead->boneindex;
+			const bool bHead0 = part.head < 0, bChest0 = part.chest < 0;
+			float fMost = 0.0f;
+
+			for (int i = 0; i < pHead->numhitboxes; i++)
+			{
+				if (pBox[i].bone < 0 || pBox[i].bone >= pHead->numbones)
+					continue;
+
+				const char* const szBone = pBones + BONE_BYTES * pBox[i].bone;
+				const float fBulk = (pBox[i].high[0] - pBox[i].low[0]) * (pBox[i].high[1] - pBox[i].low[1]) * (pBox[i].high[2] - pBox[i].low[2]);
+
+				if (bHead0 && part.head < 0 && std::strstr(szBone, "Head") != nullptr)
+					part.head = static_cast<short>(pBox[i].bone);
+				if (bChest0 && std::strstr(szBone, "Spine") != nullptr && fBulk > fMost)
+				{
+					part.chest = static_cast<short>(pBox[i].bone);
+					fMost = fBulk;
+				}
+			}
 		}
 	}
 
@@ -14748,6 +14774,8 @@ Vector CBot::StratAimAt(const edict_t* pEnemy, const float fLead)
 			vAt = m_bStratHead ? pEnemy->v.origin + pEnemy->v.view_ofs : EntityOrigin(pEnemy);
 			if (!m_bStratHead)
 				vAt.z += pEnemy->v.size.z * fight::CHEST;
+			else   // a guard's view_ofs is far over his head (CHANGE 68)
+				vAt.z = std::min(vAt.z, pEnemy->v.absmax.z - 6.0f);
 		}
 
 		UTIL_TraceLine(GetGunPosition(), vAt, dont_ignore_monsters, dont_ignore_glass, m_pEdict, &tr);

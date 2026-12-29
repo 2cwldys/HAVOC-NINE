@@ -88,6 +88,7 @@ with this install -- with additive changes:
  33. Strategy: bots walk round buildings, stand to fire at the body they see, and burst by the army guns' spread (see CHANGE 63)
  34. Strategy with the infantry's own movement (st_move 1): no stunts; a sprint on the way, a crouch to fire, lying down at a post (see CHANGE 66)
  35. Strategy: a vehicle that moves is not walked round as a parked one, and no bot jumps at a building on its way round it (see CHANGE 64)
+ 36. Strategy: bots hit the head of a neutral defender when only his head shows (see CHANGE 68)
 
 Win32, MetaMod Release, MSVC v145.
 
@@ -1914,6 +1915,23 @@ a bot did not get on beside a building or a parked vehicle; before, each was a j
 too). Not tried with real players.
 
 ===============================================================================
+CHANGE 68: STRATEGY -- A GUARD'S HEAD IS NOT WHERE HE LOOKS FROM (rcbot-ts-guardaim.patch)
+===============================================================================
+
+    bot.cpp (BodyPart, StratAimAt)
+
+Where only the head of a man shows, a bot aims at it (CHANGE 63). The model of the neutral defenders (models\player\soldier) has no hit groups, so its head
+was not found and the place he looks from was taken: 109 units over his feet, 47 over his head. Every such round went over him. In two matches those
+were 51 of 378 rounds at defenders: 2 met one, against 251 of the 327 at the chest. (They do not crouch: they stand behind their sandbags.)
+
+The head and the chest of a model without hit groups are found by the names of its bones now. Where that fails too the aim is never over the box.
+
+Tested: h9_st_rustwater, bots of one side set 700 to 1300 units from the defenders, every second one where only a head shows, the aim changed over
+every 20 seconds in the same run, three runs: at the head 0 of 70 rounds met one before and 34 of 52 after, at the
+chest 99 of 124 and 292 of 349. Counted along the view as the round left, without the gun's spread. In half of the first run the defenders were put into a
+crouched pose by the test. Not tried with real players.
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1975,14 +1993,15 @@ REBUILDING
     git apply rcbot-ts-exposed.patch
     git apply rcbot-ts-armyguns.patch
     git apply rcbot-ts-ways.patch
+    git apply rcbot-ts-guardaim.patch
     MSBuild dlls\HPB_bot.vcxproj /t:Rebuild /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The fifty-four together give, file for file, the source in src\ but for CHANGE 66;
+In this order. The fifty-five together give, file for file, the source in src\ but for CHANGE 66;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
-apply those to the working tree, without --index (all fifty-four applied to the working
+apply those to the working tree, without --index (all fifty-five applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of all fifty-four, CHANGE 64 included.
+the build of all fifty-five, CHANGE 68 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).
