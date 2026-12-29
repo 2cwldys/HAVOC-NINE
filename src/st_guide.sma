@@ -878,8 +878,8 @@ choose(id, side, Float:now)
 		b_src = ST_GS_HERE;
 		b_ent = b_flags = 0;
 		b_at = Float:{0.0, 0.0, 0.0};
-		copy(b_title, charsmax(b_title), "Pick a spawn point");
-		copy(b_line, charsmax(b_line), "click one, or press its number");
+		copy(b_title, charsmax(b_title), "You come back by yourself");
+		copy(b_line, charsmax(b_line), "or choose where below");
 		if (g_key[id] != b_key || g_kind[id] != b_kind)
 		{
 			take(id, now, 0);

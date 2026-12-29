@@ -29879,7 +29879,10 @@ public task_go_live()
 	show_hudmessage(0, " ");
 
 	set_hudmessage(0, 255, 0, -1.0, 0.32, 0, 0.0, 1.5, 0.0, 0.3, 4);
-	h9vgui_alert(0, "tsm.live", H9V_NOTICE_BANNER, "LIVE", 0, 255, 0, 0.32, 1.5, 0.3);
+	if (!equal(g_mode_name, "strategy"))   // there a commander is voted for now, and everybody stands still
+	{
+		h9vgui_alert(0, "tsm.live", H9V_NOTICE_BANNER, "LIVE", 0, 255, 0, 0.32, 1.5, 0.3);
+	}
 
 	// A fresh round is not sudden death, whatever the last one ended as.
 	g_sudden = false;

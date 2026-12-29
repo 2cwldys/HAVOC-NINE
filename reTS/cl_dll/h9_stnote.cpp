@@ -473,7 +473,8 @@ void DrawLeftAndCentre(const Metrics& m, float now, cmdui::Ui* ui)
 		const int w = ClampI((int)(300.0f * m.s + 0.5f), 200, MaxI(200, W * 30 / 100));
 		const int x = 10;
 		int y = H * 20 / 100;
-		bool show = true;
+		// before the countdown a side has neither credits nor zones: a panel of zeros says nothing (the vote is on its own strip)
+		bool show = s_status.pool > 0 || s_status.zonesUs > 0 || s_status.zonesThem > 0 || s_status.commander[0];
 		if (TabletFresh() && s_tabPanel.x < x + w + 6)
 			show = false;
 		int cx, cy, cw, ch;

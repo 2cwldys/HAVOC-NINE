@@ -143,7 +143,7 @@ int main(int argc, char** argv)
 		{"order", G_ATTACK, F_PLACE | F_ORDER, "Attack the mark", "the commander's order", 9100, "Tank: driver", "{f} {b} drive   {l} {r} steer   {j} brake   [2] the gun   {c} camera   {u} out"},
 		{"heal", G_HEAL, F_PLACE, "Heal Enforcer 11", "wounded", 420, "Wounded near you", "Take the medpack in hand and press {a} close to him. {A} heals yourself."},
 		{"destroy", G_DESTROY, F_PLACE, "Destroy the Vehicle Factory", "it keeps B from being taken (one of several)", 2600, "Helicopter: pilot", "{j} up   {d} down   {f} {b} forward, back   the nose follows the mouse   {u} out: you fall"},
-		{"spawn", G_SPAWN, 0, "Pick a spawn point", "click one, or press its number", -1, "Tank: gunner", "{a} fires, the mouse aims   [1] the wheel: a bot there changes places with you   {c} camera   {u} out"},
+		{"spawn", G_SPAWN, 0, "You come back by yourself", "or choose where below", -1, "Tank: gunner", "{a} fires, the mouse aims   [1] the wheel: a bot there changes places with you   {c} camera   {u} out"},
 	};
 	for (const Shot& q : shots)
 	{
