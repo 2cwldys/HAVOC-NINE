@@ -2884,7 +2884,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
 
 13.3 How long a match will take -- an honest note
   * By tickets (st_win_mode 1): st_match_time is the ceiling. Measured with AI commanders and 24 and 23 bots a side on
-    Rustwater (2026-12-29): 132 tickets a side, two changes of the lead, won on tickets after 27:00 with 15 to 0. The deaths
+    Rustwater (2026-12-29), 132 tickets a side, both won on tickets: 27:00 (15 to 0, the lead changed twice) and 23:09 (0 to 1,
+    the loser 36 ahead at 12 minutes, until the other side's final push took its zones). The deaths
     are 1 to 2 a minute a side in the first ten minutes and 4 to 6 later, so few tickets go early. With the older rules the
     same sides stood at 4 zones to 4 after 20 minutes, no goal of either near. People die at another pace than bots:
     st_match_tickets_perplayer is the number to change after the first evenings.
