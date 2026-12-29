@@ -153,11 +153,13 @@ inline void Count(char* out, const char* store, int id)
 		out[id - 1]++;
 }
 
-// The commander's business, in cl_h9_st_simple's view of a plain soldier: the notice goes to the history without a toast or a sound.
+// The commander's business, and who comes into the game, in cl_h9_st_simple's view of a plain soldier: the notice goes to the history without a toast or a sound.
 inline bool Quiet(const h9note::Note& n)
 {
 	if (n.Level() != h9note::LEVEL_INFO || (n.flags & (h9note::F_PERSONAL | h9note::F_GOOD)) != 0)
 		return false;
+	if (n.kind == h9note::K_INFO && strstr(n.detail, " has joined the game"))
+		return true;
 	return n.kind == h9note::K_BUILDING || n.kind == h9note::K_NODE || n.kind == h9note::K_CREDITS || n.kind == h9note::K_RESEARCH || n.kind == h9note::K_FACTORY
 		|| n.kind == h9note::K_SQUAD || n.kind == h9note::K_COMMAND || n.kind == h9note::K_TRUCK;
 }
@@ -291,12 +293,13 @@ struct Painter
 		const float beat = 0.5f + 0.5f * sinf(now * 3.0f);
 		if (own && !edge)
 		{
-			// corners round it, and its word over it
+			// corners round it and the distance under it, and its word over it
 			const float b = r + ui.S(9) + ui.S(3) * beat, l = ui.S(9), w = fmaxf(2, ui.S(2.5f));
 			for (int i = 0; i < 4; i++)
 			{
 				const float sx = i & 1 ? 1.0f : -1.0f, sy = i & 2 ? 1.0f : -1.0f;
-				const cmdui::Pt p[3] = {{cx + sx * (b - l), cy + sy * b}, {cx + sx * b, cy + sy * b}, {cx + sx * b, cy + sy * (b - l)}};
+				const float bx = fmaxf(b, ui.S(30)), y = cy + sy * b + (i & 2 ? ui.S(18) : 0);
+				const cmdui::Pt p[3] = {{cx + sx * (bx - l), y}, {cx + sx * bx, y}, {cx + sx * bx, y - sy * l}};
 				ui.Stroke(p, 3, w, cmdui::ORANGE, 255);
 			}
 			Caps(t, sizeof(t), g.title);
@@ -380,7 +383,7 @@ struct Painter
 
 	float CardW(const Hint& h, float* tall)
 	{
-		const float most = ui.S(620);
+		const float most = fmaxf(ui.S(400), fminf(ui.S(700), ui.G().Width() - ui.S(1040))); // clear of the vehicle's cluster at the lower right
 		float used = 0;
 		const float t = Words(h.text, 0, 0, most, false, &used);
 		if (tall)

@@ -965,7 +965,7 @@ message()
 {
 	if (!g_msg)
 	{
-		g_msg = get_user_msgid("H9StNote");
+		g_msg = engfunc(EngFunc_RegUserMsg, "H9StNote", -1);
 	}
 	return g_msg;
 }

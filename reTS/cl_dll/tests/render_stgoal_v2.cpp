@@ -97,6 +97,11 @@ static void Rules()
 	CHECK(Quiet(n));
 	n.flags = h9note::F_PERSONAL;
 	CHECK(!Quiet(n));
+	n.flags = 0, n.kind = h9note::K_INFO;
+	CHECK(!Quiet(n));
+	snprintf(n.detail, sizeof(n.detail), "Noor has joined the game");
+	CHECK(Quiet(n));
+	n.detail[0] = 0;
 	n.flags = h9note::LEVEL_WARN;
 	CHECK(!Quiet(n));
 	n.flags = 0, n.kind = h9note::K_ZONE;
@@ -173,7 +178,7 @@ int main(int argc, char** argv)
 		snprintf(h.title, sizeof(h.title), "%s", q.hint);
 		Keys(q.text, h.text, sizeof(h.text), nullptr, nullptr);
 		float tall = 0;
-		CHECK(p.CardW(h, &tall) <= ui.S(670) && tall <= ui.S(150));
+		CHECK(p.CardW(h, &tall) <= ui.S(750) && tall <= ui.S(150));
 		p.Card(h, H * 0.80f, 1);
 		char name[96];
 		snprintf(name, sizeof(name), "/stgoal_%s_%dx%d.ppm", q.name, W, H);

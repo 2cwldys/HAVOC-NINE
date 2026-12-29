@@ -3900,7 +3900,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   by st_guide), and the AI commander's "Suggestion" (3.8) only to those without a goal.
   THE PLAIN VIEW (cl_h9_st_simple 1; client only). For everybody but the commander, on a server that names goals: no NEXT WAVE strip while alive (the
   respawn screen has it), no dots for where the AI units go (world and radar), ore nodes marked only within 2400 units (the map has all), and
-  the commander's business (a frame placed, a vehicle ordered, research, credits, his orders: the calm ones only, no loss and no attack) goes
+  the commander's business (a frame placed, a vehicle ordered, research, credits, his orders: the calm ones only, no loss and no attack) and who joins the game go
   to the notices' history without a popup. 0: everything as before. Whoever takes the command sees everything at once.
   WIRE: H9StNote ops 20 (goal) and 21 (hint) to a game with _h9stn 4 or more (cl_h9_st_ui 1 and cl_h9_st_notices 1); the bytes are in
   st_guide.sma. An older game gets neither and keeps every old line. amx_st_goals prints each player's goal. st_goal 2 gives bots one too (tests).
