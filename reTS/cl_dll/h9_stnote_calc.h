@@ -596,11 +596,20 @@ struct Sides
 	bool running = false;         // the match is on: a pick is a late join
 	int out = 0;                  // the sides that are out of the match, a bit a side (1: side 1); 0 also from a server that does not say
 	int holding = 0;              // the side whose total victory runs down, 0 none or not said
+	// a match won by tickets (the server's st_win_mode 1)
+	bool score = false;
+	int tickets[5] = {};          // each side's match tickets left
+	int bleeds = 0;               // the sides that lose some for holding fewer zones, a bit a side
+	int left = -1;                // seconds to the time limit when it was said, -1 none
+	float at = 0.0f;              // when that was (the client's clock; H9StNote sets it)
+	int Left(float now) const { const int l = left - (int)(now > at ? now - at : 0.0f); return left < 0 ? -1 : (l > 0 ? l : 0); }
 };
 
 // byte commander 1, byte commander 2 (255 the AI commander), byte zones 1, byte zones 2, byte gap (255 no rule), byte flags (1 the match is on);
 // where more than two play, after them: byte sides (3 or 4), byte commander 3, byte commander 4, byte zones 3, byte zones 4; and then, from a
-// server that says it: byte the sides that are out (a bit a side), byte the side whose total victory runs down (0 none)
+// server that says it: byte the sides that are out (a bit a side), byte the side whose total victory runs down (0 none). In a match won by tickets
+// the byte sides is there for two as well (2, with nothing of the third and fourth), and last come: byte 1, short seconds left (-1 no limit),
+// byte the sides that bleed (a bit a side), and a short a side, its tickets
 inline bool ParseSides(const void* buf, int size, Sides& o)
 {
 	if (!buf || size <= 0 || size > MSG_MAX)
@@ -618,7 +627,8 @@ inline bool ParseSides(const void* buf, int size, Sides& o)
 	auto slot = [](int c) { return c <= 128 || c == SIDE_AI; };
 	if (!r.ok || !slot(s.commander[1]) || !slot(s.commander[2]))
 		return false;
-	if (r.i < r.n && r.Byte() >= 3)
+	const int many = r.i < r.n ? r.Byte() : 0;
+	if (many >= 3)
 	{
 		s.commander[3] = r.Byte();
 		s.commander[4] = r.Byte();
@@ -633,6 +643,17 @@ inline bool ParseSides(const void* buf, int size, Sides& o)
 			if (s.holding > 4)
 				s.holding = 0;
 		}
+	}
+	if (many >= 2 && many <= 4 && r.i < r.n && r.Byte() == 1)
+	{
+		auto shortS = [&r]() { const int v = r.Byte() | (r.Byte() << 8); return v >= 32768 ? v - 65536 : v; };
+		s.left = shortS();
+		s.bleeds = r.Byte() & 15;
+		for (int k = 1; k <= many; k++)
+			s.tickets[k] = shortS();
+		if (!r.ok)
+			return false;
+		s.score = true;
 	}
 	s.gap = gap == 255 ? -1 : gap;
 	s.running = (flags & 1) != 0;
