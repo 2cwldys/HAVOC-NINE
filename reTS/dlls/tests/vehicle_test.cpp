@@ -1093,6 +1093,16 @@ static void TestRiders()
 // reaches, nor with the hull 15 degrees nose up or down.
 static void TestGunnerSees()
 {
+	// the Anti-Tank Gun's eye is before its sight's lens (export-weapons/strategy/buildings/atgun/shape.mjs: 12.1 ahead, 53.6 up, 2.3 round) however
+	// the gun is laid, and over the shield's lower wings
+	const TowerGun& at = *TowerGunOf(TOWER_AT);
+	for (float p = at.down; p <= at.up; p += 1)
+	{
+		float ahead, left, up;
+		TowerEye(at, p, ahead, left, up);
+		const float s = sinf(p * RAD), c = cosf(p * RAD), x = 12.1f - at.pin[0], z = 53.6f - at.pin[1] - 2.3f;
+		Expect(ahead > at.pin[0] + x * c - z * s + 2 && up > 51, "the Anti-Tank Gun's gunner looks from before its sight");
+	}
 	const Type& t = TypeOf(TYPE_TANK);
 	for (int yaw = -180; yaw < 180; yaw += 30)
 	{
