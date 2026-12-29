@@ -181,6 +181,7 @@ new g_sj[ST_SIDES + 1], g_sji[ST_SIDES + 1], Float:g_sjat[ST_SIDES + 1][3], g_sj
 new g_spn[ST_SIDES + 1][ST_ASP_BUILD + 1], g_spdist[ST_SIDES + 1];
 // the zone for each of those that is nearer than the spawn point (st_zone_spawns, 0 none), how far each is, and the vehicles at the base without a crew
 new bool:g_2van[ST_SIDES + 1];   // the second group is a vanguard: its zone opens when the attack's falls (st_ai_tempo)
+new bool:g_retake[ST_SIDES + 1], g_cv_retake;   // the attack is after the key zone, which the enemy holds: all together, from its own nearest zone (st_ai_retake)
 new g_zsp[ST_SIDES + 1][ST_ASP_BUILD + 1], g_zspd[ST_SIDES + 1][ST_ASP_BUILD + 1], g_zback[ST_SIDES + 1], g_spd[ST_SIDES + 1][ST_ASP_BUILD + 1], g_vidle[ST_SIDES + 1];
 new g_frn[ST_SIDES + 1], g_fre[ST_SIDES + 1][SA_FRAMES];
 new g_front[ST_SIDES + 1];                    // its zone nearest the enemy's base
@@ -424,6 +425,7 @@ public plugin_init()
 	g_cv_spawns   = register_cvar("st_ai_spawns",       "1");    // 1: its dead bots come back where they are needed, and a respawn wave saves a place; 0: at the front, as before
 	g_cv_march    = register_cvar("st_ai_march",        "1");    // 1: men on a long way wait for each other, turn on mutants together and go round known nests
 	g_cv_muster   = register_cvar("st_ai_muster",       "0");    // 1: an attack from far away gathers at the barracks first, then at the rally point
+	g_cv_retake   = register_cvar("st_ai_retake",       "0");    // 1: when the enemy holds the key zone the attack on it gathers at the side's own nearest zone and leaves as one; 0: as before
 	g_cv_pack     = register_cvar("st_ai_pack",         "1");    // 1: the men of an attack walk in fives, and it keeps men enough before others build or go elsewhere; 0: as before
 	g_cv_old      = register_cvar("st_ai_oldplan",      "0");    // tests only: this side (3: both) plays the plan of before (no phases, posts or judging)
 	g_cv_vwait    = register_cvar("st_ai_veh_wait",     "40");   // seconds a gunner sits in a vehicle that stands with no enemy near (the driver of a stuck one: twice that); 0: for ever
@@ -6065,7 +6067,8 @@ op_pick(side)
 		worth = max(worth - min(bars, 6) * 5, 20);
 		new foes = max(g_zmem[side][z] / 10, st_zone_defenders(z)) + min(bars, 5);
 		new far = odds(side, op_key(ST_AIT_ZONE, z), own, foes);
-		new s = StAi_TargetScore(ST_AIT_ZONE, worth, steps_from_ours(side, at), foes, fail_count(side, op_key(ST_AIT_ZONE, z)), lead, aggr) + random(12) - far;
+		new fails = (z == st_key_zone() && retakes(side)) ? 0 : fail_count(side, op_key(ST_AIT_ZONE, z));   // it is tried again: the match is lost with it
+		new s = StAi_TargetScore(ST_AIT_ZONE, worth, steps_from_ours(side, at), foes, fails, lead, aggr) + random(12) - far;
 		if (push && (g_pdry[side] & 1))
 		{
 			s += 700;   // the last wave got nowhere against his base: this one takes ground from him, the next goes there again
@@ -6291,6 +6294,13 @@ bool:op_lives(side)
 }
 
 /// Whether it goes for the enemy's truck and barracks now, by tickets (assault_job).
+/// Whether the enemy holds the key zone of a match by tickets and the side goes for it all together (st_ai_retake).
+bool:retakes(side)
+{
+	new z = st_key_zone();
+	return z > 0 && !oldplan(side) && by_tickets() && get_pcvar_num(g_cv_retake) > 0 && St_IsFoe(side, st_zone_owner(z));
+}
+
 bool:assaulting(side)
 {
 	return storms(side) && by_tickets() && get_pcvar_num(g_cv_assault) > 0;
@@ -6773,7 +6783,7 @@ op_job(side, Float:now)
 	{
 		next = ST_AIO_GO;            // his base is a walk of minutes: they are on their way
 	}
-	if ((g_push[side] || zoned || assaulting(side)) && g_op[side] == ST_AIO_GATHER && next == ST_AIO_NONE && (near >= 3 || (assaulting(side) && g_ohave[side] >= 8)))
+	if ((g_push[side] || zoned || assaulting(side)) && g_op[side] == ST_AIO_GATHER && next == ST_AIO_NONE && (near >= (g_retake[side] ? ST_RETAKE_MEN : 3) || (assaulting(side) && g_ohave[side] >= 8)))
 	{
 		next = ST_AIO_GO;            // it never came together: who is there goes, the others after them
 	}
@@ -6979,7 +6989,7 @@ second_job(side, Float:now)
 	new z = g_2zone[side];
 	if (!z)
 	{
-		if (g_stormto[side] > 0.0 || (g_push[side] && g_okind[side] != ST_AIT_ZONE) || now < g_2next[side] || (g_op[side] != ST_AIO_GATHER && g_op[side] != ST_AIO_GO) || g_danger[side] >= 40)
+		if (g_retake[side] || g_stormto[side] > 0.0 || (g_push[side] && g_okind[side] != ST_AIT_ZONE) || now < g_2next[side] || (g_op[side] != ST_AIO_GATHER && g_op[side] != ST_AIO_GO) || g_danger[side] >= 40)
 		{
 			return;
 		}
@@ -7109,13 +7119,14 @@ op_begin(side)
 	best = way_steps(f, from, g_oat[side]);
 	new Float:base[3];
 	base = from;
-	new zones = min(st_zone_count(), ST_MAX_ZONES), bool:assault = assaulting(side), Float:walk = -1.0;
+	new zones = min(st_zone_count(), ST_MAX_ZONES), bool:assault = assaulting(side), Float:walk = -1.0, home[40];
+	copy(home, charsmax(home), "the base");
 	for (new z = 1; z <= zones; z++)
 	{
 		if (st_zone_owner(z) == side && !(g_okind[side] == ST_AIT_ZONE && z == g_oid[side]))
 		{
-			new name[4], Float:at[3], Float:radius, Float:height, zb, start;
-			st_zone_info(z, name, charsmax(name), at, radius, height, zb, start);
+			new full[40], Float:at[3], Float:radius, Float:height, zb, start;
+			st_zone_info(z, full, charsmax(full), at, radius, height, zb, start);
 			new s = way_steps(f, at, g_oat[side]);
 			if (assault)
 			{
@@ -7133,12 +7144,14 @@ op_begin(side)
 			{
 				best = s;
 				from = at;
+				copy(home, charsmax(home), full);
 			}
 		}
 	}
+	g_retake[side] = retakes(side) && g_okind[side] == ST_AIT_ZONE && g_oid[side] == st_key_zone();
 	// so many steps short of the target; an assault gathers on its own ground, a little before a zone of its own: two minutes further on, outside his
 	// base, not one of 26 men came in five and a half minutes, because the enemy's zones lie between
-	new keep = g_okind[side] == ST_AIT_ZONE ? 8 : (assaulting(side) ? max(best - 4, 22) : 11);
+	new keep = g_retake[side] ? StAp_RetakeKeep(best) : g_okind[side] == ST_AIT_ZONE ? 8 : (assaulting(side) ? max(best - 4, 22) : 11);
 	if (g_fready[f])
 	{
 		new n = node_near(from);
@@ -7203,12 +7216,12 @@ op_begin(side)
 	{
 		g_gather[side] = floatclamp(float(max(best - keep, 0)) * 384.0 / 230.0 + 15.0, 20.0, 60.0);   // from the foremost of our places: that is where they come back
 	}
-	if (assault)
+	if (assault || g_retake[side])
 	{
 		g_gather[side] = 75.0;   // then who is there goes, and at twice that everybody from where he is (op_job)
 	}
-	g_oflank[side] = !assaulting(side) && (fail_count(side, op_key(g_okind[side], g_oid[side])) > 0 || g_oneed[side] >= 12) && flank_point(side);
-	g_omus[side] = !assault && muster_point(side, keep);
+	g_oflank[side] = !assaulting(side) && !g_retake[side] && (fail_count(side, op_key(g_okind[side], g_oid[side])) > 0 || g_oneed[side] >= 12) && flank_point(side);
+	g_omus[side] = !assault && !g_retake[side] && muster_point(side, keep);
 	if (g_omus[side])
 	{
 		ailog(side, "%s: first together at the barracks, %.0f %.0f", g_oname[side], g_orally[side][0], g_orally[side][1]);
@@ -7218,6 +7231,12 @@ op_begin(side)
 	ailog(side, "%s: gathering at %.0f %.0f %.0f (need %d, patience %.0f, flank %d)", g_oname[side], from[0], from[1], from[2], g_oneed[side], g_gather[side], g_oflank[side]);
 	mark(side, SA_M_ATTACK, ST_MARK_ATTACK, g_oat[side]);
 	mark(side, SA_M_RALLY, ST_MARK_RALLY, g_orally[side]);
+	if (g_retake[side])
+	{
+		ailog(side, "%s: retake, all together from %s, %d steps away", g_oname[side], home, keep);
+		tell(side, false, "Retaking %s: gather at %s.", g_oname[side], home);
+		return;
+	}
 	tell(side, false, "Next: %s. We gather at the rally mark%s.", g_oname[side], tanks ? ", the vehicles too" : "");
 }
 

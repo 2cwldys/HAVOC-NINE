@@ -404,6 +404,10 @@ test("the vanguard: the attack keeps six men and what it needs, and nobody goes 
   assert.deepEqual([0, 2, 3].map((f) => !!R.StAp_GoesStraight(0, f, true)), [true, true, false], "a free zone: straight to it");
 });
 
+test("a retake of the key zone gathers a little before the side's own nearest zone, never nearer than any attack", () => {
+  assert.deepEqual([32, 30, 11, 9, 0].map((b) => R.StAp_RetakeKeep(b)), [29, 27, 8, 8, 8]);
+});
+
 test("one of five of the bots sits at a wheel or a gun; who only rides gets out before the fight", () => {
   assert.deepEqual([[24, 3], [24, 4], [6, 1], [6, 2]].map(([b, s]) => !!R.StAp_SeatRoom(b, s)), [true, false, true, false]);
   assert.deepEqual([2800, 2801].map((a) => !!R.StAp_CarrierStops(a)), [true, false]);
