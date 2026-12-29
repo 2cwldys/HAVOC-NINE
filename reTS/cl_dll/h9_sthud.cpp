@@ -13,6 +13,7 @@
 #include "h9_sthud_v2.h"
 #include "h9_stgoal_v2.h"
 #include "h9_vote_v2.h"
+#include "h9_stsum_v2.h"
 #include "h9_fullmap.h"
 #include "h9_force_v2.h"
 #include "h9_respawn.h"        // H9Respawn_IsUp: it has the wave's clock itself
@@ -39,6 +40,7 @@ float s_flShown = -1.0f; // when the objective cluster was last drawn
 int s_x, s_y, s_w, s_h;
 h9vote::Vote s_vote; // his side's vote, once a second while one stands
 float s_flVoteShown = -1.0f;
+h9stsum::Summary s_sum; // how the last match went, while it shows
 h9sthud::Shield s_shield; // his combat shield, for the weapon bar
 h9force::State s_force; // his FORCE WAVE, while he commands
 h9force::Box s_forceBox;
@@ -319,6 +321,11 @@ void H9StHud_Carried(const H9StBarCell (*cells)[H9ST_BAR_ROWS], const int* count
 
 void H9StHud_Objective()
 {
+	if (!Board() && H9StHud_SummaryUp())
+	{
+		int x, y, w, h;
+		h9stsum::Painter(H9CmdUi_Frame()).Draw(s_sum, H9Strategy_Model(), gHUD.m_flTime, H9Vgui_MatchBar(x, y, w, h) ? (float)(y + h) : 0.0f);
+	}
 	if (Board()) // it says the sides, their zones and the map itself
 		return;
 	const h9note::Status* s = FreshStatus();
@@ -394,6 +401,19 @@ bool H9StHud_VoteMsg(const void* buf, int size)
 		return false;
 	s_vote.at = gHUD.m_flTime;
 	return true;
+}
+
+bool H9StHud_SummaryMsg(const void* buf, int size)
+{
+	return h9stsum::Parse(buf, size, gHUD.m_flTime, s_sum);
+}
+bool H9StHud_SummaryUp()
+{
+	return H9StHud_On() && s_sum.Shown(gHUD.m_flTime);
+}
+void H9StHud_SummaryGone()
+{
+	s_sum = h9stsum::Summary();
 }
 
 bool H9StHud_ShieldMsg(const void* buf, int size)

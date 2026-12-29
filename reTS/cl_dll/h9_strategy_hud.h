@@ -48,6 +48,7 @@ namespace h9st
 struct Model;
 }
 const h9st::Model& H9Strategy_Model();
+void H9Strategy_SetKeyZone(int zone); // the key zone of a match by tickets, 0 none (h9_stnote.cpp reads it)
 void H9Strategy_Live(h9st::Model& m);
 bool H9Strategy_Ground(float wx, float wy, float& wz);
 
