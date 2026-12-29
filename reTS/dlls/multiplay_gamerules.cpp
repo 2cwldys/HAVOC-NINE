@@ -1277,7 +1277,7 @@ static const char* TSKillWeaponName(CBasePlayer* pVictim, entvars_t* pKiller, en
 	else if (strcmp(killer_weapon_name, "h9_mechrocket_light") == 0) // Strategy's light rocket launcher
 		killer_weapon_name = "Light Rocket";
 	else if (strncmp(killer_weapon_name, "h9_mechrocket", 14) == 0) // the Mech rocket launcher's rocket
-		killer_weapon_name = "Mech Rocket";
+		killer_weapon_name = pevInflictor && !FStringNull(pevInflictor->netname) ? STRING(pevInflictor->netname) : "Mech Rocket"; // Strategy's own says its name
 	else if (const char* pszVehicle = H9Vehicle_KillName(killer_weapon_name, pevInflictor)) // H9 Strategy: a vehicle's shell, guns or tracks (h9_vehicle.cpp)
 		killer_weapon_name = pszVehicle;
 

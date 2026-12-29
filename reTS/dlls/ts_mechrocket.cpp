@@ -36,6 +36,11 @@ static const char *const kViewModel = "models/h9/v_mechrocket.mdl";
 static const char *const kPlayerModel = "models/h9/p_mechrocket.mdl";
 static const char *const kWorldModel = "models/h9/w_mechrocket.mdl";
 static const char *const kLightModels[3] = {"models/h9/v_lightrocket.mdl", "models/h9/p_lightrocket.mdl", "models/h9/w_lightrocket.mdl"};
+// Strategy's own launcher on a man's shoulder (h9_fieldgear; export-weapons/quarrel): the look, the name, the launch's sound and where a rocket starts
+static const char *const kFieldModels[3] = {"models/h9/v_quarrel.mdl", "models/h9/p_quarrel.mdl", "models/h9/w_quarrel.mdl"};
+static const char *const kFieldName = "S-4 Quarrel"; // the client has the same (cl_dll/h9_fieldgear.cpp)
+static const float kFieldSide = 5.0f; // units right of the eye a rocket of its starts
+static const char *const kFieldSound = "h9/quarrel/fire.wav";
 static const char *const kRocketModel = "models/h9/mechrocket.mdl"; // optional: the rocket in flight
 static const char *const kRocketModelStock = "models/rpgrocket.mdl";
 static const char *const kRocketModelLast = "models/shrapnel.mdl"; // the weapon precache list has it already
@@ -58,6 +63,8 @@ static bool s_bChecked = false;
 static char s_szCheckedMap[64] = "";
 static bool s_bModelsOnDisk = false;
 static bool s_bLightModels = false; // the light launcher's own, on a Strategy map
+static bool s_bFieldModels = false; // Strategy's own, on a Strategy map
+static bool s_bFieldSound = false;
 static bool s_bFlashOnDisk = false;
 static bool s_bSmokeOnDisk = false;
 static bool s_bBoomOnDisk = false;
@@ -76,6 +83,14 @@ static bool FileOnDisk(const char *pszName)
 	return true;
 }
 
+// ---- whose row it is ------------------------------------------------------------------------------------------------------------------
+// The launcher's row is one for the whole server. What it says of the light launcher and of Strategy's own is put there before anything of a
+// player's runs (TSLightRocket_Turn); between the players it is the BASE's.
+enum { ROW_MECH, ROW_LIGHT, ROW_FIELD };
+static int s_iRow = ROW_MECH;
+static int BaseRow() { return s_bFieldModels ? ROW_FIELD : ROW_MECH; }
+static void PutRow(int iKind);
+
 void TSMechRocketResolveAssets()
 {
 	if (!s_bChecked || strcmp(s_szCheckedMap, STRING(gpGlobals->mapname)) != 0)
@@ -85,6 +100,8 @@ void TSMechRocketResolveAssets()
 		s_szCheckedMap[sizeof(s_szCheckedMap) - 1] = '\0';
 		s_bModelsOnDisk = FileOnDisk(kViewModel) && FileOnDisk(kPlayerModel) && FileOnDisk(kWorldModel);
 		s_bLightModels = TS_StrategyToolsHere() && FileOnDisk(kLightModels[0]) && FileOnDisk(kLightModels[1]) && FileOnDisk(kLightModels[2]);
+		s_bFieldModels = TS_StrategyToolsHere() && CVAR_GET_FLOAT("h9_fieldgear") != 0.0f && FileOnDisk(kFieldModels[0]) && FileOnDisk(kFieldModels[1]) && FileOnDisk(kFieldModels[2]);
+		s_bFieldSound = s_bFieldModels && FileOnDisk("sound/h9/quarrel/fire.wav");
 		s_bFlashOnDisk = FileOnDisk(kFlashSprite);
 		TSLightRocket_NewMap();
 		s_bSmokeOnDisk = FileOnDisk(kSmokeSprite);
@@ -98,6 +115,7 @@ void TSMechRocketResolveAssets()
 	// whose animations it uses.
 	s_weapon_info *wi = (s_weapon_info *)get_weapon_info(TSW_MECHROCKET);
 	const s_weapon_info *base = get_weapon_info(TSW_M4);
+	wi->pszName = "Mech Rocket";
 	if (s_bModelsOnDisk)
 	{
 		wi->pszViewModel = kViewModel;
@@ -114,6 +132,16 @@ void TSMechRocketResolveAssets()
 	if (s_bLightModels)
 		for (const char *pszModel : kLightModels)
 			PRECACHE_MODEL((char *)pszModel);
+
+	if (s_bFieldModels)
+	{
+		PRECACHE_MODEL((char *)wi->pszViewModel); // the Mech's, which the precache lists do not find in the row then
+		PRECACHE_MODEL((char *)wi->pszPlayerModel);
+		PRECACHE_MODEL((char *)wi->pszWorldModel);
+		if (s_bFieldSound)
+			PRECACHE_SOUND((char *)kFieldSound);
+		PutRow(ROW_FIELD);
+	}
 
 	// The muzzle flash is a temporary sprite the client finds by name (cl_dll/ev_ts.cpp), which needs the
 	// server's precache; without the file the client draws the ordinary muzzle sprite.
@@ -163,7 +191,6 @@ static int MechRocketCvarSetting(int id)
 // ---- the light rocket launcher ------------------------------------------------------------------------------------------------
 static bool s_bLight[MAX_PLAYERS + 1]; // who has one
 static int s_nLight = 0;
-static bool s_bRowLight = false;       // the launcher's row carries the light one's numbers now
 static const float kLightRate = 1.0f;
 
 static float StLight(const char *pszName, float flDefault)
@@ -186,19 +213,29 @@ static int LightSetting(int id)
 
 static int SettingFor(CBasePlayer *pPlayer, int id) { return TSLightRocket_Has(pPlayer) ? LightSetting(id) : MechRocketCvarSetting(id); }
 
-// The launcher's row as one kind's
-static void PutRow(bool bLight)
+static int RowOf(CBasePlayer *pPlayer)
 {
-	s_bRowLight = bLight;
+	if (TSLightRocket_Has(pPlayer))
+		return ROW_LIGHT;
+	return pPlayer->pev->fuser4 != 0.0f ? ROW_MECH : BaseRow(); // the match mode's mark: a Mech keeps its arm's launcher
+}
+
+// The launcher's row as one kind's
+static void PutRow(int iKind)
+{
+	const bool bLight = iKind == ROW_LIGHT;
+	s_iRow = iKind;
 	for (int id = TS_SETT_MR_CLIP; id < TS_SETT_MR_CLIP + TS_SETT_MR_COUNT; id++)
 		TS_ApplyMechRocketSetting(id, bLight ? LightSetting(id) : MechRocketCvarSetting(id));
-	if (s_bLightModels)
+	if (s_bLightModels || s_bFieldModels)
 	{
 		s_weapon_info *wi = (s_weapon_info *)get_weapon_info(TSW_MECHROCKET);
 		const s_weapon_info *base = get_weapon_info(TSW_M4);
-		wi->pszViewModel = bLight ? kLightModels[0] : (s_bModelsOnDisk ? kViewModel : base->pszViewModel);
-		wi->pszPlayerModel = bLight ? kLightModels[1] : (s_bModelsOnDisk ? kPlayerModel : base->pszPlayerModel);
-		wi->pszWorldModel = bLight ? kLightModels[2] : (s_bModelsOnDisk ? kWorldModel : base->pszWorldModel);
+		const char *const *own = bLight && s_bLightModels ? kLightModels : iKind == ROW_FIELD ? kFieldModels : NULL;
+		wi->pszViewModel = own ? own[0] : (s_bModelsOnDisk ? kViewModel : base->pszViewModel);
+		wi->pszPlayerModel = own ? own[1] : (s_bModelsOnDisk ? kPlayerModel : base->pszPlayerModel);
+		wi->pszWorldModel = own ? own[2] : (s_bModelsOnDisk ? kWorldModel : base->pszWorldModel);
+		wi->pszName = iKind == ROW_FIELD ? kFieldName : "Mech Rocket";
 	}
 }
 
@@ -215,20 +252,39 @@ static void SetLight(CBasePlayer *pPlayer, bool bLight)
 		return;
 	s_bLight[i] = bLight;
 	s_nLight += bLight ? 1 : -1;
-	PutRow(bLight);
+	PutRow(RowOf(pPlayer));
 	TSMechRocketTellClient(pPlayer);
+}
+
+bool TSMechRocket_Field(CBasePlayer *pPlayer) { return s_bFieldModels && RowOf(pPlayer) == ROW_FIELD; }
+
+void TSMechRocket_RowFor(CBasePlayer *pPlayer)
+{
+	if (s_bFieldModels && RowOf(pPlayer) != s_iRow)
+		PutRow(RowOf(pPlayer));
+}
+
+// A man who became a Mech, or was one, with the launcher already in his hands: what he holds is his kind's from then on
+static void WearRow(CBasePlayer *pPlayer)
+{
+	const s_weapon_info *wi = get_weapon_info(TSW_MECHROCKET);
+	const char *pszView = STRING(pPlayer->pev->viewmodel), *pszHeld = STRING(pPlayer->pev->weaponmodel);
+	if (strcmp(pszView, wi->pszViewModel) != 0 && (strcmp(pszView, kViewModel) == 0 || strcmp(pszView, kFieldModels[0]) == 0))
+		pPlayer->pev->viewmodel = MAKE_STRING(wi->pszViewModel);
+	if (strcmp(pszHeld, wi->pszPlayerModel) != 0 && (strcmp(pszHeld, kPlayerModel) == 0 || strcmp(pszHeld, kFieldModels[1]) == 0))
+		pPlayer->pev->weaponmodel = MAKE_STRING(wi->pszPlayerModel);
 }
 
 void TSLightRocket_NewMap()
 {
 	memset(s_bLight, 0, sizeof(s_bLight));
 	s_nLight = 0;
-	s_bRowLight = false;
+	s_iRow = ROW_MECH;
 }
 
 void TSLightRocket_Turn(CBasePlayer *pPlayer)
 {
-	if (s_nLight <= 0 && !s_bRowLight)
+	if (s_nLight <= 0 && s_iRow != ROW_LIGHT && !s_bFieldModels)
 		return;
 	if (TSLightRocket_Has(pPlayer))
 	{
@@ -237,9 +293,13 @@ void TSLightRocket_Turn(CBasePlayer *pPlayer)
 		if (!pPlayer->IsAlive() || !pGun || !pGun->m_items[TSW_MECHROCKET].owned)
 			SetLight(pPlayer, false);
 	}
-	const bool bLight = TSLightRocket_Has(pPlayer);
-	if (bLight != s_bRowLight)
-		PutRow(bLight);
+	const int iKind = RowOf(pPlayer);
+	if (iKind != s_iRow)
+		PutRow(iKind);
+	if (s_bFieldModels)
+		if (CTSGun *pGun = GetPlayerTSGun(pPlayer))
+			if (pGun->m_weaponType == TSW_MECHROCKET)
+				WearRow(pPlayer);
 }
 
 static void CmdLightRocket()
@@ -299,8 +359,8 @@ static int s_iSettingSent[TS_SETT_MR_COUNT] = {-1, -1, -1, -1, -1};
 
 void TSMechRocketSyncCvars()
 {
-	if (s_bRowLight)
-		PutRow(false);
+	if (s_iRow != BaseRow())
+		PutRow(BaseRow());
 	bool bChanged = false;
 	for (int k = 0; k < TS_SETT_MR_COUNT; k++)
 	{
@@ -432,6 +492,8 @@ public:
 		if (pTarget)
 			pev->nextthink = gpGlobals->time + 0.03f;
 	}
+
+	void Field() { pev->netname = MAKE_STRING(kFieldName); } // the kill feed's name (TSKillWeaponName)
 
 	void Light(float flDamage)
 	{
@@ -676,7 +738,9 @@ void TSMechRocketLaunch(CBasePlayer *pPlayer, const Vector &vecSrc, const Vector
 	// left from the middle of its chest. h9_mechrocket_side moves the start sideways: negative is
 	// the Mech's left, where the arm is. The trace below still starts at the eye, so a rocket fired
 	// with the arm inside a wall is still stopped at the wall rather than being put through it.
-	const Vector vecMuzzle = vecSrc + gpGlobals->v_right * h9_mechrocket_side.value;
+	// Strategy's own launcher lies on the right shoulder, close to the eye.
+	const bool bField = TSMechRocket_Field(pPlayer);
+	const Vector vecMuzzle = vecSrc + gpGlobals->v_right * (bField ? kFieldSide : h9_mechrocket_side.value);
 
 	// the rocket starts 24 units out along its way, or at the wall that is nearer
 	Vector vecStart = vecMuzzle + vecDir * 24.0f;
@@ -691,10 +755,13 @@ void TSMechRocketLaunch(CBasePlayer *pPlayer, const Vector &vecSrc, const Vector
 	else if (pRocket)
 		pRocket->SeekAfter(H9VehSeekOf(pPlayer));
 
-	if (!s_bLaunchSound)
+	if (pRocket && bField)
+		pRocket->Field();
+	const char *pszSound = bField && s_bFieldSound ? kFieldSound : s_bLaunchSound ? kLaunchSound : NULL;
+	if (!pszSound)
 		return;
 	if (!bFollow)
-		EMIT_SOUND_DYN(ENT(pPlayer->pev), CHAN_WEAPON, kLaunchSound, VOL_NORM, ATTN_NORM, 0, iPitch);
+		EMIT_SOUND_DYN(ENT(pPlayer->pev), CHAN_WEAPON, pszSound, VOL_NORM, ATTN_NORM, 0, iPitch);
 	else
 	{
 		// CHAN_AUTO: the sound is 0.43 s long and the rockets 0.12 s apart, so on CHAN_WEAPON each would cut the one before
@@ -702,6 +769,6 @@ void TSMechRocketLaunch(CBasePlayer *pPlayer, const Vector &vecSrc, const Vector
 		int iFollowPitch = iPitch + RANDOM_LONG(-4, 4);
 		if (iFollowPitch < 1)
 			iFollowPitch = 1;
-		EMIT_SOUND_DYN(ENT(pPlayer->pev), CHAN_AUTO, kLaunchSound, 0.85f, ATTN_NORM, 0, iFollowPitch);
+		EMIT_SOUND_DYN(ENT(pPlayer->pev), CHAN_AUTO, pszSound, 0.85f, ATTN_NORM, 0, iFollowPitch);
 	}
 }

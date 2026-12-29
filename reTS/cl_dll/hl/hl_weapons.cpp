@@ -117,7 +117,7 @@ static void NoteAim(const clientdata_t& cd)
 {
 	const bool live = cd.health > 0 && cd.iuser1 == 0 && cd.m_iId == TSGUN_WEAPON_ID;
 	s_iAimWeapon = live ? (int)cd.vuser3[0] : 0;
-	s_iAimBits = live && TS_IsArmyGun(s_iAimWeapon) ? cd.iuser3 : 0;
+	s_iAimBits = live && (TS_IsArmyGun(s_iAimWeapon) || TS_IsRocketWeapon(s_iAimWeapon)) ? cd.iuser3 : 0;
 	s_flAimSpeed = sqrtf(cd.velocity[0] * cd.velocity[0] + cd.velocity[1] * cd.velocity[1]);
 }
 bool TS_LocalAim(int& weapon, bool& can, float& speed)
@@ -1036,7 +1036,7 @@ void HUD_WeaponsPostThink(local_state_s* from, local_state_s* to, usercmd_t* cmd
 				to->client.vuser1[2] = (float)it.active;
 				// the MG42's mount goes on from one predicted command to the next, as the server's client data carries it
 				// (and so do the aim and its stance, common/h9_aim.h)
-				if (wt == TSW_MG42 || TS_IsArmyGun(wt))
+				if (wt == TSW_MG42 || TS_IsArmyGun(wt) || TS_IsRocketWeapon(wt))
 				{
 					to->client.vuser2[2] = g_TSGun.m_bHoldPosition ? 1.0f : 0.0f;
 					to->client.iuser3 = player.pev->iuser3;

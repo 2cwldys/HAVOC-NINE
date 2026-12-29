@@ -13,6 +13,7 @@
 #include "h9_soldier_view.h"   // H9Soldier_CrossSteady
 #include "h9_gunmotion.h"
 #include "h9_strategy_hud.h"  // H9Strategy_OnMap
+#include "h9_fieldgear.h"    // H9FieldGear_InHand
 #include "h9_vehicle_view.h" // H9Veh_InSeat
 
 #include <math.h>
@@ -124,11 +125,11 @@ void H9Aim_Gun(float* origin, const float* forward, const float* right, const fl
 		origin[i] += k * (g.ahead * forward[i] - g.left * right[i] + g.up * up[i]);
 }
 
-// how much of the guns' own movement he wants, 0 for any weapon but the army guns on a Strategy map
+// how much of the guns' own movement he wants, 0 for any weapon but the army guns and the launcher on a Strategy map
 static float Sway()
 {
 	extern int g_iTSActiveWeapon;
-	return s_sway && s_sway->value > 0 && TS_IsArmyGun(g_iTSActiveWeapon) && H9Strategy_OnMap() ? s_sway->value : 0;
+	return s_sway && s_sway->value > 0 && (TS_IsArmyGun(g_iTSActiveWeapon) || (TS_IsRocketWeapon(g_iTSActiveWeapon) && H9FieldGear_InHand())) && H9Strategy_OnMap() ? s_sway->value : 0;
 }
 
 float H9Aim_Bob() { return h9motion::Bob(s_at <= 0 ? 0 : Eased(), Sway()); }

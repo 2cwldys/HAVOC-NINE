@@ -1100,6 +1100,8 @@ static bool ArmyGunShot(const model_t* model, const char* label)
 {
 	if (model == nullptr || strstr(label, "shoot") == nullptr)
 		return false;
+	if (strstr(model->name, "/v_quarrel.mdl") != nullptr) // and its rocket launcher
+		return true;
 	const size_t len = strlen(model->name);
 	for (int i = TSW_HALCYON; TS_IsArmyGun(i); i++)
 	{

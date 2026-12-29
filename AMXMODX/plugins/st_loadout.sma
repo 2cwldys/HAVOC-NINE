@@ -1276,10 +1276,10 @@ kit_label(row, side, out[], len)
 
 wpn_name(w, out[], len)
 {
-	// Strategy's own frag, sword and knife (h9_fieldgear) have names of their own, as the game says them (reTS h9_sentrykit.cpp)
-	if ((w == 24 || w == 25 || w == 34) && get_cvar_num("h9_fieldgear"))
+	// Strategy's own frag, sword, knife and rocket launcher (h9_fieldgear) have names of their own, as the game says them (reTS h9_sentrykit.cpp)
+	if ((w == 24 || w == 25 || w == 34 || w == 41) && get_cvar_num("h9_fieldgear"))
 	{
-		copy(out, len, w == 24 ? "Frag Grenade" : (w == 25 ? "Trench Knife" : "Field Saber"));
+		copy(out, len, w == 24 ? "Frag Grenade" : (w == 25 ? "Trench Knife" : (w == 34 ? "Field Saber" : "S-4 Quarrel")));
 		return;
 	}
 	if (w >= 0 && w < sizeof g_wpn_name)

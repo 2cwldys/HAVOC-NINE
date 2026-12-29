@@ -71,7 +71,7 @@ private:
 	HSPRITE m_hIcon[TSW_COUNT];      // sprites/weapons/<name>.spr handle (0 if none)
 	HSPRITE m_hGear[3];              // the frag, the knife and the sword as Strategy has them (h9_fieldgear.h); TS's own in m_hGearTS
 	HSPRITE m_hGearTS[3];
-	HSPRITE m_hLauncher[2];          // the rocket launcher's cell: the big one's picture, Strategy's light one's
+	HSPRITE m_hLauncher[3];          // the rocket launcher's cell: the big one's picture, Strategy's light one's, Strategy's own
 
 	bool m_selecting = false;        // the select menu is open (this+0x73c)
 	int m_selType = -1;              // highlighted tsweapon_t (the cursor's cell, -1 when empty), or H9ST_BAR_SHIELD

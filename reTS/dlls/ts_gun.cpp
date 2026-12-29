@@ -931,7 +931,7 @@ bool CTSGun::Deploy()
 	m_pPlayer->m_szAnimOverride[sizeof(m_pPlayer->m_szAnimOverride) - 1] = 0;
 	if (ok)
 		m_pPlayer->m_TSAnim.Animate(m_pPlayer, TSA_DRAW); // 3rd-person draw_<grip>
-	if (ok && TS_IsArmyGun(m_weaponType))
+	if (ok && (TS_IsArmyGun(m_weaponType) || TS_IsRocketWeapon(m_weaponType)))
 		AimAllow(); // H9
 
 	// events/draw.sc → EV_TSDraw: seed the CLIENT active-weapon param cache for the predicted
@@ -1234,7 +1234,7 @@ void CTSGun::AimAllow()
 #ifndef CLIENT_DLL
 	entvars_t *pl = m_pPlayer->pev;
 	const bool can = h9aim::Of(m_weaponType).aims && st_aim.value != 0 && TS_StrategyToolsHere() && (pl->flags & FL_FAKECLIENT) == 0
-		&& pl->deadflag == DEAD_NO && !H9Veh_Rides(m_pPlayer);
+		&& pl->deadflag == DEAD_NO && !H9Veh_Rides(m_pPlayer) && (!TS_IsRocketWeapon(m_weaponType) || TSMechRocket_Field(m_pPlayer));
 	if (can && !AimCan() && m_bHoldPosition)
 	{
 		// st_aim was turned on while he held TS's stance
@@ -1261,7 +1261,7 @@ void CTSGun::HandsFrame()
 
 bool CTSGun::AimFrame()
 {
-	if (!TS_IsArmyGun(m_weaponType))
+	if (!TS_IsArmyGun(m_weaponType) && !TS_IsRocketWeapon(m_weaponType))
 		return false;
 	entvars_t *pl = m_pPlayer->pev;
 	AimAllow();
@@ -4301,6 +4301,7 @@ void TSDropWeaponsOnDeath(CBasePlayer *pPlayer)
 	// already-removed type — so a wielded AKIMBO correctly scatters TWO world guns. The old
 	// single-TSThrowWorldGun-per-owned-type dropped only ONE gun for an akimbo and bypassed the
 	// single/akimbo pair logic (the "something looks off" in the death drop). cont.91.
+	TSMechRocket_RowFor(pPlayer); // H9: it is his killer's turn
 	for (int type = 1; type < TSW_COUNT; type++)
 	{
 		pPlayer->DropWeapon(type, 0.0f);

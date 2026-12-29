@@ -156,7 +156,7 @@ void TSPrecache(void)
 			PRECACHE_SOUND((char *)wi->pszAltSound);
 		if (i == TSW_BREAKER)
 			PRECACHE_SOUND("h9/breaker/insert.wav"); // each shell going in (EV_TSReload, phase 9)
-		if (wi->pszViewModel && (TS_IsArmyGun(i) || strcmp(wi->pszViewModel, "models/h9/v_frag.mdl") == 0))
+		if (wi->pszViewModel && (TS_IsArmyGun(i) || strcmp(wi->pszViewModel, "models/h9/v_frag.mdl") == 0 || strcmp(wi->pszViewModel, "models/h9/v_quarrel.mdl") == 0))
 			PrecacheHandSounds(wi->pszViewModel);
 	}
 
