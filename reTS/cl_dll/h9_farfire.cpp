@@ -73,6 +73,8 @@ void H9Far_Shot(int ent, int weapon, const float* origin, float slow)
 	if (!H9Far_On() || !me || me->index == ent)
 		return;
 	const s_weapon_info* wi = get_weapon_info((tsweapon_t)weapon);
+	if (wi->attachBuiltin & 1) // a barrel that is a silencer (the MP5SD)
+		return;
 	const bool heavy = wi->iPellets > 1 || wi->flDamage >= 80 || TS_IsHeavyMG(weapon);
 	Add(heavy ? HEAVY : RIFLE, ent, origin, NEAR_GUN, 1.0f, slow);
 }
