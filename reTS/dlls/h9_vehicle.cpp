@@ -3994,8 +3994,10 @@ void CH9Vehicle::FireMg(const Weapon& w, const Vector& muzzle, const Vector& dir
 	entvars_t* pevBy = pShooter ? pShooter->pev : pev;
 	if (pHit && tr.flFraction < 1.0f)
 	{
+		// at a man its round does a share of what it does to a machine: at 1 he was dead in 0.7 s from 1200 units, half a hand gun's time from nearer
+		const bool man = pHit->IsPlayer() || (pHit->pev->flags & FL_MONSTER) != 0;
 		ClearMultiDamage();
-		pHit->TraceAttack(pevBy, w.damage, dir, &tr, DMG_BULLET | DMG_NEVERGIB);
+		pHit->TraceAttack(pevBy, man ? w.damage * V_max(0.0f, StCvar("st_veh_mg_men", 0.6f)) : w.damage, dir, &tr, DMG_BULLET | DMG_NEVERGIB);
 		ApplyMultiDamage(pev, pevBy);
 		if (pHit->IsBSPModel() || pHit->edict() == ENT(0))
 			UTIL_GunshotDecalTrace(&tr, DECAL_GUNSHOT1 + RANDOM_LONG(0, 4));
