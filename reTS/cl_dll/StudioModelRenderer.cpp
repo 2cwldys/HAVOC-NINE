@@ -36,6 +36,8 @@
 #include "h9_ownweapons.h" // H9: the player's own weapon models over the custom hands copies
 #include "../dlls/ts_weapon_info.h" // H9: which view models are the army guns' (ArmyGunShot)
 #include "h9_aimview.h" // H9: H9Aim_Calm
+#include "h9_bonenames.h"
+#include "h9_strategy_hud.h" // H9Strategy_OnMap
 #include "parsemsg.h"
 
 Vector g_tsPlayerGunAtt[MAX_PLAYERS_HUD][4];
@@ -1420,11 +1422,16 @@ void CStudioModelRenderer::StudioMergeBones(model_t* m_pSubModel)
 	pbones = (mstudiobone_t*)((byte*)m_pStudioHeader + m_pStudioHeader->boneindex);
 
 
+	const bool h9Alias = H9Strategy_OnMap();
 	for (i = 0; i < m_pStudioHeader->numbones; i++)
 	{
+		// H9 Strategy: a weapon's bones have the Italian names of TS's player models; a body with the English ones (the zone defenders' "soldier")
+		// had it hang in the air where its own file puts it (h9_bonenames.h)
+		char h9Other[32];
+		const bool h9Both = h9Alias && h9bones::English(pbones[i].name, h9Other, sizeof(h9Other));
 		for (j = 0; j < m_nCachedBones; j++)
 		{
-			if (stricmp(pbones[i].name, m_nCachedBoneNames[j]) == 0)
+			if (stricmp(pbones[i].name, m_nCachedBoneNames[j]) == 0 || (h9Both && stricmp(h9Other, m_nCachedBoneNames[j]) == 0))
 			{
 				MatrixCopy(m_rgCachedBoneTransform[j], (*m_pbonetransform)[i]);
 				MatrixCopy(m_rgCachedLightTransform[j], (*m_plighttransform)[i]);
@@ -1655,6 +1662,11 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 	{
 		cl_entity_t* ent = gEngfuncs.GetEntityByIndex(m_pCurrentEntity->index);
 		memcpy(ent->attachment, m_pCurrentEntity->attachment, sizeof(Vector) * 4);
+	}
+	if (m_pCurrentEntity->curstate.movetype == MOVETYPE_FOLLOW && (flags & STUDIO_RENDER) != 0)
+	{
+		extern void TS_NpcGunFlash(const cl_entity_t* gun, const char* model);
+		TS_NpcGunFlash(m_pCurrentEntity, m_pCurrentEntity->model ? m_pCurrentEntity->model->name : nullptr); // H9 Strategy: an AI soldier's shot
 	}
 	if ((flags & STUDIO_EVENTS) != 0)
 	{

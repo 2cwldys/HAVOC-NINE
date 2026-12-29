@@ -235,6 +235,9 @@ native st_base_barracks(side);
 /** How near a side's base is to that end: 0 not near, 1 its truck is gone and only barracks keep it alive, 2 the last barracks fell and only the truck does. */
 native st_base_edge(side);
 
+/** The key zone of a match by tickets (st_key_zone, 13.0), which counts st_key_zone_weight times for the bleeding; 0 none. */
+native st_key_zone();
+
 /* ---- natives: the map's objects (zones, resource nodes) ------------------------------------ */
 
 /*
@@ -281,6 +284,10 @@ native st_zone_taker(zone);
 
 /** How far the taker is, 0 to 100 (st_zones passes it to st_zone_report as it goes); -1 when nobody is taking it, or not told. */
 native st_zone_progress(zone);
+
+/** Whether men of a side may come back at a zone now (St_ZoneSpawn: its own, held for a while, nobody taking it, no enemy near). Always 0 with
+ * st_zone_spawns 0. Who comes back there is another matter: bots only, and only where their AI commander sends them (st_ai_zone). */
+native st_zone_opens(zone, side);
 
 /**
  * st_zones: how many enemy buildings standing in a zone keep a side from moving it now (12.2, st_zone_buildings), and the nth of them
@@ -1175,6 +1182,10 @@ native st_ai_on_way(side, const Float:at[3], room);
 /** st_aicmdr: the spawn point a dead bot of an AI-led side is wanted at (st_ai_spawns): near a place under attack, the attack's target or, for an
  * Engineer, a frame that waits. 0: the one nearest the front, and always for a person. st_loadout asks. */
 native st_ai_spawn(id);
+
+/** st_aicmdr: the held zone a dead bot of an AI-led side is wanted at instead of its spawn point (st_zone_spawns), because that is much nearer to
+ * where he is needed; 0: none, and always for a person. ts_strategy asks as it places him. */
+native st_ai_zone(id);
 
 /** st_aicmdr: what an AI-led side's bots should answer with their classes (st_ai_classes): enemy armour, aircraft and men on foot seen lately,
  * and whether it attacks a building. 0, and nothing set: a person leads it, or st_ai_classes 0. */

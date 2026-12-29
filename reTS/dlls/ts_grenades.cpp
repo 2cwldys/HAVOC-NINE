@@ -807,9 +807,9 @@ char *CTSKnife::GetDescription()
 {
 	switch (m_knifeType)
 	{
-	case TSW_KNIFE:     return (char *)"Throwing Combat Knife";
+	case TSW_KNIFE:     return (char *)(H9FieldGear_Own(TSW_KNIFE) ? "Throwing Trench Knife" : "Throwing Combat Knife");
 	case TSW_SEALKNIFE: return (char *)"Throwing Seal Knife";
-	case TSW_KATANA:    return (char *)"Throwing Katana";
+	case TSW_KATANA:    return (char *)(H9FieldGear_Own(TSW_KATANA) ? "Throwing Field Saber" : "Throwing Katana");
 	default:            return (char *)"";
 	}
 }

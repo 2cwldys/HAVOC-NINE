@@ -1187,7 +1187,7 @@ bool H9Veh_SeatTitle(char* out, int cap)
 }
 
 // ---- an MG Tower's gun or an Anti-Tank Gun's (dlls/h9_towerman.cpp) with him at it: it turns with his mouse on his own screen, and he looks
-// through the tower's ring sight, or through the slit of the gun's shield
+// through the tower's ring sight, or from the lens of the gun's sight, before its shield
 static struct
 {
 	int ent;
@@ -1246,7 +1246,7 @@ static void TowerCamera(struct ref_params_s* pparams)
 		s_tower.over = free(s_tower.eye, over, TOWER_OVER);
 		s_tower.eye = Add(s_tower.eye, Mul(over, s_tower.over));
 		const V3 back = Mul(LookOf(pparams->cl_viewangles), -1);
-		from = Add(s_tower.eye, Mul(back, free(s_tower.eye, back, TOWER_BACK)));
+		from = Add(s_tower.eye, Mul(back, free(s_tower.eye, back, TOWER_BACK + (gun->eye[0] > 0 ? gun->eye[0] + 13.5f : 0))));
 	}
 	pparams->vieworg[0] = from.x, pparams->vieworg[1] = from.y, pparams->vieworg[2] = from.z;
 	for (int i = 0; i < 3; i++)
@@ -1269,6 +1269,11 @@ static bool TowerThere(float* at)
 bool H9Veh_InSeat()
 {
 	return s_bInited && s_s.seat >= 0 && !InHq();
+}
+
+int H9Veh_SeatNow()
+{
+	return H9Veh_InSeat() ? s_s.ent * 32 + s_s.seat : -1;
 }
 
 // Behind a vehicle along the view `look`, out of walls and out of the vehicle (h9_vehchase_calc.h); false: no room, look from the seat.

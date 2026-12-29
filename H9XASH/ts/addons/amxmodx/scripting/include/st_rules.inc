@@ -392,6 +392,16 @@ stock bool:St_SpawnUsable(kind, bool:ready, barracks_ready)
 	return barracks_ready > 0;
 }
 
+#define ST_ZSP_HELD   20       // seconds a zone is held before anybody comes back at it
+#define ST_ZSP_FOE    2000     // no enemy nearer to it than this
+
+/// Whether men of a side may come back at a zone (st_zone_spawns): its own, not a base's, held for a while, nobody taking it and no enemy near it. A zone
+/// that is fought over is not refilled at its flag: those who come back walk to it from the one behind.
+stock bool:St_ZoneSpawn(bool:own, bool:base, held, bool:taken, foe_dist)
+{
+	return own && !base && held >= ST_ZSP_HELD && !taken && (foe_dist < 0 || foe_dist >= ST_ZSP_FOE);
+}
+
 /*
  * Whether a side's respawns run (its waves on): it has a usable barracks (barracks_ok: St_CanRespawn) and, in the credits mode,
  * its pool pays for the cheapest respawn (price: St_RespawnPrice of weight 1; 0: free). The tickets mode leaves the empty
@@ -721,4 +731,32 @@ stock St_ScoreLeader(leader, tickets1, tickets2, by)
 		return 2;
 	}
 	return leader;
+}
+
+/// What a side's zones count for the bleeding: the key zone (st_key_zone) counts for `weight` of them, so that two sides with as many zones each still
+/// have one that loses tickets. With no key zone, or a weight below 2, one is one.
+stock St_ZoneWeight(zones, bool:key, weight)
+{
+	if (key && weight > 1)
+	{
+		return zones + weight - 1;
+	}
+	return zones;
+}
+
+/// What the others are measured against in the bleeding: the most any side's zones count for, and one more when the key zone's holder has that most
+/// together with somebody else. So 4 zones to 3 with the key one, level at 4 to 4, still has one side that loses tickets.
+stock St_KeyTips(most, holder, leaders)
+{
+	if (holder == most && leaders > 1)
+	{
+		return most + 1;
+	}
+	return most;
+}
+
+/// A player's place in the match's summary: a zone taken with him in it is worth two kills.
+stock St_SummaryPoints(kills, taken)
+{
+	return kills + taken * 2;
 }

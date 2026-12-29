@@ -180,8 +180,7 @@ void Client_TSHealth_End(void* mValue){
 		pAttacker->saveHit( mPlayer , StatsSlot(weapon) , damage, aim );
 	}
 	else {
-		char szCName[16];
-		strcpy( szCName,STRING(enemy->v.classname) );
+		const char *szCName = STRING(enemy->v.classname); // H9: read where it stands; a copy into 16 bytes stopped the server at a longer class name
 
 		if ( szCName[0] == 'g' ) { 
 			if ( enemy->v.owner && enemy->v.owner->v.flags & (FL_CLIENT | FL_FAKECLIENT) ){ 

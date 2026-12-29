@@ -24,6 +24,7 @@
 //
 
 #include "hud.h"
+#include "h9_fieldgear.h"
 #include "h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "parsemsg.h"
@@ -234,6 +235,18 @@ void CHudTSWeaponBar::Think()
 	// (key 0 / cancelselect) — there is no timer-based close (FUN_1004f220 / FUN_1004d2cf).
 }
 
+static const int GEAR[3] = {TSW_M61, TSW_KNIFE, TSW_KATANA};
+
+const HSPRITE* CHudTSWeaponBar::Icons()
+{
+	// one id for two launchers: the server tells whoever has the light one that it holds a single rocket (ts_mechrocket.cpp)
+	m_hIcon[TSW_MECHROCKET] = m_hLauncher[m_hLauncher[1] != 0 && get_weapon_info(TSW_MECHROCKET)->iClip == 1 ? 1 : 0];
+	const bool own = H9FieldGear_Here();
+	for (int i = 0; i < 3; i++)
+		m_hIcon[GEAR[i]] = own && m_hGear[i] != 0 ? m_hGear[i] : m_hGearTS[i];
+	return m_hIcon;
+}
+
 bool CHudTSWeaponBar::VidInit()
 {
 	if (!H9VidInit_Resize())
@@ -252,6 +265,13 @@ bool CHudTSWeaponBar::VidInit()
 			continue;
 		sprintf(path, "sprites/weapons/%s.spr", s_spriteName[t]);
 		m_hIcon[t] = SPR_Load(path);
+	}
+	static const char* const gear[3] = {"frag", "trenchknife", "saber"};
+	for (int i = 0; i < 3; i++)
+	{
+		m_hGearTS[i] = m_hIcon[GEAR[i]];
+		sprintf(path, "sprites/weapons/%s.spr", gear[i]);
+		m_hGear[i] = SPR_Load(path);
 	}
 	m_hLauncher[0] = m_hIcon[TSW_MECHROCKET];
 	m_hLauncher[1] = SPR_Load("sprites/weapons/lightrocket.spr");
@@ -565,8 +585,7 @@ void CHudTSWeaponBar::CloseSelect()
 
 bool CHudTSWeaponBar::Draw(float flTime)
 {
-	// one id for two launchers: the server tells whoever has the light one that it holds a single rocket (ts_mechrocket.cpp)
-	m_hIcon[TSW_MECHROCKET] = m_hLauncher[m_hLauncher[1] != 0 && get_weapon_info(TSW_MECHROCKET)->iClip == 1 ? 1 : 0];
+	Icons();
 	// client.dll's weapon bar Draw (0x1004d3f0) draws the bar after the laser dot, only while nohud is 0
 	// and the player is neither dead for the HUD nor spectating; with the select open (and no demo
 	// playing) in full, else passively.

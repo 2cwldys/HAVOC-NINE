@@ -37,15 +37,22 @@ bool H9StHud_ShieldHave();
 void H9StHud_ShieldGone(); // a new map, until the server says
 // The same cells while the bar is shut: TS's passive bar in the new look (cl_showequipment 1 to 3 the level), over the weapon's cluster.
 void H9StHud_Carried(const H9StBarCell (*cells)[H9ST_BAR_ROWS], const int* counts, int heldType, const HSPRITE* icons, int level);
+// The picture of the weapon a death notice names, for the kill feed; false when it has none. a 0: only asks.
+bool H9StHud_KillPicture(const char* weapon, float cx, float cy, float w, float h, unsigned char r, unsigned char g, unsigned char b, int a);
 void H9StHud_Bar(const H9StBarCell (*cells)[H9ST_BAR_ROWS], const int* counts, int selCol, int selRow, int heldType, const HSPRITE* icons);
 // From Strategy's HUD element (h9_strategy_hud.cpp): the zones, the clock, the next wave, what wants the side.
 void H9StHud_Objective();
 // Whether the objective cluster shows (this frame or the last), and the y under it.
+bool H9StHud_OwnsBar(); // the cluster or a vote's strip stands this frame where the match bar's notice would
 bool H9StHud_ObjectiveShown();
 int H9StHud_ObjectiveBottom();
 // A side's vote (h9_vote_v2.h): its message, and F1 to F4 while its strip shows (true: the key was its).
 bool H9StHud_VoteMsg(const void* buf, int size);
 bool H9StHud_VoteKey(bool down, int keynum);
+// The match's summary (h9_stsum_v2.h): its message; H9StHud_Objective draws it.
+bool H9StHud_SummaryMsg(const void* buf, int size);
+void H9StHud_SummaryGone(); // a new map
+bool H9StHud_SummaryUp();   // while it shows: no markers over it, no popups beside it
 // The commander's FORCE WAVE button (h9_force_v2.h), beside the next wave's clock: its message; its drawing, from the command view's; a press,
 // by a click on it (true: the click was its) or by its key.
 bool H9StHud_ForceMsg(const void* buf, int size);

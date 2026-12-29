@@ -50,7 +50,7 @@ Open from the start:
   Heavy      Monsoon or Mauler (the Red Laser MG42 and the rocket launcher need research)
   Breacher   Breaker, SPAS-12, USAS-12
   Recon      Kestrel or Jackal, and the MP5SD, the one silent gun
-Every class has the S-9 Warden as its sidearm; the Medic may take the knife, the Officer and the Recon carry a katana too.
+Every class has the S-9 Warden as its sidearm; the Medic may take the trench knife, the Officer and the Recon carry a field saber too.
 
 COMBAT SHIELDING (not yet run live). Once your side has researched it, every class may carry it as the gadget, in place of the
 frags, turret, designator or charges. Each spawn with it costs your side 75 credits; when the pool is short you spawn without it.
@@ -338,7 +338,9 @@ RADAR, MARKERS, DOTS AND PINGS
 
 The bar at the top shows both sides' TICKETS in large figures (red and beating: that side is losing some because it holds
 fewer zones), the zone letters in their holders' colours, and the time left. Run the enemy out of tickets, or destroy their
-command truck and every barracks. Dying costs your side a ticket, so a live soldier in a zone is worth more than a dead hero.
+command truck and every barracks. The zone in the gold frame is the KEY ZONE: it counts double. Dying costs your side a ticket,
+so a live soldier in a zone is worth more than a dead hero. As the match ends a panel shows who won and why, what each side
+held and lost, its best three, and your own result.
 
 
 THE COMMANDER AND YOU

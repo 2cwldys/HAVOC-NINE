@@ -71,6 +71,13 @@ stock St_CapRate(cappers, maxcap, speedup)
 	return 100 + extra * (n - 1);
 }
 
+/// Which of the four ticks (1 to 4) a zone being taken sounds with, by how far it has come (0 to 100).
+stock St_CapTick(percent)
+{
+	new step = (percent) / 25;
+	return step > 3 ? 4 : step + 1;
+}
+
 /// A zone's full hold: one capturer's work over seconds (st_zone_time, at least 1): percent times milliseconds.
 stock St_CapFull(seconds)
 {
@@ -549,6 +556,15 @@ stock bool:St_InReach(truck, truckr, bar, barr, bool:barricade, zone, zoner)
 		return true;
 	}
 	return false;
+}
+
+/*
+ * Whether a side may put a barracks in a zone, however far from its base (st_barracks_zones 1): it holds the zone and nobody else is taking it. Without it a
+ * barracks stands within 2500 of another, so on a map of 53,000 units' walk everybody who fell came back at his base and walked for minutes.
+ */
+stock bool:St_ForwardZone(side, owner, taker)
+{
+	return owner == side && (taker == 0 || taker == side);
 }
 
 /*

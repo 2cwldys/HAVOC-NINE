@@ -972,6 +972,12 @@ public tsm_armed(id)
 	set_task(0.2, "task_armour", KIT_TASK_ARMOUR + id);
 
 	new cls = player_class(id), side = player_side(id), phase = st_phase();
+	if (!is_user_bot(id) && menu_page(id) != 0)
+	{
+		// the kit menu he left open tells of the life before ("Marksman (next spawn)" to one who is a Marksman): its first page, written again
+		g_edit_cls[id] = 0;
+		show_main(id, -1);
+	}
 	if (St_KitClass(cls) && side >= 1 && phase >= ST_PHASE_VOTE && phase <= ST_PHASE_PLAY && g_fw_played != -1)
 	{
 		new ret;
@@ -1254,6 +1260,12 @@ kit_label(row, side, out[], len)
 
 wpn_name(w, out[], len)
 {
+	// Strategy's own frag, sword and knife (h9_fieldgear) have names of their own, as the game says them (reTS h9_sentrykit.cpp)
+	if ((w == 24 || w == 25 || w == 34) && get_cvar_num("h9_fieldgear"))
+	{
+		copy(out, len, w == 24 ? "Frag Grenade" : (w == 25 ? "Trench Knife" : "Field Saber"));
+		return;
+	}
 	if (w >= 0 && w < sizeof g_wpn_name)
 	{
 		copy(out, len, g_wpn_name[w]);
@@ -1746,6 +1758,26 @@ front_spawn(side)
 	return (pick >= 0) ? list[pick] : 0;
 }
 
+/// Units from a place to the nearest zone the side does not hold; -1 when it holds them all.
+Float:front_far(side, const Float:org[3])
+{
+	new Float:best = -1.0, zones = min(st_zone_count(), ST_MAX_ZONES);
+	for (new z = 1; z <= zones; z++)
+	{
+		new name[2], Float:at[3], Float:radius, Float:height, base, start;
+		if (st_zone_owner(z) == side || !st_zone_info(z, name, charsmax(name), at, radius, height, base, start))
+		{
+			continue;
+		}
+		new Float:d = get_distance_f(org, at);
+		if (best < 0.0 || d < best)
+		{
+			best = d;
+		}
+	}
+	return best;
+}
+
 bool:spawn_usable(h, side)
 {
 	if (h <= 0)
@@ -1925,6 +1957,39 @@ send_menu(id, keys, const text[], time, const amx[], const panel[], const title[
 		h9vgui_menu_mouse(true);
 	}
 	h9vgui_menu_send(id, keys, text, time, amx);
+}
+
+/// The page of the kit menu he has open (its menu id), 0 none.
+menu_page(id)
+{
+	static page[4];
+	if (!page[0])
+	{
+		page[0] = register_menuid(MENU_MAIN);
+		page[1] = register_menuid(MENU_CLASS);
+		page[2] = register_menuid(MENU_SLOT);
+		page[3] = register_menuid(MENU_SPAWN);
+	}
+	new menu, keys;
+	get_user_menu(id, menu, keys);
+	for (new i = 0; menu > 0 && i < sizeof page; i++)
+	{
+		if (menu == page[i])
+		{
+			return menu;
+		}
+	}
+	return 0;
+}
+
+/// He sat down in a vehicle: the kit menu goes, it would hide a third of what he drives or shoots at.
+public st_vehicle_crew(ent, id, seat, bool:in)
+{
+	if (in && active() && valid_id(id) && is_user_connected(id) && !is_user_bot(id) && menu_page(id) != 0)
+	{
+		g_edit_cls[id] = 0;
+		show_menu(id, 0, "^n", 1);
+	}
 }
 
 /// The class the window shows: the one he picked in it, else the one asked for, else the one he plays, else his last.
@@ -3209,6 +3274,20 @@ send_respawn(id)
 	{
 		st_spawn_info(pt[i], s, kind, ready, org);
 		new letter = spawn_zone(org, where, 16);   // 8 points in the message's 192 bytes
+		for (new j = 0; j < np; j++)
+		{
+			// two of a kind at one place looked the same on their cards: how far from the front each is
+			new s2, kind2, bool:ready2, Float:org2[3], where2[24];
+			if (j != i && st_spawn_info(pt[j], s2, kind2, ready2, org2) && kind2 == kind && spawn_zone(org2, where2, 16) == letter)
+			{
+				new Float:far = front_far(side, org);
+				if (far >= 0.0)
+				{
+					formatex(where, 16, "%d m to front", floatround(far / 39.37));
+				}
+				break;
+			}
+		}
 		write_byte(pt[i]);
 		write_byte(kind);
 		write_byte(spawn_usable(pt[i], side) ? 0 : (ready ? 3 : (kind == ST_SPAWN_BARRACKS ? KIT_SPAWN_ENEMY : 1)));

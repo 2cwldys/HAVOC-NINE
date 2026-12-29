@@ -399,6 +399,8 @@ struct Feed
 				if (at < 0)
 					at = (int)(v - t);
 			}
+			else if (Live(now) >= maxShown)
+				at = -1; // as many alerts as may show: no line about the rest on top of them
 		}
 		if (at < 0)
 			return; // every slot is an alert: the history has it all
@@ -600,6 +602,7 @@ struct Sides
 	bool score = false;
 	int tickets[5] = {};          // each side's match tickets left
 	int bleeds = 0;               // the sides that lose some for holding fewer zones, a bit a side
+	int key = 0;                  // the key zone, by handle: it counts more for the bleeding; 0 none or not said
 	int left = -1;                // seconds to the time limit when it was said, -1 none
 	float at = 0.0f;              // when that was (the client's clock; H9StNote sets it)
 	int Left(float now) const { const int l = left - (int)(now > at ? now - at : 0.0f); return left < 0 ? -1 : (l > 0 ? l : 0); }
@@ -609,7 +612,7 @@ struct Sides
 // where more than two play, after them: byte sides (3 or 4), byte commander 3, byte commander 4, byte zones 3, byte zones 4; and then, from a
 // server that says it: byte the sides that are out (a bit a side), byte the side whose total victory runs down (0 none). In a match won by tickets
 // the byte sides is there for two as well (2, with nothing of the third and fourth), and last come: byte 1, short seconds left (-1 no limit),
-// byte the sides that bleed (a bit a side), and a short a side, its tickets
+// byte the sides that bleed (a bit a side), and a short a side, its tickets; and from a server that has one, byte the key zone (0 none)
 inline bool ParseSides(const void* buf, int size, Sides& o)
 {
 	if (!buf || size <= 0 || size > MSG_MAX)
@@ -654,6 +657,10 @@ inline bool ParseSides(const void* buf, int size, Sides& o)
 		if (!r.ok)
 			return false;
 		s.score = true;
+		if (r.i < r.n)
+			s.key = r.Byte();
+		if (s.key > 32)
+			s.key = 0;
 	}
 	s.gap = gap == 255 ? -1 : gap;
 	s.running = (flags & 1) != 0;
@@ -724,7 +731,7 @@ inline bool RouteLine(const char* text, bool centre, Note& n)
 	if (!text)
 		return false;
 	char clean[DETAIL_LEN * 2];
-	int o = 0;
+	int o = 0, first = 0; // first: where a centre text's second line begins
 	bool space = true;
 	for (const char* p = text; *p && o < (int)sizeof(clean) - 1; p++)
 	{
@@ -735,6 +742,8 @@ inline bool RouteLine(const char* text, bool centre, Note& n)
 			{
 				clean[o++] = ' ';
 				space = true;
+				if (c == '\n' && !first)
+					first = o;
 			}
 			continue;
 		}
@@ -764,9 +773,17 @@ inline bool RouteLine(const char* text, bool centre, Note& n)
 	}
 	if (!body[0])
 		body = clean;
+	char head[TITLE_LEN] = "";
+	if (centre && !tag[0] && first > 1 && first <= 17 && clean[first])
+	{
+		// "MG Tower\nattack fires, the mouse aims": the first line is its heading
+		memcpy(head, clean, first - 1);
+		head[first - 1] = 0;
+		body = clean + first;
+	}
 	n.kind = K_INFO;
 	n.flags = LEVEL_INFO | (centre ? F_PERSONAL : 0);
-	const char* title = centre ? "Notice" : "Server";
+	const char* title = head[0] ? head : (centre ? "Notice" : "Server");
 	auto is = [&](const char* t) {
 		for (int i = 0;; i++)
 		{

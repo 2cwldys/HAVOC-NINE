@@ -179,6 +179,9 @@ new Float:g_skp[(ST_SIDES + 1) * SA_SKEEP * SA_SMEN][3];
 new g_sj[ST_SIDES + 1], g_sji[ST_SIDES + 1], Float:g_sjat[ST_SIDES + 1][3], g_sjs[ST_SIDES + 1][SA_SMEN], Float:g_sjp[(ST_SIDES + 1) * SA_SMEN][3];
 // WHERE ITS DEAD BOTS COME BACK (st_ai_spawns): a spawn point for each purpose (ST_ASP_*, 0 none), how far that is from the place under attack (-1 none)
 new g_spn[ST_SIDES + 1][ST_ASP_BUILD + 1], g_spdist[ST_SIDES + 1];
+// the zone for each of those that is nearer than the spawn point (st_zone_spawns, 0 none), how far each is, and the vehicles at the base without a crew
+new bool:g_2van[ST_SIDES + 1];   // the second group is a vanguard: its zone opens when the attack's falls (st_ai_tempo)
+new g_zsp[ST_SIDES + 1][ST_ASP_BUILD + 1], g_zspd[ST_SIDES + 1][ST_ASP_BUILD + 1], g_zback[ST_SIDES + 1], g_spd[ST_SIDES + 1][ST_ASP_BUILD + 1], g_vidle[ST_SIDES + 1];
 new g_frn[ST_SIDES + 1], g_fre[ST_SIDES + 1][SA_FRAMES];
 new g_front[ST_SIDES + 1];                    // its zone nearest the enemy's base
 new g_kbld[ST_SIDES + 1];                     // enemy buildings it knows
@@ -335,10 +338,12 @@ new g_late[ST_SIDES + 1], Float:g_lateat[ST_SIDES + 1];  // men waiting to follo
 new g_sc[ST_SIDES + 1], g_scveh[ST_SIDES + 1], g_scplace[ST_SIDES + 1], Float:g_scpos[ST_SIDES + 1][3], g_schp[ST_SIDES + 1];   // its scout (st_ai_scout): who, his buggy, where to, his health as he set out
 new Float:g_scat[ST_SIDES + 1], Float:g_scnext[ST_SIDES + 1], g_scskip[ST_SIDES + 1], g_scn[ST_SIDES + 1][ST_SO_GONE + 1];   // since when, when the next goes, a place left out next time, how the trips ended (0: how many)
 new g_cry[ST_SIDES + 1], g_crymore[ST_SIDES + 1], Float:g_cryend[ST_SIDES + 1], g_crynext[ST_SIDES + 1], g_cries[ST_SIDES + 1];   // who is under fire (st_ai_help), how many too many, until when, who is looked at next
+new Float:g_aslog[ST_SIDES + 1];                          // when the log says next where the men of an assault are
+new Float:g_asnext[ST_SIDES + 1];                         // when it looks again whether to go for the enemy's base
 new g_joined[ST_SIDES + 1];                               // men and vehicles who joined an attack under way
 new g_count[ST_SIDES + 1][8];                 // for amx_st_ai: buildings, research, squads, vehicles, operations, won, lost, stalls
 
-new g_cv_atgun, g_cv_walker, g_cv_mines, g_cv_scout, g_cv_smoke, g_cv_help, g_cv_groups, g_cv_classes, g_cv_designs, g_cv_posts, g_cv_spawns, g_cv_old, g_cv_push, g_cv_shells, g_cv_walls, g_cv_march, g_cv_muster, g_cv_vwait, g_cv_diff, g_cv_sdiff[ST_SIDES + 1], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh, g_cv_heli, g_cv_gship;
+new g_cv_atgun, g_cv_walker, g_cv_mines, g_cv_scout, g_cv_smoke, g_cv_help, g_cv_groups, g_cv_classes, g_cv_designs, g_cv_posts, g_cv_spawns, g_cv_tempo, g_cv_old, g_cv_push, g_cv_assault, g_cv_shells, g_cv_walls, g_cv_march, g_cv_muster, g_cv_vwait, g_cv_diff, g_cv_sdiff[ST_SIDES + 1], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh, g_cv_heli, g_cv_gship;
 new g_cv_pack, g_pack_ser[SA_ENTS], g_pack_no[SA_ENTS], g_packs[ST_SIDES + 1];                       // st_ai_pack: the attack a man's pack belongs to, its number, packs so far
 new g_maxplayers, bool:g_core = true, bool:g_missing;
 new g_logfile[96];
@@ -362,6 +367,7 @@ public plugin_natives()
 	register_native("st_ai_bridge", "nat_bridge");
 	register_native("st_ai_on_way", "nat_on_way");
 	register_native("st_ai_spawn", "nat_spawn");
+	register_native("st_ai_zone", "nat_zone");
 	register_native("st_ai_met", "nat_met");
 }
 
@@ -397,6 +403,7 @@ public plugin_init()
 	g_cv_hints    = register_cvar("st_ai_hints",        "60");   // seconds between two hints to a player (0: none)
 	g_cv_every    = register_cvar("st_ai_notice_every", "25");   // seconds between two lines of its plan to a side
 	g_cv_log      = register_cvar("st_ai_log",          "0");    // 1: its decisions to logs\st_ai
+	g_cv_assault  = register_cvar("st_ai_assault",      "1");    // 1: in a match by tickets it goes for the enemy's truck and barracks with everybody once it is ahead
 	g_cv_push     = register_cvar("st_ai_push",         "1");    // 1: once it is ahead, or late in a match, everything that can move goes in waves until the enemy has nothing left
 	g_cv_shells   = register_cvar("st_ai_shells",       "1");    // 1: it marks what its artillery shells: known buildings, towers first, and men it sees together
 	g_cv_walls    = register_cvar("st_ai_walls",        "1");    // 1: sandbags, barriers, tank traps and scrap walls where its buildings were attacked
@@ -413,6 +420,7 @@ public plugin_init()
 	g_cv_classes  = register_cvar("st_ai_classes",      "1");    // 1: its bots' classes lean to what it has met: Heavies against armour, Breachers for buildings, Medics; 0: fixed shares
 	g_cv_designs  = register_cvar("st_ai_designs",      "1");    // 1: its vehicles are fitted for the enemy it has met; 0: the stock designs as they are
 	g_cv_posts    = register_cvar("st_ai_posts",        "1");    // 1: men on guard stand behind cover and face the way the enemy comes, far refineries get a guard; 0: as before
+	g_cv_tempo    = register_cvar("st_ai_tempo",        "1");    // 1: an attack goes on while men are on their way to it, the reserve stands at the front, persons under fire get help first; 0: as before
 	g_cv_spawns   = register_cvar("st_ai_spawns",       "1");    // 1: its dead bots come back where they are needed, and a respawn wave saves a place; 0: at the front, as before
 	g_cv_march    = register_cvar("st_ai_march",        "1");    // 1: men on a long way wait for each other, turn on mutants together and go round known nests
 	g_cv_muster   = register_cvar("st_ai_muster",       "0");    // 1: an attack from far away gathers at the barracks first, then at the rally point
@@ -1423,7 +1431,7 @@ paid_log(side)
 			crewed += flat(o, g_hpos[side]) < SA_HOME ? 1 : 0;
 		}
 	}
-	ailog(side, "vehicles with a driver still at the base: %d of %d", crewed, g_vn[side]);
+	ailog(side, "vehicles with a driver still at the base: %d of %d; without a crew there: %d; dead bots back at a zone so far: %d", crewed, g_vn[side], g_vidle[side], g_zback[side]);
 	new posts = 0, wanted = 0, roles[sizeof g_rolename], line[200], len = 0;
 	for (new i = 0; i < g_pn[side]; i++)
 	{
@@ -1538,6 +1546,7 @@ job(side, what, Float:now)
 			paid(side, SA_C_SQUAD, pool);
 			pool = st_pool_get(side);
 			spawn_job(side);
+			zone_job(side);
 			wave_job(side);
 			paid(side, SA_C_WAVE, pool);
 		}
@@ -1602,8 +1611,9 @@ side_begin(side)
 	g_sj[side] = 0;
 	arrayset(g_sk[side], 0, SA_SKEEP);
 	g_2zone[side] = g_2ent[side] = g_2cars[side] = 0;
+	g_2van[side] = false;
 	second_cars(side);
-	g_2next[side] = now + 60.0;
+	g_2next[side] = now + (tempo(side) ? 6.0 : 60.0);
 	g_want[side] = 0;
 	g_wspot[side] = false;
 	g_wtry[side] = 0;
@@ -1689,6 +1699,7 @@ side_begin(side)
 	g_scnext[side] = get_gametime() + 90.0;
 	arrayset(g_scn[side], 0, ST_SO_GONE + 1);
 	g_paidmin[side] = 0;
+	g_zback[side] = g_vidle[side] = 0;
 	for (new i = 0; i < SA_COSTS; i++)
 	{
 		g_paid[side][i] = g_paidrich[side][i] = 0;
@@ -2553,7 +2564,7 @@ judge(side, Float:now)
 	new s = StAp_Stance(g_phase[side], g_bar[side], g_danger[side], g_alive[side], own, g_fseen[side], g_zfree[side], g_zown[side], g_ztheirs[side], lost, st_pool_get(side));
 	if (by_tickets())
 	{
-		s = StAp_ScoreStance(s, g_zown[side], g_ztheirs[side], foe_falls(foe_of(side)));
+		s = StAp_ScoreStance(s, zones_count(side, g_zown[side]), zones_count(foe_of(side), g_ztheirs[side]), foe_falls(foe_of(side)));
 	}
 	if (s == was || (now >= g_stat[side] && now - g_stat[side] < 20.0 && s != ST_AIS_DEFEND && s != ST_AIS_RECOVER))
 	{
@@ -3852,16 +3863,31 @@ bool:candidate(side, w, try, Float:at[3], &Float:yaw)
 		{
 			forward_list(side);
 		}
-		if (g_fwn[side] < 1 || try > 60)
+		new bool:zones = get_cvar_num("st_barracks_zones") > 0;
+		if (g_fwn[side] < 1 || try > (zones ? 115 : 60))
 		{
 			return false;
 		}
+		// in a zone the ground is what the ruins leave: wider about each point, for a flat place
+		new Float:off = zones ? 280.0 : 90.0;
 		node_at(g_fw[side][random(g_fwn[side])], at);
-		at[0] += random_float(-90.0, 90.0);
-		at[1] += random_float(-90.0, 90.0);
+		at[0] += random_float(-off, off);
+		at[1] += random_float(-off, off);
+		if (zones)
+		{
+			// the ground there: the rules look for it only 64 below the point they are given
+			new Float:up[3], Float:down[3];
+			up = at;
+			down = at;
+			up[2] += 80.0;
+			down[2] -= 400.0;
+			engfunc(EngFunc_TraceLine, up, down, IGNORE_MONSTERS, 0, 0);
+			get_tr2(0, TR_vecEndPos, down);
+			at[2] = down[2] + 2.0;
+		}
 		new Float:front[3], zn[4], Float:zr, Float:zh, zb, zs, f = SA_F_BASE + foe_of(side) - 1, a, b;
-		if (!g_front[side] || !st_zone_info(g_front[side], zn, charsmax(zn), front, zr, zh, zb, zs) || !(a = node_near(at)) || !(b = node_near(front)) || g_field[f][a] < g_field[f][b] - 2
-			|| foes_near(side, at, 2500.0) > 0 || bad_place(side, at, now))
+		if (!g_front[side] || !st_zone_info(g_front[side], zn, charsmax(zn), front, zr, zh, zb, zs) || !(a = node_near(at)) || !(b = node_near(front)) || (g_field[f][a] < g_field[f][b] - 2 && !(zones && in_own_zone(side, at, f, g_field[f][a])))
+			|| foes_near(side, at, 2500.0) > (zones ? 1 : 0) || bad_place(side, at, now))
 		{
 			at[2] += 9000.0;   // past its own front, under fire, or lost there twice: the next try
 		}
@@ -3935,7 +3961,30 @@ foremost(side, &rear, &n)
 	return best;
 }
 
-/// The open points a barracks' reach (st_build_radius_barracks) round the foremost barracks that lie nearest the enemy's base by the ways.
+/// Whether a point of the net lies in a zone the side holds, where a barracks may stand (st_barracks_zones): on the
+/// half of it away from the enemy's base (field f, steps: the point's).
+bool:in_own_zone(side, const Float:at[3], f, steps)
+{
+	new zones = min(st_zone_count(), ST_MAX_ZONES);
+	for (new z = 1; z <= zones; z++)
+	{
+		if (!St_ForwardZone(side, st_zone_owner(z), st_zone_taker(z)))
+		{
+			continue;
+		}
+		new name[4], Float:mid[3], Float:radius, Float:height, zb, zs;
+		st_zone_info(z, name, charsmax(name), mid, radius, height, zb, zs);
+		if (!zb && flat(at, mid) < radius - 200.0 && floatabs(at[2] - mid[2]) < 600.0)
+		{
+			new n = node_near(mid);
+			return n > 0 && steps >= g_field[f][n];
+		}
+	}
+	return false;
+}
+
+/// The open points a barracks' reach (st_build_radius_barracks) round the foremost barracks, or in a zone it holds (st_barracks_zones), that lie nearest
+/// the enemy's base by the ways.
 forward_list(side)
 {
 	new f = SA_F_BASE + foe_of(side) - 1, rear, n, ent = foremost(side, rear, n);
@@ -3946,18 +3995,19 @@ forward_list(side)
 	}
 	new Float:p[3], Float:reach = floatmax(get_cvar_float("st_build_radius_barracks") - 130.0, 600.0);
 	pev(ent, pev_origin, p);
-	new q = node_near(p), from = q ? g_field[f][q] : -1, low = from - 1;
+	new q = node_near(p), from = q ? g_field[f][q] : -1, low = from - 1, bool:zones = get_cvar_num("st_barracks_zones") > 0;
 	for (new pass = 0; pass < 2; pass++)
 	{
 		for (new i = 1; i <= g_nn && g_fwn[side] < SA_SPOTS; i++)
 		{
 			new steps = g_field[f][i];
-			if (steps < SA_FORWARD || steps > low + (pass ? 3 : -1) || steps >= from - 1 || g_ndeg[i] < 6 || floatabs(g_nx[i] - p[0]) > reach || floatabs(g_ny[i] - p[1]) > reach)
+			if (steps < SA_FORWARD || steps > low + (pass ? (zones ? 8 : 3) : -1) || steps >= from - 1 || g_ndeg[i] < 6)
 			{
 				continue;
 			}
-			new Float:x = g_nx[i] - p[0], Float:y = g_ny[i] - p[1];
-			if (x * x + y * y > reach * reach)
+			new Float:o[3];
+			node_at(i, o);
+			if (flat(o, p) > reach && !(zones && in_own_zone(side, o, f, steps)))
 			{
 				continue;
 			}
@@ -4347,7 +4397,8 @@ spawn_job(side)
 	g_spdist[side] = -1;
 	for (new w = 0; w <= ST_ASP_BUILD; w++)
 	{
-		g_spn[side][w] = 0;
+		g_spn[side][w] = g_zsp[side][w] = 0;
+		g_spd[side][w] = g_zspd[side][w] = -1;
 	}
 	if (oldplan(side) || get_pcvar_num(g_cv_spawns) < 1 || (n = st_spawn_list(side, list, ST_MAX_SPAWNS)) < 1)
 	{
@@ -4363,12 +4414,20 @@ spawn_job(side)
 		is[ST_ASP_BUILD] = true;
 		pev(g_fre[side][0], pev_origin, to[ST_ASP_BUILD]);
 	}
+	// the front: the enemy's base, for those with nothing else to come back for
+	new Float:eb[3], Float:yaw, Float:bb[4], Float:r;
+	st_base_info(foe_of(side), eb, yaw, bb, r);
+	to[ST_ASP_FRONT] = eb;
 	for (new i = 0; i < n; i++)
 	{
 		new s, kind, bool:ready, Float:o[3], left = -1, cap;
 		if (!st_spawn_info(list[i], s, kind, ready, o) || s != side)
 		{
 			continue;
+		}
+		if (ready)
+		{
+			g_spd[side][ST_ASP_FRONT] = (g_spd[side][ST_ASP_FRONT] < 0) ? floatround(flat(o, eb)) : min(g_spd[side][ST_ASP_FRONT], floatround(flat(o, eb)));
 		}
 		if (!st_supply_barracks(list[i], left, cap))
 		{
@@ -4382,10 +4441,59 @@ spawn_job(side)
 			{
 				g_spn[side][w] = list[i];
 				bests[w] = v;
+				g_spd[side][w] = d;
 				if (w == ST_ASP_HELP)
 				{
 					g_spdist[side] = d;
 				}
+			}
+		}
+	}
+}
+
+/// The zone nearest each thing its dead bots can come back for (st_zone_spawns), after spawn_job.
+zone_job(side)
+{
+	if (oldplan(side) || g_spd[side][ST_ASP_FRONT] < 0)
+	{
+		return;
+	}
+	new zones = min(st_zone_count(), ST_MAX_ZONES);
+	for (new z = 1; z <= zones; z++)
+	{
+		new name[4], Float:at[3], Float:radius, Float:height, base, start;
+		if (st_zone_owner(z) != side || !st_zone_info(z, name, charsmax(name), at, radius, height, base, start) || foes_near(side, at, 2000.0) > 0 || !st_zone_opens(z, side))
+		{
+			continue;
+		}
+		for (new w = 0; w <= ST_ASP_BUILD; w++)
+		{
+			new Float:to[3], Float:yaw, Float:bb[4], Float:r;
+			if (w == ST_ASP_FRONT)
+			{
+				st_base_info(foe_of(side), to, yaw, bb, r);
+			}
+			else if (!g_spn[side][w])
+			{
+				continue;
+			}
+			else if (w == ST_ASP_HELP)
+			{
+				to = g_tat[side];
+			}
+			else if (w == ST_ASP_ATTACK)
+			{
+				to = g_oat[side];
+			}
+			else if (g_frn[side] > 0 && pev_valid(g_fre[side][0]))
+			{
+				pev(g_fre[side][0], pev_origin, to);
+			}
+			new d = floatround(flat(at, to));
+			if (!g_zsp[side][w] || d < g_zspd[side][w])
+			{
+				g_zsp[side][w] = z;
+				g_zspd[side][w] = d;
 			}
 		}
 	}
@@ -4490,14 +4598,18 @@ bool:human_near(side, const Float:at[3], Float:reach)
 }
 
 /// The nearest unit for a vehicle's seat: a soldier or a bot for the wheel, a bot for the gun. 0 none.
-crew_pick(side, const Float:at[3], bool:gunner, Float:now)
+crew_pick(side, const Float:at[3], bool:gunner, Float:now, bool:ground = false)
 {
-	new best = 0, Float:bd = 0.0;
+	new best = 0, Float:bd = 0.0, bool:room = !ground || seat_room(side);
+	if (gunner && !room)
+	{
+		return 0;
+	}
 	for (new i = 0; i < g_un[side]; i++)
 	{
 		new e = g_ul[side][i], role = g_role[e];
 		new bool:bot = g_uk[side][i] == ST_UNIT_BOT;
-		if ((gunner && !bot) || role >= SA_R_BUILD || (bot && st_vehicle_seat(e)))
+		if ((gunner && !bot) || (bot && !room) || role >= SA_R_BUILD || (bot && st_vehicle_seat(e)))
 		{
 			continue;
 		}
@@ -4519,6 +4631,26 @@ crew_pick(side, const Float:at[3], bool:gunner, Float:now)
 		}
 	}
 	return best;
+}
+
+/// Whether one more bot of the side may take a seat in a ground vehicle (StAp_SeatRoom): those at a wheel or a gun, and those on their way to one.
+bool:seat_room(side)
+{
+	if (!tempo(side))
+	{
+		return true;
+	}
+	new bots = 0, seated = 0;
+	for (new i = 0; i < g_un[side]; i++)
+	{
+		if (g_uk[side][i] == ST_UNIT_BOT)
+		{
+			new role = g_role[g_ul[side][i]];
+			bots++;
+			seated += (role == SA_R_DRIVE || role == SA_R_GUN) ? 1 : 0;
+		}
+	}
+	return StAp_SeatRoom(bots, seated);
 }
 
 /// Whether some unit is on its way to a vehicle in a role.
@@ -4989,6 +5121,7 @@ vehicle_job(side, Float:now)
 	g_vn[side] = 0;
 	g_vfly[side] = 0;
 	g_vforce[side] = 0;
+	g_vidle[side] = 0;
 	for (new h = 1; h <= most; h++)
 	{
 		new ent, type, vs, bool:alive, crew, Float:hp, Float:hpmax;
@@ -5082,12 +5215,16 @@ vehicle_job(side, Float:now)
 			}
 			if (!e && now >= g_vheld[h] && !human_near(side, at, 350.0) && !pev(ent, pev_iuser4))
 			{
-				e = crew_pick(side, at, false, now);
+				e = crew_pick(side, at, false, now, true);
 				if (e && order_to(e, ST_ORDER_DRIVE, at, ent) == ST_ORDER_GIVEN)
 				{
 					set_role(e, SA_R_DRIVE, ent);
 					g_dtry[e] = now;
 					ailog(side, "unit %d takes the wheel of vehicle %d (type %d)", e, ent, type);
+				}
+				else if (flat(at, g_hpos[side]) < SA_HOME && seat_room(side))
+				{
+					g_vidle[side]++;   // it waits for a man at the base (st_zone_spawns)
 				}
 			}
 			continue;
@@ -5143,7 +5280,7 @@ vehicle_job(side, Float:now)
 			}
 			if (!e && now >= g_vheld[h] && now >= g_vgun[h] && !human_near(side, at, 350.0))
 			{
-				e = crew_pick(side, at, true, now);
+				e = crew_pick(side, at, true, now, true);
 				new Float:o[3];
 				if (e)
 				{
@@ -5748,6 +5885,95 @@ push_job(side, Float:now)
 	}
 }
 
+/// The men and vehicles an operation could be made of now.
+own_force(side)
+{
+	new own = g_vforce[side];
+	for (new i = 0; i < g_un[side]; i++)
+	{
+		new role = g_role[g_ul[side][i]];
+		own += (role == SA_R_OP || role == SA_R_FLANK || role == SA_R_FREE) ? 1 : 0;
+	}
+	return own;
+}
+
+/// Zones as the bleeding counts them: the key zone double.
+zones_count(side, zones)
+{
+	new key = st_key_zone();
+	return St_ZoneWeight(zones, key > 0 && st_zone_owner(key) == side, 2);
+}
+
+/// By tickets: whether it goes for the enemy's base with everybody now (StAp_Assaults).
+bool:assaults(side, own, Float:now)
+{
+	if (!by_tickets() || oldplan(side) || many() || get_pcvar_num(g_cv_assault) < 1)
+	{
+		return false;
+	}
+	new foe = foe_of(side), start, mine = st_score(side, start);
+	new since = g_stormnext[side] > 0.0 && g_stormnext[side] < now + 900.0 ? floatround(now - (g_stormnext[side] - 480.0)) : -1;   // storm_end sets it 480 s on
+	new bool:go = StAp_Assaults(g_phase[side] >= ST_PH_ARMY, since, g_bar[side], g_danger[side], own, g_fseen[side], zones_count(side, g_zown[side]), zones_count(foe, g_ztheirs[side]), mine, st_score(foe), start,
+		st_score_left());
+	if (!go && g_phase[side] >= ST_PH_ARMY && random(6) == 0)
+	{
+		ailog(side, "no assault yet: last %d s ago, barracks %d, danger %d, own force %d, enemies seen %d, zones %d to %d, tickets %d to %d", since, g_bar[side], g_danger[side], own, g_fseen[side],
+			zones_count(side, g_zown[side]), zones_count(foe, g_ztheirs[side]), mine, st_score(foe));
+	}
+	return go;
+}
+
+/// Where the men of an assault are, for the log: their steps to the target, nearest, middle and last, and how many have an enemy near them.
+assault_where(side)
+{
+	new steps[SA_UNITS], n = 0, fights = 0, walks = 0;
+	for (new i = 0; i < g_un[side]; i++)
+	{
+		new e = g_ul[side][i];
+		if ((g_role[e] != SA_R_OP && g_role[e] != SA_R_FLANK) || g_rop[e] != g_oser[side] || !pev_valid(e))
+		{
+			continue;
+		}
+		new Float:o[3], Float:pt[3], s, order, groups;
+		pev(e, pev_origin, o);
+		fights += foes_near(side, o, 1600.0) > 0 ? 1 : 0;
+		walks += (st_unit_info(e, s, order, pt, groups) && (order == ST_ORDER_ATTACKMOVE || order == ST_ORDER_ATTACK) && flat(o, pt) > 400.0) ? 1 : 0;
+		new k = n++;
+		while (k > 0 && steps[k - 1] > g_mst[e])
+		{
+			steps[k] = steps[k - 1];
+			k--;
+		}
+		steps[k] = g_mst[e];
+	}
+	ailog(side, "assault %s: %d men, %d to %d steps from the target, half of them within %d, the rally point %d; %d walk, %d have enemies near", g_opname[g_op[side]], n, n ? steps[0] : 0, n ? steps[n - 1] : 0,
+		n ? steps[n / 2] : 0, way_steps(SA_F_OP + side - 1, g_orally[side], g_oat[side]), walks, fights);
+}
+
+/// Looks every ten seconds while no attack is under way, and begins it: an attack that only gathers for a zone makes way for it.
+assault_job(side, Float:now)
+{
+	if (now < g_asnext[side] && g_asnext[side] < now + 60.0)
+	{
+		return;
+	}
+	g_asnext[side] = now + 10.0;
+	if (storms(side) || g_oplan[side] || !(g_op[side] == ST_AIO_NONE || (g_op[side] == ST_AIO_GATHER && g_okind[side] == ST_AIT_ZONE)) || !assaults(side, own_force(side), now))
+	{
+		return;
+	}
+	new foe = foe_of(side);
+	ailog(side, "THE ASSAULT on the enemy's base: tickets %d to %d, zones %d to %d, own force %d, enemies seen %d", st_score(side), st_score(foe), g_zown[side], g_ztheirs[side], own_force(side), g_fseen[side]);
+	if (g_op[side] != ST_AIO_NONE)
+	{
+		g_op[side] = ST_AIO_NONE;   // neither won nor failed
+		op_stage(side, ST_AIO_NONE);
+	}
+	g_onext_op[side] = now;
+	g_stormto[side] = now + 720.0;
+	tell(side, true, "Everybody: their command truck and their barracks. We go together.");
+}
+
 op_pick(side)
 {
 	new bool:each = many(), foe = foe_of(side), best = 0, bs = -9999;   // however poor, the best there is: a side that waits never wins
@@ -5764,12 +5990,9 @@ op_pick(side)
 	}
 	new bool:storm = storms(side), bool:push = g_push[side], Float:last[3], bool:base_yet = storm || oldplan(side) || (g_phase[side] >= ST_PH_ARMY && g_stance[side] != ST_AIS_EXPAND);   // the enemy's base only once it has an army
 	last = g_oat[side];
-	new own = g_vforce[side];
-	for (new i = 0; i < g_un[side]; i++)
-	{
-		new role = g_role[g_ul[side][i]];
-		own += (role == SA_R_OP || role == SA_R_FLANK || role == SA_R_FREE) ? 1 : 0;
-	}
+	new own = own_force(side);
+	new bool:assault = assaulting(side), Float:mid[3], Float:myaw, Float:mbb[4], Float:mr;
+	st_base_info(foe, mid, myaw, mbb, mr);
 	if (!storm && StAi_Rich(st_pool_get(side)) >= 2)
 	{
 		ailog(side, "no all-out attack yet: idle %d, vehicles %d of %d, last ordered %d s ago, zones %d, danger %d", g_idle[side], g_vn[side], vehicle_most(side), floatround(now - g_vorder[side]), g_zown[side], g_danger[side]);
@@ -5788,7 +6011,7 @@ op_pick(side)
 	for (new z = 1; z <= zones; z++)
 	{
 		new owner = st_zone_owner(z);
-		if (owner == side || z == g_2zone[side] || (!st_zone_can_take(z, side) && !(owner == 0 && st_zone_defenders(z) > 0)))
+		if (owner == side || (z == g_2zone[side] && !g_2van[side]) || (!st_zone_can_take(z, side) && !(owner == 0 && st_zone_defenders(z) > 0)))
 		{
 			continue;
 		}
@@ -5803,7 +6026,7 @@ op_pick(side)
 		{
 			continue;   // it could not be taken when cleared
 		}
-		if (!oldplan(side) && g_phase[side] <= ST_PH_OPENING && St_IsFoe(side, owner) && g_zfree[side] > 0)
+		if (!oldplan(side) && !tempo(side) && g_phase[side] <= ST_PH_OPENING && St_IsFoe(side, owner) && g_zfree[side] > 0)
 		{
 			continue;   // the free ones first
 		}
@@ -5820,13 +6043,16 @@ op_pick(side)
 				worth += 30;
 			}
 		}
+		worth += tempo(side) ? StAp_TempoWorth(St_IsFoe(side, owner) || St_IsFoe(side, st_zone_taker(z)) || g_zmem[side][z] >= 20, person_near(side, at, 3000.0),
+			g_2van[side] && z == g_2zone[side], fail_count(side, op_key(ST_AIT_ZONE, z))) : 0;
 		if (St_IsFoe(side, base))
 		{
 			worth += 20 + aggr / 2;
 		}
 		if (tickets)
 		{
-			worth += StAp_ScoreZone(g_zown[side], g_ztheirs[side], St_IsFoe(side, owner));
+			worth += StAp_ScoreZone(zones_count(side, g_zown[side]), zones_count(foe, g_ztheirs[side]), St_IsFoe(side, owner));
+			worth += z == st_key_zone() ? StAp_KeyZone(St_IsFoe(side, owner)) : 0;
 		}
 		new bars = st_zone_barring(z, side);   // the enemy's buildings there have to go first (12.2)
 		worth = max(worth - min(bars, 6) * 5, 20);
@@ -5863,7 +6089,7 @@ op_pick(side)
 		{
 			continue;   // one enemy at a time: another's only where it stands by its own ground, one of a side that is out never
 		}
-		known += (!each || bside == foe) ? 1 : 0;
+		known += ((!each || bside == foe) && (!assault || (kind == ST_BLD_BARRACKS && ready))) ? 1 : 0;   // an assault with neither known goes and looks at the base
 		switch (kind)
 		{
 			case ST_BLD_BARRACKS:
@@ -5910,6 +6136,7 @@ op_pick(side)
 		new s = StAi_TargetScore(ST_AIT_BUILDING, worth, steps_from_ours(side, at), foes, fails, lead, aggr) + random(12) - far;
 		s += storm ? 600 + min(steps_from_ours(side, at), 200) : 0;
 		s += tickets ? StAp_ScoreBase(false, kind == ST_BLD_BARRACKS && ready, stands, standing) : 0;
+		s += assault ? StAp_AssaultWorth(false, kind == ST_BLD_BARRACKS && ready, floatround(flat(at, mid))) : 0;
 		if (s > bs)
 		{
 			best = op_key(ST_AIT_BUILDING, b);
@@ -5934,6 +6161,7 @@ op_pick(side)
 		new s = StAi_TargetScore(ST_AIT_TRUCK, 180, steps_from_ours(side, at), foes, fails, lead, aggr) + random(12) - far;
 		s += storm ? 650 + min(steps_from_ours(side, at), 200) : 0;
 		s += tickets ? StAp_ScoreBase(true, false, stands, standing) : 0;
+		s += assault ? StAp_AssaultWorth(true, false, floatround(flat(at, mid))) : 0;
 		if (s > bs)
 		{
 			best = op_key(ST_AIT_TRUCK, foe_id(side));
@@ -5965,6 +6193,10 @@ op_pick(side)
 	if (!best)
 	{
 		return 0;
+	}
+	if (g_chain[side] && flat(g_oat[side], last) > 6000.0)
+	{
+		g_chain[side] = false;   // not next door: together again first, or they arrive one by one
 	}
 	new men = 0;
 	for (new i = 0; i < g_un[side]; i++)
@@ -6051,6 +6283,27 @@ bool:op_lives(side)
 	return foe_lives(side, bs);
 }
 
+/// Whether it goes for the enemy's truck and barracks now, by tickets (assault_job).
+bool:assaulting(side)
+{
+	return storms(side) && by_tickets() && get_pcvar_num(g_cv_assault) > 0;
+}
+
+/// Whether it knows a finished barracks of the enemy's.
+bool:barracks_known(side)
+{
+	new most = min(st_building_max(), ST_MAX_BUILDINGS), foe = foe_of(side);
+	for (new b = 1; b <= most; b++)
+	{
+		new bside, ent, kind, bool:alive, bool:ready;
+		if (st_building_info(b, bside, ent, kind, alive, ready) && alive && ready && bside == foe && kind == ST_BLD_BARRACKS && st_side_knows_building(side, b))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 /// Whether the operation's target is won (or gone by itself).
 bool:op_done(side)
 {
@@ -6071,7 +6324,7 @@ bool:op_done(side)
 		}
 		case ST_AIT_SCOUT:
 		{
-			return g_kfoe[side] > 0 || truck_known(side) || (g_searched[side] >= g_osince[side] && g_op[side] == ST_AIO_GO);
+			return (assaulting(side) ? barracks_known(side) : g_kfoe[side] > 0) || truck_known(side) || (g_searched[side] >= g_osince[side] && g_op[side] == ST_AIO_GO);
 		}
 	}
 	return true;
@@ -6127,7 +6380,7 @@ op_measure(side)
 			}
 		}
 		have += w;
-		if (flat(o, g_orally[side]) < SA_NEAR)
+		if (flat(o, g_orally[side]) < (assaulting(side) ? 2500.0 : SA_NEAR))
 		{
 			near += w;
 			there += role != SA_R_DRIVE ? 1 : 0;
@@ -6345,6 +6598,7 @@ op_stage(side, stage)
 op_job(side, Float:now)
 {
 	push_job(side, now);
+	assault_job(side, now);
 	if (g_okind[side] == ST_AIT_BUILDING || g_okind[side] == ST_AIT_TRUCK || g_okind[side] == ST_AIT_SCOUT)
 	{
 		if (g_op[side] == ST_AIO_GO)
@@ -6439,6 +6693,11 @@ op_job(side, Float:now)
 		return;
 	}
 	op_measure(side);
+	if (assaulting(side) && (now >= g_aslog[side] || g_aslog[side] > now + 60.0))
+	{
+		g_aslog[side] = now + 30.0;
+		assault_where(side);
+	}
 	if (g_op[side] == ST_AIO_GO && g_okind[side] == ST_AIT_ZONE)
 	{
 		new ent, bars = st_zone_barring(g_oid[side], side, 0, ent);
@@ -6479,7 +6738,7 @@ op_job(side, Float:now)
 	}
 	new next = StAi_OpNext(g_op[side], g_ohave[side], near, g_ostart[side], g_oneed[side], waited, floatround(g_gather[side]),
 		g_oflank[side] ? g_ofl[side] : 0, foes_near(side, g_oat[side], 2500.0));
-	if (!oldplan(side) && g_op[side] == ST_AIO_GATHER && (next == ST_AIO_GO || next == ST_AIO_SPLIT) && !StAp_Together(near, g_ohave[side], waited, floatround(g_gather[side]))
+	if (!oldplan(side) && g_op[side] == ST_AIO_GATHER && (next == ST_AIO_GO || next == ST_AIO_SPLIT) && !StAp_Together(near, g_ohave[side], tempo(side) ? waited * 2 : waited, floatround(g_gather[side]))
 		&& !(in_packs(side) && StAp_PackGoes(near, g_oneed[side], waited, floatround(g_gather[side]))))
 	{
 		next = ST_AIO_GATHER;   // the others are still on their way
@@ -6487,18 +6746,27 @@ op_job(side, Float:now)
 	if (!oldplan(side) && g_op[side] == ST_AIO_GO && next == ST_AIO_GO && g_acame[side] > 0)
 	{
 		new quiet = floatround(now - g_aprog[side]), foes = foes_near(side, g_oat[side], 2500.0);
-		if (StAp_CallOff(g_acame[side], g_anow[side], foes, quiet, waited))
+		if (StAp_CallOff(g_acame[side], g_anow[side], foes, quiet, waited, tempo(side) ? max(g_omen[side] - g_anow[side], 0) : 0))
 		{
 			ailog(side, "%s: called off: %d came, %d there now against %d seen, nothing won for %d s", g_oname[side], g_acame[side], g_anow[side], foes, quiet);
 			next = ST_AIO_BACK;
 		}
 	}
-	if (g_push[side] && g_op[side] == ST_AIO_GO && next == ST_AIO_BACK && StAp_PushStays(floatround(now - g_aprog[side]), g_anow[side], foes_near(side, g_oat[side], 2500.0), g_acame[side]) && g_ohave[side] > 2)
+	if ((g_push[side] || assaulting(side)) && g_op[side] == ST_AIO_GO && next == ST_AIO_BACK && StAp_PushStays(floatround(now - g_aprog[side]), g_anow[side], foes_near(side, g_oat[side], 2500.0), g_acame[side]) && g_ohave[side] > 2)
 	{
 		next = ST_AIO_GO;
 		g_osince[side] = floatmax(g_osince[side], now - 140.0);   // it gets on: those who come back go after the others
 	}
-	if (g_push[side] && g_op[side] == ST_AIO_GATHER && next == ST_AIO_NONE && near >= 3)
+	new bool:zoned = tempo(side) && g_okind[side] == ST_AIT_ZONE;
+	if (zoned && g_op[side] == ST_AIO_GO && next == ST_AIO_BACK)
+	{
+		next = ST_AIO_NONE;          // nobody walks back: those who live hold at the front until the next target, a moment later
+	}
+	if (assaulting(side) && g_op[side] == ST_AIO_GO && next == ST_AIO_BACK && StAp_AssaultWalks(g_acame[side], g_ohave[side], g_ostart[side], waited))
+	{
+		next = ST_AIO_GO;            // his base is a walk of minutes: they are on their way
+	}
+	if ((g_push[side] || zoned || assaulting(side)) && g_op[side] == ST_AIO_GATHER && next == ST_AIO_NONE && (near >= 3 || (assaulting(side) && g_ohave[side] >= 8)))
 	{
 		next = ST_AIO_GO;            // it never came together: who is there goes, the others after them
 	}
@@ -6527,6 +6795,7 @@ second_pick(side, men)
 			continue;   // too much for them
 		}
 		new s = StAi_TargetScore(ST_AIT_ZONE, 60 - bars * 5, steps_from_ours(side, at), foes, fails, 20, aggression());
+		s += tempo(side) ? StAp_TempoWorth(false, person_near(side, at, 3000.0), false, 0) : 0;   // the free ground is its business, the enemy the attack's
 		if (s > bs)
 		{
 			best = z;
@@ -6536,6 +6805,24 @@ second_pick(side, men)
 		}
 	}
 	return best;
+}
+
+/// Whether a living person of the side is near a place.
+bool:person_near(side, const Float:at[3], Float:reach)
+{
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (is_user_alive(id) && !is_user_bot(id) && st_side(id) == side)
+		{
+			new Float:o[3];
+			pev(id, pev_origin, o);
+			if (flat(at, o) <= reach)
+			{
+				return true;
+			}
+		}
+	}
+	return false;
 }
 
 /// The second front's building when no zone can be taken: one of the enemy's refineries or barracks away from his base, known and weakly held. Its number, 0 none.
@@ -6639,6 +6926,38 @@ second_end(side, const why[], Float:pause)
 	g_2ent[side] = g_2cars[side] = 0;
 	second_cars(side);
 	g_2next[side] = get_gametime() + pause;
+	g_2van[side] = false;
+}
+
+/// The vanguard's zone: linked to the neutral zone the attack is after, not to be taken yet, and of those the one that lies most between the bases, so
+/// that both sides meet at it. 0: none.
+van_pick(side)
+{
+	new z1 = g_oid[side], best = 0, Float:bd = 0.0;
+	if (g_okind[side] != ST_AIT_ZONE || st_zone_owner(z1) != 0 || St_IsFoe(side, st_zone_taker(z1)))
+	{
+		return 0;
+	}
+	new links = st_zone_links(z1), zones = min(st_zone_count(), ST_MAX_ZONES), Float:eb[3], Float:yaw, Float:bb[4], Float:r;
+	st_base_info(foe_of(side), eb, yaw, bb, r);
+	bd = floatmax(flat(g_oat[side], g_hpos[side]), flat(g_oat[side], eb));   // more between the bases than the attack's own, or nobody goes: he would leave the fight
+	for (new z = 1; z <= zones; z++)
+	{
+		new name[40], Float:at[3], Float:radius, Float:height, base, start;
+		if (!(links & St_ZoneBit(z)) || st_zone_owner(z) == side || st_zone_can_take(z, side) || !st_zone_info(z, name, charsmax(name), at, radius, height, base, start) || base)
+		{
+			continue;
+		}
+		new Float:d = floatmax(flat(at, g_hpos[side]), flat(at, eb));
+		if (d < bd)
+		{
+			best = z;
+			bd = d;
+			g_2at[side] = at;
+			copy(g_2name[side], charsmax(g_2name[]), name);
+		}
+	}
+	return best;
 }
 
 second_job(side, Float:now)
@@ -6657,7 +6976,22 @@ second_job(side, Float:now)
 		{
 			return;
 		}
-		g_2next[side] = now + 15.0;
+		g_2next[side] = now + ((tempo(side) && st_play_seconds() < 90) ? 5.0 : 15.0);   // the first minute counts most
+		new van = tempo(side) ? StAp_Vanguard(men, g_oneed[side], foes_near(side, g_oat[side], 2500.0) - st_zone_defenders(g_okind[side] == ST_AIT_ZONE ? g_oid[side] : 0)) : 0;
+		z = van > 0 ? van_pick(side) : 0;
+		if (z)
+		{
+			g_2van[side] = true;
+			g_2zone[side] = z;
+			g_2size[side] = van;
+			g_2since[side] = now;
+			g_2bars[side] = 99;
+			g_2cars[side] = 0;
+			field_ask(SA_F_SECOND + side - 1, g_2at[side]);
+			ailog(side, "vanguard: %d of %d men go ahead to %s, which opens when %s falls", van, men, g_2name[side], g_oname[side]);
+			tell(side, false, "A vanguard goes ahead to %s.", g_2name[side]);
+			return;
+		}
 		new size = StAi_SecondSize(men, g_oneed[side], difficulty(side)), front = 0;
 		if (!oldplan(side) && difficulty(side) >= 2)
 		{
@@ -6717,7 +7051,12 @@ second_job(side, Float:now)
 		second_end(side, "is won", 5.0);
 		return;
 	}
-	if (!st_zone_can_take(z, side))
+	if (g_okind[side] == ST_AIT_ZONE && g_oid[side] == z && g_op[side] != ST_AIO_NONE)
+	{
+		second_end(side, "is the attack's target now: they join it", 20.0);
+		return;
+	}
+	if (!st_zone_can_take(z, side) && !(g_2van[side] && now - g_2since[side] < 240.0))
 	{
 		second_end(side, "cannot be taken any more", 10.0);
 		return;
@@ -6735,6 +7074,24 @@ second_job(side, Float:now)
 	}
 }
 
+/// How far a side's men are from a place together, each counted for 12000 at the most (who is farther comes later anyway).
+Float:men_walk(side, const Float:at[3])
+{
+	new Float:sum = 0.0;
+	for (new i = 0; i < g_un[side]; i++)
+	{
+		new e = g_ul[side][i];
+		if (g_role[e] >= SA_R_BUILD || !pev_valid(e))
+		{
+			continue;
+		}
+		new Float:o[3];
+		pev(e, pev_origin, o);
+		sum += floatmin(flat(o, at), 12000.0);
+	}
+	return sum;
+}
+
 /// The rally point, the flank, and the start of the gathering.
 op_begin(side)
 {
@@ -6745,7 +7102,7 @@ op_begin(side)
 	best = way_steps(f, from, g_oat[side]);
 	new Float:base[3];
 	base = from;
-	new zones = min(st_zone_count(), ST_MAX_ZONES);
+	new zones = min(st_zone_count(), ST_MAX_ZONES), bool:assault = assaulting(side), Float:walk = -1.0;
 	for (new z = 1; z <= zones; z++)
 	{
 		if (st_zone_owner(z) == side && !(g_okind[side] == ST_AIT_ZONE && z == g_oid[side]))
@@ -6753,14 +7110,28 @@ op_begin(side)
 			new name[4], Float:at[3], Float:radius, Float:height, zb, start;
 			st_zone_info(z, name, charsmax(name), at, radius, height, zb, start);
 			new s = way_steps(f, at, g_oat[side]);
-			if (s < best)
+			if (assault)
+			{
+				// where most of its men are nearest, not the foremost: that one may lie at the other end of the front
+				// (and not at home, where the fallen come back: the front would walk home for it)
+				new Float:w = men_walk(side, at);
+				if (!zb && (walk < 0.0 || w < walk))
+				{
+					walk = w;
+					best = s;
+					from = at;
+				}
+			}
+			else if (s < best)
 			{
 				best = s;
 				from = at;
 			}
 		}
 	}
-	new keep = g_okind[side] == ST_AIT_ZONE ? 8 : 11;   // so many steps short of the target
+	// so many steps short of the target; an assault gathers on its own ground, a little before a zone of its own: two minutes further on, outside his
+	// base, not one of 26 men came in five and a half minutes, because the enemy's zones lie between
+	new keep = g_okind[side] == ST_AIT_ZONE ? 8 : (assaulting(side) ? max(best - 4, 22) : 11);
 	if (g_fready[f])
 	{
 		new n = node_near(from);
@@ -6796,13 +7167,41 @@ op_begin(side)
 		return;
 	}
 	g_chain[side] = false;
+	if (tempo(side) && g_okind[side] == ST_AIT_ZONE && StAp_GoesStraight(friends_near(side, g_oat[side], 2500.0), foes_near(side, g_oat[side], 2500.0) - st_zone_defenders(g_oid[side]),
+		st_zone_owner(g_oid[side]) == 0 && !St_IsFoe(side, st_zone_taker(g_oid[side]))))
+	{
+		g_omus[side] = g_oflank[side] = false;
+		g_count[side][4]++;
+		ailog(side, "%s: nobody gathers first (it is free, or enough men are there)", g_oname[side]);
+		for (new i = 0; i < g_un[side]; i++)
+		{
+			new e = g_ul[side][i];
+			if (g_role[e] == SA_R_OP || g_role[e] == SA_R_FLANK)
+			{
+				g_rop[e] = g_oser[side];   // all of its men, now: nobody is late for it
+				g_onext[e] = 0.0;
+			}
+		}
+		op_measure(side);
+		op_stage(side, ST_AIO_GO);
+		mark(side, SA_M_ATTACK, ST_MARK_ATTACK, g_oat[side]);
+		return;
+	}
 	g_op[side] = ST_AIO_GATHER;
 	g_osince[side] = get_gametime();
 	g_count[side][4]++;
 	// patience: the walk from the base, and some
 	g_gather[side] = floatclamp(float(way_steps(SA_F_BASE + side - 1, from, base)) * 384.0 / 230.0 + 20.0, 45.0, 130.0);
-	g_oflank[side] = (fail_count(side, op_key(g_okind[side], g_oid[side])) > 0 || g_oneed[side] >= 12) && flank_point(side);
-	g_omus[side] = muster_point(side, keep);
+	if (tempo(side))
+	{
+		g_gather[side] = floatclamp(float(max(best - keep, 0)) * 384.0 / 230.0 + 15.0, 20.0, 60.0);   // from the foremost of our places: that is where they come back
+	}
+	if (assault)
+	{
+		g_gather[side] = 75.0;   // then who is there goes, and at twice that everybody from where he is (op_job)
+	}
+	g_oflank[side] = !assaulting(side) && (fail_count(side, op_key(g_okind[side], g_oid[side])) > 0 || g_oneed[side] >= 12) && flank_point(side);
+	g_omus[side] = !assault && muster_point(side, keep);
 	if (g_omus[side])
 	{
 		ailog(side, "%s: first together at the barracks, %.0f %.0f", g_oname[side], g_orally[side][0], g_orally[side][1]);
@@ -7140,7 +7539,7 @@ role_job(side, Float:now)
 	}
 	new bool:open = g_op[side] <= ST_AIO_GATHER;
 	new running = floatround(now - g_osince[side]);
-	new late = 0, bool:go = !in_groups(side) || g_op[side] != ST_AIO_GO || StAp_LateGo(g_late[side], floatround(now - g_lateat[side]));
+	new late = 0, bool:go = !in_groups(side) || g_op[side] != ST_AIO_GO || StAp_LateGo(g_late[side], floatround(now - g_lateat[side]), tempo(side) ? ST_TEMPO_WAIT : 25);
 	new flank = 0, wflank = g_oflank[side] ? (left - wfree - wres) / 3 : 0;
 	for (new i = 0; i < m; i++)
 	{
@@ -7427,6 +7826,12 @@ bool:in_groups(side)
 	return !oldplan(side) && get_pcvar_num(g_cv_groups) > 0;
 }
 
+/// Whether the side's AI keeps the fight going (st_ai_tempo).
+bool:tempo(side)
+{
+	return !oldplan(side) && get_pcvar_num(g_cv_tempo) > 0;
+}
+
 /// Where the one of its own people is who needs help now; false: nobody.
 bool:cry_at(side, Float:now, Float:at[3])
 {
@@ -7439,11 +7844,49 @@ bool:cry_at(side, Float:now, Float:at[3])
 	return true;
 }
 
+/// The person of its side who has it worst comes before all the others (st_ai_tempo): true while one needs help.
+bool:cry_person(side, Float:now)
+{
+	new best = 0, worst = 0;
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (!is_user_alive(id) || is_user_bot(id) || st_side(id) != side)
+		{
+			continue;
+		}
+		new Float:o[3];
+		pev(id, pev_origin, o);
+		new more = StAp_PersonNeeds(foes_near(side, o, 1500.0), friends_near(side, o, 1000.0));
+		if (more > worst)
+		{
+			best = id;
+			worst = more;
+		}
+	}
+	if (!best)
+	{
+		return false;
+	}
+	if (g_cry[side] != best || now >= g_cryend[side])
+	{
+		g_cries[side]++;
+		ailog(side, "person %d is under fire and short of %d: those free and near go there (time %d)", best, worst, g_cries[side]);
+	}
+	g_cry[side] = best;
+	g_crymore[side] = worst;
+	g_cryend[side] = now + 8.0;
+	return true;
+}
+
 /// A few of its own people in turn (its AI men on foot, then the persons): has one more enemies about him, of those the side sees, than friends? The one who
 /// has it worst is remembered for some seconds, and posts_job sends those who are free and near. Those at the target of an attack are the attack's.
 cry_look(side, Float:now)
 {
 	if (oldplan(side) || get_pcvar_num(g_cv_help) < 1 || g_fn[side] < 1)
+	{
+		return;
+	}
+	if (tempo(side) && cry_person(side, now))
 	{
 		return;
 	}
@@ -7896,6 +8339,10 @@ posts_job(side, movable[], m, Float:now)
 	if (storms(side))
 	{
 		room = StAp_Min(room, (afoot) / 10);
+	}
+	if (g_cry[side] && now < g_cryend[side] && g_cry[side] <= g_maxplayers && !is_user_bot(g_cry[side]) && tempo(side))
+	{
+		room = StAp_Max(room, StAp_Min(4, (afoot) / 4));   // a person under fire: there is always somebody for him
 	}
 	// more on posts than the phase leaves: from the least urgent up
 	while (on > room)
@@ -8578,7 +9025,7 @@ bool:order_one(side, e, i, Float:now, const Float:home[3], const Float:front[3])
 		{
 			new drv = driver_of(side, veh, human), h = st_vehicle_of(veh);
 			pev(veh, pev_origin, at);
-			if (human || !h || !StAi_GetsOut(g_op[side], g_rop[e] == g_oser[side], floatround(flat(at, g_oat[side])), floatround(now - g_vstill[h]), drv > 0, g_vrep[h]))
+			if (human || !h || (!(tempo(side) && flat(at, home) > SA_HOME && StAp_RiderOut(floatround(flat(at, g_oat[side])), foes_near(side, at, 1800.0))) && !StAi_GetsOut(g_op[side], g_rop[e] == g_oser[side], floatround(flat(at, g_oat[side])), floatround(now - g_vstill[h]), drv > 0, g_vrep[h])))
 			{
 				return false;   // it rides
 			}
@@ -8706,8 +9153,7 @@ bool:order_one(side, e, i, Float:now, const Float:home[3], const Float:front[3])
 				spread(g_tat[side], i, 60.0, at);
 				return send(e, ST_ORDER_ATTACKMOVE, at, 0, SA_F_DEF + side - 1, 700.0);
 			}
-			// half at the front, half at home
-			if (i & 1)
+			if (StAp_ReserveHome(i, g_danger[side], tempo(side)))
 			{
 				spread(home, i, 110.0, at);
 				return send(e, ST_ORDER_DEFEND, at, 0, SA_F_BASE + side - 1, 700.0);
@@ -8777,7 +9223,7 @@ bool:order_one(side, e, i, Float:now, const Float:home[3], const Float:front[3])
 /// true: that has the say now.
 bool:marches(side, e, const Float:o[3], Float:now)
 {
-	if (!marching(side) || g_mser[e] != g_oser[side] || storms(side))
+	if (!marching(side) || g_mser[e] != g_oser[side] || (storms(side) && !assaulting(side)))
 	{
 		return false;
 	}
@@ -8891,7 +9337,7 @@ bool:closes_up(side, e, f, const Float:at[3], Float:now)
 		g_cwait[e] = 0.0;
 		g_cat[e] = 0.0;
 	}
-	if (!StAp_CloseUp(way_steps(f, at, g_oat[side]), g_pack[side], foes_near(side, at, 1600.0), floatround(g_cwait[e])))
+	if (!StAp_CloseUp(way_steps(f, at, g_oat[side]), g_pack[side], foes_near(side, at, 1600.0), floatround(g_cwait[e]), tempo(side) ? ST_TEMPO_WAIT : 25))
 	{
 		return false;
 	}
@@ -8981,7 +9427,7 @@ bool:drive_one(side, e, i, Float:now, const Float:home[3])
 	{
 		return false;   // it waits for its gunner
 	}
-	if (!(crew & 2) && type != ST_VEH_ARTY && now - g_vsince[h] < 75.0 && pev_valid(veh))
+	if (!(crew & 2) && type != ST_VEH_ARTY && now - g_vsince[h] < 75.0 && pev_valid(veh) && seat_room(side))
 	{
 		pev(veh, pev_origin, at);
 		if (flat(at, home) < SA_HOME)
@@ -9056,6 +9502,15 @@ bool:drive_one(side, e, i, Float:now, const Float:home[3])
 			if (closes_up(side, e, f, at, now))
 			{
 				return false;   // the armour goes in with the men, not alone ahead of them
+			}
+			if (type == ST_VEH_APC && tempo(side) && g_okind[side] == ST_AIT_ZONE && StAp_CarrierStops(floatround(flat(at, g_oat[side]))))
+			{
+				new s, order, Float:pt[3], groups;
+				if (st_unit_info(e, s, order, pt, groups) && order == ST_ORDER_HOLD)
+				{
+					return false;
+				}
+				return order_to(e, ST_ORDER_HOLD, at) == ST_ORDER_GIVEN;   // its men go on on foot; after a while its crew too (StAi_CrewOut)
 			}
 			return attack_with(side, e, i, f);
 		}
@@ -9895,7 +10350,33 @@ public nat_spawn(plugin, params)
 	{
 		return 0;
 	}
-	new what = StAp_SpawnFor(id, tsm_class_of(id) == tsm_class_of_perk(TSM_PERK_ENGINEER), g_spn[side][ST_ASP_HELP] ? g_tfoes[side] : 0, g_spn[side][ST_ASP_ATTACK] != 0,
+	return g_spn[side][back_for(id, side)];
+}
+
+/// What a dead bot of the side comes back for: ST_ASP_*.
+back_for(id, side)
+{
+	return StAp_SpawnFor(id, tsm_class_of(id) == tsm_class_of_perk(TSM_PERK_ENGINEER), g_spn[side][ST_ASP_HELP] ? g_tfoes[side] : 0, g_spn[side][ST_ASP_ATTACK] != 0,
 		g_spn[side][ST_ASP_BUILD] != 0);
-	return g_spn[side][what];
+}
+
+public nat_zone(plugin, params)
+{
+	new id = get_param(1);
+	if (id < 1 || id > g_maxplayers || !is_user_bot(id))
+	{
+		return 0;
+	}
+	new side = st_side(id);
+	if (!St_IsSide(side) || !st_ai_commander(side))
+	{
+		return 0;
+	}
+	new w = back_for(id, side), z = g_zsp[side][w];
+	if (!z || !StAp_ZoneBack(id, g_zspd[side][w], g_spd[side][w], g_vidle[side]))
+	{
+		return 0;
+	}
+	g_zback[side]++;
+	return z;
 }

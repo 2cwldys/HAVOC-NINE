@@ -24,6 +24,8 @@ namespace h9goal { struct Goal; }
 const h9goal::Goal& H9StGoal_Get();
 // The distance to it in units, -1 where it has no place; at: where it is now (a man or a vehicle in sight is followed).
 float H9StGoal_Dist(float* at);
+// Whether the kill feed or the notices stood over that place of the screen in the last frame; left: their left edge.
+bool H9StNote_Covers(int x, int y, int half, int& left);
 // cl_h9_st_simple: he is a plain soldier whose server names goals, so what only a commander needs stays off his screen.
 bool H9StGoal_Simple();
 
@@ -54,6 +56,8 @@ bool H9StNote_SayText(const char* text, int clientIndex);
 // The kill feed (15.10d): true while the notices draw it (a Strategy map, cl_h9_st_notices 1): CHudDeathNotice draws nothing then. Each
 // DeathMsg comes in with the names, the teams (1, 2; 0 none), the weapon's name and the flags (h9_stnote_calc.h KF_*).
 bool H9StNote_KillFeed();
+// An AI soldier the player killed ("a Wasteland Defender"), as a row of the feed: false where the feed is not drawn.
+bool H9StNote_KilledAI(const char* name);
 void H9StNote_Kill(const char* killer, int killerTeam, const char* victim, int victimTeam, const char* weapon, int flags);
 // TS's own notices (TSMessage, already localised: a headshot, a blade kill) as notices on a Strategy map. From CHudTSMessage::MsgFunc_TSMessage.
 bool H9StNote_TSMessage(const char* text);
