@@ -324,7 +324,9 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * RESEARCH by need: enemy armour seen raises the Anti-Armour Rockets, a factory the Heavy Chassis, many refineries the way to the Lance.
   * VEHICLES. With a factory it orders what suits (st_ai_vehicles 1), sends a soldier or a bot to the wheel and a bot to the gun. A
     vehicle a player sits in, that waits for its requester, or that a player stands beside is left to that player. A damaged one goes back to be
-    repaired. A new one waits at the base up to 75 s for a bot at its gun. A bot in it takes the gun's seat first; four more ride in an APC that
+    repaired. A new one waits at the base up to 20 s for a bot at its gun (25 for one on the way to it); without one the vehicle lays and fires
+    its gun itself. With no attack it could join it drives to the side's foremost zone and fights there, and the next attack takes it along. A
+    driver is also taken from an attack that has only just set out. The first vehicle is paid for before one more tower. A bot in it takes the gun's seat first; four more ride in an APC that
     leaves the base, and get out near the target or where it gets no farther (not run). Players' requests are granted when the pool can pay beside a building it needs badly; a refit asked for is turned down.
   * THE WAR. A third of the bots stay free (their own plan builds, clears, captures and guards); some build, some crew, some are a reserve
     that defends, and the rest attack together: they gather at a rally point, may send a part round the flank, and go in once enough have

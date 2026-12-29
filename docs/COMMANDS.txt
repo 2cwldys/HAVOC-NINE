@@ -10650,6 +10650,12 @@ st_side4_picture          ""         the same, side 4
                                       player's game picked (cl_h9_blade_block 3)
  h9_blade_rest             0.6        seconds after a cut before the stamina
                                       refills (15 a second, TS's own)
+ h9_blade_walk             1          stamina comes back faster to whoever walks,
+                                      stands or crouches, and not at all to
+                                      whoever runs or jumps: 1 in the Duel mode,
+                                      2 in every mode, 0 never
+ h9_blade_refill_walk      2          times the 15 a second while he walks
+ h9_blade_refill_run       0          and while he runs
  h9_blade_kick_wait        3          seconds from one jump kick that hits to the
                                       next, with a katana or a knife in the hands
                                       and h9_blade 1. 0: The Specialists' own 0.7.
@@ -10708,9 +10714,9 @@ st_side4_picture          ""         the same, side 4
  group room with all who chose it. There anybody may fight anybody with katana or fists, and nothing of
  it counts; the bots walk about and strike only at who has struck them. A katana that is dropped or
  knocked away stays gone until the next duel or respawn.
- 29 duels at once, on up to 128 slots; a 30th pair is told to wait. A duel is fought in its square:
- who leaves it brings both back to their marks ("Stay in the battle"), their health as it is. A
- hot spring heals nobody who is in a duel, and the use key does not shove here (h9_shovemod).
+ 29 duels at once, on up to 128 slots; a 30th pair is told to wait. Duellists may go anywhere on the
+ map; with duel_bounds 1 a duel is fought in its square, and who leaves it brings both back to their
+ marks ("Stay in the battle"), their health as it is. A hot spring heals nobody who is in a duel, and the use key does not shove here (h9_shovemod).
 
  The scoreboard counts duels won and lost. Between two proven players a duel counts for the career
  too (docs\H9_COMPETITIVE.txt, 8a). Bots wear the player models of The Specialists 3.0 itself; a player
@@ -10724,6 +10730,9 @@ st_side4_picture          ""         the same, side 4
                                       somebody plays
  duel_countdown            10         seconds from the yes to the fight
  duel_limit                180        seconds after which a duel is a draw, 0 never
+ duel_bounds               0          1: a duel has bounds, the map's square: who
+                                      leaves it brings both back to their marks.
+                                      0: duellists may go anywhere. Works at once
  duel_bot_scores           0          1: a duel with a bot in it counts on the
                                       scoreboard too. 0: only duels between two
                                       players do, and bots stay at 0 won, 0 lost

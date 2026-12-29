@@ -27,7 +27,7 @@ rows.
   The kinds      katana; hand to hand (no blade); knife (one combat knife each: thrown, it is gone until it is picked up); and
                  specialist, which opens a second page: katana, knife or bare hands, both with the kung fu powerup from the start.
   The duel       both are put on their marks, healed and held while duel_countdown runs, then they fight until one falls or duel_limit
-                 is over (a draw). Who leaves the square brings BOTH back to their marks, health as it is: "Stay in the battle".
+                 is over (a draw). With duel_bounds 1, who leaves the square brings BOTH back to their marks, health as it is: "Stay in the battle".
   Instances      every duel is by itself on the one server: its two see, hear and touch nobody else, nor anybody them. Up to 29 at once,
                  on servers of up to 128 players.
   Arriving       who comes into the group room (a respawn there, out of his own instance, or after a duel), and both who are put into a
@@ -76,6 +76,8 @@ rows.
     Cut at the same time as he does and the blades meet: sparks, and nobody is hurt. Each pays a little stamina.
 
   Stamina (of 100; it refills when you neither cut nor block)
+    WALK TO GET IT BACK: walking (the walk key), crouching or standing gives 30 a second. Running and jumping give nothing. So run to attack, and
+    walk to hold your guard. A tired bot walks too. (h9_blade_walk 1; h9_blade_refill_walk 2 and h9_blade_refill_run 0, times 15 a second)
     raise the guard   3                 hold it            5 a second
     block             8, a held cut 14  perfect block      gives 8 back
     quick cut         8                 held cut           15
@@ -119,8 +121,10 @@ rows.
   duel_sparring       (0, 2)    that many more bots, [Players Only] before their names, duel players and never another bot
   duel_countdown      (10)      seconds from the yes to the fight
   duel_limit          (180)     seconds until a draw, 0 never
+  duel_bounds         (0)       1: who leaves the square brings both duellists back to their marks. 0: they may go anywhere
   duel_bot_scores     (0)       1: duels with bots go on the scoreboard too. 0: only those between two players
   duel_powerups       (0)       1: players may use powerups and slow motion. Bots never do
+  h9_blade_walk       (1)       stamina comes back faster at a walk, not at a run. 0: always 15 a second. 2: in every mode
   h9_duel_indicators  (1)       0: no arrows and no guard marks
   h9_blade            (1)       0: The Specialists' own katana and knives
   h9_blade_bot_parry  (50)      how often of a hundred a bot guards the right side
@@ -143,7 +147,7 @@ rows.
   h9_ring_a           info_target, targetname h9_ring_a: one corner of the square.
   h9_ring_b           the opposite corner. Only x and y are read, so the height does not matter; the square's sides run along the map's axes. The
                       marks must lie inside it, or the duel puts both back without end.
-                      Without the two corners there is no square, and duellists may go anywhere.
+                      The square counts only with duel_bounds 1. Without the two corners there is none, and duellists may go anywhere.
 
   info_player_start            one, as in every map.
   info_player_deathmatch       eight or more. People who fight no duel stand there. They pass through each other, so a few do for many players.
@@ -176,6 +180,7 @@ rows.
       duel_auto 4
       duel_countdown 10
       duel_limit 180
+      duel_bounds 0
       duel_bot_scores 0
       duel_powerups 0
       h9_duel_indicators 1
@@ -198,13 +203,13 @@ rows.
 
   1. Start a game with 8 or more player slots on the map. Bots join one by one, three seconds apart.
   2. M, 1, click a bot, pick katana. Both should stand on their marks, looking at each other, and be held until FIGHT.
-  3. Walk out of the square: both go back, with "Stay in the battle".
+  3. duel_bounds 1, then walk out of the square: both go back, with "Stay in the battle".
   4. M, 2: watch a duel of two bots. You should see only those two.
 
   If                                       then
   no menu on M                             the map's name does not begin with ts_duel_, or duel_enabled is 0
   a duellist stuck in the floor or a wall  the mark lies too low (37 over the floor) or too near a wall (16 units and more)
   both go back all the time                a mark lies outside the square
-  nobody is sent back                      one of h9_ring_a and h9_ring_b is missing or misspelt
+  nobody is sent back                      duel_bounds is 0, or one of h9_ring_a and h9_ring_b is missing or misspelt
   they look away from each other           the marks' angles
   no bots                                  duel_bots 0, or no free slots: one always stays open

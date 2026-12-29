@@ -411,8 +411,11 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_blade_perfect` | `0.2` | a guard raised no longer ago than this blocks for h9_blade_cost_perfect | server library |
 | `h9_blade_quick` | `0.2` | held no longer than this it is a quick cut | server library |
 | `h9_blade_quick_damage` | `0.3` | times the katana's damage a quick cut does; it grows from there with the time held | server library |
+| `h9_blade_refill_run` | `0` | (no description yet) | server library |
+| `h9_blade_refill_walk` | `2` | times the 15 a second while he walks | server library |
 | `h9_blade_rest` | `0.6` | seconds after a cut before the stamina refills (15 a second, TS's own) | server library |
 | `h9_blade_strike` | `0.15` | seconds from letting go of the attack key to the hit; two who cut within it of each other clash and neither is hurt | server library |
+| `h9_blade_walk` | `1` | stamina comes back faster to whoever walks, stands or crouches, and not at all to whoever runs or jumps: 1 in the Duel mode, 2 in every mode, 0 never | server library |
 | `h9_buildkit` | `1` | the same for Strategy's construction kit (weapon 48): h9_st_ maps only; st_loadout gives it to the commander and the Combat Engineers (st_kit_weapon). | server library |
 | `h9_corpse` | `15` | the same on every other map (TS's own was 10); at least 1. | server library |
 | `h9_corpse_dm` | `10` | the seconds a dead player's body lies on a map of TS's own deathmatch (its name begins ts_), fading over the last two thirds; at least 1. | server library |
@@ -1472,13 +1475,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ts_duel
 
-`src/ts_duel.sma`. 9 cvars.
+`src/ts_duel.sma`. 10 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `duel_auto` | `0` | how many duels the bots keep going among themselves, each in an instance of its own (20 at most). |
 | `duel_bot_scores` | `0` | 1: a duel with a bot in it counts on the scoreboard too. |
 | `duel_bots` | `1` | how many bots RCBot keeps on a Duel map while somebody plays |
+| `duel_bounds` | `0` | 1: a duel has bounds, the map's square: who leaves it brings both back to their marks. |
 | `duel_brawlers` | `0` | how many more bots live in the group room, with "[No Duel]" before their names. |
 | `duel_countdown` | `10` | seconds from the yes to the fight |
 | `duel_enabled` | `1` | 1: Duel on the maps called ts_duel_&lt;name&gt;, 2: on every map, 0: never. |
