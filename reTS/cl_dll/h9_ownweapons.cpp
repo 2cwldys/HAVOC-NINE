@@ -90,7 +90,7 @@ static const H9StockVm s_stock[] =
 	{"h9/v_halcyon.mdl", 1129516, 0x49615E7937A0E45EULL},   // Strategy's HR-7 Halcyon on the M4A1's arms (export-weapons/halcyon)
 	{"h9/v_ripsaw.mdl", 1002328, 0xC1FAECE1D37ABE03ULL},   // Strategy's army guns (export-weapons/ripsaw)
 	{"h9/v_kestrel.mdl", 991420, 0x0AA42C4EB7AE09EBULL},   // Strategy's army guns (export-weapons/kestrel)
-	{"h9/v_jackal.mdl", 1033308, 0xEF7F7D95773DB926ULL},   // Strategy's army guns (export-weapons/jackal)
+	{"h9/v_jackal.mdl", 1113200, 0x6A034149D46F17E7ULL},   // Strategy's army guns (export-weapons/jackal)
 	{"h9/v_monsoon.mdl", 834468, 0x613617ABAE7F3BB3ULL},   // Strategy's army guns (export-weapons/monsoon)
 	{"h9/v_mauler.mdl", 803028, 0xAE2150696A24DBEULL},   // Strategy's army guns (export-weapons/mauler)
 	{"h9/v_meridian.mdl", 834872, 0x6E4A373764469C3AULL},   // Strategy's army guns (export-weapons/meridian)
