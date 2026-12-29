@@ -906,7 +906,7 @@ def make_bot(state, settings):
         sys.exit(f"discord_token is set, but discord.py is not installed: {exc}\n"
                  f"  pip install -r requirements.txt")
 
-    def release_embed(build, notes=None, posted=None, scan=None):
+    def release_embed(build, notes=None, posted=None, scan=None, page=None):
         """
         The release announcement. In here rather than at module level because discord.py is
         imported in this function on purpose: without a token the list runs on its own and the
@@ -915,7 +915,8 @@ def make_bot(state, settings):
         # The title carries the link, so the body says the one thing a reader needs and stops.
         embed = discord.Embed(
             title=f"HAVOC 9  {build}",
-            description="A new version is available." + (f"\n[Read the patch notes]({notes})" if notes else ""),
+            description="A new version is available." + (f"\n[Read the patch notes]({notes})" if notes else "")
+            + (f"\n[See the malware scan]({page})" if page else ""),
             colour=H9_ORANGE,
             url="https://havoc9.org/downloads/",
         )
@@ -926,7 +927,8 @@ def make_bot(state, settings):
             embed.set_image(url=settings.release_image)
         if scan:
             # The result of the ClamAV run on GitHub. An embed has one large picture, at its foot; where
-            # release_image has that place, the badge goes to the small one beside the text.
+            # release_image has that place, the badge goes to the small one beside the text. A picture
+            # opens as a picture, so the run's own page is a line of the text (page).
             (embed.set_thumbnail if settings.release_image else embed.set_image)(url=scan_badge(scan))
 
         # No footer text: the site name added nothing the linked title does not already say.
@@ -1086,13 +1088,14 @@ def make_bot(state, settings):
             if self.scan_looked is not None and now - self.scan_looked < (SCAN_EVERY if age < 3600 else SCAN_LATER):
                 return
             self.scan_looked = now
-            result = await scan_result(settings.scan_repo, scan["commit"])
-            if not result or result == scan["shown"]:
+            found = await scan_result(settings.scan_repo, scan["commit"])
+            if not found or found[0] == scan["shown"]:
                 return
+            result, page = found
             try:
                 channel = self.get_channel(scan["channel"]) or await self.fetch_channel(scan["channel"])
                 await channel.get_partial_message(scan["message"]).edit(
-                    embed=release_embed(scan["build"], scan["notes"], scan["posted"], result))
+                    embed=release_embed(scan["build"], scan["notes"], scan["posted"], result, page))
             except discord.NotFound:
                 write_scan(None)                            # the post was deleted
                 return
@@ -1199,7 +1202,7 @@ def write_scan(scan):
 
 def scan_of(answer, repo, commit):
     """
-    "passed", "failed" or None (still running, or no such run) from GitHub's list of the ClamAV runs of one commit. The newest
+    ("passed" or "failed", the address of that run's page) or None (still running, or no such run) from GitHub's list of the ClamAV runs of one commit. The newest
     run of each kind counts, the push's and the pull request's, and one that failed outweighs one that passed. A run
     that was called off says nothing.
     """
@@ -1213,7 +1216,9 @@ def scan_of(answer, repo, commit):
             newest[run["event"]] = run
     if not newest or any(run.get("status") != "completed" for run in newest.values()):
         return None
-    return "passed" if all(run.get("conclusion") == "success" for run in newest.values()) else "failed"
+    failed = [run["id"] for run in newest.values() if run.get("conclusion") != "success"]
+    shown = max(failed or [run["id"] for run in newest.values()])
+    return "failed" if failed else "passed", f"https://github.com/{repo}/actions/runs/{shown}"
 
 
 async def scan_result(repo, commit):

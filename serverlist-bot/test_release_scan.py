@@ -18,6 +18,7 @@ except ImportError:
 
 REPO = "owner/game"
 SHA = "a" * 40
+PAGE = "https://github.com/owner/game/actions/runs/1"
 
 
 def run(number=1, event="push", conclusion="success", status="completed", sha=SHA, repo=REPO):
@@ -26,7 +27,8 @@ def run(number=1, event="push", conclusion="success", status="completed", sha=SH
 
 class ScanOf(unittest.TestCase):
     def of(self, *runs):
-        return bot.scan_of({"workflow_runs": list(runs)}, REPO, SHA)
+        found = bot.scan_of({"workflow_runs": list(runs)}, REPO, SHA)
+        return found and found[0]
 
     def test_done(self):
         self.assertEqual(self.of(run()), "passed")
@@ -48,6 +50,15 @@ class ScanOf(unittest.TestCase):
         self.assertEqual(self.of(run(2), run(1, conclusion="failure")), "passed")
         self.assertEqual(self.of(run(1), run(2, conclusion="failure")), "failed")
         self.assertEqual(self.of(run(3), run(2, event="pull_request", conclusion="failure")), "failed")
+
+
+    def test_the_page_is_the_run_that_decides(self):
+        def page(*runs):
+            return bot.scan_of({"workflow_runs": list(runs)}, REPO, SHA)[1]
+        there = "https://github.com/owner/game/actions/runs/"
+        self.assertEqual(page(run(5)), there + "5")
+        self.assertEqual(page(run(5), run(8, event="pull_request")), there + "8")
+        self.assertEqual(page(run(9), run(8, event="pull_request", conclusion="failure")), there + "8")
 
 
 class Commit(unittest.TestCase):
@@ -92,7 +103,8 @@ class Post(unittest.TestCase):
 
     async def github(self, repo, commit):
         self.asked.append((repo, commit))
-        return self.answers.pop(0)
+        answer = self.answers.pop(0)
+        return answer and (answer, PAGE)
 
     def client(self):
         test = self
@@ -137,7 +149,9 @@ class Post(unittest.TestCase):
         self.assertIsNone(self.sent[0].image.url, "nothing is claimed before the scan is done")
         self.assertEqual(len(self.sent), 1, "no second post")
         self.assertEqual([e.image.url for e in self.edits], [bot.scan_badge("passed")])
-        for part in ("title", "description", "url", "timestamp", "colour"):
+        self.assertEqual(self.sent[0].description, "A new version is available.\n[Read the patch notes](https://havoc9.org/patchnotes/#1.76)")
+        self.assertEqual(self.edits[0].description, self.sent[0].description + "\n[See the malware scan](" + PAGE + ")")
+        for part in ("title", "url", "timestamp", "colour"):
             self.assertEqual(getattr(self.edits[0], part), getattr(self.sent[0], part), part)
         self.assertEqual(self.asked, [(REPO, SHA)] * 2)
         self.assertFalse(bot.SCAN.exists(), "done")

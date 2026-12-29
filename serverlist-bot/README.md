@@ -119,7 +119,7 @@ It carries nothing but the build number, static text and a count: no addresses, 
 ## The ClamAV badge
 
 When the ClamAV run on GitHub (`.github/workflows/clamav.yml`) for the build's commit is done, the bot edits that same post and adds a shields.io badge under the text: green "ClamAV passed" or
-red "ClamAV failed". Nobody is pinged a second time.
+red "ClamAV failed", and "See the malware scan" under the link to the notes opens the page of that run. Nobody is pinged a second time.
 
 The commit comes with the delivery: `deploy-vps.ps1` sends it with the updater's files, and the host writes it to `downloads/.commit` ("1.75b" and the commit) just before `.build`. The bot asks GitHub
 about it every two minutes in the first hour and every ten minutes after that, for a day. The repository is public, so this needs no key. The run of a push to `main` counts and so does a pull request's; the
