@@ -1299,7 +1299,7 @@ void compile_weapons_info()
     }
     // guns with first-person animations of their own (export-weapons/<gun>/build/anims.mjs): every shot plays the one sequence, for the client's
     // 0.2 s blend between two different ones waters the kick down (TS draws one of two for each shot). Block 6, the last round, stays apart
-    static const tsweapon_t ownAnims[] = {TSW_WARDEN, TSW_MERIDIAN, TSW_VULTURE};
+    static const tsweapon_t ownAnims[] = {TSW_WARDEN, TSW_MERIDIAN, TSW_VULTURE, TSW_MONSOON};
     for (const tsweapon_t id : ownAnims)
     {
       s_weapon_info &h = g_weaponInfo[id];

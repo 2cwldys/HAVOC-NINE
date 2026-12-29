@@ -91,7 +91,7 @@ static const H9StockVm s_stock[] =
 	{"h9/v_ripsaw.mdl", 947296, 0x19B9630145458DA7ULL},   // Strategy's army guns (export-weapons/ripsaw)
 	{"h9/v_kestrel.mdl", 915148, 0x92527B616A6DCE0CULL},   // Strategy's army guns (export-weapons/kestrel)
 	{"h9/v_jackal.mdl", 1033308, 0xEF7F7D95773DB926ULL},   // Strategy's army guns (export-weapons/jackal)
-	{"h9/v_monsoon.mdl", 834468, 0x613617ABAE7F3BB3ULL},   // Strategy's army guns (export-weapons/monsoon)
+	{"h9/v_monsoon.mdl", 903960, 0xE31C6D599E7C725CULL},   // Strategy's army guns (export-weapons/monsoon)
 	{"h9/v_mauler.mdl", 803028, 0xAE2150696A24DBEULL},   // Strategy's army guns (export-weapons/mauler)
 	{"h9/v_meridian.mdl", 919484, 0xC6211C106A5563B5ULL},   // Strategy's army guns (export-weapons/meridian)
 	{"h9/v_vulture.mdl", 889476, 0xB6EB6143A2EF2A0AULL},   // Strategy's army guns (export-weapons/vulture)

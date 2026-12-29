@@ -4,9 +4,9 @@
 # LOW = True builds the lighter copy for p_/w_ (parts HML_*).
 # Parts and the donor bones they ride on (v_m60: cover the feed cover, hinged at its front; bullet1..bullet7 the belt; trigg the trigger):
 #   HM_frame, HM_front -> m60   HM_glow -> m60   HM_cover -> cover   HM_coverglow -> cover   HM_trigger -> trigg
-#   HM_round1..7 -> bullet1..7   HM_boxglow -> m60
-# In the donor's reload the bullet bones drop six units at the first frame and come back up at frames 52 to 60. They also
-# swing about while the gun is drawn and fired. So the ammunition box and its window are on m60 and stay; only the belt goes and comes back.
+#   HM_round1..7 -> bullet1..7   HM_box, HM_boxglow -> bullet7
+# The ammunition box rides on the belt's last bone, so that the reload (build/anims.mjs) can take the box and its belt away and bring new ones.
+# The donor's own animations swing the bullet bones about: this gun must keep its own.
 import bpy
 import math
 
@@ -74,20 +74,25 @@ def frame(bm):
     # -- the feed tray's lips on the left, the belt lies between them --
     block(bm, (5.9, C + 0.5, -4.55), (6.15, C + 1.10, -2.80), 1, bevel=0.05)
     block(bm, (8.45, C + 0.5, -4.70), (8.75, C + 1.25, -2.80), 1, bevel=0.05)
+    if not LOW:
+        for s in (-1, 1):   # the selector
+            a, b = C + s * 0.64, C + s * 0.80
+            prism(bm, [(4.0, -4.68), (4.7, -4.68), (4.7, -4.44), (4.0, -4.44)], min(a, b), max(a, b), 3, bevel=0.03)
+        # the cocking handle on the right, the hinge's pin at the cover's front, the sling eye
+        block(bm, (5.3, C - 1.30, -3.9), (5.75, C - 0.7, -3.5), 2, bevel=0.06)
+        block(bm, (8.55, C - 0.80, -2.80), (9.05, C + 0.80, -2.38), 1, bevel=0.08)
+        block(bm, (-4.7, C - 0.14, -7.1), (-4.1, C + 0.14, -6.5), 1, bevel=0.03)
+
+
+
+def box(bm):
     # -- the sealed ceramic ammunition box under the receiver: pale shell, dark lid and foot, a window's frame on each side --
     prism(bm, [(7.55, -8.3), (11.0, -8.3), (12.0, -7.4), (12.0, -5.05), (7.3, -5.05), (7.3, -8.0)], C - 1.08, C + 1.08, 0, bevel=0.20)
     block(bm, (7.15, C - 1.16, -5.25), (12.15, C + 1.16, -4.62), 1, bevel=0.10)
     block(bm, (7.9, C - 0.86, -8.55), (10.8, C + 0.86, -8.2), 2, bevel=0.08)
     sides(bm, [(8.1, -7.2), (11.2, -7.2), (11.2, -5.85), (8.1, -5.85)], 1.02, 1.17, 1, bevel=0.05)
-    if not LOW:
-        for s in (-1, 1):   # the selector
-            a, b = C + s * 0.64, C + s * 0.80
-            prism(bm, [(4.0, -4.68), (4.7, -4.68), (4.7, -4.44), (4.0, -4.44)], min(a, b), max(a, b), 3, bevel=0.03)
-        # the cocking handle on the right, the box's latch, the hinge's pin at the cover's front, the sling eye
-        block(bm, (5.3, C - 1.30, -3.9), (5.75, C - 0.7, -3.5), 2, bevel=0.06)
+    if not LOW:   # its latch
         block(bm, (12.0, C - 0.34, -5.9), (12.35, C + 0.34, -5.1), 1, bevel=0.06)
-        block(bm, (8.55, C - 0.80, -2.80), (9.05, C + 0.80, -2.38), 1, bevel=0.08)
-        block(bm, (-4.7, C - 0.14, -7.1), (-4.1, C + 0.14, -6.5), 1, bevel=0.03)
 
 
 def front(bm):
@@ -170,7 +175,8 @@ parts = [
     part(PFX + "glow", "m60", glow, coll, mats),
     part(PFX + "cover", "cover", cover, coll, mats),
     part(PFX + "coverglow", "cover", coverglow, coll, mats),
-    part(PFX + "boxglow", "m60", boxglow, coll, mats),
+    part(PFX + "box", "bullet7", box, coll, mats),
+    part(PFX + "boxglow", "bullet7", boxglow, coll, mats),
     part(PFX + "trigger", "trigg", trigger, coll, mats),
 ] + [part(PFX + "round%d" % (k + 1), "bullet%d" % (k + 1), cartridge(k), coll, mats) for k in range(7)]
 mz = bpy.data.objects.get(PFX + "muzzle") or bpy.data.objects.new(PFX + "muzzle", None)
