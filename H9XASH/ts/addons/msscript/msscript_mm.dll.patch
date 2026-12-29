@@ -930,3 +930,18 @@ History
     model (citizens, soldiers, guards, the doctor, salesmen). Mutants keep theirs.
 
     msscript_mm.dll MD5 : c424f1c30d65d7664f481a6f19f954d8
+
+92. Strategy: soldiers carry a commander's orders out (2026-12-28; branch tester-fixes)
+    plugin\guards.cpp
+    - ROUND: a building or a parked vehicle in the way is walked round by its corners (the bots' own rule, rcbot-patch\src\bot_round.h); a corner that
+      proves shut is left alone for 8 seconds; points of the way that lie inside one are left out.
+    - Its own side of a point is 28 off it, not 40: it stopped 16 short of that and the point did not count as passed (48), so it stood there.
+    - A fight on the way ends when the foe has been out of sight for 3 seconds; on a move also when it has not hurt the soldier for 6.
+    - Its point is reached within 96 across the floor and 128 up or down, as st_units counts it; with somebody else on the spot it stands within 160.
+    - One that stands in a building or a vehicle is put out of it, 216 units at the most.
+    plugin\lurkers.cpp MSLurk_LongPath: a soldier or a point off the net takes the nearest point within 1500 units. It had no way at all.
+    WalkTo settles the nearest point first (a heap), 16 points' walks are kept, and those of a net that grows are good for 20 seconds: with every
+    soldier under orders the walks over 16,384 points held the server up for half a second and more.
+    With st_units.amxx: a group sent to one point spreads out there.
+
+    msscript_mm.dll MD5 : 7280712ce4397bd864b0b7cbc6471cb2
