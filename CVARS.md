@@ -312,6 +312,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_splashes` | `1` | a foot in a rain puddle splashes (1): drops that arc out and fall, a ring and a quiet wet step, more at a run and from a landing, hardly any crouched; a foot in a fresh pool of blood | client library |
 | `cl_h9_st_aim_sens` | `1` | the mouse while aiming: 1 slowed as much as the view is closer, less slower. | client library |
 | `cl_h9_st_aim_toggle` | `0` | Strategy, aiming its own guns: 0 hold attack2, 1 press it to aim and again to stop. | client library |
+| `cl_h9_st_blast` | `1` | Strategy: 1 the fire of a blast is short and its smoke thin and grey, 0 as TS's. | client library |
 | `cl_h9_st_callouts` | `0.8` | Strategy: how loud the side's voice on the radio is (0.8); 0 off. | client library |
 | `cl_h9_st_cam_dist` | `5000` | the commander's view: the camera's distance as it opens (5000); the wheel changes it. | client library |
 | `cl_h9_st_cam_edge` | `1` | the commander's view: 1 the cursor at the screen's edge pans; 0 not. | client library |

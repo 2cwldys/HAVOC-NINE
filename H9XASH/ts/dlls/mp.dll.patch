@@ -1965,3 +1965,14 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    ts_gun.cpp: their priority, draw animations, the weight of the heavy ones, the Jackal's burst of two. game.cpp: h9_armyguns 63.
    BUILT 2026-12-28 (1706496 bytes): mp.dll SHA256
    018A341AD898A5445FD2CDF7A8294241746C64EE000BDF5DF5CEECBD33CDE0EF.
+
+182. Strategy, a mode of its own (2026-12-29; branch strategy-rustwater; with client.dll item 395; built from the sources of item 181)
+   The army guns' own animations, sounds, aiming (attack2, st_aim) and handling; frag, sword and knife of their own (h9_fieldgear). docs\STRATEGY.txt 10.2.
+   h9_vehicle*.cpp, .h: a person's best seat, taking the wheel, E gets off a tower, four seats' eyes moved out of what blocked them; machine gunners of
+   the AI fire at men from 2000 units at most; the artillery packs up for a person who drives; a helicopter stands on a slope.
+   ts_mechrocket.cpp: a light rocket does its whole damage (st_rocket_light_damage, now 500) to a vehicle it strikes, st_rocket_light_tank to a tank.
+   cbase.cpp, IsInWorld: the edge is 32768, not 4096: a frag farther out vanished when its fuse ran out.
+   common\h9_farspot.h (new): TSFrags, PTakeDam, H9Gore, H9Blast and TSSmart end in three more bytes for a place past 4096 units; client.dll item 395
+   reads them, an older client draws such an effect in the wrong place, as before. H9StNote op 18 has whole units.
+   BUILT 2026-12-29 (1721344 bytes): mp.dll SHA256
+   BF774AA4A930F97109B68162C75438BA2A00B70AA874438AE5C56CD6DE2D35DA.
