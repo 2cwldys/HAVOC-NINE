@@ -4765,6 +4765,7 @@ public tsm_armed(id)
 			note(id, ST_NK_RESPAWN, ST_NL_WARN | ST_NF_PERSONAL, 0, "Zone closed", "", "Zone %c could not take you: you are at the barracks nearest it.", zone_let(z));
 		}
 	}
+	g_home[id] = side;   // where the wave puts him is his place: home_update has no say in it
 	if (g_sp_stock[h] > 0)
 	{
 		g_sp_stock[h]--;   // at once, so that a whole wave cannot take more than is there
