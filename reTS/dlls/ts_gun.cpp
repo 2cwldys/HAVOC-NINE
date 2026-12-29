@@ -1189,6 +1189,8 @@ void CTSGun::AimSet(bool on, bool anim)
 	pl->iuser3 = on ? pl->iuser3 | h9aim::IU3_ON : pl->iuser3 & ~h9aim::IU3_ON;
 	if (on)
 		m_flNextSecondaryAttack = UTIL_WeaponTimeBase() + h9aim::kSettle;
+	else
+		m_flNextSecondaryAttack = UTIL_WeaponTimeBase(); // so that he can aim again at once (AimFrame)
 	const s_weapon_info *wi = get_weapon_info((tsweapon_t)m_weaponType);
 	if (!h9aim::Of(m_weaponType).stance || wi->iHoldChange < 0)
 		return;
@@ -1229,7 +1231,9 @@ bool CTSGun::AimFrame()
 #else
 	const int stunt = g_iTSPredStunt;
 #endif
-	const bool busy = m_fInReload || (m_pActiveInfo->iFireType == TSFT_PUMP && m_burstOrPhase != 0);
+	// a bash and the draw run attack2's timer as well: no aim until they are over
+	const bool gated = (pl->iuser3 & h9aim::IU3_ON) == 0 && m_flNextSecondaryAttack > UTIL_WeaponTimeBase();
+	const bool busy = gated || m_fInReload || (m_pActiveInfo->iFireType == TSFT_PUMP && m_burstOrPhase != 0);
 	AimSet(can && h9aim::Wants((pl->button & IN_ATTACK2) != 0, busy, stunt, pl->velocity.Length2D()), !busy);
 	return can;
 }
