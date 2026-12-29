@@ -34,8 +34,7 @@
  *   arp_h9_gear_turn P "key" "key"             one item becomes another in its cell: it is more worn, or repaired
  *   arp_h9_gear_save P                         his items are written now
  *   arp_h9_gear_kind P "key or name"           the item's number, once his window knows its name
- *   arp_h9_gear_window P [1]                   opens his window; 2: his game has been told that it is open, 1: it will be, 0: he cannot have it now
- *                                              1 at the end: his game is told again although it is open (a shop's window holds it and has just closed)
+ *   arp_h9_gear_window P                       opens his window; 2: his game has been told that it is open, 1: it will be, 0: he cannot have it now
  *   arp_h9_gear_marks P "key:n key:n"          what he wields (1) and wears (2)
  *   arp_h9_wallet P delta                      changes the wallet; the answer is what it changed by
  *
@@ -1142,9 +1141,7 @@ public CmdGearWindow()
 	if(g_SrTarget[id])
 		sr_end(id,-1)
 
-	new again[4]
-	read_argv(2,again,3)
-	if(!g_Open[id] || str_to_num(again))
+	if(!g_Open[id])
 		inv_open(id)
 
 	return gear_answer(g_Open[id] ? (g_PendOpen[id] ? 1 : 2) : 0)

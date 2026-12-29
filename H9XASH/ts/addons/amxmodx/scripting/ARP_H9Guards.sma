@@ -101,6 +101,7 @@ new p_FactionAI,p_Help,p_Patrols,p_PatrolsEvery
 new g_OrderSoldier[MAX_PLAYERS + 1],g_OrderSide[MAX_PLAYERS + 1],g_OrderLeader[MAX_PLAYERS + 1],bool:g_OrderStay[MAX_PLAYERS + 1],bool:g_OrderEngaged[MAX_PLAYERS + 1]
 new bool:g_FoesOn,Float:g_PatrolNext
 new g_Spots,Float:g_SpotAt[GU_SPOTS][3],g_SpotTown[GU_SPOTS][16]
+new g_HuntKilled[MAX_PLAYERS + 1][2] // of those, the ones killed since H9Guards_Hunt first asked: a wave nobody of was killed was not beaten
 new g_HuntLeft[MAX_PLAYERS + 1][2]  // msscript's hunters still after a player, of the Republic [0] and the Insurrection [1]
 new p_PatrolsTowns,p_Footing
 new g_PatrolSide[GU_TOWNS]          // PATROLS BY TOWN: the side whose patrol each town has, 0: none sent yet
@@ -174,13 +175,13 @@ public plugin_cfg()
 public client_putinserver(id)
 {
 	angry_clear(id)
-	g_HuntLeft[id][0] = g_HuntLeft[id][1] = 0
+	g_HuntLeft[id][0] = g_HuntLeft[id][1] = g_HuntKilled[id][0] = g_HuntKilled[id][1] = 0
 }
 
 public client_disconnected(id)
 {
 	angry_clear(id)
-	g_HuntLeft[id][0] = g_HuntLeft[id][1] = 0
+	g_HuntLeft[id][0] = g_HuntLeft[id][1] = g_HuntKilled[id][0] = g_HuntKilled[id][1] = 0
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- the other plugins
@@ -1178,7 +1179,7 @@ public CmdKilled()
 	read_argv(5,arg,15)
 	new by = str_to_num(arg)
 	read_argv(6,arg,15)
-	hunter_gone(str_to_num(arg),side)
+	hunter_gone(str_to_num(arg),side,true)
 	if(side > 0 && by >= 1 && by <= MAX_PLAYERS && is_user_connected(by))
 	{
 		angry_mark(by,side,GU_ANGRY)
@@ -1223,10 +1224,14 @@ public CmdGone()
 	return PLUGIN_HANDLED
 }
 
-hunter_gone(hunted,side)
+hunter_gone(hunted,side,bool:killed = false)
 {
 	if(hunted >= 1 && hunted <= MAX_PLAYERS && (side == ARP_H9_TEAM_MSR || side == ARP_H9_TEAM_INSURRECTION) && g_HuntLeft[hunted][side - 1] > 0)
+	{
 		g_HuntLeft[hunted][side - 1]--
+		if(killed)
+			g_HuntKilled[hunted][side - 1]++
+	}
 }
 
 public CmdShow()
@@ -1265,12 +1270,24 @@ public H9Guards_HuntEnd(id,unused)
 	#pragma unused unused
 	if(id < 1 || id > MAX_PLAYERS)
 		return 0
-	g_HuntLeft[id][0] = g_HuntLeft[id][1] = 0
+	g_HuntLeft[id][0] = g_HuntLeft[id][1] = g_HuntKilled[id][0] = g_HuntKilled[id][1] = 0
 	if(!msscript_here())
 		return 0
 	server_cmd("msscript_hunt_end %d",id)
 
 	return 1
+}
+
+// how many of msscript's hunters of the side were killed since this was asked last (the count starts again at 0)
+public H9Guards_HuntKilled(id,side)
+{
+	if(id < 1 || id > MAX_PLAYERS || (side != ARP_H9_TEAM_MSR && side != ARP_H9_TEAM_INSURRECTION))
+		return 0
+
+	new n = g_HuntKilled[id][side - 1]
+	g_HuntKilled[id][side - 1] = 0
+
+	return n
 }
 
 // how many of msscript's hunters of the side (1 the Republic, 2 the Insurrection) are still after him: none left is a beaten wave

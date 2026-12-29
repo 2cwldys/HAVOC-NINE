@@ -340,7 +340,9 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * RESEARCH by need: enemy armour seen raises the Anti-Armour Rockets, a factory the Heavy Chassis, many refineries the way to the Lance.
   * VEHICLES. With a factory it orders what suits (st_ai_vehicles 1), sends a soldier or a bot to the wheel and a bot to the gun. A
     vehicle a player sits in, that waits for its requester, or that a player stands beside is left to that player. A damaged one goes back to be
-    repaired. A new one waits at the base up to 75 s for a bot at its gun. A bot in it takes the gun's seat first; four more ride in an APC that
+    repaired. A new one waits at the base up to 20 s for a bot at its gun (25 for one on the way to it); without one the vehicle lays and fires
+    its gun itself. With no attack it could join it drives to the side's foremost zone and fights there, and the next attack takes it along. A
+    driver is also taken from an attack that has only just set out. The first vehicle is paid for before one more tower. A bot in it takes the gun's seat first; four more ride in an APC that
     leaves the base, and get out near the target or where it gets no farther (not run). Players' requests are granted when the pool can pay beside a building it needs badly; a refit asked for is turned down.
   * THE WAR. A third of the bots stay free (their own plan builds, clears, captures and guards); some build, some crew, some are a reserve
     that defends, and the rest attack together: they gather at a rally point, may send a part round the flank, and go in once enough have
@@ -439,7 +441,7 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     is needed for (the lines above; with none of these, the enemy's base) than the spawn point he would have got. The barracks rule stays whole: his
     side needs a ready barracks, it pays, and that barracks gives its supplies. The zone must have been the side's for 20 seconds, nobody may be
     taking it and no living enemy may stand within 2000 units of it (St_ZoneSpawn); bases do not count. One bot of four comes back at the base while
-    a vehicle there waits for a crew. People come back where they did.
+    a vehicle there waits for a crew. People come back where they picked, a held zone too (11.3).
     THE FIGHT IS KEPT UP (st_ai_tempo 1). An attack whose men have fallen is called off only when more enemies stand there than its men there and
     on their way together. While nothing threatens the base one of four of the reserve waits there and the others stand at the front, not half and
     half. Nobody gathers for a neutral zone where at most two enemies were seen: the men go straight to it. THE VANGUARD: while the attack is on a
@@ -780,7 +782,8 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
     at every spawn (st_tool_weapon 47), outside the kit's slots; it weighs nothing for the speed. Held on
     the left mouse button, it works every 0.2 seconds on what its flame touches within 96 units: a frame or
     a damaged building of his side is built up or repaired, at the class's rate (an Engineer
-    st_build_eng_rate times as fast). Sparks fly where it works and the flame hisses at its tip. The right
+    st_build_eng_rate times as fast). Sparks fly where it works and the flame hisses at its tip, and
+    who holds it aims it as he works, for himself and for everybody who sees him. The right
     mouse button is a light whack with it (15).
   * THE CONSTRUCTION KIT (weapon 48) is a rugged field planner held in two hands, a screen showing the site
     plan and a projector lens in front. st_loadout gives it to the commander and every Combat Engineer
@@ -788,6 +791,11 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
   * Both exist on h9_st_ maps alone: nowhere else are they precached or given, the buy menu never sells
     them, and they are never dropped (a dead player's are gone; he gets them again as he spawns). Bots never
     choose them (rcbot's weapon table makes them no gun).
+  * A BOT AT WORK (h9_bot_torch 1): a bot that builds a frame up or repairs a building, a vehicle or a sentry takes the Sapper's Torch in its
+    hands, turns to its work, and works on it with the flame, the sparks and the hiss. When it is done it has the weapon it held before back.
+    It has it back at once when it wants to shoot, is hurt or has an enemy before it (1400 units), and then leaves the torch alone for 4
+    seconds. How fast it builds is unchanged: the plugins count its strokes and say "h9_bot_work <bot> <entity>" to the game library
+    (reTS dlls\h9_bottorch.cpp, src\include\st_botwork.inc). AI soldiers (msscript's) work with the gun they have.
   * HOW THE GAME TELLS THE PLUGINS: neither fires. Each stroke of the torch and each press of the kit plays
     the event events\h9_stwork.sc (the entity touched, the stroke or the press); the clients draw it and
     st_tools.amxx reads it and calls st_build_work (rate 0: st_build decides) or st_build_menu. reTS and
@@ -863,7 +871,7 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
 6.3 As built: how the MG Tower shoots (st_build.amxx, include\st_tower.inc)
   * It picks a target in clear sight within st_tower_range and within its head's 60 degrees of pitch: a man, soldier or hostile
     monster first (never a cloaked one); none, a manned enemy buggy, truck or helicopter (st_tower_vehicles; tanks and other armour
-    with st_tower_armour). It keeps it while it stays one; out of sight up to 0.5 s does not start the aim over.
+    too, st_tower_armour 1). It keeps it while it stays one; out of sight up to 0.5 s does not start the aim over.
   * Its head turns at st_tower_turn degrees a second. It fires once the head is within 4 degrees and st_tower_aim_time has passed.
   * Each round goes somewhere in a cone of st_tower_spread (2.0) degrees, is traced, and hurts what it meets that is not its own
     side's; a vehicle takes it as any bullet (st_vdmg_bullet_*). One round in st_tower_trail_every is drawn with st_vfx's bullet,
@@ -946,7 +954,7 @@ guesses.
   Vehicle          Role                                Seats                          Health  Speed  Cost  Build  Cap  Needs
   ---------------  ----------------------------------  -----------------------------  ------  -----  ----  -----  ---  -----------------
   Buggy            Fast scout, raider, flag-runner     driver; gunner (MG: 33 a          600    900   150    15    6  Vehicle Factory
-                   for zones                           round, 9 a second)
+                   for zones                           round, 9 a second); 1 passenger
   APC              Troop carrier and mobile spawn      driver; gunner (MG); 6           2500    600   450    30    2  Vehicle Factory
                    (11.2)                              passengers (8 seats)
   Tank             Main battle tank                    driver, who also fires the       4000    450   800    45    4  Heavy Chassis
@@ -969,7 +977,7 @@ guesses.
   * Bullets do st_vdmg_bullet_armour (0.10) to the APC, tank, artillery, gunship and truck, and
     st_vdmg_bullet_light (0.5) to the buggy and the transport helicopter. Explosions do full damage. The
     Mech keeps its own x0.25 against everything.
-  * A gunner in the open can be shot: the buggy's two, the truck's ring and right-hand seat, the men in the hatches of tank, APC and
+  * A gunner in the open can be shot: the buggy's three, the truck's ring and right-hand seat, the men in the hatches of tank, APC and
     artillery and at the helicopters' doors (h9_veh_hatch_open): what shows of him, past the gun's shield. A blast does a man in a
     hatch or a door half. Riders in closed seats cannot be hurt. Whoever is shot out of his seat falls beside the vehicle; the seat is
     free at once.
@@ -1528,7 +1536,9 @@ guesses.
   The Sapper's Torch repairs a vehicle of the side (st_tools: a stroke on a vehicle is st_vehicle_repair)
   at st_repair_rate_vehicle a second, an Engineer st_build_eng_rate times as fast, the hull first. The
   radar (st_radar) shows the side's own vehicles, and the enemy's for st_spot_hold seconds after the side
-  saw them. Admins: amx_st_vehicle <tank|apc|truck> [side] at the aim, remove, list.
+  saw them. Admins: amx_st_vehicle <tank|apc|truck> [side] at the aim, remove, list
+  (havoc9.org's admins alone, st_dev_h9admin 1). One of side 0 is nobody's: anyone climbs in, and while a crew is in it, or was called to
+  it, it is that side's in everything (calling a crew, repairs, the towers' aim); a minute after they left it is nobody's again.
 
 8.10.7 Boarding for the AI (the contract of 14.3's board and unload; live from the second pass)
   A unit boards with st_vehicle_board(unit, ent, seat): an RCBot is a player and takes the seat st_factory.inc's
@@ -1714,7 +1724,8 @@ guesses.
   8.9.7's stock Buggy. Wheeled, 3 t, the chassis's 900 at a third of its weight: 975 a second, the fastest, and
   quick off the mark (560 a second squared) and to stop; 32 degrees of steering. Hull 400 and one front plate:
   550 in all; bullets do half (8.1). Seats: 1 Driver (fires nothing), 2 Gunner on the ring MG (33 a round, 9 a
-  second; the ring turns 150 degrees a second, the MG 75, -10 to +50). Both seats are OPEN (8.1): a round that
+  second; the ring turns 150 degrees a second, the MG 75, -10 to +50), 3 Passenger, in the
+  seat beside the driver (since 2026-12-28; he rides and fires nothing). All seats are OPEN (8.1): a round that
   strikes a rider (within 14 units of the line from his seat up to his eye) hurts him and not the buggy, and a
   blast reaches him; riders in closed seats stay safe. The model shows its crew while their seats are taken
   (bodyparts: pev->body = driver + 2 x gunner), and bounces on its long springs after a landing harder than 280
@@ -1958,14 +1969,14 @@ guesses.
     needs the same fence (8.11.7).
 
 8.11.6 Tests and tools
-  dlls\tests\heli_test.cpp (138 checks; no game): the hover (a minute within a unit), every key, no
+  dlls\tests\heli_test.cpp (159 checks; no game): the hover (a minute within a unit), every key, no
   overshoot, the look's rate, the cushion, a duck-held landing unhurt, a slope, the rotor's and the
   ceiling's limits, the downwash, the engine out with nobody and with a pilot, every crash threshold,
   into a wall, tips on a wall, a run-on landing, a roof's edge (found in the engine, below); the same
   commands the same body bit for bit; six frame rates; prediction with 80 and
   250 ms of ping at the origin and at 30,000 (no correction; a shove, a lost command and a teleport
   corrected and eased); the wire; the look through the command's field; anyone else's view; the far
-  corner. "heli_test measure" prints 8.11.5's numbers; "heli_test csv" with tools\strategy\heli_plot.py
+  corner; no lean and no dip in the ground lets it sink through. "heli_test measure" prints 8.11.5's numbers; "heli_test csv" with tools\strategy\heli_plot.py
   draws a flight (export-weapons\strategy\previews\heli\flight_telemetry.png). The stand-in model:
   export-weapons\strategy\vehicles\heli\build\heli.mjs (previews beside the plot). Its rotor's loop:
   tools\make-vehicle-sounds.py (heli_rotor.wav).
@@ -2452,8 +2463,9 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     opened it each time a player waited to spawn, over the Strategy window.
   * A kit has four slots: PRIMARY, SECONDARY, GADGET and ARMOUR. Each class has a default kit, which is
     today's class line, and choices that research unlocks. Kits are free (4.3).
-  * The kit window, an H9 VGUI window, opens at the countdown (and goes as the match runs, unless he is choosing in it), at death (for the next spawn), at an Armory
-    and on .loadout.
+  * The kit window, an H9 VGUI window, opens as you join a side (its Loadout tab, to pick your class;
+    st_loadout_open_join 1), at the countdown (and goes as the match runs, unless he is choosing in it), at death (for the next spawn), with E on an Armory ("Change kit") and on .loadout.
+    Walking past an Armory resupplies you and opens nothing.
   * CLASSES ARE PICKED ONLY THERE (its Loadout tab). ts_matchmode's siege class menu never shows on a Strategy map, with the
     match mode as it is on main: it offers that menu only to someone on a side without a class in its record (or to anyone under
     tsm_classchange 1), so st_loadout keeps every person's class in that record (tsm_set_class four times a second and at the
@@ -2775,6 +2787,16 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * Sound, push, shake and damage are as they were. cl_h9_st_blast 0: TS's smoke and fire again (the two sprites keep their speed, the
     server sends it). Test: stblast_test.
 
+10.2l A blast on the legs (mp.dll player.cpp TraceAttack, h9_leghit_calc.h; st_blast_legs)
+  * TS halves every hit on a leg. A blast's trace runs from the ground to a man's middle and lands on a leg or not by chance: of 18 hits of a
+    frag on men standing in the open within 300 units 7 did 55 and 11 did 110. On h9_st_ maps the legs take st_blast_legs (1, held to 0 to 1)
+    of a blast; 0.5 is TS's rule again. Other maps and other damage (bullets, blades, blows) keep TS's half.
+  * It holds for whatever goes through TSExplosion: frags, vehicles' shells and rockets, the rocket launchers, a vehicle that blows up and
+    breakables that explode. Satchels, demolition charges and a wrecked building's blast hurt without a hit group and were never halved;
+    a mine hurts its vehicle alone.
+  * TS's cover rule stays: what stands in the way, a man too, takes its thickness in units off the damage. Not explained: one bot took 51 of a
+    frag's 110 in an earlier run, which is neither the whole nor the half; nothing of that hit was logged. Test: leghit_test.
+
 10.3 New gadgets
   * TARGET DESIGNATOR (Marksman, Recon): it replaces the zoom key's second use. Holding attack2 for 1
     second (not while it aims a gun, 10.2f: then st_designate, F3 while F3 has no bind and the command no key) on a point within 8000 puts a MARK there for 30 seconds. The mark shows as a dot for the
@@ -2947,6 +2969,10 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
                                             st_apc_wave (6) players a wave. It cannot deploy within
                                             st_apc_gap (1000) of another deployed APC of the same side,
                                             nor within 800 of an enemy building.
+  A held zone              the whole side   as built, st_zone_spawns_people 1: not a base, the side's for 20 s,
+                                            nobody taking it and no enemy within 2000 (St_ZoneSpawnWhy, the
+                                            rule the AI-led bots have, 3.8); only while a ready barracks of
+                                            the side has supplies.
 
 11.3 Choosing where (SETTLED: the player picks before respawning)
   * At death, the SPAWN AND LOADOUT SCREEN opens. This is one H9 VGUI window: the kit on one side (10.1),
@@ -2962,6 +2988,12 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * A player who does nothing respawns at the default on the next wave.
   * If the chosen spawn closes before the wave, the player goes to the open spawn nearest to it, and is
     told.
+  * A HELD ZONE, as built (ts_strategy.sma, st_loadout.sma): the respawn cards and the Spawn tab list the side's zones too (the tab the five
+    nearest the front; the cards what fits in eight, at least three), greyed while shut with the reason: being taken, enemy near, held under
+    20 s. It is never the default. The nearest ready barracks with supplies pays, in credits and supplies, and the wave is the same. A pick
+    that shuts STAYS picked: he is told once, comes back at the open spawn point nearest it, and at the zone again once it is open. What
+    counts is the moment he comes in; if the zone is shut or full then, he stands at the barracks that paid and is told. The core knows a
+    zone by the handle ST_SPAWN_ZONES (100) + its number (.spawn 103). st_zone_spawns_people 0: bots only; st_zone_spawns 0: nobody.
 
 11.3b The commander's forced respawn wave (st_forcewave.amxx; the owner, 2026-12-21)
   * .forcewave: the commander brings everybody of his side who is waiting back at once, at the side's spawn points
@@ -3325,7 +3357,9 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
 14.5 When an order ends
   * It is done (the point is reached, the target is destroyed, the zone is held).
   * It is replaced by a new order.
-  * It LAPSES after st_order_timeout (60) seconds with no progress, or sooner when it cannot get there (14.10), and the unit releases itself.
+  * A GROUP sent to one point spreads out there: the first takes the point, each other a free spot of its own 72 units on (order_many, own_spot).
+    Before, all of them made for the very same spot, hung on one another there, and never counted as arrived.
+  * It LAPSES after st_order_timeout (60) seconds with no progress (nearer its point, or 600 units farther on a way round), or sooner when it cannot get there (14.10), and the unit releases itself.
   * Its unit dies. A respawned unit has no order.
   * BUILT (M2, st_units.inc St_OrderEnd, checked twice a second): a move or attack-move within 96 of its point across the
     floor (and 128 up or down), an attack when its building falls (a wreck, or gone), a capture when the side holds the
@@ -3356,7 +3390,13 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     goes to a point beside what it hangs on, four times at the most, each time another side; after 25 seconds the order lapses at once and
     whoever gave it is told. A unit that is seated, frozen, in the Mech, or stands in a tight place on purpose is never moved.
     Soldiers (guards.cpp): one that stands inside another body is set beside it, 96 units at the most and only on free
-    ground; one that a body blocks walks aside for a second; each keeps its own side of the way, so that they do not walk on one line.
+    ground (out of a building or a vehicle 216); one that a body blocks walks aside for a second; each keeps its own side of the way, so that
+    they do not walk on one line.
+    BUILDINGS AND PARKED VEHICLES stand on the map's ways and no way knows of them: a soldier goes round one by its corners (guards.cpp Round,
+    the bots' own rule, rcbot-patch bot_round.h), tries the other way when a corner is shut, and leaves out points of his way that lie inside.
+    A soldier, or a point, OFF THE NET of ways takes the nearest one within 1500 units (it had none, and stood).
+    NO FIGHT KEEPS HIM: under an order on his way he goes on when he has not seen his foe for 3 seconds; on a move also when that one has not hurt
+    him for 6. He stands still at his spot, or within 160 of it when somebody else has it.
   14.11 WHILE THE AI COMMANDS a player may give orders to up to st_ai_own_orders (4; 0 none) AI within 1200: such an order comes before the AI
     commander's until it is done, released or lapsed. No barracks guard, nobody with a seat, nobody who follows another player. A human
     commander's orders are not touched by this; an Officer's .follow squad stays the Officer's.
@@ -3477,10 +3517,10 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
 
 14.16 What bots can do with their kit once it is switched on (rcbot_mm.dll, rcbot-patch CHANGES 38, 39, 42 and 58; the frags off, the rest on)
   * rcbot_st_frags 1: frags at groups or behind cover. rcbot_st_rockets 1: the launcher against vehicles and buildings.
-    rcbot_st_wptfree 1 (the default since CHANGE 58): no way over a waypoint that a building or a parked vehicle stands on.
-  * rcbot_st_detour 1 (CHANGE 58): the waypoints were laid on the empty map, so a building may stand between two of them. A bot on its way walks round
+    rcbot_st_wptfree 1 (the default since CHANGE 63): no way over a waypoint that a building or a parked vehicle stands on.
+  * rcbot_st_detour 1 (CHANGE 63): the waypoints were laid on the empty map, so a building may stand between two of them. A bot on its way walks round
     the corners of what stands there, and past one of its own it meets on his right. 0: straight on.
-  * rcbot_st_halt 1, rcbot_st_aim_error 0.5 (CHANGE 58): with a man in its sights 450 units off or more a bot stands for up to 2.4 seconds to fire, then
+  * rcbot_st_halt 1, rcbot_st_aim_error 0.5 (CHANGE 63): with a man in its sights 450 units off or more a bot stands for up to 2.4 seconds to fire, then
     goes on for 1.3. It aims at the chest or, where only that shows, the head of his body as he stands or crouches, and does not fire when the round would
     end in something before him, beyond its gun's reach (10.2a), at a dead one or with nobody there. At a building it has no order to attack it fires
     within 500 units only.
@@ -3774,8 +3814,10 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
                     (h9_shovemod's, with its wait in the note; on an h9_st_ map with these menus the use key alone shoves nobody)
       AI unit       for everyone of the side Heal and Shove, on a soldier as on a bot; below them the commander's orders to it:
                     follow me, hold here, defend this spot, release (an RCBot teammate too)
-  * A SOLDIER UNDER THE CROSSHAIR reads as a teammate does ("Soldier / AI soldier / N HP" over a bar, within 2000 units;
-    tsm_hover_info 0 none); an enemy's shows nothing. Not yet seen in a game.
+  * WHOEVER THE CROSSHAIR IS ON gets a plate as in Roleplay (the message H9ArpHud, its plaque; st_menu task_aim, st_look 1), within 2000 units.
+    One of your side, a player, a bot or a soldier: name, class, health of how much, armour, kills and deaths, the side. An enemy: a smaller one
+    with the name, the class and the side, no health, only in clear sight within st_look_enemy_range (1200; 0 never) and not through a
+    vehicle's smoke. A game without the panels, or with cl_h9_arphud 0, shows a line of text for its own side only.
       vehicle       Drive (the truck's for the commander only), Gunner, Passenger / Second gun with the seats free; Refit on a pad
       truck         Command view (the commander, with why not), deploy or pack up, the Strategy menu
       building      its name, health and percent; Repair it (hold E) when hurt; Change kit (Armory), Respawn here (Barracks),
@@ -4632,11 +4674,13 @@ countdown.
   st_base_respawn              1      before play (vote, countdown) a side respawns at its base,      live
                                       barracks or not; 0: the barracks rule holds from the vote on
   st_aim                       1      attack2 aims the army guns, and running from the hip widens them (10.2f)         live
+  st_blast_legs                1      the share of a blast's damage a hit on the legs does, 0 to 1; 0.5 TS's (10.2l)  live
   st_aim_bots                  1      the share of a running person's wider cone a running bot has (10.2f)            live
   st_hitmark                   1      a person's hits on the enemy are told to his game (10.2c)       live
   st_callouts                  1      the side's voice tells its persons what matters (15.12)         live
-  st_zone_spawns               1      1: an AI commander's bots may come back at a held zone (3.8);      bots only
+  st_zone_spawns               1      1: an AI commander's bots may come back at a held zone (3.8);      live
                                       0: only at spawn points
+  st_zone_spawns_people        1      1: people may pick such a zone too (11.3); needs st_zone_spawns 1     live
   st_ticket_tick               1      each ticket lost while few are left is heard (10.2i)            live
   st_respawn_wave              25     seconds between waves                                           live
   st_forcewave                 1      the commander's forced wave (11.3b); 0 off                      live
@@ -4774,6 +4818,8 @@ countdown.
   st_menu_range                160    how far from the eye a context menu's thing may be              live
   st_menu_hold                 0.4    seconds of E held on a vehicle, the truck or a zone for its menu live
   st_menu_tap                  0.3    a press of E shorter than this is a tap                         live
+  st_look                      1      the plate of who the crosshair is on (15.8); 0: none            live
+  st_look_enemy_range          1200   units from which an enemy's comes up; 0: never                  live
   st_menu_rate                 12     menu commands a player's game may send a second                 live
   st_map_pings                 4      pings a player may make on the map in ten seconds; 0 none        live
   st_goal                      1      each person's next goal on his screen (15.11); 0 none; 2 bots    live

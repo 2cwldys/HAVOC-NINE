@@ -3,7 +3,8 @@
 // up), the faction, bank and rank windows by the "_" beside their X, and the newest of them by the command h9_minimize (unbound; Options,
 // Controls: "Minimize the newest ARP window"). A minimized window is hidden while its server still has it open; a menu's number keys go back
 // to the weapons. Tabs along the top of the screen show the minimized windows, one each with its title: a click on one (while a cursor is
-// up) restores it where it was, and so does h9_restore for the newest; without a cursor the tabs name the key bound to h9_restore. The
+// up) restores it where it was, and so does h9_restore for the newest; without a cursor the tabs name the key that frees the
+// mouse (h9_freemouse.h) and the one bound to h9_restore. The
 // inventory window still shows its strip of them too. The server closing one (its time ran out, it was answered elsewhere, another took
 // its place) takes it off.
 // Every ARP window also has a "^" left of the "_" (the inventory window and the one beside it, which have no "_", left of their X): it
@@ -20,6 +21,8 @@
 // that comes up is minimized (to its tab) or rolled up at once, until the player rolls it down or restores it. h9_windows_reset forgets it.
 // cl_h9_minimize 0: no "_", no "^", no "X" on the HUD panels, no tabs, no strip, and nothing minimized, rolled up or closed (the memo is
 // kept for when it is 1 again).
+// h9_minimize_all minimizes every window on the screen and rolls every HUD panel up to its title row; h9_restore_all brings all of them back. ARP's
+// M menu has both under HUD options.
 // h9_minimize_calc.h holds the rules (tests\minimize_test.cpp).
 #pragma once
 

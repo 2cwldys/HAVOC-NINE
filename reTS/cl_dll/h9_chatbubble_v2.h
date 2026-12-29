@@ -1,6 +1,6 @@
-// ---- H9 chat bubbles in the new look (cl_h9_arp_ui 1) -------------------------------------------------------------------------------------
+// ---- H9 chat bubbles in the new look (every mode that has it) -------------------------------------------------------------------------------------
 // The box over a speaker's head (h9_chatbubble.cpp) with the command UI's pieces: the name, when it is shown, in the speaker's team colour over its
-// line, then the words, red for an action. Whose words show, where the box stands and for how long is h9_chatbubble.cpp's. Pure, as h9_cmdui.h.
+// line, then the words, red for an action, yellow for a shout. Whose words show, where the box stands and for how long is h9_chatbubble.cpp's. Pure, as h9_cmdui.h.
 #pragma once
 
 #include "h9_arpkit_v2.h"
@@ -120,7 +120,10 @@ inline void Fit(Ui& ui, const char* name, const char* text, int maxLines, float 
 	l.h = (int)ceilf(ui.S(k * (2 * PAD_Y + l.n * ROW + (l.name[0] ? NAME_ROW : 0))));
 }
 
-inline void Paint(Ui& ui, const Look& l, float x, float y, Rgb nameCol, bool action)
+enum { TONE_PLAIN, TONE_ACTION, TONE_SHOUT }; // what the words are: said, done (/me, red), shouted (/shout, yellow)
+const Rgb SHOUT = {255, 220, 60};
+
+inline void Paint(Ui& ui, const Look& l, float x, float y, Rgb nameCol, int tone)
 {
 	const float k = l.k, px = 22 * k, mx = x + l.w / 2.0f;
 	arpkit::ArpKit kit(ui);
@@ -137,6 +140,6 @@ inline void Paint(Ui& ui, const Look& l, float x, float y, Rgb nameCol, bool act
 		at += ui.S(NAME_ROW * k);
 	}
 	for (int i = 0; i < l.n; i++, at += ui.S(ROW * k))
-		ui.Text(mx, at + ui.S(ROW * k) / 2, l.line[i], F_BODY, px, action ? BAD : TEXT, 255, AL_CENTRE, 0, true, true);
+		ui.Text(mx, at + ui.S(ROW * k) / 2, l.line[i], F_BODY, px, tone == TONE_SHOUT ? SHOUT : (tone == TONE_ACTION ? BAD : TEXT), 255, AL_CENTRE, 0, true, true);
 }
 } // namespace bubble2

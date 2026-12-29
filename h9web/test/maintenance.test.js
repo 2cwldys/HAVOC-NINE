@@ -53,8 +53,12 @@ describe("maintenance mode: the whole site closed", () => {
   });
 
   test("closed: a visitor asking for a page gets the maintenance page", async () => {
-    const r = await request(t.base, "GET", "/forum/");
+    const told = () => t.logs.filter((l) => l.includes("site.maintenance_held")).length;
+    const r = await request(t.base, "GET", "/forum/?secret=1");
     assert.equal(r.status, 503);
+    await request(t.base, "GET", "/api/presence/status");
+    assert.equal(told(), 1, "the log says it, once a minute");
+    assert.ok(!t.logs.some((l) => l.includes("secret=1")), "and nothing of what was asked");
   });
 
   test("closed: signing in still works, or an admin could never get in", async () => {

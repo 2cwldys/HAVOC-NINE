@@ -69,8 +69,15 @@ jobs:
         run: python3 tools/st_models_check.py --self-test && python3 tools/st_models_check.py
       - name: no raw AMX Mod X text left on a Strategy map (tools/st_hudtext_check.py, STRATEGY.txt 15.10c)
         run: python3 tools/st_hudtext_check.py --self-test && python3 tools/st_hudtext_check.py
+      - name: the settings and keys a new player starts with (tools/stock_config_check.py)
+        run: python3 tools/stock_config_check.py
       - name: the check of new goldmine models (tools/goldmine/test_check.py)
         run: python3 tools/goldmine/test_check.py
+      - name: the inventory with broken names (reTS/cl_dll/tests/arpinv_names_test.cpp)
+        run: |
+          cd reTS/cl_dll/tests
+          clang++ -std=c++17 -O2 -fsanitize=address,undefined -fno-sanitize-recover=undefined -I.. arpinv_names_test.cpp ../h9_cmdui.cpp -o "$RUNNER_TEMP/arpinv_names_test"
+          "$RUNNER_TEMP/arpinv_names_test" ../../../H9XASH/ts 20261229 400
 
   dependencies:
     name: dependency audit

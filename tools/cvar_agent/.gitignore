@@ -1,0 +1,6 @@
+# made by install / start: never committed
+/runtime/
+/models/
+/data/
+__pycache__/
+*.pyc

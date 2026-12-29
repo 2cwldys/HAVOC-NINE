@@ -62,6 +62,8 @@
 #define H9UINFO_SERVER
 #include "h9_uinfo.h" // H9UInfo_Announce: this server reads the packed userinfo key _h9f
 #include "h9_parachute.h" // H9 Strategy: H9Para_PreThink
+#include "h9_leghit_calc.h" // H9: what share of a hit the legs take
+#include "ts_weapon_info.h" // TS_StrategyToolsHere
 
 // #define DUCKFIX
 
@@ -317,6 +319,14 @@ Vector CBasePlayer::GetGunPosition()
 //=========================================================
 // TraceAttack
 //=========================================================
+#ifndef CLIENT_DLL
+static cvar_t st_blast_legs = {"st_blast_legs", "1", FCVAR_SERVER}; // Strategy: the share of a blast's damage that a hit on the legs does; 0.5 TS's
+void H9BlastLegs_Register()
+{
+	CVAR_REGISTER(&st_blast_legs);
+}
+#endif
+
 void CBasePlayer::TraceAttack(entvars_t* pevAttacker, float flDamage, Vector vecDir, TraceResult* ptr, int bitsDamageType)
 {
 	// Spawn protection (RE @0x801eb, first statement): a freshly-spawned player
@@ -380,7 +390,11 @@ void CBasePlayer::TraceAttack(entvars_t* pevAttacker, float flDamage, Vector vec
 		break;
 	case HITGROUP_LEFTLEG:  // 6
 	case HITGROUP_RIGHTLEG: // 7
+#ifndef CLIENT_DLL
+		flDamage *= h9leg::Share(bitsDamageType, TS_StrategyToolsHere(), st_blast_legs.value); // H9: a blast is not halved on a Strategy map (docs/STRATEGY.txt 10.2l)
+#else
 		flDamage *= 0.5f;
+#endif
 		break;
 	default: // generic / chest / stomach / arms — no multiplier in TS
 		break;
@@ -1748,6 +1762,42 @@ void CBasePlayer::PlayerUse()
 		}
 	}
 
+	CBaseEntity* pObject = UseTarget();
+	if (!pObject && (m_afButtonPressed & IN_USE) != 0)
+		pObject = H9Vehicle_AimedAt(this); // H9 Strategy: a vehicle in sight as far as its E menu reaches
+	if (!pObject && H9TowerMan_UseKey(this, (m_afButtonPressed & IN_USE) != 0, (m_afButtonReleased & IN_USE) != 0)) // ... an MG Tower's gun: a tap
+		return;
+
+	// Found an object
+	if (pObject)
+	{
+		//!!!UNDONE: traceline here to prevent USEing buttons through walls
+		int caps = pObject->ObjectCaps();
+
+		// TS plays NO +use button click (the stock common/wpn_select.wav is removed) — +use is also
+		// the powerup double-tap activator, so the constant clicking is gone in the original.
+
+		if (((pev->button & IN_USE) != 0 && (caps & FCAP_CONTINUOUS_USE) != 0) ||
+			((m_afButtonPressed & IN_USE) != 0 && (caps & (FCAP_IMPULSE_USE | FCAP_ONOFF_USE)) != 0))
+		{
+			if ((caps & FCAP_CONTINUOUS_USE) != 0)
+				m_afPhysicsFlags |= PFLAG_USING;
+
+			pObject->Use(this, this, USE_SET, 1);
+		}
+		// UNDONE: Send different USE codes for ON/OFF.  Cache last ONOFF_USE object to send 'off' if you turn away
+		else if ((m_afButtonReleased & IN_USE) != 0 && (pObject->ObjectCaps() & FCAP_ONOFF_USE) != 0) // BUGBUG This is an "off" use
+		{
+			pObject->Use(this, this, USE_SET, 0);
+		}
+	}
+	// (TS: no common/wpn_denyselect.wav on an empty +use either — the +use sound is gone entirely.)
+}
+
+// H9: what the use key finds: the thing with a use nearest to the middle of the view within PLAYER_SEARCH_RADIUS. PlayerUse, and the words beside the
+// crosshair (h9_usehint.cpp), so that they can promise nothing else
+CBaseEntity* CBasePlayer::UseTarget()
+{
 	CBaseEntity* pObject = NULL;
 	CBaseEntity* pClosest = NULL;
 	Vector vecLOS;
@@ -1780,36 +1830,7 @@ void CBasePlayer::PlayerUse()
 			//			ALERT( at_console, "%s : %f\n", STRING( pObject->pev->classname ), flDot );
 		}
 	}
-	pObject = pClosest;
-	if (!pObject && (m_afButtonPressed & IN_USE) != 0)
-		pObject = H9Vehicle_AimedAt(this); // H9 Strategy: a vehicle in sight as far as its E menu reaches
-	if (!pObject && H9TowerMan_UseKey(this, (m_afButtonPressed & IN_USE) != 0, (m_afButtonReleased & IN_USE) != 0)) // ... an MG Tower's gun: a tap
-		return;
-
-	// Found an object
-	if (pObject)
-	{
-		//!!!UNDONE: traceline here to prevent USEing buttons through walls
-		int caps = pObject->ObjectCaps();
-
-		// TS plays NO +use button click (the stock common/wpn_select.wav is removed) — +use is also
-		// the powerup double-tap activator, so the constant clicking is gone in the original.
-
-		if (((pev->button & IN_USE) != 0 && (caps & FCAP_CONTINUOUS_USE) != 0) ||
-			((m_afButtonPressed & IN_USE) != 0 && (caps & (FCAP_IMPULSE_USE | FCAP_ONOFF_USE)) != 0))
-		{
-			if ((caps & FCAP_CONTINUOUS_USE) != 0)
-				m_afPhysicsFlags |= PFLAG_USING;
-
-			pObject->Use(this, this, USE_SET, 1);
-		}
-		// UNDONE: Send different USE codes for ON/OFF.  Cache last ONOFF_USE object to send 'off' if you turn away
-		else if ((m_afButtonReleased & IN_USE) != 0 && (pObject->ObjectCaps() & FCAP_ONOFF_USE) != 0) // BUGBUG This is an "off" use
-		{
-			pObject->Use(this, this, USE_SET, 0);
-		}
-	}
-	// (TS: no common/wpn_denyselect.wav on an empty +use either — the +use sound is gone entirely.)
+	return pClosest;
 }
 
 
@@ -2209,7 +2230,7 @@ void CBasePlayer::PreThink()
 		if (!H9Blade_Stamina(this, flDecay) && m_flMeleeBar < 100.0f)
 		{
 			// the original adds the raw (unscaled) delta on a negative-bar sentinel; kept verbatim
-			m_flMeleeBar += (m_flMeleeBar >= -0.001f) ? flDecay * 15.0f : flDecay;
+			m_flMeleeBar += (m_flMeleeBar >= -0.001f) ? flDecay * 15.0f * H9Blade_Refill(this) : flDecay;
 			if (m_flMeleeBar >= 100.0f)
 				m_flMeleeBar = 100.0f;
 		}
@@ -3051,6 +3072,8 @@ void CBasePlayer::UpdatePlayerSound()
 
 void CBasePlayer::PostThink()
 {
+	void H9UseHint_Think(CBasePlayer* p); // h9_usehint.cpp
+	H9UseHint_Think(this); // H9: "Press E to use" beside the crosshair
 	void H9Heal_PostThink(CBasePlayer* p); // h9_heal.cpp
 	H9Heal_PostThink(this); // H9: what healed him since his last frame
 	H9RallyServerThink(this); // H9 rally mode: the player as a car (h9_rally_srv.cpp); nothing while h9_rally is 0
@@ -3064,7 +3087,14 @@ void CBasePlayer::PostThink()
 	// Handle Tank controlling
 	if (m_pTank != NULL)
 	{ // if they've moved too far from the gun,  or selected a weapon, unuse the gun
-		if (m_pTank->OnControls(pev) && 0 == pev->weaponmodel)
+		if ((m_afButtonPressed & IN_USE) != 0 && H9TowerMan_Holds(m_pTank))
+		{
+			// H9 Strategy: E gets him down from a tower's gun. PlayerUse never sees the key there: ItemPostFrame returns before it
+			m_pTank->Use(this, this, USE_OFF, 0);
+			m_pTank = NULL;
+			m_afButtonPressed &= ~IN_USE; // this press is spent: it takes nothing he lands beside
+		}
+		else if (m_pTank->OnControls(pev) && 0 == pev->weaponmodel)
 		{
 			m_pTank->Use(this, this, USE_SET, 2); // try fire the gun
 		}

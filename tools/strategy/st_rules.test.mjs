@@ -187,6 +187,17 @@ test("men come back at a zone of their own that is quiet: held a while, nobody t
   for (const o of [{ own: false }, { base: true }, { held: R.ST_ZSP_HELD - 1 }, { taken: true }, { foe: R.ST_ZSP_FOE - 1 }]) assert.equal(z(o), false, JSON.stringify(o));
 });
 
+test("why a held zone takes nobody now, for the cards and the Spawn tab (St_ZoneSpawnWhy)", () => {
+  const w = (o = {}) => { const a = { own: true, base: false, held: R.ST_ZSP_HELD, taken: false, foe: -1, ...o }; return R.St_ZoneSpawnWhy(a.own, a.base, a.held, a.taken, a.foe); };
+  assert.equal(w(), R.ST_ZSW_OPEN);
+  assert.equal(w({ own: false }), R.ST_ZSW_NOT);
+  assert.equal(w({ base: true }), R.ST_ZSW_NOT, "a base is never one");
+  assert.equal(w({ taken: true, foe: 10, held: 0 }), R.ST_ZSW_TAKEN, "being taken is said first");
+  assert.equal(w({ foe: R.ST_ZSP_FOE - 1, held: 0 }), R.ST_ZSW_FOE);
+  assert.equal(w({ held: R.ST_ZSP_HELD - 1 }), R.ST_ZSW_FRESH);
+  assert.ok(R.ST_SPAWN_ZONES > 64 && R.ST_SPAWN_ZONES + 32 < 256, "a zone's handle is past every spawn point's and fits a byte");
+});
+
 test("respawns cost credits by default (11.4); tickets and free are the other modes", () => {
   const C = R.ST_RESPAWN_CREDITS, T = R.ST_RESPAWN_TICKETS, F = R.ST_RESPAWN_FREE;
   assert.equal(R.St_RespawnPrice(C, 10, 1), 10, "most classes");

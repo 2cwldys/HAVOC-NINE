@@ -94,8 +94,7 @@ void CPlayer::PutInServer()
 void CPlayer::Connect(const char* ippp)
 {
 	theOne = false;
-	strncpy(ip, ippp, sizeof(ip) - 1); // H9: an IPv6 address with its port is up to 47 letters
-	ip[sizeof(ip) - 1] = '\0';
+	snprintf(ip, sizeof(ip), "%s", ippp ? ippp : ""); // H9: no longer than there is room
 	// Strip the port from the ip
 	for (size_t i = 0; i < sizeof(ip); i++)
 	{

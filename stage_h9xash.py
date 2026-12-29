@@ -116,6 +116,8 @@ SKIP_NAMES = set(lower_rules([
     '.gitattributes', 'system.reg', 'user.reg', 'userdef.reg', '.update-timestamp',
     # valve/cacert.pem: h9_cacerts.ps1 and h9xash.sh write it on every launch from the machine's own certificates
     'cacert.pem',
+    # a player's own answers to the updater's questions, and to the main menu's offer of the HD textures
+    'updater.ini', 'needs_hd.ini',
     # Legacy Roleplay: the plugin list H9_RpMode.amxx writes (configs/plugins-arp.ini) and the server owner's own files in
     # configs/arp-legacy, which no update may ship or replace (stage-h9xash.ps1 says more)
     'plugins-arp.ini', 'custom.cfg', 'custom.ini', 'plugins-custom.ini']))
@@ -131,9 +133,6 @@ SKIP_PATTERNS = [re.compile(p, re.IGNORECASE) for p in (
 # Files a new player gets from a stock source instead. 'at' is relative to H9XASH, 'sources' are the
 # candidates relative to the folder H9XASH sits in.
 REPLACEMENTS = [
-    {'at': 'ts/config.cfg',
-     'sources': ['H9XASH/ts/config.stock.cfg', 'reTS/game/ts/config.cfg', 'ts3.0/ts/config.cfg'],
-     'fallback': 'scrub'},
     {'at': 'networking.ini', 'sources': ['xash3d-h9-patches/overlay/networking.ini'], 'fallback': 'scrub'},
     # which version of the mods pages' terms this player agreed to: a new player's is always the template's 0
     {'at': 'terms_seen.ini', 'sources': ['xash3d-h9-patches/overlay/terms_seen.ini'], 'fallback': 'drop'},
@@ -159,7 +158,7 @@ ESSENTIALS = [slash(e) for e in (
     'h9xash.bat', 'h9_userid.ps1', 'h9_networking.ps1', 'h9_cacerts.ps1', 'h9_vcruntime.ps1', 'redist\\vc14-x86\\msvcp140.dll', 'redist\\vc14-x86\\vcruntime140.dll', 'enter_userid.cmd',
     'clear_mods.bat', 'h9_clear_mods.ps1',
     'ts\\liblist.gam', 'ts\\gameinfo.txt', 'ts\\delta.lst', 'ts\\dlls\\mp.dll', 'ts\\cl_dlls\\client.dll',
-    'ts\\autoexec.cfg', 'ts\\userconfig.cfg', 'ts\\addons\\metamod\\plugins.ini',
+    'ts\\autoexec.cfg', 'ts\\userconfig.cfg', 'ts\\config.stock.cfg', 'ts\\addons\\metamod\\plugins.ini',
     'ts\\addons\\amxmodx\\configs\\plugins.ini', 'ts\\addons\\amxmodx\\configs\\amxx.cfg')] + LINUX_FILES
 
 # What only Windows runs and what only Linux runs, by path under H9XASH. The Windows ZIP leaves out the

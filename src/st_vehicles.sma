@@ -42,8 +42,10 @@
 #include <fakemeta>
 #include <tsm_api>
 #include <st_api>
+#include <st_dev>
 #include <st_menu>   // the Strategy window's rows and the vehicle's E menu (include\st_menu.inc; st_menu.amxx)
 #include <st_side>
+#include <st_botwork>   // a bot at work holds the torch
 
 #define PLUGIN  "ST Vehicles"
 #define VERSION "0.1"
@@ -53,6 +55,7 @@
 #define SV_TICK         0.25    // seconds between two looks at the vehicles
 #define SV_TASK_TICK    83400
 #define SV_SCAN_EVERY   4       // ticks between two looks for vehicles nobody registered
+#define SV_NEUTRAL_HOLD 60.0    // seconds an empty vehicle of nobody's stays the side's that last had it
 #define SV_TOOL_STROKE  0.2     // the Sapper's Torch's stroke, seconds (reTS TS_STWORK)
 #define SV_TRACK_L      64      // pev vuser2.y, as mp.dll publishes it: the left track is off
 #define SV_TRACK_R      128     // and the right one
@@ -65,6 +68,8 @@ new const g_titles[ST_VEH_TYPES + 1][] = { "", "Tank", "APC", "Truck", "Buggy", 
 new g_ent[ST_VEH_MAX + 1];          // 0: a free handle
 new g_type[ST_VEH_MAX + 1];
 new g_vside[ST_VEH_MAX + 1];
+new bool:g_neutral[ST_VEH_MAX + 1];      // made for nobody: it is its crew's side's while it has one (neutral_side)
+new Float:g_held_at[ST_VEH_MAX + 1];     // when a neutral one last had a crew, or a crew was called to it
 new bool:g_wreck[ST_VEH_MAX + 1];
 new g_crew[ST_VEH_MAX + 1][ST_VEH_SEATS]; // the player in each seat as last seen (0 none)
 new g_max;                          // the highest handle in use this match
@@ -98,6 +103,7 @@ public plugin_natives()
 	register_library("st_vehicles");
 	register_native("st_vehicle_spawn", "nat_spawn");
 	register_native("st_vehicle_despawn", "nat_despawn");
+	register_native("st_vehicle_claim", "nat_claim");
 	register_native("st_vehicle_max", "nat_max");
 	register_native("st_vehicle_info", "nat_info");
 	register_native("st_vehicle_of", "nat_of");
@@ -286,6 +292,8 @@ register_vehicle(ent)
 	g_type[h] = t;
 	g_marks_sent[h][0] = 0;
 	g_vside[h] = pev(ent, pev_team);
+	g_neutral[h] = t != ST_VEH_WALKER && !St_IsSide(g_vside[h]);
+	g_held_at[h] = 0.0;
 	g_wreck[h] = pev(ent, pev_iuser3) != 0;
 	for (new s = 0; s < ST_VEH_SEATS; s++)
 	{
@@ -309,6 +317,71 @@ free_handle(h)
 	{
 		g_max--;
 	}
+}
+
+/// A vehicle made for nobody (side 0) belongs to the side whose crew sits in it, so that a crew can be called to it, the Engineer repairs it and
+/// the enemy fires at it. mp.dll still lets anyone climb in. A minute after the last one left it is nobody's again.
+neutral_side(h, ent, const crew[ST_VEH_SEATS])
+{
+	if (!g_neutral[h] || pev(ent, pev_iuser3))
+	{
+		return;
+	}
+	new side = 0;
+	for (new s = 0; s < ST_VEH_SEATS; s++)
+	{
+		new his = (crew[s] && is_user_connected(crew[s])) ? st_side(crew[s]) : 0;
+		if (!St_IsSide(his))
+		{
+			continue;
+		}
+		if (his == g_vside[h])
+		{
+			side = his;   // one of those who hold it is still aboard
+			break;
+		}
+		if (!side)
+		{
+			side = his;
+		}
+	}
+	if (side || pev(ent, pev_iuser2))
+	{
+		g_held_at[h] = get_gametime();
+	}
+	else if (get_gametime() - g_held_at[h] < SV_NEUTRAL_HOLD)
+	{
+		return;
+	}
+	if (side || !pev(ent, pev_iuser2))
+	{
+		set_side(h, ent, side);
+	}
+}
+
+set_side(h, ent, side)
+{
+	if (g_vside[h] != side)
+	{
+		g_vside[h] = side;
+		set_pev(ent, pev_team, side);
+	}
+}
+
+/// st_vehicle_claim(ent, side): a neutral vehicle goes to the side, unless another side holds it. 1 when it is the side's.
+public nat_claim(plugin, params)
+{
+	new ent = get_param(1), side = get_param(2), h = handle_of(ent);
+	if (!h || !pev_valid(ent) || pev(ent, pev_iuser3) || !St_IsSide(side))
+	{
+		return 0;
+	}
+	if (g_neutral[h] && !g_vside[h])
+	{
+		g_held_at[h] = get_gametime();
+		set_side(h, ent, side);
+	}
+	return g_vside[h] == side ? 1 : 0;
 }
 
 /// The players in a vehicle's seats now: seats 1..4 from euser1..4; the rest, players held by it (their owner) for the seats left.
@@ -391,6 +464,7 @@ public task_tick()
 			continue;
 		}
 		read_crew(ent, crew);
+		neutral_side(h, ent, crew);
 		tell_tracks(h, ent, crew);
 		for (new s = 0; s < ST_VEH_SEATS; s++)
 		{
@@ -777,6 +851,7 @@ public nat_repair(plugin, params)
 	if (tracks_off(ent) && pev(id, pev_owner) != ent)   // a track first, and from outside (8.22)
 	{
 		fix_track(id, ent);
+		St_BotWork(id, ent);
 		return 1;
 	}
 	new Float:hp, Float:most;
@@ -786,6 +861,7 @@ public nat_repair(plugin, params)
 	{
 		return 0;
 	}
+	St_BotWork(id, ent);
 	new Float:rate = get_pcvar_float(g_cv_repair) * SV_TOOL_STROKE;
 	new eng = tsm_class_of_perk(TSM_PERK_ENGINEER);
 	if (eng > 0 && tsm_class_of(id) == eng && g_cv_eng_rate)
@@ -1429,7 +1505,7 @@ aim_point(id, Float:at[3], &hit)
 
 public cmd_vehicle(id, level, cid)
 {
-	if (!cmd_access(id, level, cid, 2))
+	if (!St_DevAccess(id, level, cid, 2))
 	{
 		return PLUGIN_HANDLED;
 	}
@@ -1491,11 +1567,16 @@ public cmd_vehicle(id, level, cid)
 		console_print(id, "[ST] amx_st_vehicle <tank|apc|truck|buggy|arty|heli|walker|gunship|supply> [side 0-2] | remove | list");
 		return PLUGIN_HANDLED;
 	}
-	new side = pev(id, pev_team);
+	new side = st_side(id);
 	if (read_argc() > 2)
 	{
-		new s[4];
+		new s[8];
 		read_argv(2, s, charsmax(s));
+		if (!is_str_num(s) || str_to_num(s) > St_Sides())
+		{
+			console_print(id, "[ST] The side is a number: 1 to %d, 0 for nobody's (anyone may climb in). Leave it out for your own.", St_Sides());
+			return PLUGIN_HANDLED;
+		}
 		side = str_to_num(s);
 	}
 	new Float:ang[3];

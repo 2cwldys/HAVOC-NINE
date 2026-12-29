@@ -7,7 +7,7 @@
 #                           release's included, so a player in the middle of an update finishes it
 #   .htaccess               for an Apache host: anything but the updater gets 404, and no listing
 # stage-h9xash.ps1 runs it on the tree it zips, so the web release is exactly the ZIP's. The files a
-# new player starts from (stage-h9xash.ps1's stock config.cfg, networking.ini, tempdecal.wad) go in
+# new player starts from (stage-h9xash.ps1's networking.ini, tempdecal.wad) go in
 # as "seeds", which the updater copies only into a folder that has none.
 #
 # A new file is written as <sha256>.part, checked, and renamed. Every file is in place before the

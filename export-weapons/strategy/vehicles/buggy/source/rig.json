@@ -571,6 +571,16 @@
    -34.0,
    0.0,
    96.0
+  ],
+  "passenger": [
+   5.0,
+   -16.0,
+   24.0
+  ],
+  "passenger_eye": [
+   8.0,
+   -16.0,
+   62.0
   ]
  },
  "wheels": {
@@ -650,7 +660,7 @@
    120.32
   ]
  },
- "triangles": 3944,
+ "triangles": 3992,
  "atlas": 512,
  "name": "st_buggy",
  "parts": {
@@ -707,6 +717,10 @@
    "zone": "mg"
   },
   "hull__seat": {
+   "bone": "hull",
+   "zone": "seat"
+  },
+  "hull__seat_passenger": {
    "bone": "hull",
    "zone": "seat"
   },
@@ -1305,6 +1319,46 @@
       -8.8,
       0.0,
       -34.0
+     ]
+    }
+   },
+   {
+    "name": "passenger",
+    "bone": "hull",
+    "pose": "sit",
+    "hip": [
+     4,
+     -16,
+     29
+    ],
+    "eye": [
+     9.5,
+     -16,
+     59
+    ],
+    "foot": [
+     35,
+     -16,
+     18.7
+    ],
+    "face": 0,
+    "hidden": false,
+    "lean": -4,
+    "local": {
+     "hip": [
+      4.0,
+      -16.0,
+      -1.0
+     ],
+     "eye": [
+      9.5,
+      -16.0,
+      29.0
+     ],
+     "foot": [
+      35.0,
+      -16.0,
+      -11.3
      ]
     }
    }

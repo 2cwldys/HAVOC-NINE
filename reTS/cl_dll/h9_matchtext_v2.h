@@ -15,7 +15,8 @@
 
 namespace h9match
 {
-// A line as the engine's own text shows it: without its control characters and its colour marks (^1).
+// A line as the engine's own text shows it: without its control characters and its colour marks (^1). The faces hold one byte a character
+// (Latin-1), so a character that came as UTF-8's two bytes, the credit sign C2 A2 above all, becomes its one byte.
 inline void Clean(char* out, size_t cap, const char* s)
 {
 	size_t n = 0;
@@ -23,6 +24,13 @@ inline void Clean(char* out, size_t cap, const char* s)
 	{
 		if (*s == '^' && s[1] >= '0' && s[1] <= '9')
 			s++;
+		else if (((unsigned char)*s == 0xC2 || (unsigned char)*s == 0xC3) && ((unsigned char)s[1] & 0xC0) == 0x80)
+		{
+			const unsigned char c = (unsigned char)((unsigned char)s[1] + ((unsigned char)*s == 0xC3 ? 0x40 : 0));
+			s++;
+			if (c >= 0xA0)
+				out[n++] = (char)c;
+		}
 		else if ((unsigned char)*s >= ' ')
 			out[n++] = *s;
 	}

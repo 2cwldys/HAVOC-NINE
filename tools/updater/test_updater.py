@@ -128,8 +128,13 @@ def fetch(url, headers):
         return e.code
 
 
+class Server(http.server.ThreadingHTTPServer):
+    # the updater opens several connections at once; with the usual queue of 5, Windows resets the rest now and then
+    request_queue_size = 128
+
+
 def serve(directory, handler=Quiet):
-    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), lambda *a, **k: handler(*a, directory=directory, **k))
+    srv = Server(('127.0.0.1', 0), lambda *a, **k: handler(*a, directory=directory, **k))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, 'http://127.0.0.1:%d' % srv.server_address[1]
 
@@ -398,7 +403,7 @@ def main():
     check([e['mode'] for e in man['files'] if e['path'] == 'h9xash.sh'] == ['0755'], '.sh files have mode 0755')
     check(os.path.isfile(os.path.join(wfiles, '.htaccess')), '.htaccess for Apache hosts written')
     Gated.root = wfiles
-    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Gated)
+    srv = Server(('127.0.0.1', 0), Gated)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     wurl = 'http://127.0.0.1:%d/files/' % srv.server_address[1]
     good = {'X-H9-Updater': '1', 'User-Agent': 'H9XASH-Updater/test'}
@@ -575,7 +580,7 @@ def main():
             self.end_headers()
             self.wfile.write(data)
 
-    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Site)
+    srv = Server(('127.0.0.1', 0), Site)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     h9link.webbrowser.open = lambda *x, **k: None
     linst = os.path.join(base, 'games3', 'H9XASH')

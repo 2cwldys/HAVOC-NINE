@@ -74,9 +74,13 @@
  ------------------------
    /me <action>  (also /action, /m)   says what you do: "* Name <action>" to the players near you (normal talking range, times arp_message_range).
                           On a roleplay map an H9 game also draws it over your head in red, as well as in chat.
-   /shout <text>  (/s)    speaks twice as far as normal.
+   /shout <text>  (/s)    speaks twice as far as normal: "(SHOUT) Name: TEXT" in chat, and "!! TEXT !!" in yellow over your head. On adventure maps too.
    /whisper <text>  (/quiet, /w, /q)   speaks half as far.
    /ooc <text>            out of character, to everybody (arp_ooc: 0 off, 1 in chat, 2 in a box on the right of the screen). On adventure maps too.
+   //<text>               out of character, to the players in talking range. An H9 game also shows it over your head with (LOOC) above it; no voice
+                          says it.
+   /r <text>              speaks on the radio you carry, to everybody on your channel; /r alone opens its menu (docs\ARP_RADIO.txt).
+   /freq <100.0-999.9>    tunes the radio.
    /cnn <text>            a news headline to everybody, once every arp_cnn seconds per server (0 turns it off).
    /advert <text>         an advertisement to everybody, once every arp_advert seconds (0 turns it off).
    /com <text>            police only: a message to every police officer.
@@ -144,6 +148,13 @@
                                                an ARP admin in the game needs arp_h9_siege_cmd 1.      arp_h9_siege_end <town|all>   ends it and takes the town out of arp_h9_siege.
      arp_h9_siege_status                       each town's holder, claimant and siege, then the cvar, team play and the database.
      arp_h9_siege_hand <town> <msr|ins|pro> [player]   gives the town to a faction, the player (name or #userid) as its claimant; needs arp_h9_town_hand 1; ends the town's siege.
+   Moving and holding players (also in chat: /bring, /goto, /sendback, /hold, /release)
+     These five are not for the letter z: with the central database they are for havoc9.org's central admins with their character in play, on a server without it for
+     the server's own admins (the AMX Mod X letter h). <player> is a part of his name or #<userid>. docs\ARP_CENTRAL_ADM_COMMANDS.txt.
+     arp_bring <player>            brings him to a free place beside you.          arp_goto <player>      takes you to a free place beside him.
+     arp_sendback <player>         puts him back where he was before that; your own name takes you back.
+     arp_hold <player> [reason]    he stands still in a blue glow, can only look and talk, and nothing hurts him.      arp_release <player>   lets him go.
+     arp_h9_admin_tools 1 (0: none of the five works); arp_h9_admin_hold_max 30 (the minutes a hold lasts at most; 0: until he is let go).
    Guns and other
      arp_addgun <weapon id> <ammo> <extra> <save 0/1>   puts a gun on the wall where you look (1 keeps it for the map).
      arp_config             opens the ARP admin menu: add the first ARP admin, change the database connection, run the map's SQL file.
@@ -265,6 +276,9 @@
    Soldiers     arp_h9_follow 1 (plugin 0): .follow, .unfollow and .unstick, with tsm_squad_* of the match modes. arp_h9_hunters 3 (plugin 0: none): how many soldiers at once hunt a player with five stars;
                 arp_h9_hunters_all 6 on the whole server, from arp_h9_hunters_near 800 to arp_h9_hunters_far 2000 units of way off, again after
                 arp_h9_hunters_wait 60 seconds, in waves, the next arp_h9_hunters_again 300 seconds after one is beaten. docs\ARP_WANTED.txt.
+   Newcomers    arp_h9_starter_items "Flashlight": what a new character has in the bag. msscript_kit_guns 0: a Combat Knife and no guns with it.
+   Use key      arp_h9_usehint 1: "Press E to use" beside the crosshair. arp_menu_cursor 1: M's menus and the gate's bring the mouse up; one click picks.
+   OOC names    arp_ooc_username 1: "Character (username)" in out of character chat.
    Claimant     arp_h9_claimant_job "Chief of Protection", arp_h9_claimant_right "pqr" (plugin "" each): the job and the hiring letters of whoever claimed a town the Proletarians hold.
    Bots         arp_h9_bot_jobs "Soldier;Insurgent;Laborer" (plugin "": Unemployed): the job a bot's plaque names, by its team. Display only.
    Central      arp_h9_central 1: characters and ARP admins of HAVOC 9's central database, on a server havoc9.org authenticates; 0 is the server's own (docs\ARP_CENTRAL.txt).
@@ -273,6 +287,9 @@
                 Central works on the maps of havoc9.org's two lists only (docs\ARP_CENTRAL.txt, The central maps).
                 arp_central_model <player> <model or off>: a central admin gives a player a model, over his uniform and his faction's; it stays with the character until "off".
                 arp_opendoor: a central admin opens or shuts the door he looks at, locked or not (arp_h9_opendoor 1; plugin 0). Without central: the server's own admins.
+                arp_h9_central_local 1: while havoc9.org cannot be reached the players go on with this server's own characters; 0: they wait (the official server).
+                arp_bring, arp_goto, arp_sendback <player>: the same admins move players; arp_hold <player> [reason], arp_release <player>: they hold one in place. Also /bring ... in chat.
+                arp_h9_admin_tools 1, arp_h9_admin_hold_max 30 (minutes). docs\ARP_CENTRAL_ADM_COMMANDS.txt.
                 arp_h9_charname is not typed: the character screen opens the chat line with it for a new character's name.
    Props        arp_h9_propclip_auto "bench;atm;station_art;tablechair;cafe_bar" (plugin ""): a prop with one of these words in its model's name gets a box with no line in propclip.ini.
    Props        arp_h9_propclip 1 (the plugin's own default is 0, which is stock ARP: no file is read and no entity is made): a ts_model prop that the map left with no collision (a bookshelf, a couch) gets an
@@ -341,7 +358,7 @@
                 included, with their bounties); arp_h9_adventure_guns 0 (For arp_h9_gear 0. 1: Apollo RP's weapons and ammunition can be used on adventure maps too).
                 docs\ARP_INVENTORY.txt.
    Central      arp_h9_combatlog 30 (the seconds after a fight with another player in which leaving is punished; 0: never), arp_h9_combatlog_bank 10 (percent of the bank),
-                arp_h9_combatlog_skills 3 (skills that lose a level); arp_h9_ck_notice 1 (Everybody is told of a permanent death, in red, with a sound); arp_h9_cloning 1 (Cloning Insurance: a doctor sells it, with permanent death on one death uses it up and the character comes back instead of being buried; one to a character, bound to him; a change needs a map change), arp_h9_cloning_price 250000 (its price at every salesman who sells it), arp_h9_cloning_spot "" ("<map> <x> <y> <z> [<yaw>]": where the character it saved comes back on that map; empty: where TS spawns him), docs\ARP_CENTRAL.txt; arp_h9_webnote 1 (A player of the web client is told once that roleplay and adventure are made for the full game); arp_h9_central_notice 1 (A banner at the top centre of the screen when a character comes into play: whether it is in HAVOC 9's central database or kept on this
+                arp_h9_combatlog_skills 3 (skills that lose a level); arp_h9_ck_notice 1 (Everybody is told of a permanent death, in red, with a sound); arp_h9_cloning 1 (Cloning Insurance: a doctor sells it, with permanent death on one death uses it up and the character comes back instead of being buried; one to a character, bound to him; a change needs a map change), arp_h9_cloning_price 75000 (its price at every salesman who sells it), arp_h9_cloning_spot "" ("<map> <x> <y> <z> [<yaw>]": where the character it saved comes back on that map; empty: where TS spawns him), docs\ARP_CENTRAL.txt; arp_h9_webnote 1 (A player of the web client is told once that roleplay and adventure are made for the full game); arp_h9_central_notice 1 (A banner at the top centre of the screen when a character comes into play: whether it is in HAVOC 9's central database or kept on this
                 server only); arp_h9_central_unsafe_notice 1 (A character whose last session ended unsafely is told so once, after that banner); arp_h9_central_names 1 (the character's name is the player's name on the server while it is in play, so admin commands find him by it); arp_h9_central_grace 300 (How long havoc9.org may refuse this server while central characters are in play, in seconds); arp_h9_central_leavetime 30 (Seconds to stand still before the menu of /characters changes the character, without the adventure plugin). arp_h9_central_pick
                 <player> <slot>, not typed: The character screen: plays the character of that slot. arp_h9_central_new <player> <slot> <gender> <name> [<base look 0|1>], not typed: The character
                 screen: a new central character. arp_h9_central_del <player> <slot>, not typed: The character screen: deletes the character of that slot. arp_h9_central_leave
@@ -375,8 +392,19 @@
                 without a hit before it does); arp_h9_shielding_fall 0 (1: falls too); arp_h9_shielding_price 20000 (The green one at the recruiters). /shield, chat, and
                 arp_shield, console: on or off. arp_h9_shield_list, the server's console: The kinds, and who has one on.
                 arp_h9_shield_ev, the server's console: the game library's word to the plugin, not for people. docs\ARP_SHIELDING.txt.
-   Turrets      arp_h9_turrets 1 (Faction turrets (ARP_H9Turrets): the recruiters sell their members a sentry turret; use the item to set it down, .pickup or E on it to pack it up or switch it off);
-                arp_h9_turret_price 10000 (its price).
+   Accidents    arp_h9_accident 1 (a first light blow at a peaceful bot, citizen, trader or guard does nothing; the next within a minute counts); arp_h9_accident_most 60 (more damage
+                than this at once always counts); tsrp_roambots_shoves 2 (shoves within a minute until a roaming bot fights back); arp_h9_selfdefence 1 (killing a Proletarian that
+                struck first, or a bot that attacked after a shove, costs no reputation and no stars). arp_h9_accident_told is msscript's, not for people.
+   Radio        arp_h9_radio 1 (plugin 0: the Radio item); arp_h9_radio_msr "417.5", arp_h9_radio_ins "233.1" (the encrypted channels of the Republic and the Insurrection). Chat: /r, /freq.
+                In the console: arp_radio (speaks; for a key: bind <key> "messagemode arp_radio"), arp_radio_freq. docs\ARP_RADIO.txt.
+   Radar        arp_h9_radar 1 (plugin 0: the radar at the top left); what it shows: arp_h9_radar_mates 1, arp_h9_radar_monsters 1, arp_h9_radar_known 1 (whom you have greeted),
+                arp_h9_radar_strangers 1; how far: arp_h9_radar_monsters_range 1500, arp_h9_radar_known_range 1200, arp_h9_radar_strangers_range 800. A player's own:
+                h9_arp_radar 1, h9_arp_radar_toggle, h9_arp_radar_size, h9_arp_radar_range, h9_arp_radar_rotate. docs\ARP_RADAR.txt.
+   Dead names   h9_ck_reusename 0 (0: the name of a character who died for good is nobody's until an admin releases it at havoc9.org; 1: it may be used again).
+   Greeting     arp_h9_greet 1 (ARP_H9Greet: a character is a "Stranger" until he has been greeted and has greeted back: Greet in the menu of the use key; one's own faction is known
+                without it; docs\ARP_GREET.txt).
+   Turrets      arp_h9_turrets 1 (Faction turrets and transporters (ARP_H9Turrets): the recruiters sell their members a sentry turret and transporter pads; use the item to take it in your hands, click to set it
+                down; E on it: pick it up, switch the turret off, destroy it; .pickup packs it up too); arp_h9_turret_price 10000 (the turret's price); arp_h9_turret_pad_price 5000 (one pad's; two make a pair).
    Guards       arp_h9_guards 1 (Faction guards (ARP_H9Guards): msscript's soldiers guard the recruiting offices and the posts of guards.ini for the side that holds the place);
                 arp_h9_guards_auto 1 (guards at each office); arp_h9_guard_range 1200, arp_h9_guard_chase 900, arp_h9_guard_respawn 300, arp_h9_guard_damage 14,
                 arp_h9_guard_damage_mode 0 (0 a player's shot, 1 a monster's blow; adventure maps always 1), arp_h9_guard_gunmodel 1, arp_h9_guard_gun models/p_ak47.mdl; arp_h9_hunters_kind 3

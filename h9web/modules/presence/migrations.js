@@ -1507,4 +1507,26 @@ export const MIGRATIONS = [
       `);
     },
   },
+  {
+    version: 49,
+    description: "central ARP: the names of the characters that died for good, which nobody may take (arpdeaths.js)",
+    up(db) {
+      db.exec(`
+        CREATE TABLE arp_dead_names (
+          key TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          grave_id INTEGER NOT NULL,
+          account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+          at INTEGER NOT NULL
+        ) WITHOUT ROWID;
+        CREATE INDEX arp_dead_names_at ON arp_dead_names(at);
+        CREATE INDEX arp_dead_names_account ON arp_dead_names(account_id);
+      `);
+      // the graves there are: the latest of a name keeps it; one whose character is back does not
+      const add = db.prepare("INSERT OR REPLACE INTO arp_dead_names (key, name, grave_id, account_id, at) VALUES (?, ?, ?, ?, ?)");
+      for (const g of db.prepare("SELECT id, account_id, name, at FROM arp_graves WHERE restored_at IS NULL ORDER BY id").all()) {
+        add.run(g.name.trim().replace(/\s+/g, " ").toLowerCase(), g.name, g.id, g.account_id, g.at);
+      }
+    },
+  },
 ];

@@ -27,7 +27,7 @@ import { serveStatic } from "./static.js";
 import { createAudit } from "./audit.js";
 import { createRenames, registerRenameRoutes } from "./renames.js";
 import { registerAdminRoutes } from "./admin.js";
-import { createTerms } from "./terms.js";
+import { createTerms, registerTermsRoute } from "./terms.js";
 import { createSiteFlags, registerSiteRoutes } from "./siteflags.js";
 import { createClientIds } from "./clientids.js";
 import { loadDataKey, createDataBox } from "./datakey.js";
@@ -97,6 +97,7 @@ export async function createApp(config, { logSink, logLevel } = {}) {
   }
 
   registerSiteRoutes(router, { flags: siteFlags, auth, audit, mayUseClosedSite });
+  registerTermsRoute(router);
   const links = createLinks({ db, accounts, audit, config, events, clientIds, log: log.child("link") });
   registerLinkRoutes(router, { auth, links, limits, accounts, confirmAdmin: adminRoutes.confirmAdmin });
   const relay = createRelay({ config, auth, servers, events, log: log.child("relay") });
@@ -135,6 +136,7 @@ export async function createApp(config, { logSink, logLevel } = {}) {
     return typeof dir === "string" && dir ? path.join(dir, "maintenance.html") : null;
   }
 
+  let heldTold = 0; // a closed site is asked all the time: one line a minute says it
   function maintenanceHeld(req, res) {
     if (siteFlags.isOpen("site")) return false;
 
@@ -172,6 +174,10 @@ export async function createApp(config, { logSink, logLevel } = {}) {
         + "<body style=\"background:#0b0b0f;color:#e8e6f0;font-family:system-ui,sans-serif;text-align:center;padding:18vh 20px\">"
         + "<h1>UNDER MAINTENANCE</h1><p>This website is currently under maintenance. "
         + "Thank you for your patience and understanding.</p>";
+    }
+    if (Date.now() - heldTold > 60000) {
+      heldTold = Date.now();
+      log.warn("site.maintenance_held", { path: String(req.url).split("?")[0].slice(0, 80) });
     }
     res.writeHead(503, {
       "Content-Type": "text/html; charset=utf-8",

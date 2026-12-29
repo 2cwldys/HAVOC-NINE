@@ -585,6 +585,19 @@ static CBaseEntity* AimedAt(CBasePlayer* pPlayer)
 	return NULL;
 }
 
+CBaseEntity* H9TowerMan_Of(const edict_t* pTower)
+{
+	for (EHANDLE& h : s_man)
+	{
+		CBaseEntity* e = h;
+		if (e && static_cast<CH9TowerMan*>(e)->Tower() && static_cast<CH9TowerMan*>(e)->Tower()->edict() == pTower)
+			return e->pev->solid != SOLID_NOT && e->pev->takedamage != DAMAGE_NO ? e : NULL;
+	}
+	return NULL;
+}
+
+bool H9TowerMan_Holds(CBaseEntity* pTank) { return pTank && FClassnameIs(pTank->pev, "h9_tower_man"); }
+
 static float s_flPressed[MAX_PLAYERS + 1];
 static EHANDLE s_hPressed[MAX_PLAYERS + 1];
 

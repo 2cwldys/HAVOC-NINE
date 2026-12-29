@@ -5,7 +5,7 @@
 #
 # Writes ../source/st_buggy.obj, .mtl and rig.json, and the paints into ../work (see vehlib.py's header for the list).
 #
-# The design, our own: a fast two-seat apocalyptic raider and scout buggy. An open tube space frame and roll cage, long-travel
+# The design, our own: a fast three-seat apocalyptic raider and scout buggy. An open tube space frame and roll cage, long-travel
 # double-wishbone suspension on every corner with coil-over shocks in plain sight, big knobbly tyres, a skid plate under a short
 # nose with the radiator behind a bolted-on armour plate, a push bar with a lamp pair, thin armour plates bolted to the cockpit's
 # sides, the engine bare at the back with its exhausts out past the spare wheel, jerry cans racked on mesh panels behind the cage,
@@ -176,17 +176,18 @@ def body():
     tube(st, (44, DRIVER[1], 40.5), add(wheel_c, mul(wn, -1.0)), 1.1, n=5)
     lathe(st, add(wheel_c, mul(wn, -0.6)), wn, [(0, 7.4), (1.2, 7.4), (1.2, 5.9)], n=8, phase=math.pi / 8, cap0=False, cap1=False)
     tube(st, add(wheel_c, (0, -6.2, 0)), add(wheel_c, (0, 6.2, 0)), 0.8, n=4)
-    # the driver's bucket seat (a canvas seat on a steel shell) and the cargo on the right: an ammo crate, a radio on it
-    se = part("hull", "seat", "seat")
-    y0, y1 = DRIVER[1] - 8.5, DRIVER[1] + 8.5
-    box(se, -7, 13, y0, y1, 18.5, 24.5)
-    box(se, -7, -1.5, y0, y1, 24, 57, xf=lambda q: (q[0] - (q[2] - 24) * 0.16, q[1], q[2]))
-    for yy in (y0 - 1.2, y1 + 1.2):
-        box(se, -6, 9, yy - 1.2, yy + 1.2, 22, 30)
+    # the two bucket seats (canvas on a steel shell), the driver's and the passenger's; between them an ammo crate and a radio on it
+    for side, nm in ((1, "seat"), (-1, "seat_passenger")):
+        se = part("hull", nm, "seat")
+        y0, y1 = side * DRIVER[1] - 8.5, side * DRIVER[1] + 8.5
+        box(se, -7, 13, y0, y1, 18.5, 24.5)
+        box(se, -7, -1.5, y0, y1, 24, 57, xf=lambda q: (q[0] - (q[2] - 24) * 0.16, q[1], q[2]))
+        for yy in (y0 - 1.2, y1 + 1.2):
+            box(se, -6, 9, yy - 1.2, yy + 1.2, 22, 30)
     cr = part("hull", "ammo_crate", "crate")
-    box(cr, 0, 18, -26, -7, FLOOR, 29)
+    box(cr, 12, 31, -4.6, 4.6, FLOOR, 27)
     ra = part("hull", "radio", "radio")
-    box(ra, 2, 13, -22, -11, 29, 37.5)
+    box(ra, 15, 26, -4, 4, 27, 35.5)
     # the gunner's deck: a locker under a tread plate; the ring's stand on it
     dk = part("hull", "deck", "box")
     box(dk, -56, -14, -22, 22, FLOOR, DECK)
@@ -475,11 +476,11 @@ def markings(pc):
     pc.col[dk & tread] = C(0.45, 0.44, 0.41)
     se = zone == "seat"
     pc.col[se] = C(0.12, 0.10, 0.085)
-    strap = se & (np.abs(np.abs(p[:, 1] - DRIVER[1]) - 4.5) < 1.1) & (p[:, 2] > 26)
+    strap = se & (np.abs(np.abs(np.abs(p[:, 1]) - DRIVER[1]) - 4.5) < 1.1) & (p[:, 2] > 26)
     pc.col[strap] = mix1(C(0.62, 0.48, 0.16), look["panel"], 0.25)
     rd = zone == "radio"
     pc.col[rd] = C(0.20, 0.22, 0.17)
-    knob = rd & (n[:, 1] < -0.5) & (np.abs(((p[:, 0] - 2) / 3.0) % 1.0 - 0.5) < 0.17) & (np.abs(p[:, 2] - 33.5) < 1.0)
+    knob = rd & (n[:, 1] < -0.5) & (np.abs(((p[:, 0] - 15) / 3.0) % 1.0 - 0.5) < 0.17) & (np.abs(p[:, 2] - 31.5) < 1.0)
     pc.col[knob] = C(0.05, 0.05, 0.05)
     en = zone == "engine"
     pc.col[en] = C(0.17, 0.165, 0.16)
@@ -601,7 +602,8 @@ def rig(objs, info):
     return {
         "bones": bones, "attachments": att, "fx": fx_list, "corner_bones": corner_bones,
         "crew": {"driver": [nm for nm in crew if "crew_driver" in nm], "gunner": [nm for nm in crew if "crew_gunner" in nm]},
-        "seats": {"driver": list(DRIVER), "driver_eye": [8.0, DRIVER[1], 62.0], "gunner_stand": [-44.0, 0.0, DECK], "gunner_eye": [-34.0, 0.0, 96.0]},
+        "seats": {"driver": list(DRIVER), "driver_eye": [8.0, DRIVER[1], 62.0], "gunner_stand": [-44.0, 0.0, DECK], "gunner_eye": [-34.0, 0.0, 96.0],
+                  "passenger": [DRIVER[0], -DRIVER[1], DRIVER[2]], "passenger_eye": [8.0, -DRIVER[1], 62.0]},
         "wheels": {"radius": WHEEL_R, "width": TYRE_W, "front_x": WHEEL_X[0], "rear_x": WHEEL_X[1], "half_track": WHEEL_Y, "centre_z": WHEEL_Z},
         # the wreck: no crew; the MG, its shield and cradle gone; the front right wheel off (lying beside it, the wreck's own), the
         # nose plates and the right side plate torn away, the jerry cans burnt up, the left lamp, the antenna and its pennant gone

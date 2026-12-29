@@ -99,6 +99,8 @@ set "H9PORT=27015"
 if exist "networking.ini" for /f "usebackq eol=; tokens=1,2 delims== " %%a in ("networking.ini") do if /i "%%a"=="port" set "H9PORT=%%b"
 set "H9PORTARG=-port"
 set "H9NEXT="
+set "H9MAPARG="
+set "H9NEXTMAP="
 for %%x in (%*) do call :portarg "%%~x"
 if not defined H9PORT set "H9PORT=27015"
 set "H9PORTN="
@@ -107,6 +109,10 @@ if not "%H9PORTN%"=="%H9PORT%" set "H9PORT=27015"
 if %H9PORT% lss 1 set "H9PORT=27015"
 if %H9PORT% gtr 65535 set "H9PORT=27015"
 if defined H9PORTARG set "H9PORTARG=-port %H9PORT%"
+
+REM ---- the map --------------------------------------------------------------------
+REM The engine starts the FIRST +map of its command line and ignores the others, so a +map given to
+REM this script goes in front of the one in the launch line below (H9MAPARG, set by :portarg).
 
 REM ---- the process priority ----------------------------------------------------------
 REM priority= under [process] in networking.ini: Normal, AboveNormal or High, and AboveNormal
@@ -182,7 +188,7 @@ REM folder by its bare name. -dedicated is the engine's own flag (see -help), no
 REM separate binary -- host.c switches it into headless mode at startup, same as
 REM HLDS does from the one GoldSrc engine. start /b /wait runs it in this window at the
 REM priority above and waits for it to exit, its exit code in ERRORLEVEL.
-start "" /b /wait %H9PRIOSW% "%~dp0HAVOC 9.exe" -dedicated -game ts -console -log logs/engine.log -num_edicts 4096 %H9PORTARG% +ip 0.0.0.0 +mp_teamplay 1 +sv_lan 0 +maxplayers 64 +map h9_te_neuropolis +hostname "HAVOC 9 TEAM ELIMINATION" %*
+start "" /b /wait %H9PRIOSW% "%~dp0HAVOC 9.exe" -dedicated -game ts -console -log logs/engine.log -num_edicts 4096 %H9PORTARG% %H9MAPARG% +ip 0.0.0.0 +mp_teamplay 1 +sv_lan 0 +maxplayers 64 +map h9_te_neuropolis +hostname "HAVOC 9 TEAM ELIMINATION" %*
 set "SRVEXIT=%ERRORLEVEL%"
 
 REM hlds has exited -- by quit, by crash, or by this window being closed. Take the bot
@@ -244,4 +250,7 @@ if defined H9NEXT (
 )
 if /i "%~1"=="-port" set "H9NEXT=1"
 if /i "%~1"=="+port" set "H9NEXT=1"
+if defined H9NEXTMAP if not defined H9MAPARG set "H9MAPARG=+map %~1"
+set "H9NEXTMAP="
+if /i "%~1"=="+map" set "H9NEXTMAP=1"
 goto :eof

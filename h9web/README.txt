@@ -241,6 +241,9 @@
    POST /api/logout    {} or { everywhere: true }    200 { ok }
    GET  /api/me        200 { signedIn: false } or
                            { signedIn: true, user: { username, role } }
+   GET  /api/terms     200 { version, html }: the article of the site's terms
+                       page, for the pages that show it (Cloudflare's human
+                       check stands before /terms/ itself)   503 no_terms
    GET  /api/account   signed in: { username, role, created, lastLogin,
                        passwordChanged, playerIdShort, sessions,
                        servers: [{ name, address, clientId }] }

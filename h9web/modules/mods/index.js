@@ -191,6 +191,16 @@ export function createMods(ctx) {
     return official;
   }
 
+  // the version with the letter of the patch the site hands out ("1.75b"): release.json lies beside the page the game is downloaded from
+  function gameNow() {
+    const build = game().build;
+    try {
+      const r = JSON.parse(fs.readFileSync(settings.releaseFile || path.join(HERE, "..", "..", "..", "site", "downloads", "release.json"), "utf8"));
+      if (build && r.build === build && typeof r.patch === "string" && /^[a-z]$/.test(r.patch)) return build + r.patch;
+    } catch (e) { /* no patch with a letter */ }
+    return build;
+  }
+
   // ---- who is asking ---------------------------------------------------------------------------------------------------------------------
 
   const open = () => ctx.site.isOpen("mods");
@@ -273,7 +283,7 @@ export function createMods(ctx) {
   const forGame = (v, what) => {
     if (v === undefined || v === null || v === "") return null;
     const g = gameVersion(v);
-    if (!g) throw bad(what + ": write a version of H9XASH, such as 1.75.");
+    if (!g) throw bad(what + ": write a version of H9XASH, such as 1.75 or 1.75b.");
     return g;
   };
 
@@ -563,14 +573,14 @@ export function createMods(ctx) {
     const pages = Math.max(1, Math.ceil(found.length / PAGE)), page = Math.min(pages, number(rc.query.get("page")) || 1);
     rc.json(200, {
       mods: found.slice((page - 1) * PAGE, page * PAGE).map(([i, v]) => ({ ...card(i, v, total), ...(lately ? { lately: lately.get(i.id) || 0 } : {}) })),
-      total: found.length, page, pages, types: TYPES, shelves: SHELVES, game: game().build,
+      total: found.length, page, pages, types: TYPES, shelves: SHELVES, game: gameNow(),
     });
   }));
 
   r.get("/api/mods/mod/:id", member((rc) => {
     const { item, mine } = itemOf(rc);
     rc.json(200, {
-      ...full(item, { inside: mine || rc.staff }), mine, staff: rc.staff, types: TYPES, shelves: SHELVES, kinds: REPORT_KINDS, game: game().build,
+      ...full(item, { inside: mine || rc.staff }), mine, staff: rc.staff, types: TYPES, shelves: SHELVES, kinds: REPORT_KINDS, game: gameNow(),
       ...(rc.staff ? { events: q.events.all(item.id).map((e) => ({ at: iso(e.at), who: e.who, name: nameOf(e.account_id), action: e.action, version: e.n, why: e.why })), barred: !!(item.owner_id && q.barred.get(item.owner_id)) } : {}),
     });
   }));

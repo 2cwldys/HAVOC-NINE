@@ -73,6 +73,7 @@ inline const Place* Places(int& n)
 		{"st_truck", 1, "turret", STAND, {-11.5f, 0, 2}, {-11, 0, -37}, 0, HOLD_GRIPS, "gun", {1.6f, 3.2f, 0.2f}, {1.6f, -3.2f, 0.2f}, {0, 0, 1}, kFar, 12, 0.1f},
 		{"st_apc", 1, "turret", STAND, {-12.4f, 0, 11}, {-12, 0, -28}, 0, HOLD_GRIPS, "gun", {-1.4f, 3.2f, 0.2f}, {-1.4f, -3.2f, 0.2f}, {0, 0, 1}, kFar, 12, 0.1f},
 		{"st_buggy", 0, "hull", SIT, {4, 16, -1}, {35, 16, -11.3f}, 0, HOLD_WHEEL, "hull", {25, 16, 17.5f}, {6.7f, 0, 0}, {-0.741f, 0, 0.671f}, kFar, -4},
+		{"st_buggy", 2, "hull", SIT, {4, -16, -1}, {35, -16, -11.3f}, 0, HOLD_NONE, "", {0, 0, 0}, {0, 0, 0}, {0, 0, 1}, kFar, -4},
 		{"st_buggy", 1, "turret", STAND, {-9.2f, 0, 5}, {-8.8f, 0, -34}, 0, HOLD_GRIPS, "gun", {-3.55f, 3, -0.2f}, {-3.55f, -3, -0.2f}, {0, 0, 1}, kFar, 12, 0.1f},
 		{"st_tank", 2, "cmd_ring", STAND, {-3.3f, 0, -1}, {-3, 0, -40}, 0, HOLD_GRIPS, "cmd_gun", {-2.8f, 3.2f, 0}, {-2.8f, -3.2f, 0}, {0, 0, 1}, kFar, 12, 0.1f},
 		{"st_arty", 1, "turret", STAND, {-1, 25, 41.6f}, {-0.5f, 25, 3}, 0, HOLD_NONE, "", {11.5f, 30, 50.1f}, {11.5f, 20, 50.1f}, {0, 0, 1}, kFar, 4},
@@ -85,6 +86,7 @@ inline const Place* Places(int& n)
 #else
 		{"st_truck", 1, "turret", STAND, {-13, 0, -5}, {-13, 0, -41}, 0, HOLD_GRIPS, "gun", {-9.6f, 3.4f, 0.2f}, {-9.6f, -3.4f, 0.2f}, {0, 0, 1}, kFar, kLeanStand},
 		{"st_buggy", 0, "hull", SIT, {1, 16, -2}, {33, 16, -11.3f}, 0, HOLD_WHEEL, "hull", {25, 16, 17.5f}, {6.7f, 0, 0}, {-0.741f, 0, 0.671f}, kFar},
+		{"st_buggy", 2, "hull", SIT, {1, -16, -2}, {33, -16, -11.3f}, 0, HOLD_NONE, "", {0, 0, 0}, {0, 0, 0}, {0, 0, 1}, kFar},
 		{"st_buggy", 1, "turret", STAND, {-9.5f, 0, -1}, {-8, 0, -34}, 0, HOLD_GRIPS, "gun", {-11.8f, 2.4f, -0.65f}, {-11.8f, -2.4f, -0.65f}, {0, 0, 1}, kFar, kLeanStand},
 #endif
 		{"st_truck", 3, "hull", SIT, {20, -30, 14}, {45, -30, 10}, 0, HOLD_NONE, "", {0, 0, 0}, {0, 0, 0}, {0, 0, 1}, kNear},

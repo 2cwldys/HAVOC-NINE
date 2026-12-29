@@ -1959,20 +1959,117 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    BUILT 2026-12-27 (1686528 bytes): mp.dll SHA256
    5E5229BA468609CD7E60A0A1CEAC2E9C36FAAADF994F4EB809116D522F0B4D11.
 
-181. Strategy's own guns (2026-12-28; branch strategy-rustwater; with client.dll item 394; built from the sources of item 180)
+181. What the use key does, landings that end, and bodies (2026-12-28; branch tester-fixes; with client.dll item 394; built from the sources of
+   item 180)
+   player.cpp UseTarget: the search PlayerUse makes for the thing the use key works on, as a function of its own, asked by the key itself, by
+   h9_usehint.cpp (h9_usehint 1: the message H9Use tells the player's game about a map's own doors, buttons, wheels, chargers, mounted guns and
+   weapons on the ground, a few times a second, only with a clear line of sight) and by plugins through rets_api.
+   h9_subbsp.cpp: a player, bot or NPC under a ship that comes down is put beside the pad (PutAside). Before, the ship stopped over him, for good
+   if he never moved ("still landing"). h9_ship_down [bay]: a landing under way is over at once.
+   rets_api.cpp Spectate: a dead player who is made to watch before his body was made leaves it (a character that has died for good on a server
+   with the central database).
+   BUILT 2026-12-28 (1702912 bytes): mp.dll SHA256
+   22FBE83CD2A9995694E198C5B179146C2B46D39C1C2859EE8F8C858FED6375EC.
+
+182. A weapon that follows a body is where that body is (2026-12-28; branch tester-fixes; with client.dll item 395; built from the sources of
+   item 181)
+   client.cpp AddToFullPack, Entity_Encode: the origin of an entity with MOVETYPE_FOLLOW was never sent. The engine puts it at the one it follows
+   when its origin is 0; a player's game that had another entity of that number before, or a baseline of one, kept that one's place instead, took
+   the gun for teleported at every packet and hardly ever drew it. So a soldier of msscript's that came back after a death (the hive's Proletarian
+   Miner and his laser) stood there with empty hands. Its origin is 0 in the packets now, and is sent when the game has another.
+   BUILT 2026-12-28 (1702912 bytes): mp.dll SHA256
+   DEF5CFB282CC17095CE2D1837FE4F0F802BD4AF8B914CC4EFDC74B2D076923FE.
+
+183. Strategy: the last weapon after a vehicle, the torch in use, the buggy's third seat (2026-12-28; branch tester-fixes; with client.dll item 399)
+   h9_vehicle.cpp, ts_gun.cpp TSHeldType, TSDrawAgain: whoever gets out of a vehicle has the weapon in his hands again that he held when he got in, also
+   after a change of seat. Putting it away on the way in had left him with bare hands.
+   ts_gun.cpp StrategyToolUse: each stroke of the Sapper's Torch (and each press of the planner) plays the aiming movement of the body, so that the
+   others see him work.
+   h9_blade.cpp, player.cpp: h9_blade_walk (1: Duel mode, 2: every mode, 0: never): the katana's stamina comes back h9_blade_refill_walk (2) times as
+   fast at a walk and h9_blade_refill_run (0) times at a run (more than 0.6 of the full speed). Bots walk while they get their breath back.
+   tests\blade_test.cpp 2352 checks.
+   h9_vehicle_calc.h: the buggy has a third seat, a passenger's, beside the driver and open like the other two. tests\vehicle_test.cpp 2014 checks.
+   BUILT 2026-12-28 (1703936 bytes): mp.dll SHA256
+   4F02E40A0122B50272507EABD74965B7EA288A892EABD34B3E60155623F776FB.
+
+184. The mirrored block of the Duel mode (2026-12-28; branch tester-fixes; with client.dll item 400)
+   h9_blade.cpp, common/h9_blade.h GuardStops: h9_blade_mirror 1 (default 0): in the Duel mode a guard on the opposite side stops a cut as well, and is
+   a perfect block when it is just in time: up or down against a cut from above or below, left or right against one from a side.
+   tests\blade_test.cpp 2375 checks.
+   BUILT 2026-12-28 (1704448 bytes): mp.dll SHA256
+   4A56771338B54F1C32EC4D40597A6D1058A5DF88E9622B69FCF33C57F4FC4E6D.
+
+185. The katana's stamina (2026-12-28; branch tester-fixes; with client.dll item 401)
+   h9_blade.cpp, common/h9_blade.h, multiplay_gamerules.cpp: a kill in the Duel mode fills the stamina up (h9_blade_kill 100); a perfect block
+   gives 25 back, not 8 (h9_blade_cost_perfect -25); a feint costs 20, not 12 (h9_blade_cost_feint 20); a cut held longer than h9_blade_tire 1.5
+   seconds gets weaker, down to a quick cut a second later, and costs h9_blade_cost_tire 15 a second.
+   tests\blade_test.cpp 2389 checks.
+   BUILT 2026-12-28 (1705984 bytes): mp.dll SHA256
+   9302C76B1B7534F187B47462A5562CBA02AA7DCC672F0E29F890EAFAFE20F3B4.
+
+186. Quick cuts, blocks and clashes (2026-12-28; branch tester-fixes; with client.dll item 402)
+   h9_blade.cpp, common/h9_blade.h ChargeAt: a quick cut does 0.15 times the katana's damage, not 0.3 (h9_blade_quick_damage), and a short hold
+   adds little to it; a block costs 4, of a held cut 7, not 8 and 14 (h9_blade_cost_block, h9_blade_cost_block_charged); a clash costs nothing,
+   not 10 (h9_blade_cost_clash 0).
+   tests\blade_test.cpp 2389 checks.
+   BUILT 2026-12-28 (1705984 bytes): mp.dll SHA256
+   CEEA2735840803EB362D6004FFA258053700EC6A61E0AD9213D52C56E97DA479.
+
+187. A jump kicks nobody by accident on roleplay and adventure maps (2026-12-29; branch tester-fixes)
+   ts_stunt.cpp CloseAttack, GoWheel, game.cpp: h9_story_jumpkick 0: a jump with a weapon in the hands kicks no player, bot or NPC in the way,
+   and a back flip (jump twice, standing) neither and costs no stamina, unless an attack button is held as well. 1: as The Specialists has it, and
+   so it is on every other map whatever the setting. Breakable things are kicked as before.
+
+188. Strategy's bots work with the Sapper's Torch in their hands (2026-12-29; branch tester-fixes; with the plugins' st_botwork.inc)
+   h9_bottorch.cpp (new), ts_gun.cpp TorchForBot, SelectWeapon: h9_bot_torch 1: a bot that builds or repairs takes the torch, turns to its work
+   and is seen and heard at it; done, shooting, hurt or with an enemy in sight it has its own weapon back. The plugins still count the work
+   and say "h9_bot_work <bot> <entity>" for each stroke that counted.
+
+189. A helicopter does not fall through the ground (2026-12-29; branch tester-fixes; with client.dll item 403)
+   h9_heli_move.h ProbeAt, Place: the box over the skids stays upright however the body leans. Turned with it, a pilot who held jump and a direction
+   while the rotor still ran up leaned that box into the ground, and a box that starts in something meets nothing: the helicopter fell through the
+   map. The same where the ground is tilted otherwise under the middle than under its box. A place in the ground is lifted out of it (256 units).
+   tests\heli_test.cpp TestSinking: 988 of 1056 take-offs sank with the code as it was, none now; 159 checks, heli_pilot_test 79.
+
+190. E gets a player down from an MG Tower's and an Anti-Tank Gun's gun (2026-12-29; branch tester-fixes)
+   player.cpp PostThink, h9_towerman.cpp H9TowerMan_Holds: with a gun in his hands ItemPostFrame returns before the use key is read, so there was
+   no way down but death. The key is read at the gun now, for these two alone; the side's own soldier is back at the gun at once.
+
+191. Built whole (2026-12-29; branch tester-fixes; see client.dll item 403)
+   BUILT 2026-12-29 (1709568 bytes): mp.dll SHA256
+   1CF9950F1B65D752B470579F78B7A189B96BF7ADD6907A9C947F0C9839E523CF.
+
+192. The bots ask who can be shot (2026-12-29; branch tester-fixes; with rcbot's CHANGE 61)
+   h9_vehicle.cpp H9_ExposedAt (exported), CH9Vehicle::RiderFrom, h9_towerman.cpp H9TowerMan_Of: who of a vehicle's people, or at a tower's gun, a
+   bullet from a given eye strikes, and where: his chest, else his head over the shield. The same rules as a real bullet's (StruckRider).
+   BUILT 2026-12-29 (1712128 bytes): mp.dll SHA256
+   C30ECE1313DD559BCA9961653430B0B67F17009247EA54B2FE36130DDD7CBDFC.
+
+193. Built for 1.76 (2026-12-29)
+   Nothing new in it: the version details say 1.76.
+   BUILT 2026-12-29 (1712128 bytes): mp.dll SHA256
+   9796117329CF5F36ACEA0C0BAE53DC300967143192A6ADCBA43DC348FC413207.
+
+194. Strategy's own guns (2026-12-28; branch strategy-rustwater; with client.dll item 406; built from the sources of item 180)
    ts_weapon_info.h, .cpp: weapons 54 to 63, on h9_st_ maps alone (TS_IsArmyGun; the table guns[]; docs\STRATEGY.txt 10.2a). TSW_COUNT is 64: every
    64-bit mask of weapons is full. flKickReturn: the share of a shot's kick the view gives back by itself; 0, as before, on every other weapon.
    ts_gun.cpp: their priority, draw animations, the weight of the heavy ones, the Jackal's burst of two. game.cpp: h9_armyguns 63.
    BUILT 2026-12-28 (1706496 bytes): mp.dll SHA256
    018A341AD898A5445FD2CDF7A8294241746C64EE000BDF5DF5CEECBD33CDE0EF.
 
-182. Strategy, a mode of its own (2026-12-29; branch strategy-rustwater; with client.dll item 395; built from the sources of item 181)
+195. Strategy, a mode of its own (2026-12-29; branch strategy-rustwater; with client.dll item 407; built from the sources of item 194)
    The army guns' own animations, sounds, aiming (attack2, st_aim) and handling; frag, sword and knife of their own (h9_fieldgear). docs\STRATEGY.txt 10.2.
    h9_vehicle*.cpp, .h: a person's best seat, taking the wheel, E gets off a tower, four seats' eyes moved out of what blocked them; machine gunners of
    the AI fire at men from 2000 units at most; the artillery packs up for a person who drives; a helicopter stands on a slope.
    ts_mechrocket.cpp: a light rocket does its whole damage (st_rocket_light_damage, now 500) to a vehicle it strikes, st_rocket_light_tank to a tank.
    cbase.cpp, IsInWorld: the edge is 32768, not 4096: a frag farther out vanished when its fuse ran out.
-   common\h9_farspot.h (new): TSFrags, PTakeDam, H9Gore, H9Blast and TSSmart end in three more bytes for a place past 4096 units; client.dll item 395
+   common\h9_farspot.h (new): TSFrags, PTakeDam, H9Gore, H9Blast and TSSmart end in three more bytes for a place past 4096 units; client.dll item 407
    reads them, an older client draws such an effect in the wrong place, as before. H9StNote op 18 has whole units.
    BUILT 2026-12-29 (1721344 bytes): mp.dll SHA256
    BF774AA4A930F97109B68162C75438BA2A00B70AA874438AE5C56CD6DE2D35DA.
+
+196. Strategy, together with 1.76; branch strategy-rustwater (with client.dll item 408)
+   The sources of items 181 to 195 as one. Items 194 and 195 were built before main's 181 to 193 came in.
+   A person may come back at a zone his side holds: st_zone_spawns_people (plugins; client.dll draws the cards).
+   BUILT 2026-12-29 (1733632 bytes): mp.dll SHA256
+   033FDAEC204F368D6318D4E09DDBC93A6B604FEF96DA618B85014F76C106695B.
