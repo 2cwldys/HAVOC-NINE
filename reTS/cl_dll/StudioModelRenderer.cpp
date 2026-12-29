@@ -1665,8 +1665,8 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 	}
 	if (m_pCurrentEntity->curstate.movetype == MOVETYPE_FOLLOW && (flags & STUDIO_RENDER) != 0)
 	{
-		extern void TS_NpcGunFlash(const cl_entity_t* gun, const char* model);
-		TS_NpcGunFlash(m_pCurrentEntity, m_pCurrentEntity->model ? m_pCurrentEntity->model->name : nullptr); // H9 Strategy: an AI soldier's shot
+		extern void TS_NpcGunDrawn(const cl_entity_t* gun);
+		TS_NpcGunDrawn(m_pCurrentEntity); // H9 Strategy: where an AI soldier's muzzle is
 	}
 	if ((flags & STUDIO_EVENTS) != 0)
 	{

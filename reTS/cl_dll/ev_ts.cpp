@@ -328,30 +328,20 @@ static void EV_TSMuzzleFlare(int idx, int weaponType, int side, bool silenced)
 }
 
 // H9 Strategy: an AI soldier (msscript) is no player and has no fire event: the gun that follows him counts his rounds in its last controller
-// (guards.cpp Cmd_Round), which no p_ model has a use for. Every entity passes the first of these each frame, drawn or not; the second comes
-// from the renderer with the gun's muzzle just worked out.
-static struct { int model, rounds; float until; } s_npcGun[2048];
-void TS_NpcGunSeen(const cl_entity_t* gun)
+// (guards.cpp Cmd_Round), which no p_ model has a use for. The renderer notes where the muzzle was as it draws the gun (TS_NpcGunDrawn); every
+// entity passes TS_NpcGunSeen each frame before the temporary ones are stepped, so the flash is on the screen in that same frame. Put there by
+// the renderer, it waited for the next frame, and at 40 frames a second or fewer its 0.025 s were over before it was ever drawn.
+static struct { int model, rounds; float at; float muzzle[3]; } s_npcGun[2048];
+void TS_NpcGunDrawn(const cl_entity_t* gun)
 {
-	if (gun->index <= 0 || gun->index >= 2048 || gun->curstate.movetype != MOVETYPE_FOLLOW)
+	if (gun->index <= 0 || gun->index >= 2048)
 		return;
-	auto& g = s_npcGun[gun->index];
-	const float now = gEngfuncs.GetClientTime();
-	const int rounds = gun->curstate.controller[3];
-	if (g.model != gun->curstate.modelindex)
-		g.model = gun->curstate.modelindex, g.until = 0; // the first sight of it
-	else if (g.rounds != rounds)
-		g.until = now + 0.05f;
-	else if (g.until > now + 1)
-		g.until = 0; // another map's clock
-	g.rounds = rounds;
+	s_npcGun[gun->index].at = gEngfuncs.GetClientTime();
+	VectorCopy(gun->attachment[0], s_npcGun[gun->index].muzzle);
 }
 
-void TS_NpcGunFlash(const cl_entity_t* gun, const char* model)
+static void TS_NpcGunFlash(const char* model, float* muzzle)
 {
-	if (gun->index <= 0 || gun->index >= 2048 || s_npcGun[gun->index].until < gEngfuncs.GetClientTime() || !model)
-		return;
-	s_npcGun[gun->index].until = 0;
 	for (int t = TSW_HALCYON; t < TSW_COUNT; t++)
 	{
 		const s_weapon_info* wi = get_weapon_info((tsweapon_t)t);
@@ -361,15 +351,26 @@ void TS_NpcGunFlash(const cl_entity_t* gun, const char* model)
 		if (spr <= 0)
 			return;
 		const bool big = TS_IsHeavyMG(t) || TS_IsHeavySniper(t) || wi->iPellets > 1;
-		float pos[3];
-		VectorCopy(gun->attachment[0], pos);
-		if (struct tempent_s* flare = gEngfuncs.pEfxAPI->R_TempSprite(pos, vec3_origin, big ? 1.19f : 0.91f, spr, kRenderTransAdd, kRenderFxNoDissipation, 1.0f, 0.025f, 0))
+		if (struct tempent_s* flare = gEngfuncs.pEfxAPI->R_TempSprite(muzzle, vec3_origin, big ? 1.19f : 0.91f, spr, kRenderTransAdd, kRenderFxNoDissipation, 1.0f, 0.025f, 0))
 		{
 			flare->entity.curstate.frame = (float)gEngfuncs.pfnRandomLong(0, 3);
 			flare->entity.angles[2] = gEngfuncs.pfnRandomFloat(0.0f, 360.0f);
 		}
 		return;
 	}
+}
+
+void TS_NpcGunSeen(const cl_entity_t* gun)
+{
+	if (gun->index <= 0 || gun->index >= 2048 || gun->curstate.movetype != MOVETYPE_FOLLOW)
+		return;
+	auto& g = s_npcGun[gun->index];
+	const int rounds = gun->curstate.controller[3];
+	if (g.model != gun->curstate.modelindex)
+		g.model = gun->curstate.modelindex, g.at = -1; // the first sight of it
+	else if (g.rounds != rounds && gun->model && g.at >= 0 && fabs(gEngfuncs.GetClientTime() - g.at) < 0.25f) // drawn just now: its muzzle is known
+		TS_NpcGunFlash(gun->model->name, g.muzzle);
+	g.rounds = rounds;
 }
 
 // Where the firing gun's muzzle is: the viewmodel's attachment for the local player in first person, else the
