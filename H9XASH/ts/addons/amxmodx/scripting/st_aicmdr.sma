@@ -3863,7 +3863,7 @@ bool:candidate(side, w, try, Float:at[3], &Float:yaw)
 		at[0] += random_float(-90.0, 90.0);
 		at[1] += random_float(-90.0, 90.0);
 		new Float:front[3], zn[4], Float:zr, Float:zh, zb, zs, f = SA_F_BASE + foe_of(side) - 1, a, b;
-		if (!g_front[side] || !st_zone_info(g_front[side], zn, charsmax(zn), front, zr, zh, zb, zs) || !(a = node_near(at)) || !(b = node_near(front)) || g_field[f][a] < g_field[f][b] - 2
+		if (!g_front[side] || !st_zone_info(g_front[side], zn, charsmax(zn), front, zr, zh, zb, zs) || !(a = node_near(at)) || !(b = node_near(front)) || (g_field[f][a] < g_field[f][b] - 2 && !(get_cvar_num("st_barracks_zones") > 0 && in_own_zone(side, at, f, g_field[f][a])))
 			|| foes_near(side, at, 2500.0) > 0 || bad_place(side, at, now))
 		{
 			at[2] += 9000.0;   // past its own front, under fire, or lost there twice: the next try
@@ -3978,7 +3978,7 @@ forward_list(side)
 		for (new i = 1; i <= g_nn && g_fwn[side] < SA_SPOTS; i++)
 		{
 			new steps = g_field[f][i];
-			if (steps < SA_FORWARD || steps > low + (pass ? 3 : -1) || steps >= from - 1 || g_ndeg[i] < 6)
+			if (steps < SA_FORWARD || steps > low + (pass ? (zones ? 8 : 3) : -1) || steps >= from - 1 || g_ndeg[i] < 6)
 			{
 				continue;
 			}
