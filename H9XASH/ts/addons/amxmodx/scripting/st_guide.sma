@@ -1113,6 +1113,21 @@ seat_hint(id, side, Float:now)
 	}
 }
 
+/// Whether he sits at an MG Tower or an Anti-Tank Gun (mp.dll writes its man in the building's euser1).
+bool:at_gun(id)
+{
+	new n = st_building_max();
+	for (new b = 1; b <= n; b++)
+	{
+		new side, e, kind, bool:alive, bool:ready;
+		if (st_building_info(b, side, e, kind, alive, ready) && alive && (kind == ST_BLD_MG_TOWER || kind == ST_BLD_ATGUN) && pev_valid(e) && pev(e, pev_euser1) == id)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 /// What there is to say to him now: the first that may be said.
 hints_for(id, side, Float:now)
 {
@@ -1135,9 +1150,9 @@ hints_for(id, side, Float:now)
 	}
 	new Float:o[3], Float:at[3], alone = now - g_spawned[id] > 4.0;
 	pev(id, pev_origin, o);
-	if (!alone || st_vehicle_seat(id))
+	if (!alone || st_vehicle_seat(id) || at_gun(id))
 	{
-		return;   // he is still looking round, or drives
+		return;   // he is still looking round, or drives, or sits at a gun
 	}
 	if (st_commander(side) == id && hint(id, ST_HINT_CHAIR, now, "You command", "At your Command Truck press {u}: the view from above, where you build, research and put marks for your side."))
 	{
