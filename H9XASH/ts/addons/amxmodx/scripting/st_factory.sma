@@ -69,6 +69,9 @@
 #define SF_TICK      0.5
 #define SF_TASK      72801
 #define SF_FLEET     72811         // the starting vehicles, a task a side
+#define SF_GROUND    8             // places of st_start_vehicles
+#define SF_PLACES    10            // and two of st_start_air
+#define SF_HOME      1500.0        // a vehicle this near the base's middle is at the base
 #define SF_PER_PAGE  7
 #define SF_NAME      24
 #define SF_STOPPED   20.0     // a vehicle slower than this stands still
@@ -145,7 +148,15 @@ new g_req_refit[SF_REQ];        // a refit: its vehicle; 0 a new vehicle
 new bool:g_req_custom[SF_REQ];  // not in the library: the commander may save it
 
 // The vehicles the factories made.
-new g_cv_fleet;
+new g_cv_fleet, g_cv_air, g_cv_air_time, g_cv_back, g_cv_back_heavy, g_cv_pool, g_cv_keep, g_cv_abandon, g_cv_recycle;
+// The base's own vehicles (8.2.1): the places of st_start_vehicles, then those of st_start_air.
+new g_fl_ent[ST_SIDES + 1][SF_PLACES];       // the vehicle last put there
+new bool:g_fl_had[ST_SIDES + 1][SF_PLACES];
+new Float:g_fl_seen[ST_SIDES + 1][SF_PLACES]; // when it was last at the base; before its first, when play began
+new Float:g_fl_try[ST_SIDES + 1];            // no place was found: not again before this
+new Float:g_fl_home[ST_SIDES + 1][3];        // the base: where the truck stood as play began
+new Float:g_fl_yaw[ST_SIDES + 1];
+new bool:g_fl_on[ST_SIDES + 1];
 new g_bv_ent[SF_BUILT];
 new g_bv_side[SF_BUILT];
 new g_bv_d[SF_BUILT][ST_DES_CELLS];
@@ -155,6 +166,9 @@ new g_bv_by[SF_BUILT];          // the player who ordered it by open buying (st_
 new Float:g_last_buy[SF_SLOTS];       // when each player last ordered one by open buying
 new Float:g_bv_until[SF_BUILT];
 new bool:g_bv_dead[SF_BUILT];
+new bool:g_bv_free[SF_BUILT];         // one of the base's own (8.2.1): nothing was paid, nothing comes back for it
+new bool:g_bv_kept[SF_BUILT];         // its wheel is kept for people (h9_veh_driver -2)
+new Float:g_bv_left[SF_BUILT];        // since when it stands empty away from everybody, 0 it does not
 new Float:g_bv_refit_end[SF_BUILT];   // 0: no refit under way
 new g_bv_refit_d[SF_BUILT][ST_DES_CELLS];
 new g_bv_refit_name[SF_BUILT][SF_NAME];
@@ -227,6 +241,15 @@ public plugin_init()
 	g_cv_scale       = register_cvar("st_veh_scale",           "4");     // and this many more for every tier of tsm_scale_players
 	// what stands at each side's base as play begins, free and for anybody of the side: words of buggy, apc, light, tank, arty, up to 8; "" none
 	g_cv_fleet       = register_cvar("st_start_vehicles",      "");
+	// and one of them comes again so many seconds after it was destroyed or driven off (buggies; the others): 0 never. At most st_veh_pool of them a side.
+	g_cv_back        = register_cvar("st_veh_respawn",         "45");
+	g_cv_back_heavy  = register_cvar("st_veh_respawn_heavy",   "180");
+	g_cv_pool        = register_cvar("st_veh_pool",            "6");
+	g_cv_keep        = register_cvar("st_veh_keep",            "2");     // buggies at the base no bot drives off while people play on the side
+	g_cv_air         = register_cvar("st_start_air",           "");      // the same for aircraft: words of heli, gunship, up to 2; "" none
+	g_cv_air_time    = register_cvar("st_start_air_time",      "480");   // seconds of play before the first stands there, and before one lost comes again
+	g_cv_abandon     = register_cvar("st_veh_abandon",         "180");   // seconds an empty vehicle stands far from everybody before it is taken back; 0 never
+	g_cv_recycle     = register_cvar("st_veh_recycle",         "0.25");  // and the share of its price the pool gets (one the side paid for)
 	g_cv_queue       = register_cvar("st_veh_queue",           "3");     // orders waiting in a factory besides the one it builds
 	g_cv_reserve     = register_cvar("st_veh_reserve",         "30");    // seconds a requested vehicle is kept for its requester
 	g_cv_slot        = register_cvar("st_veh_build_slot",      "3");     // build seconds added for each filled weapon slot
@@ -1502,6 +1525,9 @@ built_add(ent, side, const d[], const name[])
 		g_bv_by[b] = 0;
 		g_bv_until[b] = 0.0;
 		g_bv_dead[b] = false;
+		g_bv_free[b] = false;
+		g_bv_kept[b] = false;
+		g_bv_left[b] = 0.0;
 		g_bv_refit_end[b] = 0.0;
 		return b;
 	}
@@ -2142,6 +2168,8 @@ public task_tick()
 	{
 		requests_tick();
 		depot_tick();
+		fleet_tick();
+		abandoned_tick();
 	}
 }
 
@@ -2150,9 +2178,9 @@ public task_tick()
 /// The stock design a word of st_start_vehicles means, 0 none.
 fleet_design(const word[], name[], len)
 {
-	new const words[][] = { "buggy", "apc", "light", "tank", "arty" };
-	new const names[][] = { "Buggy", "APC", "Light Tank", "Tank", "Artillery" };
-	new const stock_n[] = { ST_STOCK_BUGGY, ST_STOCK_APC, ST_STOCK_LIGHT, ST_STOCK_TANK, ST_STOCK_ARTILLERY };
+	new const words[][] = { "buggy", "apc", "light", "tank", "arty", "heli", "gunship" };
+	new const names[][] = { "Buggy", "APC", "Light Tank", "Tank", "Artillery", "Transport Helicopter", "Gunship" };
+	new const stock_n[] = { ST_STOCK_BUGGY, ST_STOCK_APC, ST_STOCK_LIGHT, ST_STOCK_TANK, ST_STOCK_ARTILLERY, ST_STOCK_TRANSPORT, ST_STOCK_GUNSHIP };
 	for (new i = 0; i < sizeof words; i++)
 	{
 		if (equali(word, words[i]))
@@ -2164,8 +2192,9 @@ fleet_design(const word[], name[], len)
 	return 0;
 }
 
-/// Whether a vehicle may stand at a place: level with its base, open sky above its floor, nothing solid within its half length, no other vehicle.
-bool:fleet_clear(const Float:at[3], Float:base_z, Float:out[3])
+/// Whether a vehicle may stand at a place: level with its base, open sky above its floor, nothing solid within `round` (its half length), no other vehicle
+/// and nobody standing there.
+bool:fleet_clear(const Float:at[3], Float:base_z, Float:out[3], Float:round)
 {
 	floor_under(at, out);
 	if (floatabs(out[2] - base_z) > 96.0 || engfunc(EngFunc_PointContents, out) != CONTENTS_EMPTY)
@@ -2175,10 +2204,21 @@ bool:fleet_clear(const Float:at[3], Float:base_z, Float:out[3])
 	new Float:eye[3], Float:to[3], Float:frac, Float:edge[3];
 	eye = out;
 	eye[2] += 48.0;
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		if (is_user_alive(p))
+		{
+			pev(p, pev_origin, to);
+			if (dist2d(to, out) < round + 30.0 && floatabs(to[2] - out[2]) < 200.0)
+			{
+				return false;
+			}
+		}
+	}
 	for (new k = 0; k < 12; k++)
 	{
-		to[0] = eye[0] + floatcos(float(k) * 30.0, degrees) * 170.0;
-		to[1] = eye[1] + floatsin(float(k) * 30.0, degrees) * 170.0;
+		to[0] = eye[0] + floatcos(float(k) * 30.0, degrees) * round;
+		to[1] = eye[1] + floatsin(float(k) * 30.0, degrees) * round;
 		to[2] = eye[2];
 		engfunc(EngFunc_TraceLine, eye, to, DONT_IGNORE_MONSTERS, 0, 0);
 		get_tr2(0, TR_flFraction, frac);
@@ -2197,7 +2237,7 @@ bool:fleet_clear(const Float:at[3], Float:base_z, Float:out[3])
 	for (new i = 0; i < n; i++)
 	{
 		pev(list[i], pev_origin, o);
-		if (dist2d(o, out) < 360.0)
+		if (dist2d(o, out) < round + 190.0)
 		{
 			return false;
 		}
@@ -2205,7 +2245,86 @@ bool:fleet_clear(const Float:at[3], Float:base_z, Float:out[3])
 	return true;
 }
 
-/// Puts a side's starting vehicles about its command truck (or its base), each in the nearest clear place, facing as the truck does.
+/// The design a place of a side's list means: its stock number (0 none) and name.
+fleet_word(place, name[], len)
+{
+	new rest[96], word[16], left[96];
+	get_pcvar_string(place < SF_GROUND ? g_cv_fleet : g_cv_air, rest, charsmax(rest));
+	trim(rest);
+	for (new i = place < SF_GROUND ? 0 : SF_GROUND; rest[0]; i++)
+	{
+		copy(left, charsmax(left), rest);
+		strtok(left, word, charsmax(word), rest, charsmax(rest), ' ', 1);
+		if (i == place)
+		{
+			new n = fleet_design(word, name, len);
+			new d[ST_DES_CELLS];
+			if (!n || !St_StockDesign(n, d))
+			{
+				return 0;
+			}
+			return (St_TypeFlies(St_ChassisType(d[ST_DES_CHASSIS])) != (place >= SF_GROUND)) ? 0 : n;   // each list its own kind
+		}
+	}
+	return 0;
+}
+
+/// Puts one of the base's own vehicles in the nearest clear place about the base, facing as its truck did. Its entity, 0 when there is no room.
+fleet_put(side, n, const name[])
+{
+	new d[ST_DES_CELLS], Float:base[3], Float:at[3], Float:spot[3];
+	St_StockDesign(n, d);
+	new bool:air = St_TypeFlies(St_ChassisType(d[ST_DES_CHASSIS]));
+	floor_under(g_fl_home[side], base);
+	for (new ring = 0; ring < 6; ring++)
+	{
+		for (new turn = 0; turn < 16; turn++)
+		{
+			// ahead first, then to both sides, then farther out
+			new Float:a = g_fl_yaw[side] + ((turn & 1) ? -1.0 : 1.0) * float((turn + 1) / 2) * 22.5;
+			new Float:far_out = (air ? 700.0 : 480.0) + float(ring) * 200.0;
+			at[0] = g_fl_home[side][0] + floatcos(a, degrees) * far_out;
+			at[1] = g_fl_home[side][1] + floatsin(a, degrees) * far_out;
+			at[2] = base[2] + 128.0;
+			if (!fleet_clear(at, base[2], spot, air ? 340.0 : 170.0))
+			{
+				continue;
+			}
+			new keys[256], type[8];
+			design_keys(d, name, keys, charsmax(keys));
+			type_name(d, type, charsmax(type));
+			new ent = st_vehicle_spawn(type, side, spot, g_fl_yaw[side], keys);
+			if (ent)
+			{
+				new b = built_add(ent, side, d, name);
+				if (b >= 0)
+				{
+					g_bv_free[b] = true;
+				}
+			}
+			return ent;
+		}
+	}
+	return 0;
+}
+
+/// Whether a vehicle stands at its side's base.
+bool:at_home(ent, side)
+{
+	new Float:o[3];
+	pev(ent, pev_origin, o);
+	return dist2d(o, g_fl_home[side]) < SF_HOME;
+}
+
+/// Nobody in it: no player, no soldier at the wheel, at the gun or in a place.
+bool:veh_empty(ent)
+{
+	new Float:pilot[3];
+	pev(ent, pev_vuser4, pilot);
+	return !pev(ent, pev_iuser2) && pilot[1] <= 0.0 && !pev(ent, pev_playerclass) && st_riders(ent) < 1;
+}
+
+/// Play has begun: where the side's base is, and its first vehicles.
 public task_fleet(task)
 {
 	new side = task - SF_FLEET;
@@ -2213,8 +2332,8 @@ public task_fleet(task)
 	{
 		return;
 	}
-	new Float:home[3], Float:yaw, Float:barracks[4], Float:radius;
-	if (!st_base_info(side, home, yaw, barracks, radius))
+	new Float:barracks[4], Float:radius;
+	if (!st_base_info(side, g_fl_home[side], g_fl_yaw[side], barracks, radius))
 	{
 		return;
 	}
@@ -2222,59 +2341,223 @@ public task_fleet(task)
 	if (truck && pev_valid(truck))
 	{
 		new Float:ang[3];
-		pev(truck, pev_origin, home);
+		pev(truck, pev_origin, g_fl_home[side]);
 		pev(truck, pev_angles, ang);
-		yaw = ang[1];
+		g_fl_yaw[side] = ang[1];
 	}
-	new rest[96], word[16], left[96], name[SF_NAME], Float:base[3], Float:at[3], Float:spot[3];
-	floor_under(home, base);
-	get_pcvar_string(g_cv_fleet, rest, charsmax(rest));
-	trim(rest);
-	new ring = 0, turn = 0, put = 0;
-	for (new i = 0; i < 8 && rest[0]; i++)
+	new Float:now = get_gametime(), put = 0, name[SF_NAME];
+	g_fl_try[side] = 0.0;
+	for (new i = 0; i < SF_PLACES; i++)
 	{
-		copy(left, charsmax(left), rest);
-		strtok(left, word, charsmax(word), rest, charsmax(rest), ' ', 1);
-		new n = fleet_design(word, name, charsmax(name));
-		if (!n)
+		g_fl_ent[side][i] = 0;
+		g_fl_had[side][i] = false;
+		g_fl_seen[side][i] = now;
+		new n = i < SF_GROUND ? fleet_word(i, name, charsmax(name)) : 0;
+		if (n)
 		{
-			continue;
-		}
-		new bool:found = false;
-		while (ring < 6 && !found)
-		{
-			// ahead first, then to both sides, then farther out
-			new Float:a = yaw + ((turn & 1) ? -1.0 : 1.0) * float((turn + 1) / 2) * 22.5;
-			new Float:far_out = 480.0 + float(ring) * 200.0;
-			at[0] = home[0] + floatcos(a, degrees) * far_out;
-			at[1] = home[1] + floatsin(a, degrees) * far_out;
-			at[2] = base[2] + 128.0;
-			found = fleet_clear(at, base[2], spot);
-			if (++turn >= 16)
-			{
-				turn = 0;
-				ring++;
-			}
-		}
-		if (!found)
-		{
-			break;
-		}
-		new d[ST_DES_CELLS], keys[256], type[8];
-		St_StockDesign(n, d);
-		design_keys(d, name, keys, charsmax(keys));
-		type_name(d, type, charsmax(type));
-		new ent = st_vehicle_spawn(type, side, spot, yaw, keys);
-		if (ent)
-		{
-			built_add(ent, side, d, name);
-			put++;
+			g_fl_ent[side][i] = fleet_put(side, n, name);
+			g_fl_had[side][i] = g_fl_ent[side][i] > 0;
+			put += g_fl_had[side][i] ? 1 : 0;
 		}
 	}
+	g_fl_on[side] = true;
 	if (put)
 	{
 		st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NF_GOOD, side, "Vehicles at the base", "", "%d vehicle%s at the base, free for anybody: walk up and press E.", put, put == 1 ? " stands" : "s stand");
 	}
+}
+
+/// Every second: the places of the lists whose vehicle is lost or was driven off are filled again, and the light ones at the base are kept for people.
+fleet_tick()
+{
+	new Float:now = get_gametime(), name[SF_NAME];
+	for (new side = 1; side <= St_Sides(); side++)
+	{
+		if (!g_fl_on[side] || !get_pcvar_num(g_cv_on))
+		{
+			continue;
+		}
+		new standing = 0;
+		for (new b = 0; b < SF_BUILT; b++)
+		{
+			standing += (g_bv_ent[b] && g_bv_side[b] == side && g_bv_free[b] && !g_bv_dead[b] && !St_TypeFlies(St_ChassisType(g_bv_d[b][ST_DES_CHASSIS]))) ? 1 : 0;
+		}
+		for (new i = 0; i < SF_PLACES; i++)
+		{
+			new b = built_of(g_fl_ent[side][i]);
+			new bool:alive = b >= 0 && !g_bv_dead[b] && pev_valid(g_fl_ent[side][i]) != 0;
+			new bool:home = alive && at_home(g_fl_ent[side][i], side);
+			if (home)
+			{
+				g_fl_seen[side][i] = now;
+				continue;
+			}
+			if (now < g_fl_try[side])
+			{
+				continue;
+			}
+			new bool:air = i >= SF_GROUND;
+			new n = fleet_word(i, name, charsmax(name));
+			if (!n || (air && alive))   // one aircraft a place: the next when it is lost
+			{
+				if (n)
+				{
+					g_fl_seen[side][i] = now;
+				}
+				continue;
+			}
+			new d[ST_DES_CELLS];
+			St_StockDesign(n, d);
+			new wait = get_pcvar_num(air ? g_cv_air_time : (d[ST_DES_CHASSIS] == ST_CH_BUGGY ? g_cv_back : g_cv_back_heavy));
+			if (!St_FleetDue(g_fl_had[side][i], home, floatround(now - g_fl_seen[side][i]), wait, air ? wait : 0, air ? 0 : standing, get_pcvar_num(g_cv_pool))
+				|| (air && !chassis_offered(side, d[ST_DES_CHASSIS])) || !cap_ok(side, d[ST_DES_CHASSIS]))
+			{
+				continue;
+			}
+			new ent = fleet_put(side, n, name);
+			if (!ent)
+			{
+				g_fl_try[side] = now + 8.0;   // no room now
+				continue;
+			}
+			g_fl_ent[side][i] = ent;
+			g_fl_had[side][i] = true;
+			g_fl_seen[side][i] = now;
+			standing += air ? 0 : 1;
+			if (air)
+			{
+				st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NF_GOOD, side, "Aircraft at the base", "", "A %s stands at the base, free for anybody: walk up and press E.", name);
+			}
+			else
+			{
+				st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NL_INFO, side, "Vehicle at the base", "# vehicles at the base", "A %s stands at the base again: walk up and press E.", name);
+			}
+		}
+		keep_tick(side);
+	}
+}
+
+/// The empty buggies at the base that no bot may drive off (st_veh_keep), while people play on the side; the aircraft of st_start_air with them.
+keep_tick(side)
+{
+	new people = 0, there = 0;
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		people += (is_user_connected(p) && !is_user_bot(p) && st_side(p) == side) ? 1 : 0;
+	}
+	new bool:may[SF_BUILT];
+	for (new b = 0; b < SF_BUILT; b++)
+	{
+		if (!g_bv_ent[b] || g_bv_side[b] != side || g_bv_dead[b] || !pev_valid(g_bv_ent[b]))
+		{
+			continue;
+		}
+		new bool:air = g_bv_free[b] && St_TypeFlies(St_ChassisType(g_bv_d[b][ST_DES_CHASSIS]));
+		may[b] = (air || g_bv_d[b][ST_DES_CHASSIS] == ST_CH_BUGGY) && !g_bv_owner[b] && at_home(g_bv_ent[b], side) && veh_empty(g_bv_ent[b]);
+		if (may[b] && air)
+		{
+			keep_set(b, people > 0 && get_pcvar_num(g_cv_keep) > 0);
+			may[b] = false;
+			continue;
+		}
+		there += may[b] ? 1 : 0;
+		if (!may[b])
+		{
+			keep_set(b, false);
+		}
+	}
+	new n = St_KeptForPeople(people, get_pcvar_num(g_cv_keep), there);
+	// those kept already stay kept: the wheel does not change hands from one second to the next
+	for (new pass = 0; pass < 2; pass++)
+	{
+		for (new b = 0; b < SF_BUILT; b++)
+		{
+			if (may[b] && g_bv_kept[b] == (pass == 0))
+			{
+				keep_set(b, n > 0);
+				n--;
+				may[b] = false;
+			}
+		}
+	}
+}
+
+keep_set(b, bool:on)
+{
+	if (g_bv_kept[b] == on)
+	{
+		return;
+	}
+	g_bv_kept[b] = on;
+	server_cmd("h9_veh_driver %d %d", g_bv_ent[b], on ? -2 : 0);
+	server_exec();
+}
+
+/// Every second: a vehicle left empty away from the base with none of its side near for st_veh_abandon seconds is taken back (8.2).
+abandoned_tick()
+{
+	new limit = get_pcvar_num(g_cv_abandon), Float:now = get_gametime();
+	for (new b = 0; b < SF_BUILT; b++)
+	{
+		new ent = g_bv_ent[b];
+		if (!ent || g_bv_dead[b] || !pev_valid(ent))
+		{
+			continue;
+		}
+		new side = g_bv_side[b];
+		if (limit <= 0 || g_bv_refit_end[b] > 0.0 || !g_fl_on[side] || !veh_empty(ent) || at_home(ent, side) || mate_near(ent, side))
+		{
+			g_bv_left[b] = 0.0;
+			continue;
+		}
+		if (g_bv_left[b] <= 0.0)
+		{
+			g_bv_left[b] = now;
+		}
+		if (!St_VehAbandoned(floatround(now - g_bv_left[b]), limit))
+		{
+			continue;
+		}
+		new back = g_bv_free[b] ? 0 : St_RecycleRefund(design_cost(g_bv_d[b]), floatround(get_pcvar_float(g_cv_recycle) * 100.0));
+		g_bv_ent[b] = 0;
+		st_vehicle_despawn(ent);
+		if (back > 0)
+		{
+			st_pool_add(side, back);
+			st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NL_INFO, side, "Vehicle recovered", "# vehicles recovered", "An abandoned %s was recovered: %d credits back in the pool.", g_bv_name[b], back);
+		}
+	}
+}
+
+/// Whether anyone of the side, a player or a soldier, is within 2000 units.
+bool:mate_near(ent, side)
+{
+	new Float:o[3], Float:p[3], list[96];
+	pev(ent, pev_origin, o);
+	new n = st_units_list(side, list, sizeof list);
+	for (new i = 0; i < n; i++)
+	{
+		if (pev_valid(list[i]))
+		{
+			pev(list[i], pev_origin, p);
+			if (dist2d(o, p) < 2000.0)
+			{
+				return true;
+			}
+		}
+	}
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (is_user_alive(id) && st_side(id) == side)
+		{
+			pev(id, pev_origin, p);
+			if (dist2d(o, p) < 2000.0)
+			{
+				return true;
+			}
+		}
+	}
+	return false;
 }
 
 public st_phase_changed(old, now)
@@ -2291,6 +2574,7 @@ public st_phase_changed(old, now)
 	{
 		return;
 	}
+	arrayset(g_fl_on, false, sizeof g_fl_on);
 	for (new id = 1; id <= g_maxplayers; id++)
 	{
 		des_shut(id);

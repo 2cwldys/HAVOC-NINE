@@ -42,7 +42,7 @@ IN A VEHICLE
 
   Key / action     What it does
   ---------------  ------------------------------------------------------------------------
-  E (tap)          get into the free seat nearest you; again, get out
+  E (tap)          get in: the wheel if it is free or a bot has it (it moves over), else a gun, else a place; again, get out
   1 to 8           move to that seat when it is free; a bot in it changes places with you
   W, S             drive forward / back (driver)
   A, D             steer (driver)
@@ -51,7 +51,7 @@ IN A VEHICLE
   Attack, attack2  fire the seat's weapon group (first, second)
   F                cycle the seat's weapon group: first, second, both (a seat with two guns)
   Q or middle mouse  deploy / pack up the artillery (driver or gunner)
-  R                camera: the seat's eye or from behind (a helicopter defaults to behind)
+  R                camera: the seat's eye or from behind (drivers and passengers begin behind, gunners at the sight)
   G                driver: smoke, when the vehicle carries it (a helicopter: flares)
   Hold E on vehicle  its menu: Drive, Gunner, Passenger, Refit
                      also: take a bot's seat, call a crew, put the bots out
@@ -176,7 +176,10 @@ CLIENT CVARS (each player's own)
   cl_h9_st_cam_edge 1       edge pan on / off
   cl_h9_st_cam_speed 1      pan speed times (0.2 to 4)
   cl_h9_sttab 1             the Strategy window on the menu key; 0 the server's text menu
-  cl_h9_veh_chase 0         vehicle camera behind (1) or the seat's eye (0); cl_h9_heli_chase 1 for helicopters
+  cl_h9_veh_chase_drive 1   drivers and passengers: camera behind (1) or the seat's eye (0); cl_h9_heli_chase 1 for helicopters
+  cl_h9_veh_chase 0         the same for a seat with a gun
+  cl_h9_veh_follow 1        the driver's camera turns with the vehicle and comes round behind it
+  cl_h9_veh_sens 1          the mouse at a vehicle's gun, times (0.2 to 3)
   cl_h9_veh_predict 1       predict your own vehicle's movement
   cl_h9_st_chatsound 1      a soft sound on other players' chat; 2 team chat only, 0 the game's own; cl_h9_st_chatsound_volume 0.5
   cl_h9_st_uiscale 1        the size of Strategy's screens and HUD

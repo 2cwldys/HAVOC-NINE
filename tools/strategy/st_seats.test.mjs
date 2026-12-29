@@ -11,7 +11,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 const js = fs.readFileSync(path.join(ROOT, "src", "include", "st_seats.inc"), "latin1").replace(/\r\n/g, "\n")
   .replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "").replace(/^#define (\w+)\s+(\d+)/gm, "const $1 = $2;").replace(/^\s*#.*$/gm, "")
   .replace(/^stock (bool:)?(\w+)\(([^)]*)\)/gm, (m, t, name, args) => `function ${name}(${args.replace(/bool:/g, "")})`).replace(/\bnew /g, "let ");
-const F = new Function(js + "\nreturn { St_SeatMayTake, St_SeatsWanted, St_SeatMayCome, St_SeatLetGo };")();
+const F = new Function(js + "\nreturn { St_SeatMayTake, St_SeatBetter, St_SeatGivenUp, St_SeatsWanted, St_SeatMayCome, St_SeatLetGo };")();
 
 test("the truck's wheel is the commander's; the rest of a bot's seats anybody's", () => {
   assert.ok(F.St_SeatMayTake(true, false, 1, false));
@@ -19,6 +19,27 @@ test("the truck's wheel is the commander's; the rest of a bot's seats anybody's"
   assert.ok(F.St_SeatMayTake(true, true, 1, true));
   assert.ok(F.St_SeatMayTake(true, true, 2, false));
   assert.ok(!F.St_SeatMayTake(false, false, 2, false));
+});
+
+test("E: the wheel from a bot, else a bot's gun, else the seat he has; never one no bot holds", () => {
+  const APC = [8, 0b10]; // eight seats, the gun is seat 2
+  assert.equal(F.St_SeatBetter(APC[0], 3, 0b1, APC[1], true), 1); // a bot drives
+  assert.equal(F.St_SeatBetter(APC[0], 3, 0b11, APC[1], true), 1);
+  assert.equal(F.St_SeatBetter(APC[0], 3, 0b10, APC[1], true), 2); // a person drives, a bot has the gun
+  assert.equal(F.St_SeatBetter(APC[0], 3, 0, APC[1], true), 0); // people everywhere, or free seats: the game gave the best
+  assert.equal(F.St_SeatBetter(APC[0], 2, 0b100, APC[1], true), 0); // he has the gun
+  assert.equal(F.St_SeatBetter(APC[0], 1, 0b10, APC[1], true), 0); // he drives
+  assert.equal(F.St_SeatBetter(APC[0], 2, 0b1, APC[1], false), 0); // the truck's wheel, an aircraft's stick
+  assert.equal(F.St_SeatBetter(APC[0], 5, 0b11, APC[1], false), 2);
+});
+
+test("a full vehicle gives up a passenger's place, then a gunner's, then the wheel", () => {
+  assert.equal(F.St_SeatGivenUp(8, 0b11111111, 0b10, true), 8);
+  assert.equal(F.St_SeatGivenUp(8, 0b00001111, 0b10, true), 4);
+  assert.equal(F.St_SeatGivenUp(2, 0b11, 0b10, true), 2);
+  assert.equal(F.St_SeatGivenUp(2, 0b01, 0b10, true), 1);
+  assert.equal(F.St_SeatGivenUp(2, 0b01, 0b10, false), 0);
+  assert.equal(F.St_SeatGivenUp(2, 0, 0b10, true), 0); // people sit there
 });
 
 test("a call asks for the free seats behind the wheel only", () => {

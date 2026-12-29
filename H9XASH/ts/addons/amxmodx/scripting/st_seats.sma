@@ -2,6 +2,8 @@
  * st_seats.sma -- STRATEGY: people and bots share a vehicle's seats (docs\STRATEGY.txt 8.18).
  *   TAKE A SEAT   a person takes the seat a bot or soldier of his side holds: the bot moves to a free seat, else it gets out and does
  *                 not climb back for a while. Never a person's seat, never an enemy's vehicle.
+ *   E GETS IN     a person who boards with E gets the best seat there is: the wheel, else a gun, else a place. The game library gives a
+ *                 free one (h9_vehicle.cpp, st_veh_best_seat); a bot in a better one changes places with him here, under way too.
  *   CALL A CREW   the free seats behind the wheel are offered to the side's nearest idle bots; the people near are told.
  * Menu rows: st_menu. Keys: st_takeseat, st_botsout, st_crew (also .takeseat, .botsout, .crew in chat).
  * ASCII only, explicit braces, no warnings. GPLv3.
@@ -34,6 +36,9 @@ new g_call_by[ST_PEOPLE];           // its caller
 new Float:g_call_at[ST_PEOPLE];
 new bool:g_call_in[ST_PEOPLE];      // the caller has sat in it since
 new Float:g_use_at[ST_PEOPLE];      // the use key went down (0: not held, or he sat then)
+new Float:g_board_at[ST_PEOPLE];    // it went down on foot: if he sits a moment later, he boarded with it
+new Float:g_truck_said[ST_PEOPLE];  // when he was last told about the command truck's wheel
+new g_cv_best;
 new Float:g_call_from[ST_PEOPLE][3];
 new Float:g_next_call[ST_PEOPLE];
 
@@ -81,6 +86,7 @@ public plugin_init()
 {
 	register_plugin(PLUGIN, VERSION, AUTHOR);
 	g_cv_take   = register_cvar("st_veh_take_bot_seat", "1");      // 1: a person may take a bot's seat
+	g_cv_best   = register_cvar("st_veh_best_seat",     "1");      // 1: E gives a person the wheel, else a gun, else a place; 0: the nearest seat
 	g_cv_call   = register_cvar("st_veh_call",          "1");      // 1: "Call a crew"
 	g_cv_radius = register_cvar("st_veh_call_radius",   "1500");   // how far a bot hears it
 	g_cv_cool   = register_cvar("st_veh_call_cooldown", "10");     // seconds between two calls of one player
@@ -102,6 +108,9 @@ public client_disconnected(id)
 	g_call_veh[id] = 0;
 	g_next_call[id] = 0.0;
 	g_last_veh[id] = 0;
+	g_use_at[id] = 0.0;
+	g_board_at[id] = 0.0;
+	g_truck_said[id] = 0.0;
 }
 
 public plugin_end()
@@ -436,7 +445,7 @@ public cmd_key(id)
 	}
 	if (!St_SeatMayTake(true, type == ST_VEH_TRUCK, want, st_is_commander(id) != false))
 	{
-		refuse(id, "Only the commander drives the command truck (.command takes the empty chair).");
+		refuse(id, "Only the commander drives the command truck: say .command to take the empty chair, or drive another vehicle.");
 		return PLUGIN_HANDLED;
 	}
 	new p = holder(ent, want, crew);
@@ -448,12 +457,27 @@ public cmd_key(id)
 	return PLUGIN_HANDLED;
 }
 
-/* A TAP of the use key on a full vehicle of his side takes a bot passenger's seat (a free seat is the game's own to give). */
+/* E ON A VEHICLE OF HIS SIDE. A free seat is the game's own to give, the best one first; once he sits, a bot in a better one changes places
+ * with him. A TAP on a full one takes a bot's: a bot passenger gets out (else a gunner), then the same. */
 public fw_think(id)
 {
 	new buttons = pev(id, pev_button), old = pev(id, pev_oldbuttons), seat;
+	if (g_board_at[id] > 0.0)
+	{
+		new ent = st_vehicle_seat(id, seat);
+		if (ent)
+		{
+			g_board_at[id] = 0.0;
+			better(id, ent, seat);
+		}
+		else if (get_gametime() - g_board_at[id] > 0.25)
+		{
+			g_board_at[id] = 0.0;
+		}
+	}
 	if ((buttons & IN_USE) && !(old & IN_USE))
 	{
+		g_board_at[id] = (get_pcvar_num(g_cv_best) && st_active() && is_user_alive(id) && !is_user_bot(id) && !st_vehicle_seat(id, seat)) ? get_gametime() : 0.0;
 		g_use_at[id] = (st_active() && is_user_alive(id) && !is_user_bot(id) && !st_vehicle_seat(id, seat)) ? get_gametime() : 0.0;
 	}
 	else if (!(buttons & IN_USE) && (old & IN_USE) && g_use_at[id] > 0.0)
@@ -463,6 +487,84 @@ public fw_think(id)
 			tap(id);
 		}
 		g_use_at[id] = 0.0;
+	}
+}
+
+/// The seats bots hold (a bit each) and the seats with a gun. A soldier at the wheel counts while the vehicle all but stands (he is put out beside it).
+seats_of(ent, type, crew, &bots, &guns)
+{
+	bots = 0;
+	guns = 0;
+	new Float:v[3];
+	pev(ent, pev_velocity, v);
+	for (new s = 1; s <= g_count[type]; s++)
+	{
+		new role = St_VehSeatRole(type, s);
+		if (role == ST_ROLE_GUNNER || role == ST_ROLE_GUN)
+		{
+			guns |= 1 << (s - 1);
+		}
+		new p = holder(ent, s, crew);
+		if (p > 0 ? is_user_bot(p) != 0 : (p < 0 && (s > 1 || vector_length(v) < 60.0)))
+		{
+			bots |= 1 << (s - 1);
+		}
+	}
+}
+
+/// Whether E gives him the wheel: not the command truck's but to the commander, not an aircraft's from its pilot (the number key asks for that).
+bool:wheel_his(id, type)
+{
+	return !flyer(type) && St_SeatMayTake(true, type == ST_VEH_TRUCK, 1, st_is_commander(id) != false);
+}
+
+/// He got in with E and sits in `seat`: a better one a bot holds becomes his. The bots aboard stay as his crew until he leaves.
+better(id, ent, seat)
+{
+	new crew;
+	new type = own_vehicle(id, ent, crew);
+	if (!type)
+	{
+		return;
+	}
+	new bots, guns;
+	if (get_pcvar_num(g_cv_take))
+	{
+		seats_of(ent, type, crew, bots, guns);
+		new want = St_SeatBetter(g_count[type], seat, bots, guns, wheel_his(id, type));
+		if (want && take(id, ent, want))
+		{
+			seat = want;
+		}
+		st_vehicle_seat(id, seat);
+		if (seat == 1)
+		{
+			crew_of(id, ent);
+		}
+	}
+	if (type == ST_VEH_TRUCK && seat != 1 && !st_is_commander(id) && (g_truck_said[id] <= 0.0 || get_gametime() - g_truck_said[id] > 30.0))
+	{
+		g_truck_said[id] = get_gametime();
+		st_notify(id, ST_NK_VEHICLE, ST_NL_INFO | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Command truck", "",
+			"Only the commander drives the command truck; you have %s. To drive: say .command, or take another vehicle.", seat == 2 ? "its gun" : "a place in it");
+	}
+}
+
+/// The bots aboard are the crew of the person who took the wheel, as if he had called them: the AI commander leaves them to him.
+crew_of(id, ent)
+{
+	new seat, Float:o[3];
+	pev(ent, pev_origin, o);
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		if (p != id && is_user_connected(p) && is_user_bot(p) && !g_call_veh[p] && st_vehicle_seat(p, seat) == ent)
+		{
+			g_call_veh[p] = ent;
+			g_call_by[p] = id;
+			g_call_at[p] = get_gametime();
+			g_call_in[p] = true;
+			g_call_from[p] = o;
+		}
 	}
 }
 
@@ -483,14 +585,12 @@ tap(id)
 			return;
 		}
 	}
-	for (new s = 3; s <= g_count[type]; s++)
+	new bots, guns;
+	seats_of(ent, type, crew, bots, guns);
+	new s = St_SeatGivenUp(g_count[type], bots, guns, wheel_his(id, type));
+	if (s && take(id, ent, s) && get_pcvar_num(g_cv_best))
 	{
-		new p = holder(ent, s, crew);
-		if (p > 0 && is_user_bot(p))
-		{
-			take(id, ent, s);
-			return;
-		}
+		better(id, ent, s);
 	}
 }
 

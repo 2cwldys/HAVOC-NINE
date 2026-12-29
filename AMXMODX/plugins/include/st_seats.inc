@@ -17,6 +17,55 @@ stock bool:St_SeatMayTake(bool:on, bool:truck, seat, bool:commander)
 	return on && seat >= 1 && !(truck && seat == 1 && !commander);
 }
 
+/**
+ * The seat a person who just pressed E gets instead of the one he has (now; 0 none yet): the wheel when a bot holds it, else a gun a
+ * bot holds when he has none. bots, guns: a bit a seat (bit 0 seat 1). wheel: whether he may drive it. Never a person's seat: those
+ * are in neither mask. 0: he stays where he is. A flyer's stick is asked for (wheel false for one): its pilot may be over a roof.
+ */
+stock St_SeatBetter(seats, now, bots, guns, bool:wheel)
+{
+	if (now == 1)
+	{
+		return 0;
+	}
+	if (wheel && (bots & 1))
+	{
+		return 1;
+	}
+	if (now > 0 && (guns & (1 << (now - 1))))
+	{
+		return 0;
+	}
+	for (new s = 2; s <= seats; s++)
+	{
+		if (bots & guns & (1 << (s - 1)))
+		{
+			return s;
+		}
+	}
+	return 0;
+}
+
+/** The seat a full vehicle gives a person up for (the bot in it gets out): its last bot passenger's, else its last bot gunner's, else the wheel. 0 none. */
+stock St_SeatGivenUp(seats, bots, guns, bool:wheel)
+{
+	for (new s = seats; s >= 2; s--)
+	{
+		if (bots & ~guns & (1 << (s - 1)))
+		{
+			return s;
+		}
+	}
+	for (new s = seats; s >= 2; s--)
+	{
+		if (bots & guns & (1 << (s - 1)))
+		{
+			return s;
+		}
+	}
+	return (wheel && (bots & 1)) ? 1 : 0;
+}
+
 /** How many bots a call asks for: the free seats behind the wheel (the driver's stays the caller's or free for him). */
 stock St_SeatsWanted(seats, crew)
 {
