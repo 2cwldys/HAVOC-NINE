@@ -864,6 +864,26 @@ namespace
 		return objplan::vehIsEnemy(iSide, static_cast<int>(pEnt->v.team), pEnt->v.iuser3 != 0, pEnt->v.takedamage != DAMAGE_NO);
 	}
 
+	// CHANGE 60: the chest of a man who can be shot in this vehicle's hatch or at its open gun (mp.dll keeps it in pev->movedir, 0 0 0: nobody),
+	// when nothing but the vehicle and he himself is between it and vEye. Bullets do next to nothing to a tank; to him they do all they do to a man.
+	bool StratGunnerAt(edict_t* pEnt, const Vector& vEye, edict_t* pSelf, Vector& vAt)
+	{
+		if (!StratIsVehicle(pEnt) || pEnt->v.iuser3 != 0 || pEnt->v.movedir == Vector(0, 0, 0))
+			return false;
+
+		vAt = pEnt->v.movedir;
+
+		// not one from before the vehicle stood here
+		if (vAt.x < pEnt->v.absmin.x - 64.0f || vAt.x > pEnt->v.absmax.x + 64.0f || vAt.y < pEnt->v.absmin.y - 64.0f || vAt.y > pEnt->v.absmax.y + 64.0f)
+			return false;
+
+		TraceResult tr;
+
+		UTIL_TraceLine(vEye, vAt, dont_ignore_monsters, dont_ignore_glass, pSelf, &tr);
+
+		return tr.flFraction >= 0.98f || tr.pHit == pEnt || (tr.vecEndPos - vAt).Length() < 24.0f;
+	}
+
 	// Whether a building of Strategy is an enemy of a side: the other side's, a frame, finished or being razed, not a wreck; a
 	// barricade (bullets do a tenth to it) only when it stands in the bot's way, and then nobody's as well.
 	bool StratBuildingIsEnemy(const edict_t* pEnt, const int iSide, const bool bInTheWay)
@@ -11464,6 +11484,12 @@ Vector CBot::GetAimVector(const edict_t* pBotEnemy)
 	else
 	{
 		vEnemyOrigin = EntityOrigin(pBotEnemy);
+
+		// Strategy (CHANGE 60): with anything but a rocket, the man in the vehicle's hatch
+		Vector vGunner;
+
+		if (gBotGlobals.IsMod(MOD_TS) && StratOn() && !MechAimsRocket(pBotEnemy) && StratGunnerAt(const_cast<edict_t*>(pBotEnemy), GetGunPosition(), m_pEdict, vGunner))
+			vEnemyOrigin = vGunner;
 	}
 
 	switch (gBotGlobals.m_iCurrentMod)
@@ -13818,6 +13844,8 @@ edict_t* CBot::FindEnemy()
 		const bool bRocket = bStrat && RocketReady();   // a loaded launcher: vehicles first (CHANGE 38)
 		edict_t* pVehicle = nullptr;
 		float fVehicle = 0.0f;
+		edict_t* pGunner = nullptr;   // the nearest vehicle whose gunner can be shot: before any building (CHANGE 60)
+		float fGunner = 0.0f;
 
 		while ((pEntity = m_pVisibles->nextVisible()) != nullptr)//!tempStack.IsEmpty() )
 		{
@@ -13839,6 +13867,14 @@ edict_t* CBot::FindEnemy()
 					{
 						pVehicle = pEntity;
 						fVehicle = fDistance;
+					}
+
+					Vector vAt;
+
+					if (StratIsVehicle(pEntity) && (pGunner == nullptr || fDistance < fGunner) && StratGunnerAt(pEntity, GetGunPosition(), m_pEdict, vAt))
+					{
+						pGunner = pEntity;
+						fGunner = fDistance;
 					}
 				}
 
@@ -13965,6 +14001,9 @@ edict_t* CBot::FindEnemy()
 			m_pEnemy = pVehicle;
 			m_pEnemyRep = nullptr;
 		}
+
+		if (m_pEnemy == nullptr && pGunner != nullptr)
+			m_pEnemy = pGunner;
 
 		if (m_pEnemy == nullptr && pBuilding != nullptr)
 			m_pEnemy = pBuilding;

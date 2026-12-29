@@ -1793,6 +1793,17 @@ With -1 and -1 rcbot now adds nobody (bots_leave_and_join, off here, as before).
 as a player joins too: with min_bots 0 beside it, as in the match modes and Strategy, every join cost the match one bot, which the plugin then replaced.
 
 ===============================================================================
+CHANGE 60: THE MAN IN THE HATCH (rcbot-ts-hatch.patch)
+===============================================================================
+
+    bot.cpp (StratGunnerAt, GetAimVector, the choice of the enemy)
+
+Bots fired their rifles at the middle of an enemy tank, where a bullet does next to nothing, and never at the man who stands in its hatch or sits at an
+open gun. The game library writes where his chest is to the vehicle's pev->movedir (0 0 0: nobody can be shot); it was never read. Now, with anything but
+a rocket, a bot aims at him when nothing but the vehicle stands between, and with no man on foot in sight a vehicle with such a gunner comes before any
+building. Rockets go for the vehicle as before.
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1850,14 +1861,15 @@ REBUILDING
     git apply rcbot-ts-barehands.patch
     git apply rcbot-ts-round.patch
     git apply rcbot-ts-ownfill.patch
-    MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
+    git apply rcbot-ts-hatch.patch
+    MSBuild dlls\HPB_bot.vcxproj /t:Rebuild /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The fifty-one together give, file for file, the source in src\;
+In this order. The fifty-two together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
-apply those to the working tree, without --index (all fifty-one applied to the working
+apply those to the working tree, without --index (all fifty-two applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of all fifty-one, CHANGE 59 included.
+the build of all fifty-two, CHANGE 60 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).
