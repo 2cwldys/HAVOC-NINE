@@ -31,7 +31,7 @@ WHAT STRATEGY NEEDS
      st_aa               anti-air                         st_seats        people and bots share seats
      st_antiveh          satchel, light launcher          st_supply       supplies (off)
      st_aicmdr           the AI commander                 st_duty         bot duties
-     st_designator       the target designator
+     st_designator       the target designator            st_guide        each player's goal, hints
      st_menu             the Strategy window, E menus     st_zones        zones and neutral defenders
      st_radar            radar marks and pings            st_command      the commander's view
      st_units            the AI as units, drivers         st_squads       squads at the barracks
@@ -216,6 +216,10 @@ SUPPLIES (off: set st_supply 1; STRATEGY.txt 8.19). It also offers Logistics Man
   st_supply_veh_heli 20, st_supply_veh_gunship 25
   crates: st_supply_drop_pct 50, st_supply_drop_secs 120, st_supply_crate_fetch 2500, st_supply_hand_secs 600,
   st_supply_hand_wait 300, st_supply_crate_truck 400; st_supply_charge_credits 0 (1: respawns cost credits as well)
+
+GOALS AND HINTS (STRATEGY.txt 15.11)
+  st_goal 1             each person's next goal on his screen; 0 none (2: bots too, tests)
+  st_hints 1            cards with the keys the first times; 0 none
 
 BOT DUTIES AND GADGETS (duties, designator, satchel and launcher on, the rest off; STRATEGY.txt 14.14 to 14.16)
   st_duty 1             1: bot Medics go to the wounded, bot Engineers to what is damaged; with it, st_duty_scout 1

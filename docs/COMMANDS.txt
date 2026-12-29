@@ -5470,6 +5470,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  amx_st_duty [side <0|1|2>]      (admin, ADMIN_KICK; side: ADMIN_CFG)
       The bots that are out to heal, to repair or for rounds (st_duty.amxx), and the map's numbers. side 1 or 2: a test, only that side's bots
       have duties until the map ends; 0: both.
+ amx_st_goals                    (admin, ADMIN_KICK)
+      The goal each player has now and how often it changed on this map (st_guide.amxx; docs\STRATEGY.txt 15.11).
  amx_st_designator               (admin, ADMIN_KICK)
       The designator marks that stand (st_designator.amxx), and the map's numbers.
  amx_st_menu                     (admin console)
@@ -6609,6 +6611,19 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  cl_h9_st_notices_max <1-6>      the notices on show at once (3); more wait
                                  in one "more notices" toast and the history.
                                  H9's client.dll; saved
+ cl_h9_st_hints 0|1              Strategy's hints (1): a card with the keys
+                                 the first times you take a seat, stand in a
+                                 zone and so on; 0 none. H9's client.dll;
+                                 saved (docs\STRATEGY.txt 15.11)
+ cl_h9_st_hints_seen "<digits>"  how often you have seen each hint; the game
+                                 keeps it. "" shows them all anew. Saved
+ cl_h9_st_simple 0|1             a plain soldier's screen (1): no next wave
+                                 clock while you live, no dots for the AI
+                                 units' ways, only the ore nodes near you,
+                                 and the commander's calm notices only in the
+                                 history (st_notices); a commander sees
+                                 everything. 0: everything for everybody.
+                                 H9's client.dll; saved
  st_notices                      the notices' history: the last 32, newest
                                  first, where the toasts stand (12 seconds,
                                  or until said again); in the Strategy window
@@ -6678,7 +6693,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  it reads how each side looks and four sides). H9's client.dll
  _h9stn                          the userinfo key through which the server
                                  learns whether this game shows Strategy's
-                                 notices (1 while cl_h9_st_notices is 1); a
+                                 notices (1 while cl_h9_st_notices is 1, 4
+                                 with cl_h9_st_ui 1: the goal and hints too); a
                                  game without it gets the old chat, centre
                                  and HUD lines. H9's client.dll
  cl_h9_arphud_mech 0|1           the MECH panel (1): the mech you pilot, its
@@ -8824,6 +8840,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       (cl_h9_st_chatsound) off here
  h9_veh_tank_reload        5.5        seconds a tank's cannon takes to load the next
                                       shell (1 to 30), for people, bots and AI crews
+ h9_veh_seat_notice        1          a seat's name and keys as a line at every
+                                      boarding: 1 to everybody, 2 not to a game
+                                      that shows them as a hint (st_guide.amxx
+                                      sets this on Strategy's maps), 0 never
  h9_veh_hatch_open         1          the gunners in the hatches of tank, APC and
                                       artillery and in the helicopters' doors can be
                                       shot; 0 not (docs\STRATEGY.txt 8.1)
@@ -9327,6 +9347,12 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_bot_classes            1          each side's bots are a mix of classes
                                       within st_class_limits, people first;
                                       0: all as tsm_bot_class says
+ st_goal                   1          each person's next goal as a line and a
+                                      marker on his screen (st_guide.amxx,
+                                      docs\STRATEGY.txt 15.11); 0 none; 2 bots
+                                      get one too (nothing is sent), for tests
+ st_hints                  1          cards with the keys the first times
+                                      something comes up; 0 none
  st_duty                   0 (cfg 1)  1: bot Medics go to the wounded of their
                                       side and bot Engineers to its damaged
                                       vehicles and buildings (st_duty.amxx);
