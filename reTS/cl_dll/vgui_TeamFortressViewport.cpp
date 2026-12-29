@@ -1498,6 +1498,10 @@ void TeamFortressViewport::ShowVGUIMenu(int iMenu)
 	if (gHUD.m_iIntermission && iMenu != MENU_INTRO)
 		return;
 
+	// H9: a Strategy map's own side window is up (h9_teamsel.cpp): TS's team menu does not come over it (Enter, closing the MOTD, brings it)
+	if (iMenu == MENU_TEAM && H9TeamSel_IsUp())
+		return;
+
 	// H9 rally mode: MENU_INTRO is the rally main menu, MENU_TEAM the car menu, MENU_CLASS Customise (vgui_H9RallyMenu.cpp). The MOTD at a join can
 	// come before the game knows it is rally mode: the stock window it brought up gives way to the main menu.
 	const bool rallyMenu = H9CarMenu_RallyMode() && (iMenu == MENU_INTRO || iMenu == MENU_TEAM || iMenu == MENU_CLASS);
