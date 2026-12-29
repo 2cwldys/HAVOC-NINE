@@ -8734,6 +8734,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       smoke; 0: flares against a missile only
  st_ai_groups              1          1: its men who are late for an attack follow
                                       it three together; 0: one by one
+ st_ai_pack                1          1: the men of an attack walk in fives, it
+                                      goes with 8 or more when the side has
+                                      them, a fifth of the side builds at the
+                                      most, and a crew leaves a vehicle that
+                                      will not last; 0: as before
  st_ai_help                1          1: its free men go to one of its people who
                                       is outnumbered; 0: they do not
  st_ai_classes             1          1: its bots' classes lean to the armour, men
@@ -9472,6 +9477,18 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  rcbot_st_aim              1          1: on Strategy's maps bots fire once their
                                       aim is on the target, and lead a moving
                                       one; 0: as soon as they see it
+ rcbot_st_aim_error        0.5        degrees a bot's hand is off a man on
+                                      Strategy's maps when it first sees him;
+                                      less the longer it does (rcbot_mm.dll)
+ rcbot_st_halt             1          1: on Strategy's maps a bot with a gun and a
+                                      man in its sights 450 units off or more
+                                      stands for up to 2.4 seconds to fire, then
+                                      goes on; 0: it fires as it runs
+                                      (rcbot_mm.dll)
+ rcbot_st_detour           1          1: on Strategy's maps bots walk round
+                                      buildings and parked vehicles that stand
+                                      in their way; 0: straight on, as before
+                                      (rcbot_mm.dll)
  rcbot_bursts              1          1: from 768 units on bots fire automatics in
                                       short bursts, by how much each gun kicks;
                                       0: they hold the trigger (rcbot_mm.dll)
@@ -9490,7 +9507,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       against vehicles and buildings, and
                                       st_antiveh gives it to them
                                       (rcbot_mm.dll)
- rcbot_st_wptfree          0          1: bots leave out waypoints that a
+ rcbot_st_wptfree          1          1: bots leave out waypoints that a
                                       building or a parked vehicle stands on
                                       (rcbot_mm.dll)
  st_empty_reset            60         a match with no person left is
