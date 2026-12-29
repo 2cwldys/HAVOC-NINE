@@ -59,6 +59,7 @@ void Add(int cls, int ent, const float* org, float nearRange, float loud, float 
 
 void H9Far_Init()
 {
+	CVAR_CREATE("cl_h9_st_blast", "1", FCVAR_ARCHIVE);           // Strategy: 1 a blast's fire is short and its smoke grey and thin (ts_particles.cpp), 0 as TS's
 	s_cv = CVAR_CREATE("cl_h9_st_farfire", "1", FCVAR_ARCHIVE); // Strategy: guns and explosions far away have their own dull, late sound; its volume, 0 off
 	CVAR_CREATE("cl_h9_st_gunfx", "1", FCVAR_ARCHIVE);           // Strategy's own ten guns: 1 a larger muzzle flash and tracers (ev_ts.cpp), 0 as TS's guns
 }
@@ -108,7 +109,7 @@ bool H9Far_Msg(int op, void* buf, int size)
 	const int ent = READ_SHORT();
 	float org[3];
 	for (float& o : org)
-		o = READ_COORD();
+		o = READ_SHORT(); // whole units: a coordinate stops at 4096
 	const int shots = READ_BYTE(), rate = READ_BYTE();
 	if (!READ_OK() || !H9Far_On() || shots < 1 || shots > 16 || rate < 1)
 		return true;

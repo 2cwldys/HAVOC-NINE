@@ -60,11 +60,12 @@ int main(int argc, char** argv)
 	{
 		const char *name, *text;
 		Rgb c;
-		bool action, box;
+		int tone;
+		bool box;
 		float k;
-	} say[] = {{"Mara Voss", "The lift is dead. Take the stairs behind the bar, I hold the door.", blue, false, true, 1}, {"", "Is anybody at the starport?", lit, false, true, 1},
-		{"Mara Voss", "hands over a sealed envelope", blue, true, true, 1}, {"Mara Voss", "Words alone, over the world", blue, false, false, 1}, {"Mara Voss", "The large size", blue, false, true, 1.45f},
-		{"", "The smallest", lit, false, true, 0.62f}};
+	} say[] = {{"Mara Voss", "The lift is dead. Take the stairs behind the bar, I hold the door.", blue, bubble2::TONE_PLAIN, true, 1}, {"", "Is anybody at the starport?", lit, bubble2::TONE_PLAIN, true, 1},
+		{"Mara Voss", "hands over a sealed envelope", blue, bubble2::TONE_ACTION, true, 1}, {"Mara Voss", "!! GET AWAY FROM THE PAD !!", blue, bubble2::TONE_SHOUT, true, 1}, {"Mara Voss", "Words alone, over the world", blue, bubble2::TONE_PLAIN, false, 1}, {"Mara Voss", "The large size", blue, bubble2::TONE_PLAIN, true, 1.45f},
+		{"", "The smallest", lit, bubble2::TONE_PLAIN, true, 0.62f}};
 	float px = 40;
 	for (const auto& s : say)
 	{
@@ -72,7 +73,7 @@ int main(int argc, char** argv)
 		bubble2::Fit(ui, s.name, s.text, 3, s.k, s.box, W * 0.3f, l);
 		CHECK(l.w <= W * 0.3f + 1 && l.n > 0);
 		const float y = H * 0.4f - l.h;
-		bubble2::Paint(ui, l, px, y, s.c, s.action);
+		bubble2::Paint(ui, l, px, y, s.c, s.tone);
 		const Pt tail[3] = {{px + l.w / 2 - ui.S(9), y + l.h}, {px + l.w / 2 + ui.S(9), y + l.h}, {px + l.w / 2, y + l.h + ui.S(9)}};
 		ui.Poly(tail, 3, s.c, 255);
 		px += l.w + 24;

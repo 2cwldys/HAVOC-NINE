@@ -1,4 +1,4 @@
-// H9 (CHANGE 58): round what was built in the way, on Strategy's maps. The rule alone, no engine in here: test\test_bot_detour.cpp.
+// H9 (CHANGE 63): round what was built in the way, on Strategy's maps. The rule alone, no engine in here: test\test_bot_detour.cpp.
 //
 // The waypoints and the drive net were made for the empty map. A building that goes up between two waypoints, or before the place a bot walks to,
 // stands in every walk through there: the bot ran against its wall until its order lapsed. The bot knows the boxes of what stands about (the same

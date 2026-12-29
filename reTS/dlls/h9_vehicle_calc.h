@@ -598,7 +598,7 @@ inline Type MakeTruck()
 }
 
 // The light buggy (8.9.7's stock Buggy: the buggy chassis, a Standard engine, an MG for the gunner; 1/0/0 plates). Fast, light (bullets
-// do half: 8.1), both seats open. Its model: export-weapons/strategy/vehicles/buggy (README.txt, source/rig.json): the crew are bodyparts.
+// do half: 8.1), all three seats open (the passenger sits beside the driver). Its model: export-weapons/strategy/vehicles/buggy (README.txt, source/rig.json): the crew are bodyparts.
 inline Type MakeBuggy()
 {
 	Type t;
@@ -644,13 +644,15 @@ inline Type MakeBuggy()
 	t.driverTurret = false;
 	t.nWeapons = 1;
 	t.weapons[0] = Wpn("Buggy MG", WPN_MG, ON_GUN, Make(8, 0, 85.4f), 33, 0, 1.0f / 9.0f, 0.022f, 0, 0, 3);
-	t.nSeats = 2;
+	t.nSeats = 3;
 #if H9_HATCH_MODELS
 	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(9.5f, 16, 59), Make(5, 16, 24), false, -1, 0, 0, true);
 	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_GUN, Make(-46.5f, 0, 95.7f), Make(-44, 0, 30), true, -1, 0, 0, true);
+	t.seats[2] = SeatOf("Passenger", ROLE_PASSENGER, ON_HULL, Make(9.5f, -16, 59), Make(5, -16, 24), false, -1, 0, 0, true);
 #else
 	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(8, 16, 62), Make(5, 16, 24), false, -1, 0, 0, true);
 	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_GUN, Make(-34, 0, 96), Make(-44, 0, 30), true, -1, 0, 0, true);
+	t.seats[2] = SeatOf("Passenger", ROLE_PASSENGER, ON_HULL, Make(8, -16, 62), Make(5, -16, 24), false, -1, 0, 0, true);
 #endif
 	t.drivePerFrame = 56.5f; // a wheel's turn (113 units round) in 2 seconds at framerate 1
 	t.seqIdle = 0;
@@ -1699,10 +1701,12 @@ inline const Exposed* ExposedOf(int type, int seat)
 		{TYPE_TRUCK, 1, false, ON_TURRET, {59, 0, 120}, {66, 0, 155}, 123.5f, 0, 35, 142, 0, 0},
 		{TYPE_BUGGY, 0, false, ON_HULL, {4, 16, 29}, {8, 16, 65}, 0, 0, 0, 0, 0, 0},
 		{TYPE_BUGGY, 1, false, ON_TURRET, {-44, 0, 40}, {-37, 0, 104}, 0, 0, 30, 96, 0, 0},
+		{TYPE_BUGGY, 2, false, ON_HULL, {4, -16, 29}, {8, -16, 65}, 0, 0, 0, 0, 0, 0},
 #else
 		{TYPE_TRUCK, 1, false, ON_TURRET, {57, 0, 113}, {56, 0, 147}, 123.5f, 0, 35, 142, 0, 0},
 		{TYPE_BUGGY, 0, false, ON_HULL, {1, 16, 28}, {4, 16, 66}, 0, 0, 0, 0, 0, 0},
 		{TYPE_BUGGY, 1, false, ON_TURRET, {-44, 0, 40}, {-40, 0, 100}, 0, 0, 30, 96, 0, 0},
+		{TYPE_BUGGY, 2, false, ON_HULL, {1, -16, 28}, {4, -16, 66}, 0, 0, 0, 0, 0, 0},
 #endif
 		{TYPE_TRUCK, 3, false, ON_HULL, {20, -30, 54}, {22, -30, 91}, 0, 0, 0, 0, 0, 0},
 		{TYPE_GUNSHIP, 2, false, ON_HULL, {16, 10, 43}, {16, 18, 79}, 0, 0, 0, 0, 90, 55},

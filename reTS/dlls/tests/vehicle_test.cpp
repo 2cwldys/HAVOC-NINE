@@ -505,11 +505,15 @@ static void TestGround()
 // The buggy (M3, third pass): its row, its speed, its open seats and the crew the model shows.
 static void TestBuggy()
 {
+	int w0[2];
 	const Type& b = TypeOf(TYPE_BUGGY);
 	Expect(TypeByClassname("h9_veh_buggy") == TYPE_BUGGY && TypeByName("Buggy") == TYPE_BUGGY, "h9_veh_buggy and \"buggy\" are the buggy");
-	Expect(b.drive == DRIVE_WHEELED && b.nSeats == 2 && b.seats[0].role == ROLE_DRIVER && b.seats[1].role == ROLE_GUNNER && b.seats[1].turret,
+	Expect(b.drive == DRIVE_WHEELED && b.nSeats == 3 && b.seats[0].role == ROLE_DRIVER && b.seats[1].role == ROLE_GUNNER && b.seats[1].turret,
 		"the buggy: a driver, and a gunner who lays its MG");
-	Expect(b.seats[0].open && b.seats[1].open, "both its seats are open (8.1)");
+	Expect(b.seats[2].role == ROLE_PASSENGER && !b.seats[2].turret && KeySeats(b) == 3 && Near(b.seats[2].sit.y, -b.seats[0].sit.y, 0.01f), "and a passenger beside the driver");
+	SeatWeapons(b, 0b111, 2, w0);
+	Expect(w0[0] < 0 && w0[1] < 0, "who fires nothing");
+	Expect(b.seats[0].open && b.seats[1].open && b.seats[2].open, "its seats are open (8.1)");
 	Expect(Near(b.bulletScale, 0.5f, 0.001f), "bullets do half to it (st_vdmg_bullet_light, 8.1)");
 	Expect(Near(TypeTop(b), 975, 1), "the stock buggy: 900 x (1.25 - 0.5 x 1/3) = 975, the fastest");
 	Expect(TypeTop(b) > TypeTop(TypeOf(TYPE_APC)) && b.mass < TypeOf(TYPE_TRUCK).mass, "faster than the APC, lighter than the truck");
@@ -524,7 +528,7 @@ static void TestBuggy()
 	Expect(w[0] == 0 && b.weapons[0].kind == WPN_MG, "its gunner fires the MG");
 	SeatWeapons(b, 0b01, 0, w);
 	Expect(w[0] < 0, "nor does the driver alone (no driverTurret)");
-	Expect(CrewBody(b, 0) == 0 && CrewBody(b, 0b01) == 1 && CrewBody(b, 0b10) == 2 && CrewBody(b, 0b11) == 3, "the crew shown: driver + 2 x gunner");
+	Expect(CrewBody(b, 0) == 0 && CrewBody(b, 0b01) == 1 && CrewBody(b, 0b10) == 2 && CrewBody(b, 0b11) == 3 && CrewBody(b, 0b100) == 0, "the crew shown: driver + 2 x gunner");
 	Expect(CrewBody(TypeOf(TYPE_APC), 0xff) == 0, "a closed vehicle shows no crew");
 	// a round into the open seats: the driver's head and body, a near miss, the bonnet
 	const V3 sit = b.seats[0].sit, eye = b.seats[0].eye;
@@ -1074,7 +1078,7 @@ static void TestRiders()
 #else
 	Expect(!ExposedOf(TYPE_TANK, 2) && !ExposedOf(TYPE_APC, 1) && !ExposedOf(TYPE_ARTY, 1) && !ExposedOf(TYPE_HELI, 2), "nobody can be shot where nobody is drawn");
 #endif
-	for (int type = 1; type <= TYPE_GUNSHIP; type++)
+	for (int type = 1; type <= TYPE_VTOL; type++)
 		for (int s = 0; HasRow(type) && s < TypeOf(type).nSeats; s++)
 			if (const Exposed* x = ExposedOf(type, s))
 				Expect(RiderChest(*x).z > x->rim && RiderChest(*x).z < x->high.z, "a rider's chest is over his hatch's rim");
@@ -1082,8 +1086,10 @@ static void TestRiders()
 	Expect(!Struck(TYPE_TRUCK, 1, Make(1000, 0, 132), Make(-1000, 0, 132)) && Struck(TYPE_TRUCK, 1, Make(1000, -13, 132), Make(-1000, -13, 132), 90), "the truck gunner's shield is where his gun points");
 	// the doors
 	Expect(!Struck(TYPE_GUNSHIP, 2, Make(900, 10, 60), Make(-900, 10, 60)), "the gunship's door gunner: not through the nose");
+	Expect(!ExposedOf(TYPE_VTOL, 0) && !ExposedOf(TYPE_VTOL, 1) && !TypeOf(TYPE_VTOL).seats[0].open && !TypeOf(TYPE_VTOL).seats[1].open, "the VTOL's two sit under a closed canopy: nobody to shoot at");
 	Expect(Struck(TYPE_BUGGY, 0, Make(800, 16, 50), Make(-800, 16, 50)), "the buggy's driver from ahead");
-	for (int type = 1; type <= TYPE_GUNSHIP; type++)
+	Expect(Struck(TYPE_BUGGY, 2, Make(800, -16, 50), Make(-800, -16, 50)) && !Struck(TYPE_BUGGY, 2, Make(800, 16, 50), Make(-800, 16, 50)), "and its passenger beside him");
+	for (int type = 1; type <= TYPE_VTOL; type++)
 		for (int s = 0; HasRow(type) && s < TypeOf(type).nSeats; s++)
 			if (TypeOf(type).seats[s].open)
 				Expect(ExposedOf(type, s) != nullptr, "every open seat has what shows of its rider");

@@ -574,7 +574,7 @@ class Job(object):
         self.title = game_text(pack.get('title') or '', 60) or self.name
         self.preview = good_preview(pack.get('preview'))
         # to show only, as the title: which HAVOC 9 its author says it is for, and the author's name on havoc9.org
-        fits = [v if isinstance(v, str) and re.fullmatch(r'[0-9]{1,3}(\.[0-9]{1,3}){1,2}', v) else '' for v in (pack.get('madeFor'), pack.get('worksTo'))]
+        fits = [v if isinstance(v, str) and re.fullmatch(r'[0-9]{1,3}(\.[0-9]{1,3}){1,2}[a-z]?', v) else '' for v in (pack.get('madeFor'), pack.get('worksTo'))]
         self.fits = fits[0] + (' to ' + fits[1] if fits[0] and fits[1] and fits[1] != fits[0] else '')
         self.maker = game_text(pack.get('by') if isinstance(pack.get('by'), str) else '', 40)
 

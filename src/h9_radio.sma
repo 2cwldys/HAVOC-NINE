@@ -121,7 +121,7 @@ public plugin_init()
 	cvar_enabled = register_cvar( "h9_radio", "0" );          // 0 = stock: this plugin does nothing
 	cvar_ambient = register_cvar( "h9_radio_ambient", "1" );  // 1 = this plugin drives the rotation
 	cvar_default = register_cvar( "h9_radio_default", "" );   // station tuned for a joining player
-	cvar_volume  = register_cvar( "h9_radio_volume", "0.8" ); // applied client side as MP3volume
+	cvar_volume  = register_cvar( "h9_radio_volume", "0" );   // 0 = the player's own MP3Volume is left alone; above 0 it is set to this at every track
 
 	register_clcmd( "say",      "cmd_say" );
 	register_clcmd( "say_team", "cmd_say" );
@@ -352,6 +352,11 @@ public cmd_say( id )
 
 	if( equali( arg, "ambient" ) || equali( arg, "music" ))
 	{
+		if( music_off( id ))
+		{
+			client_print( id, print_chat, "[H9] You have the ambient music off. Type tsm_music 1 in the console to have it back." );
+			return PLUGIN_HANDLED;
+		}
 		start_ambient_for( id );
 		client_print( id, print_chat, "[H9] Ambient music on." );
 		return PLUGIN_HANDLED;
@@ -462,7 +467,9 @@ set_volume( id )
 {
 	new Float:vol = get_pcvar_float( cvar_volume );
 
-	if( vol < 0.0 ) vol = 0.0;
+	// 0: the volume is the player's own setting (his menu, MP3Volume) and nobody else's
+	if( vol <= 0.0 )
+		return;
 	if( vol > 1.0 ) vol = 1.0;
 
 	client_cmd( id, "MP3Volume %f", vol );
@@ -504,7 +511,7 @@ radio_off( id )
 	if( get_pcvar_num( cvar_ambient ) && g_music_cur != -1 )
 	{
 		start_ambient_for( id );
-		client_print( id, print_chat, "[H9] Radio off, ambient music back on." );
+		client_print( id, print_chat, music_off( id ) ? "[H9] Radio off." : "[H9] Radio off, ambient music back on." );
 	}
 	else
 	{
@@ -515,10 +522,31 @@ radio_off( id )
 
 // ---------------------------------------------------------------- ambient rotation
 
-start_ambient_for( id )
+/// He has turned the ambient music off: tsm_music 0, which ts_matchmode keeps in his userinfo. A station he tunes himself still plays.
+bool:music_off( id )
+{
+	new v[4];
+	get_user_info( id, "tsm_music", v, charsmax( v ));
+	return v[0] && !str_to_num( v );
+}
+
+/// ts_matchmode (callfunc): he has just turned the ambient music on again, and his userinfo does not say so yet
+public music_back( id )
+{
+	if( get_pcvar_num( cvar_enabled ) && get_pcvar_num( cvar_ambient ) && tsm_music_wanted() && g_source[id] != SRC_RADIO )
+		start_ambient_for( id, true );
+}
+
+start_ambient_for( id, bool:asked = false )
 {
 	if( !is_user_connected( id ) || is_user_bot( id ))
 		return;
+
+	if( !asked && music_off( id ))
+	{
+		g_source[id] = SRC_OFF;
+		return;
+	}
 
 	if( g_music_cur < 0 || g_music_cur >= sizeof g_music_mp3 )
 		return;

@@ -1,0 +1,64 @@
+diff --git a/menus/CustomGame.cpp b/menus/CustomGame.cpp
+--- a/menus/CustomGame.cpp
++++ b/menus/CustomGame.cpp
+@@ -232,6 +232,7 @@ private:
+ 	void GetNo( void ) { getting = false; answered = true; EngFuncs::ClientCmd( true, "h9_modget no\n" ); }
+ 	void GetStop( void ) { EngFuncs::ClientCmd( true, "h9_modget stop\n" ); }
+ 	void GetSeen( void );
++	void GetAgain( void );
+ 	void Update( void );
+ 
+ 	class CPanel : public CMenuBaseItem
+@@ -254,6 +255,7 @@ private:
+ 	CMenuH9Button onoff, up, down, remove, back, self, update, showfiles; // of the picked mod
+ 	CMenuH9Button folder;                                   // the same, beside its name
+ 	CMenuH9Button stop;                                     // while one is being fetched
++	CMenuH9Button again;                                    // when it did not come
+ 	CMenuH9Button restart, alloff, removeall;
+ 	CMenuH9Button link;                                     // Browse, while the game is not linked
+ 	CMenuH9Button webopen, website;                         // Browse, while its page is not there
+@@ -694,6 +696,17 @@ void CMenuCustomGame::GetSeen( void )
+ 		EngFuncs::ClientCmd( true, "h9_modget seen\n" );
+ }
+ 
++// the one that did not come, once more
++void CMenuCustomGame::GetAgain( void )
++{
++	char cmd[64];
++
++	if( strcmp( get.step, "failed" ) || get.id <= 0 || get.version <= 0 )
++		return;
++	snprintf( cmd, sizeof( cmd ), "h9_modget get %d %d\n", get.id, get.version );
++	EngFuncs::ClientCmd( true, cmd );
++}
++
+ void CMenuCustomGame::Update( void )
+ {
+ 	char cmd[64];
+@@ -876,6 +889,7 @@ void CMenuCustomGame::Refresh( void )
+ 	folder.SetVisibility( there );
+ 	files.SetVisibility( there && listed );
+ 	stop.SetVisibility( shown != TAB_FULL && !strcmp( get.step, "busy" ));
++	again.SetVisibility( shown != TAB_FULL && !strcmp( get.step, "failed" ));
+ 	restart.SetVisibility( in );
+ 	alloff.SetVisibility( in );
+ 	removeall.SetVisibility( in );
+@@ -961,7 +975,7 @@ void CMenuCustomGame::Place( void )
+ 	files.CalcSizes();
+ 	files.Scroll( 0 );
+ 
+-	CMenuH9Button *foot[] = { &done, &load, &go2url, &restart, &alloff, &removeall, &stop };
++	CMenuH9Button *foot[] = { &done, &load, &go2url, &restart, &alloff, &removeall, &stop, &again };
+ 	x = 72;
+ 	for( CMenuH9Button *b : foot )
+ 	{
+@@ -1276,6 +1290,9 @@ void CMenuCustomGame::_Init( void )
+ 	stop.Set( L( "Stop" ), L( "What has come so far stays, and the next try goes on from there" ));
+ 	stop.onReleased = VoidCb( &CMenuCustomGame::GetStop );
+ 	AddItem( stop );
++	again.Set( L( "Try again" ), L( "Fetches this mod once more" ));
++	again.onReleased = VoidCb( &CMenuCustomGame::GetAgain );
++	AddItem( again );
+ 
+ 	for( int i = 0; i < modListModel.GetRows(); i++ )
+ 	{

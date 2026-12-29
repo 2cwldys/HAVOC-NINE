@@ -286,8 +286,11 @@ native st_zone_taker(zone);
 native st_zone_progress(zone);
 
 /** Whether men of a side may come back at a zone now (St_ZoneSpawn: its own, held for a while, nobody taking it, no enemy near). Always 0 with
- * st_zone_spawns 0. Who comes back there is another matter: bots only, and only where their AI commander sends them (st_ai_zone). */
+ * st_zone_spawns 0. Who comes back there is another matter: bots where their AI commander sends them (st_ai_zone), people where they picked it. */
 native st_zone_opens(zone, side);
+
+/** For people's picks (st_zone_spawns_people): ST_ZSW_OPEN, or why nobody comes back at a zone now (st_rules.inc). ST_ZSW_NOT with either cvar 0. */
+native st_zone_spawn_why(zone, side);
 
 /**
  * st_zones: how many enemy buildings standing in a zone keep a side from moving it now (12.2, st_zone_buildings), and the nth of them
@@ -404,7 +407,8 @@ native st_spawn_report(spawn, bool:ready);
 /** A side's spawn points that a player could respawn at now, into out (at most max). Returns how many. */
 native st_spawn_list(side, out[], max);
 
-/** A spawn point's side, kind, ready state and place. 1 when there is such a point. */
+/** A spawn point's side, kind, ready state and place. 1 when there is such a point. A held zone people may pick has one too: handle ST_SPAWN_ZONES +
+ * the zone's, kind ST_SPAWN_ZONE, ready while it is open. st_spawn_list does not name them: no side respawns for its zones alone. */
 native st_spawn_info(spawn, &side, &kind, &bool:ready, Float:origin[3]);
 
 /** Whether a side can respawn now: it has a ready barracks and, in the credits mode, the credits for one (or, with st_base_respawn 1, the match is not yet in play). */
@@ -826,7 +830,7 @@ native st_seat_busy(bot);
 #define ST_VEH_TANK     1
 #define ST_VEH_APC      2
 #define ST_VEH_TRUCK    3
-#define ST_VEH_BUGGY    4   // the light buggy (M3's third pass): driver and a gunner on its MG, both seats open
+#define ST_VEH_BUGGY    4   // the light buggy (M3's third pass): driver, a gunner on its MG and a passenger beside the driver, all seats open
 #define ST_VEH_ARTY     5   // the self-propelled artillery (8.4): deploys, fires on an arc at its gunner's aim or the side's marks
 #define ST_VEH_HELI     6   // the helicopter (M4, reTS TYPE_HELI h9_veh_heli)
 #define ST_VEH_WALKER   7   // the Mech walker (8.5): st_mech.amxx's h9_veh_walker, no reTS entity; its pilot is a player wearing the Mech
@@ -850,6 +854,12 @@ native st_vehicle_spawn(const type[], side, const Float:origin[3], Float:yaw = 0
 
 /** Takes a vehicle away now (a wreck too), its crew put out beside it first. 1 when ent was a vehicle. */
 native st_vehicle_despawn(ent);
+
+/**
+ * A vehicle that was made neutral (side 0) goes to a side: 1 when it is that side's now, 0 when it is another side's, or in another side's hands. A
+ * neutral one is also the side's whose crew sits in it, and nobody's again a minute after the last one left. Not a walker, not a wreck.
+ */
+native st_vehicle_claim(ent, side);
 
 /** The highest handle in the table (handles run 1 to it); 0 for none. */
 native st_vehicle_max();

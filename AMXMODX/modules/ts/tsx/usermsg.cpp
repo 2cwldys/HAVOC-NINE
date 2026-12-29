@@ -180,7 +180,8 @@ void Client_TSHealth_End(void* mValue){
 		pAttacker->saveHit( mPlayer , StatsSlot(weapon) , damage, aim );
 	}
 	else {
-		const char *szCName = STRING(enemy->v.classname); // H9: read where it stands; a copy into 16 bytes stopped the server at a longer class name
+		// H9: read where it lies. It was copied into 16 bytes, and reTS's light rocket ("h9_mechrocket_light") is longer: the server ended.
+		const char *szCName = STRING(enemy->v.classname);
 
 		if ( szCName[0] == 'g' ) { 
 			if ( enemy->v.owner && enemy->v.owner->v.flags & (FL_CLIENT | FL_FAKECLIENT) ){ 

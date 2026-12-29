@@ -1772,12 +1772,16 @@ stock St_TruckDriver(commander)
 #define ST_ROLE_GUN        3    // a gun of his own (the tank's commander and his pintle MG)
 #define ST_ROLE_PASSENGER  4    // rides; fires nothing
 
-/// The seats of a vehicle type (ST_FVEH_*): the tank 3, the APC 8, the truck 4, the buggy and the artillery 2, what flies 6, the VTOL 2 (reTS's h9_vehicle_calc.h).
+/// The seats of a vehicle type (ST_FVEH_*): the tank 3, the APC 8, the truck 4, the buggy 3, the artillery 2, what flies 6, the VTOL 2 (reTS's h9_vehicle_calc.h).
 stock St_VehSeats(type)
 {
-	if (type == ST_FVEH_BUGGY || type == ST_FVEH_ARTY)
+	if (type == ST_FVEH_ARTY)
 	{
 		return 2;
+	}
+	if (type == ST_FVEH_BUGGY)
+	{
+		return 3;   // the passenger beside the driver
 	}
 	if (type == ST_FVEH_WALKER)
 	{
@@ -1831,14 +1835,14 @@ stock St_VehSeatRole(type, seat)
 
 /*
  * The seat an AI unit takes in a vehicle (8.10.7): the passengers' first, then the gunners' (the gunner, then a gun of his own),
- * then the driver's only when driver is true (this pass: never). In what flies the guns come first (8.11.8). occupied: the seats taken, a bit
+ * then the driver's only when driver is true (this pass: never). In what flies and in the buggy the guns come first (8.11.8). occupied: the seats taken, a bit
  * each (bit 0 seat 1); held: seats kept for someone else (the same bits). 0 when none is free.
  */
 stock St_AiSeat(type, occupied, held, bool:driver)
 {
 	new taken = occupied | held;
 	new s = 0;
-	if (St_TypeFlies(type))
+	if (St_TypeFlies(type) || type == ST_FVEH_BUGGY)
 	{
 		s = St_AiGunSeat(type, taken);
 	}

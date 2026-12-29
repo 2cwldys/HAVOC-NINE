@@ -4,6 +4,7 @@
 #include <ApolloRP_Chat>
 #include <tsx>
 #include <tsfun>
+#include <ApolloRP_H9Slots>
 #include <sqlx>
 #include <fakemeta>
 #include <hamsandwich>
@@ -745,8 +746,10 @@ public H9Guns_Use(id,item)
 		for(new i;i < TSWS_SIZE;i++)
 			info[i] = g_S[id][n][R_STATE + i]
 
-		new made = gun_gear_make(id,g_S[id][n][R_WEAPON],info[TSWS_ATTACH])
-		if(made == 2)
+		new made = gun_gear_make(id,g_S[id][n][R_WEAPON],info[TSWS_ATTACH]),name[33]
+		if(!made)
+			ARP_GetItemName(item,name,32)
+		if(made == 2 || (!made && !gun_owns(id,g_S[id][n][R_WEAPON]) && h9_slots_refuse(id,g_S[id][n][R_WEAPON],name)))
 			ARP_SetUserItemNum(id,item,ARP_GetUserItemNum(id,item) + 1)
 		else if(made == 1)
 			gun_forget(id,n)

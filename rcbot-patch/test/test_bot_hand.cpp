@@ -90,6 +90,12 @@ int main(int argc, char** argv)
 		q.look(holds(0, 0, 0), true, true, 10.0f);
 		is(q.look(holds(0, 0, 0), true, true, 11.0f).type == 22, "1 s with an enemy in sight");
 	}
+	// the reload key: guns and launchers, never bare hands, a blade, a grenade or the flashlight (there it blocks, or does nothing)
+	for (int t : { 0, 24, 25, 34, 35, 46 })
+		is(!reloads(holds(t, 0, 30)), "nothing to load in it");
+	for (int t : { 1, 13, 22, 36, 38, 39, 41, 42, 45 })
+		is(reloads(holds(t, 0, 30)), "a gun is loaded");
+	is(reloads(Read()), "a hand not read: as before");
 	// a tool in hand (the torch, the medpack) is let be
 	{
 		State s = kitOf({ 5, 22, 47 });

@@ -58,6 +58,7 @@
 #include "extdll.h"
 #include "util.h"
 #include "cbase.h"
+#include "ts_weapon_info.h" // TS_StrategyToolsHere
 #include "monsters.h"
 #include "weapons.h"
 #include "player.h"
@@ -66,6 +67,7 @@
 #include "decals.h"
 #include "ts_utils.h" // TSExplosion
 #include "ts_gamerules.h" // TSGameRules: the sides' models
+#include "ts_weapons.h"   // TSHeldType, TSDrawAgain
 #include "h9_gore.h"  // H9Gore_Burst
 #include "h9_vehicle.h"
 #include "h9_towerman.h"
@@ -77,6 +79,7 @@
 #include "h9_heli_move.h" // the helicopter's flight (DRIVE_AIR; mp.dll change 115); its half of CH9Vehicle is h9_heli_server.h, at this file's end
 #include "usercmd.h"
 #include "in_buttons.h"
+#include "h9_farspot.h" // H9: places past 4096 units
 
 #include <math.h>
 #include <stdio.h>
@@ -124,7 +127,7 @@ void H9Vehicle_Messages()
 	g_iH9VehMsg = REG_USER_MSG("H9Veh", -1);
 	g_iH9VehHudMsg = REG_USER_MSG("H9VehHud", -1);
 	g_iH9VehStMsg = REG_USER_MSG("H9VehSt", -1);
-	g_iH9BlastMsg = REG_USER_MSG("H9Blast", 8);
+	g_iH9BlastMsg = REG_USER_MSG("H9Blast", -1);
 	g_iH9VehCrewMsg = REG_USER_MSG("H9VehCrew", -1);
 	s_iFireMsg = REG_USER_MSG("H9VehFire", 13);
 	s_iSpecMsg = REG_USER_MSG("H9VehSpec", 7);
@@ -544,7 +547,7 @@ void CH9VehShell::Detonate(const Vector& at, const Vector& normal, CBaseEntity* 
 	WRITE_COORD(blast.z);
 	WRITE_SHORT(s_a.boom);
 	WRITE_BYTE((int)Clamp(m_flRadius * (m_bArc ? 0.28f : 0.25f), 10, m_bArc ? 140 : 80)); // tenths
-	WRITE_BYTE(m_bArc ? 11 : 15);
+	WRITE_BYTE(m_bArc ? 11 : TS_StrategyToolsHere() ? 24 : 15); // the artillery's hangs; Strategy: the others are over in half a second (docs/STRATEGY.txt 10.2k)
 	WRITE_BYTE(TE_EXPLFLAG_NOSOUND);
 	MESSAGE_END();
 	if (m_bArc)
@@ -695,6 +698,7 @@ public:
 	void Clang(); // the metal sound of a hit, a wreck's too
 	bool SeatOpen(int seat) const; // its rider can be hurt (8.1)
 	int StruckRider(const Vector& start, const Vector& end, float& share, bool& head); // the seat whose rider the round's way strikes first, -1 none
+	bool RiderFrom(int seat, const Vector& eye, const edict_t* pIgnore, Vector& at);
 	CBasePlayer* CrewAt(int seat) { return Crew(seat); }
 	int Kind() const { return m_iType; }
 	bool Smoked() const; // in its own smoke (its flares): nothing locks on or lays on it
@@ -818,6 +822,7 @@ private:
 	string_t m_iszDesign = 0;
 	// crew
 	EHANDLE m_hCrew[MAX_VEH_SEATS];
+	int m_iHeld[MAX_VEH_SEATS] = {}; // the weapon each held as he got in: in his hands again as he gets out
 	int m_iLastButtons[MAX_VEH_SEATS] = {};
 	bool m_bUsePressed[MAX_VEH_SEATS] = {};
 	int m_iCrewSent[MAX_VEH_SEATS] = {}; // what H9VehCrew last said of each seat, and when it says it again
@@ -1484,6 +1489,7 @@ bool CH9Vehicle::Board(CBasePlayer* pPlayer, int seat)
 		return false;
 	m_hCrew[seat] = pPlayer;
 	pPlayer->m_pTank = this;
+	m_iHeld[seat] = TSHeldType(pPlayer);
 	if (pPlayer->m_pActiveItem)
 		pPlayer->m_pActiveItem->Holster();
 	pPlayer->pev->weaponmodel = 0;
@@ -1654,6 +1660,7 @@ void CH9Vehicle::Leave(CBasePlayer* pPlayer, bool dead)
 		pPlayer->pev->takedamage = DAMAGE_AIM;
 		pPlayer->pev->angles = Vector(0, pPlayer->pev->v_angle.y, 0);
 		pPlayer->pev->fixangle = 1;
+		TSDrawAgain(pPlayer, m_iHeld[seat]);
 		pPlayer->EquipWeapon();
 	}
 	else if (h9_veh_crew_bodies.value != 0 && !m_bWreck)
@@ -1682,6 +1689,7 @@ bool CH9Vehicle::SwitchSeat(CBasePlayer* pPlayer, int seat)
 		return false;
 	m_hCrew[seat] = pPlayer;
 	m_hCrew[from] = NULL;
+	m_iHeld[seat] = m_iHeld[from];
 	pPlayer->pev->takedamage = SeatOpen(seat) ? DAMAGE_AIM : DAMAGE_NO;
 	m_iLastButtons[seat] = pPlayer->pev->button;
 	m_bUsePressed[seat] = false;
@@ -2273,6 +2281,74 @@ bool H9Veh_RiderTrace(const Vector& start, const Vector& end, const edict_t* pIg
 		struck = true;
 	}
 	return struck;
+}
+
+// Where to aim from eye at this seat's rider so that a bullet strikes him and not the steel: his chest, else (behind a shield, a rim) his head.
+bool CH9Vehicle::RiderFrom(int seat, const Vector& eye, const edict_t* pIgnore, Vector& at)
+{
+	CBaseEntity* p = SeatOpen(seat) && !m_bWreck ? RiderAt(seat) : NULL;
+	const Exposed* x = p && p->IsAlive() ? ExposedOf(m_iType, seat) : NULL;
+	if (!x)
+		return false;
+	for (const float up : {0.72f, 0.94f})
+	{
+		V3 m = Make(x->low.x + (x->high.x - x->low.x) * up, x->low.y + (x->high.y - x->low.y) * up, x->low.z + (x->high.z - x->low.z) * up);
+		if (const Swivel* w = SwivelOf(m_iType, seat))
+			m = TurnYaw(m, w->ring, m_sw[seat].yaw);
+		at = World(Mounted(T(), x->on, m, m_tu.yaw, 0));
+		float share = 0;
+		bool head = false;
+		if (StruckRider(eye, eye + (at - eye) * 1.05f, share, head) != seat)
+			continue;
+		TraceResult tr;
+		UTIL_TraceLine(eye, at, dont_ignore_monsters, const_cast<edict_t*>(pIgnore), &tr);
+		if (tr.flFraction >= 1.0f || tr.pHit == edict() || tr.flFraction >= share)
+			return true;
+	}
+	return false;
+}
+
+// For the bots (rcbot, CHANGE 61): who of a vehicle's people, or at a tower's gun, can be hit from pEye, and where. The one at a gun first, then the
+// driver, then a passenger. His seat + 1, a tower's man 1; 0 nobody.
+extern "C" DLLEXPORT int H9_ExposedAt(const edict_t* pEnt, const float* pEye, const edict_t* pSelf, float* pAt)
+{
+	if (!pEnt || pEnt->free || !pEye || !pAt)
+		return 0;
+	const Vector eye(pEye[0], pEye[1], pEye[2]);
+	Vector at;
+	int found = 0, best = -1;
+	if (CBaseEntity* pMan = H9TowerMan_Of(pEnt))
+	{
+		at = pMan->Center();
+		TraceResult tr;
+		UTIL_TraceLine(eye, at, dont_ignore_monsters, const_cast<edict_t*>(pSelf), &tr);
+		found = tr.flFraction >= 1.0f || tr.pHit == pMan->edict() ? 1 : 0;
+	}
+	for (int i = 0; i < s_nVehList && !found; i++)
+	{
+		CBaseEntity* pEntity = s_vehList[i];
+		if (!pEntity || pEntity->edict() != pEnt)
+			continue;
+		CH9Vehicle* v = static_cast<CH9Vehicle*>(pEntity);
+		const Type& t = TypeOf(v->Kind());
+		int seatOf = 0;
+		for (int seat = 0; seat < t.nSeats && seat < MAX_VEH_SEATS; seat++)
+		{
+			const int role = t.seats[seat].role, rank = role == ROLE_GUNNER || role == ROLE_COMMANDER ? 2 : (role == ROLE_DRIVER ? 1 : 0);
+			Vector where;
+			if (rank > best && v->RiderFrom(seat, eye, pSelf, where))
+			{
+				best = rank;
+				at = where;
+				seatOf = seat + 1;
+			}
+		}
+		found = seatOf;
+		break;
+	}
+	if (found)
+		pAt[0] = at.x, pAt[1] = at.y, pAt[2] = at.z;
+	return found;
 }
 
 float H9Veh_BlastShare(CBaseEntity* pEntity, const TraceResult& tr)
@@ -3707,6 +3783,7 @@ static void GroundBlast(edict_t* pVehicle, const Vector& muzzle, const Vector& d
 	WRITE_COORD(tr.vecEndPos.z);
 	WRITE_BYTE((int)(yaw * 256.0f / 360.0f) & 255);
 	WRITE_BYTE((int)Clamp(k * (1.0f - 0.4f * tr.flFraction) * 100.0f, 1, 250));
+	H9FarSpot_Write(tr.vecEndPos);
 	MESSAGE_END();
 }
 

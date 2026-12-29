@@ -10,19 +10,29 @@
 
   const mb = (n) => (n >= 1073741824 ? (n / 1073741824).toFixed(1) + " GB" : Math.max(0.1, n / 1048576).toFixed(n < 10485760 ? 1 : 0) + " MB");
   const many = (n) => n.toLocaleString("en") + (n === 1 ? " model" : " models");
-  const say = (text) => { $("modelsSay").textContent = text; $("modelsSay").hidden = !text; };
+  const say = (text, retry) => {
+    $("modelsSay").textContent = text;
+    $("modelsSay").hidden = !text;
+    if (!retry) return;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn btn-ghost";
+    b.textContent = "Try again";
+    b.addEventListener("click", () => { say(""); retry(); });
+    $("modelsSay").append(" ", b);
+  };
   const mod = () => (state.id ? game.of(state.id) : null);
   const busy = () => { const m = mod(); return waiting || (!!m && m.state === "busy"); };
 
   async function call(method, query, body) {
     try {
-      const r = await fetch("/api/mods/goldmine" + query, { method, credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) }, body: body && JSON.stringify(body) });
+      const r = await (method === "GET" ? game.patient : fetch)("/api/mods/goldmine" + query, { method, credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) }, body: body && JSON.stringify(body) });
       return { ok: r.ok, status: r.status, data: (await r.json().catch(() => null)) || {} };
     } catch (e) {
       return { ok: false, status: 0, data: {} };
     }
   }
-  const trouble = (r) => r.data.message || "The site is not answering. Try again in a minute.";
+  const trouble = (r) => r.data.message || "havoc9.org did not answer.";
 
   // ---- cards ----
 
@@ -63,6 +73,7 @@
     $("modelsAdd").hidden = !still || !add.length;
     $("modelsDrop").hidden = !still || !drop.length;
     $("modelsClear").hidden = !still || !list.length;
+    $("modelsAgain").hidden = !still || !!list.length || !m || !game.again(state.id, true);
     $("modelsAll").disabled = !still;
     $("modelsMineText").textContent = "Only those in my game (" + have.size + ")";
     const left = (window.goldExtra.list || []).filter((x) => !have.has(x[0]) && !own.has(x[0]) && !no.has(x[0])).length;
@@ -107,6 +118,7 @@
   $("modelsAdd").addEventListener("click", () => change([...chosen].filter((n) => !have.has(n)), []));
   $("modelsDrop").addEventListener("click", () => change([], [...chosen].filter((n) => have.has(n))));
   $("modelsClear").addEventListener("click", () => { chosen.clear(); repaint(); });
+  $("modelsAgain").addEventListener("click", () => { asked = ""; game.again(state.id); repaint(); });
   $("modelsAll").addEventListener("click", () => change("all", []));
   $("modelsMine").addEventListener("change", () => window.goldExtra.refresh());
 
@@ -143,7 +155,7 @@
       say(r.data.known ? "" : "The models in this game were picked with another account. What you install here takes their place.");
     } else {
       read = -1;
-      say(r.data.error === "terms" || r.status === 403 ? "Read the terms under All mods and say yes to them; then you can install models here." : trouble(r));
+      say(r.data.error === "terms" || r.status === 403 ? "Read the terms under All mods and say yes to them; then you can install models here." : trouble(r), r.data.error === "terms" || r.status === 403 ? null : look);
     }
     have = new Set(state.have);
     own = new Set(state.own);
@@ -158,8 +170,12 @@
     inGame = await game.start(() => look());
     if (!inGame) return say("To install models, open Browse Content in the game's main menu and choose Models.");
     // the mod's number comes with the first answer, and then what the game has of it can be asked for
-    const r = await call("GET", "");
-    if (r.ok) state = { ...r.data, have: [] };
-    return look();
+    const begin = async () => {
+      const r = await call("GET", "");
+      if (!r.ok && !r.data.error) return say(trouble(r), begin);
+      if (r.ok) state = { ...r.data, have: [] };
+      return look();
+    };
+    return begin();
   })();
 })();

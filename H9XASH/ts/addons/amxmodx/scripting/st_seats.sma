@@ -21,7 +21,7 @@
 
 #define ST_PEOPLE  129     // player ids 1..128
 
-new const g_count[]  = { 0, 3, 8, 4, 2, 2, 6, 1, 6, 2, 2 };   // seats of a type, as st_menu
+new const g_count[]  = { 0, 3, 8, 4, 3, 2, 6, 1, 6, 2, 2 };   // seats of a type, as st_menu
 new const g_names[][] = { "", "Tank", "APC", "Truck", "Buggy", "Artillery", "Helicopter", "Mech walker", "Gunship", "Supply truck", "VTOL gunship" };
 
 new g_cv_take, g_cv_call, g_cv_radius, g_cv_cool;
@@ -120,7 +120,7 @@ public plugin_end()
 
 /* ---- what is where ------------------------------------------------------------------------------------------------------------ */
 
-/// The vehicle's type and crew bits when it stands and is the player's side's, else 0.
+/// The vehicle's type and crew bits when it stands and is the player's side's, else 0. Nobody's becomes his side's (st_vehicle_claim).
 own_vehicle(id, ent, &crew)
 {
 	if (!st_active() || ent <= g_maxplayers || !pev_valid(ent) || !is_user_alive(id))
@@ -129,7 +129,7 @@ own_vehicle(id, ent, &crew)
 	}
 	new h = st_vehicle_of(ent);
 	new vent, type, side, bool:alive, taken, Float:hp, Float:maxhp;
-	if (!h || !st_vehicle_info(h, vent, type, side, alive, taken, hp, maxhp) || !alive || side != st_side(id) || type < 1 || type == ST_VEH_WALKER || type > ST_VEH_TYPES)
+	if (!h || !st_vehicle_info(h, vent, type, side, alive, taken, hp, maxhp) || !alive || (side != st_side(id) && (side || !st_vehicle_claim(ent, st_side(id)))) || type < 1 || type == ST_VEH_WALKER || type > ST_VEH_TYPES)
 	{
 		return 0;
 	}
@@ -165,12 +165,17 @@ his_vehicle(id)
 		return ent;
 	}
 	new list[ST_VEH_MAX];
-	new n = st_vehicle_list(st_side(id), list, ST_VEH_MAX);
+	new mine = st_side(id), n = st_vehicle_list(0, list, ST_VEH_MAX);
 	new best = 0, Float:bestd = 200.0;
 	new Float:me[3];
 	pev(id, pev_origin, me);
 	for (new i = 0; i < n; i++)
 	{
+		new his = pev(list[i], pev_team);
+		if (his && his != mine)
+		{
+			continue;   // his side's, or nobody's
+		}
 		new Float:a[3], Float:b[3], Float:d[3];
 		pev(list[i], pev_absmin, a);
 		pev(list[i], pev_absmax, b);

@@ -1,0 +1,38 @@
+APOLLO RP: THE RADIO  (ARP_H9Radio.amxx; roleplay and adventure maps)
+====================================================================
+
+An item, "Radio". The tech counters of h9_tsrp_hive and h9_tsrp_newbyzantium sell it for 1500 (npcs.ini). Whoever carries one and has it on hears everybody
+who speaks on the same channel, wherever he is on the map.
+
+FOR A PLAYER
+  Use the item, or say /r          its menu: on and off, tune a channel, the encrypted channel, speak
+  /freq 145.5                      tunes it: any channel from 100.0 to 999.9
+  /r <words>                       speaks on it
+  bind x "messagemode arp_radio"   a key to speak with, typed into the console once
+  You do not speak on it while dead, handcuffed, in jail or with a taped mouth.
+
+THE ENCRYPTED CHANNELS
+  The Republic and the Insurrection have one each. Only their members can tune it, hear it and speak on it. Anybody else who tunes that number hears only noise,
+  with a stolen radio too, and who leaves the faction loses it at once. The menu has an entry for it.
+
+WHAT YOU SEE AND HEAR
+  Each line stands on a plate at the left of the screen for some seconds: the channel, a lock when it is encrypted, who speaks, and the words in green. Five at
+  most; the console keeps them. The plates can be moved with the mouse as H9's other windows are (docs\H9_VGUI.txt). With h9_customvgui 0 or 2, cl_h9_arp_ui 0,
+  cl_h9_arpvgui 0 or another client than H9's the line comes in the chat: [RADIO 145.5] name: words.
+  Text to speech (docs\TEXT_TO_SPEECH.txt) speaks it in the speaker's voice, muffled as by a small loudspeaker, wherever he is. The people around him do not
+  hear that he speaks on the radio.
+  A stranger is "Unknown voice" until you have greeted each other (docs\ARP_GREET.txt). A disguised player has the name of his disguise.
+
+SETTINGS (configs\arp\arp.cfg)
+  arp_h9_radio 1               0: no such item. Read when a map loads. The plugin's own default is 0
+  arp_h9_radio_msr "417.5"     the Republic's channel. "": it has none. Live
+  arp_h9_radio_ins "233.1"     the Insurrection's
+
+HOW IT IS KEPT
+  The channel and whether it is on belong to the character: a central one's in the field "radio" of its data at havoc9.org (ARP_H9Central: H9Radio_Load,
+  H9Radio_Get, H9Radio_Drop), a local one's in the server's vault arp_h9_radio.
+
+FOR A PLUGIN
+  The user message H9Radio: byte flags (1 encrypted, 2 his own words), string the channel, string who speaks, string the words. It goes only to a game whose
+  userinfo key _h9arpvgui is 2 or more (client.dll, h9_radiomsg.cpp). H9Tts_Radio(speaker, words[], to[], num) of h9_tts.amxx is the voice. Police chat (/com) is
+  another thing and needs no item; .radio is the music player.

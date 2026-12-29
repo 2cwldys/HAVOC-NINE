@@ -103,7 +103,11 @@ state     installed   ready, or ready but switched off (on: false)
           busy        being fetched; percent from 0 to 100
           restart     done, it counts from the next start of the game
           failed      text says why, in plain words; nothing was changed
-version   the installed version; while the first one is being fetched, the one being fetched
+version   the installed version; while the first one is being fetched, the one being fetched;
+          0 when the first one failed (games up to 1.75e give the one that failed: bridge.js
+          remembers what it asked for)
+game      the game's version with the letter of its patch, "1.75b" (games up to 1.75e: "1.75").
+          A mod for 1.75 fits every patch of 1.75, one for 1.75b that patch and the later ones
 text      plain text, at most 200 characters. Show it as text, never as HTML.
 
 The answer to "hello" comes at once. Without an answer within a second the page is in a

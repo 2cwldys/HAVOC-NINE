@@ -1768,7 +1768,7 @@ stock inv_op_give(id,cell,n,target)
 	if(rc == ARP_ITEM_FULL)
 	{
 		new name[33],text[96]
-		h9_seen_name(target,name,32)
+		h9_name_for(id,target,name,32)
 		formatex(text,95,inv_heavy(target) ? "%s cannot carry that much." : "%s's inventory is full.",name)
 
 		return inv_deny(id,text)
@@ -1797,8 +1797,8 @@ stock inv_op_show(id,cell,target)
 		return inv_say_result(id,rc)
 
 	new me[33],they[33],item[33],desc[64],disposable,text[192]
-	h9_seen_name(id,me,32)
-	h9_seen_name(target,they,32)
+	h9_name_for(target,id,me,32)
+	h9_name_for(id,target,they,32)
 	ARP_GetItemInfo(kind,item,32,desc,63,disposable)
 
 	new upme[33],upitem[33]
@@ -1871,10 +1871,11 @@ stock bool:inv_exchange_open(id)
 stock tr_begin(id)
 	engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgTrade,Float:{0.0,0.0,0.0},id)
 
-stock tr_name(id,out[],len)
+// the name of id, as viewer knows him
+stock tr_name(viewer,id,out[],len)
 {
 	new raw[33]
-	h9_seen_name(id,raw,32)
+	h9_name_for(viewer,id,raw,32)
 	inv_clean(raw,out,len)
 }
 
@@ -2188,10 +2189,10 @@ stock tr_use(id,target)
 	g_TrUntil[target] = now + float(TR_INVITE_SECS)
 
 	new name[INV_NAME_LEN],text[96]
-	tr_name(id,name,INV_NAME_LEN)
+	tr_name(target,id,name,INV_NAME_LEN)
 	tr_send_invite(target,TR_INVITE_SECS,name)
 
-	tr_name(target,name,INV_NAME_LEN)
+	tr_name(id,target,name,INV_NAME_LEN)
 	formatex(text,95,"Exchange offered to %s.",name)
 	inv_note(id,0,text)
 }
@@ -2265,9 +2266,9 @@ stock tr_accept(id)
 	g_TrPartner[id] = a
 	g_TrChanged[id] = now
 
-	tr_name(id,name,INV_NAME_LEN)
+	tr_name(a,id,name,INV_NAME_LEN)
 	tr_send_open(a,name)
-	tr_name(a,name,INV_NAME_LEN)
+	tr_name(id,a,name,INV_NAME_LEN)
 	tr_send_open(id,name)
 
 	gear_other(a)
@@ -2695,8 +2696,8 @@ stock tr_execute(a,b)
 
 	// 4. the swap: nothing from here on can fail. The copies become the cells, the counts follow the cells, the money moves, both are saved.
 	new la[47],lb[47],na[33],nb[33]
-	h9_seen_name(a,na,32)
-	h9_seen_name(b,nb,32)
+	h9_name_for(b,a,na,32)
+	h9_name_for(a,b,nb,32)
 	strtoupper(na)
 	strtoupper(nb)
 
@@ -2799,7 +2800,7 @@ stock tr_op_seal(id)
 	if(fail_b)
 	{
 		new name[33],text[96]
-		h9_seen_name(p,name,32)
+		h9_name_for(id,p,name,32)
 		formatex(text,95,inv_heavy(p) ? "%s cannot carry that much." : "%s's inventory is full.",name)
 
 		return inv_deny(id,text)
@@ -3746,7 +3747,7 @@ stock sr_use(id,target)
 	g_SrPending[id] = 1
 
 	new name[33]
-	h9_seen_name(id,name,32)
+	h9_name_for(target,id,name,32)
 	client_print(target,print_chat,"[ARP] %s is searching you.",name)
 
 	// his own window first (it is opened for him if it is not open), then the other's cells

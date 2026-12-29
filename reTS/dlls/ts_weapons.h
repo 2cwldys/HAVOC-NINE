@@ -40,6 +40,9 @@ bool CashBased(); // ts_buy.cpp — the cash economy is compiled OUT in the ship
 // the previously-wielded weapon.
 void TSSelectWeaponType(CBasePlayer *pPlayer, int type);
 void TSLastInv(CBasePlayer *pPlayer);
+// H9: what he holds, and that weapon in his hands again after something put it away (a vehicle: h9_vehicle.cpp)
+int TSHeldType(CBasePlayer *pPlayer);
+void TSDrawAgain(CBasePlayer *pPlayer, int type);
 
 // Force the player's TS arsenal active + deploy (call at the end of PlayerSpawn). The engine's
 // auto-deploy skips kung-fu (melee, no clip), so without this a kung-fu-only loadout would leave

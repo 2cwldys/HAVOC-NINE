@@ -23,10 +23,18 @@ const WHY = {
   ".zip": "Archives are not allowed. Release the files themselves.",
 };
 
-/** Whether a game of this version is one the mod says it fits: made for it, or older than it and good up to it. */
+/**
+ * Whether a game of this version is one the mod says it fits: made for it, or older than it and good up to it. A letter names a patch of a
+ * version, 1.75b: the same game mended. A mod made for 1.75b fits every later patch of 1.75, one made for 1.75 all of them; and a game that
+ * says 1.75 alone may have any (up to 1.75e none told its letter).
+ */
 export function fits(game, madeFor, worksTo) {
-  return !!madeFor && (compareVersions(game, madeFor) === 0 || (!!worksTo && compareVersions(game, madeFor) > 0 && compareVersions(game, worksTo) <= 0));
+  if (!madeFor) return false;
+  const c = compareVersions(game, madeFor);
+  if (c === 0) return !letterOf(game) || letterOf(game) >= letterOf(madeFor);
+  return c > 0 && !!worksTo && compareVersions(game, worksTo) <= 0;
 }
+const letterOf = (v) => (/[a-z]$/.exec(String(v)) || [""])[0];
 
 /** Why this path may not be in a mod, or null. */
 export function pathProblem(path) {
@@ -208,13 +216,13 @@ export function pageAddress(raw) {
 export const gameText = (s, max) => String(s).normalize("NFKD").replace(/[\u2018\u2019]/g, "'").replace(/[\u2013\u2014]/g, "-").replace(/[^\x20-\x7e]|["%;^\\$]/g, "").replace(/\s+/g, " ").trim().slice(0, max).trim();
 export const isGameText = (s, max) => typeof s === "string" && s.length > 0 && s.length <= max && gameText(s, max) === s;
 
-/** A game version, "1.74" or "1.74.2", or null. */
+/** A game version, "1.74", "1.74.2" or with the letter of a patch "1.74b", or null. */
 export function gameVersion(raw) {
-  return typeof raw === "string" && /^\d{1,3}(\.\d{1,3}){1,2}$/.test(raw.trim()) ? raw.trim() : null;
+  return typeof raw === "string" && /^\d{1,3}(\.\d{1,3}){1,2}[a-z]?$/i.test(raw.trim()) ? raw.trim().toLowerCase() : null;
 }
-/** -1, 0 or 1: by number parts, so 1.73 is newer than 1.9. */
+/** -1, 0 or 1: by number parts, so 1.73 is newer than 1.9. A patch's letter does not count. */
 export function compareVersions(a, b) {
-  const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number);
+  const x = String(a).split(".").map(parseFloat), y = String(b).split(".").map(parseFloat);
   for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0) ? -1 : 1;
   return 0;
 }

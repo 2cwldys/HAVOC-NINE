@@ -18,7 +18,7 @@ Health is hull plus armour plates (a plate gives 150 armour on its facing; sides
 
   Vehicle       Role                      Seats                                 Health  Speed  Cost  Cap  Needs
   ------------  ------------------------  ------------------------------------  ------  -----  ----  ---  ---------------
-  Buggy         fast scout and raider     driver; gunner (ring MG)  open seats      550    975   136  6    Factory
+  Buggy         fast scout and raider     driver; gunner; passenger  open seats     550    975   136  6    Factory
   APC           troop carrier, mobile     driver; gunner (MG); 6 passengers      2400    615   410  2    Factory
                 spawn
   Light tank    light cannon + MG         driver (cannon); gunner (MG)           (design) 600   620  4*   Heavy Chassis
@@ -62,7 +62,7 @@ DAMAGE AND HEALTH RULES
  * A hit lands on the FACING it came from: within 45 degrees of the nose is the front, of the tail the rear, the rest the sides.
    Splash from within 30 degrees of straight above (artillery, the Lance, a roof grenade) hits the thin rear armour. A facing's
    plates take the damage until gone, then the hull. At 0 hull the vehicle is destroyed.
- * OPEN SEATS can be shot: the buggy's two, the truck's ring and right-hand seat, the men in the hatches of tank, APC and
+ * OPEN SEATS can be shot: the buggy's three, the truck's ring and right-hand seat, the men in the hatches of tank, APC and
    artillery and at a helicopter's doors. You see who is there. Only what shows of him can be hit; the gun's shield covers him. Shot, he falls beside the vehicle and the seat is free. Closed seats are safe.
  * DESTROYED: an explosion of 200 damage within 300 units, everyone aboard killed (st_veh_crew_dies 1; at 0 they are put out
    beside it), and a wreck for 60 seconds. Wrecks block nothing for the cap.
@@ -85,7 +85,7 @@ WHAT EACH VEHICLE IS
 --------------------
 
  * BUGGY. Wheeled, 3 tons, the fastest (975), quick to accelerate. Hull 400 and a front plate. Driver fires nothing; the gunner
-   has a ring MG (33 a round, 9 a second). Both seats open. Bounces on landing. Cheapest at 136 credits.
+   has a ring MG (33 a round, 9 a second). A passenger sits beside the driver. All seats open. Bounces on landing. Cheapest at 136 credits.
  * APC. Wheeled, 15 tons, hull 1200, plates 3/2/1. Driver, an MG gunner, and 6 passengers who leave by the rear ramp.
    A DEPLOYED APC is a forward spawn (5 seconds to deploy, up to 6 spawns a wave, at least 1000 units from another deployed
    APC of the side, 800 from an enemy building), only while a barracks stands.

@@ -41,6 +41,9 @@ inline soundkind_t SoundKind(const char *pszEvent, const char *pszSample)
 {
 	if (SoundHas(pszSample, "step"))
 		return SOUNDKIND_STEP;
+	// a step whose file is not named so (the Great Shambler's debris/flesh, the boss mech's joints): its event is, as its walk calls it
+	if (SoundHas(pszEvent, "step") && !SoundHas(pszSample, "struck"))
+		return SOUNDKIND_STEP;
 	if (SoundStarts(pszSample, "zombie/claw") || SoundStarts(pszSample, "weapons/cbar") || SoundStarts(pszSample, "debris/") || SoundHas(pszSample, "/struck"))
 		return SOUNDKIND_HIT;
 	static const char *const EFFECTS[] = {"weapons/", "ambience/", "magic/", "h9/", "items/", "buttons/", "common/", "doors/", "plats/"};
@@ -55,6 +58,19 @@ inline soundkind_t SoundKind(const char *pszEvent, const char *pszSample)
 	if (!*pszEvent || SoundHas(pszSample, "idle") || SoundHas(pszEvent, "idle") || !strcmp(pszEvent, "npcatk_hunt") || !strcmp(pszEvent, "npcatk_lost_sight"))
 		return SOUNDKIND_IDLE;
 	return SOUNDKIND_CRY;
+}
+
+// Whether a step's file is the footfall itself, so that the next one takes its place
+inline bool StepFile(const char *pszSample) { return SoundHas(pszSample, "step") || SoundStarts(pszSample, "debris/"); }
+
+// A script's fourth word after playsound: an attenuation, or (Classic's stealth mutant) one more file, meant for playrandomsound
+inline bool SoundNumber(const char *pszText)
+{
+	if (*pszText == '-')
+		pszText++;
+	if (*pszText == '.')
+		pszText++;
+	return *pszText >= '0' && *pszText <= '9' && !SoundHas(pszText, ".wav") && !strchr(pszText, '/');
 }
 
 // Whether a voice may begin: in silence any, over another one a stronger one, and a cry over a cry (a speaker's next words)

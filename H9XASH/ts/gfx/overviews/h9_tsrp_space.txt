@@ -1,0 +1,3 @@
+// h9_tsrp_space's overview for the Strategy radar and map (tools/radar_maker, from h9_tsrp_space.bsp)
+edge 1121
+centre -168 -16

@@ -395,6 +395,11 @@ inline float HeightOver(const Spec& s, World& w, const Body& b, V3& normal, floa
 	return under;
 }
 
+// Where the middle of box `i` is from the origin. The middle's stays upright over the skids however the body leans: turned with it, a lean
+// on the ground put it into the ground, a box that starts in something meets nothing, and with that the helicopter fell through the map
+// (mp.dll change 189: a pilot who held jump and a direction while the rotor still ran up; and ground tilted otherwise than under its box).
+inline V3 ProbeAt(const Spec& s, const Mat& rot, int i) { return i == 0 ? s.probes[0] : Apply(rot, s.probes[i]); }
+
 // Whether ground met by box `which` is ground the body stands on: the middle's (the skids) up to uprightCos off it; the nose's or
 // the boom's only when the body lies level on it, or as the skids' when it is being set down slowly (`landing`: on a hillside the nose
 // or the boom is what meets the ground first; it then takes the ground's tilt). Else it has struck it.
@@ -430,7 +435,7 @@ inline void Travel(const Spec& s, World& w, Body& b, float dt, Events& ev, bool&
 		int which = -1;
 		for (int i = 0; i < s.nProbes && i < MAX_PROBES; i++)
 		{
-			const V3 from = Add(b.origin, Apply(rot, s.probes[i]));
+			const V3 from = Add(b.origin, ProbeAt(s, rot, i));
 			Trace tr;
 			w.Box(from, Add(from, left), tr);
 			if (tr.startSolid || tr.allSolid || tr.fraction >= hit.fraction || !(Dot(tr.normal, way) < AGAINST))
@@ -701,7 +706,7 @@ inline void FlyPart(const Spec& s, const Env& env, World& w, Body& b, const Inpu
 		const V3 over = Apply(now, Make(0, 0, 1));
 		for (int i = 0; i < s.nProbes && i < MAX_PROBES && !floorHit; i++)
 		{
-			const V3 from = Add(b.origin, Apply(now, s.probes[i]));
+			const V3 from = Add(b.origin, ProbeAt(s, now, i));
 			Trace tr;
 			w.Box(from, Add(from, Make(0, 0, -1.5f)), tr);
 			if (tr.startSolid || tr.allSolid || tr.fraction >= 1 || !Stands(s, i, over, tr.normal, landing))
@@ -761,15 +766,21 @@ inline void FlyStep(const Spec& s, const Env& env, World& w, Body& b, const Inpu
 		FlyPart(s, env, w, b, in, part, ev);
 }
 
-// A body put down at a place (a spawn): at rest on whatever is under it within 128 units, else in the air where it was put.
+// A body put down at a place (a spawn): at rest on whatever is under it within 128 units, else in the air where it was put. A place in
+// the ground: the first free one over it, up to 256 units.
 inline void Place(const Spec& s, World& w, Body& b, const V3& origin, float yaw)
 {
 	b = Body();
 	b.origin = origin;
 	b.yaw = Mod360(yaw);
 	Trace tr;
-	const V3 from = Add(origin, Make(0, 0, 40));
+	V3 from = Add(origin, Make(0, 0, 40));
 	w.Box(from, Add(from, Make(0, 0, -168)), tr);
+	for (int i = 0; i < 16 && (tr.startSolid || tr.allSolid); i++)
+	{
+		from.z += 16;
+		w.Box(from, Add(from, Make(0, 0, -168)), tr);
+	}
 	b.grounded = !tr.startSolid && tr.fraction < 1;
 	if (b.grounded)
 		b.origin.z = tr.end.z - 32;

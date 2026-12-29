@@ -430,6 +430,9 @@ Your mod has two versions, and players see both:
   Made for           the version of HAVOC 9 (H9XASH) you made it with, such as 1.75
   Works up to        the newest HAVOC 9 you tried it with, if that is another one. Leave it empty otherwise
 
+  1.75 or 1.75b      HAVOC 9 is mended between two versions, and each such patch has a letter. "Made for 1.75" is every patch of 1.75. Write 1.75b
+                     only when your mod needs what that patch brought: it then fits 1.75b and the later ones, and 1.75a is told to update
+
 Where you set "Made for" and "Works up to":
   A new mod          in the form "Add a mod". The game's version of today is filled in already
   A new release      in the form "New release", under Mods, My mods

@@ -17,6 +17,10 @@
 
 stock bool:h9_is_web(id)
 {
+	// a loop to MAX_PLAYERS reaches numbers that are no slot of this server, and get_user_info would end the caller there
+	if(id < 1 || id > get_maxplayers())
+		return false
+
 	new web[4]
 	get_user_info(id,"h9_web",web,charsmax(web))
 	return web[0] == '1'

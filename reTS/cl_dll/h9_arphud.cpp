@@ -70,6 +70,8 @@
 #include "h9_arphud_v2.h" // the kinds of line, the segments, and the panels in the new look (cl_h9_arp_ui)
 #include "h9_cmdui_engine.h" // H9CmdUi_ArpFrame
 #include "h9_arpinv.h" // H9ArpUi_On
+#include "h9_arpradar.h" // H9ArpRadar_Under
+#include "h9_usehint.h" // H9UseHint_FromText
 
 #include <string.h>
 #include <stdio.h>
@@ -914,7 +916,9 @@ public:
 		int px, py;
 		getPos(px, py);
 		ui.Fade(m_iAlpha / 255.0f);
-		h9arphud2::HudPainter(ui).Paint(m_Look, px, py, m_bRollHot, m_bCloseHot);
+		h9arphud2::HudPainter painter(ui);
+		painter.live = g_iVisibleMouse;
+		painter.Paint(m_Look, px, py, m_bRollHot, m_bCloseHot);
 		ui.Fade(1.0f);
 	}
 
@@ -2072,6 +2076,20 @@ void OpContent(float now)
 	s.x = s.bx;
 	s.y = s.by;
 	memcpy(s.lines, s.blines, sizeof(Line) * s.bcount);
+	if (hud == H9ARP_NOTICE)
+	{
+		// the line that names the use key goes beside the crosshair (h9_usehint.cpp)
+		int keep = 0;
+		for (int i = 0; i < s.count; i++)
+		{
+			if (H9UseHint_FromText(s.lines[i].text, 1.8f, true) && !s.lines[i].text[0])
+				continue;
+			if (keep != i)
+				s.lines[keep] = s.lines[i];
+			keep++;
+		}
+		s.count = keep;
+	}
 	s.hasNeed = false;
 	s.plaque = false;
 	for (int i = 0; i < s.count; i++)
@@ -2177,7 +2195,7 @@ int PanelRow(const HudSlot& s)
 int BarClearance(int x0, int x1)
 {
 	const int bottom = gHUD.m_TSWeaponBar.DrawnBottom(x0, x1);
-	return bottom > 0 ? bottom + BAR_GAP : 0;
+	return Max(bottom > 0 ? bottom + BAR_GAP : 0, H9ArpRadar_Under(x0, x1)); // and under the radar, while that is in its corner
 }
 
 // The push of the weapon bar (pixels) goes to its target in about a fifth of a second, so a panel slides when the bar gains or loses
@@ -2667,6 +2685,18 @@ bool H9ArpHud_RollClick(int mx, int my)
 		return true;
 	}
 	return false;
+}
+
+void H9ArpHud_RollAll()
+{
+	for (int i = 0; i < H9ARP_PANELS; i++)
+	{
+		int x0, y0, x1, y1;
+		if (!s_pPanels[i] || !s_pPanels[i]->isVisible() || !s_Huds[i].laidOut || !s_pPanels[i]->RollBox(x0, y0, x1, y1))
+			continue; // one without a "^" (the short notices, the plaque) stays
+		H9Min_Remember(h9min::MARK_HUD, s_Huds[i].key, true);
+		s_Huds[i].dirty = true;
+	}
 }
 
 void H9ArpHud_Init()

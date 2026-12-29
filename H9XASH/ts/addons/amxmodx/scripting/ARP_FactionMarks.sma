@@ -728,6 +728,10 @@ bool:marks_hostile(one,two,a,b)
 	return !g_NoSiege && ARP_H9_SiegeAny() > 0
 }
 
+// ARP_H9Radar (callfunc): whether the players one and two of the sides a and b are hostile, by the same rule as the marks
+public H9Marks_Hostile(one,two,a,b)
+	return one >= 1 && one <= MAX_PLAYERS && two >= 1 && two <= MAX_PLAYERS && marks_hostile(one,two,a,b) ? 1 : 0
+
 // every frame of a player: his mark shown over his head while he can carry one, hidden else
 public marks_PostThink(id)
 {

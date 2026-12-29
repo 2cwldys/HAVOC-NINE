@@ -25,6 +25,7 @@
 #include "h9_instance.h" // a door is open for the instance of who opened it
 #include "func_break.h" // TS breakable-door reuse: Materials + MaterialSound{Precache,Random}
 #include "ts_func_break.h" // CInfoBreakable — the shared respawn retry-helper (doors ride it too)
+#include "h9_farspot.h" // H9: places past 4096 units
 
 extern int gmsgTSCreateDebris; // func_break.cpp — the TS glass-shatter sprite shower
 
@@ -420,6 +421,7 @@ void CBaseDoor::TraceAttack(entvars_t* pevAttacker, float flDamage, Vector vecDi
 		WRITE_COORD(vecShatter.x); WRITE_COORD(vecShatter.y); WRITE_COORD(vecShatter.z);             // triple 2 = direction
 		WRITE_LONG(bitsDamageType);
 		WRITE_COORD((bitsDamageType & 0x2000000) ? flDamage * 8.0f : flDamage);
+		H9FarSpot_Write(vecSpot);
 		MESSAGE_END();
 	}
 	else

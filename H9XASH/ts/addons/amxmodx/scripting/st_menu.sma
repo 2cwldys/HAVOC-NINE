@@ -90,7 +90,7 @@ native st_medpack_charges(id, &max = 0);
 #define SM_TICK         0.5     // seconds between refreshes of what is open
 #define SM_TASK         72901
 #define SM_AIM_TASK     72902
-#define SM_AIM_TICK     0.25    // the soldier readout under the crosshair
+#define SM_AIM_TICK     0.25    // the plate of who the crosshair is on
 #define SM_AIM_REACH    2000.0
 #define SM_CONFIRM      3.0     // a context menu's confirm row waits this long for the second choice
 #define SM_SEL_MAX      32
@@ -141,7 +141,7 @@ native st_medpack_charges(id, &max = 0);
 
 // a vehicle's seats (reTS dlls\h9_vehicle_calc.h: the tank 3, the APC 8, the truck 4) and their names
 // by ST_VEH_* (sized by their initialisers: a type past the end reads as 0 seats and "Vehicle", so a new type never breaks the compile)
-new const g_seats[] = { 0, 3, 8, 4, 2, 2, 6, 1, 6, 2, 2 };
+new const g_seats[] = { 0, 3, 8, 4, 3, 2, 6, 1, 6, 2, 2 };
 new const g_type_name[][] = { "Vehicle", "Tank", "APC", "Command truck", "Buggy", "Artillery", "Helicopter", "Mech walker", "Gunship", "Supply truck", "VTOL gunship" };
 new const g_tab_name[ST_TABS][] = { "Loadout", "Spawn", "Team", "Build", "Vehicles", "Research", "Units", "Raze", "Map" };
 // the order the window shows them in: the map, the player's three, the commander's five
@@ -169,6 +169,9 @@ new bool:g_claimed;              // the wrist was turned on for this map
 new g_proto[SM_SLOTS];           // what his game said in sttab_hello (0: no window)
 new bool:g_ctx_ok[SM_SLOTS];     // his game draws the context menu (_h9vgui 10 and up), read at each tick, not at each command
 new g_mode[SM_SLOTS];
+new g_cv_look, g_cv_look_foe, g_msg_plate;
+new g_look_ent[SM_SLOTS], g_look_sum[SM_SLOTS], g_look_gen[SM_SLOTS], Float:g_look_sent[SM_SLOTS], Float:g_look_seen[SM_SLOTS];   // the plate each has up
+new const g_look_class[][] = { "", "Assault", "Combat Engineer", "Marksman", "Heavy", "Breacher", "Medic", "Officer", "Recon" };   // as st_loadout names them
 new g_serial[SM_SLOTS];          // 1 to 255 while something is open
 new g_tab[SM_SLOTS];             // the tab on show
 new g_last_tab[SM_SLOTS];        // the tab he had last (st_menu_open with -1)
@@ -297,6 +300,7 @@ public plugin_precache()
 	// variable length; the same names as reTS's client hooks. H9Ctx is Apollo RP's context menu message too (ARP_H9Ctx registers it on its
 	// maps): the engine hands back the number it has, whichever registers first.
 	g_msg_tab = engfunc(EngFunc_RegUserMsg, "H9StTab", -1);
+	g_msg_plate = engfunc(EngFunc_RegUserMsg, "H9ArpHud", -1);   // Roleplay's panels: the plate of who the crosshair is on
 	g_msg_ctx = engfunc(EngFunc_RegUserMsg, "H9Ctx", -1);
 	new map[32];
 	get_mapname(map, charsmax(map));
@@ -336,6 +340,8 @@ public plugin_init()
 	g_cv_hold = register_cvar("st_menu_hold", "0.4");     // seconds of E held on a vehicle, the truck or open ground for its menu
 	g_cv_tap = register_cvar("st_menu_tap", "0.3");       // a press of E shorter than this is a tap
 	g_cv_rate = register_cvar("st_menu_rate", "12");      // commands a second a player's game may send the menus
+	g_cv_look = register_cvar("st_look", "1");            // the plate about whoever the crosshair is on
+	g_cv_look_foe = register_cvar("st_look_enemy_range", "1200");   // units from which an enemy's comes up (0: never)
 	g_cv_pings = register_cvar("st_map_pings", "4");      // pings a player may make on the map in ten seconds (0: none)
 
 	register_clcmd("arp_menu", "cmd_menu");
@@ -380,6 +386,7 @@ public client_putinserver(id)
 	if (id >= 1 && id < SM_SLOTS)
 	{
 		g_proto[id] = 0;
+		g_look_ent[id] = 0;
 		forget(id);
 		g_last_tab[id] = ST_TAB_MAP;
 		g_ping_at[id] = g_ping_win[id] = 0.0;
@@ -1933,58 +1940,277 @@ zone_mark(id, kind)
 
 /* ---- this plugin's context rows: seats, the heal, the commander's orders, a zone's marks -------------------------------------- */
 
-/// One of the side's faction soldiers under the crosshair reads as a teammate does (ts_matchmode's readout is for players alone):
-/// what he is and his health, over a bar in the colour of how well he is. An enemy's shows nothing.
+/// Who the crosshair is on, as a plate in the look of Roleplay's (the message H9ArpHud, reTS cl_dll\h9_arphud.cpp: a plaque). One of his own side,
+/// a player, a bot or a faction soldier: name, class, health, armour, kills and deaths. An enemy, in clear sight and within st_look_enemy_range: the
+/// name, the class and the side alone. A game without the panels gets the readout in the older notice or as text, for his own side only.
 public task_aim()
 {
-	if (!active() || !get_cvar_num("tsm_hover_info"))
+	if (!active() || !get_pcvar_num(g_cv_look))
 	{
 		return;
 	}
+	new Float:foe = get_pcvar_float(g_cv_look_foe);
 	for (new id = 1; id <= g_maxplayers; id++)
 	{
-		if (!is_user_alive(id) || is_user_bot(id) || pev(id, pev_owner) > 0 || g_mode[id] == MODE_CTX || st_in_command_view(id))
+		if (!human(id))
 		{
 			continue;
 		}
-		new Float:eye[3], Float:ofs[3], Float:ang[3], Float:dir[3], Float:end[3];
-		pev(id, pev_origin, eye);
-		pev(id, pev_view_ofs, ofs);
-		pev(id, pev_v_angle, ang);
-		engfunc(EngFunc_MakeVectors, ang);
-		global_get(glb_v_forward, dir);
-		for (new k = 0; k < 3; k++)
+		new e = 0, bool:mate = false;
+		if (is_user_alive(id) && pev(id, pev_owner) <= 0 && g_mode[id] == MODE_NONE && !st_in_command_view(id))
 		{
-			eye[k] += ofs[k];
-			end[k] = eye[k] + dir[k] * SM_AIM_REACH;
+			e = look_at_whom(id, foe, mate);
 		}
-		engfunc(EngFunc_TraceLine, eye, end, 0, id, 0);
-		new e = get_tr2(0, TR_pHit);
-		if (e <= g_maxplayers || !pev_valid(e) || pev(e, pev_deadflag) != DEAD_NO)
+		if (!e)
 		{
+			if (g_look_ent[id] && get_gametime() - g_look_seen[id] > 0.6)
+			{
+				look_down(id);
+			}
 			continue;
 		}
-		new mark[16], Float:hp, Float:most;
+		g_look_seen[id] = get_gametime();
+		look_say(id, e, mate);
+	}
+}
+
+/// The living player or faction soldier under his crosshair, 0 none; mate: of his own side.
+look_at_whom(id, Float:foe, &bool:mate)
+{
+	new Float:eye[3], Float:ofs[3], Float:ang[3], Float:dir[3], Float:end[3];
+	pev(id, pev_origin, eye);
+	pev(id, pev_view_ofs, ofs);
+	pev(id, pev_v_angle, ang);
+	engfunc(EngFunc_MakeVectors, ang);
+	global_get(glb_v_forward, dir);
+	for (new k = 0; k < 3; k++)
+	{
+		eye[k] += ofs[k];
+		end[k] = eye[k] + dir[k] * SM_AIM_REACH;
+	}
+	engfunc(EngFunc_TraceLine, eye, end, 0, id, 0);
+	new e = get_tr2(0, TR_pHit), side = st_side(id), his;
+	if (e < 1 || e == id || !St_IsSide(side))
+	{
+		return 0;
+	}
+	if (e <= g_maxplayers)
+	{
+		if (!is_user_alive(e))
+		{
+			return 0;
+		}
+		his = st_side(e);
+	}
+	else
+	{
+		new mark[16], Float:hp;
+		if (!pev_valid(e) || pev(e, pev_deadflag) != DEAD_NO)
+		{
+			return 0;
+		}
 		pev(e, pev_noise1, mark, charsmax(mark));
 		pev(e, pev_health, hp);
-		pev(e, pev_max_health, most);
-		if (!equal(mark, "ms_guard") || pev(e, pev_team) != st_side(id) || hp <= 0.0)
+		if (!equal(mark, "ms_guard") || hp <= 0.0)
+		{
+			return 0;
+		}
+		his = pev(e, pev_team);
+	}
+	if (!St_IsSide(his))
+	{
+		return 0;
+	}
+	mate = his == side;
+	if (!mate)
+	{
+		new Float:at[3];
+		get_tr2(0, TR_vecEndPos, at);
+		if (foe <= 0.0 || get_distance_f(eye, at) > foe || smoke_between(eye, at))
+		{
+			return 0;
+		}
+	}
+	return e;
+}
+
+/// A ground vehicle's smoke (bit 32 of its vuser2.y, a cloud of 210 units) stands between two points.
+bool:smoke_between(const Float:from[3], const Float:to[3])
+{
+	for (new h = 1; h <= ST_VEH_MAX; h++)
+	{
+		new ent, type, side, bool:alive, crew, Float:hp, Float:most, Float:v[3], Float:c[3];
+		if (!st_vehicle_info(h, ent, type, side, alive, crew, hp, most) || !alive || !pev_valid(ent))
 		{
 			continue;
 		}
-		new permille = clamp(floatround(hp * 1000.0 / floatmax(most, hp)), 0, 1000);
-		new text[64];
-		formatex(text, charsmax(text), "Soldier^nAI soldier^n%d HP", floatround(hp, floatround_ceil));
-		if (h9vgui_supported(id) && get_cvar_num("tsm_hover_plaque"))
+		pev(ent, pev_vuser2, v);
+		if (!(floatround(v[1]) & 32))
 		{
-			h9vgui_notice_bar(id, "aim", text, permille, 0.45, permille >= 600 ? 96 : 236, permille >= 600 ? 200 : (permille >= 300 ? 204 : 96),
-				permille >= 600 ? 120 : (permille >= 300 ? 84 : 96), -1.0, 0.56);
+			continue;
 		}
-		else
+		pev(ent, pev_origin, c);
+		c[2] += 50.0;
+		new Float:dd = 0.0, Float:cd = 0.0, Float:off = 0.0;
+		for (new k = 0; k < 3; k++)
 		{
-			set_hudmessage(120, 220, 120, -1.0, 0.56, 0, 0.0, 0.4, 0.0, 0.0, 1);
-			show_hudmessage(id, "%s", text);
+			dd += (to[k] - from[k]) * (to[k] - from[k]);
+			cd += (c[k] - from[k]) * (to[k] - from[k]);
 		}
+		new Float:t = dd > 0.0 ? floatclamp(cd / dd, 0.0, 1.0) : 0.0;
+		for (new k = 0; k < 3; k++)
+		{
+			new Float:x = c[k] - from[k] - (to[k] - from[k]) * t;
+			off += x * x;
+		}
+		if (off <= 210.0 * 210.0)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+/// The plate about e, when it says something else than the last or a second has gone by.
+look_say(id, e, bool:mate)
+{
+	new name[33], cls[24], bool:man = e <= g_maxplayers;
+	new Float:health, Float:most;
+	pev(e, pev_health, health);
+	pev(e, pev_max_health, most);
+	new hp = floatround(health, floatround_ceil), top = max(floatround(most), 1), armour = 0;
+	if (man)
+	{
+		get_user_name(e, name, charsmax(name));
+		new c = tsm_class_of(e);
+		if (c >= 1 && c < sizeof(g_look_class))
+		{
+			copy(cls, charsmax(cls), g_look_class[c]);
+		}
+		new full = tsm_class_hp(e);
+		top = full > 0 ? full : 100;
+		armour = get_user_armor(e);
+	}
+	else
+	{
+		name = "Soldier";
+		cls = "AI soldier";
+	}
+	top = max(top, hp);
+	if (!look_panel(id))
+	{
+		if (mate)
+		{
+			look_text(id, name, cls, hp, top, armour);
+		}
+		return;
+	}
+	new kills = man ? get_user_frags(e) : 0, deaths = man ? get_user_deaths(e) : 0;
+	new sum = ((hp * 131 + armour) * 131 + kills * 7 + deaths) * 131 + tsm_side_sum(e, mate);
+	if (g_look_ent[id] == e && g_look_sum[id] == sum && get_gametime() - g_look_sent[id] < 1.0)
+	{
+		return;
+	}
+	g_look_ent[id] = e;
+	g_look_sum[id] = sum;
+	g_look_sent[id] = get_gametime();
+
+	// H9ArpHud, op 1 (ARP_Core ArpHudSend): the notice (3) in one part; kinds 10 the heading, 24 a smaller plate's, 11 a field, 12 the badge
+	new side = man ? st_side(e) : pev(e, pev_team), line[64];
+	new rows = 2 + (cls[0] ? 1 : 0);
+	if (mate)
+	{
+		rows += 1 + (armour > 0 ? 1 : 0) + (man ? 1 : 0);
+	}
+	g_look_gen[id] = (g_look_gen[id] + 1) & 255;
+	engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg_plate, Float:{0.0, 0.0, 0.0}, id);
+	write_byte(1);
+	write_byte(3);
+	write_byte(g_look_gen[id]);
+	write_byte(128);
+	write_byte(rows);
+	write_short(-1);
+	write_short(620);
+	write_byte(mate ? 10 : 24);
+	write_string(name);
+	if (cls[0])
+	{
+		write_byte(11);
+		formatex(line, charsmax(line), "Class: %s", cls);
+		write_string(line);
+	}
+	if (mate)
+	{
+		write_byte(11);
+		formatex(line, charsmax(line), "Health: %d / %d", hp, top);
+		write_string(line);
+		if (armour > 0)
+		{
+			write_byte(11);
+			formatex(line, charsmax(line), "Armour: %d", armour);
+			write_string(line);
+		}
+		if (man)
+		{
+			write_byte(11);
+			formatex(line, charsmax(line), "Kills: %d   Deaths: %d", kills, deaths);
+			write_string(line);
+		}
+	}
+	write_byte(12);
+	formatex(line, charsmax(line), "%s: %s", mate ? "Side" : "Enemy", g_side_name[side]);
+	write_string(line);
+	message_end();
+}
+
+/// What else of a plate can change: his class and his side.
+tsm_side_sum(e, bool:mate)
+{
+	return (e <= g_maxplayers ? tsm_class_of(e) * 16 + st_side(e) : 0) * 2 + (mate ? 1 : 0);
+}
+
+/// His game draws the plate: H9's panels, with cl_h9_arphud 1 (the userinfo key _h9arphud).
+bool:look_panel(id)
+{
+	new on[4];
+	if (g_msg_plate <= 0 || !h9vgui_supported(id))
+	{
+		return false;
+	}
+	h9_uinfo_get(id, "_h9arphud", on, charsmax(on));
+	return str_to_num(on) >= 1;
+}
+
+look_down(id)
+{
+	g_look_ent[id] = 0;
+	if (look_panel(id))
+	{
+		engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg_plate, Float:{0.0, 0.0, 0.0}, id);
+		write_byte(2);
+		write_byte(3);
+		message_end();
+	}
+}
+
+/// The readout of a game without the plate: H9's notice with a bar, or text.
+look_text(id, const name[], const cls[], hp, top, armour)
+{
+	new permille = clamp(hp * 1000 / top, 0, 1000), text[120];
+	new n = formatex(text, charsmax(text), "%s^n%s^n%d HP", name, cls, hp);
+	if (armour > 0)
+	{
+		formatex(text[n], charsmax(text) - n, "   %d AR", armour);
+	}
+	if (h9vgui_supported(id) && get_cvar_num("tsm_hover_plaque"))
+	{
+		h9vgui_notice_bar(id, "aim", text, permille, 0.45, permille >= 600 ? 96 : 236, permille >= 600 ? 200 : (permille >= 300 ? 204 : 96),
+			permille >= 600 ? 120 : (permille >= 300 ? 84 : 96), -1.0, 0.56);
+	}
+	else
+	{
+		set_hudmessage(120, 220, 120, -1.0, 0.56, 0, 0.0, 0.4, 0.0, 0.0, 1);
+		show_hudmessage(id, "%s", text);
 	}
 }
 

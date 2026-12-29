@@ -1,0 +1,34 @@
+diff --git a/dlls/dll.cpp b/dlls/dll.cpp
+index 7331fa2e3228612edd8582cd7310e29802494355..52a4aba9d9bd1a78873ddf60a5df5faa1722e1e0 100644
+--- a/dlls/dll.cpp
++++ b/dlls/dll.cpp
+@@ -485,7 +485,7 @@ int ClientConnect(edict_t* pEntity, const char* pszName, const char* pszAddress,
+ 
+ 		if (std::strcmp(pszAddress, "127.0.0.1") != 0) // not a bot connecting
+ 		{
+-			if (gBotGlobals.m_iMinBots != -1)
++			if (gBotGlobals.m_iMinBots != -1 && gBotGlobals.m_iMaxBots != -1) // CHANGE 59: max_bots -1 is "no removing" here too
+ 			{
+ 				const int iNumPlayerCheck = UTIL_GetNumClients(true) + 1 + gBotGlobals.GetNumJoiningClients();
+ 
+diff --git a/dlls/globals.cpp b/dlls/globals.cpp
+index 8c6c3b04e7879730df128f75e3912b059514f392..edfe64f35ed5aeeff3410bd4e3940a8634909286 100644
+--- a/dlls/globals.cpp
++++ b/dlls/globals.cpp
+@@ -581,12 +581,10 @@ void CBotGlobals::StartFrame()
+ 					if (m_iMaxBots == -1 &&
+ 						m_iMinBots == -1)
+ 					{
+-						if (pBot->m_iRespawnState == RESPAWN_NEED_TO_REJOIN)
+-							bAddBot = true;
+-						else
+-						{
+-							bAddBot = bBotJoin;
+-						}
++						// CHANGE 59: -1 and -1 is "the plugin adds and removes them", so nobody comes back by himself. The mark
++						// "was here before the map change" stayed on a slot that was never filled again (the new bot takes the
++						// first free one), and every five seconds one more bot came, for the plugin to kick
++						bAddBot = bBotJoin;
+ 					}
+ 
+ 					if (m_iMaxBots != -1)

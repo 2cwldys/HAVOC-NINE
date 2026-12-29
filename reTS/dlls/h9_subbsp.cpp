@@ -20,9 +20,10 @@
  *	  by its own bounds: centred over the dock, its lowest point on the pad floor. It comes down from under the sky, fast and then
  *	  slowing, with engine roar, exhaust glow, dust and a shake that fades with distance; its doors and other entities are
  *	  placed at touchdown. Take-off removes them first and reverses it. Nobody is landed on, carried off or left in the air:
- *	  both are refused while a living player stands inside the ship's bounds, and a ship that meets one on its way waits.
+ *	  both are refused while a living player stands inside the ship's bounds, and whoever a landing ship meets on its way is put beside the pad.
  *	  The glow sits at the BSP's info_target entities named ship_exhaust*.
- *	  Server console: h9_ship_land [bay] [seconds] [maps/ships/x.bsp] [number] [clear], h9_ship_launch [bay] [seconds], h9_ship_list.
+ *	  Server console: h9_ship_land [bay] [seconds] [maps/ships/x.bsp] [number] [clear], h9_ship_launch [bay] [seconds], h9_ship_list,
+ *	  h9_ship_down [bay]: a landing under way, or waiting for its gate, is over at once (somebody who flew with it has arrived).
  *	  Seconds 0 places or removes the ship at once. Number is whose ship it is (a plugin's), clear 1 moves whoever stands on the pad.
  *	  h9_ship_size <maps/ships/x.bsp> says how large a kind is, h9_ship_clear <bay> moves everyone who is aboard out onto the pad.
  *	- For a plugin: each of those commands leaves its result in the cvar h9_ship_answer, one word and then the details (Answer below):
@@ -637,6 +638,7 @@ public:
 	static CH9SubBsp* InBay(int bay);
 	static void CmdLand();
 	static void CmdLaunch();
+	static void CmdDown();
 	static void CmdList();
 	static void CmdSize();
 	static void CmdClear();
@@ -1066,6 +1068,7 @@ void CH9SubBsp::Touchdown()
 	SetThink(nullptr);
 	pev->flags &= ~FL_ALWAYSTHINK;
 	pev->nextthink = 0;
+	pev->solid = SOLID_BSP; // Blocked may have made it none
 	UTIL_SetOrigin(pev, m_ground);
 	Clamps();
 	if (!s)
@@ -1162,15 +1165,6 @@ void CH9SubBsp::LiftPlayers()
 	}
 }
 
-// Something stands in its way: the pusher stays where it is and tries again, and its clock waits with it.
-void CH9SubBsp::Blocked(CBaseEntity* pOther)
-{
-	if (gpGlobals->time < m_nextBlocked)
-		return;
-	m_nextBlocked = gpGlobals->time + 5.0f;
-	Say("h9 ship: %s waits over bay %d: %s is in the way\n", STRING(m_bsp), m_bay, pOther ? STRING(pOther->pev->classname) : "something");
-}
-
 CH9SubBsp* CH9SubBsp::InBay(int bay)
 {
 	CBaseEntity* e = nullptr;
@@ -1184,16 +1178,16 @@ CH9SubBsp* CH9SubBsp::InBay(int bay)
 static bool Standable(CBaseEntity* p, Vector& at)
 {
 	TraceResult tr;
-	UTIL_TraceHull(at + Vector(0, 0, 40), at - Vector(0, 0, 40), dont_ignore_monsters, human_hull, p->edict(), &tr);
+	const bool large = !p->IsPlayer() && V_max(p->pev->size.x, p->pev->size.y) > 40.0f; // a mech or a big creature needs the wide hull's room
+	UTIL_TraceHull(at + Vector(0, 0, 40), at - Vector(0, 0, 40), dont_ignore_monsters, large ? large_hull : human_hull, p->edict(), &tr);
 	if (0 != tr.fStartSolid || 0 != tr.fAllSolid || tr.flFraction >= 1.0f || tr.vecPlaneNormal.z < 0.7f)
 		return false;
-	at = tr.vecEndPos + Vector(0, 0, 1);
+	at = tr.vecEndPos + Vector(0, 0, large ? 5.0f : 1.0f); // the wide hull's middle is 32 over the floor, a standing player's 36
 	return true;
 }
 
-// Everyone who is inside a ship's bounds when it stands at origin is put beside it: at the dock's exit, else on the nearest free
-// spot of the pad outside those bounds, else where players spawn. Moved counts them; returns how many could not be moved.
-static int MoveOff(const SubBsp& s, const Vector& origin, CH9Dock* dock, int& moved)
+// The free spots of a pad beside a ship that stands at origin.
+static std::vector<Vector> PadSpots(const SubBsp& s, const Vector& origin, CH9Dock* dock)
 {
 	constexpr float STEP = 48.0f, GAP = 40.0f;
 	const Vector lo = origin + s.mins, hi = origin + s.maxs;
@@ -1208,8 +1202,59 @@ static int MoveOff(const SubBsp& s, const Vector& origin, CH9Dock* dock, int& mo
 			if (at.x < lo.x - GAP || at.x > hi.x + GAP || at.y < lo.y - GAP || at.y > hi.y + GAP)
 				spots.push_back(at);
 		}
+	return spots;
+}
+
+// Puts somebody (a player, a bot, a creature) at the dock's exit, else on the nearest of the spots, else where players spawn. False: no room anywhere.
+static bool PutAside(CBaseEntity* p, CH9Dock* dock, std::vector<Vector>& spots)
+{
 	static const Vector around[] = {Vector(0, 0, 0), Vector(40, 0, 0), Vector(-40, 0, 0), Vector(0, 40, 0), Vector(0, -40, 0), Vector(40, 40, 0),
 		Vector(-40, -40, 0), Vector(40, -40, 0), Vector(-40, 40, 0)};
+	Vector to;
+	bool found = false;
+	const auto tryAround = [&](const Vector& middleOf)
+	{
+		for (const Vector& offset : around)
+			if (!found)
+			{
+				to = middleOf + offset;
+				found = Standable(p, to);
+			}
+	};
+	if (CBaseEntity* exit = dock && dock->m_exit ? UTIL_FindEntityByTargetname(nullptr, STRING(dock->m_exit)) : nullptr)
+		tryAround(exit->pev->origin);
+	if (!found)
+	{
+		const Vector from = p->pev->origin;
+		std::sort(spots.begin(), spots.end(), [&from](const Vector& a, const Vector& b) { return (a - from).Length2D() < (b - from).Length2D(); });
+		for (size_t k = 0; !found && k < spots.size(); k++)
+		{
+			to = spots[k];
+			found = Standable(p, to);
+		}
+	}
+	for (const char* cls : {"info_player_deathmatch", "info_player_start"})
+	{
+		CBaseEntity* spot = nullptr;
+		while (!found && (spot = UTIL_FindEntityByClassname(spot, cls)) != nullptr)
+			tryAround(spot->pev->origin);
+	}
+	if (!found)
+		return false;
+	if (!p->IsPlayer())
+		to.z += VEC_HULL_MIN.z - p->pev->mins.z; // a creature's origin may be at its feet
+	p->pev->velocity = p->pev->basevelocity = g_vecZero;
+	p->pev->flags &= ~FL_ONGROUND;
+	p->pev->groundentity = nullptr;
+	UTIL_SetOrigin(p->pev, to);
+	return true;
+}
+
+// Everyone who is inside a ship's bounds when it stands at origin is put beside it (PutAside). Moved counts them; returns how many could not be moved.
+static int MoveOff(const SubBsp& s, const Vector& origin, CH9Dock* dock, int& moved)
+{
+	const Vector lo = origin + s.mins, hi = origin + s.maxs;
+	std::vector<Vector> spots = PadSpots(s, origin, dock);
 	moved = 0;
 	int left = 0;
 	for (int i = 1; i <= gpGlobals->maxClients; i++)
@@ -1217,47 +1262,38 @@ static int MoveOff(const SubBsp& s, const Vector& origin, CH9Dock* dock, int& mo
 		CBaseEntity* p = UTIL_PlayerByIndex(i);
 		if (!p || !p->IsAlive() || !Overlaps(p, lo, hi))
 			continue;
-		Vector to;
-		bool found = false;
-		const auto tryAround = [&](const Vector& middleOf)
-		{
-			for (const Vector& offset : around)
-				if (!found)
-				{
-					to = middleOf + offset;
-					found = Standable(p, to);
-				}
-		};
-		if (CBaseEntity* exit = dock && dock->m_exit ? UTIL_FindEntityByTargetname(nullptr, STRING(dock->m_exit)) : nullptr)
-			tryAround(exit->pev->origin);
-		if (!found)
-		{
-			const Vector from = p->pev->origin;
-			std::sort(spots.begin(), spots.end(), [&from](const Vector& a, const Vector& b) { return (a - from).Length2D() < (b - from).Length2D(); });
-			for (size_t k = 0; !found && k < spots.size(); k++)
-			{
-				to = spots[k];
-				found = Standable(p, to);
-			}
-		}
-		for (const char* cls : {"info_player_deathmatch", "info_player_start"})
-		{
-			CBaseEntity* spot = nullptr;
-			while (!found && (spot = UTIL_FindEntityByClassname(spot, cls)) != nullptr)
-				tryAround(spot->pev->origin);
-		}
-		if (!found)
-		{
+		if (PutAside(p, dock, spots))
+			moved++;
+		else
 			left++;
-			continue;
-		}
-		p->pev->velocity = p->pev->basevelocity = g_vecZero;
-		p->pev->flags &= ~FL_ONGROUND;
-		p->pev->groundentity = nullptr;
-		UTIL_SetOrigin(p->pev, to);
-		moved++;
 	}
 	return left;
+}
+
+// Somebody stands in its way. The pusher stays where it is and its clock waits with it, so one bot or citizen under it kept a ship in the sky for
+// good: whoever it is, a player, a bot or a creature, is put beside the pad at once, and the ship goes on. What cannot be moved (a thing, or no
+// room anywhere) it flies through from there on, solid again as it stands on the pad (Touchdown).
+void CH9SubBsp::Blocked(CBaseEntity* pOther)
+{
+	const SubBsp* s = FindSubBsp(STRING(m_bsp));
+	CH9Dock* dock = m_bay > 0 ? CH9Dock::Find(m_bay) : nullptr;
+	const bool somebody = pOther && pOther->pev->solid != SOLID_BSP && pOther->pev->movetype != MOVETYPE_PUSH && pOther->pev->movetype != MOVETYPE_NONE &&
+						  (pOther->IsPlayer() || (pOther->pev->flags & FL_MONSTER) != 0 || pOther->pev->takedamage != DAMAGE_NO);
+	bool aside = false;
+	if (s && somebody)
+	{
+		std::vector<Vector> spots = PadSpots(*s, m_ground, dock);
+		aside = PutAside(pOther, dock, spots);
+	}
+	if (aside && pOther->IsPlayer())
+		CLIENT_PRINTF(pOther->edict(), print_center, m_flight == LAUNCHING ? "A ship is taking off here:\nyou are put beside the pad\n" : "A ship is landing here:\nyou are put beside the pad\n");
+	if (!aside)
+		pev->solid = SOLID_NOT;
+	if (gpGlobals->time < m_nextBlocked)
+		return;
+	m_nextBlocked = gpGlobals->time + 5.0f;
+	Say("h9 ship: %s over bay %d: %s was in the way and is %s\n", STRING(m_bsp), m_bay, pOther ? STRING(pOther->pev->classname) : "something",
+		aside ? "put beside the pad" : "flown through");
 }
 
 // How far above its pad a ship's flight begins or ends: as high as there is room for the whole ship. A trace goes through the sky, and another part of the
@@ -1407,6 +1443,27 @@ void CH9SubBsp::CmdLand()
 		ship->LiftPlayers();
 	Answer("ok %d", bay);
 	Say("h9 ship: %s %s bay %d\n", STRING(s->pathString), seconds > 0 ? "is coming down to" : "placed in", bay);
+}
+
+void CH9SubBsp::CmdDown()
+{
+	const int bay = CMD_ARGC() > 1 ? atoi(CMD_ARGV(1)) : 1;
+	CH9SubBsp* ship = bay > 0 ? InBay(bay) : nullptr;
+	if (!ship)
+		return Answer("noship");
+	if (ship->m_flight == LAUNCHING)
+		return Answer("moving");
+	if (ship->m_flight == LANDING)
+	{
+		int moved = 0;
+		if (const SubBsp* s = FindSubBsp(STRING(ship->m_bsp)))
+			MoveOff(*s, ship->m_ground, CH9Dock::Find(bay), moved);
+		ship->m_waiting = false;
+		ship->pev->velocity = g_vecZero;
+		ship->pev->effects &= ~EF_NODRAW;
+		ship->Touchdown();
+	}
+	Answer("ok %d", bay);
 }
 
 void CH9SubBsp::CmdLaunch()
@@ -1735,6 +1792,7 @@ void H9SubBsp_Init()
 {
 	g_engfuncs.pfnAddServerCommand("h9_ship_land", CH9SubBsp::CmdLand);
 	g_engfuncs.pfnAddServerCommand("h9_ship_launch", CH9SubBsp::CmdLaunch);
+	g_engfuncs.pfnAddServerCommand("h9_ship_down", CH9SubBsp::CmdDown);
 	g_engfuncs.pfnAddServerCommand("h9_ship_list", CH9SubBsp::CmdList);
 	g_engfuncs.pfnAddServerCommand("h9_ship_size", CH9SubBsp::CmdSize);
 	g_engfuncs.pfnAddServerCommand("h9_ship_clear", CH9SubBsp::CmdClear);

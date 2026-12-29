@@ -47,6 +47,7 @@
 #include <fakemeta>
 #include <tsm_api>
 #include <st_api>
+#include <st_dev>
 #include <st_kits>
 #include <h9_ai_sight>
 #include <st_duty>
@@ -71,6 +72,7 @@
 #define DU_REACH     96.0        // and how far a person's reaches
 #define DU_STANDS    24.0        // a vehicle that moved less in a second stands
 #define DU_EVENT     "events/h9_stwork.sc"
+#define ST_TORCH_WEAPON 47
 #define DU_STROKE    1           // iparam2: a stroke of the torch, drawn by the clients
 #define DU_GUNS      45          // TS's weapons 1 to 44
 #define DU_BRIDGES   8
@@ -3064,7 +3066,7 @@ public work()
 		{
 			worked = st_build_work(e, t);
 		}
-		if (worked && g_event > 0)
+		if (worked && g_event > 0 && ts_getuserwpn(e) != ST_TORCH_WEAPON)   // with the torch in its hands the game shows it (st_botwork.inc)
 		{
 			// the sparks and the hiss people see and hear from a torch
 			new Float:o[3], Float:angles[3], Float:hit[3];
@@ -3291,9 +3293,8 @@ public cmd_status(id, level, cid)
 	read_argv(1, arg, charsmax(arg));
 	if (equali(arg, "side"))
 	{
-		if (!access(id, ADMIN_CFG) && id)
+		if (!St_DevAccess(id, ADMIN_CFG, cid, 1))
 		{
-			console_print(id, "[ST DUTY] You have no access to this command.");
 			return PLUGIN_HANDLED;
 		}
 		read_argv(2, arg, charsmax(arg));

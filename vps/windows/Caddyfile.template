@@ -16,6 +16,13 @@
 	}
 }
 
+# h9web is away for some seconds at every delivery, while it starts again. A request waits for it instead of getting a 502: only while no
+# connection can be made, so nothing is ever sent twice
+(wait_for_h9web) {
+	lb_try_duration 15s
+	lb_try_interval 250ms
+}
+
 # a part an admin closed (below): 503 with the site's closed.html
 (gate_closed) {
 	@closed status 403
@@ -126,14 +133,17 @@
 		respond @packages_hidden 404
 		# first, so maintenance wins over the per-part gates below
 		forward_auth @gate_site 127.0.0.1:8090 {
+			import wait_for_h9web
 			uri /api/site/gate/site
 			import gate_maintenance
 		}
 		forward_auth @gate_downloads 127.0.0.1:8090 {
+			import wait_for_h9web
 			uri /api/site/gate/downloads
 			import gate_closed
 		}
 		forward_auth @gate_webclient 127.0.0.1:8090 {
+			import wait_for_h9web
 			uri /api/site/gate/webclient
 			import gate_closed
 		}
@@ -164,9 +174,11 @@
 
 		# h9web: the API and the web client's relay (a WebSocket), from this machine only
 		reverse_proxy /api/* 127.0.0.1:8090 {
+			import wait_for_h9web
 			header_up X-Real-IP {client_ip}
 		}
 		reverse_proxy /webclient/relay 127.0.0.1:8090 {
+			import wait_for_h9web
 			header_up X-Real-IP {client_ip}
 		}
 
@@ -229,6 +241,7 @@
 			max_size 4KB
 		}
 		reverse_proxy @game_api 127.0.0.1:8090 {
+			import wait_for_h9web
 			header_up X-Real-IP {client_ip}
 		}
 		handle_path /serverlist/* {

@@ -1,0 +1,3 @@
+// h9_tsrp_hive's overview for the Strategy radar and map (tools/radar_maker, from h9_tsrp_hive.bsp)
+edge 4475
+centre -88 -16

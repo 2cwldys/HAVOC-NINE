@@ -38,6 +38,13 @@ int main(int argc, char** argv)
 	for (int cut = 0; cut < l.n; cut++)
 		Check(!ParseSpawns(l.b, cut, m.info), "a cut message is refused");
 	Check(m.info.num == 4, "a refused message leaves what was there");
+	{
+		Info z;
+		Msg zones;
+		zones.B(OP_SPAWNS).B(3).B(103).B(K_ZONE).B(SP_OPEN).B('C').S("Ridge").B(104).B(K_ZONE_FRESH).B(SP_CLOSED).B('D').S("").B(105).B(K_ZONE_TAKEN).B(SP_CLOSED).B('E').S("");
+		Check(ParseSpawns(zones.b, zones.n, z) && z.num == 3 && z.pt[0].handle == 103 && z.pt[2].kind == K_ZONE_TAKEN, "held zones parse");
+		Check(!strcmp(KindName(K_ZONE), "Held zone") && !strcmp(KindName(K_ZONE_TAKEN), "Held zone") && !strcmp(KindName(3), "Vehicle") && !strcmp(KindName(9), "Spawn point"), "their names");
+	}
 	Msg many;
 	many.B(OP_SPAWNS).B(9);
 	Check(!ParseSpawns(many.b, many.n, m.info), "nine points are refused");
@@ -61,7 +68,11 @@ int main(int argc, char** argv)
 		{
 			for (int i = 4; i < MAX_POINTS; i++)
 				x.info.pt[i] = x.info.pt[i % 4], x.info.pt[i].handle = 10 + i;
-			x.info.num = MAX_POINTS, x.info.chosen = 5;
+			// the last four are held zones: open, an enemy near, just taken, being taken
+			const int kind[4] = {K_ZONE, K_ZONE, K_ZONE_FRESH, K_ZONE_TAKEN}, state[4] = {SP_OPEN, SP_ENEMY, SP_CLOSED, SP_CLOSED};
+			for (int i = 0; i < 4; i++)
+				x.info.pt[4 + i].kind = kind[i], x.info.pt[4 + i].state = state[i];
+			x.info.num = MAX_POINTS, x.info.chosen = 14;
 		}
 		if (shot == 2)
 			x.info.blocked = true, x.info.num = 0, x.wave = -1, x.suicide = 1, x.weapon[0] = 0;
