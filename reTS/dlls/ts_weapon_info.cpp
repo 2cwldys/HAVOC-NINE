@@ -1283,6 +1283,12 @@ void compile_weapons_info()
       h.iPrice = 0;
       if (a.clip)
         h.iClip = a.clip;
+      if (a.id == TSW_KESTREL || a.id == TSW_JACKAL) // one kick for every shot, as the Halcyon's row says; nothing holds their bolts open
+        for (int k = 4; k <= 6; k++)
+        {
+          h.animBlock[k] = h.animBlock[3];
+          h.animBlockHold[k] = h.animBlockHold[3];
+        }
       const int scope = TS_IsHeavySniper(a.id) ? 8 : 0;
       h.attachSupported = scope;
       h.attachBuiltin = scope;

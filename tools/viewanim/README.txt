@@ -12,10 +12,13 @@ assets/src/sound/sdt/kit.py. Tool side only: none of this code may go into reTS/
 
 THE FILES
   curves.mjs    vectors, clampedKeys (Blender's auto-clamped easing), ring (a struck thing's damped swing)
-  rig.mjs       the arms: bone names (TS_ARMS), shoulders fitted to the donor's idle, the two-bone solve, a frame's bone values
+  rig.mjs       the arms: bone names (TS_ARMS, and MAX_ARMS for the UMP's skeleton), shoulders fitted to the donor's idle, the two-bone solve, a frame's bone values
   clip.mjs      play(rig, gunDef, clip) -> frames; judge(clip, facts) -> its measures as lines (wrist, twist, reach, a lone jump)
-  apply.mjs     applyClips(file, { gun, gunDef, clips }): used by a gun's build/models.mjs after buildGun
+  apply.mjs     applyClips(file, { gun, gunDef, clips, names }): used by a gun's build/models.mjs after buildGun
   sheet.mjs     contact sheets by the game's eye, close-ups from the side (--orbit), frames for a film (--film)
+  shapes.mjs    lay (a hand on a place), rocked (a magazine about its lip), breath (an idle), seenAt (a direction as the eye sees it)
+  cut.mjs       the frames in which the near plane cuts the gun open, and by how much (--gun <its bone>; look at 16:9 and 4:3);
+                with --arms, the frames in which a forearm's open elbow comes into sight
   soundkit.py   struck bodies, scrapes, a slap, recordings laid in, loudness and brightness (needs pysdt, numpy, ffmpeg)
 
 THE SPACE. The model's own, which is the eye's: the eye at 0 0 0, x ahead, y left, z up, one game unit. "Rest" is the donor's idle at
@@ -51,15 +54,19 @@ WHAT WAS LEARNT ON THE HALCYON (it holds for all)
   - Give each contact a ring (the gun answers the hand): the pull, the lip, the seat, the slap. Without them the hands look like ghosts.
   - While the hand is off the screen the gun must live: let it sink and turn, then come up to meet the new magazine.
 
+  - A stance's change and a lift at once swing the stock through the near plane. Down to the hip first, then up; lift, then back (cut.mjs).
+  - A hand that comes back from the far side of a half turn flips the forearm over in one frame (judge says so): give a key between,
+    turned the way it should go.
+
 SHARED, AND PER GUN
   Shared (nothing to do): this folder; the arms' bones are the same names in ripsaw, kestrel, monsoon, mauler, meridian, vulture, warden and
   breaker; the grips "mag" and "open"; the idle, the draw and the shot's shape; the sound bodies.
   Per gun: gunDef's places, the reload's clip and its sounds, the shot's size and length for its rate, the raised stance if the donor has one.
-    ripsaw (v_ak47)          near the Halcyon: magazine rocked in, the handle pulled by the left hand                    short
-    kestrel (v_mp5k)         near the Halcyon                                                                              short
+    ripsaw (v_ak47)          done: a magazine rocked in by its front lip, the handle yanked by the left hand
+    kestrel (v_mp5k)         done: quick and light, the empty magazine thrown out
     warden (v_mk23)          a pistol: two stances, the slide locked open, the left hand supports the right                 middle
     meridian, vulture (v_m82) one rig for both: long magazine, a heavy single shot (all of it is seen), 1.0 and 1.4 s       middle
     monsoon, mauler (v_m60)  one rig for both: cover, belt of seven bullet bones, a box                                    long
     breaker (v_m3)           shell by shell (three reload sequences that must meet) and a pump                             long
-    jackal (v_mac10)         another skeleton (Left Arm, right arm, Dummy and Box bones): its own names table, and a gun not under the hand:
-                             rig.mjs needs a gun bone that hangs from the root                                             long
+    jackal (v_ump)           done: another skeleton (Left Arm, right arm, Box and Bone names): pass names: MAX_ARMS. Its gun hangs from no
+                             hand, so it is written in the model's own space, and its fingers curl about another axis (rig.mjs)
