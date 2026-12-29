@@ -604,7 +604,7 @@ void CMechRocket::Detonate()
 	WRITE_COORD(vecBlast.z);
 	WRITE_SHORT(s_iBoomSprite);
 	WRITE_BYTE(iScale); // scale, in tenths
-	WRITE_BYTE(15);     // frames a second
+	WRITE_BYTE(TS_StrategyToolsHere() ? 32 : 15); // frames a second; Strategy: over in half a second, a man behind it is seen again (docs/STRATEGY.txt 10.2k)
 	WRITE_BYTE(TE_EXPLFLAG_NOSOUND | TE_EXPLFLAG_NODLIGHTS | TE_EXPLFLAG_NOPARTICLES);
 	MESSAGE_END();
 

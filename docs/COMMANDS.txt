@@ -6703,6 +6703,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  the radio is (0.8); 0 off. H9's
                                  client.dll; saved
                                  (docs\STRATEGY.txt 15.12)
+ cl_h9_st_blast 0|1              Strategy: 1 the fire of a blast is short and
+                                 its smoke thin and grey, 0 as TS's. H9's
+                                 client.dll; saved
+                                 (docs\STRATEGY.txt 10.2k)
  cl_h9_st_gunfx 0|1              Strategy's own ten guns: a larger muzzle
                                  flash, and tracers: 1 on, 0 as TS's guns.
                                  H9's client.dll; saved

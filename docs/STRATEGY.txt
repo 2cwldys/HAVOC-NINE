@@ -2751,6 +2751,16 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     under it at 260 units a second, its muzzle 2.6 degrees up.
   * cl_h9_st_gunsway 0 to 1 is how much; 0: as TS, the bob while aiming too. Test: gunmotion_test.
 
+10.2k What a blast looks like (client.dll ts_particles.cpp TSP_StrategyBlast, h9_stblast_calc.h; cl_h9_st_blast)
+  * TS's blast leaves 48 puffs of additive smoke for two to eight seconds: each only adds light, and over Rustwater's pale floor they were a
+    white glow nobody saw through (not the light it throws, which lasts 0.06 s). On h9_st_ maps the fire is over in a third of a second and
+    the smoke is the vehicles' own grey puffs (st_smoke.spr), which cover what is behind them: half a second later a man there can be made
+    out, two seconds later it is gone. All blasts of mp.dll and msscript: frags, shells, rockets, wrecks.
+  * The sprite a rocket and a tank's shell add (mp.dll) runs in half a second instead of a whole one; the artillery's column stays as it was.
+  * A bigger blast is wider, not denser (to 1.6 of a frag's), and blasts within 320 units and 1.5 seconds share: each next one adds less.
+  * Sound, push, shake and damage are as they were. cl_h9_st_blast 0: TS's smoke and fire again (the two sprites keep their speed, the
+    server sends it). Test: stblast_test.
+
 10.3 New gadgets
   * TARGET DESIGNATOR (Marksman, Recon): it replaces the zoom key's second use. Holding attack2 for 1
     second (not while it aims a gun, 10.2f: then st_designate, F3 while F3 has no bind and the command no key) on a point within 8000 puts a MARK there for 30 seconds. The mark shows as a dot for the
@@ -4791,6 +4801,7 @@ countdown.
   cl_h9_st_callouts            0.8    how loud the side's voice on the radio is, 0 off (15.12)
   cl_h9_st_impacts             1      rounds sound like what they strike, spark on machines, snap past (10.2g)
   cl_h9_st_gunsway             1      how much the ten guns trail a turn, lean and dip in the hands, 0 to 1 (10.2j)
+  cl_h9_st_blast               1      a blast's fire is short and its smoke thin and grey (10.2k); 0 as TS's
   cl_h9_st_gunfx               1      the ten guns' larger flash and tracers (10.2e)
   cl_h9_veh_chase_drive        1      the driver's and passengers' view: 1 from behind, 0 the seat's eye (8.10.2)
   cl_h9_veh_chase              0      the same for who lays a gun
