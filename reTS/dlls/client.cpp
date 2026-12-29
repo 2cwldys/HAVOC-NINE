@@ -67,6 +67,7 @@ int gmsgTSPlayerInfo = 0;
 #include "pm_shared.h"
 #include "UserMessages.h"
 #include "h9_vehicle.h" // H9 Strategy: the vehicles' seat key and the map's precache window
+#include "h9_soldier.h"  // H9Soldier_NoStunts
 #include "h9_towerman.h" // H9TowerMan_Frame
 #include "ts_mechrocket.h" // TSLightRocket_Turn
 #include "h9_sentside.h" // H9 Strategy: whose a vehicle or building is
@@ -2161,6 +2162,13 @@ void UpdateClientData(const edict_t* ent, int sendweapons, struct clientdata_s* 
 	// The stunt flags, sent whether or not the client predicts weapons (0xa0406). TS_pm_shared reads
 	// pmove->iuser4 for every stunt (prone, slide, dive, wall jump, stop, stand up).
 	cd->iuser4 = pev->iuser4;
+
+	// H9 Strategy: his breath and the clock of lying down and getting up, which his client's prediction goes on from
+	if (pl && H9Soldier_NoStunts(pl))
+	{
+		cd->fuser2 = pev->fuser2;
+		cd->fuser3 = pev->fuser3;
+	}
 
 	H9RallyClientData(ent, cd); // H9 rally mode: a car's tilt rides vuser3.x and vuser4 (a car holds no weapon, whose channel they are)
 

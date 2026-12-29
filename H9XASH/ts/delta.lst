@@ -62,8 +62,8 @@ clientdata_t none
 	DEFINE_DELTA( vuser4[2], DT_SIGNED | DT_FLOAT, 10, 1.0 ),
 	
 	DEFINE_DELTA( fuser1, DT_SIGNED | DT_FLOAT, 22, 128.0 ),
-	DEFINE_DELTA( fuser2, DT_SIGNED | DT_FLOAT, 13, 2048.0 ), // H9 Strategy: the breath spent, 0 to 1 (reTS pm_shared/h9_soldiermove.cpp)
-	DEFINE_DELTA( fuser3, DT_SIGNED | DT_FLOAT, 14, 1024.0 ), // H9 Strategy: the clock of lying down and getting up
+	DEFINE_DELTA( fuser2, DT_SIGNED | DT_FLOAT, 16, 16384.0 ), // H9 Strategy: the breath spent, 0 to 1 (reTS pm_shared/h9_soldiermove.cpp)
+	DEFINE_DELTA( fuser3, DT_SIGNED | DT_FLOAT, 14, 1000.0 ), // H9 Strategy: the clock of lying down and getting up, whole milliseconds
 	DEFINE_DELTA( fuser4, DT_SIGNED | DT_FLOAT, 2, 128.0 ),
 
 	DEFINE_DELTA( iuser1, DT_INTEGER, 5, 1.0 ),

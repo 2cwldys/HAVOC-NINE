@@ -57,9 +57,9 @@ void H9Soldier_DrawScreen()
 	const bool low = left < kFresh;
 	if (H9CmdUi_On() && H9StHud_On())
 	{
-		// the upper edge of the panel with his health (h9_sthud_v2.h DrawVitals: 430 by 104, 28 from the corner)
+		// inside the upper edge of the panel with his health (h9_sthud_v2.h DrawVitals: 430 by 104, 28 from the corner): above it, it was lost on a pale floor
 		cmdui::Ui& ui = H9CmdUi_Frame();
-		const float w = ui.S(430), h = fmaxf(3, ui.S(4)), x = ui.S(28), y = ui.G().Height() - ui.S(28 + 104) - h;
+		const float w = ui.S(430 - 36), h = fmaxf(3, ui.S(4)), x = ui.S(28 + 18), y = ui.G().Height() - ui.S(28 + 104 - 5);
 		ui.Rect(x, y, w, h, cmdui::LINE, 200);
 		ui.Rect(x, y, w * left, h, low ? cmdui::BAD : cmdui::TEXT, 235);
 		return;
@@ -78,7 +78,7 @@ void H9Soldier_Gun(float* origin, float* angles, const float* forward, const flo
 		return;
 	const float k = s_low * s_low * (3 - 2 * s_low);
 	for (int i = 0; i < 3; i++)
-		origin[i] += k * (-1.5f * forward[i] - 1.0f * right[i] - 3.0f * up[i]);
-	angles[0] -= 17 * k; // the gun's pitch is up, the view's down
-	angles[1] += 12 * k;
+		origin[i] += k * (-1.0f * forward[i] - 1.5f * right[i] - 1.6f * up[i]);
+	angles[0] -= 9 * k; // the gun's pitch is up, the view's down
+	angles[1] += 16 * k;
 }

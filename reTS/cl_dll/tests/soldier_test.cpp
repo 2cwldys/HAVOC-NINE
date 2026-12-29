@@ -103,6 +103,19 @@ int main()
 	Ask wet = idle;
 	wet.can = false;
 	Expect(Step(t, l, wet, dt) == UP, "water gets him up at once");
+	// what crosses the net is cut to a whole number: both sides must still say the same after every command, at any length of command
+	for (int ms = 1; ms <= 50; ms++)
+	{
+		float server = Wire(PauseOf(t));
+		int apart = 0;
+		while (server > 0)
+		{
+			const float client = (int)(server * 1000) * 0.001f;
+			apart += GettingUp(t, false, server) != GettingUp(t, false, client) || Wire(Grid(server - ms * 0.001f)) != Wire(Grid(client - ms * 0.001f));
+			server = Wire(Grid(Grid(server) - ms * 0.001f));
+		}
+		Expect(apart == 0, "the clock is the same on both sides");
+	}
 	l.lying = true, l.clock = 0;
 	Ask fall = idle;
 	fall.ground = false, fall.falls = true;

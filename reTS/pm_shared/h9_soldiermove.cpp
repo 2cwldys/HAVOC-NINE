@@ -89,9 +89,9 @@ void H9Soldier_Stance(bool elsewhere)
 	a.falls = !a.ground && pmove->velocity[2] < -200.0f;
 	Lie l;
 	l.lying = Lying();
-	l.clock = pmove->fuser3;
+	l.clock = Grid(pmove->fuser3);
 	const Turn turn = Step(s_tune, l, a, Dt());
-	pmove->fuser3 = l.clock;
+	pmove->fuser3 = Wire(l.clock);
 	const float dt = Dt();
 	if (turn == DOWN)
 	{

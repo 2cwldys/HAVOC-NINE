@@ -100,8 +100,13 @@ struct Lie
 	bool lying = false;
 	float clock = 0;
 };
+// The clock runs in whole milliseconds on both sides. It crosses the net as `ms + a quarter` cut to a whole number (delta.lst), so the
+// client goes on from the server's very number: at 40 or 100 frames a second the end of getting up falls on a command to the millisecond, and
+// a clock a hair off on one side stood him up a command early there.
+inline float Grid(float s) { return s > 0 ? floorf(s * 1000 + 0.5f) * 0.001f : 0; }
+inline float Wire(float s) { const float ms = s > 0 ? floorf(s * 1000 + 0.5f) : 0; return ms > 0 ? (ms + 0.25f) * 0.001f : 0; }
 inline float PauseOf(const Tune& t) { return t.pause > kUp + 0.05f ? t.pause : kUp + 0.05f; }
-inline bool GettingUp(const Tune& t, bool lying, float clock) { return !lying && clock > PauseOf(t) - kUp; }
+inline bool GettingUp(const Tune& t, bool lying, float clock) { return !lying && Grid(clock) > PauseOf(t) - kUp + 0.0005f; }
 
 struct Ask
 {
@@ -115,7 +120,7 @@ struct Ask
 enum Turn { NOTHING, DOWN, UP };
 inline Turn Step(const Tune& t, Lie& l, const Ask& a, float dt)
 {
-	l.clock = l.clock > dt ? l.clock - dt : 0;
+	l.clock = Grid(l.clock - dt);
 	if (l.lying)
 	{
 		if (!t.OnFoot() || !a.can || a.falls || (l.clock <= 0 && (a.key || a.up)))
