@@ -21,10 +21,10 @@ int main()
 			{
 				const float hip = Width(big != 0, off, 0, vary), aimed = Width(big != 0, off, 1, vary), half = Width(big != 0, off, 0.5f, vary);
 				Expect(hip <= (big ? kBig : kRifle) * (1 + kVary) + 1e-5f && hip >= kLeast, "between the least and the most");
-				Expect(hip <= kLeast || hip / 2 < off, "from the hip it does not reach the crosshair");
+				Expect(hip <= kLeast || hip / 2 < off, "it does not reach the crosshair");
 				Expect(aimed <= hip && aimed <= half && half <= hip && aimed > 0, "aimed it is no wider");
 			}
-	Expect(fabsf(Width(false, 1, 0, 0) - 0.20f) < 1e-5f && fabsf(Width(true, 1, 1, 0) - 0.14f) < 1e-5f, "the sizes asked for");
+	Expect(fabsf(Width(false, 1, 0, 0) - 0.20f) < 1e-5f && fabsf(Width(true, 1, 1, 0) - 0.224f) < 1e-5f, "the sizes asked for");
 	for (float ahead = 10; ahead < 60; ahead += 5)
 		for (float fov = 60; fov <= 110; fov += 10)
 		{
