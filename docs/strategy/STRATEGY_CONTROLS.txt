@@ -128,7 +128,7 @@ CHAT AND CONSOLE COMMANDS (typed in chat with a dot, or in the console)
   .aicommander              give your side's empty chair to the AI commander
   .aihints                  the AI commander's suggestions to you, off or on
   .mine                     Combat Engineer: lay a mine, or lift the one beside you (the command st_mine, for a key)
-  .spawn [n]                choose your respawn point
+  .spawn [n]                choose your respawn point: a barracks, a radio, a vehicle or a quiet zone your side holds
   .volunteer  .unvolunteer  stand for / withdraw from commander
   .vote                     the menu of the vote open on your side
   .command                  take the empty commander's chair

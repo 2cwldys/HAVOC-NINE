@@ -25,7 +25,7 @@ inline const Row& Of(Class c)
 {
 	static const Row k[CLASSES] = {
 		{1.0f, 0.15f, 0.3f, 0.6f, 0.5f},   // OTHER
-		{0.85f, 0.5f, 0.12f, 0.5f, 0.35f}, // OWN_GUN
+		{0.85f, 0.5f, 0.12f, 0.36f, 0.35f}, // OWN_GUN
 		{0.75f, 0.5f, 0.12f, 1.0f, 0.25f}, // GUN
 		{1.0f, 0.4f, 0.6f, 0.8f, 0.35f},   // BLAST
 		{0.8f, 0.3f, 0.5f, 1.0f, 0.4f},    // FAR_FIRE
@@ -40,7 +40,7 @@ inline const Row& Of(Class c)
 	};
 	return k[c >= 0 && c < CLASSES ? c : OTHER];
 }
-const float BUDGET = 0.28f;       // the rms the loud sounds may have together before they are turned down
+const float BUDGET = 0.2f;        // the rms the loud sounds may have together before they are turned down
 const float RISE = 0.02f;         // seconds the budget's cut takes to come
 const float FALL = 0.35f;         // and to go
 const float DUCK_IN = 0.06f;      // seconds the radio takes to have the room
@@ -69,6 +69,8 @@ inline Class Sort(const char* file, int channel, bool mine)
 		return mine ? OWN_STEP : STEP;
 	if (starts("explo/") || starts("weapons/explode") || has("_impact.wav") || has("explode.wav") || has("collapse"))
 		return BLAST;
+	if (starts("turret/turret-") || starts("turret/tu_fire")) // the sentries' guns
+		return GUN;
 	if (starts("h9/vehicles/"))
 	{
 		if (has("_fire.wav") || has("mg_vehicle"))

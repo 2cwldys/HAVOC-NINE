@@ -184,7 +184,7 @@ new g_cv_start_credits, g_cv_ref_amount, g_cv_ref_tick, g_cv_ref_tickets, g_cv_r
 new g_cv_tk_base, g_cv_tk_perplayer, g_cv_tk_cap, g_cv_zone_tickets, g_cv_zone_ticket_tick, g_cv_class_cost;
 new g_cv_win_nodes, g_cv_win_truck, g_cv_win_zones, g_cv_win_bld, g_cv_win_wipe, g_cv_win_hold, g_cv_timelimit;
 new g_cv_win_mode, g_cv_sc_base, g_cv_sc_per, g_cv_sc_death, g_cv_sc_bleed, g_cv_sc_after, g_cv_sc_time, g_cv_key, g_cv_key_w, g_cv_sum;   // the tickets rules (13.0)
-new g_cv_resp_wave, g_cv_resp_mode, g_cv_resp_cost, g_cv_base_respawn, g_cv_zone_spawns, g_cv_foes, g_cv_hud;
+new g_cv_resp_wave, g_cv_resp_mode, g_cv_resp_cost, g_cv_base_respawn, g_cv_zone_spawns, g_cv_zone_people, g_cv_foes, g_cv_hud;
 new g_cv_def_count, g_cv_def_kind, g_cv_def_respawn, g_cv_def_model, g_cv_storm_every, g_cv_storm_for, g_cv_storm_first;
 new g_cv_def_gun;                               // st_neutral_gun
 new g_cv_infolines; // st_info_lines: AMXX's timed information line on Strategy maps too
@@ -455,6 +455,7 @@ public plugin_natives()
 	register_native("st_building_ready",    "nat_building_ready");
 	register_native("st_zone_taker",        "nat_zone_taker");
 	register_native("st_zone_opens",        "nat_zone_opens");
+	register_native("st_zone_spawn_why",    "nat_zone_spawn_why");
 	register_native("st_zone_progress",     "nat_zone_progress");
 	register_native("st_node_state",        "nat_node_state");
 	register_native("st_truck_ent",         "nat_truck_ent");
@@ -613,6 +614,7 @@ public plugin_init()
 	g_cv_resp_wave      = register_cvar("st_respawn_wave",           "25");
 	g_cv_resp_mode      = register_cvar("st_respawn_mode",           "credits");
 	g_cv_resp_cost      = register_cvar("st_respawn_cost",           "10");
+	g_cv_zone_people    = register_cvar("st_zone_spawns_people",     "1");   // 1: people may pick such a zone themselves (needs st_zone_spawns 1)
 	g_cv_zone_spawns    = register_cvar("st_zone_spawns",            "1");   // 1: bots led by an AI commander may come back at a zone their side holds
 	g_cv_base_respawn   = register_cvar("st_base_respawn",           "1");
 	g_cv_foes           = register_cvar("st_foes",                   "1");
@@ -4552,10 +4554,53 @@ bool:spawn_usable(h, side)
 	return St_SpawnUsable(g_sp_kind[h], g_sp_ready[h], barracks_ready(side));
 }
 
-/// Where a player of a side respawns: his choice while it is usable, else the side's first ready barracks; 0 nowhere.
+/// A zone's letter for a line of text; a zone a plugin registered has none.
+zone_let(z)
+{
+	return g_zone_letter[z] ? g_zone_letter[z] : '?';
+}
+
+/// The zone a spawn choice stands for, 0 when it is a spawn point (or nothing).
+choice_zone(c)
+{
+	return (c > ST_SPAWN_ZONES && c <= ST_SPAWN_ZONES + ST_MAX_ZONES) ? c - ST_SPAWN_ZONES : 0;
+}
+
+/// Whether a person of a side may pick handle h now: a usable spawn point, or a zone that is open.
+bool:pick_usable(h, side)
+{
+	new z = choice_zone(h);
+	return z ? (zone_why(z, side) == ST_ZSW_OPEN) : spawn_usable(h, side);
+}
+
+/// The ready barracks with supplies nearest a zone: it pays for who comes back there, and takes him when the zone cannot. 0 none.
+zone_barracks(z, side)
+{
+	new best = 0, Float:near = 0.0;
+	for (new h = 1; h <= ST_MAX_SPAWNS; h++)
+	{
+		if (!g_sp_used[h] || g_sp_side[h] != side || g_sp_kind[h] != ST_SPAWN_BARRACKS || !g_sp_ready[h] || g_sp_stock[h] == 0)
+		{
+			continue;
+		}
+		new Float:d = get_distance_f(g_sp_org[h], g_zone_org[z]);
+		if (!best || d < near)
+		{
+			best = h;
+			near = d;
+		}
+	}
+	return best;
+}
+
+/// Where a player of a side respawns: his choice while it is usable, else the side's first ready barracks; 0 nowhere. A zone: the barracks that pays.
 spawn_for(id, side)
 {
 	new c = g_spawn_choice[id];
+	if (choice_zone(c))
+	{
+		return zone_barracks(choice_zone(c), side);
+	}
 	if (c && spawn_usable(c, side))
 	{
 		return c;
@@ -4676,10 +4721,14 @@ public tsm_armed(id)
 	{
 		pool_change(side, -cost);
 	}
-	new z = is_user_bot(id) ? st_ai_zone(id) : 0;
-	if (!z || !zone_opens(z, side) || !place_at_zone(id, z))
+	new bool:bot = bool:is_user_bot(id), z = bot ? st_ai_zone(id) : choice_zone(g_spawn_choice[id]);
+	if (!z || !(bot ? zone_opens(z, side) : (zone_why(z, side) == ST_ZSW_OPEN)) || !place_at_zone(id, z))
 	{
 		place_player(id, h);
+		if (z && !bot)
+		{
+			note(id, ST_NK_RESPAWN, ST_NL_WARN | ST_NF_PERSONAL, 0, "Zone closed", "", "Zone %c could not take you: you are at the barracks nearest it.", zone_let(z));
+		}
 	}
 	g_home[id] = side;   // where the wave puts him is his place: home_update has no say in it
 	if (g_sp_stock[h] > 0)
@@ -4821,9 +4870,20 @@ Float:open_yaw(id, const Float:pos[3], Float:yaw)
 /// Whether men of a side may come back at a zone now: St_ZoneSpawn, by where its enemies really stand.
 bool:zone_opens(z, side)
 {
-	if (z < 1 || z > g_zone_n || !St_IsSide(side) || g_zone_owner[z] != side || get_pcvar_num(g_cv_zone_spawns) < 1)
+	return zone_state(z, side) == ST_ZSW_OPEN;
+}
+
+/// The same for a person's pick, with the reason: ST_ZSW_*.
+zone_why(z, side)
+{
+	return get_pcvar_num(g_cv_zone_people) < 1 ? ST_ZSW_NOT : zone_state(z, side);
+}
+
+zone_state(z, side)
+{
+	if (z < 1 || z > g_zone_n || !St_IsSide(side) || g_zone_owner[z] != side || g_zone_base[z] || get_pcvar_num(g_cv_zone_spawns) < 1)
 	{
-		return false;
+		return ST_ZSW_NOT;
 	}
 	new near = -1;
 	for (new i = 1; i <= MaxClients; i++)
@@ -4840,10 +4900,10 @@ bool:zone_opens(z, side)
 			near = d;
 		}
 	}
-	return St_ZoneSpawn(true, g_zone_base[z] != 0, floatround(get_gametime() - g_zone_since[z]), g_zone_taker[z] != 0, near);
+	return St_ZoneSpawnWhy(true, g_zone_base[z] != 0, floatround(get_gametime() - g_zone_since[z]), g_zone_taker[z] != 0, near);
 }
 
-/// A bot comes back at a zone: in the rings round its middle (stand_near). false: no room there.
+/// A man comes back at a zone: in the rings round its middle (stand_near). false: no room there.
 bool:place_at_zone(id, z)
 {
 	new Float:pos[3];
@@ -4857,6 +4917,16 @@ bool:place_at_zone(id, z)
 	engfunc(EngFunc_SetOrigin, id, pos);
 	new Float:still[3];
 	set_pev(id, pev_velocity, still);
+	if (!is_user_bot(id))
+	{
+		new Float:ang[3];
+		pev(id, pev_v_angle, ang);
+		ang[0] = 0.0;
+		ang[1] = open_yaw(id, pos, ang[1]);   // not with a wall before his eyes
+		set_pev(id, pev_angles, ang);
+		set_pev(id, pev_v_angle, ang);
+		set_pev(id, pev_fixangle, 1);
+	}
 	return true;
 }
 
@@ -4932,6 +5002,16 @@ public cmd_spawn(id)
 		num_to_str(h, info, charsmax(info));
 		menu_additem(menu, text, info);
 	}
+	for (new z = 1; z <= g_zone_n; z++)
+	{
+		if (zone_why(z, side) != ST_ZSW_OPEN)
+		{
+			continue;
+		}
+		formatex(text, charsmax(text), "Zone %c%s", zone_let(z), choice_zone(g_spawn_choice[id]) == z ? " \y<" : "");
+		num_to_str(ST_SPAWN_ZONES + z, info, charsmax(info));
+		menu_additem(menu, text, info);
+	}
 	menu_display(id, menu, 0);
 	return PLUGIN_HANDLED;
 }
@@ -4959,12 +5039,17 @@ bool:choose_spawn(id, h)
 		note(id, ST_NK_RESPAWN, ST_NF_PERSONAL, 0, "Respawn point", "", "You respawn at your side's first barracks.");
 		return true;
 	}
-	if (!spawn_usable(h, side))
+	if (!pick_usable(h, side))
 	{
 		note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Respawn point", "", "Spawn point %d is not one of your side's, or cannot take anybody now.", h);
 		return false;
 	}
 	g_spawn_choice[id] = h;
+	if (choice_zone(h))
+	{
+		note(id, ST_NK_RESPAWN, ST_NF_PERSONAL, 0, "Respawn point", "", "You respawn at zone %c while it is quiet.", zone_let(choice_zone(h)));
+		return true;
+	}
 	new kind[16];
 	spawn_kind_name(g_sp_kind[h], kind, charsmax(kind));
 	note(id, ST_NK_RESPAWN, ST_NF_PERSONAL, 0, "Respawn point", "", "You respawn at the %s %d.", kind, h);
@@ -7143,6 +7228,11 @@ public nat_zone_opens(plugin, params)
 	return zone_opens(get_param(1), get_param(2));
 }
 
+public nat_zone_spawn_why(plugin, params)
+{
+	return zone_why(get_param(1), get_param(2));
+}
+
 public nat_zone_progress(plugin, params)
 {
 	new z = get_param(1);
@@ -7554,7 +7644,20 @@ public nat_spawn_list(plugin, params)
 
 public nat_spawn_info(plugin, params)
 {
-	new h = get_param(1);
+	new h = get_param(1), z = choice_zone(h);
+	if (z)
+	{
+		new why = z <= g_zone_n ? zone_why(z, g_zone_owner[z]) : ST_ZSW_NOT;
+		if (why == ST_ZSW_NOT)
+		{
+			return 0;
+		}
+		set_param_byref(2, g_zone_owner[z]);
+		set_param_byref(3, ST_SPAWN_ZONE);
+		set_param_byref(4, why == ST_ZSW_OPEN);
+		set_array_f(5, g_zone_org[z], 3);
+		return 1;
+	}
 	if (h < 1 || h > ST_MAX_SPAWNS || !g_sp_used[h])
 	{
 		return 0;
@@ -7591,7 +7694,7 @@ public nat_spawn_choose(plugin, params)
 		return 0;
 	}
 	new h = get_param(2);
-	if (h != 0 && !spawn_usable(h, side_of(id)))
+	if (h != 0 && !pick_usable(h, side_of(id)))
 	{
 		return 0;
 	}
