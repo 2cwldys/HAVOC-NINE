@@ -1228,6 +1228,66 @@ stock StAp_ZoneOf(bool:foe, bool:lives)
 	return foe ? 70 : 45;
 }
 
+/* ---- packs (st_ai_pack): the men of an attack walk in fives, and it keeps men enough ----------------------------------------------------------------- */
+
+#define ST_PACK_MEN     5     // men a pack
+#define ST_PACK_REACH   8     // steps along the way: who is farther behind than that is not waited for, and does not come into the same pack
+#define ST_PACK_FORCE   8     // the force an attack wants at least, when the side has it
+
+/// Whether the next man (sorted by the way he has to go) still comes into a pack: inPack men in it already, gap steps between its first man and him.
+stock bool:StAp_PackTakes(inPack, gap)
+{
+	return inPack < ST_PACK_MEN && gap <= ST_PACK_REACH;
+}
+
+/// Whether a man on the way to the rally point waits for the hindmost of his pack. Only who is well ahead of him waits, so the last man never does and
+/// the pack closes up: when everybody waited for whoever came behind, 17 of 25 stood still along the way.
+///   steps   his way to the rally point       gap   steps the hindmost of the pack is behind him       waited   seconds so far
+stock bool:StAp_PackWaits(steps, gap, foes, waited)
+{
+	return steps >= 4 && gap >= 3 && foes <= 0 && waited < 12;
+}
+
+/// Whether a man is on the leg of his way he would be given now: he walks (an attack move) to a place near its end. Whoever stands or defends near it is
+/// not, however near it is.
+stock bool:StAp_LegGoes(bool:walks, dist)
+{
+	return walks && dist <= 250;
+}
+
+/// The force an attack goes with: ST_PACK_FORCE, or six of ten where the side has no more to send.
+stock StAp_PackNeed(need, force)
+{
+	return StAp_Max(need, StAp_Min(ST_PACK_FORCE, (force * 6) / 10));
+}
+
+/// Whether a gathered attack goes in though most of the others are still on their way: it has the whole force it wants, and its patience is over. A side
+/// that waited for nearly half of everybody stood at its rally point for three minutes.
+stock bool:StAp_PackGoes(near, need, waited, patience)
+{
+	return near >= need && waited >= patience;
+}
+
+/// How many men a second group may have: the attack keeps ST_PACK_FORCE men and what it needs, and fewer than four go nowhere.
+stock StAp_PackSecond(size, men, need)
+{
+	new left = StAp_Min(size, men - StAp_Max(need, ST_PACK_FORCE));
+	return left < 4 ? 0 : left;
+}
+
+/// How many build at the same time: a fifth of the side's people. A third of them left three men for an attack.
+stock StAp_PackBuilders(want, units)
+{
+	return StAp_Min(want, StAp_Max((units) / 5, 2));
+}
+
+/// Whether the crew gives up a vehicle that will not last: hardly any health (pct), an enemy in reach of it, and nothing that mends it near enough
+/// (mends: it is on its way to a pad; far: the way there). They fight on foot instead of burning with it.
+stock bool:StAp_PackBails(pct, foes, bool:mends, far)
+{
+	return pct <= 15 && foes > 0 && (!mends || far > 5000);
+}
+
 /* ---- the tickets rules (13.0, st_win_mode 1): zones stop the bleeding, the truck and the barracks are the base -------------------------------- */
 
 /// What a zone is worth more for the tickets' sake: behind, every zone slows its own bleeding; level, one more makes the enemy bleed; one taken from
