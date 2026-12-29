@@ -96,7 +96,8 @@ void Spatialize(H9Channel* ch)
 		const float near1 = 1 - dist * ch->distMult;
 		right *= near1 * (1 + side), left *= near1 * (1 - side);
 	}
-	left = left < 0 ? 0 : left, right = right < 0 ? 0 : right;
+	// the engine's own bound first: a sound at his side is 1 + side times its volume there, and the gain is of what would have been heard
+	left = left < 0 ? 0 : left > 255 ? 255 : left, right = right < 0 ? 0 : right > 255 ? 255 : right;
 
 	const h9mix::Class c = h9mix::Sort(ch->sfx ? ch->sfx->name : nullptr, ch->entchannel, mine);
 	float born;
