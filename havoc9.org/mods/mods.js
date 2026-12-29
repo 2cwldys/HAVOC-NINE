@@ -17,10 +17,11 @@
 
   // The terms: the article of the terms page, the one copy of them, asked for when it is first shown. null: it did not come, and then
   // nobody is asked to say yes. The yes names the version of the text that was shown.
+  // From /api/terms: Cloudflare's human check stands before the page itself, and the game's window cannot pass it.
   async function terms() {
     try {
-      const url = new URL("../terms/index.html", location.href), r = await game.patient(url, { cache: "no-cache" });
-      const text = r.ok ? new DOMParser().parseFromString(await r.text(), "text/html").getElementById("terms") : null;
+      const r = await game.patient(new URL("../api/terms", location.href), { cache: "no-cache" });
+      const text = r.ok ? new DOMParser().parseFromString((await r.json()).html, "text/html").getElementById("terms") : null;
       if (!text) return null;
       const form = text.querySelector("#termsForm");
       if (form) form.replaceChildren(el("a", { href: "./?v=claim" }, form.textContent));

@@ -76,8 +76,9 @@
     async function load() {
       const url = new URL("terms/index.html", root);
       try {
-        const r = await fetch(url.href, { cache: "no-cache" });
-        const text = r.ok ? new DOMParser().parseFromString(await r.text(), "text/html").getElementById("terms") : null;
+        // not the page itself: Cloudflare's human check stands before it, and may be due again by now
+        const r = await fetch(new URL("api/terms", root).href, { cache: "no-cache" });
+        const text = r.ok ? new DOMParser().parseFromString((await r.json()).html, "text/html").getElementById("terms") : null;
         if (!text) return false;
         if (Number(text.dataset.version) !== version) seen = false;
         version = Number(text.dataset.version);

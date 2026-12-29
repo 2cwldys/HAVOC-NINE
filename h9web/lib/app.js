@@ -27,7 +27,7 @@ import { serveStatic } from "./static.js";
 import { createAudit } from "./audit.js";
 import { createRenames, registerRenameRoutes } from "./renames.js";
 import { registerAdminRoutes } from "./admin.js";
-import { createTerms } from "./terms.js";
+import { createTerms, registerTermsRoute } from "./terms.js";
 import { createSiteFlags, registerSiteRoutes } from "./siteflags.js";
 import { createClientIds } from "./clientids.js";
 import { loadDataKey, createDataBox } from "./datakey.js";
@@ -97,6 +97,7 @@ export async function createApp(config, { logSink, logLevel } = {}) {
   }
 
   registerSiteRoutes(router, { flags: siteFlags, auth, audit, mayUseClosedSite });
+  registerTermsRoute(router);
   const links = createLinks({ db, accounts, audit, config, events, clientIds, log: log.child("link") });
   registerLinkRoutes(router, { auth, links, limits, accounts, confirmAdmin: adminRoutes.confirmAdmin });
   const relay = createRelay({ config, auth, servers, events, log: log.child("relay") });
