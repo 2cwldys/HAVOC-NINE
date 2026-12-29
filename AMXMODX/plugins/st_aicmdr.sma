@@ -6243,7 +6243,7 @@ op_measure(side)
 			}
 		}
 		have += w;
-		if (flat(o, g_orally[side]) < SA_NEAR)
+		if (flat(o, g_orally[side]) < (assaulting(side) ? 2500.0 : SA_NEAR))
 		{
 			near += w;
 			there += role != SA_R_DRIVE ? 1 : 0;
@@ -6624,7 +6624,7 @@ op_job(side, Float:now)
 	{
 		next = ST_AIO_GO;            // his base is a walk of minutes: they are on their way
 	}
-	if ((g_push[side] || assaulting(side)) && g_op[side] == ST_AIO_GATHER && next == ST_AIO_NONE && near >= 3)
+	if ((g_push[side] || assaulting(side)) && g_op[side] == ST_AIO_GATHER && next == ST_AIO_NONE && (near >= 3 || (assaulting(side) && g_ohave[side] >= 8)))
 	{
 		next = ST_AIO_GO;            // it never came together: who is there goes, the others after them
 	}
@@ -6861,6 +6861,24 @@ second_job(side, Float:now)
 	}
 }
 
+/// How far a side's men are from a place together, each counted for 12000 at the most (who is farther comes later anyway).
+Float:men_walk(side, const Float:at[3])
+{
+	new Float:sum = 0.0;
+	for (new i = 0; i < g_un[side]; i++)
+	{
+		new e = g_ul[side][i];
+		if (g_role[e] >= SA_R_BUILD || !pev_valid(e))
+		{
+			continue;
+		}
+		new Float:o[3];
+		pev(e, pev_origin, o);
+		sum += floatmin(flat(o, at), 12000.0);
+	}
+	return sum;
+}
+
 /// The rally point, the flank, and the start of the gathering.
 op_begin(side)
 {
@@ -6871,7 +6889,7 @@ op_begin(side)
 	best = way_steps(f, from, g_oat[side]);
 	new Float:base[3];
 	base = from;
-	new zones = min(st_zone_count(), ST_MAX_ZONES);
+	new zones = min(st_zone_count(), ST_MAX_ZONES), bool:assault = assaulting(side), Float:walk = assault ? men_walk(side, from) : 0.0;
 	for (new z = 1; z <= zones; z++)
 	{
 		if (st_zone_owner(z) == side && !(g_okind[side] == ST_AIT_ZONE && z == g_oid[side]))
@@ -6879,14 +6897,25 @@ op_begin(side)
 			new name[4], Float:at[3], Float:radius, Float:height, zb, start;
 			st_zone_info(z, name, charsmax(name), at, radius, height, zb, start);
 			new s = way_steps(f, at, g_oat[side]);
-			if (s < best)
+			if (assault)
+			{
+				// where most of its men are nearest, not the foremost: that one may lie at the other end of the front
+				new Float:w = men_walk(side, at);
+				if (w < walk)
+				{
+					walk = w;
+					best = s;
+					from = at;
+				}
+			}
+			else if (s < best)
 			{
 				best = s;
 				from = at;
 			}
 		}
 	}
-	// so many steps short of the target; an assault gathers on its own ground, a little before its foremost zone: two minutes further on, outside his
+	// so many steps short of the target; an assault gathers on its own ground, a little before a zone of its own: two minutes further on, outside his
 	// base, not one of 26 men came in five and a half minutes, because the enemy's zones lie between
 	new keep = g_okind[side] == ST_AIT_ZONE ? 8 : (assaulting(side) ? max(best - 4, 22) : 11);
 	if (g_fready[f])
@@ -6928,9 +6957,13 @@ op_begin(side)
 	g_osince[side] = get_gametime();
 	g_count[side][4]++;
 	// patience: the walk from the base, and some
-	g_gather[side] = floatclamp(float(way_steps(SA_F_BASE + side - 1, from, base)) * 384.0 / 230.0 + 20.0, 45.0, assaulting(side) ? 260.0 : 130.0);   // his base is that far: at 130 an assault was over before the first man was there
+	g_gather[side] = floatclamp(float(way_steps(SA_F_BASE + side - 1, from, base)) * 384.0 / 230.0 + 20.0, 45.0, 130.0);
+	if (assault)
+	{
+		g_gather[side] = 75.0;   // then who is there goes, and at twice that everybody from where he is (op_job)
+	}
 	g_oflank[side] = !assaulting(side) && (fail_count(side, op_key(g_okind[side], g_oid[side])) > 0 || g_oneed[side] >= 12) && flank_point(side);
-	g_omus[side] = muster_point(side, keep);
+	g_omus[side] = !assault && muster_point(side, keep);
 	if (g_omus[side])
 	{
 		ailog(side, "%s: first together at the barracks, %.0f %.0f", g_oname[side], g_orally[side][0], g_orally[side][1]);

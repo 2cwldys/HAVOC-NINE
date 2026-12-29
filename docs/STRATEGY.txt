@@ -2933,8 +2933,10 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     and the barracks to every other building; goes all in when one of the two has fallen; and, far behind on tickets
     or behind as the time runs out, goes for the base, the one way left to win. THE ASSAULT (st_ai_assault 1, StAp_Assaults): once
     it has an army and holds more zones (the key one counted), or as many and no fewer tickets, or the enemy has a third of
-    his tickets left, everybody goes for his truck and barracks together, and again four minutes after one that failed. The base is
-    two to four minutes' walk away, so an attack that waited for the final push came too late (none reached it in two matches).
+    his tickets left, everybody goes for his truck and barracks together, and again four minutes after one that failed. They
+    gather on their own ground, a little before the zone of theirs most of them are nearest to, and walk from there together however long it takes (StAp_AssaultWalks). The
+    base is two to four minutes' walk away: an attack that waited for the final push came too late, and one that was to gather outside his base never came
+    together. The AI's log says every 30 seconds where the men are ("assault gather: ...").
   * .forfeit, amx_st_end, mutiny, spectators and ranking work as under 13.1. amx_st_status prints the score, amx_st_score
     <side> <amount> changes it for a test. Natives: st_win_rules, st_score, st_score_bleed, st_score_left, st_base_barracks, st_base_edge,
     st_key_zone.
