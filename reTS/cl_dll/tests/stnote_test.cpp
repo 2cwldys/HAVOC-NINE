@@ -458,7 +458,18 @@ static void TestSides()
 	CHECK(ParseSides(told, sizeof(told), s) && s.out == 2 && s.holding == 4 && s.zones[4] == 1);
 	const unsigned char odd[] = {OP_SIDES, 7, 0, 3, 2, 1, 1, 4, 255, 9, 2, 1, 255, 9};
 	CHECK(ParseSides(odd, sizeof(odd), s) && s.out == 15 && s.holding == 0);
-	CHECK(ParseSides(b, sizeof(b), s) && s.commander[3] == 0 && s.zones[4] == 0 && s.out == 0);
+	CHECK(ParseSides(b, sizeof(b), s) && s.commander[3] == 0 && s.zones[4] == 0 && s.out == 0 && !s.score);
+	// a match won by tickets: after the two sides' own, or after the four's
+	const unsigned char by2[] = {OP_SIDES, 128, 0, 3, 4, 1, 1, 2, 1, 0x08, 0x07, 1, 0x2C, 0x01, 20, 0};
+	CHECK(ParseSides(by2, sizeof(by2), s) && s.score && s.left == 1800 && s.bleeds == 1 && s.tickets[1] == 300 && s.tickets[2] == 20 && s.commander[3] == 0 && s.running);
+	s.at = 10.0f;
+	CHECK(s.Left(10.0f) == 1800 && s.Left(15.5f) == 1795 && s.Left(5000.0f) == 0);
+	CHECK(!ParseSides(by2, sizeof(by2) - 1, s) && s.tickets[1] == 300);
+	const unsigned char endless[] = {OP_SIDES, 128, 0, 3, 4, 1, 1, 2, 1, 0xFF, 0xFF, 0, 5, 0, 6, 0};
+	CHECK(ParseSides(endless, sizeof(endless), s) && s.score && s.Left(99.0f) == -1);
+	const unsigned char by4[] = {OP_SIDES, 7, 0, 3, 2, 1, 1, 4, 255, 9, 2, 1, 2, 0, 1, 60, 0, 12, 1, 0, 2, 0, 3, 0, 4, 0};
+	CHECK(ParseSides(by4, sizeof(by4), s) && s.score && s.out == 2 && s.bleeds == 12 && s.tickets[4] == 4 && s.left == 60);
+	CHECK(ParseSides(told, sizeof(told), s) && !s.score && s.tickets[1] == 0);
 }
 
 static void TestStatusAndLive()
