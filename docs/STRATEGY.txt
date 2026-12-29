@@ -2020,6 +2020,22 @@ guesses.
   Tests: dlls\tests\heli_pilot_test.cpp, with the real flight model: base to zone over hills and past towers and back to the pad, round
   what is too high, a landing place among walls, none at all, a pad that is taken, the circle and its attack runs, two that meet, a
   hundred random towns (all hundred landed whole).
+8.11.9 PROPOSAL, not built: a VTOL gunship for a crew (as Battlefield 2142's)
+  * WHAT IT IS: two tilting fans in place of the rotor; a pilot, two side gunners, two riders. A team's machine, not the pilot's: slower to turn than the
+    gunship, harder, and worth most with its gunners aboard.
+  * FLIGHT: h9_heli_move.h as it is, with a third Spec beside SpecOf and GunshipSpec: the assist, the wire, the prediction and the AI pilot do not change.
+    About 1.3 times the drag up and down, half the lean (tiltForward 15), more speed at the same lean (a term along the nose while W is held:
+    the fans' tilt, one new number in the Spec, 0 for the others), yawRate two thirds. No tail rotor: no loss of yaw with the engine out.
+    The disc against walls (Tips) becomes two small ones at the fans: a list of hubs in the Spec, about 15 lines. Work: 2 to 3 days with its tests.
+  * GUNS: the pilot a nose gun with little splash; the side gunners the door guns' code with a heavier gun (Swivel rows, two more seats that lay a gun);
+    H9VehHud and the seat list carry it as they do the gunship's five guns.
+  * MODEL: one body of 6,000 to 7,000 triangles and its wreck in the vehicles' library (vehlib's paints, three sides x three damages), 2 fan bones
+    driven by the sequence, the 2 side guns on the four controllers, an open bay whose riders are seen (rig.json's eyes, exits). 3 to 4 days;
+    a rotor sound of its own (two fans) 1 day.
+  * COST IN PLAY: 1500 credits, 90 s, one a side, on the Helipad after Gunship Armament; 3200 health, armour of the APC; the same answers on the ground
+    (missiles, flares). It would also be a spawn for its own squad while hovering low: the rule 8.1 names for the transport.
+  * FIRST: the transport and the gunship must have been flown by people for some evenings; what they find goes into the same model.
+
 8.12 As built: the vehicles' shot effects (st_vfx.amxx)
   The owner: "Can the mech m60 trails also be applied to all vehicle MG trails in strategy mode, and can there be a trail from tank
   shots and smoke from the tank barrel when fired." The vehicles fire inside mp.dll (reTS h9_vehicle.cpp: FireMg, FireCannon), where
