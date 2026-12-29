@@ -3,6 +3,7 @@
 //   cl /std:c++17 /EHsc /I.. render_sthud_v2.cpp ..\h9_cmdui.cpp && render_sthud_v2.exe <fonts folder> <out folder> [backdrop.ppm|-] [W H]
 #include "cmdui_raster.h"
 #include "../h9_sthud_v2.h"
+#include "../h9_stsum_v2.h"
 
 #include <stdlib.h>
 #include <string>
@@ -178,6 +179,7 @@ int main(int argc, char** argv)
 		const int tk[4][4] = {{284, 291, 0, 0}, {142, 203, 0, 0}, {18, 64, 0, 0}, {284, 91, 160, 12}};
 		for (int k = 1; k <= 4; k++)
 			sd.tickets[k] = tk[shot][k - 1];
+		sd.key = 5;
 		sd.bleeds = shot == 1 ? 1 : (shot == 3 ? 10 : 0);
 		if (shot == 2)
 			st.flags = h9note::S_TICKETS, st.tickets = 412;
@@ -239,6 +241,36 @@ int main(int argc, char** argv)
 				failed++, printf("FAILED: the strips jump %.1f px at %.2f\n", at - last, t);
 			last = at;
 		}
+	}
+	// the summary: won, lost, a draw for a spectator, four sides
+	for (int shot = 0; shot < 4; shot++)
+	{
+		RasterGfx g(W, H, argv[1]);
+		if (argc > 3 && argv[3][0] != '-')
+			g.LoadPpm(argv[3]);
+		cmdui::Ui ui(g);
+		ui.Begin(1.0f);
+		m.sides = shot == 3 ? 4 : 2, m.side = 1;
+		h9stsum::Summary s;
+		s.have = s.score = true, s.at = 0, s.hold = 15, s.secs = 1629, s.sides = m.sides;
+		s.winner = shot == 2 ? 0 : (shot == 1 ? 2 : 1), s.own = shot == 2 ? 0 : 1;
+		snprintf(s.why, sizeof(s.why), "%s", shot == 1 ? "the other side's base is destroyed (tickets 142 to 88)" : "the other side ran out of tickets (142 to 0)");
+		s.me.kills = 7, s.me.deaths = 1, s.me.zones = 3, s.place = shot == 2 ? 0 : 2, s.of = 24;
+		for (int k = 1; k <= s.sides; k++)
+		{
+			s.side[k].tickets = 142 / k, s.side[k].zones = 7 - k, s.side[k].kills = 60 + k, s.side[k].buildings = 3 * k, s.side[k].vehicles = 5;
+			s.n[k] = 3;
+			for (int i = 0; i < 3; i++)
+			{
+				h9stsum::Man& b = s.best[k][i];
+				b.kills = 12 - i, b.deaths = 3 + i, b.zones = 2, b.me = k == 1 && i == 1 && shot != 2;
+				snprintf(b.name, sizeof(b.name), "%s", i == 2 ? "A Very Long Player Name Of 31 ch" : (i ? "Aiden" : "Enforcer 12"));
+			}
+		}
+		h9stsum::Painter(ui).Draw(s, m, 4.0f, ui.S(90));
+		char name[64];
+		snprintf(name, sizeof(name), "/summary_%d_%dx%d.ppm", shot, W, H);
+		g.SavePpm((std::string(argv[2]) + name).c_str());
 	}
 	return failed ? 1 : 0;
 }

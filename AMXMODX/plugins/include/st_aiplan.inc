@@ -1442,3 +1442,52 @@ stock bool:StAp_ScorePushes(minutes, barracks, danger, own, foes, bool:near, min
 	}
 	return left >= 0 && left < 360 && his - mine > (start) / 10;
 }
+
+/// What the key zone is worth on top (it counts double for the bleeding): it alone can turn the bleeding round, whoever has more zones.
+stock StAp_KeyZone(bool:his)
+{
+	return his ? 160 : 120;
+}
+
+/**
+ * Whether the side goes for his base with everybody now, long before the final push: a base is two to four minutes' walk away, so an attack on it that
+ * begins only when the match is nearly over comes too late.
+ *   army       it has an army (its phase)        since    seconds since the last such attack ended, -1 none yet      barracks  its finished ones
+ *   danger     0 to 100                          own, foes   the forces (StAp_Pushes)                                ours, theirs   zones, the key one counted
+ *   mine, his  match tickets                     start    what both began with                                       left     seconds, -1 no limit
+ * Ahead (more zones, or as many and no fewer tickets), or when he has a third of his tickets left; never with too little time to get there.
+ */
+stock bool:StAp_Assaults(bool:army, since, barracks, danger, own, foes, ours, theirs, mine, his, start, left)
+{
+	if (!army || barracks < 1 || danger >= 50 || own < 10 || own * 10 < foes * 7)
+	{
+		return false;
+	}
+	if ((since >= 0 && since < 240) || (left >= 0 && left < 240))
+	{
+		return false;
+	}
+	if (his * 3 <= start || ours > theirs)
+	{
+		return true;
+	}
+	return ours == theirs && mine >= his;
+}
+
+/// What a target of such an attack is worth on top: only his truck and his barracks (his base), the nearer to its middle the better; everything else
+/// of his wins nothing. dist: from the middle of his base.
+stock StAp_AssaultWorth(bool:truck, bool:barracks, dist)
+{
+	if (!truck && !barracks)
+	{
+		return -700;
+	}
+	return (truck ? 120 : 60) - StAp_Min((dist) / 100, 200);
+}
+
+/// Whether an assault that has been going in for `waited` seconds goes on although nobody (or hardly anybody) came yet: it walks for minutes, and
+/// what stops any other attack after four of them is not meant for it. Not when two of three are gone.
+stock bool:StAp_AssaultWalks(came, have, start, waited)
+{
+	return came < 3 && have >= 3 && have * 100 >= start * 35 && waited < 420;
+}
