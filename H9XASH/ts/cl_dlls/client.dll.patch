@@ -3776,5 +3776,7 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    The sources of items 394 to 407 as one. Items 406 and 407 were built before main's 394 to 405 came in.
    h9_respawn_v2.h: cards for the zones the side holds, with the reason on those that are shut.
    h9_cmdui.cpp: of the two answers to more than 48 font pictures main's is kept (96, and the one unused longest makes room).
-   BUILT 2026-12-29 (4898816 bytes): client.dll SHA256
-   EE1C1538704A37F47F4B3DD624EED8C3713EE958F5E3C8B5ACA24A94C3BDB1B9.
+   The long shots and the infantry's movement of mp.dll item 196, predicted and drawn (h9_soldier_view.cpp).
+   h9_handsbracer.h: the MSR's forearm guard is darker.
+   BUILT 2026-12-29 (4911616 bytes): client.dll SHA256
+   FCB111D1C0B3ABBB681A63BB72C88DD08F5172E101821D852E4DBBB6913EF679.

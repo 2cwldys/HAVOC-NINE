@@ -1,5 +1,5 @@
 diff --git a/dlls/bot.cpp b/dlls/bot.cpp
-index ac474dbe9..f5f1160cc 100644
+index ac474dbe9..717045927 100644
 --- a/dlls/bot.cpp
 +++ b/dlls/bot.cpp
 @@ -77,6 +77,7 @@
@@ -26,6 +26,15 @@ index ac474dbe9..f5f1160cc 100644
  	constexpr int OBJ_ASKS_PER_MARK = 3;              // paths a bot asks for toward one mark before it just walks
  	constexpr float OBJ_PROGRESS_DISTANCE = 64.0f;    // walking straight, this far from where it last got to is progress
  	constexpr float OBJ_OFF_FAR = 3000.0f;            // OFF THE WAYPOINTS (CHANGE 36): the nearest waypoint is looked for this far
+@@ -764,7 +767,7 @@ namespace
+ 
+ 		if (!bVehicle && std::strcmp(STRING(pEnt->v.classname), "st_building") != 0 && std::strcmp(STRING(pEnt->v.classname), "turret") != 0)
+ 			return false;
+-		if (bVehicle && pEnt->v.velocity.Length2D() > 40.0f)
++		if (bVehicle && std::fabs(pEnt->v.fuser2) > 40.0f)   // its speed; its velocity is always 0 (CHANGE 64)
+ 			return false;
+ 
+ 		return pEnt->v.absmax.z - pBot->v.absmin.z > around::HOP && pEnt->v.absmin.z < pBot->v.absmax.z;
 @@ -988,6 +991,7 @@ namespace
  		bool bOff = false;                 // none is: no path can start here, it walks straight
  		bool bOffAlt = false;              // to the other of the two places it can walk to: the mark, or the nearest waypoint
@@ -221,15 +230,16 @@ index ac474dbe9..f5f1160cc 100644
  			StratRound(m_pEdict, m_vMoveToVector, m_pBlockingDoor, vRound))
  			fAngle = UTIL_YawAngleBetweenOrigin(pev, vRound);
  		else
-@@ -13747,6 +13819,7 @@ void CBot::RunPlayerMove()
+@@ -13747,6 +13819,8 @@ void CBot::RunPlayerMove()
  
  	CoverMove();   // (CHANGE 51)
  	DodgeMove();   // (CHANGE 56)
 +	FireMove();    // (CHANGE 63)
++	MarchMove();   // (CHANGE 66)
  
  	// A roaming citizen walks (CHANGE 8), and runs only while it fights, a faction's bot also as RoamRuns says (CHANGE 21). The next frame's move is
  	// worked out from the walk, and this one is held to it as well, whatever set it (getting
-@@ -13900,8 +13973,10 @@ edict_t* CBot::FindEnemy()
+@@ -13900,8 +13974,10 @@ edict_t* CBot::FindEnemy()
  		edict_t* pBuilding = nullptr;
  		float fBuilding = 0.0f;
  		const bool bRocket = bStrat && RocketReady();   // a loaded launcher: vehicles first (CHANGE 38)
@@ -240,7 +250,7 @@ index ac474dbe9..f5f1160cc 100644
  		edict_t* pGunner = nullptr;   // the nearest vehicle with somebody who can be shot: before any building (CHANGE 60)
  		float fGunner = 0.0f;
  
-@@ -13915,7 +13990,9 @@ edict_t* CBot::FindEnemy()
+@@ -13915,7 +13991,9 @@ edict_t* CBot::FindEnemy()
  				{
  					const float fDistance = DistanceFromEdict(pEntity);
  
@@ -251,7 +261,7 @@ index ac474dbe9..f5f1160cc 100644
  					{
  						pBuilding = pEntity;
  						fBuilding = fDistance;
-@@ -13942,6 +14019,10 @@ edict_t* CBot::FindEnemy()
+@@ -13942,6 +14020,10 @@ edict_t* CBot::FindEnemy()
  			if (pEntity == pOldEnemy)
  				continue;
  
@@ -262,7 +272,7 @@ index ac474dbe9..f5f1160cc 100644
  			if (IsEnemy(pEntity))
  			{
  				const float fDistance = DistanceFromEdict(pEntity);
-@@ -14060,7 +14141,8 @@ edict_t* CBot::FindEnemy()
+@@ -14060,7 +14142,8 @@ edict_t* CBot::FindEnemy()
  			m_pEnemyRep = nullptr;
  		}
  
@@ -272,7 +282,7 @@ index ac474dbe9..f5f1160cc 100644
  			m_pEnemy = pGunner;
  
  		if (m_pEnemy == nullptr && pBuilding != nullptr)
-@@ -14070,7 +14152,8 @@ edict_t* CBot::FindEnemy()
+@@ -14070,7 +14153,8 @@ edict_t* CBot::FindEnemy()
  		{
  			edict_t* pPost = StratAttackTarget(ENTINDEX(m_pEdict));
  
@@ -282,7 +292,7 @@ index ac474dbe9..f5f1160cc 100644
  				m_pEnemy = pPost;
  		}
  
-@@ -14283,7 +14366,7 @@ namespace
+@@ -14283,7 +14367,7 @@ namespace
  	CoverFire g_CoverFires[objplan::SIDES_MOST + 1][COVER_SIDE_FIRES];
  	int g_iCoverNext[objplan::SIDES_MOST + 1] = {};
  
@@ -291,7 +301,7 @@ index ac474dbe9..f5f1160cc 100644
  }
  
  // Whether rounds from the bot's gun get to a place, or to what stands right before it, and meet nobody of its side.
-@@ -14555,6 +14638,365 @@ namespace
+@@ -14555,6 +14639,517 @@ namespace
  }
  
  // Whether the trigger may be held at an enemy so far off, or the burst is over.
@@ -512,6 +522,118 @@ index ac474dbe9..f5f1160cc 100644
 +		pev->button &= ~IN_ATTACK;
 +}
 +
++// THE INFANTRY'S MOVEMENT (CHANGE 66)
++//
++// With st_move 1 a Strategy map has its own: no stunt, a sprint, lying down (mp.dll, h9_soldier.cpp). The last word before the command goes: whatever
++// pressed TS's stunt key (the perceptron, a sighting, a squad) is let go of, and bot_march.h says when it sprints, crouches or lies down.
++void CBot::MarchMove()
++{
++	if (!StratOn() || IsRoamer() || CVAR_GET_FLOAT("st_move") <= 0.0f)
++		return;
++
++	pev->button &= ~(IN_ALT1 | march::KEY);
++
++	if (!IsAlive() || (pev->effects & EF_NODRAW) != 0 || pev->fuser4 != 0.0f)
++		return;
++
++	const float fNow = gpGlobals->time;
++	const bool bLies = (pev->iuser4 & march::LYING) == march::LYING;
++
++	if (CVAR_GET_FLOAT("rcbot_st_march") <= 0.0f)
++	{
++		if (bLies && (pev->button & IN_JUMP) == 0)
++			pev->button |= IN_JUMP;
++		return;
++	}
++
++	edict_t* pEnemy = m_pEnemy;
++
++	if (pEnemy != nullptr && (FNullEnt(pEnemy) || pEnemy->free))
++		pEnemy = nullptr;
++
++	const bool bSeen = pEnemy != nullptr && HasCondition(BOT_CONDITION_SEE_ENEMY) && EntityIsAlive(pEnemy);
++	const float fFeet = pev->absmin.z + 1.0f;
++	march::Now n = {};
++
++	n.time = fNow;
++	n.seen = bSeen;
++	n.hit = pev->health < m_March.health;
++	m_March.health = pev->health;
++	n.ground = (pev->flags & FL_ONGROUND) != 0 && pev->waterlevel < 2 && !IsOnLadder();
++	n.forward = m_fMoveSpeed;
++	n.side = m_fStrafeSpeed;
++	n.full = std::max(m_fMaxSpeed, 1.0f);
++	n.to = -1.0f;
++	n.spent = pev->fuser2;
++	n.halted = m_Fight.halt.until > fNow && m_fMoveSpeed == 0.0f && m_fStrafeSpeed == 0.0f;
++	n.dist = pEnemy != nullptr ? DistanceFromEdict(pEnemy) : 0.0f;
++	n.lies = bLies;
++	n.at[0] = pev->origin.x;
++	n.at[1] = pev->origin.y;
++
++	if (bSeen && (n.halted || bLies) && (m_March.nextLook <= fNow || m_March.nextLook > fNow + 1.0f))
++	{
++		m_March.nextLook = fNow + march::LOOK_EVERY;
++
++		const Vector vFeet(pev->origin.x, pev->origin.y, fFeet);
++		const Vector vEnd = m_bStratOpen ? m_vStratAim : EntityOrigin(pEnemy);
++		const auto open = [&](const float fUp)
++		{
++			TraceResult tr;
++
++			UTIL_TraceLine(vFeet + Vector(0.0f, 0.0f, fUp), vEnd, dont_ignore_monsters, dont_ignore_glass, m_pEdict, &tr);
++			return tr.flFraction >= 0.98f || tr.pHit == pEnemy;
++		};
++
++		m_March.openLow = open(30.0f);    // the eyes of one who crouches and of one who lies, over his feet
++		m_March.openLying = open(18.0f);
++		m_March.room = false;
++
++		if (!bLies && m_March.posted(fNow) && m_March.openLying)
++		{
++			// a doorway or a passage: walls at both sides; or one of its own close by
++			const float fYaw = pev->v_angle.y * frag::RAD;
++			const Vector vSide(-std::sin(fYaw) * 64.0f, std::cos(fYaw) * 64.0f, 0.0f), vMid = vFeet + Vector(0.0f, 0.0f, 24.0f);
++			TraceResult a, b;
++
++			UTIL_TraceLine(vMid, vMid + vSide, ignore_monsters, m_pEdict, &a);
++			UTIL_TraceLine(vMid, vMid - vSide, ignore_monsters, m_pEdict, &b);
++			m_March.room = a.flFraction >= 1.0f || b.flFraction >= 1.0f;
++
++			for (int i = 1; i <= gpGlobals->maxClients && m_March.room; i++)
++			{
++				const edict_t* p = INDEXENT(i);
++
++				if (p != nullptr && p != m_pEdict && !p->free && (p->v.flags & FL_CLIENT) && p->v.deadflag == DEAD_NO && p->v.team == pev->team &&
++					(p->v.origin - pev->origin).Length() < 80.0f)
++					m_March.room = false;
++			}
++		}
++	}
++
++	n.openLow = m_March.openLow;
++	n.openLying = m_March.openLying;
++	n.room = m_March.room;
++
++	const march::Do d = march::step(m_March, n);
++
++	if (bLies)
++	{
++		// jump and crouch are what gets it up: only when it means to
++		pev->button &= ~(IN_JUMP | IN_DUCK);
++		if (d.up)
++			pev->button |= IN_JUMP;
++		return;
++	}
++
++	if (d.sprint)
++		pev->button |= march::KEY;
++	if (d.crouch)
++		pev->button |= IN_DUCK;
++	if (d.down)
++		pev->button |= IN_ALT1;
++}
++
 +// DETOURS (CHANGE 63)
 +//
 +// The waypoints were laid on the empty map: a building that goes up between two of them, or before the place an order leads to, stands in the walk, and
@@ -586,6 +708,13 @@ index ac474dbe9..f5f1160cc 100644
 +		detour::Spot out = to;
 +		int iShut[6], nShut = 0, iCorner = -1;
 +
++		// the corners it could not get past a moment ago (CHANGE 64)
++		for (int i = 0; i < n * 4 && nShut < 5; i++)
++		{
++			if (detour::isShut(s, detour::corner(b[i / 4], i % 4), fNow))
++				iShut[nShut++] = i;
++		}
++
 +		while (n > 0 && detour::way(b, n, from, to, iShut, nShut, out, iCorner) && iCorner >= 0 && nShut < 6)
 +		{
 +			TraceResult tr;
@@ -654,10 +783,43 @@ index ac474dbe9..f5f1160cc 100644
 +	return vGo;
 +}
 +
++// It does not get on (CHANGE 64): 0 at none of the boxes it walks round, 1 at one, which no jump helps against, 2 at one on its way round a corner:
++// that corner is shut for a while, and it goes the other way.
++int CBot::DetourStuck()
++{
++	const float fNow = gpGlobals->time;
++
++	if (!gBotGlobals.IsMod(MOD_TS) || !StratOn() || IsRoamer() || !IsAlive() || CVAR_GET_FLOAT("rcbot_st_detour") <= 0.0f)
++		return 0;
++
++	const detour::Spot me = { pev->origin.x, pev->origin.y };
++	bool bAt = false;
++
++	for (int i = 0; i < g_nUnderBoxes && !bAt; i++)
++	{
++		detour::Box q;
++
++		for (int k = 0; k < 3; k++)
++		{
++			q.lo[k] = g_vUnderLow[i][k];
++			q.hi[k] = g_vUnderHigh[i][k];
++		}
++		bAt = q.hi[2] > pev->absmin.z + detour::JUMPED && q.lo[2] < pev->absmin.z + detour::TALL && detour::within(q, me, detour::AT);
++	}
++
++	if (!bAt)
++		return 0;
++	if (!m_Detour.round || m_Detour.until <= fNow - 1.0f)
++		return 1;
++
++	detour::shut(m_Detour, { m_Detour.to[0], m_Detour.to[1] }, fNow);
++	return 2;
++}
++
  bool CBot::BurstHold(const float fDist)
  {
  	if (fDist <= fight::BURST_FROM || pev->fuser4 != 0.0f || CVAR_GET_FLOAT("rcbot_bursts") <= 0.0f)
-@@ -21283,6 +21725,10 @@ if ( !HasUser4Mask(MASK_UPGRADE_9) )
+@@ -21283,6 +21878,10 @@ if ( !HasUser4Mask(MASK_UPGRADE_9) )
  							RunForCover(vEnemyOrigin);
  							Reload(); // reload the weapon [APG]RoboCop[CL]
  						}
@@ -668,19 +830,47 @@ index ac474dbe9..f5f1160cc 100644
  						else if (BurstHold(fEnemyDist) && (m_fHoldAttackTime > gpGlobals->time || RANDOM_LONG(0, 100) < 90))
  						{
  							//	if ( DotProductFromOrigin(&vEnemyOrigin) > 0.8 )
+@@ -22749,7 +23348,7 @@ void CBot::CheckStuck()
+ 			{
+ 				UnSetLadderAngleAndMovement();
+ 			}
+-			else if (!gBotGlobals.IsMod(MOD_TS) || !StratOn() || !StratStuckAt(m_pEdict)) // jump (maybe hit an obstacle)
++			else if (!gBotGlobals.IsMod(MOD_TS) || !StratOn() || (!StratStuckAt(m_pEdict) && DetourStuck() == 0)) // jump (maybe hit an obstacle)
+ 				JumpAndDuck();   // CHANGE 58: never at a building or a vehicle in Strategy
+ 
+ 			if (IsSkulk())
+@@ -22809,11 +23408,14 @@ void CBot::CheckStuck()
+ 	}
+ 	else if (m_fStuckTime + 1.0f < gpGlobals->time)
+ 	{
+-		if (iCurrentClimbState == BOT_CLIMB_NONE && gBotGlobals.IsMod(MOD_TS) && StratOn() && StratStuckAt(m_pEdict))
+-			m_fStuckTime = gpGlobals->time;   // the other way round now (CHANGE 58)
++		const bool bStrat = iCurrentClimbState == BOT_CLIMB_NONE && gBotGlobals.IsMod(MOD_TS) && StratOn();
++		const int iDetour = bStrat ? DetourStuck() : 0;
++
++		if (iDetour == 2 || (bStrat && StratStuckAt(m_pEdict)))
++			m_fStuckTime = gpGlobals->time;   // the other way round now (CHANGE 58, 64)
+ 		else
+ 		{
+-			if (iCurrentClimbState == BOT_CLIMB_NONE)
++			if (iCurrentClimbState == BOT_CLIMB_NONE && iDetour == 0)
+ 				JumpAndDuck();
+ 
+ 			gotStuck();
 diff --git a/dlls/bot.h b/dlls/bot.h
-index 56f4809af..c1ec4c2e2 100644
+index 56f4809af..98df5f516 100644
 --- a/dlls/bot.h
 +++ b/dlls/bot.h
-@@ -64,6 +64,7 @@
+@@ -64,6 +64,8 @@
  #include "bot_frag.h"
  #include "bot_cover.h"
  #include "bot_fight.h"
++#include "bot_march.h"
 +#include "bot_detour.h"
  #include "bot_client.h"
  #include "megahal.h"
  #include "bot_ga.h"
-@@ -3290,12 +3291,28 @@ public:
+@@ -3290,12 +3292,31 @@ public:
  
  	// Bursts, live grenades and where a shot came from (rcbot-patch CHANGE 56, bot.cpp, FIGHTING; bot_fight.h has the rules)
  	bool BurstHold(float fDist);
@@ -688,6 +878,8 @@ index 56f4809af..c1ec4c2e2 100644
 +	bool StratAims() const;
 +	Vector StratAimAt(const edict_t* pEnemy, float fLead);   // CHANGE 63: what shows of him, led by his way and its own
 +	void FireMove();                        // CHANGE 63: it stands to fire, and fires only what can meet its enemy
++	void MarchMove();                       // CHANGE 66: no stunts with Strategy's own movement; the sprint, the crouch and lying down
++	march::State m_March;
 +	bool FireLine(const edict_t* pEnemy, float fDist) const;
 +	Vector m_vStratAim = Vector(0, 0, 0);   // where it aims
 +	Vector m_vStratErr = Vector(0, 0, 0);   // its hand's error: -1 to 1 each way
@@ -703,6 +895,7 @@ index 56f4809af..c1ec4c2e2 100644
  
 +	// Round what was built in the way on Strategy's maps (rcbot-patch CHANGE 63, bot.cpp, DETOURS; bot_detour.h has the rule)
 +	Vector Detour(const Vector& vTo);
++	int DetourStuck();   // CHANGE 64
 +
 +	detour::State m_Detour;
 +
@@ -724,10 +917,10 @@ index adffc5654..7e155572e 100644
  		};
 diff --git a/dlls/bot_detour.h b/dlls/bot_detour.h
 new file mode 100644
-index 000000000..893c0cb60
+index 000000000..d9586ff05
 --- /dev/null
 +++ b/dlls/bot_detour.h
-@@ -0,0 +1,217 @@
+@@ -0,0 +1,256 @@
 +// H9 (CHANGE 63): round what was built in the way, on Strategy's maps. The rule alone, no engine in here: test\test_bot_detour.cpp.
 +//
 +// The waypoints and the drive net were made for the empty map. A building that goes up between two waypoints, or before the place a bot walks to,
@@ -748,6 +941,10 @@ index 000000000..893c0cb60
 +	constexpr float LOOK = 1000.0f;          // boxes farther than this from him are not asked, nor is the way beyond
 +	constexpr int BOXES_MOST = 24;           // so many about one bot
 +	constexpr float EVERY = 0.25f;           // a way found is kept so long
++	constexpr float AT = HALF + 8.0f;        // one who does not get on this near a box is held by it (CHANGE 64)
++	constexpr float JUMPED = 45.0f;          // no higher over his feet: a jump takes him over it
++	constexpr int SHUT_MOST = 4;             // corners he could not get past: so many, so long
++	constexpr float SHUT_FOR = 8.0f;
 +
 +	struct Box
 +	{
@@ -821,6 +1018,16 @@ index 000000000..893c0cb60
 +		return true;
 +	}
 +
++	// The place beside a box's corner (0..3) he walks round it by.
++	inline Spot corner(const Box& b, const int k)
++	{
++		Spot p;
++
++		p.x = (k == 0 || k == 3) ? b.lo[0] - WIDE : b.hi[0] + WIDE;
++		p.y = k < 2 ? b.lo[1] - WIDE : b.hi[1] + WIDE;
++		return p;
++	}
++
 +	// The first place to walk to from `from` so that he comes to `to` round the boxes: `to` itself where nothing is between, else a corner. false: they
 +	// leave no way (then `out` is `to`). shut: corners the ground forbids, by number (box * 4 + corner), nShut of them; iCorner: the one taken, -1 none.
 +	inline bool way(const Box* b, int n, const Spot& from, Spot to, const int* shut, const int nShut, Spot& out, int& iCorner)
@@ -860,8 +1067,7 @@ index 000000000..893c0cb60
 +			{
 +				const int q = i * 4 + k;
 +
-+				p[q].x = (k == 0 || k == 3) ? b[i].lo[0] - WIDE : b[i].hi[0] + WIDE;
-+				p[q].y = k < 2 ? b[i].lo[1] - WIDE : b[i].hi[1] + WIDE;
++				p[q] = corner(b[i], k);
 +				off[q] = false;
 +				for (int j = 0; j < n && !off[q]; j++)
 +					off[q] = within(b[j], p[q], HALF);
@@ -931,7 +1137,33 @@ index 000000000..893c0cb60
 +		bool round = false;                  // it walks to `to`, not straight
 +		float to[2] = {}, aim[2] = {};       // the corner, and the goal it was worked out for
 +		float slowSince = 0.0f, sideTo = 0.0f;   // held up by one of its own: since when, and until when it walks past him
++		Spot no[SHUT_MOST];                  // corners it could not get past, and until when they count (CHANGE 64)
++		float noTo[SHUT_MOST] = {};
 +	};
++
++	inline bool isShut(const State& s, const Spot& p, const float now)
++	{
++		for (int i = 0; i < SHUT_MOST; i++)
++		{
++			if (s.noTo[i] > now && s.noTo[i] <= now + SHUT_FOR && apart(s.no[i], p) < 4.0f)
++				return true;
++		}
++
++		return false;
++	}
++
++	// Shuts a corner, in the place of the one that is over first, and has the way looked for anew.
++	inline void shut(State& s, const Spot& p, const float now)
++	{
++		int k = 0;
++
++		for (int i = 1; i < SHUT_MOST; i++)
++			k = s.noTo[i] < s.noTo[k] ? i : k;
++
++		s.no[k] = p;
++		s.noTo[k] = now + SHUT_FOR;
++		s.until = 0.0f;
++	}
 +
 +	// Whether a path to the waypoint nearest a mark brings him on: it is at the mark (within 400 units), or nearer it than he is. wpt, he: how
 +	// far each is from the mark.
@@ -1254,6 +1486,141 @@ index 26cf1d777..f8c9ea079 100644
  			if (want >= 0 && want != r.type)
  			{
  				a.kind = SELECT;
+diff --git a/dlls/bot_march.h b/dlls/bot_march.h
+new file mode 100644
+index 000000000..b13ba0870
+--- /dev/null
++++ b/dlls/bot_march.h
+@@ -0,0 +1,129 @@
++// H9 (CHANGE 66): how a bot uses the infantry's movement of a Strategy map (mp.dll, st_move; docs/STRATEGY.txt 10.6): the sprint on a long way with
++// nobody near, the crouch to fire from where it stands, and lying down where it is posted. The rules alone, no engine in here: test\test_bot_march.cpp.
++#ifndef BOT_MARCH_H
++#define BOT_MARCH_H
++
++#include <algorithm>
++#include <cmath>
++
++namespace march
++{
++	constexpr int KEY = 1 << 12;             // IN_RUN: the sprint
++	constexpr int LYING = 0x24;              // pev->iuser4: it lies on the ground
++	constexpr float QUIET = 2.5f;            // seconds without an enemy in sight or a hit before it runs with its gun down
++	constexpr float BEGIN = 0.3f, END = 0.95f; // the share of its breath that may be spent when it begins, and at which it stops
++	constexpr float LONG_WAY = 350.0f;       // units it still has to go
++
++	constexpr float CROUCH_FROM = 600.0f;    // an enemy so far off is fired at crouched
++	constexpr float LIE_FROM = 900.0f;       // and from so far off lying, where it is posted
++	constexpr float POSTED_WITHIN = 100.0f, POSTED_FOR = 4.0f; // posted: so many seconds within so many units
++	constexpr float LIE_QUIET = 4.0f;        // it stays down so long after the last enemy
++	constexpr float WALKS_OFF = 0.4f;        // it wants to be elsewhere for so long: up
++	constexpr float BLIND = 1.0f;            // it sees nobody from down there for so long although there is one: up
++	constexpr float LOOK_EVERY = 0.4f;       // the traces
++
++	struct Now
++	{
++		float time;
++		bool seen, hit;        // an enemy is in sight; it was hurt
++		bool ground;
++		float forward, side;   // its move, and
++		float full;            // its full speed
++		float to;              // how far it still has to go; under 0: not known
++		float spent;           // the breath
++		bool halted;           // it stands to fire (fight::Halt)
++		float dist;            // the enemy
++		bool lies;
++		float at[2];
++		bool openLow, openLying; // from crouched and from lying it could still hit him
++		bool room;             // nobody of its own close by, no doorway
++	};
++
++	struct State
++	{
++		float alarm = -1000.0f;  // the last enemy or hit
++		bool sprint = false;
++		float post[2] = {};
++		float postSince = 0.0f;
++		float offSince = 0.0f, blindSince = 0.0f;
++		float pressed = 0.0f;
++		float nextLook = 0.0f, last = 0.0f;
++		bool openLow = false, openLying = false, room = false;
++		float health = 0.0f;
++
++		bool posted(const float now) const { return now - postSince >= POSTED_FOR; }
++	};
++
++	struct Do
++	{
++		bool sprint, crouch;
++		bool down, up;           // press the one key, or the other
++	};
++
++	inline Do step(State& s, const Now& n)
++	{
++		Do d = {};
++
++		if (n.time < s.last || n.time - s.last > 5.0f)
++		{
++			s = State();             // a new map's clock, or a new life
++			s.post[0] = n.at[0];
++			s.post[1] = n.at[1];
++			s.postSince = n.time;
++		}
++
++		s.last = n.time;
++
++		if (n.seen || n.hit)
++			s.alarm = n.time;
++
++		if (std::hypot(n.at[0] - s.post[0], n.at[1] - s.post[1]) > POSTED_WITHIN)
++		{
++			s.post[0] = n.at[0];
++			s.post[1] = n.at[1];
++			s.postSince = n.time;
++		}
++
++		const bool walks = std::hypot(n.forward, n.side) > n.full * 0.5f && !n.halted;
++
++		if (n.lies)
++		{
++			s.sprint = false;
++
++			if (!walks)
++				s.offSince = n.time;
++			if (!n.seen || n.openLying)
++				s.blindSince = n.time;
++
++			// one press at a time: the key has to come up between two
++			d.up = n.time >= s.pressed && (n.time - s.alarm > LIE_QUIET || n.time - s.offSince > WALKS_OFF || n.time - s.blindSince > BLIND);
++			if (d.up)
++				s.pressed = n.time + 0.5f;
++			return d;
++		}
++
++		s.offSince = s.blindSince = n.time;
++
++		if (n.halted && n.seen)
++		{
++			s.sprint = false;
++
++			if (s.posted(n.time) && n.ground && n.room && n.openLying && n.dist >= LIE_FROM && n.time >= s.pressed)
++			{
++				d.down = true;
++				s.pressed = n.time + 1.5f;
++			}
++			else
++				d.crouch = n.openLow && n.dist >= CROUCH_FROM;
++			return d;
++		}
++
++		const bool may = n.ground && n.time - s.alarm > QUIET && n.forward > n.full * 0.7f && std::fabs(n.side) < n.forward * 0.6f && (n.to < 0.0f || n.to > LONG_WAY);
++
++		s.sprint = may && n.spent < (s.sprint ? END : BEGIN);
++		d.sprint = s.sprint;
++		return d;
++	}
++}
++
++#endif
 diff --git a/dlls/bot_mech.h b/dlls/bot_mech.h
 index 30e377580..0ff1ab4be 100644
 --- a/dlls/bot_mech.h
@@ -1289,7 +1656,7 @@ index 30e377580..0ff1ab4be 100644
  				if (isGun(type) && owns(type))
  					return type;
 diff --git a/dlls/dll.cpp b/dlls/dll.cpp
-index 52a4aba9d..c13a686b0 100644
+index 52a4aba9d..375c99a29 100644
 --- a/dlls/dll.cpp
 +++ b/dlls/dll.cpp
 @@ -108,7 +108,7 @@ cvar_t bot_rockets_cvar = { "rcbot_st_rockets", "1", 0 };   // on by default sin
@@ -1301,7 +1668,7 @@ index 52a4aba9d..c13a686b0 100644
  // 1: a bot in a helicopter's door, at a gunship's chin gun or in its pilot's seat fires that seat's gun; 0: it only rides (CHANGE 43)
  cvar_t bot_air_cvar = { "rcbot_st_air", "1", 0 };
  // 1: the gunners of Strategy's ground vehicles lead what moves and hold fire with their own side in the line; 0: as before (CHANGE 46)
-@@ -119,6 +119,10 @@ cvar_t bot_cover_cvar = { "rcbot_st_cover", "1", 0 };
+@@ -119,6 +119,11 @@ cvar_t bot_cover_cvar = { "rcbot_st_cover", "1", 0 };
  cvar_t bot_sight_cvar = { "rcbot_st_sight", "1", 0 }; // CHANGE 52
  cvar_t bot_bursts_cvar = { "rcbot_bursts", "1", 0 }; // CHANGE 56
  cvar_t bot_dodge_cvar = { "rcbot_dodge_grenades", "1", 0 };
@@ -1309,14 +1676,15 @@ index 52a4aba9d..c13a686b0 100644
 +cvar_t bot_st_detour_cvar = { "rcbot_st_detour", "1", 0 }; // CHANGE 63
 +cvar_t bot_st_aimerr_cvar = { "rcbot_st_aim_error", "0.5", 0 }; // CHANGE 63: degrees
 +cvar_t bot_st_halt_cvar = { "rcbot_st_halt", "1", 0 }; // CHANGE 63
++cvar_t bot_st_march_cvar = { "rcbot_st_march", "1", 0 }; // CHANGE 66: a bot sprints, crouches to fire and lies down with st_move 1
  
  std::FILE* fpMapConfig = nullptr;
  
 diff --git a/dlls/rcbot_meta_api.cpp b/dlls/rcbot_meta_api.cpp
-index b8f2dca3c..a6f399a40 100644
+index b8f2dca3c..1d3367ed0 100644
 --- a/dlls/rcbot_meta_api.cpp
 +++ b/dlls/rcbot_meta_api.cpp
-@@ -74,6 +74,10 @@ extern cvar_t bot_cover_cvar;
+@@ -74,6 +74,11 @@ extern cvar_t bot_cover_cvar;
  extern cvar_t bot_sight_cvar;
  extern cvar_t bot_bursts_cvar;
  extern cvar_t bot_dodge_cvar;
@@ -1324,10 +1692,11 @@ index b8f2dca3c..a6f399a40 100644
 +extern cvar_t bot_st_detour_cvar;
 +extern cvar_t bot_st_aimerr_cvar;
 +extern cvar_t bot_st_halt_cvar;
++extern cvar_t bot_st_march_cvar;
  //! Holds engine functionality callbacks
  enginefuncs_t g_engfuncs;
  globalvars_t* gpGlobals;
-@@ -403,6 +407,10 @@ C_DLLEXPORT int Meta_Attach(PLUG_LOADTIME now, META_FUNCTIONS* pFunctionTable, m
+@@ -403,6 +408,11 @@ C_DLLEXPORT int Meta_Attach(PLUG_LOADTIME now, META_FUNCTIONS* pFunctionTable, m
  	CVAR_REGISTER(&bot_sight_cvar);
  	CVAR_REGISTER(&bot_bursts_cvar);
  	CVAR_REGISTER(&bot_dodge_cvar);
@@ -1335,6 +1704,7 @@ index b8f2dca3c..a6f399a40 100644
 +	CVAR_REGISTER(&bot_st_detour_cvar);
 +	CVAR_REGISTER(&bot_st_aimerr_cvar);
 +	CVAR_REGISTER(&bot_st_halt_cvar);
++	CVAR_REGISTER(&bot_st_march_cvar);
  	// ask the engine to register the CVARs this plugin uses
  	/*CVAR_REGISTER (&cheesys_cvar_1);
  	CVAR_REGISTER (&cheesys_cvar_2);
