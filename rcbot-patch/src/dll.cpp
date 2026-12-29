@@ -123,6 +123,7 @@ cvar_t bot_st_aim_cvar = { "rcbot_st_aim", "1", 0 }; // CHANGE 57
 cvar_t bot_st_detour_cvar = { "rcbot_st_detour", "1", 0 }; // CHANGE 58
 cvar_t bot_st_aimerr_cvar = { "rcbot_st_aim_error", "0.5", 0 }; // CHANGE 58: degrees
 cvar_t bot_st_halt_cvar = { "rcbot_st_halt", "1", 0 }; // CHANGE 58
+cvar_t bot_st_march_cvar = { "rcbot_st_march", "1", 0 }; // CHANGE 59: a bot sprints, crouches to fire and lies down with st_move 1
 
 std::FILE* fpMapConfig = nullptr;
 

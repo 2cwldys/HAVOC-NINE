@@ -64,6 +64,7 @@
 #include "bot_frag.h"
 #include "bot_cover.h"
 #include "bot_fight.h"
+#include "bot_march.h"
 #include "bot_detour.h"
 #include "bot_client.h"
 #include "megahal.h"
@@ -3294,6 +3295,8 @@ public:
 	bool AimSettled(float fDist);   // CHANGE 57: its view is on what it fights
 	bool StratAims() const;
 	Vector StratAimAt(const edict_t* pEnemy, float fLead);   // CHANGE 58: what shows of him, led by his way and its own
+	void MarchMove();                       // CHANGE 59: no stunts with Strategy's own movement; the sprint, the crouch and lying down
+	march::State m_March;
 	void FireMove();                        // CHANGE 58: it stands to fire, and fires only what can meet its enemy
 	bool FireLine(const edict_t* pEnemy, float fDist) const;
 	Vector m_vStratAim = Vector(0, 0, 0);   // where it aims

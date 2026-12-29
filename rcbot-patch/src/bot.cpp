@@ -13601,6 +13601,7 @@ void CBot::RunPlayerMove()
 	CoverMove();   // (CHANGE 51)
 	DodgeMove();   // (CHANGE 56)
 	FireMove();    // (CHANGE 58)
+	MarchMove();   // (CHANGE 59)
 
 	// A roaming citizen walks (CHANGE 8), and runs only while it fights, a faction's bot also as RoamRuns says (CHANGE 21). The next frame's move is
 	// worked out from the walk, and this one is held to it as well, whatever set it (getting
@@ -14615,6 +14616,118 @@ void CBot::FireMove()
 
 	if (((bMan || StratIsVehicle(pEnemy)) && !bInReach) || (bMan && !EntityIsAlive(pEnemy)) || !FireLine(pEnemy, fDist))
 		pev->button &= ~IN_ATTACK;
+}
+
+// THE INFANTRY'S MOVEMENT (CHANGE 59)
+//
+// With st_move 1 a Strategy map has its own: no stunt, a sprint, lying down (mp.dll, h9_soldier.cpp). The last word before the command goes: whatever
+// pressed TS's stunt key (the perceptron, a sighting, a squad) is let go of, and bot_march.h says when it sprints, crouches or lies down.
+void CBot::MarchMove()
+{
+	if (!StratOn() || IsRoamer() || CVAR_GET_FLOAT("st_move") <= 0.0f)
+		return;
+
+	pev->button &= ~(IN_ALT1 | march::KEY);
+
+	if (!IsAlive() || (pev->effects & EF_NODRAW) != 0 || pev->fuser4 != 0.0f)
+		return;
+
+	const float fNow = gpGlobals->time;
+	const bool bLies = (pev->iuser4 & march::LYING) == march::LYING;
+
+	if (CVAR_GET_FLOAT("rcbot_st_march") <= 0.0f)
+	{
+		if (bLies && (pev->button & IN_JUMP) == 0)
+			pev->button |= IN_JUMP;
+		return;
+	}
+
+	edict_t* pEnemy = m_pEnemy;
+
+	if (pEnemy != nullptr && (FNullEnt(pEnemy) || pEnemy->free))
+		pEnemy = nullptr;
+
+	const bool bSeen = pEnemy != nullptr && HasCondition(BOT_CONDITION_SEE_ENEMY) && EntityIsAlive(pEnemy);
+	const float fFeet = pev->absmin.z + 1.0f;
+	march::Now n = {};
+
+	n.time = fNow;
+	n.seen = bSeen;
+	n.hit = pev->health < m_March.health;
+	m_March.health = pev->health;
+	n.ground = (pev->flags & FL_ONGROUND) != 0 && pev->waterlevel < 2 && !IsOnLadder();
+	n.forward = m_fMoveSpeed;
+	n.side = m_fStrafeSpeed;
+	n.full = std::max(m_fMaxSpeed, 1.0f);
+	n.to = -1.0f;
+	n.spent = pev->fuser2;
+	n.halted = m_Fight.halt.until > fNow && m_fMoveSpeed == 0.0f && m_fStrafeSpeed == 0.0f;
+	n.dist = pEnemy != nullptr ? DistanceFromEdict(pEnemy) : 0.0f;
+	n.lies = bLies;
+	n.at[0] = pev->origin.x;
+	n.at[1] = pev->origin.y;
+
+	if (bSeen && (n.halted || bLies) && (m_March.nextLook <= fNow || m_March.nextLook > fNow + 1.0f))
+	{
+		m_March.nextLook = fNow + march::LOOK_EVERY;
+
+		const Vector vFeet(pev->origin.x, pev->origin.y, fFeet);
+		const Vector vEnd = m_bStratOpen ? m_vStratAim : EntityOrigin(pEnemy);
+		const auto open = [&](const float fUp)
+		{
+			TraceResult tr;
+
+			UTIL_TraceLine(vFeet + Vector(0.0f, 0.0f, fUp), vEnd, dont_ignore_monsters, dont_ignore_glass, m_pEdict, &tr);
+			return tr.flFraction >= 0.98f || tr.pHit == pEnemy;
+		};
+
+		m_March.openLow = open(30.0f);    // the eyes of one who crouches and of one who lies, over his feet
+		m_March.openLying = open(18.0f);
+		m_March.room = false;
+
+		if (!bLies && m_March.posted(fNow) && m_March.openLying)
+		{
+			// a doorway or a passage: walls at both sides; or one of its own close by
+			const float fYaw = pev->v_angle.y * frag::RAD;
+			const Vector vSide(-std::sin(fYaw) * 64.0f, std::cos(fYaw) * 64.0f, 0.0f), vMid = vFeet + Vector(0.0f, 0.0f, 24.0f);
+			TraceResult a, b;
+
+			UTIL_TraceLine(vMid, vMid + vSide, ignore_monsters, m_pEdict, &a);
+			UTIL_TraceLine(vMid, vMid - vSide, ignore_monsters, m_pEdict, &b);
+			m_March.room = a.flFraction >= 1.0f || b.flFraction >= 1.0f;
+
+			for (int i = 1; i <= gpGlobals->maxClients && m_March.room; i++)
+			{
+				const edict_t* p = INDEXENT(i);
+
+				if (p != nullptr && p != m_pEdict && !p->free && (p->v.flags & FL_CLIENT) && p->v.deadflag == DEAD_NO && p->v.team == pev->team &&
+					(p->v.origin - pev->origin).Length() < 80.0f)
+					m_March.room = false;
+			}
+		}
+	}
+
+	n.openLow = m_March.openLow;
+	n.openLying = m_March.openLying;
+	n.room = m_March.room;
+
+	const march::Do d = march::step(m_March, n);
+
+	if (bLies)
+	{
+		// jump and crouch are what gets it up: only when it means to
+		pev->button &= ~(IN_JUMP | IN_DUCK);
+		if (d.up)
+			pev->button |= IN_JUMP;
+		return;
+	}
+
+	if (d.sprint)
+		pev->button |= march::KEY;
+	if (d.crouch)
+		pev->button |= IN_DUCK;
+	if (d.down)
+		pev->button |= IN_ALT1;
 }
 
 // DETOURS (CHANGE 58)
