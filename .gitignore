@@ -281,6 +281,8 @@ core.[0-9]*
 # H9XASH-Updater's per-install preferences: the player's own answers, never shipped.
 # updater.ini.example ships instead.
 H9XASH/updater.ini
+# and the answer to the main menu's offer of the HD textures (h9_hdoffer never)
+H9XASH/needs_hd.ini
 
 # H9XASH-Updater's generated state, neither committed nor shipped:
 #   <folder>-updater-cache   the download staging area; gigabytes, pure scratch

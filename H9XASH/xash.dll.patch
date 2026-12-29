@@ -17543,6 +17543,117 @@ Commits on h9 since upstream that touch these paths, oldest first:
 In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
 Diff sha256 f773a18ae76ee9943450e9b11616aff755495d8ead4e5237e4e008eda1137bbc, the diff below.
 
+Generated Tue 12/29/2026  0:28:28.28, from branch h9 at e8d773ea, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M common/const.h
+ M common/port.h
+ M common/xash3d_types.h
+ M engine/client/avi/avi_ffmpeg.c
+ M engine/client/avi/avi_ffmpeg.h
+ M engine/client/cl_custom.c
+ M engine/client/cl_frame.c
+ M engine/client/cl_main.c
+ M engine/client/cl_scrn.c
+ M engine/client/cl_sprite.c
+ M engine/client/cl_steam.c
+ M engine/client/cl_tent.c
+ M engine/client/cl_video.c
+ M engine/client/cl_view.c
+ M engine/client/client.h
+ M engine/client/console.c
+ M engine/client/dll_int/cl_game.c
+ M engine/client/dll_int/cl_gameui.c
+ M engine/client/dll_int/ref_common.c
+ M engine/client/identification.c
+ M engine/client/input/in_keys.c
+ M engine/client/input/input.c
+ M engine/client/parse/cl_parse.c
+ M engine/client/parse/cl_parse_gs.c
+ M engine/client/sound/s_load.c
+ M engine/client/sound/s_main.c
+ M engine/client/sound/s_stream.c
+ M engine/client/soundlib/snd_main.c
+ M engine/client/vgui/vgui_draw.c
+ M engine/common/cmd.c
+ M engine/common/common.h
+ M engine/common/con_utils.c
+ M engine/common/cvar.c
+ M engine/common/dedicated.c
+ M engine/common/filesystem_engine.c
+ M engine/common/host.c
+ M engine/common/host_state.c
+ M engine/common/http/net_http_tls.c
+ M engine/common/http/net_http_tls.h
+ M engine/common/http/net_http_xash.c
+ M engine/common/infostring.c
+ M engine/common/mod_bmodel.c
+ M engine/common/mod_local.h
+ M engine/common/mod_studio.c
+ M engine/common/model.c
+ M engine/common/net_buffer.c
+ M engine/common/net_chan.c
+ M engine/common/net_encode.c
+ M engine/common/net_ws.c
+ M engine/common/net_ws.h
+ M engine/common/protocol.h
+ M engine/common/soundlib/snd_utils.c
+ M engine/common/soundlib/soundlib.h
+ M engine/common/sys_con.c
+ M engine/common/system.c
+ M engine/menu_int.h
+ M engine/platform/platform.h
+ M engine/platform/posix/lib_posix.c
+ M engine/platform/sdl2/host_sdl2.c
+ M engine/platform/sdl2/in_sdl2.c
+ M engine/platform/sdl2/platform_sdl2.h
+ M engine/platform/sdl2/s_sdl2.c
+ M engine/platform/sdl2/vid_sdl2.c
+ M engine/server/server.h
+ M engine/server/sv_client.c
+ M engine/server/sv_filter.c
+ M engine/server/sv_frame.c
+ M engine/server/sv_game.c
+ M engine/server/sv_init.c
+ M engine/server/sv_main.c
+ M engine/server/sv_phys.c
+ M engine/studio.h
+ M engine/wscript
+?? engine/client/cl_avatar.c
+?? engine/client/cl_h9auth.c
+?? engine/client/cl_h9browse.c
+?? engine/client/cl_h9join.c
+?? engine/client/cl_h9link.c
+?? engine/client/cl_h9listen.c
+?? engine/client/cl_h9modget.c
+?? engine/client/cl_h9ships.c
+?? engine/client/cl_h9update.c
+?? engine/client/cl_h9warm.c
+?? engine/client/cl_idproof.c
+?? engine/client/cl_motd.c
+?? engine/client/cl_motd.h
+?? engine/client/cl_presence.c
+?? engine/client/cl_travel.c
+?? engine/client/soundlib/snd_http.c
+?? engine/common/h9_mods.c
+?? engine/common/h9_mods.h
+?? engine/common/h9_overflowlog.c
+?? engine/common/h9_release.c
+?? engine/common/msr_webauth.h
+?? engine/common/net_h9p2p.c
+?? engine/platform/emscripten/
+ M include/build.h
+ M include/buildenums.h
+ M include/library_suffix.h
+ M src/library_suffix.c
+Commits on h9 since upstream that touch these paths, oldest first:
+In 3rdparty/library_suffix, since its upstream commit 0d4aec027312308d60de0f8eb087a68ce09623d6:
+Lines of the previous diff that this build replaced, kept here:
++	convar_t    *have = Cvar_FindVar( "_h9upd_have" );
++	H9Mods_PageState( text, sizeof( text ), have ? have->string : "", CL_H9ModGet_Job( &h9b.job ));
++	if( !CL_H9Link_Post( va( "/api/mods/package/%d/%d", id, version ), "{}", H9Get_Package, (void *)(intptr_t)get.ask_no ))
++		Mods_PageMod( text, size, job->id, job->version, false, job->state, job->percent, job->text );
+Diff sha256 0764208a34133f2a289c7432c92feb73fd8a09dfd63a8e1dcddb4748cec584a1, the diff below.
+
 diff --git a/common/const.h b/common/const.h
 index f6189d03..68b2fcc5 100644
 --- a/common/const.h
@@ -19135,10 +19246,10 @@ index 00000000..0b1c1435
 +}
 diff --git a/engine/client/cl_h9browse.c b/engine/client/cl_h9browse.c
 new file mode 100644
-index 00000000..ac878aae
+index 00000000..6858aad8
 --- /dev/null
 +++ b/engine/client/cl_h9browse.c
-@@ -0,0 +1,447 @@
+@@ -0,0 +1,471 @@
 +/*
 +cl_h9browse.c - H9: Browse Content's first tab: havoc9.org's mods page in the game's webview, and what it may ask for
 +Copyright (C) 2026 HAVOC 9
@@ -19195,6 +19306,8 @@ index 00000000..ac878aae
 +	int  id, version; // 0: not named
 +} h9b_message_t;
 +
++const char *H9_Version( void ); // common/h9_release.c: the release with its patch's letter
++
 +static CVAR_DEFINE( h9b_cv_state, "_h9browse", "0", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the mods page in Browse Content: 0 closed, 1 loading, 2 there, 3 failed, 4 not open yet, 5 not linked (set by the engine, cl_h9browse.c)" );
 +static CVAR_DEFINE( h9b_cv_text, "_h9browse_text", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: why the mods page cannot be shown (set by the engine)" );
 +static CVAR_DEFINE( h9b_cv_ask, "_h9browse_ask", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: what the mods page asks the player for: remove <number>; h9_browse yes or no answers (set by the engine)" );
@@ -19205,6 +19318,8 @@ index 00000000..ac878aae
 +	h9b_state_t   state;
 +	int           ask_no;    // counts the tickets asked for: an answer to an older one is none
 +	qboolean      ticketing;
++	int           tries;     // that the site did not answer
++	double        retry;     // when it is asked again, 0: not waiting
 +	char          queue[H9B_QUEUE][H9B_MESSAGE + 1];
 +	int           queued;
 +	char          open[512]; // an address for the player's own browser
@@ -19239,6 +19354,7 @@ index 00000000..ac878aae
 +{
 +	h9b.ask_no++;
 +	h9b.ticketing = false;
++	h9b.retry = 0;
 +	h9b.queued = 0;
 +	h9b.open[0] = 0;
 +	h9b.hello = false;
@@ -19277,6 +19393,12 @@ index 00000000..ac878aae
 +	}
 +	if( !success || !data || size >= sizeof( body ))
 +	{
++		// no answer, or half of one: asked again before the player hears of it
++		if( !success && !refused[0] && ( status < 400 || status >= 500 ) && h9b.tries < 2 )
++		{
++			h9b.retry = host.realtime + ( h9b.tries++ ? 5.0 : 2.0 );
++			return;
++		}
 +		H9B_State( H9B_FAILED, refused[0] ? refused : status == 403 ? "This account is suspended." : status == 429 ? "Too many tries. Wait a few minutes." : "havoc9.org did not answer." );
 +		return;
 +	}
@@ -19300,18 +19422,26 @@ index 00000000..ac878aae
 +	memset( body, 0, sizeof( body ));
 +}
 +
-+static void H9B_Open( void )
++static void H9B_Ask( void )
 +{
-+	if( h9b.state == H9B_LOADING || h9b.state == H9B_THERE )
-+		return;
-+	H9B_Close();
-+	H9B_State( H9B_LOADING, "" );
++	h9b.retry = 0;
++	h9b.ask_no++;
 +	h9b.ticketing = true;
 +	if( !CL_H9Link_Post( "/api/mods/ticket", "{}", H9B_Ticket, (void *)(intptr_t)h9b.ask_no ))
 +	{
 +		h9b.ticketing = false;
 +		H9B_State( H9B_UNLINKED, "" );
 +	}
++}
++
++static void H9B_Open( void )
++{
++	if( h9b.state == H9B_LOADING || h9b.state == H9B_THERE )
++		return;
++	H9B_Close();
++	H9B_State( H9B_LOADING, "" );
++	h9b.tries = 0;
++	H9B_Ask();
 +}
 +
 +/*
@@ -19412,11 +19542,10 @@ index 00000000..ac878aae
 +static void H9B_Tell( void )
 +{
 +	static char text[65536];
-+	convar_t    *have = Cvar_FindVar( "_h9upd_have" );
 +
 +	if( !h9b.hello )
 +		return;
-+	H9Mods_PageState( text, sizeof( text ), have ? have->string : "", CL_H9ModGet_Job( &h9b.job ));
++	H9Mods_PageState( text, sizeof( text ), H9_Version(), CL_H9ModGet_Job( &h9b.job ));
 +	h9b.changes = H9Mods_Changes();
 +	h9b.next_tell = host.realtime + 1.0;
 +	CL_Motd_BrowseAnswer( text );
@@ -19492,6 +19621,12 @@ index 00000000..ac878aae
 +	if( cls.key_dest == key_game )
 +	{
 +		H9B_Close(); // the menu is gone
++		return;
++	}
++	if( h9b.retry )
++	{
++		if( host.realtime >= h9b.retry )
++			H9B_Ask();
 +		return;
 +	}
 +	if( h9b.ticketing || h9b.state > H9B_THERE )
@@ -22527,10 +22662,10 @@ index 00000000..27324d17
 +#endif // XASH_EMSCRIPTEN
 diff --git a/engine/client/cl_h9modget.c b/engine/client/cl_h9modget.c
 new file mode 100644
-index 00000000..5e5310a2
+index 00000000..afb2b4fc
 --- /dev/null
 +++ b/engine/client/cl_h9modget.c
-@@ -0,0 +1,588 @@
+@@ -0,0 +1,608 @@
 +/*
 +cl_h9modget.c - H9: fetches a mod from havoc9.org's list, keeps the mods up to date and takes away the ones that were taken down
 +Copyright (C) 2026 HAVOC 9
@@ -22583,6 +22718,7 @@ index 00000000..5e5310a2
 +#define H9G_FIRST     10.0
 +#define H9G_EVERY     3600.0
 +#define H9G_IDS       100    // in one question to the site
++#define H9G_TRIES     2      // more, when the site did not answer: after 2 seconds and after 5
 +
 +typedef enum
 +{
@@ -22604,6 +22740,8 @@ index 00000000..5e5310a2
 +	qboolean   quiet;     // it updates by itself: no question, and a failure is a line in the console
 +	qboolean   stopping;
 +	int        ask_no;    // counts the questions to the site: an answer to an older one is none
++	int        tries;     // that the site did not answer this one
++	double     retry;     // when it is asked again, 0: it is being asked
 +	HANDLE     proc;      // the updater
 +	double     from, look;
 +	int        changes;   // for the mods page
@@ -22749,6 +22887,8 @@ index 00000000..5e5310a2
 +
 +==============================================================================
 +*/
++static qboolean H9Get_Ask( void );
++
 +static void H9Get_Package( const char *url, qboolean success, const byte *data, size_t size, void *userdata )
 +{
 +	const int  status = HTTP_MemoryStatus();
@@ -22760,6 +22900,12 @@ index 00000000..5e5310a2
 +		return;
 +	if( !success || !data || !size )
 +	{
++		// no answer, or half of one: asked again before the player hears of it
++		if( !refused[0] && ( status < 400 || ( status >= 500 && status != 503 )) && get.tries < H9G_TRIES )
++		{
++			get.retry = host.realtime + ( get.tries++ ? 5.0 : 2.0 );
++			return;
++		}
 +		H9Get_Fail( refused[0] ? refused : status == 401 ? "havoc9.org does not know this game's link." :
 +			status == 403 ? "havoc9.org needs a Yes to its terms first, on the mods page." : status == 404 ? "This mod is not in the list any more." :
 +			status == 429 ? "Too many tries. Wait a few minutes." : status == 503 ? "The mods list is closed at the moment." : "havoc9.org did not answer." );
@@ -22777,6 +22923,13 @@ index 00000000..5e5310a2
 +	else get.step = GET_CHECK;
 +}
 +
++static qboolean H9Get_Ask( void )
++{
++	get.retry = 0;
++	get.ask_no++;
++	return CL_H9Link_Post( va( "/api/mods/package/%d/%d", get.id, get.version ), "{}", H9Get_Package, (void *)(intptr_t)get.ask_no );
++}
++
 +static qboolean H9Get_Begin( int id, int version, qboolean quiet )
 +{
 +	const int have = H9Mods_Version( id );
@@ -22791,13 +22944,13 @@ index 00000000..5e5310a2
 +	get.update = have != 0;
 +	get.quiet = quiet;
 +	get.stopping = false;
-+	get.ask_no++;
++	get.tries = 0;
 +	memset( &get.job, 0, sizeof( get.job ));
 +	get.job.id = id;
 +	get.job.version = version;
 +	get.job.state = "busy";
 +	get.step = GET_PACKAGE;
-+	if( !CL_H9Link_Post( va( "/api/mods/package/%d/%d", id, version ), "{}", H9Get_Package, (void *)(intptr_t)get.ask_no ))
++	if( !H9Get_Ask( ))
 +		H9Get_Fail( "This game is not linked to a havoc9.org account." );
 +	else H9Get_Tell();
 +	return true;
@@ -23043,6 +23196,8 @@ index 00000000..5e5310a2
 +{
 +	int id, version;
 +
++	if( get.step == GET_PACKAGE && get.retry && host.realtime >= get.retry && !H9Get_Ask( ))
++		H9Get_Fail( "This game is not linked to a havoc9.org account." );
 +	if( get.step == GET_FETCH && get.quiet && !get.stopping && cls.state != ca_disconnected )
 +	{
 +		// nobody asked for it, and a game may need the line: it goes on from there another time
@@ -23626,10 +23781,10 @@ index 00000000..8244e2da
 +#endif
 diff --git a/engine/client/cl_h9update.c b/engine/client/cl_h9update.c
 new file mode 100644
-index 00000000..7464051a
+index 00000000..d7c13e35
 --- /dev/null
 +++ b/engine/client/cl_h9update.c
-@@ -0,0 +1,845 @@
+@@ -0,0 +1,981 @@
 +/*
 +cl_h9update.c - H9: the main menu's Update Game (mainui-h9-update.patch), and the game's build for its corner
 +Copyright (C) 2026 HAVOC 9
@@ -23702,6 +23857,15 @@ index 00000000..7464051a
 +published game files put back, whether this game is up to date or ahead of them, in a source checkout too, which the updater
 +otherwise leaves alone, and every file read in full; the menu asks first), then this game quits: the updater waits for it to
 +end, updates, and starts the game again. Neither in the folder: nothing starts, and _h9upd_msg says so.
++
++THE OFFER OF THE HD TEXTURES. _h9hd is 1 at the start of a game that has none of them, has an updater and was not told to keep
++quiet: the main menu then asks once, a linked game only, and says so with h9_hdoffer shown. Have them means: the updater
++installed them here (.h9xash-updater/hd/installed.json), or they came another way (ts/materials/hd-pack.json).
++  h9_hdoffer yes     host_allow_materials 1 (they are off by default) and h9_update hd
++  h9_hdoffer never   needs_hd.ini in the game folder, "needs_hd = 0": never asked again. The player's file: deleted, or with
++                     1, the menu asks again. updater.ini's [hd] offer = 0, the same answer given to the updater, counts too
++  h9_hdoffer shown   not again in this run, nor in the game that this one starts (Change Game, Browse Content, an update)
++  h9_hdoffer show    the menu asks now, whatever is installed or was answered; needs_hd.ini, when there is one, gets a 1
 +*/
 +
 +#include <ctype.h>
@@ -23754,6 +23918,11 @@ index 00000000..7464051a
 +static CVAR_DEFINE( cl_h9upd_msg, "_h9upd_msg", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: why the last h9_update could not start, empty for none (set by the engine, cl_h9update.c)" );
 +static CVAR_DEFINE( cl_h9upd_msgn, "_h9upd_msgn", "0", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: how many times h9_update could not start, for the menu (set by the engine, cl_h9update.c)" );
 +static CVAR_DEFINE( cl_h9upd_info, "_h9upd_info", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the patch's size, what files differ, or why the site's certificate was refused, for the menu's hint (set by the engine, cl_h9update.c)" );
++
++static CVAR_DEFINE( cl_h9hd, "_h9hd", "0", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: 1 the main menu offers the HD textures, once: not installed here and not declined for good, 2 the same because h9_hdoffer show asked (set by the engine, cl_h9update.c)" );
++
++#define H9HD_INI "needs_hd.ini"
++#define H9HD_ENV "H9_HDOFFER_SHOWN" // for the game this one starts
 +
 +static struct
 +{
@@ -24439,6 +24608,125 @@ index 00000000..7464051a
 +	Cbuf_AddText( "quit \"h9_update\"\n" );
 +}
 +
++// a setting that says no: "key = 0" (or no, off, false) in an ini file of the game folder, in [section] or, with none, anywhere
++static qboolean H9Upd_IniOff( const char *name, const char *section, const char *key )
++{
++	const size_t klen = Q_strlen( key );
++	char line[256];
++	qboolean in = !section, off = false;
++	FILE *f = fopen( name, "r" );
++
++	if( !f )
++		return false;
++	while( fgets( line, sizeof( line ), f ))
++	{
++		char *p = line, *e;
++
++		if( !Q_strncmp( p, "\xEF\xBB\xBF", 3 )) // Notepad's mark at the start of a file
++			p += 3;
++		while( *p == ' ' || *p == '\t' )
++			p++;
++		for( e = p + Q_strlen( p ); e > p && isspace( (byte)e[-1] ); )
++			*--e = 0;
++		if( *p == '[' )
++		{
++			if( section )
++			{
++				const size_t slen = Q_strlen( section );
++				in = !Q_strnicmp( p + 1, section, slen ) && p[1 + slen] == ']';
++			}
++			continue;
++		}
++		if( !in || Q_strnicmp( p, key, klen ))
++			continue;
++		p += klen;
++		while( *p == ' ' || *p == '\t' )
++			p++;
++		if( *p != '=' && *p != ':' )
++			continue;
++		do p++; while( *p == ' ' || *p == '\t' );
++		off = !Q_strcmp( p, "0" ) || !Q_stricmp( p, "no" ) || !Q_stricmp( p, "off" ) || !Q_stricmp( p, "false" );
++	}
++	fclose( f );
++	return off;
++}
++
++static qboolean H9Upd_FileThere( const char *name )
++{
++	FILE *f = fopen( name, "rb" );
++	if( !f )
++		return false;
++	fclose( f );
++	return true;
++}
++
++// at the start: whether the main menu offers the HD textures
++static void H9Upd_HdOffer( void )
++{
++	char dir[MAX_SYSPATH], exe[MAX_SYSPATH + 32];
++
++	if( getenv( H9HD_ENV ) || H9Upd_FileThere( ".h9xash-updater/hd/installed.json" ) || H9Upd_FileThere( "ts/materials/hd-pack.json" )
++		|| H9Upd_IniOff( H9HD_INI, NULL, "needs_hd" ) || H9Upd_IniOff( "updater.ini", "hd", "offer" )
++		|| !H9Upd_GameDir( dir, sizeof( dir )) || !H9Upd_Updater( dir, exe, sizeof( exe )))
++		return;
++	Cvar_DirectFullSet( &cl_h9hd, "1", 0 );
++}
++
++static qboolean H9Upd_HdWrite( int needs )
++{
++	FILE *f = fopen( H9HD_INI, "w" );
++	qboolean ok;
++
++	if( !f )
++		return false;
++	ok = fprintf( f, "; needs_hd.ini -- whether the main menu offers the HD textures when they are not installed.\n"
++		"; 0: never again, the answer \"Don't show again\". 1, or no such file: it asks when the game starts.\n"
++		"; Update Game, HD textures, installs them whatever this says.\n\nneeds_hd = %d\n", needs ) > 0;
++	return !fclose( f ) && ok;
++}
++
++/*
++==============
++H9Upd_HdOffer_f
++
++h9_hdoffer <yes|never|shown|show>: the main menu's offer of the HD textures
++==============
++*/
++static void H9Upd_HdOffer_f( void )
++{
++	const char *what = Cmd_Argc() > 1 ? Cmd_Argv( 1 ) : "";
++
++	if( !Q_stricmp( what, "yes" ))
++	{
++		if( !Cvar_VariableInteger( "host_allow_materials" ))
++			Cbuf_AddText( "host_allow_materials 1\n" );
++		Cbuf_AddText( "h9_update hd\n" );
++	}
++	else if( !Q_stricmp( what, "never" ))
++	{
++		Cvar_DirectFullSet( &cl_h9hd, "0", 0 );
++		if( H9Upd_HdWrite( 0 ))
++			Con_Printf( "H9 UPDATE: the HD textures are not offered again (" H9HD_INI "). Update Game still has them\n" );
++		else Con_Printf( S_ERROR "H9 UPDATE: " H9HD_INI " could not be written: the HD textures are offered again at the next start\n" );
++	}
++	else if( !Q_stricmp( what, "shown" ))
++	{
++		Cvar_DirectFullSet( &cl_h9hd, "0", 0 );
++#if XASH_WIN32
++		_putenv( H9HD_ENV "=1" );
++#else
++		setenv( H9HD_ENV, "1", 1 );
++#endif
++	}
++	else if( !Q_stricmp( what, "show" ))
++	{
++		if( H9Upd_FileThere( H9HD_INI ))
++			H9Upd_HdWrite( 1 );
++		Cvar_DirectFullSet( &cl_h9hd, "2", 0 );
++	}
++	else Con_Printf( S_USAGE "h9_hdoffer <yes|never|shown|show>\n" );
++}
++
 +#endif // !XASH_EMSCRIPTEN
 +
 +/*
@@ -24471,6 +24759,9 @@ index 00000000..7464051a
 +	Cvar_RegisterVariable( &cl_h9upd_msgn );
 +	Cvar_RegisterVariable( &cl_h9upd_info );
 +	Cvar_DirectFullSet( &cl_h9upd_have, H9_Release(), 0 );
++	Cvar_RegisterVariable( &cl_h9hd );
++	H9Upd_HdOffer();
++	Cmd_AddRestrictedCommand( "h9_hdoffer", H9Upd_HdOffer_f, "H9: h9_hdoffer <yes|never|shown|show>: the main menu's offer of the HD textures: install them, never offer them again (needs_hd.ini), shown in this run, show it now" );
 +	Cmd_AddRestrictedCommand( "h9_update_check", H9Upd_Check_f, "H9: h9_update_check [open]: ask havoc9.org which build it publishes, for the main menu's Update Game (the menu runs it; only a linked game asks)" );
 +	Cmd_AddRestrictedCommand( "h9_update", H9Upd_Run_f, "H9: h9_update <game|hd|both|repair>: close the game and update it with the game folder's updater (updater\\h9xash-update.exe, else H9XASH-Updater.exe), which starts it again" );
 +#endif
@@ -33459,7 +33750,7 @@ index 9ed62eb2..d8270bd3 100644
  	Cmd_AddRestrictedCommand( "fs_find", FS_FindFile_f_, "find file across search pathes and show all occurences" );
 diff --git a/engine/common/h9_mods.c b/engine/common/h9_mods.c
 new file mode 100644
-index 00000000..b2df349d
+index 00000000..b045e6d7
 --- /dev/null
 +++ b/engine/common/h9_mods.c
 @@ -0,0 +1,1810 @@
@@ -34997,7 +35288,7 @@ index 00000000..b2df349d
 +		else Mods_PageMod( text, size, mod->id, mod->version, on, ( Mods_Usable( mod ) ? !mod->mounted : Mods_InUse( mod )) ? "restart" : "installed", 0, "" );
 +	}
 +	if( job && job->state && !told )
-+		Mods_PageMod( text, size, job->id, job->version, false, job->state, job->percent, job->text );
++		Mods_PageMod( text, size, job->id, Q_strcmp( job->state, "failed" ) ? job->version : 0, false, job->state, job->percent, job->text ); // it is not in the game
 +	Q_strncat( text, "]}", size );
 +}
 +
@@ -35556,10 +35847,10 @@ index 00000000..56a49581
 +}
 diff --git a/engine/common/h9_release.c b/engine/common/h9_release.c
 new file mode 100644
-index 00000000..044abaa9
+index 00000000..1dd80cb1
 --- /dev/null
 +++ b/engine/common/h9_release.c
-@@ -0,0 +1,58 @@
+@@ -0,0 +1,96 @@
 +/*
 +h9_release.c - H9: the release this game folder is
 +Copyright (C) 2026 HAVOC 9
@@ -35617,6 +35908,44 @@ index 00000000..044abaa9
 +	}
 +
 +	return release;
++}
++
++/*
++=================
++H9_Version
++
++The release with the letter of the patch this folder has since, "1.75b": the first word of
++h9_patch.txt, when it is this release and one small letter. Else the release alone. To show and
++to compare what is made for the game: who may join whom goes by H9_Release.
++=================
++*/
++const char *H9_Version( void )
++{
++	static char	version[33];
++	static qboolean	read;
++
++	if( !read )
++	{
++		const char	*release = H9_Release();
++		const size_t	n = Q_strlen( release );
++		fs_offset_t	len = 0;
++		byte		*buf = n ? FS_LoadFile( "h9_patch.txt", &len, false ) : NULL;
++
++		read = true;
++		Q_strncpy( version, release, sizeof( version ));
++
++		if( buf )
++		{
++			if( len > (fs_offset_t)n && !memcmp( buf, release, n ) && buf[n] >= 'a' && buf[n] <= 'z' && ( len == (fs_offset_t)n + 1 || buf[n + 1] <= ' ' ))
++			{
++				version[n] = buf[n];
++				version[n + 1] = '\0';
++			}
++			Mem_Free( buf );
++		}
++	}
++
++	return version;
 +}
 diff --git a/engine/common/host.c b/engine/common/host.c
 index 81ac9c38..8a5b24f5 100644
@@ -35989,10 +36318,19 @@ index 3b34ce1a..3e211b5d 100644
  static inline void HTTP_TlsFree( tlsctx_t *ctx ) { }
  static inline int HTTP_TlsHandshake( tlsctx_t *ctx ) { return HTTP_TLS_ERROR; }
 diff --git a/engine/common/http/net_http_xash.c b/engine/common/http/net_http_xash.c
-index 2f26bd93..277a3b1f 100644
+index 2f26bd93..97ab9c82 100644
 --- a/engine/common/http/net_http_xash.c
 +++ b/engine/common/http/net_http_xash.c
-@@ -159,7 +159,10 @@ typedef struct httpfile_s
+@@ -145,6 +145,8 @@ typedef struct httpfile_s
+ 	qboolean compressed;
+ 	qboolean chunked;
+ 	int chunksize;
++	char chunk_line[32]; // H9: the head of the next chunk as far as it has come: a packet may end within it
++	int chunk_len;
+ 	resource_t *resource;
+ 	http_process_fn_t pfn_process;
+ 	struct sockaddr_storage addr;
+@@ -159,7 +161,10 @@ typedef struct httpfile_s
  	size_t   mem_size;
  	size_t   mem_cap;
  	http_memory_cb_t mem_cb;
@@ -36003,7 +36341,7 @@ index 2f26bd93..277a3b1f 100644
  	char     url[1024];
  
  	char query_backup[1024];
-@@ -201,6 +204,9 @@ static int HTTP_FileDecompress( httpfile_t *file );
+@@ -201,6 +206,9 @@ static int HTTP_FileDecompress( httpfile_t *file );
  static httpserver_t *HTTP_ParseURL( const char *url_, qboolean full_path );
  static qboolean HTTP_FileRedirect( httpfile_t *file, const char *location );
  
@@ -36013,7 +36351,7 @@ index 2f26bd93..277a3b1f 100644
  /*
  ==============
  HTTP_FreeFile
-@@ -243,7 +249,11 @@ static void HTTP_FreeFile( httpfile_t *file, qboolean error )
+@@ -243,7 +251,11 @@ static void HTTP_FreeFile( httpfile_t *file, qboolean error )
  	if( file->to_memory )
  	{
  		if( file->mem_cb )
@@ -36025,7 +36363,7 @@ index 2f26bd93..277a3b1f 100644
  
  		if( file->mem_data )
  		{
-@@ -251,6 +261,12 @@ static void HTTP_FreeFile( httpfile_t *file, qboolean error )
+@@ -251,6 +263,12 @@ static void HTTP_FreeFile( httpfile_t *file, qboolean error )
  			file->mem_data = NULL;
  		}
  
@@ -36038,7 +36376,7 @@ index 2f26bd93..277a3b1f 100644
  		if( file->own_server && file->server )
  		{
  			Mem_Free( file->server );
-@@ -337,11 +353,86 @@ static int HTTP_FileQueue( httpfile_t *file )
+@@ -337,11 +355,86 @@ static int HTTP_FileQueue( httpfile_t *file )
  	return 1;
  }
  
@@ -36125,7 +36463,7 @@ index 2f26bd93..277a3b1f 100644
  		file->pfn_process = HTTP_FileCreateSocket;
  		return 1;
  	}
-@@ -379,6 +470,10 @@ static int HTTP_FileResolveNS( httpfile_t *file )
+@@ -379,6 +472,10 @@ static int HTTP_FileResolveNS( httpfile_t *file )
  	file->server->addr = file->addr;
  	file->server->resolved = true;
  
@@ -36136,7 +36474,7 @@ index 2f26bd93..277a3b1f 100644
  	file->pfn_process = HTTP_FileCreateSocket;
  	return 1;
  }
-@@ -432,7 +527,16 @@ static int HTTP_FilePrepareRequest( httpfile_t *file )
+@@ -432,7 +529,16 @@ static int HTTP_FilePrepareRequest( httpfile_t *file )
  
  	const char *path_suffix = file->url_in_server ? "" : file->path;
  
@@ -36154,7 +36492,7 @@ index 2f26bd93..277a3b1f 100644
  	{
  		file->query_length = Q_snprintf( file->buf, MAX_HTTP_BUFFER_SIZE + 1,
  			"GET %s%s HTTP/1.1\r\n"
-@@ -455,17 +559,29 @@ static int HTTP_FilePrepareRequest( httpfile_t *file )
+@@ -455,17 +561,29 @@ static int HTTP_FilePrepareRequest( httpfile_t *file )
  			file->server->host, file->server->port,
  			useragent );
  	}
@@ -36186,7 +36524,7 @@ index 2f26bd93..277a3b1f 100644
  			return 0;
  		}
  		file->pfn_process = HTTP_FileTlsHandshake;
-@@ -567,7 +683,8 @@ static int HTTP_FileTlsHandshake( httpfile_t *file )
+@@ -567,7 +685,8 @@ static int HTTP_FileTlsHandshake( httpfile_t *file )
  		return 0;
  	}
  
@@ -36196,7 +36534,7 @@ index 2f26bd93..277a3b1f 100644
  	return 0;
  }
  
-@@ -587,7 +704,7 @@ static int HTTP_FileSendRequest( httpfile_t *file )
+@@ -587,7 +706,7 @@ static int HTTP_FileSendRequest( httpfile_t *file )
  
  		if( file->bytes_sent >= file->query_length )
  		{
@@ -36205,7 +36543,118 @@ index 2f26bd93..277a3b1f 100644
  				Con_Reportf( "HTTP: Request sent! (size %d data %s)\n", file->bytes_sent, file->buf );
  			else
  				Con_Reportf( "HTTP: Request sent!\n" );
-@@ -1029,6 +1146,7 @@ static int HTTP_FileProcessStream( httpfile_t *curfile )
+@@ -848,19 +967,53 @@ static int HTTP_FileSaveReceivedData( httpfile_t *file, int pos, int length )
+ {
+ 	while( length > 0 )
+ 	{
+-		int oldpos = pos;
+ 		int len_to_write;
+ 
+ 		if( file->chunked && file->chunksize <= 0 )
+ 		{
+-			char *begin = &file->buf[pos];
++			// H9: the line with the chunk's size, or the empty one after a chunk's data. Either may come in pieces
++			qboolean whole = false;
++			int i, digits;
++
++			while( length > 0 && !whole )
++			{
++				char c = file->buf[pos++];
++
++				length--;
++				if( c == '\n' )
++					whole = true;
++				else if( c != '\r' && file->chunk_len < (int)sizeof( file->chunk_line ) - 1 )
++					file->chunk_line[file->chunk_len++] = c;
++			}
+ 
+-			if( begin[0] == '\r' && begin[1] == '\n' )
+-				begin += 2;
++			if( !whole )
++				return 1; // the rest of it comes with the next packet
+ 
+-			file->chunksize = Q_atoi_hex( 1, begin );
++			file->chunk_line[file->chunk_len] = 0;
++			if( !file->chunk_len )
++				continue;
++			file->chunk_len = 0;
+ 
+-			if( !file->chunksize && begin[0] == '0' ) // actually an end, not Q_atoi being stupid
++			for( i = digits = 0, file->chunksize = 0; ; i++, digits++ )
++			{
++				const char c = file->chunk_line[i];
++				int digit = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
++
++				if( digit < 0 || digits > 6 )
++					break;
++				file->chunksize = file->chunksize * 16 + digit;
++			}
++
++			if( !digits || digits > 6 ) // 16 MB in one piece is no answer of ours
++			{
++				Con_Printf( S_ERROR "can't parse chunked transfer encoding header for %s\n", file->to_memory ? file->url : file->path );
++				if( http_show_headers.value )
++					Con_Reportf( "Request headers: %s", file->query_backup );
++				HTTP_FreeFile( file, true );
++				return 0;
++			}
++
++			if( !file->chunksize ) // the end
+ 			{
+ 				if( file->compressed )
+ 				{
+@@ -871,7 +1024,7 @@ static int HTTP_FileSaveReceivedData( httpfile_t *file, int pos, int length )
+ 				else if( file->to_memory )
+ 				{
+ 					HTTP_FreeFile( file, false );
+-					return 1;
++					return 0; // H9: it is done and freed: nothing more is read, and nobody is told twice
+ 				}
+ 				else
+ 				{
+@@ -890,31 +1043,10 @@ static int HTTP_FileSaveReceivedData( httpfile_t *file, int pos, int length )
+ 						HTTP_FreeFile( file, false ); // success
+ 					}
+ 
+-					return 1;
++					return 0;
+ 				}
+ 			}
+-
+-			begin = Q_strstr( begin, "\r\n" );
+-			if( !begin )
+-			{
+-				Con_Printf( S_ERROR "can't parse chunked transfer encoding header for %s\n", file->path );
+-				if( http_show_headers.value )
+-					Con_Reportf( "Request headers: %s", file->query_backup );
+-				HTTP_FreeFile( file, true );
+-				return 0;
+-			}
+-
+-			pos = ( begin + 2 ) - file->buf;
+-			length -= pos - oldpos;
+-
+-			if( length < 0 )
+-			{
+-				Con_Printf( S_ERROR "can't parse chunked transfer encoding header 2 for %s\n", file->path );
+-				if( http_show_headers.value )
+-					Con_Reportf( "Request headers: %s", file->query_backup );
+-				HTTP_FreeFile( file, true );
+-				return 0;
+-			}
++			continue;
+ 		}
+ 
+ 		if( file->chunked )
+@@ -1009,6 +1141,7 @@ static int HTTP_FileProcessStream( httpfile_t *curfile )
+ 
+ 			memcpy( curfile->buf + curfile->header_size, buf, res );
+ 			curfile->buf[curfile->header_size + res] = 0;
++			const int have = curfile->header_size + res; // H9: with what came before this packet
+ 			begin = Q_strstr( curfile->buf, "\r\n\r\n" );
+ 
+ 			if( begin ) // Got full header
+@@ -1029,6 +1162,7 @@ static int HTTP_FileProcessStream( httpfile_t *curfile )
  					if( Q_isdigit( tmp ))
  						num = Q_atoi( tmp );
  				}
@@ -36213,7 +36662,19 @@ index 2f26bd93..277a3b1f 100644
  
  				if( num != 200 )
  				{
-@@ -1279,6 +1397,28 @@ void HTTP_Run( void )
+@@ -1152,9 +1286,9 @@ static int HTTP_FileProcessStream( httpfile_t *curfile )
+ 
+ 				begin += 4;
+ 
+-				if( res - ( begin - curfile->buf ) > 0 )
++				if( have - ( begin - curfile->buf ) > 0 )
+ 				{
+-					if( !HTTP_FileSaveReceivedData( curfile, begin - curfile->buf, res - ( begin - curfile->buf )))
++					if( !HTTP_FileSaveReceivedData( curfile, begin - curfile->buf, have - ( begin - curfile->buf )))
+ 						return 0;
+ 				}
+ 			}
+@@ -1279,6 +1413,28 @@ void HTTP_Run( void )
  	HTTP_AutoClean();
  }
  
@@ -36242,7 +36703,7 @@ index 2f26bd93..277a3b1f 100644
  /*
  ===================
  HTTP_AddDownload
-@@ -1334,6 +1474,37 @@ and handed to the callback when the request completes (success or failure).
+@@ -1334,6 +1490,37 @@ and handed to the callback when the request completes (success or failure).
  */
  qboolean HTTP_GetToMemory( const char *url, http_memory_cb_t cb, void *userdata )
  {
@@ -36280,7 +36741,7 @@ index 2f26bd93..277a3b1f 100644
  	if( Q_strpbrk( url, "\r\n" ))
  	{
  		Con_Printf( S_ERROR "%s: refused, URL contains CRLF\n", __func__ );
-@@ -1348,6 +1519,13 @@ qboolean HTTP_GetToMemory( const char *url, http_memory_cb_t cb, void *userdata
+@@ -1348,6 +1535,13 @@ qboolean HTTP_GetToMemory( const char *url, http_memory_cb_t cb, void *userdata
  		return false;
  	}
  
@@ -36294,7 +36755,7 @@ index 2f26bd93..277a3b1f 100644
  	httpfile_t *httpfile = Mem_Calloc( http_mempool, sizeof( *httpfile ));
  
  	httpfile->size = -1;
-@@ -1358,16 +1536,43 @@ qboolean HTTP_GetToMemory( const char *url, http_memory_cb_t cb, void *userdata
+@@ -1358,16 +1552,43 @@ qboolean HTTP_GetToMemory( const char *url, http_memory_cb_t cb, void *userdata
  	httpfile->to_memory = true;
  	httpfile->mem_cb = cb;
  	httpfile->mem_user = userdata;
@@ -36338,7 +36799,7 @@ index 2f26bd93..277a3b1f 100644
  /*
  ===============
  HTTP_Download_f
-@@ -1469,7 +1674,7 @@ static httpserver_t *HTTP_ParseURL( const char *url_, qboolean full_path )
+@@ -1469,7 +1690,7 @@ static httpserver_t *HTTP_ParseURL( const char *url_, qboolean full_path )
  
  static qboolean HTTP_FileRedirect( httpfile_t *file, const char *location )
  {
@@ -36347,6 +36808,14 @@ index 2f26bd93..277a3b1f 100644
  		return false;
  
  	if( file->redirects_followed >= http_max_redirects.value )
+@@ -1536,6 +1757,7 @@ static qboolean HTTP_FileRedirect( httpfile_t *file, const char *location )
+ 	file->compressed = false;
+ 	file->chunked = false;
+ 	file->chunksize = 0;
++	file->chunk_len = 0;
+ 	file->size = file->reported_size;
+ 
+ 	file->url_in_server = true;
 diff --git a/engine/common/infostring.c b/engine/common/infostring.c
 index 7b8c44c6..9dc60c8f 100644
 --- a/engine/common/infostring.c

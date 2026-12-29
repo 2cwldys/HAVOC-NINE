@@ -79,6 +79,7 @@ SKIP_NAMES = ['console_history.txt', 'history_servers.lst', 'favorite_servers.ls
               'tsstats.dat', 'vault.ini', 'bot_playerids.ini',
               'ts_advertise.cfg', 'ts_advertise_local.cfg', 'h9_presence.cfg',
               'listip.cfg', 'banned.cfg', 'mail.env', 'accounts.json', 'networking.ini', 'terms_seen.ini',
+              'updater.ini', 'needs_hd.ini',
               'thumbs.db', 'desktop.ini', '.ds_store',
               '.gitattributes', 'system.reg', 'user.reg', 'userdef.reg', '.update-timestamp',
               # Legacy Roleplay: H9_RpMode.amxx's plugin list and the server owner's own files in configs\arp-legacy

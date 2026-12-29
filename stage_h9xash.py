@@ -116,6 +116,8 @@ SKIP_NAMES = set(lower_rules([
     '.gitattributes', 'system.reg', 'user.reg', 'userdef.reg', '.update-timestamp',
     # valve/cacert.pem: h9_cacerts.ps1 and h9xash.sh write it on every launch from the machine's own certificates
     'cacert.pem',
+    # a player's own answers to the updater's questions, and to the main menu's offer of the HD textures
+    'updater.ini', 'needs_hd.ini',
     # Legacy Roleplay: the plugin list H9_RpMode.amxx writes (configs/plugins-arp.ini) and the server owner's own files in
     # configs/arp-legacy, which no update may ship or replace (stage-h9xash.ps1 says more)
     'plugins-arp.ini', 'custom.cfg', 'custom.ini', 'plugins-custom.ini']))

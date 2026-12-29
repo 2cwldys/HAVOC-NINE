@@ -277,6 +277,9 @@ always there. The game plays exactly the same either way; it only looks sharper.
     H9XASH-Updater.exe --no-hd       skip them, and do not be asked
     H9XASH-Updater.exe --hd-remove   take them out again
 
+The game's main menu offers them too, when they are not installed and the game is linked: Yes,
+No, or Don't show again (needs_hd.ini beside the game; docs/HD_TEXTURES.txt).
+
 On a first run the updater asks once. Say no and nothing is downloaded. Once they are installed
 every later run keeps them up to date on its own, without --hd, the same as any other file.
 

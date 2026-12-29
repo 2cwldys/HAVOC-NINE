@@ -180,7 +180,12 @@ about the first kind:
 | 131 | `engine-h9-hiddencheck.patch` | `engine/client/cl_h9update.c` (`CL_H9Upd_ShowChecks` new; `H9Upd_StartFileCheck`), `engine/client/cl_h9modget.c` (`H9Get_Start`), `engine/client/client.h` | xash.dll. The updater the game starts by itself (`--check-json`, `--mods`) is hidden in its start information too, or has a window when `updater.ini` says `game_checks = 1` under `[window]`. After `engine-h9-update.patch`, `engine-h9-mods.patch` and `engine-h9-menurepair.patch`. |
 | 132 | `engine-h9-shadowhold.patch` | `ref/gl/gl_newrender.c` (`NR_ShadowAllocate`, `NR_ShadowTakeSlot`, `NR_ShadowDrawLamp`, `NR_RenderShadows`, `NR_ShadowTile`) | ref_gl.dll. Shadows of `h9_newrenderer` do not go out while they wait for their turn. After `engine-h9-nrslots.patch`. |
 | 133 | `engine-h9-updatewait.patch` | `engine/client/cl_h9update.c` (`H9Upd_StateAlone`, `CL_H9Upd_Frame` new; `H9Upd_ReadFileCheck`, `H9Upd_PollFileCheck`, `H9Upd_Received`), `engine/client/cl_main.c`, `engine/client/client.h` | xash.dll. The main menu says Checking for updates until the updater has compared the files, and the answer the moment it is there. After `engine-h9-hiddencheck.patch`. |
-| 134 | `engine-h9-stockcfg.patch` | `engine/common/host.c` (`Host_ExecConfig` new; `Host_Main`) | xash.dll. Without a `config.cfg`, or with an empty one, the game starts from `config.stock.cfg`. A `config.cfg` the engine never wrote gets the volume and the colours of that file once. After `engine-h9-ships.patch`. The chain's last link |
+| 134 | `engine-h9-stockcfg.patch` | `engine/common/host.c` (`Host_ExecConfig` new; `Host_Main`) | xash.dll. Without a `config.cfg`, or with an empty one, the game starts from `config.stock.cfg`. A `config.cfg` the engine never wrote gets the volume and the colours of that file once. After `engine-h9-ships.patch` |
+| 135 | `engine-h9-httpchunks.patch` | `engine/common/http/net_http_xash.c` (`HTTP_FileSaveReceivedData`, `HTTP_FileProcessStream`), `engine/common/h9_mods.c` (`H9Mods_PageState`) | xash.dll. An answer in chunks is read whole wherever its packets are cut, and a first install that failed is told to the mods page as version 0. After `engine-h9-mods.patch` |
+| 136 | `engine-h9-modretry.patch` | `engine/client/cl_h9modget.c` (`H9Get_Package`, `H9Get_Ask` new), `engine/client/cl_h9browse.c` (`H9B_Ticket`, `H9B_Ask` new, `H9B_Tell`), `engine/common/h9_release.c` (`H9_Version` new) | xash.dll. When havoc9.org does not answer, Browse Content asks twice more by itself; the page hears the version with its patch's letter. After `engine-h9-httpchunks.patch` |
+| 137 | `mainui-h9-modretry.patch` | `menus/CustomGame.cpp` | menu.dll. "Try again" under a mod that did not come. After `mainui-h9-modfiles.patch` |
+| 138 | `engine-h9-hdoffer.patch` | `engine/client/cl_h9update.c` (`H9Upd_HdOffer`, `H9Upd_HdOffer_f`, `H9Upd_IniOff` new) | xash.dll. Whether the main menu offers the HD textures (`_h9hd`), and its answers (`h9_hdoffer`, `needs_hd.ini`). After `engine-h9-updatewait.patch` |
+| 139 | `mainui-h9-hdoffer.patch` | `menus/Main.cpp` (`CMenuH9HdDialog`, `CMenuMain::H9HdOffer` new) | menu.dll. The question itself: Yes, No, Don't show again. After `mainui-h9-letter.patch`. The chain's last link |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -4132,3 +4137,44 @@ functions out of the patched source and passes its 19 checks: no `config.cfg`, a
 overstrike and two-, three- and four-byte characters at the edge.
 
 NOT verified: in a running game (the keys at a first start, a changed volume after a restart). Linux and the browser build.
+
+### 2026-12-28 -- engine-h9-httpchunks.patch (new): long answers are read whole
+
+What changed: see row 135.
+
+- The report: installing a model of the goldmine ended with "havoc9.org did not answer", and the model then stood there as installed.
+- The site sends a longer answer in chunks (`Transfer-Encoding: chunked`). The engine read the line with a chunk's size only when the whole of it was in one packet. The end of a
+  chunk or its size came in the next one often enough: with the site's own answers of 13 and 167 KB every time. The answer was dropped with the status 200, which says "did not answer".
+- The line is now gathered over as many packets as it takes. A size of more than six digits, or none, is refused.
+- What came of the body together with the end of a head that itself came in more than one packet was cut short by the length of the first ones. It is taken whole now.
+- A chunked answer that is read to its end is done. The engine went on reading from the closed connection, and told whoever had asked a second time, that it had failed.
+- A mod that is not in the game was given to the mods page with the version that could not be fetched. It is 0 now, as `docs/MODS_BRIDGE.txt` has it.
+
+Verified: the function, compiled out of the source before and after, with the site's own answers in the pieces they came in (6 times each): 0 of 12 whole before, 12 of 12 after. 300 made-up
+answers cut anywhere: 183 before, 300 after. NOT verified: in a running game. Linux and the browser build.
+
+### 2026-12-28 -- engine-h9-modretry.patch, mainui-h9-modretry.patch (new): Browse Content tries again, and tells 1.75b from 1.75
+
+What changed: see rows 136 and 137.
+
+- The report: Installed said "Not fetched: havoc9.org did not answer" and there it stayed, with nothing to press.
+- No answer, half of one, or an error of the server (5xx, but not 503, which means closed): the same is asked again after 2 seconds and after 5 more. Only then does the player hear of it.
+  So for a release (`/api/mods/package`) and for the page itself (`/api/mods/ticket`). A plain no (not linked, terms, not in the list, too many tries) is not asked again.
+- "Try again" stands in the bottom row under Browse and Installed after a mod did not come (`h9_modget get` with the same numbers).
+- The mods page hears "1.75b" and not "1.75": `H9_Version`, the release with the letter of `h9_patch.txt`, read as the main menu's corner reads it. Who may join whom still goes by
+  `H9_Release` (`_h9rel`, `h9_require_release`), and so does `_h9upd_have`.
+
+Verified: it builds for Windows and the chain applies. NOT verified: in a running game. Linux and the browser build.
+
+### 2026-12-28 -- engine-h9-hdoffer.patch, mainui-h9-hdoffer.patch (new): the main menu offers the HD textures
+
+What changed: see rows 138 and 139.
+
+- Nothing in the game said that there are HD textures: they were a choice inside Update Game, and Repair Game leaves them out on purpose.
+- A linked game that has none asks once, a second after its main menu is up: Yes, No, Don't show again. It has them when the updater installed them (`.h9xash-updater/hd/installed.json`)
+  or the pack is there another way (`ts/materials/hd-pack.json`). Without an updater in the folder it does not ask.
+- Yes sets `host_allow_materials 1`, which is 0 in a new game, so the textures show when the updater starts the game again, and runs `h9_update hd`.
+- No is for this run and for the game that it starts (Change Game, Browse Content). Don't show again writes `needs_hd.ini` in the game folder. `updater.ini`, `[hd] offer = 0`, counts too.
+- `needs_hd.ini` is the player's: no package, no update and no git has it. `updater.ini` was missing in the list of `stage_h9xash.py` and is there now.
+
+Verified: the engine's part, compiled out of the source: 26 cases of files there, missing, broken and with every answer. NOT verified: in a running game. Linux.

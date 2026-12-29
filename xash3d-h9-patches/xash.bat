@@ -258,6 +258,11 @@ if exist "%FWGS%\.git" (
     call :patch "%FWGS%" "%XASH%\patches\engine-h9-shadowhold.patch" || exit /b 1
     call :patch "%FWGS%" "%XASH%\patches\engine-h9-updatewait.patch" || exit /b 1
     call :patch "%FWGS%" "%XASH%\patches\engine-h9-stockcfg.patch" || exit /b 1
+    call :patch "%FWGS%" "%XASH%\patches\engine-h9-httpchunks.patch" || exit /b 1
+    call :patch "%FWGS%" "%XASH%\patches\engine-h9-modretry.patch" || exit /b 1
+    call :patch "%FWGS%\3rdparty\mainui" "%XASH%\patches\mainui-h9-modretry.patch" || exit /b 1
+    call :patch "%FWGS%" "%XASH%\patches\engine-h9-hdoffer.patch" || exit /b 1
+    call :patch "%FWGS%\3rdparty\mainui" "%XASH%\patches\mainui-h9-hdoffer.patch" || exit /b 1
 )
 
 REM Configured once; waf reconfigures by itself when a wscript changes.
@@ -398,7 +403,9 @@ for /f %%c in ('git -C "%FWGS%" rev-parse --short %PIN% 2^>nul') do set "BASE=%%
     echo           engine-h9-hudfills.patch, engine-h9-nrslots.patch
     echo           engine-h9-menurepair.patch, mainui-h9-menurepair.patch, engine-h9-hiddencheck.patch
     echo           engine-h9-shadowhold.patch, engine-h9-updatewait.patch
-    echo           and engine-h9-stockcfg.patch
+    echo           engine-h9-stockcfg.patch, engine-h9-httpchunks.patch
+    echo           engine-h9-modretry.patch, mainui-h9-modretry.patch
+    echo           engine-h9-hdoffer.patch and mainui-h9-hdoffer.patch
     echo h9webview.dll: built from xash3d-h9-patches\webview with the Microsoft Edge WebView2
     echo           SDK ^(h9webview.dll.patch says which, and holds its whole source^)
 )

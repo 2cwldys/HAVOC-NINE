@@ -242,7 +242,8 @@ $SkipNames += @('h9xash-updater.exe')
 # updater.ini holds a player's own answers to the updater's questions ("do not offer the HD
 # textures again"). It is theirs: it never ships and an update never replaces it, the way
 # config.cfg does not. updater.ini.example ships instead, so a new install has something to read.
-$SkipNames += @('updater.ini')
+# needs_hd.ini is the same answer given to the main menu's offer (engine-h9-hdoffer.patch).
+$SkipNames += @('updater.ini', 'needs_hd.ini')
 # Legacy Roleplay (docs\LEGACY_ROLEPLAY.txt): the plugin list H9_RpMode.amxx writes for it (configs\plugins-arp.ini), and the
 # server owner's own files beside its defaults in configs\arp-legacy (custom.cfg, custom.ini, plugins-custom.ini), which no
 # update may ship or replace. The defaults (arp.cfg, arp.ini, plugins.ini) ship.
