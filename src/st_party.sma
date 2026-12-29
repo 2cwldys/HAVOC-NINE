@@ -131,7 +131,16 @@ bool:active()
 
 bool:is_person(id)
 {
-	return is_user_connected(id) && !is_user_bot(id) && !is_user_hltv(id);
+	return is_user_connected(id) && !is_user_bot(id) && !is_user_hltv(id) && !umpire(id);
+}
+
+/// An umpire of st_aitest's matches: a fake client without the bot's flag. It stands outside the fight, so no squad is its own and no bot follows
+/// it, or a measured match would lack those bots. (st_ai_umpire_body 1: a test plays them as persons.)
+bool:umpire(id)
+{
+	new auth[12];
+	get_user_authid(id, auth, charsmax(auth));
+	return contain(auth, "BOT") >= 0 && !(cvar_exists("st_ai_umpire_body") && get_cvar_num("st_ai_umpire_body"));
 }
 
 size_now()
@@ -391,7 +400,7 @@ public tick()
 			g_dead[i] = !alive;
 			continue;
 		}
-		if (!g_party[i] && !g_out[i] && St_IsSide(side))
+		if (!g_party[i] && !g_out[i] && St_IsSide(side) && is_person(i))
 		{
 			new p = default_party(side);
 			if (p)
