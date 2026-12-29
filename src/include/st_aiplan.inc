@@ -1324,7 +1324,7 @@ stock StAp_KeyZone(bool:his)
  */
 stock bool:StAp_Assaults(bool:army, since, barracks, danger, own, foes, ours, theirs, mine, his, start, left)
 {
-	if (!army || barracks < 1 || danger >= 50 || own < 14 || own * 10 < foes * 9)
+	if (!army || barracks < 1 || danger >= 50 || own < 10 || own * 10 < foes * 7)
 	{
 		return false;
 	}

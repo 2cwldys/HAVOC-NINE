@@ -142,7 +142,7 @@ test("the AI: when it goes for his base", () => {
   assert.equal(go({ ours: 3 }), false, "behind on zones: those first");
   assert.equal(go({ since: 100 }), false, "the last one is hardly over");
   assert.equal(go({ left: 200 }), false, "no time to get there");
-  assert.equal(go({ own: 10 }), false);
+  assert.equal(go({ own: 9, foes: 5 }), false);
   assert.equal(go({ own: 20, foes: 30 }), false);
   assert.equal(go({ danger: 60 }), false, "its own base first");
   const w = A.StAp_AssaultWorth;

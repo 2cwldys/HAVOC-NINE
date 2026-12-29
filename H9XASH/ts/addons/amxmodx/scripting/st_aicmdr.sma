@@ -5700,8 +5700,14 @@ bool:assaults(side, own, Float:now)
 	}
 	new foe = foe_of(side), start, mine = st_score(side, start);
 	new since = g_stormnext[side] > 0.0 && g_stormnext[side] < now + 900.0 ? floatround(now - (g_stormnext[side] - 480.0)) : -1;   // storm_end sets it 480 s on
-	return StAp_Assaults(g_phase[side] >= ST_PH_ARMY, since, g_bar[side], g_danger[side], own, g_fseen[side], zones_count(side, g_zown[side]), zones_count(foe, g_ztheirs[side]), mine, st_score(foe), start,
+	new bool:go = StAp_Assaults(g_phase[side] >= ST_PH_ARMY, since, g_bar[side], g_danger[side], own, g_fseen[side], zones_count(side, g_zown[side]), zones_count(foe, g_ztheirs[side]), mine, st_score(foe), start,
 		st_score_left());
+	if (!go && g_phase[side] >= ST_PH_ARMY)
+	{
+		ailog(side, "no assault yet: last %d s ago, barracks %d, danger %d, own force %d, enemies seen %d, zones %d to %d, tickets %d to %d", since, g_bar[side], g_danger[side], own, g_fseen[side],
+			zones_count(side, g_zown[side]), zones_count(foe, g_ztheirs[side]), mine, st_score(foe));
+	}
+	return go;
 }
 
 op_pick(side)
