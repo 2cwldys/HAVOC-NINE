@@ -914,3 +914,9 @@ History
     The words of the Smart Link, the Kerenzikov and the Reflex Tuner are short enough now to be sent whole (their scripts).
 
     msscript_mm.dll MD5 : 015d6e99c921f7051be94ea6b650d6b4
+
+89. Strategy's soldiers with the army guns (BUILT 2026-12-29; branch strategy-rustwater)
+    plugin\guards.cpp: AI soldiers and zone defenders carry the army guns; a soldier's rounds are counted in the last controller of the gun that
+    follows him, from which client.dll item 395 draws the flash. plugin\abilities.cpp, TSBoom: three more bytes for a blast past 4096 units.
+
+    msscript_mm.dll MD5 : c0ffe771a5fec831befc085285a0c1c3

@@ -2380,7 +2380,7 @@ guesses.
   * ITS MAN (st_atgun_man 2): he can be shot over, beside and behind the shield and through its slit; then it is silent for st_tower_man_back
     (20) seconds. His health is st_tower_man_hp. 1: he stands there, but nobody may take his place. 0: nobody is there, the gun shoots alone.
   * A PLAYER AT IT takes the gun with a tap of E, as at the MG Tower: it follows his look at twice its own speed, fires while he holds attack
-    once it is loaded (a bar shows the loading), and the kill is his. He may shoot at anything, into smoke too.
+    once it is loaded (a bar shows the loading), and the kill is his. He looks from the lens of the gun's sight, before the shield's slit. He may shoot at anything, into smoke too.
   * EVERY SIDE, EVERY COLOUR: fifteen skins, 3 x side + stage: nobody's, blue, red, yellow (side 3) and green (side 4), each whole, damaged and
     badly damaged. Another colour or emblem (st_sideN_color, st_sideN_emblem) is the client's paint (15.10j). Its soldier is his side's: sides 1
     and 2 as mp_teammodels says, sides 3 and 4 st_sideN_model, else their faction file's soldier, else its Assault class's first model; without
@@ -2709,34 +2709,46 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     a firefight of eight guns 3.5% of the time was cut off, nothing of the radio was understood (none of 16 lines by speech recognition) and a
     man's steps at 300 units were 22 dB under the guns.
   * NOW (cl_h9_st_mix 1, h9_st_ maps) each sound has a gain by what it is, sorted by its file: a trim of its own; its share of a cut while the loud
-    ones together are over a budget (BUDGET 0.28 rms; it comes in 0.02 s, goes in 0.35; the own gun takes half as much of it as the others', steps and
+    ones together are over a budget (BUDGET 0.2 rms; it comes in 0.02 s, goes in 0.35; the own gun takes a third as much of it as the others', steps and
     the radio none); and its duck while the radio speaks (guns to a quarter). Steps of others are 5 dB up near by. A frag that lands (TS plays it at a
     quarter) is three times as loud: it is a warning. No limit on the number of
     voices: the budget does its work, and nothing vanishes.
   * How: Xash3D's sound interface (HUD_GetSoundInterface, version 1) asks the client how loud each sound is. On other maps and with 0 the engine is
     given no function and does all itself. The menu's sounds, voice chat and music do not pass here.
-  * MEASURED by tools\strategy\mix_scenes.py, which mixes scenes as the engine does (LUFS at volume 0.5, before / after; --out writes them as
-    wave files). "Heard": 0 to 1, how much of it stands over the rest in its own bands.
+  * SIMULATED, NOT RECORDED: this table is worked out by tools\strategy\mix_scenes.py, which mixes made-up scenes as the engine does (LUFS at volume
+    0.5, before / after; --out writes them as wave files). What the real client gave is below it. "Heard": 0 to 1, how much of it stands over the rest in its own bands.
 
                                      alone       firefight    beside a     a battle     the radio in   eight guns
                                      at base     at 600       tank         3000 away    a firefight    within 300
-      all together                  -27 / -27    -6 / -12    -16 / -19    -20 / -22     -6 / -15        0 / -11
+      all together                 -27 / -27    -6 / -14     -16 / -21    -20 / -22    -6 / -16     0 / -12
       cut off, % of the time          0 / 0     3.5 / 0        0 / 0        0 / 0      2.9 / 0       31.5 / 0
-      own gun                                   -10 / -15                              -10 / -17       -8 / -15
-      others' guns, vehicles' guns               -8 / -15    -16 / -22    -34 / -36     -8 / -20       -1 / -14
-      far fire                      -46 / -48   -37 / -44    -39 / -43    -21 / -23    -38 / -47
-      explosions                                -14 / -19    -23 / -24                 -14 / -22      -14 / -22
-      engines                                                -21 / -24
-      impacts                                   -20 / -25                              -20 / -29
-      others' steps                 -30 / -26   -30 / -26    -28 / -27    -29 / -27    -30 / -26
+      own gun                                   -10 / -15                              -10 / -18    -8 / -15
+      others' guns, vehicles' guns              -8 / -18     -16 / -25    -34 / -36    -8 / -22     -1 / -17
+      far fire                     -46 / -48    -37 / -47    -39 / -46    -21 / -23    -38 / -50
+      explosions                                -14 / -21    -23 / -27                 -14 / -24    -14 / -25
+      engines                                                -21 / -27
+      impacts                                   -20 / -27                              -20 / -31
+      others' steps                -30 / -26    -30 / -26    -28 / -27    -29 / -27    -30 / -26
       a frag landing near                       -31 / -22                              -31 / -23
-      own steps                     -29 / -32   -29 / -34    -29 / -32                 -29 / -39
+      own steps                    -29 / -32    -29 / -35    -29 / -33                 -29 / -41
       the radio                                                                        -21 / -19
-      ambience                      -31 / -31   -31 / -33    -31 / -32    -31 / -31    -31 / -36
-      steps heard                   .56 / .65   .02 / .14    .33 / .43    .40 / .50    .02 / .22
-      radio heard                                                                      .09 / .51
+      ambience                     -31 / -31    -31 / -35    -31 / -33    -31 / -31    -31 / -37
+      steps heard                  .56 / .65    .02 / .18    .33 / .49    .40 / .50    .02 / .25
+      radio heard                                                                      .09 / .55
 
-    Speech recognition then has all 16 lines tried in a firefight. In the middle of one a step at 300 units is still hardly heard.
+    In these made-up scenes speech recognition has none of 16 radio lines before and all 16 after. In the middle of a firefight a step at 300 units is
+    still hardly heard.
+  * MEASURED IN THE REAL CLIENT (its own output recorded, `volume` 0.5; Rustwater, eight bots kept fighting 330 to 420 units round the listener, who
+    fires a Halcyon too; the mix on and off in turn, 4.3 s windows):
+
+                                            mix off (28 windows)     mix on (29 windows)
+      loudness                              -6.2 LUFS (spread 2.7)   -11.0 LUFS (spread 0.9)
+      at full scale, % of the time          4.5 (3.2 to 5.9)         0.013 (0.008 to 0.018)
+      radio lines whose letter a speech
+      recogniser still had                  2 of 14                  12 of 16
+
+    With the budget at 0.28, as first made, it was -8.2 LUFS and 0.43% (16 windows): hence 0.2, and the own gun's share of the cut 0.36 in place of
+    0.5, which keeps it at x0.63 (x0.66 before) while the others' go from x0.46 to x0.33. The rest of the table above (steps, frags, tank, distance) was not measured in the game.
   * cl_h9_st_mix 2 writes the budget, the gains and the radio's room to the console twice a second. Test: stmix_test.
 10.2i The match's own sounds (tools\strategy\match_sounds.py: h9\strategy\*.wav, synthesised)
   * A BUILDING COMING DOWN has collapse.wav (the charge, steel giving way, slabs, grit; heard about 2850 units), a barricade collapse_small.wav (1250).
@@ -2746,6 +2758,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * TICKETS (st_ticket_tick 1, with st_callouts 1): from a fifth of what the side began with, each second in which it loses some knocks once.
   * THE VEHICLES' ENGINES were there: each of the five ground vehicles has an idle and a driving loop, the pitch by its speed (85 to 130), and its
     tracks or tyres over it by speed. Not made: a change of gear, the strain of a climb.
+  * Found again in recordings of the real client at their moments: the four ticks, taken, lost, the ticket's knock, a building coming down; the
+    barricade's fainter, under other sounds. The console names none of these files as missing ("spk" needs no precache).
 10.2j How the guns move in the hands (client.dll h9_gunmotion.h; cl_h9_st_gunsway)
   * TS's guns bob as one walks and otherwise turn with the eye as if painted on it. The ten army guns trail a turn by 1.6 degrees at the most,
     lean 1.4 degrees into a sidestep and dip on landing: a quarter of a unit for a jump, under one for the longest fall. All of it is back at
@@ -2755,6 +2769,26 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     0.7 degrees; running straight nothing. The gun that sinks as he runs is TS's own bob, the same with 0: from 0.4 units over its place to 1.3
     under it at 260 units a second, its muzzle 2.6 degrees up.
   * cl_h9_st_gunsway 0 to 1 is how much; 0: as TS, the bob while aiming too. Test: gunmotion_test.
+
+10.2k What a blast looks like (client.dll ts_particles.cpp TSP_StrategyBlast, h9_stblast_calc.h; cl_h9_st_blast)
+  * TS's blast leaves 48 puffs of additive smoke for two to eight seconds: each only adds light, and over Rustwater's pale floor they were a
+    white glow nobody saw through (not the light it throws, which lasts 0.06 s). On h9_st_ maps the fire is over in a third of a second and
+    the smoke is the vehicles' own grey puffs (st_smoke.spr), which cover what is behind them: half a second later a man there can be made
+    out, two seconds later it is gone. All blasts of mp.dll and msscript: frags, shells, rockets, wrecks.
+  * The sprite a rocket and a tank's shell add (mp.dll) runs in half a second instead of a whole one; the artillery's column stays as it was.
+  * A bigger blast is wider, not denser (to 1.6 of a frag's), and blasts within 320 units and 1.5 seconds share: each next one adds less.
+  * Sound, push, shake and damage are as they were. cl_h9_st_blast 0: TS's smoke and fire again (the two sprites keep their speed, the
+    server sends it). Test: stblast_test.
+
+10.2l A blast on the legs (mp.dll player.cpp TraceAttack, h9_leghit_calc.h; st_blast_legs)
+  * TS halves every hit on a leg. A blast's trace runs from the ground to a man's middle and lands on a leg or not by chance: of 18 hits of a
+    frag on men standing in the open within 300 units 7 did 55 and 11 did 110. On h9_st_ maps the legs take st_blast_legs (1, held to 0 to 1)
+    of a blast; 0.5 is TS's rule again. Other maps and other damage (bullets, blades, blows) keep TS's half.
+  * It holds for whatever goes through TSExplosion: frags, vehicles' shells and rockets, the rocket launchers, a vehicle that blows up and
+    breakables that explode. Satchels, demolition charges and a wrecked building's blast hurt without a hit group and were never halved;
+    a mine hurts its vehicle alone.
+  * TS's cover rule stays: what stands in the way, a man too, takes its thickness in units off the damage. Not explained: one bot took 51 of a
+    frag's 110 in an earlier run, which is neither the whole nor the half; nothing of that hit was logged. Test: leghit_test.
 
 10.3 New gadgets
   * TARGET DESIGNATOR (Marksman, Recon): it replaces the zoom key's second use. Holding attack2 for 1
@@ -4567,6 +4601,7 @@ countdown.
   st_vdmg_bullet_armour        0.10   bullet damage to armoured vehicles                              live
   st_vdmg_bullet_light         0.5    bullet damage to the buggy and transport helicopter             live
   st_arty_deploy               6      seconds to deploy the artillery                                 live
+  st_veh_mg_men                0.6    share of its damage a vehicle's machine gun does to men         live
   st_veh_ai_men_reach          2000   how far an AI gunner's MG shoots at men (3500 at the rest)      live
   st_arty_drive_pack           1      W or S held by a person at the wheel packs it up                live
   st_arty_min                  2000   artillery minimum range                                         live
@@ -4614,6 +4649,7 @@ countdown.
   st_base_respawn              1      before play (vote, countdown) a side respawns at its base,      live
                                       barracks or not; 0: the barracks rule holds from the vote on
   st_aim                       1      attack2 aims the army guns, and running from the hip widens them (10.2f)         live
+  st_blast_legs                1      the share of a blast's damage a hit on the legs does, 0 to 1; 0.5 TS's (10.2l)  live
   st_aim_bots                  1      the share of a running person's wider cone a running bot has (10.2f)            live
   st_hitmark                   1      a person's hits on the enemy are told to his game (10.2c)       live
   st_callouts                  1      the side's voice tells its persons what matters (15.12)         live
@@ -4798,6 +4834,7 @@ countdown.
   cl_h9_st_callouts            0.8    how loud the side's voice on the radio is, 0 off (15.12)
   cl_h9_st_impacts             1      rounds sound like what they strike, spark on machines, snap past (10.2g)
   cl_h9_st_gunsway             1      how much the ten guns trail a turn, lean and dip in the hands, 0 to 1 (10.2j)
+  cl_h9_st_blast               1      a blast's fire is short and its smoke thin and grey (10.2k); 0 as TS's
   cl_h9_st_gunfx               1      the ten guns' larger flash and tracers (10.2e)
   cl_h9_veh_chase_drive        1      the driver's and passengers' view: 1 from behind, 0 the seat's eye (8.10.2)
   cl_h9_veh_chase              0      the same for who lays a gun

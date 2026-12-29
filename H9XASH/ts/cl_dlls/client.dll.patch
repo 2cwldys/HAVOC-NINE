@@ -3660,3 +3660,13 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    handsgen_test 320 checks, 0 failed, the ten new view models among them. Not seen in a running game yet.
    BUILT 2026-12-28 (4771840 bytes): client.dll SHA256
    86CC353D78A4E2137A7FCD6F65A664FDF8F6BB74AC7346F6FCBB62C04F614E5D.
+
+395. Strategy, a mode of its own (2026-12-29; branch strategy-rustwater; with mp.dll item 182; built from the sources of item 394)
+   h9_sthud*, h9_stnote*, h9_stradar*: the goal and its marker, hint cards, tickets, one-draw radar, the match's summary, a plain soldier's screen
+   (cl_h9_st_simple). Hit markers, far gunfire, the mix of loud sounds (cl_h9_st_mix), the radio's voice.
+   The army guns: own muzzle flash, tracers, aimed places, movement in the hands (cl_h9_st_gunsway), pictures in the kill feed.
+   StudioModelRenderer.cpp, h9_bonenames.h (new): a gun sits in the hand of a body whose bones have English names; the flash of another man's or an AI
+   soldier's army gun is at the end of that gun. common\h9_farspot.h (new): effects past 4096 units are drawn where they are (mp.dll item 182).
+   Blasts on Strategy's maps no longer leave a white glare (docs\STRATEGY.txt 10.2).
+   BUILT 2026-12-29 (4860928 bytes): client.dll SHA256
+   58110BB0D23484287F3C6CBF90594CB9FD3D9F7CA254EE104D392E95E8FEBE4B.
