@@ -8784,7 +8784,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       destroyed, or more of them at the time
                                       limit); 0 total victory, the goals below
  st_match_tickets          60         by tickets: what each side begins with
- st_match_tickets_perplayer 3         by tickets: more for each player of the
+ st_match_tickets_perplayer 4         by tickets: more for each player of the
                                       fuller side
  st_match_death            1          by tickets: what a death costs
  st_match_bleed            2          by tickets: lost a minute for each zone a

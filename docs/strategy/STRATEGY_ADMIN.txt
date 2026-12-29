@@ -241,7 +241,7 @@ ZONES AND WINNING
   st_zone_radius 512, st_zone_time 30, st_zone_speedup 0.5, st_zone_maxcap 6, st_zone_links 1, st_zone_score 5
   st_zone_soldiers 1 (AI soldiers of a side capture too)
   st_neutral_defenders 6, st_neutral_gun "ak47 m16 aug m4", st_neutral_kind soldiers (soldiers | mutants | mixed), st_neutral_respawn 0, st_neutral_model
-  st_win_mode 1 (by tickets; 0 total victory): st_match_tickets 60, st_match_tickets_perplayer 3, st_match_death 1,
+  st_win_mode 1 (by tickets; 0 total victory): st_match_tickets 60, st_match_tickets_perplayer 4, st_match_death 1,
   st_match_bleed 2 (a minute for each zone behind), st_match_bleed_after 180 seconds, st_match_time 30 minutes
   Total victory only (st_win_mode 0): st_win_nodes 1, st_win_truck 1, st_win_zones 1, st_win_buildings 1, st_win_hold 60, st_timelimit 0 (minutes)
 

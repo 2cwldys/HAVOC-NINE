@@ -335,6 +335,7 @@ new g_late[ST_SIDES + 1], Float:g_lateat[ST_SIDES + 1];  // men waiting to follo
 new g_sc[ST_SIDES + 1], g_scveh[ST_SIDES + 1], g_scplace[ST_SIDES + 1], Float:g_scpos[ST_SIDES + 1][3], g_schp[ST_SIDES + 1];   // its scout (st_ai_scout): who, his buggy, where to, his health as he set out
 new Float:g_scat[ST_SIDES + 1], Float:g_scnext[ST_SIDES + 1], g_scskip[ST_SIDES + 1], g_scn[ST_SIDES + 1][ST_SO_GONE + 1];   // since when, when the next goes, a place left out next time, how the trips ended (0: how many)
 new g_cry[ST_SIDES + 1], g_crymore[ST_SIDES + 1], Float:g_cryend[ST_SIDES + 1], g_crynext[ST_SIDES + 1], g_cries[ST_SIDES + 1];   // who is under fire (st_ai_help), how many too many, until when, who is looked at next
+new Float:g_asnext[ST_SIDES + 1];                         // when it looks again whether to go for the enemy's base
 new g_joined[ST_SIDES + 1];                               // men and vehicles who joined an attack under way
 new g_count[ST_SIDES + 1][8];                 // for amx_st_ai: buildings, research, squads, vehicles, operations, won, lost, stalls
 
@@ -5702,12 +5703,36 @@ bool:assaults(side, own, Float:now)
 	new since = g_stormnext[side] > 0.0 && g_stormnext[side] < now + 900.0 ? floatround(now - (g_stormnext[side] - 480.0)) : -1;   // storm_end sets it 480 s on
 	new bool:go = StAp_Assaults(g_phase[side] >= ST_PH_ARMY, since, g_bar[side], g_danger[side], own, g_fseen[side], zones_count(side, g_zown[side]), zones_count(foe, g_ztheirs[side]), mine, st_score(foe), start,
 		st_score_left());
-	if (!go && g_phase[side] >= ST_PH_ARMY)
+	if (!go && g_phase[side] >= ST_PH_ARMY && random(6) == 0)
 	{
 		ailog(side, "no assault yet: last %d s ago, barracks %d, danger %d, own force %d, enemies seen %d, zones %d to %d, tickets %d to %d", since, g_bar[side], g_danger[side], own, g_fseen[side],
 			zones_count(side, g_zown[side]), zones_count(foe, g_ztheirs[side]), mine, st_score(foe));
 	}
 	return go;
+}
+
+/// Looks every ten seconds while no attack is under way, and begins it: an attack that only gathers for a zone makes way for it.
+assault_job(side, Float:now)
+{
+	if (now < g_asnext[side] && g_asnext[side] < now + 60.0)
+	{
+		return;
+	}
+	g_asnext[side] = now + 10.0;
+	if (storms(side) || g_oplan[side] || !(g_op[side] == ST_AIO_NONE || (g_op[side] == ST_AIO_GATHER && g_okind[side] == ST_AIT_ZONE)) || !assaults(side, own_force(side), now))
+	{
+		return;
+	}
+	new foe = foe_of(side);
+	ailog(side, "THE ASSAULT on the enemy's base: tickets %d to %d, zones %d to %d, own force %d, enemies seen %d", st_score(side), st_score(foe), g_zown[side], g_ztheirs[side], own_force(side), g_fseen[side]);
+	if (g_op[side] != ST_AIO_NONE)
+	{
+		g_op[side] = ST_AIO_NONE;   // neither won nor failed
+		op_stage(side, ST_AIO_NONE);
+	}
+	g_onext_op[side] = now;
+	g_stormto[side] = now + 720.0;
+	tell(side, true, "Everybody: their command truck and their barracks. We go together.");
 }
 
 op_pick(side)
@@ -5723,12 +5748,6 @@ op_pick(side)
 		g_stormto[side] = now + 720.0;
 		ailog(side, "EVERYBODY against the enemy's base: %d credits, nothing left to build, %d vehicles", st_pool_get(side), g_vn[side]);
 		tell(side, false, "Everybody: we attack the enemy's base together.");
-	}
-	if (!storms(side) && assaults(side, own_force(side), now))
-	{
-		g_stormto[side] = now + 720.0;
-		ailog(side, "THE ASSAULT on the enemy's base: tickets %d to %d, zones %d to %d, own force %d, enemies seen %d", st_score(side), st_score(foe), g_zown[side], g_ztheirs[side], own_force(side), g_fseen[side]);
-		tell(side, true, "Everybody: their command truck and their barracks. We go together.");
 	}
 	new bool:storm = storms(side), bool:push = g_push[side], Float:last[3], bool:base_yet = storm || oldplan(side) || (g_phase[side] >= ST_PH_ARMY && g_stance[side] != ST_AIS_EXPAND);   // the enemy's base only once it has an army
 	last = g_oat[side];
@@ -6309,6 +6328,7 @@ op_stage(side, stage)
 op_job(side, Float:now)
 {
 	push_job(side, now);
+	assault_job(side, now);
 	if (g_okind[side] == ST_AIT_BUILDING || g_okind[side] == ST_AIT_TRUCK || g_okind[side] == ST_AIT_SCOUT)
 	{
 		if (g_op[side] == ST_AIO_GO)

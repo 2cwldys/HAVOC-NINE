@@ -2883,7 +2883,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
 
 13.0 By tickets (st_win_mode 1, what ts_strategy.cfg sets; ts_strategy.sma score_*, include\st_rules.inc St_Score*)
   In one line, as the match says it: "Run them out of tickets, or destroy their command truck and every barracks."
-  * MATCH TICKETS. Both sides begin with the same number: st_match_tickets (60) and st_match_tickets_perplayer (3)
+  * MATCH TICKETS. Both sides begin with the same number: st_match_tickets (60) and st_match_tickets_perplayer (4)
     for each player of the fuller side, bots too (32 a side: 156), counted at the countdown and until 90 seconds of
     play, since people still come in then: whoever comes raises both sides alike. From then on they only go down:
       - every death of a player or bot in play costs st_match_death (1), however he died; AI soldiers cost none;
@@ -4479,7 +4479,7 @@ countdown.
 18.9 Winning
   st_win_mode                  1      1 by tickets (13.0), 0 total victory (13.1); the plugin's own is 0  next
   st_match_tickets             60     match tickets each side begins with                              next
-  st_match_tickets_perplayer   3      plus this for each player of the fuller side                     next
+  st_match_tickets_perplayer   4      plus this for each player of the fuller side                     next
   st_match_death               1      match tickets a death costs                                      live
   st_match_bleed               2      match tickets a minute lost for each zone behind                 live
   st_match_bleed_after         180    seconds of play before that begins                               live

@@ -592,7 +592,7 @@ public plugin_init()
 	g_cv_timelimit      = register_cvar("st_timelimit",              "0");
 	g_cv_win_mode       = register_cvar("st_win_mode",               "0");     // 1: match tickets, the base and a time limit (13.0); 0: total victory
 	g_cv_sc_base        = register_cvar("st_match_tickets",          "60");
-	g_cv_sc_per         = register_cvar("st_match_tickets_perplayer", "3");
+	g_cv_sc_per         = register_cvar("st_match_tickets_perplayer", "4");
 	g_cv_sc_death       = register_cvar("st_match_death",            "1");
 	g_cv_sc_bleed       = register_cvar("st_match_bleed",            "2");
 	g_cv_sc_after       = register_cvar("st_match_bleed_after",      "180");
