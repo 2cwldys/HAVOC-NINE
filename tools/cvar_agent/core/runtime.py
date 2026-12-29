@@ -36,12 +36,12 @@ RUNTIME_FILES = {
                          "d8d87879ea308f4f3e6bfcd2ed2b913e39da20d1da890958607be6aa51494580"),
 }
 MODEL = {
-    "name": "IBM Granite 4.0 1B (Q4_K_M)",
-    "file": "granite-4.0-1b-Q4_K_M.gguf",
-    "url": "https://huggingface.co/ibm-granite/granite-4.0-1b-GGUF/resolve/638f3dd95f5183fadecdc7b57064b5f7eb6f8b87/"
-           "granite-4.0-1b-Q4_K_M.gguf",
-    "size": 1023645440,
-    "sha256": "22ec0f9cc99a90185312de3c882c84e7bd6789bdd050389844380a01a831d7f1",
+    "name": "nomic-embed-text v1.5 (Q8_0)",
+    "file": "nomic-embed-text-v1.5.Q8_0.gguf",
+    "url": "https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF/resolve/0188c9bf409793f810680a5a431e7b899c46104c/"
+           "nomic-embed-text-v1.5.Q8_0.gguf",
+    "size": 146146432,
+    "sha256": "3e24342164b3d94991ba9692fdc0dd08e3fd7362e0aacc396a9a5c54a544c3b7",
 }
 MODEL_PORT, WEB_PORT = 8177, 8178
 
@@ -182,7 +182,7 @@ def install(yes: bool = False, from_dir: str = "", say=print, ask=input, artifac
     runtime = artifacts[0] if artifacts else RUNTIME_FILES.get(key)
     model = artifacts[1] if artifacts else MODEL
     if runtime is None:
-        say("No runtime is pinned for this system (Windows and Linux, x64 and arm64, are). The plain search still works without it.")
+        say("No runtime is pinned for this system (Windows and Linux, x64 and arm64, are). The search by words still works without it.")
         return 1
     want = []
     if not server_exe().is_file():
@@ -197,7 +197,7 @@ def install(yes: bool = False, from_dir: str = "", say=print, ask=input, artifac
     say("To be downloaded into %s:" % home())
     for what, url, name, size, _ in want:
         say("  %s\n    %s  (%s)" % (what, url, mb(size)))
-    say("In all %s; about %s on disk. The model needs about 2 GB of free memory to run." % (mb(total), mb(total + 80_000_000)))
+    say("In all %s; about %s on disk. The model needs about 500 MB of free memory to run." % (mb(total), mb(total + 80_000_000)))
     free = shutil.disk_usage(str(home())).free
     if free < total + 500_000_000:
         say("Not enough free space there (%s free)." % mb(free))
@@ -217,7 +217,7 @@ def install(yes: bool = False, from_dir: str = "", say=print, ask=input, artifac
             say("using the copy in %s" % from_dir)
         if name == model["file"]:
             fetch(source, model_dest, size, sha, say)
-            _record(["models/" + name])
+            _record(["models/" + name, "models/meaning.bin"])        # the second is made by start
         else:
             dest = home() / "data" / "downloads" / name
             fetch(source, dest, size, sha, say)
@@ -449,15 +449,16 @@ def start(game=None, docs=None, port: int = MODEL_PORT, web_port: int = WEB_PORT
         if is_ours(state.get("model")):
             say("model server: already running")
         elif runtime_cmd is None and not (server_exe().is_file() and model_path().is_file()):
-            say("model server: not installed (run install); the page and chat use the plain search")
+            say("model server: not installed (run install); the page and chat search by words only")
         else:
             key = secrets.token_urlsafe(24)
             # settings of llama.cpp's own taken from the environment could move it off 127.0.0.1: none are passed on
             env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("LLAMA_", "HF_", "GGML_"))}
             env["LLAMA_API_KEY"] = key
             base = list(runtime_cmd) if runtime_cmd else [str(server_exe())]
-            cmd = base + ["--model", str(model_path()), "--host", "127.0.0.1", "--port", str(port), "--ctx-size", "8192",
-                          "--parallel", "1", "--threads", str(threads()), "--jinja", "--no-ui", "--offline"]
+            cmd = base + ["--model", str(model_path()), "--host", "127.0.0.1", "--port", str(port), "--embedding", "--pooling", "mean",
+                          "--ctx-size", "8192", "--batch-size", "2048", "--ubatch-size", "2048", "--parallel", "4",
+                          "--threads", str(threads()), "--no-ui", "--offline"]
             system = Path(os.environ.get("SystemRoot", "C:/Windows")) / "System32"
             if runtime_cmd is None and os.name == "nt" and not all((system / n).is_file() for n in ("msvcp140.dll", "vcruntime140_1.dll")):
                 say("model server: install the Microsoft Visual C++ Redistributable 2015-2022 (x64) from microsoft.com first")
@@ -466,6 +467,11 @@ def start(game=None, docs=None, port: int = MODEL_PORT, web_port: int = WEB_PORT
                 say("model server: running on 127.0.0.1:%d" % port)
             else:
                 ok = False
+        if is_ours(running().get("model")):
+            from core.service import Service        # it imports this file
+            service = Service(game, docs)
+            service.refresh()
+            ok = service.meaning.prepare(say) and ok
     if web:
         state = running()
         if is_ours(state.get("web")):

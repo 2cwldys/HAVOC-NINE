@@ -24,6 +24,7 @@ sys.dont_write_bytecode = True
 
 from core import agent as agent_mod  # noqa: E402
 from core import configs, runtime  # noqa: E402
+from core.meaning import running_embedder  # noqa: E402
 from core.paths import as_game_root, save_setting  # noqa: E402
 from core.service import Service  # noqa: E402
 
@@ -45,7 +46,7 @@ def confirm_and_apply(service: Service, plan) -> int:
 def chat(service: Service) -> int:
     helper = agent_mod.Agent(service)
     print("HAVOC 9 cvar helper. Ask about a setting, or: set NAME VALUE, undo, status, quit.")
-    print("The local model is %s." % ("running" if agent_mod.running_model() else "not running: plain search"))
+    print("The local model is %s." % ("running" if running_embedder() else "not running: search by words only"))
     while True:
         try:
             q = input("\n> ").strip()

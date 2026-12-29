@@ -4,7 +4,7 @@ llama.cpp v1.2.0 (build b13368), https://github.com/ggml-org/llama.cpp -- MIT Li
   Its Windows archive also carries the LLVM OpenMP library with its own licence file (Apache 2.0 with LLVM
   exceptions), which the install keeps beside it.
 
-IBM Granite 4.0 1B, GGUF Q4_K_M, https://huggingface.co/ibm-granite/granite-4.0-1b-GGUF -- Apache License 2.0
-  (Apache-2.0.txt), Copyright IBM.
+nomic-embed-text v1.5, GGUF Q8_0, https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF -- Apache License 2.0
+  (Apache-2.0.txt), by Nomic AI.
 
 Both licences allow use, copying and passing on, free or paid, also beside this project's GPLv3 code.

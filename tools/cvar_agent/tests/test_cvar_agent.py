@@ -27,7 +27,7 @@ sys.dont_write_bytecode = True
 TOOL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TOOL))
 
-from core import agent, configs, mcp, runtime, web  # noqa: E402
+from core import agent, configs, mcp, meaning, runtime, web  # noqa: E402
 from core.paths import as_game_root, repo_root  # noqa: E402
 from core.service import Service  # noqa: E402
 
@@ -270,13 +270,13 @@ class Setting(Sandbox):
 
 
 class Chat(Sandbox):
-    def ask(self, question, model=None):
-        return agent.Agent(self.service, lambda: model).ask(question)
+    def ask(self, question):
+        return agent.Agent(self.service).ask(question)
 
     def test_without_a_model(self):
         reply = self.ask("how many rounds wins a match")
         self.assertIn("tsm_rounds", reply.text)
-        self.assertIn("plain search", reply.text)
+        self.assertIn("by its words only", reply.text)
         self.assertIn("found nothing", self.ask("how do I bake a chocolate cake").text)
 
     def test_typed_orders(self):
@@ -290,52 +290,77 @@ class Chat(Sandbox):
         self.assertIsNone(self.ask("tsm_rounds does what").plan)
         self.assertEqual(self.read("server.cfg"), SERVER_CFG.encode())
 
-    def fake(self):
-        import fake_runtime
-
-        class Fake:
-            def chat(self, messages, tools):
-                return fake_runtime.reply({"messages": messages, "tools": tools})
-        return Fake()
-
-    def test_model_answer_names_its_source(self):
-        reply = self.ask("how many rounds wins a match", self.fake())
-        self.assertTrue(reply.used_model)
-        self.assertIn("source: CVARS.md:", reply.text)
-
-    LONG_ONE = "hello there, my cousins came over yesterday evening and whenever one of them steps from the roof he is gone, it annoys us"
-
-    def test_a_long_message_is_put_in_short_phrases_by_the_model(self):
-        reply = self.ask(self.LONG_ONE, self.fake())
-        self.assertTrue(reply.used_model)
-        self.assertIn("h9_realfall", reply.text)
-        self.assertIsNone(reply.plan)
-
-    def test_a_long_message_about_nothing_here_finds_nothing(self):
-        off = "my grandmother bakes bread tomorrow afternoon with sugar, cinnamon, raisins and walnuts from the garden behind her cottage"
-        for model in (None, self.fake()):
-            self.assertIn("found nothing", self.ask(off, model).text)
-
-    def test_model_that_invents_a_cvar_is_not_shown(self):
-        reply = self.ask("invent the best of rounds", self.fake())
-        self.assertFalse(reply.used_model)
-        self.assertNotIn("Set h9_no_such_thing", reply.text)
-        self.assertIn("no document holds", reply.text)
-        self.assertIn("tsm_rounds", reply.text)
-
-    def test_an_invented_name_a_tool_repeats_is_not_shown(self):
-        reply = self.ask("ragdoll best of rounds", self.fake())       # the stand-in looks up a cvar this game lacks
-        self.assertFalse(reply.used_model)
-        self.assertNotIn("Set cl_h9_ragdoll", reply.text)
-        self.assertIn("no document holds", reply.text)
-
     def test_an_inline_comment_stays_with_its_line(self):
         self.assertEqual(self.service.index.entries["sv_maxspeed"].summary.rstrip("."), "fast")
 
-    def test_model_proposal_writes_nothing(self):
-        reply = self.ask("please change fall damage", self.fake())
-        self.assertEqual((reply.plan.name, reply.plan.value), ("h9_realfall", "0"))
-        self.assertEqual(self.read("server.cfg"), SERVER_CFG.encode())
+
+class ByMeaning(Sandbox):
+    """The search with the stand-in's numbers in place of a model's."""
+
+    LONG_ONE = "hello there, my cousins came over yesterday evening and whenever one of them steps from the roof he is gone, it annoys us"
+
+    def setUp(self):
+        super().setUp()
+        import fake_runtime
+        self.sent = []
+        outer = self
+
+        class Fake:
+            def embed(self, texts):
+                outer.sent += texts
+                return meaning.Embedder.embed(self, texts)
+
+            def _request(self, method, path, body):
+                return {"data": [{"index": i, "embedding": fake_runtime.vector(t)} for i, t in enumerate(body["input"])]}
+        self.model = Fake()
+        self.service.meaning.embedder_of = lambda: self.model
+
+    def names(self, question, limit=6, kind=""):
+        return [e.name for _, _, e in self.service.search_hits(question, limit, kind)]
+
+    def test_finds_what_is_said_in_other_words(self):
+        self.assertTrue(self.service.meaning.prepare(lambda _: None))
+        self.assertIn("h9_realfall", self.names(self.LONG_ONE)[:2])
+        self.assertTrue(self.service.by_meaning)
+        self.assertNotIn("by its words only", agent.Agent(self.service).ask(self.LONG_ONE).text)
+        self.assertTrue(all(self.service.find(n).kind == "command" for n in self.names(self.LONG_ONE, kind="command")))
+
+    def test_nothing_is_still_nothing(self):
+        self.service.meaning.prepare(lambda _: None)
+        self.model._request = lambda method, path, body: {"data": [{"index": 0, "embedding": [0.0, 0.0, 0.0, 0.0, 0.0, -1.0]}]}
+        self.assertEqual(self.names("how do I bake a chocolate cake"), [])
+
+    def test_a_name_typed_out_stays_first(self):
+        self.service.meaning.prepare(lambda _: None)
+        self.assertEqual(self.names("tsm_rounds or falling from a roof")[0], "tsm_rounds")
+
+    def test_a_description_is_read_once_and_again_when_it_changes(self):
+        self.service.meaning.prepare(lambda _: None)
+        self.assertGreater(len(self.sent), 3)
+        del self.sent[:]
+        again = Service(str(self.game), str(self.docs), lambda: self.model)
+        again.refresh()
+        again.meaning.prepare(lambda _: None)
+        self.assertEqual(self.sent, [])
+        path = self.docs / "CVARS.md"
+        path.write_text(path.read_text() + "\n| `h9_brandnew` | `1` | shared | game.cpp | A brand new roof |\n")
+        os.utime(path, (time.time() + 5, time.time() + 5))
+        again.search_hits("roof")
+        self.assertEqual([t for t in self.sent if t.startswith("search_document") and "brandnew" not in t], [])
+
+    def test_a_damaged_file_or_a_server_that_fails_leaves_the_word_search(self):
+        self.service.meaning.prepare(lambda _: None)
+        path = self.service.meaning.path()
+        path.write_bytes(path.read_bytes()[:-3])
+        fresh = Service(str(self.game), str(self.docs), lambda: self.model)
+        self.assertEqual(fresh.search_hits("fall damage")[0][2].name, "h9_realfall")
+        self.assertFalse(fresh.by_meaning)
+
+        def broken(texts):
+            raise OSError("gone")
+        self.model.embed = broken
+        self.assertEqual(self.names("fall damage")[0], "h9_realfall")
+        self.assertFalse(self.service.by_meaning)
 
 
 class Mcp(Sandbox):
@@ -387,7 +412,7 @@ class Mcp(Sandbox):
 class Page(Sandbox):
     def setUp(self):
         super().setUp()
-        self.server = web.make_server(0, self.service, agent.Agent(self.service, lambda: None))
+        self.server = web.make_server(0, self.service, agent.Agent(self.service))
         self.port = self.server.server_address[1]
         thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         thread.start()
@@ -469,7 +494,7 @@ class Install(unittest.TestCase):
             self.assertIn(runtime.BUILD, name)
             self.assertGreater(size, 10_000_000)
         self.assertRegex(runtime.MODEL["sha256"], r"^[0-9a-f]{64}$")
-        self.assertRegex(runtime.MODEL["url"], r"^https://huggingface\.co/ibm-granite/.+/resolve/[0-9a-f]{40}/")
+        self.assertRegex(runtime.MODEL["url"], r"^https://huggingface\.co/nomic-ai/.+/resolve/[0-9a-f]{40}/")
         self.assertTrue(runtime.RUNTIME_BASE.startswith("https://github.com/ggml-org/llama.cpp/releases/download/"))
 
     def test_asks_first_and_says_the_size(self):
@@ -547,12 +572,14 @@ class Processes(Sandbox):
         state = runtime.running()
         self.assertTrue(runtime.is_ours(state["model"]) and runtime.is_ours(state["web"]))
         log = (self.tmp / "home" / "data" / "logs" / "model.log").read_text()
-        for option in ("--host 127.0.0.1", "--offline", "--no-ui", "--jinja"):
+        for option in ("--host 127.0.0.1", "--offline", "--no-ui", "--embedding"):
             self.assertIn(option, log)
+        self.assertTrue((self.tmp / "home" / "models" / "meaning.bin").is_file(), said)
         reply = agent.Agent(self.service).ask("how many rounds wins a match")
-        self.assertTrue(reply.used_model, reply.text)
+        self.assertIn("tsm_rounds", reply.text)
+        self.assertNotIn("by its words only", reply.text)
         with self.assertRaises(OSError):                        # the wrong key is refused
-            agent.Model(port, "wrong").chat([{"role": "user", "content": "QUESTION: x"}], [])
+            meaning.Embedder(port, "wrong").embed(["x"])
         runtime.status(said.append)
         self.assertIn("running", "\n".join(said))
         runtime.start(str(self.game), str(self.docs), port, web_port, say=said.append, runtime_cmd=stand_in)

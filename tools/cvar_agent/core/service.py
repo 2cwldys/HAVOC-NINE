@@ -1,9 +1,10 @@
 """The answers the tools give, as short plain text: the same words for the MCP server, the terminal chat and the page. ASCII only."""
 from __future__ import annotations
 
-from core import configs
+from core import configs, meaning
 from core.index import Index, is_secret
 from core.paths import find_sources
+from core.runtime import MODEL
 from core.search import Searcher
 
 MAX_PASSAGE = 80
@@ -19,10 +20,12 @@ def plain_ascii(text: str) -> str:
 
 
 class Service:
-    def __init__(self, game=None, docs=None):
+    def __init__(self, game=None, docs=None, embedder_of=meaning.running_embedder):
         self.game, self.docs = game, docs
         self.index = Index(find_sources(game, docs))
         self.searcher = Searcher(self.index)
+        self.meaning = meaning.Meaning(self.index, MODEL["sha256"], embedder_of)
+        self.by_meaning = False                     # whether the last search used the model
         self.plans: dict = {}
 
     def refresh(self) -> None:
@@ -40,8 +43,13 @@ class Service:
         return "%s\n    %s\n    source: %s" % (head, short(e.summary or "(no description)", 260), self.source_of(e))
 
     def search_hits(self, question: str, limit: int = 6, kind: str = "") -> list:
+        """By words, and by meaning too when the model runs."""
         self.refresh()
-        return self.searcher.search(question, limit, kind)
+        near = self.meaning.near(question, kind=kind)
+        self.by_meaning = near is not None
+        if near is None:
+            return self.searcher.search(question, limit, kind)
+        return meaning.mix(self.searcher.search(question, meaning.POOL, kind), near, limit)
 
     def search_text(self, question: str, limit: int = 6, kind: str = "") -> str:
         hits = self.search_hits(question, max(1, min(int(limit), 15)), kind)

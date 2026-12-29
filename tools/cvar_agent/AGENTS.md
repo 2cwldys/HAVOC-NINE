@@ -1,7 +1,7 @@
 # HAVOC 9 cvar helper: for AI agents
 
 An MCP server (stdio) over the game's own cvar documents and configs. Python 3.9+, standard library only. No model and no
-install are needed for it.
+install are needed for it; when the local model runs (`install`, `start`), `search_cvars` also finds by meaning.
 
 ## Connect
 
@@ -52,7 +52,8 @@ Use a full path to `cvar_agent.py` when the client does not start in the reposit
 | `core/configs.py` | current values; plan, apply, undo; the checks on values and paths |
 | `core/service.py` | the tools' answers as text |
 | `core/mcp.py`, `core/mcp_protocol.py` | the MCP server |
-| `core/agent.py`, `core/web.py` | the question flow with the local model; the page |
+| `core/meaning.py` | search by meaning with the local model, and how its order is mixed with that of the words |
+| `core/agent.py`, `core/web.py` | the question flow; the page |
 | `core/runtime.py` | pinned downloads, install, remove, start, stop, status |
 | `tests/` | `test_cvar_agent.py`; `questions.json` (search was tuned on it), `questions_holdout.json` (never tuned on) |
 

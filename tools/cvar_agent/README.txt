@@ -6,9 +6,9 @@ configs, says what it does, where that is written and what your configs set it t
 say yes.
 
 It works two ways:
-    plain search   needs only Python 3.9 or newer. Nothing is downloaded.
-    with a model   install.cmd adds a small local AI model that words the answer. It runs on your computer only and
-                   nothing you ask is sent anywhere.
+    by words       needs only Python 3.9 or newer. Nothing is downloaded.
+    by meaning     install.cmd adds a small local AI model that also finds a setting when you say it in your own words, or
+                   in the middle of a long story. It runs on your computer only and nothing you ask is sent anywhere.
 
 
 GETTING STARTED
@@ -65,8 +65,8 @@ sets by itself, or a value holding quotes, semicolons, backslashes, dollar signs
 THE LOCAL MODEL
 ---------------
     runtime   llama.cpp v1.2.0 (build b13368), MIT licence, about 15 to 30 MB download
-    model     IBM Granite 4.0 1B, GGUF Q4_K_M, Apache 2.0 licence, 1.02 GB download
-    needs     about 1.1 GB of disk, about 2 GB of free memory, any recent 64-bit processor. No graphics card.
+    model     nomic-embed-text v1.5, GGUF Q8_0, Apache 2.0 licence, 146 MB download
+    needs     about 250 MB of disk, about 500 MB of free memory, any recent 64-bit processor. No graphics card.
 
 install.cmd says the sizes and asks before it downloads. Both come from their official release places at a fixed version
 and are kept only when their SHA256 is the one written in core\runtime.py. Everything goes into this folder (runtime,
@@ -77,8 +77,9 @@ Already have the two files? Put them in one folder and run: install.cmd --from T
 Windows also needs the Microsoft Visual C++ Redistributable 2015-2022 (x64) from microsoft.com (most PCs have it; the
 game's own redist folder is the 32-bit one and does not serve here).
 
-The model is small. It only words the answer from what the search found, and an answer that names a cvar (a name with _ in it) that
-no document holds is thrown away. It can still misread a description: check the source line it shows.
+At the first start the model reads the descriptions of all settings, which can take a few minutes; after that only the new and changed ones.
+It writes no text: it only helps to pick entries, and what you read is the documents' own words with file and line. It can pick
+the wrong entry, so look through the first few.
 
 start --no-web starts only the model (for chat.cmd); start --no-model only the page. Ports: --port (model, 8177) and
 --web-port (page, 8178).
@@ -88,9 +89,8 @@ GOOD TO KNOW
 ------------
 * No index to update: it is read again by itself when a document or config changes.
 * remove.cmd deletes only what install made. Your settings, logs and config backups stay in the data folder.
-* Without the model it does not understand sentences: it looks for the words that name something in the game. A short question
-  ("turn off fall damage") works best; in a long story it finds the setting less often. With the model running, a long message
-  is first put into short search phrases by the model.
+* A short question ("turn off fall damage") works best, with and without the model. In a long story it finds the setting less
+  often; the model helps most there.
 * If a question finds nothing, try the game's own words (round, respawn, renderer, roleplay), or part of a cvar name.
 * MCP clients (AI programs) can use the same tools: see AGENTS.md.
 

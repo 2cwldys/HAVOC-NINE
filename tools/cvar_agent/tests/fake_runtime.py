@@ -1,47 +1,21 @@
-"""A stand-in for llama-server, for the tests only: takes the same options, answers /health and /v1/chat/completions from a script.
+"""A stand-in for llama-server, for the tests only: takes the same options, answers /health and /v1/embeddings.
 
-It is not a model: it shows that the program around the model does its part. What it does depends on words in the question:
-"ragdoll" asks for get_cvar first and then answers; "invent" names a cvar that does not exist; "please change" proposes a change;
-a long message about a roof becomes "fall damage"; anything else answers with the first cvar it was shown. ASCII only.
+It is not a model: a text's numbers say which of a few ideas its words name, so that "steps from the roof" is close to "fall damage".
+ASCII only.
 """
 from __future__ import annotations
 
 import json
 import os
-import re
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-
-def call(tool: str, **args) -> dict:
-    return {"role": "assistant", "content": "", "tool_calls": [
-        {"id": "c1", "type": "function", "function": {"name": tool, "arguments": json.dumps(args)}}]}
+IDEAS = (("fall", "roof"), ("round", "match"), ("bloom", "glow"), ("speed", "fast"), ("password", "secret"))
 
 
-def say(text: str) -> dict:
-    return {"role": "assistant", "content": text}
-
-
-def reply(body: dict) -> dict:
-    messages = body["messages"]
-    if "search phrases" in messages[0]["content"]:                 # a long message to be put in short phrases
-        said = messages[-1]["content"].lower()
-        return say("1. fall damage\n- realistic falling\n" if "roof" in said else "NONE")
-    user = next(m["content"] for m in messages if m["role"] == "user")
-    question = user.rsplit("QUESTION: ", 1)[-1].lower()
-    results = [m["content"] for m in messages if m["role"] == "tool"]
-    if "invent" in question:
-        return say("Set h9_no_such_thing to 0.")
-    if "please change" in question:
-        if not results:
-            return call("propose_change", name="h9_realfall", value="0")
-        return say("I proposed h9_realfall 0.")
-    if "ragdoll" in question:
-        if not results:
-            return call("get_cvar", name="cl_h9_ragdoll")
-        return say("Set cl_h9_ragdoll 0 in your game.")
-    found = re.search(r"^([A-Za-z_][A-Za-z0-9_]*) \[cvar", user, re.M)
-    return say("Use %s." % found.group(1) if found else "I found nothing.")
+def vector(text: str) -> list:
+    text = text.lower()
+    return [1.0 if any(w in text for w in idea) else 0.0 for idea in IDEAS] + [0.3]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -63,7 +37,7 @@ class Handler(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if self.headers.get("Authorization") != "Bearer " + os.environ.get("LLAMA_API_KEY", ""):
             return self.send(401, {"error": "no key"})
-        self.send(200, {"choices": [{"message": reply(body)}]})
+        self.send(200, {"data": [{"index": i, "embedding": vector(t)} for i, t in enumerate(body["input"])]})
 
 
 def main(argv: list) -> None:
