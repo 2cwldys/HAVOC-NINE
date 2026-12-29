@@ -2,7 +2,8 @@
 #pragma once
 
 void H9Unlag_Init();  // GameDLLInit
-void H9Unlag_Frame(); // StartFrame: where they are now
+void H9Unlag_Frame(); // StartFrame
+void H9Unlag_Sent(const edict_t* e, int index, const float* origin, const float* angles, float animtime); // AddToFullPack: what a person's game is told
 void H9Unlag_CmdStart(CBasePlayer* p, const struct usercmd_s* cmd); // what his game's last picture showed
 
 // While one of these lives, those near the round's way stand where `shooter` saw them. They are put back when it goes, whatever way the function

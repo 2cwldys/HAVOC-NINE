@@ -70,6 +70,7 @@ int gmsgTSPlayerInfo = 0;
 #include "h9_soldier.h"  // H9Soldier_NoStunts
 #include "h9_towerman.h" // H9TowerMan_Frame
 #include "ts_mechrocket.h" // TSLightRocket_Turn
+#include "h9_unlag.h"
 #include "h9_sentside.h" // H9 Strategy: whose a vehicle or building is
 
 DLL_GLOBAL unsigned int g_ulFrameCount;
@@ -1108,7 +1109,6 @@ void ParmsChangeLevel()
 //
 // GLOBALS ASSUMED SET:  g_ulFrameCount
 //
-void H9Unlag_Frame(); // h9_unlag.cpp
 void H9ShipTrip_Frame(); // h9_shiptrip.cpp: does nothing unless h9_ship_devtrip is 1
 
 void StartFrame()
@@ -1723,6 +1723,7 @@ int AddToFullPack(struct entity_state_s* state, int e, edict_t* ent, edict_t* ho
 	else
 		state->eflags &= ~EFLAG_FLESH_SOUND;
 
+	H9Unlag_Sent(ent, e, state->origin, state->angles, state->animtime); // H9 Strategy: for his shots (h9_unlag.cpp)
 	state->iuser4 = H9Gore_Word(ent, 0 != player); // H9: what a body lacks (h9_gore.cpp); the entity's own iuser4 is never sent
 
 	return 1;

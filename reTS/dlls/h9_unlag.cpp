@@ -1,8 +1,7 @@
 // ---- H9 Strategy: a person's round against those who are not players ----------------------------------------------------------------------------
 // The engine's lag compensation (sv_unlag) moves the players back to where the shooter saw them, and only them. An AI soldier is drawn a tenth of a
-// second and the shooter's ping behind the server's: 25 units and more at a run, past the 16 of half a body. And it goes by the ping alone, which
-// leaves out the frames a shot waits in both machines. common/h9_unlag.h is the reckoning; it goes for the other players too.
-// The clock is the server's as it stood at StartFrame, for the players' own run beside it.
+// second and the shooter's ping behind the server's: 25 units and more at a run, past the 16 of half a body. common/h9_unlag.h is the reckoning; it
+// goes for the other players too. What was sent is noted where it is sent, in AddToFullPack.
 
 #include "extdll.h"
 #include "util.h"
@@ -28,10 +27,11 @@ int s_ent[TRACKS];     // whose
 int s_serial[TRACKS];
 short s_of[EDICTS];    // an entity's track + 1
 int s_n;
-float s_clock;         // the server's, at the last StartFrame
+float s_clock;         // the engine's, at the start of the last frame; 0: none yet
+float s_packet;        // and in the packets of this frame: the engine adds the frame before it sends them
 struct Said
 {
-	float moment, lerp; // his last command's: what his picture showed, his cl_interp
+	float moment, news, lerp; // his last command's: what his picture showed, how old its packet was, his ex_interp
 } s_said[129];
 
 bool Tracked(const edict_t* e)
@@ -57,6 +57,35 @@ void Forget(int i)
 	s_of[s_ent[i]] = i + 1;
 }
 
+// A new frame of the engine's, at `now`.
+void Clock(float now)
+{
+	const float was = s_clock, guessed = s_packet;
+	s_clock = now;
+	const float frame = s_clock > was && s_clock - was < 0.25f ? s_clock - was : 0.01f;
+	s_packet = s_clock + frame;
+	for (int t = s_n - 1; t >= 0; t--)
+	{
+		const edict_t* e = ENT(0) + s_ent[t];
+		h9unlag::Track& r = s_track[t];
+		if (!Tracked(e) || e->serialnumber != s_serial[t] || s_clock - r.seen > 2 || s_clock < r.seen - 1)
+		{
+			Forget(t);
+			continue;
+		}
+		// the packets of the frame before had this clock: put right what was taken for it
+		if (r.seen == guessed && r.n > 0)
+		{
+			r.seen = s_clock;
+			h9unlag::Key& k = r.Last();
+			if (k.t == k.sent && k.sent == guessed)
+				k.t = s_clock;
+			if (k.sent == guessed)
+				k.sent = s_clock;
+		}
+	}
+}
+
 // Whether it is drawn gliding from step to step: StudioSetUpTransform does it for a stepping thing that flies or whose sequence has a way of its own.
 h9unlag::Drawn DrawnAs(edict_t* e)
 {
@@ -76,6 +105,27 @@ h9unlag::Drawn DrawnAs(edict_t* e)
 }
 }
 
+// The engine's clock at the start of a frame. gpGlobals->time will not do in StartFrame: where the bots' plugin has moved a bot before the game's turn,
+// it is a frame ahead (the bot's command leaves its own time there). An entity's think that is long due gets the clock itself.
+class CH9UnlagClock : public CBaseEntity
+{
+public:
+	int ObjectCaps() override { return FCAP_DONT_SAVE; }
+	void Spawn() override
+	{
+		pev->solid = SOLID_NOT;
+		pev->movetype = MOVETYPE_NONE;
+		SetThink(&CH9UnlagClock::Tick);
+		pev->nextthink = 0.001f;
+	}
+	void EXPORT Tick()
+	{
+		pev->nextthink = 0.001f;
+		Clock(gpGlobals->time);
+	}
+};
+LINK_ENTITY_TO_CLASS(h9_unlag_clock, CH9UnlagClock);
+
 void H9Unlag_Init()
 {
 	CVAR_REGISTER(&st_unlag);
@@ -84,55 +134,62 @@ void H9Unlag_Init()
 
 void H9Unlag_Frame()
 {
+	static EHANDLE s_hClock;
+	CBaseEntity* clock = s_hClock;
+	if (clock && !FClassnameIs(clock->pev, "h9_unlag_clock"))
+		clock = nullptr;
 	if (st_unlag.value == 0 || !TS_StrategyToolsHere())
 	{
 		while (s_n > 0)
 			Forget(s_n - 1);
+		s_clock = 0;
+		if (clock)
+			UTIL_Remove(clock);
+		s_hClock = nullptr;
 		return;
 	}
-	// what is read here went out at the end of the frame before, whose clock the packets carried (measured: with this frame's a vehicle stood a frame
-	// behind its picture)
-	const float when = s_clock > 0 && gpGlobals->time > s_clock && gpGlobals->time - s_clock < 0.25f ? s_clock : gpGlobals->time;
-	s_clock = gpGlobals->time;
-	const int most = V_min(gpGlobals->maxEntities, EDICTS);
-	edict_t* world = ENT(0);
-	for (int i = 1; i < most; i++)
+	if (!clock)
 	{
-		edict_t* e = world + i;
-		if (!Tracked(e))
-			continue;
-		int t = s_of[i] - 1;
-		if (t >= 0 && s_serial[t] != e->serialnumber)
-			Forget(t), t = -1;
-		if (t < 0)
-		{
-			if (s_n >= TRACKS)
-				continue;
-			t = s_n++;
-			s_track[t].n = s_track[t].head = 0;
-			s_ent[t] = i;
-			s_serial[t] = e->serialnumber;
-			s_of[i] = t + 1;
-		}
-		// a step is drawn from the moment its owner thought (animtime), which was a frame ago
-		const float step = e->v.movetype == MOVETYPE_STEP && when - e->v.animtime < 0.05f && when > e->v.animtime ? e->v.animtime : when;
-		h9unlag::Record(s_track[t], when, step, e->v.origin, e->v.angles);
+		s_clock = 0;
+		s_hClock = CBaseEntity::Create("h9_unlag_clock", g_vecZero, g_vecZero, nullptr);
 	}
-	for (int t = s_n - 1; t >= 0; t--)
-		if (s_track[t].seen != when)
-			Forget(t);
+}
+
+// AddToFullPack: a person's packet has `e` at this place, with this animtime
+void H9Unlag_Sent(const edict_t* e, int index, const float* origin, const float* angles, float animtime)
+{
+	if (st_unlag.value == 0 || s_clock == 0 || index < 1 || index >= EDICTS || !TS_StrategyToolsHere() || !Tracked(e))
+		return;
+	int t = s_of[index] - 1;
+	if (t >= 0 && s_serial[t] != e->serialnumber)
+		Forget(t), t = -1;
+	if (t < 0)
+	{
+		if (s_n >= TRACKS)
+			return;
+		t = s_n++;
+		s_track[t].n = s_track[t].head = 0;
+		s_track[t].seen = 0;
+		s_ent[t] = index;
+		s_serial[t] = e->serialnumber;
+		s_of[index] = t + 1;
+	}
+	if (s_track[t].seen == s_packet)
+		return; // another's packet of this frame had it
+	h9unlag::Record(s_track[t], s_packet, e->v.movetype == MOVETYPE_NONE ? s_packet : animtime, origin, angles);
 }
 
 void H9Unlag_CmdStart(CBasePlayer* p, const usercmd_s* cmd)
 {
 	Said& said = s_said[p->entindex() & 127];
 	said.moment = cmd->impact_position[1];
+	said.news = h9unlag::NewsOfCmd(cmd->impact_position[2]);
 	said.lerp = cmd->lerp_msec * 0.001f;
 }
 
 H9Unlag::H9Unlag(CBasePlayer* shooter, const Vector& src, const Vector& end)
 {
-	if (s_n == 0 || st_unlag.value == 0 || !shooter || (shooter->pev->flags & FL_FAKECLIENT) != 0 || !TS_StrategyToolsHere())
+	if (s_n == 0 || s_clock == 0 || st_unlag.value == 0 || !shooter || (shooter->pev->flags & FL_FAKECLIENT) != 0 || !TS_StrategyToolsHere())
 		return;
 	Vector dir = end - src;
 	const float length = dir.Length();
@@ -157,9 +214,8 @@ H9Unlag::H9Unlag(CBasePlayer* shooter, const Vector& src, const Vector& end)
 		const Vector half = (e->v.maxs - e->v.mins) * 0.5f, mid = (e->v.maxs + e->v.mins) * 0.5f;
 		const float radius = half.Length() + 48.0f; // (hitboxes reach past the box)
 		const h9unlag::Drawn drawn = DrawnAs(e);
-		const float then = s_clock - ago - h9unlag::Late(drawn, said.lerp);
 		Vector origin, angles;
-		if (!h9unlag::At(s_track[t], then, drawn == h9unlag::STANDS, origin, angles))
+		if (!h9unlag::Shown(s_track[t], drawn, s_clock - ago, s_clock - ago - said.news, said.lerp, origin, angles))
 			continue;
 		if (drawn == h9unlag::PLAYER)
 			angles = e->v.angles; // (which way a player's body turns is the game's to know)
