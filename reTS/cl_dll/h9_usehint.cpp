@@ -9,6 +9,8 @@
 #include "parsemsg.h"
 #include "h9_cmdui_engine.h"
 #include "vgui_H9Panel.h"
+#include "h9_known.h"
+#include "h9_radiomsg.h"
 #include "h9_usehint.h"
 #include "h9_usehint_v2.h"
 #include "ts_hud.h"
@@ -49,6 +51,8 @@ public:
 	}
 	bool VidInit() override
 	{
+		H9Known_VidInit();
+		H9RadioMsg_VidInit();
 		H9UseHint_VidInit();
 		return true;
 	}

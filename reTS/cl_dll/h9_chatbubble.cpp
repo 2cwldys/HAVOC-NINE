@@ -2,7 +2,7 @@
 // The H9Say message and the boxes it draws. h9_chatbubble.h is the outline; docs\CHAT_BUBBLES.txt the protocol and the guide.
 //
 //   byte    the speaker's slot, 1 to MAX_PLAYERS; 0 (with a ttl of 0) takes every line down
-//   byte    flags: bit 0, the line was said in team chat; bit 1, it is an action (/me): its words are drawn in red; bit 2, it is shouted (/shout): in yellow
+//   byte    flags: bit 0, the line was said in team chat; bit 1, it is an action (/me): its words are drawn in red; bit 2, it is shouted (/shout): in yellow; bit 3, it is out of character (//): "(LOOC)" above it
 //   short   how long the line stays, in tenths of a second; 0 takes the speaker's line down
 //   short   how far away it shows, in units
 //   byte    the top of the speaker's head above his origin standing, in units
@@ -23,6 +23,7 @@
 // Everything platform-specific is behind the engine's own API, so the web client compiles this file as it is.
 
 #include "hud.h"
+#include "h9_known.h"
 #include "cl_util.h"
 #include "parsemsg.h"
 #include "const.h"
@@ -142,6 +143,7 @@ struct SpokenLine
 {
 	bool used;
 	bool team;
+	bool looc; // said with //, out of character to those around: "(LOOC)" above the words
 	int tone; // bubble2::TONE_*: said with /me, drawn in red; shouted, in yellow
 	char text[TEXT_MAX + 4];
 	float start; // client time it arrived
@@ -227,12 +229,13 @@ float HoldOf(const SpokenLine& line)
 	return line.ttl;
 }
 
-void StoreLine(int slot, const char* text, bool team, float ttl, float range, float stand, float duck, int tone = bubble2::TONE_PLAIN)
+void StoreLine(int slot, const char* text, bool team, float ttl, float range, float stand, float duck, int tone = bubble2::TONE_PLAIN, bool looc = false)
 {
 	SpokenLine& line = s_Lines[slot];
 	line.used = true;
 	line.team = team;
 	line.tone = tone;
+	line.looc = looc;
 	strncpy(line.text, text, sizeof(line.text) - 1);
 	line.text[sizeof(line.text) - 1] = 0;
 	line.start = gHUD.m_flTime;
@@ -298,7 +301,7 @@ int __MsgFunc_H9Say(const char* pszName, int iSize, void* pbuf)
 	if (seconds > HOLD_MAX)
 		seconds = HOLD_MAX;
 	StoreLine(slot, text, (flags & 1) != 0, seconds, (float)Clamp(range, 64, 16384), (float)stand, (float)duck,
-		(flags & 4) != 0 ? bubble2::TONE_SHOUT : ((flags & 2) != 0 ? bubble2::TONE_ACTION : bubble2::TONE_PLAIN));
+		(flags & 4) != 0 ? bubble2::TONE_SHOUT : ((flags & 2) != 0 ? bubble2::TONE_ACTION : bubble2::TONE_PLAIN), (flags & 8) != 0);
 	return 1;
 }
 
@@ -998,7 +1001,13 @@ bool Show(int k, int slot, const Probe* pr, const BubbleStyle& st, float now, Rc
 	TeamColour(slot, st, nr, ng, nb);
 	const char* name = "";
 	if (st.name && g_PlayerInfoList[slot].name)
-		name = g_PlayerInfoList[slot].name;
+		name = H9Known_Name(slot, g_PlayerInfoList[slot].name);
+	char heading[64];
+	if (line.looc)
+	{
+		snprintf(heading, sizeof(heading), *name ? "(LOOC) %s" : "(LOOC)", name);
+		name = heading;
+	}
 	CH9BubblePanel* box = s_pBox[k];
 	const bool look = H9PanelV2_Arp();
 	int bw, bh;

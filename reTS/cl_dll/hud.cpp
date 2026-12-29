@@ -64,6 +64,8 @@
 #include "ms/shieldbar.h" // H9 adventure: MSShieldBar_Init, the player's shield bar
 #include "ms/eventlog.h" // H9 adventure: MSEventLog_Init, the event log at the bottom left
 #include "h9_freemouse.h"   // H9FreeMouse_Init: h9_mouse
+#include "h9_known.h"       // H9Known_Init: who is a stranger in Apollo RP
+#include "h9_radiomsg.h"    // H9RadioMsg_Init: what comes over Apollo RP's radio
 #include "h9_usehint.h"     // H9UseHint_Init: "Press E to use" beside the crosshair
 #include "h9_arphud.h"      // H9 ARP HUD: H9ArpHud_Init, Apollo RP's HUD as panels
 #include "h9_keymap.h"      // H9 key layouts: H9Keys_Init, H9Keys_VidInit
@@ -531,6 +533,8 @@ void CHud::Init()
 	H9Vgui_Init(); // H9: server panels, the H9Vgui message and cl_h9_vgui (h9_vgui.cpp, H9 VGUI)
 	H9Tts_Init();  // H9: spoken chat, the H9Tts message, cl_h9_tts and cl_h9_tts_volume (h9_tts.cpp)
 	H9FreeMouse_Init(); // H9: h9_mouse, and N in Roleplay and Adventure (h9_freemouse.cpp)
+	H9Known_Init(); // H9: the H9Known message, who is a stranger to him in Apollo RP (h9_known.cpp)
+	H9RadioMsg_Init(); // H9: the H9Radio message, the plates of Apollo RP's radio at the left (h9_radiomsg.cpp)
 	H9UseHint_Init(); // H9: "Press E to use" beside the crosshair, the H9Use message and cl_h9_usehint (h9_usehint.cpp)
 	H9ArpHud_Init(); // H9: Apollo RP's HUD as panels, the H9ArpHud message and cl_h9_arphud* (h9_arphud.cpp)
 	H9ChatBubble_Init(); // H9: chat over the head of the player aimed at, the H9Say message and cl_h9_chatbubble_* (h9_chatbubble.cpp)

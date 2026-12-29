@@ -19,6 +19,7 @@
 //
 
 #include "hud.h"
+#include "h9_known.h"
 #include "cl_util.h"
 #include "parsemsg.h"
 
@@ -403,6 +404,8 @@ void CHudSayText::SayTextPrint(const char* pszBuf, int iBufSize, int clientIndex
 	{
 		gEngfuncs.pfnGetPlayerInfo(clientIndex, &g_PlayerInfoList[clientIndex]);
 		const char* pName = g_PlayerInfoList[clientIndex].name;
+		if (pName && H9Known_Stranger(clientIndex) && nullptr == strstr(pszBuf, pName))
+			pName = H9Known_Name(clientIndex, pName); // H9: a stranger's line in Apollo RP
 
 		if (pName)
 		{

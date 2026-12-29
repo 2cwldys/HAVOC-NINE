@@ -41,7 +41,10 @@ inline Box Draw(cmdui::Ui& u, const Said& s, const char* key, float alpha)
 	{
 		// a small padlock
 		const float lw = u.S(12), lh = u.S(9), lx = x + u.S(2), ly = cy - u.S(1);
-		u.Arc(lx + lw * 0.5f, ly, lw * 0.32f, 3.14159f, 6.28318f, fmaxf(1.5f, u.S(2)), WARN, 255);
+		const float in = floorf(lw * 0.2f), t = floorf(fmaxf(1, u.S(2))), bow = floorf(lh * 0.7f);
+		u.Rect(lx + in, ly - bow, lw - in * 2, t, WARN, 255);
+		u.Rect(lx + in, ly - bow, t, bow, WARN, 255);
+		u.Rect(lx + lw - in - t, ly - bow, t, bow, WARN, 255);
 		u.Rect(lx, ly, lw, lh, WARN, 255);
 		x += u.S(18) + gap;
 		u.Text(x, cy, words, F_BODY_BOLD, px, WARN, 255, AL_LEFT, 0, true, true);

@@ -3676,3 +3676,16 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    "!! WORDS !!" and it is drawn in yellow, with the new look and the old. An older client draws it as any other line.
    BUILT 2026-12-28 (4777472 bytes): client.dll SHA256
    7A32D69F1E5327A9FBB141ABDD3027B9969C97D2940616795E4AFB941F293189.
+
+396. Who somebody is, only when you have greeted (2026-12-28; branch tester-fixes; with ARP_H9Greet.amxx; built from the sources of item 395)
+   h9_known.cpp, h9_known.h: whom this player knows, from the server. A stranger's line over the voice list (voice_status.cpp), the heading of
+   his chat bubble (h9_chatbubble.cpp) and the people named as near (h9_arpinv.cpp) no longer give his name away. Other modes: as before.
+   Local out-of-character talk (//) floats over the head too, with "(LOOC)" over the words: bit 3 of H9Say's flags.
+397. The radio's plates (2026-12-28; branch tester-fixes; with ARP_H9Radio.amxx and h9_tts.amxx; built from the sources of item 396)
+   h9_radiomsg.cpp, h9_radiomsg_v2.h: the server's message H9Radio puts a plate at the left of the screen: channel and speaker over the words, the
+   words in green, a padlock for an encrypted channel. Five at most, each fades out; the stack moves like the other windows ("radio").
+   _h9arpvgui is 2 while the new panels are on: the server sends the plates to those games and a chat line to the others.
+   h9_usehint_v2.h: the padlock of "Locked" is drawn with straight edges (it looked like a folder).
+   Drawn with tests\render_radiomsg_v2.cpp at 1920x1080 and 800x600. Not seen in a running game yet.
+   BUILT 2026-12-28 (4784640 bytes): client.dll SHA256
+   A625582578485C2C8C66120D19F2BB10AAD87DE93AD8A72947A6D42CED148C74.
