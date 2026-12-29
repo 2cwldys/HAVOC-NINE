@@ -1222,6 +1222,19 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_mine_time` | `2.5` | seconds to lay or lift one |
 | `st_tech_mines` | `1` | Mines (docs\STRATEGY.txt 8.14) |
 
+#### st_party
+
+`src/st_party.sma`. Config: `ts_strategy.cfg`. 6 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_party` | `1` | 1: the people of a side play in squads; 0 none |
+| `st_party_back` | `2` | people may come back while it is quiet there 1: beside their squad's leader; 2: a leader also beside a bot of his squad; 0: never |
+| `st_party_bots` | `1` | 1: bots fill the places people leave free; 0 people only |
+| `st_party_order` | `1` | 1: a leader sends his squad where he looks (attack, defend, go); 0: his bots only follow him |
+| `st_party_share` | `50` | percent of a side's bots all its squads may have together |
+| `st_party_size` | `5` | places a squad has (2 to 5) |
+
 #### st_radar
 
 `src/st_radar.sma`. Config: `st_radar.cfg`, `ts_strategy.cfg`. 18 cvars.
