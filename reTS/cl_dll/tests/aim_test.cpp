@@ -18,6 +18,10 @@ int main()
 {
 	Expect((IU3_BITS & ~31) == 0 && (IU3_BITS & 24) == 0 && (IU3_CAN | IU3_ON) == IU3_BITS, "the bits fit the five that travel and leave the MG42's alone");
 	Expect(!Of(0).aims && !Of(kFirst - 1).aims && !Of(kFirst + kCount).aims && !Of(-1).aims, "no other weapon aims");
+	const Gun& tube = Of(kLauncher);
+	Expect(tube.aims && !tube.stance && Cone(tube, 0, 300, 1) == 0 && Cone(tube, 0, 300, 0) == 0 && Kick(tube, 6, 1) == 6 && BotCone(tube, 0, 300, 1) == 0, "the launcher aims, and a rocket flies as it did");
+	Expect(tube.zoom >= 1.1f && tube.zoom <= 1.3f && fabsf(tube.left) < 8 && fabsf(tube.up) < 4 && fabsf(tube.ahead) <= 3 && tube.calm < 0.9f, "and is moved a little");
+	Expect(!Of(40).aims && !Of(42).aims, "its neighbours do not");
 	Expect(!Of(60).aims && !Of(61).aims, "the sniper rifles have scopes");
 	int aim = 0;
 	for (int w = kFirst; w < kFirst + kCount; w++)

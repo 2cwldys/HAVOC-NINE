@@ -22,6 +22,7 @@
 #include "h9_stnote.h"         // H9StNote_Status, H9StNote_Live: the side's status and what he is placing
 #include "../dlls/ts_weapon_info.h"
 #include "h9_fieldgear.h"      // H9FieldGear_Name
+extern bool EV_ShooterIsMech(int idx); // ev_ts.cpp
 #include "ms/weaponslots.h"    // MSSlots_HeldName, MSSlots_On
 #include "ms/abilityhud.h"     // MSAbilityHud_Shown
 #include "ms/implanthud.h"
@@ -77,6 +78,8 @@ const char* WeaponName(int type)
 	const s_weapon_info* tube = type == TSW_MECHROCKET ? get_weapon_info(TSW_MECHROCKET) : nullptr;
 	if (tube && tube->iClip == 1 && tube->iSalvo == 1) // Strategy's light launcher: the server told this game its numbers (ts_mechrocket.cpp)
 		return "Light Rocket";
+	if (type == TSW_MECHROCKET && EV_ShooterIsMech(gEngfuncs.GetLocalPlayer()->index))
+		return "Mech Rocket";
 	if (const char* own = H9FieldGear_Name(type))
 		return own;
 	const char* held = MSSlots_HeldName(type);

@@ -100,6 +100,7 @@ static const H9StockVm s_stock[] =
 	{"h9/v_frag.mdl", 491848, 0x7610E22CD9935689ULL},   // Strategy's own frag, sword and knife (export-weapons/fieldgear)
 	{"h9/v_saber.mdl", 1301208, 0x9E0581A4C9600CFAULL},   // Strategy's own frag, sword and knife (export-weapons/fieldgear)
 	{"h9/v_trenchknife.mdl", 1026828, 0x473DA3306102F4B0ULL},   // Strategy's own frag, sword and knife (export-weapons/fieldgear)
+	{"h9/v_quarrel.mdl", 900224, 0x043C7171A609A5FAULL},   // Strategy's own rocket launcher (export-weapons/quarrel)
 };
 
 struct H9OwnSlot
