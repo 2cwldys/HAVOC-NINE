@@ -121,7 +121,7 @@ void LinkUserMessages()
 	gmsgTSMotionBlur = REG_USER_MSG("TSMBlur", 2);                              // 58
 	gmsgTSMessage = REG_USER_MSG("TSMessage", -1);                              // 59
 	gmsgTSSlowAmt = REG_USER_MSG("TSSlowMo", 2);                                // 60
-	gmsgTSTakeDamage = REG_USER_MSG("PTakeDam", 13);                            // 61 (the stock Damage message above stays registered-but-never-sent)
+	gmsgTSTakeDamage = REG_USER_MSG("PTakeDam", -1);                            // 61 (the stock Damage message above stays registered-but-never-sent)
 	gmsgTSCreateDebris = REG_USER_MSG("TSFrags", -1);                           // 62 (the wire name IS "TSFrags", not "TSCreateDebris")
 	gmsgTSPlayerInfo = REG_USER_MSG("PlInfo", 3);                               // 63
 	gmsgTSParticleSystem = REG_USER_MSG("TSPSys", -1);                          // 64

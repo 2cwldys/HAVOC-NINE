@@ -26,6 +26,7 @@
 #include "extdll.h"
 #include "util.h"
 #include "h9_instance.h"
+#include "h9_farspot.h" // H9: places past 4096 units
 
 #include "cbase.h"
 #include "player.h"
@@ -430,6 +431,7 @@ void CBasePlayer::TraceAttack(entvars_t* pevAttacker, float flDamage, Vector vec
 		WRITE_COORD(vecDir.y);
 		WRITE_COORD(vecDir.z);
 		WRITE_BYTE((int)enc);
+		H9FarSpot_Write(ptr->vecEndPos);
 		MESSAGE_END();
 		}
 

@@ -2562,6 +2562,10 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     They are called Frag Grenade, Field Saber and Trench Knife then (kills, the weapon bar, the kit) and have pictures of their own.
     A frag goes off anywhere on the map (cbase.cpp IsInWorld). TS took anything past 4096 units from the map's middle for lost, so out there
     its grenade only vanished when the fuse ran out: on most of Rustwater.
+  * PLACES FAR FROM THE MIDDLE: a coordinate in a message of the game's own holds 4096 units. Farther out the blast of a grenade, a shell or a
+    rocket, blood, gore, broken glass, a big gun's dust and a smart round's curve were drawn (and heard) somewhere else on the map. Such a message now
+    ends in three bytes that say how far out it is (common\h9_farspot.h; farspot_test); within 4096 nothing is added. A plugin that sends a
+    place to client.dll sends whole units with write_short. Temp entities are the engine's and were always right.
   * h9_armyguns tells the plugins the highest of these ids the game library has (63); without it the kits keep TS's guns.
   * 64 weapon ids is all the game's masks hold: another weapon needs them widened first.
 
@@ -2591,7 +2595,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * Four files shared by all guns, h9\far\*.wav (tools\strategy\far_sounds.py), played by the client: nothing is precached. It hears of
     a shot by TS's fire event, H9VehFire and TSFrags, so of those the server sends him (the potentially audible set).
   * SENTRIES AND TOWERS fire sounds of the server and no event: st_sentry and st_build tell the persons 500 to 6000 units away (include\
-    st_farfire.inc, H9StNote op 18: short entity, three coords, byte shots, byte shots a second), a gun at most twice a second and unreliably.
+    st_farfire.inc, H9StNote op 18: short entity, three shorts (whole units), byte shots, byte shots a second), a gun at most twice a second and unreliably.
     They use the heavy layer at 0.7.
   * At most 14 at once, two a shooter; the quietest gives way. cl_h9_st_farfire is its volume, 0 off.
   * The vehicles' shots and blasts were 10 dB and more quieter than a rifle: tools\make-vehicle-sounds.py brings them up.

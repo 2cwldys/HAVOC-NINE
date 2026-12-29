@@ -44,6 +44,7 @@ struct GoreHull
 #include "r_studioint.h"
 #include "StudioModelRenderer.h"
 #include "parsemsg.h"
+#include "h9_farspot.h"
 
 #include "h9_gore.h"
 #include "h9_ragdoll.h"
@@ -800,6 +801,10 @@ int MsgFunc_H9Gore(const char* pszName, int iSize, void* pbuf)
 		seed = (unsigned int)READ_SHORT() & 0xffffu;
 		off = READ_SHORT();
 	}
+	int plain = what == GOREMSG_HIT ? 12 : 16; // and three bytes for each part that has a level
+	for (int p = 0; p < PART_N; p++)
+		plain += what != GOREMSG_HIT && (off >> (2 * p) & 3) != 0 ? 3 : 0;
+	h9far4k::Fix(&at.x, pbuf, iSize, plain);
 	if (s_cvLog->value != 0)
 		gEngfuncs.Con_Printf("h9_gore client: message %d of %d, seed %u, off %03x\n", what, e, seed, off);
 	const bool bleeds = MayBleed(blood), cuts = MayCut(blood);

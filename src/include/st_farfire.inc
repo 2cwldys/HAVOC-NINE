@@ -9,7 +9,7 @@
 #define _st_farfire_included
 #include <h9_uinfo>
 
-#define ST_FF_OP       18      // H9StNote's op: short entity, three coords, byte shots, byte shots a second
+#define ST_FF_OP       18      // H9StNote's op: short entity, three shorts (whole units), byte shots, byte shots a second
 #define ST_FF_SECS     0.5     // seconds one message covers
 #define ST_FF_NEAR     500.0   // nearer the gun's own sound is all there is (h9_farfire_calc.h: 0.4 of 1250)
 #define ST_FF_FAR      6000.0  // the layer's end
@@ -59,9 +59,9 @@ stock St_FarFire(ent, const Float:from[3], Float:rate, &Float:next)
 		engfunc(EngFunc_MessageBegin, MSG_ONE_UNRELIABLE, msg, Float:{0.0, 0.0, 0.0}, id);
 		write_byte(ST_FF_OP);
 		write_short(ent);
-		engfunc(EngFunc_WriteCoord, from[0]);
-		engfunc(EngFunc_WriteCoord, from[1]);
-		engfunc(EngFunc_WriteCoord, from[2]);
+		write_short(floatround(from[0]));
+		write_short(floatround(from[1]));
+		write_short(floatround(from[2]));
 		write_byte(St_FfShots(rate));
 		write_byte(clamp(floatround(rate), 1, 30));
 		message_end();

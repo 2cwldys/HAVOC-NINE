@@ -24,6 +24,7 @@
 #include "hud.h"
 #include "cl_util.h"
 #include "parsemsg.h"
+#include "h9_farspot.h"
 #include "ts_particles.h" // TSP_BloodSpray (the PTakeDam blood tail)
 #include <string.h>
 
@@ -153,6 +154,7 @@ bool CHudHealth::MsgFunc_PTakeDam(const char* pszName, int iSize, void* pbuf)
 	for (int i = 0; i < 3; i++)
 		vecDir[i] = READ_COORD();
 	const int enc = READ_BYTE();
+	h9far4k::Fix(vecPoint, pbuf, iSize, 13);
 	TSP_BloodSpray(vecPoint, vecDir, enc); // the bloodfrag2.spr spray (cl_gore consumer)
 	m_iFlags |= HUD_ACTIVE;
 	return true;
