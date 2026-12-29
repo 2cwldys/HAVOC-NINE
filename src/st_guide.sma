@@ -1077,7 +1077,8 @@ seat_hint(id, side, Float:now)
 	if (type == ST_VEH_ARTY && role != ST_ROLE_PASSENGER)
 	{
 		formatex(title, charsmax(title), "Artillery: %s", role == ST_ROLE_DRIVER ? "driver" : "gunner");
-		hint(id, ST_HINT_ARTY, now, title, role == ST_ROLE_DRIVER ? "{q} lowers its legs: it fires only so, standing   [2] the gun   {c} camera   {u} out"
+		// two cards: whoever goes from the wheel to the gun is told the gun's keys at once
+		hint(id, role == ST_ROLE_DRIVER ? ST_HINT_ARTY : ST_HINT_GUNNER, now, title, role == ST_ROLE_DRIVER ? "{q} legs down: it fires only standing on them   [2] the gun   {c} camera   {u} out"
 			: "{q} lowers its legs   {a} fires   {A} next mark of your side   [1] the wheel   {u} out");
 		return;
 	}

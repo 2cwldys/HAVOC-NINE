@@ -19,6 +19,7 @@
 #include "h9_teamsel.h"
 #include "h9_teamchat.h"        // H9TeamChat_Rect
 #include "h9_stnote.h"
+#include "h9_vehicle_view.h" // H9Veh_InSeat
 #include "h9_stnote_draw.h"
 #include "h9_stkeys.h"         // the key names in the texts
 #include "h9_stnote_v2.h"      // the same in the UI v2 look (cl_h9_st_ui 1)
@@ -513,6 +514,8 @@ void DrawLeftAndCentre(const Metrics& m, float now, cmdui::Ui* ui)
 // The card with the keys: over the middle's lower part, away while a window or the commander's view is up.
 void DrawHint(cmdui::Ui& ui, float now)
 {
+	if (s_cards.cur.now && now - s_cards.from > 1.0f && !H9Veh_InSeat())
+		s_cards.End(now); // a seat's keys go with the seat
 	if (const int id = s_cards.Turn(now))
 		CountHint(id);
 	if (!s_cards.Up(now) || Value(s_cvHints, 1) == 0.0f)

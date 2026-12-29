@@ -6620,6 +6620,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  saved (docs\STRATEGY.txt 15.11)
  cl_h9_st_hints_seen "<digits>"  how often you have seen each hint; the game
                                  keeps it. "" shows them all anew. Saved
+ cl_h9_st_hitlines 0|1          Strategy maps: "You hit the ... for 21
+                                 damage" and "... hits you" at the bottom left
+                                 (1), or not (0; the hit marker says it).
+                                 H9's client.dll; saved
  cl_h9_st_motd 0|1               Strategy maps: the server's welcome text
                                  comes by itself at a join, before the
                                  window to pick a side (1), or not (0; the

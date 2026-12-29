@@ -4597,6 +4597,7 @@ countdown.
   cl_h9_st_notices_max         3      the notices on show at once (1 to 6)
   cl_h9_st_hints               1      the hints with the keys the first times something comes up (15.11); 0 none
   cl_h9_st_hints_seen          ""     how often each was shown, kept by the game; "" begins anew
+  cl_h9_st_hitlines            0      1: a line at the bottom left for each hit given and taken ("You hit the ... for 21 damage")
   cl_h9_st_motd                0      1: the server's welcome text by itself at a join, before the side window (15.10g)
   cl_h9_st_simple              1      a plain soldier's screen without the commander's business (15.11); 0 everything
 
