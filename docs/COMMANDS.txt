@@ -6623,6 +6623,21 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  seat's eye, 1 from behind the vehicle (R in a
                                  vehicle switches it). H9's client.dll; saved
                                  (docs\STRATEGY.txt 8.10)
+ cl_h9_st_hitmark 0|1            Strategy: a marker at the crosshair and a
+                                 quiet sound when your shot hurts an enemy:
+                                 white a man, gold his head, amber corners a
+                                 machine, grey nothing done, red the last
+                                 hit. H9's client.dll; saved
+                                 (docs\STRATEGY.txt 10.2c)
+ cl_h9_st_hitmark_volume 0..1    how loud that sound is (0.7); 0 the marker
+                                 alone. H9's client.dll; saved
+ cl_h9_st_farfire 0..2           Strategy: guns and explosions far away have
+                                 a dull, late sound of their own: its volume
+                                 (1), 0 off. H9's client.dll; saved
+                                 (docs\STRATEGY.txt 10.2d)
+ cl_h9_st_gunfx 0|1              Strategy's own ten guns: a larger muzzle
+                                 flash, and tracers: 1 on, 0 as TS's guns.
+                                 H9's client.dll; saved
  cl_h9_veh_hud 0|1               the vehicle crew's HUD (hull, armour by
                                  facing, guns, seats, the crosshair and where
                                  the gun points): 1 on, 0 off. H9's
@@ -9645,6 +9660,13 @@ st_side4_picture          ""         the same, side 4
                                       lorry this near it
  st_veh_looks_arty         ""         looks the designer offers for the arty
  st_veh_looks_heli         ""         looks the designer offers for the heli
+
+ THE HIT MARKER  (st_hitmark.amxx; configs\ts_strategy.cfg;
+ docs\STRATEGY.txt 10.2c)
+
+ st_hitmark                1          1: a person's hits on the enemy are told
+                                      to his game, which draws a marker
+                                      (cl_h9_st_hitmark); 0: not
 
  THE VEHICLES' SHOT EFFECTS  (st_vfx.amxx; configs\ts_strategy.cfg;
  docs\STRATEGY.txt 8.12)

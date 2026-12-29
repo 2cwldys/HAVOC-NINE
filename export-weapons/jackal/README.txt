@@ -36,6 +36,7 @@ HOW TO MAKE THEM AGAIN (from the repository's root, Git Bash; no window opens)
   "/c/Program Files/Blender Foundation/Blender 5.3/blender.exe" --background --factory-startup --python export-weapons/jackal/source/run_jackal.py
   node export-weapons/jackal/build/models.mjs [--models <donors>] [--src <source>] [--out <folder>] [--previews <folder>]
   python export-weapons/jackal/build/make_sounds.py export-weapons/jackal/ts/sound
+  python tools/strategy/gun_sounds.py jackal      (runs the line above by itself, then masters the report with the other nine: this is what ships)
   node export-weapons/smartpistol/build/hudsprite.mjs export-weapons/jackal/ts/models/h9/p_jackal.mdl export-weapons/jackal/ts/sprites/weapons/jackal.spr
   To measure the donor again: node export-weapons/smartpistol/build/refkit.mjs H9XASH/ts/models/v_ump.mdl <folder>
   Shipping it: ../smartpistol/README.txt, steps 5 and 6.

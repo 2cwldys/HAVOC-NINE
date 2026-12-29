@@ -808,7 +808,7 @@ bool:gets_medpack(id)
 	return player_class(id) > 0 && player_class(id) == tsm_class_of_perk(TSM_PERK_MEDIC);
 }
 
-/// A row's weapon for a side (St_KitWeapon), and TS's own gun in place of one of H9's army guns (docs\STRATEGY.txt 10.2c) that is not in play:
+/// A row's weapon for a side (St_KitWeapon), and TS's own gun in place of one of H9's army guns (docs\STRATEGY.txt 10.2a) that is not in play:
 /// a game library without it, or h9_customweapons 0. The same gun ts_matchmode's custom_standin gives.
 kit_wpn(row, side)
 {

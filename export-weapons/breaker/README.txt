@@ -29,6 +29,7 @@ HOW TO MAKE THEM AGAIN (from the repository's root)
   blender --background --factory-startup --python export-weapons/breaker/source/run_breaker.py
   node export-weapons/breaker/build/models.mjs [--previews <folder>]
   python export-weapons/breaker/build/make_sounds.py export-weapons/breaker/ts/sound
+  python tools/strategy/gun_sounds.py breaker      (runs the line above by itself, then masters the report with the other nine: this is what ships)
   node export-weapons/smartpistol/build/hudsprite.mjs export-weapons/breaker/ts/models/h9/p_breaker.mdl \
        export-weapons/breaker/ts/sprites/weapons/breaker.spr [preview.png]
   models.mjs lays the w_ model itself: the M3's w_ gun is not the same mesh as its p_ gun, so smartgun.mjs's fit finds no

@@ -1340,11 +1340,17 @@ void CTSGun::StandardFire(const s_weapon_info *wi)
 	// Two weapons fire worse on the move (StandardFire 0x8256c-0x82674); every other gun keeps its
 	// standing growth however fast the player goes.
 	// - the Barrett: over 35 u/s the accumulator jumps to 0.3, so even the first shot misses
-	if (TS_IsHeavySniper(m_weaponType) && m_pPlayer->pev->velocity.Length() > 35.0f)
+	//   (H9: Strategy's own two only when he walks, and it is over half a second after he stops, not three)
+	if (TS_IsArmyGun(m_weaponType) && TS_IsHeavySniper(m_weaponType))
+	{
+		if (m_pPlayer->pev->velocity.Length() > 70.0f && m_pPlayer->m_flSpreadAccum < 0.06f)
+			m_pPlayer->m_flSpreadAccum = 0.06f;
+	}
+	else if (TS_IsHeavySniper(m_weaponType) && m_pPlayer->pev->velocity.Length() > 35.0f)
 		m_pPlayer->m_flSpreadAccum = 0.3f;
 	// - the M60: over 175 u/s the growth is x5, applied whatever bUsesSpread says
 	if (TS_IsHeavyMG(m_weaponType) && m_pPlayer->pev->velocity.Length() > 175.0f)
-		ScaleSpread(flSpread, 5.0f * wi->flRecoil, sfSilenced);
+		ScaleSpread(flSpread, (TS_IsArmyGun(m_weaponType) ? 2.0f : 5.0f) * wi->flRecoil, sfSilenced); // H9: Strategy's own two x2, their growth being larger
 	else if (wi->bUsesSpread)
 		ScaleSpread(flSpread, wi->flRecoil, sfSilenced);
 	// the MG42: on its bipod a tenth of the spread and of the kick; a player's unmounted shot far wilder (a bot's is the M60's)
@@ -1402,7 +1408,7 @@ void CTSGun::StandardFire(const s_weapon_info *wi)
 	// weapon's kick with the silencer flag, its ShotgunFire 0x10008e50 the pump-scaled kick unsilenced
 	// (both only for a weapon whose byte +0x38 is set, which every firearm's Write_ sets).
 	if (wi->iFireType == TSFT_PUMP)
-		TS_AddViewRecoil(flViewKick, wi->iFireType, false, DoubleFireRate(m_pPlayer), gpGlobals->time);
+		TS_AddViewRecoil(flViewKick, wi->iFireType, false, DoubleFireRate(m_pPlayer), gpGlobals->time, wi->flKickReturn); // H9: its share comes back too
 	else
 		TS_AddViewRecoil(wi->flViewKick * mountScale, wi->iFireType, sfSilenced, DoubleFireRate(m_pPlayer), gpGlobals->time, wi->flKickReturn);
 #endif

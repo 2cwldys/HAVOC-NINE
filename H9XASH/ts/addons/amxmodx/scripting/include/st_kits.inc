@@ -86,7 +86,7 @@
 // STRATEGY.txt 10.2, row by row. Weapon ids: docs\WEAPON_DAMAGES.txt.
 stock const St_Kit[] = {
 	// 1 ASSAULT
-	1, 1, 0,  54, 55, 3, 0, 0, 0, 0,     // HR-7 Halcyon x3 (the insurgents' KV-7 Ripsaw x3), H9's own (10.2c; the TS gun it stands on where they are not in play)
+	1, 1, 0,  54, 55, 3, 0, 0, 0, 0,     // HR-7 Halcyon x3 (the insurgents' KV-7 Ripsaw x3), H9's own (10.2a; the TS gun it stands on where they are not in play)
 	1, 1, 0,  13, 5, 3,  0, 0, 0, 0,     // the other side's rifle: AK47 x3 (the insurgents' M4A1 x3)
 	1, 1, 0,  27, 0, 3,  0, 0, 0, 0,     // M16A4 x3
 	1, 1, 0,  15, 0, 3,  0, 0, 0, 0,     // STEYR-AUG x3

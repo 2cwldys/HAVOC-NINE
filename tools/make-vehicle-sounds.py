@@ -49,6 +49,9 @@ import wave
 
 import numpy as np
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'strategy'))
+from gunfire_master import loudness, master, presence  # noqa: E402
+
 SR = 22050
 PEAK = 10 ** (-1 / 20)     # -1 dBFS
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -512,6 +515,12 @@ SOUNDS = (
 SEEDS = {name: 9000 + i for i, (name, _, _) in enumerate(SOUNDS)}
 
 
+# The shots and blasts, brought up beside the ten guns' (tools/strategy/gun_loudness.mjs): they peaked at full scale and still were 10 dB and
+# more quieter than a rifle, nearly all of them below 200 Hz. Loudness (LUFS over the loudest 400 ms), dB more above 500 Hz.
+LOUD = {'cannon_fire': (-9.0, 8), 'shell_impact': (-9.0, 4), 'mg_vehicle': (-11.0, 0), 'vehicle_explode': (-8.5, 4), 'arty_fire': (-8.5, 6),
+        'arty_impact': (-8.0, 5)}
+
+
 def write_wav(path, x, loop=False):
     pcm = np.round(np.clip(x, -1.0, 1.0) * 32767).astype('<i2')
     with wave.open(path, 'wb') as w:
@@ -546,10 +555,14 @@ def main(out_dir):
         rng = np.random.default_rng(SEEDS[name])
         x = make(rng)
         x = x / np.max(np.abs(x)) * PEAK                  # peak at -1 dBFS
+        if name in LOUD:
+            x = master(presence(x, LOUD[name][1], SR), LOUD[name][0], SR)
         path = os.path.join(out_dir, name + '.wav')
         write_wav(path, x, is_loop)
         rms = np.sqrt(np.mean(x ** 2))
         line = '%-17s %6.3f s  peak %.3f (%.2f dBFS)  rms %.3f (%.1f dBFS)' % (name, len(x) / SR, np.max(np.abs(x)), db(np.max(np.abs(x))), rms, db(rms))
+        if name in LOUD:
+            line += '  %.1f LUFS' % loudness(x, SR)
         if is_loop:
             step = abs(x[0] - x[-1])
             typical = np.percentile(np.abs(np.diff(x)), 99)
