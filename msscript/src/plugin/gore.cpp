@@ -99,6 +99,16 @@ static bool HasWord(const char *pszName, const char *pszWord)
 	return false;
 }
 
+// A person: by his race, or in a player's model (the soldiers of a faction and the citizens say no race of their own)
+static bool IsPerson(CMSMonster *pMonster)
+{
+	static const char *const Races[] = {"human", "hguard", "beloved"};
+	for (int i = 0; i < ARRAYSIZE(Races); i++)
+		if (!stricmp(pMonster->m_Race, Races[i]))
+			return true;
+	return pMonster->pev->model && HasWord(STRING(pMonster->pev->model), "models/player/");
+}
+
 // What its script's NPC_GORE_BLOOD or its being a mutant, a mech or a droid says, or -1
 static int SetBlood(CMSMonster *pMonster)
 {
@@ -114,7 +124,10 @@ static int SetBlood(CMSMonster *pMonster)
 	{
 		if ((HasWord(pszScript, "mech") && !HasWord(pszScript, "mechanic")) || (HasWord(pszName, "mech") && !HasWord(pszName, "mechanic") && stricmp(pMonster->m_Race, "human")))
 			return GORE_MECH;
-		return HasWord(pszScript, "droid") || HasWord(pszScript, "robo") || HasWord(pszScript, "_bot") || HasWord(pszName, "droid") || HasWord(pszName, "robo") ? GORE_OIL : -1;
+		if (HasWord(pszScript, "droid") || HasWord(pszScript, "robo") || HasWord(pszScript, "_bot") || HasWord(pszName, "droid") || HasWord(pszName, "robo"))
+			return GORE_OIL;
+		// a script that says no colour leaves 0, which is neither red nor none and counted as green: a person's is red
+		return pMonster->BloodColor() == 0 && IsPerson(pMonster) ? GORE_RED : -1;
 	}
 	static const char *const Toxic[] = {"toxic", "acid", "poison"};
 	for (int i = 0; i < ARRAYSIZE(Toxic); i++)

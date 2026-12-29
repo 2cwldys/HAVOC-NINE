@@ -396,6 +396,7 @@ int __MsgFunc_H9Go(const char* pszName, int iSize, void* pbuf)
 			return 1;
 		if (!s_cvGate || s_cvGate->value == 0.0f)
 		{
+			gEngfuncs.pfnCenterPrint("The gate is open, but your game stays here: cl_h9_gatetravel is 0.");
 			gEngfuncs.Con_Printf("The gate opens on %s. cl_h9_gatetravel is 0: this game stays here.\n", adv);
 			return 1;
 		}

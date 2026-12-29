@@ -279,12 +279,14 @@ static int Spawn(edict_t *pent)
 		MSPickups_Spawn(pent); // an entity with msscript_ keys: a spot for an item or a monster
 	RETURN_META_VALUE(MRES_IGNORED, 0);
 }
+void MSAccident_NewMap();
 static void ServerActivate_Post(edict_t *pEdictList, int edictCount, int clientMax)
 {
 	gmsgTextMsg = GET_USER_MSG_ID(PLID, "TextMsg", NULL);
 	MSFx_SetMessages(GET_USER_MSG_ID(PLID, "ScreenShake", NULL), GET_USER_MSG_ID(PLID, "ScreenFade", NULL), GET_USER_MSG_ID(PLID, "TSFade", NULL)); // effects.cpp
 	MSEquip_Activate();
 	MSPickups_Activate();
+	MSAccident_NewMap(); // accident.cpp
 	MSCharWin_MapStart();
 	MSClassFx_Activate();
 	RETURN_META(MRES_IGNORED);

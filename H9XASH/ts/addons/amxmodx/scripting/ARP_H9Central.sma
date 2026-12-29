@@ -69,6 +69,7 @@
 #include <amxmodx>
 #include <amxmisc>
 #include <fakemeta>
+#include <hamsandwich>
 #include <easy_http>
 #include <h9_clientid>
 #include <h9_community>
@@ -107,6 +108,7 @@ new Float:g_ckByAt[MAXPL]          // and when it said so
 new const CK_SOUND[] = "h9/ck/toll.wav"
 new bool:g_ckSound
 new p_ckNote
+new p_ckReuse                      // h9_ck_reusename: a dead character's name may be used again
 new p_clone, p_cloneSpot           // arp_h9_cloning, arp_h9_cloning_spot
 new bool:g_cloned[MAXPL]           // Cloning Insurance has just saved him: his next spawn is the clone's
 new Float:g_clonedAt[MAXPL]        // when it did
@@ -185,6 +187,20 @@ enum { SAID_NONE = 0, SAID_WAIT, SAID_LOCAL, SAID_MAP, SAID_CENTRAL, SAID_REFUSE
 // local character as if it were their central one. A server h9_presence is not reaching at all (not enrolled, no account) goes local as before.
 #define CONNECT_WAIT 150
 #define LINK_LOST 10  // seconds without the key (or with h9_presence's reports refused and no call of this plugin taken for 90 s) before those in play are told
+new p_local                        // arp_h9_central_local: 1 a map that cannot use the central database plays on this server's own characters, 0 it waits
+new bool:g_localSaid               // that it waits was logged
+new g_noLink                       // since when h9_presence says that no link is coming, 0: it does not
+#define NO_LINK_WAIT 8             // seconds it must say so from the map's start before a map that may goes local
+new bool:g_arpReady[MAXPL]         // Apollo RP has loaded him (Player_Ready)
+new bool:g_locked[MAXPL]           // shut out of the world until a character is his (lock)
+new g_lockSolid[MAXPL], Float:g_lockHurt[MAXPL], bool:g_lockHid[MAXPL]   // and what he was before
+enum { WHY_NONE = 0, WHY_LINK, WHY_CHECK, WHY_BUSY }
+new g_why[MAXPL]                   // why he has no characters yet, as he was last told (why_tell)
+new g_fails[MAXPL]                 // lists in a row that havoc9.org did not answer
+#define BURY_TASK 48800
+#define BURY_WAIT 8.0              // seconds a dead character's player waits at most for its body to lie there
+new Float:g_deadAt[MAXPL]          // when it died
+new bool:g_buried[MAXPL]           // the database has buried it: he goes to the character screen once the body lies there
 new bool:g_keyWait[MAXPL]          // held at "connecting" while h9_presence reaches havoc9.org: his central characters come once it has
 new g_linkBad                      // since when the link has been down while the map is central, 0: it is up
 new g_keyLost                      // since when those in play were told that it is down, 0: they were not
@@ -209,6 +225,7 @@ new g_exit[MAXPL]                  // how he left, read as he disconnects
 new bool:g_reload[MAXPL]           // his claim now is the reload after a map change (havoc9.org: a local host's mark stays unread)
 new p_unsafe                       // arp_h9_central_unsafe_notice
 new p_names                        // arp_h9_central_names
+new bool:g_starter[MAXPL]             // his first items were given as this character came into play: the mark that they are due goes with each save
 new g_realName[MAXPL][33]          // his own name while his character's is his name on the server (arp_h9_central_names); "" for none
 new bool:g_keepName                // a claim's answer unloads the last character before the next: the name is not given back between them
 new bool:g_hostHeld                // the host of this local game: the mark havoc9.org holds on his character (host_mark)
@@ -239,6 +256,7 @@ public plugin_init()
 {
 	register_plugin("ARP_H9Central", VERSION, "HAVOC 9")
 	p_central = register_cvar("arp_h9_central", "1")
+	p_local = register_cvar("arp_h9_central_local", "1")
 	g_use = h9_cfg_num("arp_h9_central", 1) != 0
 	map_read()
 	p_debug = register_cvar("arp_h9_central_debug", "0")
@@ -248,6 +266,7 @@ public plugin_init()
 	p_grace = register_cvar("arp_h9_central_grace", "300")   // seconds havoc9.org may refuse this server before those in play get their local characters
 	p_ck = register_cvar("arp_h9_central_ck", "0", FCVAR_SPONLY)
 	p_ckNote = register_cvar("arp_h9_ck_notice", "0")
+	p_ckReuse = register_cvar("h9_ck_reusename", "0")   // 1: a new character may have the name of one that died for good. havoc9.org takes it from a dedicated server or a site admin's own game
 	set_pcvar_num(p_ck, 0)
 	register_event("DeathMsg", "EventDeath", "a")
 	p_clone = register_cvar("arp_h9_cloning", "0")
@@ -263,7 +282,10 @@ public plugin_init()
 	// find him by); his own comes back when he leaves it. 0 (the plugin's own default): his own name stays
 	p_names = register_cvar("arp_h9_central_names", "0")
 	if (g_use)
+	{
 		register_forward(FM_CmdStart, "FwCmdStart")
+		RegisterHam(Ham_Spawn, "player", "PlayerSpawned", 1)
+	}
 	ARP_RegisterChat("/characters", "CmdScreen", "- your central characters")
 	register_srvcmd("arp_h9_central_status", "CmdStatus")
 	register_srvcmd("arp_h9_central_pick", "SrvPick")
@@ -336,12 +358,19 @@ public ARP_Event(name[], data[], len)
 			return PLUGIN_CONTINUE
 		new bool:rekey = g_rekey[id]
 		g_rekey[id] = false
+		g_arpReady[id] = true
 		if (!central_on())
 		{
-			if (key_waiting())
-				key_wait(id)     // havoc9.org is still being reached: he waits for his central characters, not a local one
+			// A map that is to be central gives nobody a local character while it is not known whether it will be: he waits, whatever
+			// h9_presence says of its link. Local begins in key_give_up and go_local alone, for everybody
+			if (central_waits())
+				key_wait(id)
 			else
-				char_local(id)   // it ended while he was being loaded
+			{
+				if (central_set())
+					log_amx("[arp_h9_central] #%d plays a local character: this map is local (%s)", get_user_userid(id), g_offList ? "not on the central list" : g_noKey ? "havoc9.org was not reached" : "havoc9.org does not authenticate this server")
+				char_local(id)
+			}
 		}
 		else
 		{
@@ -382,7 +411,7 @@ public ARP_Event(name[], data[], len)
 	if (equal(name, "Menu_Display") && id >= 1 && id < MAXPL && g_state[id] == ST_LOADED && central_on() && !is_user_bot(id))
 		ARP_AddMenuItem(id, "Character select", "CmdScreen")
 	// a player not yet loaded from the central database uses nothing of what ARP loaded locally
-	if (id >= 1 && id < MAXPL && g_state[id] != ST_NONE && g_state[id] != ST_LOADED)
+	if (id >= 1 && id < MAXPL && ((g_state[id] != ST_NONE && g_state[id] != ST_LOADED) || shut_out(id)))
 	{
 		if (equal(name, "Item_", 5) || equal(name, "Property_", 9) || equal(name, "NPC_Use") || equal(name, "Player_Use") || equal(name, "Menu_Display"))
 			return PLUGIN_HANDLED
@@ -396,6 +425,10 @@ public client_disconnected(id)
 	if (id >= 1 && id < MAXPL)
 	{
 		g_keyWait[id] = false
+		g_arpReady[id] = false
+		g_locked[id] = false
+		g_buried[id] = false
+		remove_task(id + BURY_TASK)
 		g_realName[id][0] = 0
 		g_cloned[id] = false
 		g_clonedAt[id] = 0.0
@@ -559,6 +592,12 @@ public client_putinserver(id)
 		g_state[id] = ST_NONE
 		g_said[id] = SAID_NONE
 		g_keyWait[id] = false
+		g_arpReady[id] = false
+		g_locked[id] = false
+		g_buried[id] = false
+		g_why[id] = WHY_NONE
+		g_fails[id] = 0
+		remove_task(id + BURY_TASK)
 		g_webSaid[id] = false
 		g_waitFrom[id] = 0
 		g_dead[id] = false
@@ -578,7 +617,115 @@ public client_putinserver(id)
 		remove_task(id + COUNT_TASK)
 		if (g_use && !is_user_bot(id))
 			set_task(5.0, "AskCountdown", id + COUNT_TASK)
+		lock_look(id)
 	}
+}
+
+// ---- no character, no play -------------------------------------------------------------------------------------------
+// On a map that uses the central database a person is in the world with a character of his havoc9.org account and never without one. From the
+// moment he comes in until a character is his he is locked: he cannot move or shoot, nothing hurts him, nobody sees him or runs into him. A
+// spawn undoes all of that, so it is done again in the same frame (PlayerSpawned).
+
+// The map is to be central and has not become local
+bool:central_waits()
+	return central_set() && !g_off
+
+bool:shut_out(id)
+	return central_waits() && g_state[id] != ST_LOADED && g_state[id] != ST_LEAVE && is_user_connected(id) && !is_user_bot(id) && !is_user_hltv(id)
+
+lock_look(id)
+	lock(id, shut_out(id))
+
+lock(id, bool:on)
+{
+	if (!on)
+	{
+		if (!g_locked[id])
+			return
+		g_locked[id] = false
+		if (!is_user_connected(id))
+			return
+		hold(id, false)
+		if (is_user_alive(id) && !pev(id, pev_iuser1))
+		{
+			set_pev(id, pev_solid, g_lockSolid[id])
+			set_pev(id, pev_takedamage, g_lockHurt[id])
+			if (!g_lockHid[id])
+				set_pev(id, pev_effects, pev(id, pev_effects) & ~EF_NODRAW)
+		}
+		return
+	}
+	hold(id, true)
+	if (!is_user_alive(id) || pev(id, pev_iuser1))
+	{
+		g_locked[id] = true   // a spectator: there is nothing of him in the world
+		g_lockSolid[id] = SOLID_SLIDEBOX
+		g_lockHurt[id] = DAMAGE_AIM
+		g_lockHid[id] = false
+		return
+	}
+	if (!g_locked[id])
+	{
+		g_locked[id] = true
+		g_lockSolid[id] = pev(id, pev_solid)
+		pev(id, pev_takedamage, g_lockHurt[id])
+		g_lockHid[id] = (pev(id, pev_effects) & EF_NODRAW) != 0
+	}
+	set_pev(id, pev_solid, SOLID_NOT)
+	set_pev(id, pev_takedamage, DAMAGE_NO)
+	set_pev(id, pev_effects, pev(id, pev_effects) | EF_NODRAW)
+	set_pev(id, pev_velocity, Float:{0.0, 0.0, 0.0})
+}
+
+public PlayerSpawned(id)
+{
+	if (id < 1 || id >= MAXPL || !is_user_alive(id))
+		return
+	g_locked[id] = false   // the spawn has made him as he is without the lock
+	lock_look(id)
+}
+
+// Why he has no characters yet: a line in the chat when that changes, and a banner that stays as long as it is so (it is sent again with every try)
+why_tell(id, why)
+{
+	new bool:first = g_why[id] != why
+	g_why[id] = why
+	switch (why)
+	{
+		case WHY_LINK:
+		{
+			if (first)
+				tell(id, "You need a havoc9.org account to play here: type .link in the chat. Your characters come by themselves once it is linked.")
+			notice(id, "NO HAVOC9.ORG ACCOUNT LINKED^nType .link to play here", 18.0, 255, 170, 90)
+		}
+		case WHY_CHECK:
+		{
+			if (first)
+				tell(id, "Checking your havoc9.org account.")
+			notice(id, "CHECKING YOUR HAVOC9.ORG ACCOUNT", 18.0, 225, 225, 255)
+		}
+		case WHY_BUSY:
+		{
+			if (first)
+				tell(id, "HAVOC 9 is busy right now. It is tried again by itself: you need not reconnect.")
+			notice(id, "HAVOC 9 IS BUSY^nTrying again", 18.0, 255, 200, 120)
+		}
+		default:
+			if (!first)
+				return
+			else
+				notice(id, " ", 0.1, 0, 0, 0)
+	}
+}
+
+// h9_presence's word on his account changed: he linked it just now, or his game has proved it. At the screen his characters are asked for at once
+public h9p_account_changed(id, account)
+{
+	if (id < 1 || id >= MAXPL || !central_on() || !is_user_connected(id) || g_state[id] != ST_SCREEN)
+		return
+	g_tries[id] = 0
+	if (account > 0)
+		list_in(id, 0.3)
 }
 
 // ---- the character screen ------------------------------------------------------------------------------------------
@@ -647,6 +794,13 @@ hold(id, bool:on)
 
 public CmdScreen(id)
 {
+	// not while an admin holds him (ARP_H9Admin)
+	if (runs("ARP_H9Admin.amxx") && callfunc_begin("H9Admin_Held", "ARP_H9Admin.amxx") == 1)
+	{
+		callfunc_push_int(id)
+		if (callfunc_end())
+			return PLUGIN_HANDLED
+	}
 	if (central_on() && (g_state[id] == ST_SCREEN || g_state[id] == ST_LOADED))
 	{
 		g_quiet[id] = false
@@ -673,8 +827,8 @@ bool:own_list(id, const account[])
 
 own_wait(id)
 {
-	if (++g_tries[id] % 6 == 0)
-		tell(id, "Waiting for your game to prove your havoc9.org account to this server.")
+	if (++g_tries[id] >= 3)
+		why_tell(id, WHY_CHECK)
 	if (g_state[id] == ST_SCREEN)
 		list_in(id, g_tries[id] > 20 ? 5.0 : 2.0)
 }
@@ -683,7 +837,8 @@ public AskList(id)
 {
 	if (!is_user_connected(id) || (g_state[id] != ST_SCREEN && g_state[id] != ST_LOADED))
 		return
-	if (!g_cid[id][0])
+	// at the screen the id is read again each time: linking the game (.link) gives it another one, and the old one is no account's
+	if (!g_cid[id][0] || g_state[id] == ST_SCREEN)
 		h9_cid_get(id, g_cid[id], charsmax(g_cid[]))
 	copy(g_listOf[id], charsmax(g_listOf[]), g_cid[id])
 	body_begin()
@@ -691,8 +846,9 @@ public AskList(id)
 	app_raw("}")
 	if (!post_call(id, CALL_LIST, "/arp/characters") && g_state[id] == ST_SCREEN)
 	{
-		tell(id, "The central database cannot be reached from this server now: it is tried again.")
-		list_in(id, 15.0)
+		if (++g_fails[id] >= 2)
+			why_tell(id, WHY_BUSY)
+		list_in(id, g_fails[id] < 2 ? 5.0 : 15.0)
 	}
 }
 
@@ -917,6 +1073,8 @@ create(id, slot, const name[])
 	app_str(g_gender[id] ? "female" : "male")
 	app_raw(",^"name^":")
 	app_str(name)
+	if (get_pcvar_num(p_ckReuse) == 1)
+		app_raw(",^"reuse^":true")
 	app_raw("}")
 	if (!post_call(id, CALL_CREATE, "/arp/create"))
 		tell(id, "The central database cannot be reached from this server now.")
@@ -986,6 +1144,7 @@ public EventDeath()
 	if (clone_use(id))
 		return
 	g_dead[id] = true
+	g_deadAt[id] = get_gametime()
 	ck_how(id, read_data(1), g_ckHow[id], charsmax(g_ckHow[]))
 	log_amx("[arp_h9_central] %s (%s) is dead for good: %s", g_charName[id], g_member[id], g_ckHow[id])
 	tell(id, "%s is dead. This world knows no second life: your character is buried.", g_charName[id])
@@ -1149,15 +1308,33 @@ public CloneSpot(task)
 // The database has buried the character of this player
 buried(id)
 {
-	g_dead[id] = false
+	if (g_buried[id])
+		return
+	g_buried[id] = true
 	ck_tell(id)
-	new member[24]
-	copy(member, charsmax(member), g_member[id])
+	homes_free(g_member[id])
+	mechs_abandon(g_member[id])
+	g_renewNow = true   // its ships are to be claimed now
+	BuryLook(id + BURY_TASK)
+}
+
+// He leaves for the character screen once his body lies there: the game makes it at the end of the death's view (reTS PlayerDeathThink), with the
+// look he has then, and he watches from there on. Whoever is not dead any more, or waits too long, goes at once
+public BuryLook(task)
+{
+	new id = task - BURY_TASK
+	if (!is_user_connected(id) || !g_buried[id])
+		return
+	new Float:since = get_gametime() - g_deadAt[id]
+	if (!is_user_alive(id) && !pev(id, pev_iuser1) && since >= 0.0 && since < BURY_WAIT)
+	{
+		set_task(0.1, "BuryLook", task)
+		return
+	}
+	g_buried[id] = false
+	g_dead[id] = false
 	tell(id, "Your character is gone for good. Make a new one, or go on with another of yours.")
 	unload(id)
-	homes_free(member)
-	mechs_abandon(member)
-	g_renewNow = true   // its ships are to be claimed now
 	left(id)
 }
 
@@ -1309,7 +1486,7 @@ claim(id, slot)
 // msscript loads and offers no character of the server's own while the central database is in use
 ms_tell_mode()
 {
-	new bool:on = central_on() || key_waiting()   // while havoc9.org is being reached, msscript offers none of the server's own either
+	new bool:on = central_waits()   // while it is not known whether the map will be central, msscript offers none of the server's own either
 	if (cvar_exists("msscript_central") && get_cvar_num("msscript_central") != (on ? 1 : 0))
 		set_cvar_num("msscript_central", on ? 1 : 0)
 }
@@ -1683,6 +1860,21 @@ apply_character(id, EzJSON:ch)
 
 	guns_load(id, g_guns)
 
+	// a new character's first items (arp_h9_starter_items, ARP_Core), once: havoc9.org marked it as it was made, and the save that has the
+	// items takes the mark out. On a map without them the mark stays for the next one
+	g_starter[id] = false
+	if (data != EzInvalid_JSON && ezjson_object_has_value(data, "starter", EzJSONNumber) && ezjson_object_get_number(data, "starter") > 0
+		&& callfunc_begin("H9_StarterGive", "ARP_Core.amxx") == 1)
+	{
+		callfunc_push_int(id)
+		if (callfunc_end() > 0)
+		{
+			g_starter[id] = true
+			g_want[id] |= W_SAVE
+			soon(1.0)
+		}
+	}
+
 	g_guns[0] = 0
 	if (data != EzInvalid_JSON && ezjson_object_has_value(data, "vault_guns", EzJSONString))
 		ezjson_object_get_string(data, "vault_guns", g_guns, charsmax(g_guns))
@@ -1712,6 +1904,16 @@ apply_character(id, EzJSON:ch)
 	if (data != EzInvalid_JSON && ezjson_object_has_value(data, "piecepay", EzJSONString))
 		ezjson_object_get_string(data, "piecepay", piece, charsmax(piece))
 	piece_load(id, piece)
+
+	g_guns[0] = 0
+	if (data != EzInvalid_JSON && ezjson_object_has_value(data, "known", EzJSONString))
+		ezjson_object_get_string(data, "known", g_guns, charsmax(g_guns))
+	greet_load(id, g_guns)
+
+	new radio[24]
+	if (data != EzInvalid_JSON && ezjson_object_has_value(data, "radio", EzJSONString))
+		ezjson_object_get_string(data, "radio", radio, charsmax(radio))
+	radio_load(id, radio)
 
 	new fled[16]
 	if (data != EzInvalid_JSON && ezjson_object_has_value(data, "fled", EzJSONString))
@@ -1988,6 +2190,67 @@ piece_get(id, text[], len)
 piece_drop(id)
 {
 	if (!runs("ARP_H9PiecePay.amxx") || callfunc_begin("H9Central_PieceDrop", "ARP_H9PiecePay.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_end()
+}
+
+// ARP_H9Greet: whom the character has greeted, by their characters' numbers (callfunc)
+greet_load(id, const text[])
+{
+	if (!runs("ARP_H9Greet.amxx") || callfunc_begin("H9Greet_Load", "ARP_H9Greet.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_push_str(g_member[id], false)
+	callfunc_push_str(text, false)
+	callfunc_end()
+}
+
+greet_get(id, text[], len)
+{
+	text[0] = 0
+	if (!runs("ARP_H9Greet.amxx") || callfunc_begin("H9Greet_Get", "ARP_H9Greet.amxx") != 1)
+		return -1
+	callfunc_push_int(id)
+	callfunc_push_array(text, len + 1, true)
+	callfunc_push_int(len)
+	return callfunc_end()
+}
+
+// ... the central character is no longer in play: the local one's is read
+greet_drop(id)
+{
+	if (!runs("ARP_H9Greet.amxx") || callfunc_begin("H9Greet_Drop", "ARP_H9Greet.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_end()
+}
+
+// ARP_H9Radio: the channel of the character's radio, and whether it is on (callfunc)
+radio_load(id, const text[])
+{
+	if (!runs("ARP_H9Radio.amxx") || callfunc_begin("H9Radio_Load", "ARP_H9Radio.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_push_str(text, false)
+	callfunc_end()
+}
+
+radio_get(id, text[], len)
+{
+	text[0] = 0
+	if (!runs("ARP_H9Radio.amxx") || callfunc_begin("H9Radio_Get", "ARP_H9Radio.amxx") != 1)
+		return -1
+	callfunc_push_int(id)
+	callfunc_push_array(text, len + 1, true)
+	callfunc_push_int(len)
+	return callfunc_end()
+}
+
+// ... the central character is no longer in play: the local one's is read
+radio_drop(id)
+{
+	if (!runs("ARP_H9Radio.amxx") || callfunc_begin("H9Radio_Drop", "ARP_H9Radio.amxx") != 1)
 		return
 	callfunc_push_int(id)
 	callfunc_end()
@@ -2379,6 +2642,15 @@ door_work(id, ent, bool:shut)
 	return 1
 }
 
+// ARP_H9Admin (callfunc) and arp_opendoor: whether he may do what an admin may on this map. With the central database in use its admins, their character in play;
+// else the server's own (the letter h, ADMIN_CFG)
+public H9Central_AdminMay(id)
+	return id >= 1 && id < MAXPL && is_user_connected(id) && (central_set() ? g_state[id] == ST_LOADED && g_adminBits[id] : (get_user_flags(id) & ADMIN_CFG) != 0) ? 1 : 0
+
+// ARP_H9Admin (callfunc): he has no character in play yet, on a map that is played with them
+public H9Central_AtScreen(id)
+	return id >= 1 && id < MAXPL && ((g_state[id] != ST_NONE && g_state[id] != ST_LOADED) || shut_out(id)) ? 1 : 0
+
 // arp_opendoor: the door he looks at, and those that bear its name (the other half of a double door, a gate in two parts). With the central database in use it
 // is for central admins, as arp_central_model is. A server that does not use it has none: there it is for its own admins (the letter h, ADMIN_CFG)
 public CmdDoor(id)
@@ -2390,7 +2662,7 @@ public CmdDoor(id)
 		console_print(id, "[HAVOC 9] arp_opendoor is switched off on this server (arp_h9_opendoor 0).")
 		return PLUGIN_HANDLED
 	}
-	if (central_set() ? g_state[id] != ST_LOADED || !g_adminBits[id] : !(get_user_flags(id) & ADMIN_CFG))
+	if (!H9Central_AdminMay(id))
 	{
 		console_print(id, central_set() ? "[HAVOC 9] arp_opendoor is for central admins: your linked account must be one, and your character loaded."
 			: "[HAVOC 9] arp_opendoor is for the admins of this server.")
@@ -2735,7 +3007,13 @@ app_save_fields(id, bool:adventure)
 	app_field("addiction", has, text)
 	has = piece_get(id, text, charsmax(text))
 	app_field("piecepay", has, text)
+	has = greet_get(id, g_guns, charsmax(g_guns))
+	app_field("known", has, g_guns)
+	has = radio_get(id, text, charsmax(text))
+	app_field("radio", has, text)
 	app_spot(id)
+	if (g_starter[id])
+		app_raw(",^"starter^":null")
 	if (adventure && g_advBase >= 0)
 	{
 		app_raw(",^"base^":")
@@ -2963,7 +3241,8 @@ commit(leaver, bool:gone)
 		else
 		{
 			g_state[leaver] = ST_LEAVE
-			hold(leaver, true)
+			if (!g_dead[leaver])   // the dead go nowhere, and a key ends the death's view as for any death
+				hold(leaver, true)
 			ships_gone(leaver)
 		}
 	}
@@ -3440,6 +3719,17 @@ name_back(id)
 	g_realName[id][0] = 0
 }
 
+// ARP_TalkArea (callfunc): who is behind the character, for out of character chat: his havoc9.org username, proved here, or without one the name
+// he came with. False: none that is known
+public H9Central_OocName(id, out[], len)
+{
+	if (id < 1 || id >= MAXPL)
+		return 0
+	if (!h9p_account_name(id, out, len) || !out[0])
+		copy(out, len, g_realName[id])
+	return out[0] ? 1 : 0
+}
+
 // a name he sets while his character is in play is kept as his own, for later, and the character's stays. A name the engine made
 // from it (another player has it: "(1)<name>") is let be
 public client_infochanged(id)
@@ -3460,6 +3750,7 @@ unload(id)
 	if (!g_keepName)
 		name_back(id)
 	g_cloned[id] = false
+	g_starter[id] = false
 	g_want[id] = 0
 	g_sent[id] = 0
 	g_plan[id] = false
@@ -4021,7 +4312,7 @@ public H9Central_Local()
 	if (g_off || !central_set() || h9p_ready())
 		return
 	// still being reached, or central characters in play here: the map stays central and waits (key_look ends the wait)
-	if (key_waiting() || in_play())
+	if (key_waiting() || in_play() || !local_ok())
 	{
 		if (!g_localAsked)
 		{
@@ -4060,14 +4351,27 @@ key_wait(id)
 		return
 	g_keyWait[id] = true
 	g_state[id] = ST_NONE
-	hold(id, true)
+	lock_look(id)
 	tell(id, "Connecting to HAVOC 9's central database: your characters come as soon as it answers.")
+}
+
+// arp_h9_central_local 0: this server never gives anybody a local character in place of a central one. Whoever comes waits, whoever is in play stays
+bool:local_ok()
+{
+	if (get_pcvar_num(p_local))
+		return true
+	if (!g_localSaid)
+	{
+		g_localSaid = true
+		log_amx("[arp_h9_central] the central database cannot be used now: the map waits for it (arp_h9_central_local 0), nobody gets a local character")
+	}
+	return false
 }
 
 // havoc9.org could not be reached: the map plays on this server's own database, and everybody who waited is told it is not his central character
 key_give_up()
 {
-	if (g_off || !central_set())
+	if (g_off || !central_set() || !local_ok())
 		return
 	g_off = true
 	g_noKey = true
@@ -4082,11 +4386,15 @@ key_give_up()
 			continue
 		client_print(p, print_chat, "[HAVOC 9] The central database could not be reached: you play this server's own (local) character, not your central one.")
 		client_print(p, print_chat, "[HAVOC 9] Your central character is untouched. It comes back at the next map once the connection is there.")
+		lock_look(p)
 		hold(p, false)
 		if (cvar_exists("msscript_central"))
 			server_cmd("msscript_central_end %d", p)
 		char_local(p)
 	}
+	for (new p = 1; p < MAXPL; p++)   // and who is not loaded yet
+		if (g_locked[p])
+			lock_look(p)
 	ms_tell_mode()
 }
 
@@ -4098,9 +4406,11 @@ key_look()
 	new now = get_systime(), bool:ready = h9p_ready() != 0
 	if (ready)
 	{
+		g_noLink = 0
 		for (new p = 1; p < MAXPL; p++)
 		{
-			if (!g_keyWait[p])
+			// who waited, and anybody else Apollo RP has loaded who has no character of the central database: nobody stays outside of it
+			if (!g_keyWait[p] && (!g_arpReady[p] || g_state[p] != ST_NONE || is_user_bot(p)))
 				continue
 			g_keyWait[p] = false
 			if (!is_user_connected(p) || g_state[p] != ST_NONE)
@@ -4130,7 +4440,7 @@ key_look()
 		g_linkBad = now
 	for (new p = 1; p < MAXPL; p++)   // a spawn lets him loose
 		if (g_keyWait[p] && is_user_connected(p))
-			hold(p, true)
+			lock_look(p)
 	if (!g_keyLost && in_play() && now - g_linkBad >= LINK_LOST)
 	{
 		g_keyLost = now
@@ -4140,7 +4450,12 @@ key_look()
 	}
 	// nobody in play, and havoc9.org is not being reached any more, or not in time: this map plays local, and says so
 	// (not in the map's first half minute: a listen server's own player has not come in yet, and h9_presence goes live from its file)
-	if (!ready && !in_play() && !key_waiting() && now - g_mapAt >= 30)
+	// A server that has no link to come (not enrolled: a game at home) need not keep its players waiting that long
+	if (link())
+		g_noLink = 0
+	else if (!g_noLink)
+		g_noLink = now
+	if (!ready && !in_play() && !key_waiting() && (now - g_mapAt >= 30 || (g_noLink && now - max(g_noLink, g_mapAt) >= NO_LINK_WAIT)))
 		key_give_up()
 }
 
@@ -4614,7 +4929,7 @@ bool:gate_begin(const func[])
 // The adventure servers that are open now, for Join random: havoc9.org lists those that it authenticates, on an adventure map that
 // is not a test map, with room for `room` players; dedicated servers first. `who` is the plugin that asks and hears the answer:
 // 0 ARP_H9Gate, 1 ARP_H9Ships. It hears H9Adv_Begin(id), H9Adv_Add(id, address, name, map, n[humans, max, own, web]) for each, and
-// H9Adv_End(id, code): 200 the list is complete (it may be empty), anything else havoc9.org did not answer.
+// H9Adv_End(id, code): 200 the list is complete (it may be empty), -1 no character of his is in play, anything else havoc9.org did not answer.
 public H9Central_Adventures(id, room, who)
 {
 	if (ship_call(id))
@@ -4624,8 +4939,10 @@ public H9Central_Adventures(id, room, who)
 		app_raw("}")
 		if (post_call(id, CALL_ADVENTURES, "/arp/adventures", who))
 			return
+		adv_end(id, who, 0)
+		return
 	}
-	adv_end(id, who, 0)
+	adv_end(id, who, central_on() ? -1 : 0)
 }
 
 // Squads (arpsquads.js), for ARP_H9Tags. what: 0 the squad of the character in play, 1 it joins the squad of member (its leader),
@@ -5565,7 +5882,8 @@ refused_again(const err[])
 		{
 			log_amx("[arp_h9_central] havoc9.org refuses this server (%s): nothing is saved to the central characters. In %d seconds their players get their local ones", err, grace)
 			tell_play("havoc9.org does not accept this server right now: your character is not being saved.")
-			tell_play("If that lasts %d more seconds, you go on with your local character of this server.", grace)
+			if (get_pcvar_num(p_local))
+				tell_play("If that lasts %d more seconds, you go on with your local character of this server.", grace)
 		}
 	}
 	if (now - g_noAuth >= grace && in_play())
@@ -5649,6 +5967,8 @@ map_close_look()
 // Everybody plays on this server's own database for the rest of the map, with the character it has of them
 go_local()
 {
+	if (!g_offList && !local_ok())   // the central list is havoc9.org's own word: a map that is not on it is local whatever the cvar says
+		return
 	g_off = true
 	if (g_offList)
 		log_amx("[arp_h9_central] %s isn't on the central list: ARP plays on its local database for this map", g_map)
@@ -5660,7 +5980,11 @@ go_local()
 	}
 	for (new p = 1; p < MAXPL; p++)
 	{
-		if (g_state[p] == ST_NONE || !is_user_connected(p))
+		if (g_locked[p])
+			lock_look(p)
+		new bool:waited = g_keyWait[p]
+		g_keyWait[p] = false
+		if ((g_state[p] == ST_NONE && !waited) || !is_user_connected(p))
 			continue
 		if (g_state[p] == ST_LOADED || g_state[p] == ST_LEAVE)
 		{
@@ -5673,6 +5997,8 @@ go_local()
 			fled_load(p, "")
 			addict_drop(p)
 			piece_drop(p)
+			greet_drop(p)
+			radio_drop(p)
 			uniform_load(p, "", "")
 			faction_load(p, 0, "")
 			model_set(p, "")
@@ -5691,6 +6017,7 @@ go_local()
 	ships_do("H9Ships_CentralEnd")
 	set_pcvar_num(p_ck, 0)
 	arrayset(g_dead, false, MAXPL)
+	arrayset(g_buried, false, MAXPL)
 	ms_tell_mode()
 }
 
@@ -5747,7 +6074,7 @@ public Answer(EzHttpRequest:request)
 		go_local()
 	}
 	// at a map's start the server may not be authenticated yet (refused_for_good): the calls are sent again. With characters in play it has the time of arp_h9_central_grace
-	else if (refused && what != CALL_RENEW && what != CALL_PORT && (what == CALL_HERE ? ++g_hereTries >= 12 : refused_for_good(err)) && !g_off && !in_play())
+	else if (refused && what != CALL_RENEW && what != CALL_PORT && (what == CALL_HERE ? ++g_hereTries >= 12 : refused_for_good(err)) && !g_off && !in_play() && local_ok())
 		go_local()
 	else if (what == CALL_RENEW)
 	{
@@ -5858,11 +6185,9 @@ answer_for(id, what, code, const err[], EzJSON:root)
 			log_amx("[arp_h9_central] a call for %s was refused (%s)", g_cid[id], err)
 			return
 		}
-		if (equal(err, "unverified"))
-			tell(id, "This server keeps characters in HAVOC 9's central database: your game must prove your havoc9.org account. Link it with .link, then rejoin.")
-		else if (equal(err, "not_an_account"))
-			tell(id, "Your game is not linked to a havoc9.org account: type .link to link it.")
-		list_in(id, equal(err, "unverified") || ++g_tries[id] > 20 ? 15.0 : 5.0)
+		// his game has proved an account to h9_presence, and this answer is about the id he had a moment ago
+		why_tell(id, h9p_account(id) > 0 || equal(err, "not_here") ? WHY_CHECK : WHY_LINK)
+		list_in(id, ++g_tries[id] > 20 ? 15.0 : 5.0)
 		return
 	}
 	switch (what)
@@ -5875,8 +6200,10 @@ answer_for(id, what, code, const err[], EzJSON:root)
 					list_in(id, 3.0)
 				else if (g_state[id] == ST_SCREEN)
 				{
-					tell(id, "HAVOC 9's central database does not answer (%d %s): it is tried again.", code, err)
-					list_in(id, 15.0)
+					log_amx("[arp_h9_central] the characters of %s were not answered (%d %s), try %d", g_cid[id], code, err, g_fails[id] + 1)
+					if (++g_fails[id] >= 2)
+						why_tell(id, WHY_BUSY)
+					list_in(id, g_fails[id] < 2 ? 5.0 : 15.0)
 				}
 				return
 			}
@@ -5889,6 +6216,8 @@ answer_for(id, what, code, const err[], EzJSON:root)
 				own_wait(id)
 				return
 			}
+			g_fails[id] = 0
+			why_tell(id, WHY_NONE)
 			g_slots[id] = min(SLOTS, ezjson_object_get_number(root, "slots"))
 			if (ezjson_object_has_value(root, "renewSeconds", EzJSONNumber))
 				g_renewSeconds = max(15, ezjson_object_get_number(root, "renewSeconds"))
@@ -5991,7 +6320,13 @@ answer_for(id, what, code, const err[], EzJSON:root)
 			}
 			else
 			{
-				tell(id, "That character could not be made (%s).", err[0] ? err : "no answer")
+				new why[160]
+				if (equal(err, "dead_name") && ezjson_object_has_value(root, "message", EzJSONString))
+					ezjson_object_get_string(root, "message", why, charsmax(why))
+				if (why[0])
+					tell(id, "%s", why)
+				else
+					tell(id, "That character could not be made (%s).", err[0] ? err : "no answer")
 				AskList(id)
 			}
 		}
@@ -6035,6 +6370,7 @@ answer_for(id, what, code, const err[], EzJSON:root)
 				ck_of(root)
 				g_state[id] = ST_LOADED
 				g_tries[id] = 0
+				lock_look(id)
 				name_take(id)
 				g_opN[id] = ezjson_object_has_value(root, "opN", EzJSONNumber) ? ezjson_object_get_number(root, "opN") : 0
 				g_opSeen[id] = g_opN[id]
@@ -6119,6 +6455,8 @@ kept_where(id)
 		return SAID_WAIT
 	if (g_state[id] != ST_NONE || !ARP_PlayerReady(id))
 		return SAID_NONE
+	if (central_waits() && !h9p_ready())
+		return SAID_WAIT
 	if (g_offList)
 		return SAID_MAP
 	if (!central_set() || g_off)
@@ -6231,6 +6569,9 @@ public Enforce()
 	UnsafeNotices()
 	WebNotices()
 	WebSetting()
+	for (new id = 1; id < MAXPL; id++)
+		if (g_locked[id] || shut_out(id))
+			lock_look(id)
 	if (!central_on())
 		return
 	for (new id = 1; id < MAXPL; id++)   // a spawn lets him loose

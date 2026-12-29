@@ -14,6 +14,7 @@
 int H9Render_MakeUiTexture(const char* name, int width, int height, const void* rgba); // h9_hands.cpp
 bool H9Render_Ready();
 bool H9Render_Bind(int texture);
+void H9Render_FreeIfStill(int texture, const char* name);
 
 namespace
 {
@@ -52,6 +53,12 @@ struct EngineGfx : cmdui::Gfx
 		char n[64];
 		snprintf(n, sizeof(n), "%s_g%d", name, gen);
 		return H9Render_MakeUiTexture(n, w, h, rgba);
+	}
+	void Free(int tex, const char* name) override
+	{
+		char n[64];
+		snprintf(n, sizeof(n), "%s_g%d", name, gen);
+		H9Render_FreeIfStill(tex, n);
 	}
 	bool LoadFile(const char* file, std::vector<uint8_t>& out) override
 	{
@@ -177,6 +184,8 @@ int H9CmdUi_Generation()
 
 void H9CmdUi_Reset()
 {
+	if (s_ui)
+		s_ui->Drop(); // the letters' textures, under the names of the level that ended
 	s_gfx.white = 0;
 	s_gfx.tried = false;
 	s_gfx.gen++;

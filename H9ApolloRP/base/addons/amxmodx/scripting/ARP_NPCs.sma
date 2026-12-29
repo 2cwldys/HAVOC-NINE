@@ -365,7 +365,7 @@ public plugin_init()
 	p_CraftPart = register_cvar("arp_h9_craft_resale","15")
 	p_MktFixed = register_cvar("arp_h9_market_fixed","Uniform,Deed,Fuel,Transponder,License,Card,Subscription,Writ,Shielding,Cloaking")
 	// what Cloning Insurance costs at every salesman whose npcs.ini block sells it: the number of his sell line is not used, and the market does not move it
-	p_ClonePrice = register_cvar("arp_h9_cloning_price","250000")
+	p_ClonePrice = register_cvar("arp_h9_cloning_price","75000")
 	// the fee of one visit to the Cloning Officer's Implants entry (charged when his install mode opens, not for each implant); 0: free
 	p_ImplantPrice = register_cvar("arp_h9_implant_price","5000")
 	p_Move = register_cvar("arp_h9_npcmove","0")
@@ -1453,7 +1453,7 @@ public AtmHandle(id,Ent)
 	
 	if(!ARP_GetUserItemNum(id,Results[0]))
 	{
-		client_print(id,print_chat,"[ARP] You don't have an ATM card.")
+		client_print(id,print_chat,"[ARP] The ATM needs an ATM Card. A bank sells you one.")
 		return
 	}
 	
@@ -3164,6 +3164,13 @@ Recruiter(id,Ent)
 		menu_additem(Menu,Line,"8")
 	}
 
+	Cost = RecruitWrit("H9Pad_Price",_,_,"ARP_H9Turrets.amxx")
+	if(Cost >= 0)
+	{
+		format(Line,95,"Transporter pad - $%d",Cost)
+		menu_additem(Menu,Line,"10")
+	}
+
 	Cost = RecruitWrit("H9Shield_Price",_,_,"ARP_H9Shielding.amxx")
 	if(Cost >= 0)
 	{
@@ -3250,6 +3257,12 @@ public RecruiterMenuHandle(id,Menu,Item)
 	if(Item == 7)
 	{
 		RecruitWrit("H9Turret_Buy",id,RecruitTeamOf(ARP_GetJobAccess(Results[0])),"ARP_H9Turrets.amxx")
+		return
+	}
+
+	if(Item == 9)
+	{
+		RecruitWrit("H9Pad_Buy",id,RecruitTeamOf(ARP_GetJobAccess(Results[0])),"ARP_H9Turrets.amxx")
 		return
 	}
 

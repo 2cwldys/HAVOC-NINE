@@ -63,7 +63,7 @@ Main menu and console colours
   Steam  GameUI (VGUI2) reads resource\trackerscheme.res.
   Xash   The menu (mainui) never reads .res files. It reads gfx\shell\colors.lst,
          whose colours are taken from H9's trackerscheme.res. The console takes
-         the same purple from con_color in ts\userconfig.cfg. colors.lst leaves
+         the same purple from con_color in ts\config.stock.cfg. colors.lst leaves
          CON_TEXT_COLOR out on purpose: set there, it makes con_color read-only,
          and the con_color line in every saved config.cfg then fails.
          The headers over each menu's options ("Multiplayer", "Internet games", "Create
@@ -104,8 +104,9 @@ Music volume
   Both   The volume is the MP3Volume cvar; neither engine's mp3 command has a volume
          subcommand. It is the player's setting: ts_matchmode never sends it, and
          h9xash.bat's menu-music cfg does not set it.
-  Xash   ts\userconfig.cfg sets MP3Volume and volume (0.060) on every launch,
-         after config.cfg.
+  Xash   A new player starts with MP3Volume and volume 0.060, from
+         ts\config.stock.cfg. What they change stays, in ts\config.cfg.
+         (ts\userconfig.cfg set both on every launch until 2026-12-28.)
 
 HUD text channels
   Steam  GoldSrc keeps four slots for the server's HUD text and files a message by
@@ -117,16 +118,25 @@ HUD text channels
 
 TS HUD colour
   Steam  hud_r 190, hud_g 160, hud_b 255, edited into ts\config.cfg.
-  Xash   ts\userconfig.cfg sets the same three values on every launch, because
-         H9XASH starts from TS's stock config.cfg.
+  Xash   ts\config.stock.cfg has the same three values for a new player, and a
+         player's own choice stays in ts\config.cfg.
 
 config.cfg -- your binds and settings
   Each install keeps its own, and neither is ever copied over the other. Xash
-  writes config.cfg in its own format when it quits. A fresh H9XASH starts from TS
-  3.0's stock config.cfg and its 64 binds.
+  writes config.cfg in its own format when it quits. While there is no config.cfg,
+  or an empty one, the engine runs ts\config.stock.cfg, the one file with a new
+  player's binds and settings (engine-h9-stockcfg.patch). No launcher copies it and
+  no ZIP holds a config.cfg, so a ZIP unpacked over an older install keeps its
+  settings. A config.cfg the engine never wrote (the stock file of an older ZIP, or
+  one brought from the Steam install) runs as it is, and gets the volume and the
+  colours of config.stock.cfg that once, as ts\userconfig.cfg gave them before.
+  "Reset keys" under Options, Controls puts back the stock binds, from
+  gfx\shell\kb_def.lst. After a change to config.stock.cfg run
+  tools\stock_config_check.py --write, which makes that list again.
   If keys stop working on Xash (no scoreboard, no chat, no answers to menus), the
   binds were lost. Count the "bind" lines in H9XASH\ts\config.cfg; TS's binds
-  include TAB, Y, U, X and 1 to 0.
+  include TAB, Y, U, X and 1 to 0. "Reset keys" brings them back, and so does
+  deleting config.cfg while the game is closed (every setting is new then).
 
 gameinfo.txt
   Xash reads ts\gameinfo.txt, not liblist.gam, and rebuilds gameinfo.txt from

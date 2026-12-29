@@ -5,6 +5,7 @@
 #include <fakemeta>
 #include <tsx>
 #include <tsfun>
+#include <ApolloRP_H9Slots>
 #include <sqlx>
 #include <ApolloRP_VGui>
 #include <ApolloRP_H9Teams>
@@ -882,6 +883,14 @@ public H9_GearGun(id,Weapon,Attach)
 GunBack(id,ItemId)
 	ARP_SetUserItemNum(id,ItemId,ARP_GetUserItemNum(id,ItemId) + 1)
 
+// H9: the free slots are counted before a weapon is made: too few, and he is told so
+bool:SlotsShort(id,Weapon,Item)
+{
+	new Name[33]
+	ARP_GetItemName(Item,Name,32)
+	return h9_slots_refuse(id,Weapon,Name)
+}
+
 GiveWeapon(id)
 {
 	// H9: the PPSh-41, the laser rifle and the red laser MG42 are weapons of H9's reTS, there only while the server's h9_customweapons is 1. Without them the gun cannot be
@@ -903,6 +912,11 @@ GiveWeapon(id)
 	// The flashlight (46) is a tool, TS's own there as the grenade is: it is never adventure gear
 	if(Adventure && (g_Cell[id] == 24 || g_Cell[id] == 46))
 	{
+		if(SlotsShort(id,g_Cell[id],Item))
+		{
+			GunBack(id,Item)
+			return
+		}
 		ts_giveweapon(id,g_Cell[id],250,g_Attachments[id])
 		return
 	}
@@ -921,6 +935,11 @@ GiveWeapon(id)
 
 	// H9: with arp_h9_guns_held 1 the item stays in its cell while the weapon it gave is in the hands (ARP_H9Guns); a weapon the game did not give leaves it there
 	new Info[TSWS_SIZE],bool:Had = ts_weaponstate(id,g_Cell[id],Info) != 0
+	if(!Had && SlotsShort(id,g_Cell[id],Item))
+	{
+		GunBack(id,Item)
+		return
+	}
 	ts_giveweapon(id,g_Cell[id],250,g_Attachments[id])
 	if(!Had && !Adventure && GunsAsk("H9Guns_Hold",id,g_Cell[id],Item) == 2)
 	{

@@ -1,4 +1,4 @@
-// The way round buildings of CHANGE 58 (bot_detour.h). cl /std:c++17 /EHsc /DPROGRAM /I ..\src test_bot_detour.cpp
+// The way round buildings of CHANGE 63 (bot_detour.h). cl /std:c++17 /EHsc /DPROGRAM /I ..\src test_bot_detour.cpp
 #include "bot_detour.h"
 #include <cstdio>
 

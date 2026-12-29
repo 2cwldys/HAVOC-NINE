@@ -115,7 +115,6 @@ bool MSItemModels_Text(const char *, const char **, const char **) { return fals
 const char *MSItemModels_Element(const char *) { return NULL; }
 // The plugin's banners (plugin/statsheet.cpp) and its cloak (plugin/cloaksight.cpp) are not in the harness: no banner is shown, nobody is cloaked
 bool MSNote_Banner(edict_t *, const char *, const char *, int, float, int) { return false; }
-bool MSNote_Quiet(edict_t *) { return false; }
 bool MSHost_Cloaked(entvars_t *) { return false; }
 // Apollo RP's menu of the use key on an NPC (plugin/guards.cpp) is not in the harness: the use key is the NPC's own
 bool MSCtx_NpcUsed(CMSMonster *, CBaseEntity *) { return false; }
@@ -190,13 +189,24 @@ static void SetModel(edict_t *e, const char *m)
 	e->v.model = AllocString(m);
 	e->v.modelindex = 1;
 }
+// An entity's box in the world, as the engine's SV_LinkEdict gives it
+static void Link(edict_t *e)
+{
+	e->v.absmin = e->v.origin + e->v.mins - Vector(1, 1, 1);
+	e->v.absmax = e->v.origin + e->v.maxs + Vector(1, 1, 1);
+}
 static void SetSize(edict_t *e, const float *mins, const float *maxs)
 {
 	e->v.mins = V(mins);
 	e->v.maxs = V(maxs);
 	e->v.size = e->v.maxs - e->v.mins;
+	Link(e);
 }
-static void SetOrigin(edict_t *e, const float *o) { e->v.origin = V(o); }
+static void SetOrigin(edict_t *e, const float *o)
+{
+	e->v.origin = V(o);
+	Link(e);
+}
 // --models <folder>: a monster's .mdl read from there, so that it has its sequences and the animation events
 // its attacks come from; without the folder, no model data (as before)
 static msstringlist s_ModelDirs;
@@ -228,22 +238,49 @@ static void *GetModelPtr(edict_t *e)
 		printf("HARNESS model %s %s\n", Name.c_str(), pData ? "loaded" : "not found");
 	return s_Loaded[Name] = pData;
 }
+// --sounds: each sound as a client gets it, how far it carries (1000 units over its attenuation; "map": attenuation 0) and how
+// far from the player it is
+static bool s_TellSounds;
+static void Heard(edict_t *e, int ch, const char *s, float vol, float att, int fl, int pitch, edict_t *pTo)
+{
+	if (!s_TellSounds || !e)
+		return;
+	Vector Middle = e->v.origin + (e->v.mins + e->v.maxs) * 0.5f;
+	printf("HARNESS heard %.1f %s #%d channel %d volume %.2f reach %s at %.0f to %s%s\n", gpGlobals->time - 1.0f, s, IndexOfEdict(e), ch, vol,
+		att > 0 ? Fmt("%.0f", 1000.0f / att) : "map", (Middle - s_Edicts[1].v.origin - s_Edicts[1].v.view_ofs).Length(), pTo ? "him" : "all",
+		(fl & (1 << 5)) ? " stop" : (fl & (1 << 6)) ? " volume" : (fl & (1 << 10)) ? " once" : "");
+}
 static void EmitSound(edict_t *e, int ch, const char *s, float vol, float att, int fl, int pitch)
 {
 	printf("HARNESS sound %s\n", s);
+	Heard(e, ch, s, vol, att, fl, pitch, NULL);
+}
+// One player's own sound (host/sounds.cpp ToListeners): always told, as it is what a client would hear
+static void BuildSoundMsg(edict_t *e, int ch, const char *s, float vol, float att, int fl, int pitch, int, int, const float *, edict_t *pTo)
+{
+	printf("HARNESS sound %s\n", s);
+	Heard(e, ch, s, vol, att, fl, pitch, pTo);
 }
 static void EmitAmbientSound(edict_t *e, float *pos, const char *s, float vol, float att, int fl, int pitch) { EmitSound(e, 0, s, vol, att, fl, pitch); }
 // A line stops at the first solid entity's box in its way (origin + mins..maxs), unless told to ignore monsters:
 // enough for a monster's swing to land on the player
+static float s_WallAt; // --wall <units>: an endless wall that far ahead of where the player starts
+static bool s_Still;   // --still: monsters stay where they are
 static void TraceLine(const float *v1, const float *v2, int fNoMonsters, edict_t *skip, TraceResult *tr)
 {
 	memset(tr, 0, sizeof(*tr));
 	tr->flFraction = 1.0f;
 	tr->vecEndPos = V(v2);
 	tr->fInOpen = 1;
+	Vector Start = V(v1), Delta = V(v2) - Start;
+	if (s_WallAt && (Start.x < s_WallAt) != (Start.x + Delta.x < s_WallAt))
+	{
+		tr->flFraction = (s_WallAt - Start.x) / Delta.x;
+		tr->vecEndPos = Start + Delta * tr->flFraction;
+		tr->pHit = &s_Edicts[0];
+	}
 	if (fNoMonsters & 1) // ignore_monsters, with or without ignore_glass (0x100)
 		return;
-	Vector Start = V(v1), Delta = V(v2) - Start;
 	for (int i = 1; i < MAX_EDICTS; i++)
 	{
 		edict_t *e = &s_Edicts[i];
@@ -291,6 +328,8 @@ static edict_t *FindEntityInSphere(edict_t *start, const float *org, float rad)
 static int DropToFloor(edict_t *e) { e->v.origin.z = 0; e->v.flags |= FL_ONGROUND; return 1; }
 static int WalkMove(edict_t *e, float yaw, float dist, int mode)
 {
+	if (s_Still)
+		return 1;
 	float r = yaw * (M_PI / 180);
 	e->v.origin = e->v.origin + Vector(cos(r) * dist, sin(r) * dist, 0);
 	return 1;
@@ -302,6 +341,8 @@ static const char *TraceTexture(edict_t *e, const float *v1, const float *v2) { 
 static float VecToYaw(const float *v) { return (v[0] == 0 && v[1] == 0) ? 0 : float(atan2(v[1], v[0]) * 180 / M_PI); }
 static void MoveToOrigin(edict_t *e, const float *goal, float dist, int type)
 {
+	if (s_Still)
+		return;
 	Vector d = V(goal) - e->v.origin;
 	d.z = 0;
 	if (d.Length() > dist)
@@ -355,16 +396,19 @@ static const char *CVarGetString(const char *n) { cvar_t *c = CVarGetPointer(n);
 static void CVarSetFloat(const char *n, float v) { cvar_t *c = CVarGetPointer(n); if (c) { c->value = v; c->string = _strdup(Fmt("%g", v)); } }
 static void CVarSetString(const char *n, const char *v) { cvar_t *c = CVarGetPointer(n); if (c) { c->string = _strdup(v); c->value = atof(v); } }
 
-// Files: msscript/scripts/<name> from the --dir folders
+// Files: msscript/scripts/<name> from the --dir folders, sound/<name> from the --wavs folders (how long a sound is, whether it loops)
+static msstringlist s_WavDirs;
 static byte *LoadFileForMe(char *path, int *len)
 {
-	const char *prefix = "msscript/scripts/";
+	bool wav = !strncmp(path, "sound/", 6);
+	const char *prefix = wav ? "sound/" : "msscript/scripts/";
+	msstringlist &dirs = wav ? s_WavDirs : s_Dirs;
 	bool other = strncmp(path, prefix, strlen(prefix)) != 0;
 	if (other && (!s_GameDir.len() || strncmp(path, "msscript/", 9)))
 		return NULL;
-	for (int d = 0; d < (other ? 1 : s_Dirs.size()); d++)
+	for (int d = 0; d < (other ? 1 : dirs.size()); d++)
 	{
-		msstring full = other ? s_GameDir + "/" + (path + 9) : s_Dirs[d] + "/" + (path + strlen(prefix));
+		msstring full = other ? s_GameDir + "/" + (path + 9) : dirs[d] + "/" + (path + strlen(prefix));
 		FILE *f = fopen(full.c_str(), "rb");
 		if (!f)
 			continue;
@@ -377,7 +421,7 @@ static byte *LoadFileForMe(char *path, int *len)
 		fclose(f);
 		if (len)
 			*len = n;
-		if (s_Verbose)
+		if (s_Verbose && !wav)
 			printf("HARNESS script %s\n", path + strlen(prefix)); // what a package must carry (tools/package.mjs)
 		return data;
 	}
@@ -446,6 +490,7 @@ static void SetupEngine()
 	e.pfnRemoveEntity = RemoveEntity;
 	e.pfnEmitSound = (decltype(e.pfnEmitSound))EmitSound;
 	e.pfnEmitAmbientSound = (decltype(e.pfnEmitAmbientSound))EmitAmbientSound;
+	e.pfnBuildSoundMsg = (decltype(e.pfnBuildSoundMsg))BuildSoundMsg;
 	e.pfnTraceLine = TraceLine;
 	e.pfnPointContents = PointContents;
 	e.pfnTraceHull = TraceHull;
@@ -881,6 +926,9 @@ int main(int argc, char **argv)
 	mslist<msstring> gives; // --give <item> <count>: into the player's inventory once they join, then saved at the end
 	bool takedmg = false;	// --takedmg: at the end, what each living monster's takedmg makes of each kind of damage
 	mslist<msstring> hits;	// --hit <seconds> <item> <bullet|blast|slash|club>: the player's weapon hits every monster then
+	mslist<msstring> cvars;	 // --cvar <name> <value>: set once the cvars are there
+	mslist<msstring> events; // --event <seconds> <event>: called on the monster then, as its model's animation would
+	mslist<msstring> moves;	 // --move <seconds> <units>: the player stands that far ahead from then on (behind his start: less than 0)
 	bool persist = false;	// --persisttest: what is equipped comes back with the character (PersistTest)
 	for (int i = 1; i < argc; i++)
 	{
@@ -892,6 +940,39 @@ int main(int argc, char **argv)
 		if (!strcmp(argv[i], "--takedmg"))
 		{
 			takedmg = true;
+			continue;
+		}
+		if (!strcmp(argv[i], "--sounds"))
+		{
+			s_TellSounds = true;
+			continue;
+		}
+		if (!strcmp(argv[i], "--still"))
+		{
+			s_Still = true;
+			continue;
+		}
+		if (!strcmp(argv[i], "--wall") && i + 1 < argc)
+		{
+			s_WallAt = atof(argv[++i]);
+			continue;
+		}
+		if (!strcmp(argv[i], "--cvar") && i + 2 < argc)
+		{
+			cvars.add(msstring(argv[i + 1]) + " " + argv[i + 2]);
+			i += 2;
+			continue;
+		}
+		if (!strcmp(argv[i], "--event") && i + 2 < argc)
+		{
+			events.add(msstring(argv[i + 1]) + " " + argv[i + 2]);
+			i += 2;
+			continue;
+		}
+		if (!strcmp(argv[i], "--move") && i + 2 < argc)
+		{
+			moves.add(msstring(argv[i + 1]) + " " + argv[i + 2]);
+			i += 2;
 			continue;
 		}
 		if (!strcmp(argv[i], "--hit") && i + 3 < argc)
@@ -940,6 +1021,8 @@ int main(int argc, char **argv)
 		}
 		else if (!strcmp(argv[i], "--aim") && i + 1 < argc)
 			shotYaw = atof(argv[++i]);
+		else if (!strcmp(argv[i], "--wavs") && i + 1 < argc)
+			s_WavDirs.add(argv[++i]);
 		else if (!strcmp(argv[i], "--dir") && i + 1 < argc)
 			s_Dirs.add(argv[++i]);
 		else if (!strcmp(argv[i], "--talk") && i + 2 < argc) // --talk <commands> <msscript folder>: a conversation (talktest.cpp)
@@ -982,6 +1065,7 @@ int main(int argc, char **argv)
 			   "                 [--give <item script> <count>]... [--give-rolled <item script> <tier 0-4>]...\n"
 			   "                 [--at <units>] [--shot <seconds> [silenced]] [--aim <yaw>]\n"
 			   "                 [--class heavy|recon|engineer] [--fall <seconds> <damage>] [--shielding <points>]\n"
+			   "                 [--sounds] [--wavs <sound folder>]... [--still] [--wall <units>] [--event <seconds> <event>]... [--move <seconds> <units>]... [--cvar <name> <value>]...\n"
 			   "                 [--takedmg] [--hit <seconds> <item script> bullet|blast|slash|club]...\n"
 			   "                 [--talk <commands> <msscript folder>]\n"
 			   "       msharness --persisttest --dir <scripts folder>...   (in a folder of its own: it writes ./msscript)\n");
@@ -992,6 +1076,8 @@ int main(int argc, char **argv)
 
 	// The game's start, as Classic's server: the global script (races and the rest), the map's, the monsters' precache
 	MSHost_RegisterCvars();
+	for (int c = 0; c < cvars.size(); c++)
+		CVarSetString(cvars[c].thru_char(" "), cvars[c].findchar_str(" ") + 1);
 	if (persist)
 		return PersistTest();
 	CVarSetString("msscript_mode", "adventure"); // the harness tests the adventure: characters, monsters
@@ -1008,6 +1094,8 @@ int main(int argc, char **argv)
 	pPlayerEdict->v.solid = SOLID_SLIDEBOX; // a standing player's box, which swings and shots can hit
 	pPlayerEdict->v.mins = Vector(-16, -16, -36);
 	pPlayerEdict->v.maxs = Vector(16, 16, 36);
+	if (s_TellSounds)
+		pPlayerEdict->pvPrivateData = pPlayerEdict; // the game's player object, which sounds.cpp asks a listener to have
 	if (s_ShieldingTest)
 		pPlayerEdict->v.model = AllocString("models/player.mdl"); // a blow with a radius passes over whoever has no model
 	CBasePlayer *pPlayer = MSHost_PlayerJoined(pPlayerEdict);
@@ -1076,6 +1164,26 @@ int main(int argc, char **argv)
 					v.origin.x, v.origin.y, v.origin.z, v.angles.y, v.health, v.sequence, v.model ? STRING(v.model) : "(no model)",
 					((CMSMonster *)pEnt)->m_EnemyListNum, v.deadflag ? " dead" : "");
 			}
+		for (int m = 0; m < moves.size(); m++)
+			if (moves[m].len() && gpGlobals->time >= 1.0f + atof(moves[m]))
+			{
+				pPlayerEdict->v.origin.x = atof(moves[m].findchar_str(" ") + 1);
+				moves[m] = "";
+			}
+		for (int m = 0; m < events.size(); m++)
+			if (events[m].len() && gpGlobals->time >= 1.0f + atof(events[m]))
+			{
+				for (int i = gpGlobals->maxClients + 1; i < MAX_EDICTS; i++)
+				{
+					CBaseEntity *pEnt = (CBaseEntity *)GET_PRIVATE(&s_Edicts[i]);
+					if (!s_Edicts[i].free && pEnt && pEnt->IsMSMonster())
+						((CMSMonster *)pEnt)->CallScriptEvent(events[m].findchar_str(" ") + 1);
+				}
+				events[m] = "";
+			}
+		for (int i = 1; i < MAX_EDICTS; i++)
+			if (!s_Edicts[i].free)
+				Link(&s_Edicts[i]);
 		MSHost_Frame();
 		pPlayer->RunScriptEvents();
 		if (playerEvent && gpGlobals->time >= 1.0f + playerEventAt)

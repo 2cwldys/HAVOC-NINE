@@ -2,8 +2,72 @@ HAVOC 9 -- changes by build
 
 Newest first. Each line is one change: its date, its commit and what it did. Written from the project's git history by tools\changelog.mjs.
 
-Build 1.75e (2026-12-27)
-------------------------
+Build 1.76 (2026-12-29)
+-----------------------
+  2026-12-29  fe98ac65a  The web client and the updater of 1.76
+  2026-12-29  962e686e9  The server's start scripts start the map they are given
+  2026-12-29  94525c66d  The notes of xash.dll, menu.dll and msscript_mm.dll name the files that are there
+  2026-12-29  1ef888bbe  Patch notes and changelog of 1.76
+  2026-12-29  06b9f6689  client.dll and mp.dll built for 1.76
+  2026-12-29  85129da67  Release 1.76: the build number, the plugins that carry it and the presets
+  2026-12-29  c40d3fe94  Docs: the admins' bring, goto and hold, the Duel mode's cvars and the new switches where people look for them
+  2026-12-29  aa560891e  The release post on Discord shows the result of the ClamAV run
+  2026-12-29  257dc3ada  The cvar helper knows commands with arguments; report opens the issues page
+  2026-12-29  76dd1c5c0  The cvar helper's terminal in HAVOC 9's orange and purple
+  2026-12-29  6ec6193b3  The cvar helper searches by meaning; Granite is gone
+  2026-12-29  fee81eb08  A stray blow at somebody peaceful is let be; calls between plugins are closed
+  2026-12-29  5a4e56be0  The cvar helper copes with long messages Without the model it looks for the words in a long message that name something in the game. With the model, the message is first put into up to three short search phrases by it.
+  2026-12-29  6c789572a  Bots aim at everybody who is not behind steel (RCBot CHANGE 61) A buggy's driver, gunner and passenger, the open seats and hatches of the others, and the man at a tower's gun. The game library says who can be hit from the bot's eye and where; people behind steel are left out. The miss goes with a man's size, not the vehicle's.
+  2026-12-29  20c45b566  A helper that answers questions about cvars (tools/cvar_agent) It searches CVARS.md, the documents, commands.txt and the configs, says what a cvar does, where that is written and what the configs set it to, and changes it after a yes, with a backup and an undo. Terminal, a page on 127.0.0.1 and an MCP server. An optional small local model (llama.cpp, Granite 4.0 1B) words the answers; install fetches it after asking, at pinned hashes.
+  2026-12-29  f4f8684e0  Strategy: the name over a command truck says COMMAND TRUCK
+  2026-12-29  8acde4fff  Bots aim at the man in a vehicle's hatch (RCBot CHANGE 60)
+  2026-12-29  0ca6d02ae  The inventory's check with broken names runs in CI
+  2026-12-29  e322e7724  Strategy: helicopters stay above the ground, E leaves a tower's gun, bots weld, spawned vehicles have a side
+  2026-12-29  52ade0226  The inventory with a tiered item no longer ends the game; shells hit Strategy's buildings
+  2026-12-29  89da19583  The menu offers the HD textures, and Browse Content's Installed page tries again
+  2026-12-29  0807e773d  A rocket that hurts a player no longer ends the server
+  2026-12-29  4d41009e5  The terms open in the game's window too
+  2026-12-28  d75416102  Who fights back after a shove is no innocent
+  2026-12-28  fa0746470  Strategy: the Research tab has pages, so no research is left out
+  2026-12-28  b6eb97ee1  Site: a delivery no longer answers players with an error, and "not now" is in the log
+  2026-12-28  d23796d93  Roleplay: the citizens' plugin alone adds and removes its bots, all map long
+  2026-12-28  1bbd2f43b  Mods page: tries again by itself, a "Try again" button, and versions with a letter
+  2026-12-28  f9ae53548  Site: long answers reach the game whole, and a failed install is no installed mod
+  2026-12-28  08d6058dd  Model Goldmine: browsers fetch the new search
+  2026-12-28  cd093e418  Model Goldmine: a search for "deputy" also finds the models named _dep_
+  2026-12-28  85b5eff80  Quick katana cuts do less, clashes are free and blocks cost half
+  2026-12-28  b9b3d4da0  The words over a head have their box again in Duel, and the katana's stamina is retuned
+  2026-12-28  379a17e86  Duel: h9_blade_mirror lets the opposite guard block too, off by default
+  2026-12-28  e62e6b699  Radar for roleplay and adventure, the new font in Strategy, the buggy's third seat, stamina at a walk
+  2026-12-28  be32cb9a9  Strategy: soldiers carry a commander's orders out
+  2026-12-28  24b8d16a1  Bots: no reload with bare hands, round buildings, and the plugin's bots stay the plugin's
+  2026-12-28  aee4114b9  Duel: bounds are a cvar, off by default; Strategy: the AI's vehicles go to the front
+  2026-12-28  b22cced7c  Strategy: the Armory's menu only on E, the window on joining a side, plates for whoever you look at, groups spread out
+  2026-12-28  f7422dfee  Admin panel: the tab reads "CK names", and "Release" stays in one piece on a phone
+  2026-12-28  4f01e407e  Apollo RP: whom a player sees on the radar (server part)
+  2026-12-28  9b4ef3b30  Radar maker: pictures by level, "describe", and a guide for agents
+  2026-12-28  c91ca6cc9  The client knows whom you have greeted, floats // over the head, and shows the radio's plates
+  2026-12-28  2d4a1456d  Apollo RP has a radio: any channel from 100.0 to 999.9, and an encrypted one for each faction
+  2026-12-28  dc88df1ac  The name of a character that died for good is nobody's again until an admin frees it
+  2026-12-28  fc425e15f  A stranger's side is hidden, the Lord Commander's own uniform, free slots before a gun, and music leaves the volume alone
+  2026-12-28  fd1a2e5b7  Strangers have no name in Apollo RP until they have greeted each other
+  2026-12-28  7eb557cbd  A faction turret is set down like an Engineer's, and recruiters sell transporters
+  2026-12-28  7bf046c7e  A shout is yellow over the head, and soldiers that come back hold their guns
+  2026-12-28  8d06cc640  Monsters: quiet footsteps, red blood for people, and no guns at the start
+  2026-12-28  293c9ac37  Roleplay: whoever is hungry may eat
+  2026-12-28  958646245  Roleplay: no free guns from the game's own weapon menu
+  2026-12-28  20435b8ad  Docs: the commands and cvars of the testers' wishes
+  2026-12-28  5a77406c2  client.dll and mp.dll with the testers' wishes
+  2026-12-28  09a1ec030  Engine and packages: the game has its keys without a config.cfg
+  2026-12-28  b255f4f4a  Roleplay: /stuck's wait is each player's own
+  2026-12-28  13320536f  Client: "Press E to use" at the crosshair, a free mouse, one-click menus
+  2026-12-28  202e45647  Game library: what the use key does, ships that land over people, bodies that stay
+  2026-12-28  9cf843017  Roleplay: what the testers reported (accounts, menus, bodies, ships, hunters, admins)
+  2026-12-28  a48f4382c  Site: a new roleplay character is marked for its first items
+  2026-12-28  da4eb4476  Model Goldmine: all models stand in alphabetical order
+  2026-12-28  940f19184  Model Goldmine: new models show on the site by themselves again
+  2026-12-28  d18771ea4  Site backups are kept for 14 days, however many there are
+  2026-12-28  9623f32d5  Patch notes and changelog of 1.75e: the panel colour in Strategy
   2026-12-28  29befcae6  Web client: built again with Strategy's panel colour
   2026-12-28  b0974dd9e  Strategy's screens take the player's panel colour
   2026-12-28  911b2a09a  Patch notes and changelog of 1.75e: the weapon bar with a kit in hand
@@ -13,6 +77,9 @@ Build 1.75e (2026-12-27)
   2026-12-27  acee48ef1  Web client: built again from the sources of 1.75e
   2026-12-27  e86435ba6  Docker and the Pterodactyl egg: 1.75e
   2026-12-27  0fc95b6cc  Game libraries: version details say 1.75e
+
+Build 1.75e (2026-12-27)
+------------------------
   2026-12-27  e6cae4f11  Patch 1.75e: its letter
   2026-12-27  d3f7e6e52  Main menu: Ahead of Update is shown at once, not after Up to Date
   2026-12-27  03561a571  The doctor installs implants in a window of his own

@@ -347,8 +347,14 @@ def bsp_surfaces(bsp: dict, log=print) -> dict:
         ("light %d units a sample%s" % (lay["step"], " (grey)" if lay["samples"] == 1 else "")) if lay else "no baked light"))
     ws = next((e for e in bsp["entities"] if e.get("classname", "").lower() == "worldspawn"), bsp["entities"][0] if bsp["entities"] else {})
     embedded = {tex_key(t["name"]): t for t in textures if t.get("mips")}
+    boxes = {}
+    for q, e in enumerate(bsp["entities"]):
+        m = re.match(r"^\*(\d+)$", e.get("model", ""))
+        if m and 0 < int(m.group(1)) < len(bsp["models"]):
+            mdl, off = bsp["models"][int(m.group(1))], vec3(e.get("origin"))
+            boxes[q] = ([float(a + o) for a, o in zip(mdl["mins"], off)], [float(a + o) for a, o in zip(mdl["maxs"], off)])
     return {"surfaces": surfaces, "embedded": embedded, "wads": ws.get("wad", ""), "light": bsp["light"], "entities": bsp["entities"],
-            "hull": player_hull(bsp)}
+            "hull": player_hull(bsp), "boxes": boxes}
 
 
 # ---- .map --------------------------------------------------------------------------------------------------------------------------------
@@ -520,6 +526,41 @@ def map_surfaces(ents, odd, log=print) -> dict:
     return {"surfaces": surfaces, "embedded": {}, "wads": ws.get("wad", ""), "light": None, "entities": [e["keys"] for e in ents], "hull": None}
 
 
+def with_ships(src, path, log=print) -> dict:
+    """A map with nothing of its own but sky (h9_tsrp_space): what players walk on is the .bsp its info_h9_subbsp entities place in it."""
+    for e in list(src["entities"]):
+        if str(e.get("classname", "")).lower() != "info_h9_subbsp" or not e.get("bsp"):
+            continue
+        f = next((d / e["bsp"] for d in (path.resolve().parent.parent, path.resolve().parent) if (d / e["bsp"]).is_file()), None)
+        if f is None:
+            log("  its %s was not found (looked beside the maps folder)" % e["bsp"])
+            continue
+        log("  the map itself is only sky: %s is drawn where it stands" % e["bsp"])
+        sub, off = bsp_surfaces(read_bsp(f.read_bytes()), log), vec3(e.get("origin"))
+        base = len(src["light"])
+        for s in sub["surfaces"]:
+            s["pts"] = s["pts"] + off
+            s["d"] += float(s["n"] @ off)
+            s["s"][3] -= s["s"][:3] @ off
+            s["t"][3] -= s["t"][:3] @ off
+            if s["light"]:
+                s["light"]["ofs"] += base
+        n = len(src["entities"])
+        for q in sub["entities"]:
+            o = str(q.get("origin", "")).split()
+            if len(o) == 3 and "model" not in q:
+                q["origin"] = "%g %g %g" % tuple(float(a) + b for a, b in zip(o, off))
+        hull, was = sub["hull"], src.get("ships")
+        moved = (lambda h, o: lambda x, y, z: h(np.asarray(x) - o[0], np.asarray(y) - o[1], np.asarray(z) - o[2]))(hull, off) if hull else None
+        both = (lambda a, b: lambda x, y, z: np.maximum(a(x, y, z), b(x, y, z)))(was, moved) if was and moved else moved or was
+        src = {"surfaces": src["surfaces"] + sub["surfaces"], "embedded": {**src["embedded"], **sub["embedded"]},
+               "wads": ";".join(w for w in (src["wads"], sub["wads"]) if w), "light": np.concatenate([src["light"], sub["light"]]),
+               "entities": src["entities"] + sub["entities"], "hull": both, "ships": both,
+               "boxes": {**src["boxes"], **{n + q: ([a + o for a, o in zip(lo, off)], [a + o for a, o in zip(hi, off)])
+                                            for q, (lo, hi) in sub["boxes"].items()}}}
+    return src
+
+
 def read_map_file(path, log=print) -> dict:
     """Any input: a .bsp or a .map, made into surfaces."""
     p = Path(path)
@@ -528,7 +569,8 @@ def read_map_file(path, log=print) -> dict:
         ents, odd = parse_map(p.read_text("latin1"))
         return map_surfaces(ents, odd, log)
     if ext == ".bsp":
-        return bsp_surfaces(read_bsp(p.read_bytes()), log)
+        src = bsp_surfaces(read_bsp(p.read_bytes()), log)
+        return src if any(s["n"][2] > 0.02 for s in src["surfaces"]) else with_ships(src, p, log)
     raise ValueError("%s: give a .bsp or a .map" % p.name)
 
 

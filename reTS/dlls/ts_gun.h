@@ -157,7 +157,8 @@ public:
 	void SwitchItems();                          // @SwitchItems__6CTSGun (useitems) — toggle ACTIVE attachments (laser/flash)
 	bool ToggleFlashlight();                     // H9, impulse 100: the flashlight bit alone; false without one equipped
 	void StrategyToolUse();                      // H9: the left click of Strategy's torch (a stroke) or kit (the build menu)
-	bool NoToolInHand();                         // H9: a bot, which never holds Strategy's tools
+	bool NoToolInHand();                         // H9: a bot, which never holds Strategy's tools of itself
+	void TorchForBot();                          // H9: the Sapper's Torch into the hands of a bot that works (h9_bottorch.cpp)
 	bool SentryKitThink();                       // H9: the sentry kit's step after a placing (h9_sentrykit.cpp)
 	void MedpackUse(bool self);                  // H9: a press of Strategy's medpack: heal the teammate pointed at, or (right button) myself
 	int  GetActiveItems() const;                 // @GetActiveItems__6CTSGun — active attach mask (+0x40 if akimbo)

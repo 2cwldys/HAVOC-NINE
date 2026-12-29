@@ -40,6 +40,7 @@ extern cvar_t teamchange_spectate;
 extern cvar_t flashlight; // mp_flashlight: the hand light of impulse 100 (game.cpp)
 extern cvar_t h9_customweapons;
 extern cvar_t h9_realfall, h9_realfall_safe, h9_realfall_lethal, h9_realfall_curve; // fall damage by the height fallen (game.cpp)
+extern cvar_t h9_story_jumpkick;
 bool H9_StoryMap(); // multiplay_gamerules.cpp: a roleplay or adventure map
 bool H9_CustomWeaponsOn(); // game.cpp: h9_customweapons is not 0 (the weapons H9 adds to TS are in play)
 extern cvar_t h9_mechrocket_damage, h9_mechrocket_radius, h9_mechrocket_speed, h9_mechrocket_rate, h9_mechrocket_clip,

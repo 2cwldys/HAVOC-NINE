@@ -24,6 +24,7 @@ bool MSHost_MissingSpeech(const char *pszSample); // a recorded line whose file 
 void MSHost_MonsterDiedSounds(CBaseEntity *pEntity);
 void MSHost_EdictFreedSounds(edict_t *pEdict);
 void MSHost_SoundsMapEnd();
+void MSHost_SoundsThink(); // each frame: who hears the monsters' loops
 
 // Classic's MessageBox calls: console text (see host.cpp)
 void MSHost_Popup(const char *Text, const char *Title);

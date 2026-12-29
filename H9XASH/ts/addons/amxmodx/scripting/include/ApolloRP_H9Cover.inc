@@ -36,3 +36,31 @@ stock h9_seen_name(id,name[],len)
 	get_user_name(id,name,len)
 	h9_cover(id,name,len)
 }
+
+// What a character is called by who has not met him (ARP_H9Greet, arp_h9_greet 1)
+#define H9_STRANGER "Stranger"
+
+// Answered by ARP_H9Greet: 1 viewer knows him (they have greeted, or are of one faction), 2 he is a stranger to viewer, 0 everybody's name is known.
+forward ARP_H9_KnowsAsk(viewer,id)
+
+// Whether the player is a stranger to viewer. A disguised one is not: he goes by the name of his disguise.
+stock bool:h9_stranger(viewer,id)
+{
+	static fwd = -1
+	if(viewer == id)
+		return false
+	if(fwd < 0)
+		fwd = CreateMultiForward("ARP_H9_KnowsAsk",ET_CONTINUE,FP_CELL,FP_CELL)
+
+	new answer,cover[33]
+	return fwd >= 0 && ExecuteForward(fwd,answer,viewer,id) && answer == 2 && !h9_cover(id,cover,32)
+}
+
+// The name viewer knows him by: his own, his disguise's, or that of a stranger.
+stock h9_name_for(viewer,id,name[],len)
+{
+	if(h9_stranger(viewer,id))
+		copy(name,len,H9_STRANGER)
+	else
+		h9_seen_name(id,name,len)
+}

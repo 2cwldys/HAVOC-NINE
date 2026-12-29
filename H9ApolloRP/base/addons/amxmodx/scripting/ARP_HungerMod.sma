@@ -622,11 +622,12 @@ public _Food(id,ItemId)
 
 	CurArray[3] = Msg[0] == 'd' ? 1 : 0
 	
+	// H9: whoever is hungry at all may eat; it was refused while the food would still more hunger than he had, a steak below 80 of 100.
 	// a drink also quenches thirst, so a thirsty player may drink with no hunger to heal
-	if((ItemId == g_Water || ARP_GetUserHunger(id) < CurArray[2]) && !(get_pcvar_num(p_ThirstEnabled) && g_Thirst[id] > 0 && (ItemId == g_Soda || ItemId == g_Milk || ItemId == g_Water)))
+	if((ItemId == g_Water || ARP_GetUserHunger(id) < 1) && !(get_pcvar_num(p_ThirstEnabled) && g_Thirst[id] > 0 && (ItemId == g_Soda || ItemId == g_Milk || ItemId == g_Water)))
 	{
 		ARP_SetUserItemNum(id,ItemId,ARP_GetUserItemNum(id,ItemId) + 1)
-		return client_print(id,print_chat,"[ARP] You don't feel like %s this right now.",Msg)
+		return client_print(id,print_chat,"[ARP] You are not %s.",ItemId == g_Water ? "thirsty" : Msg[0] == 'd' ? "hungry or thirsty" : "hungry")
 	}
 	
 	new ItemName[33]

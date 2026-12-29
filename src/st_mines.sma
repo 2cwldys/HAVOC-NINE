@@ -23,6 +23,7 @@
 #include <hamsandwich>
 #include <tsm_api>
 #include <st_api>
+#include <st_dev>
 #include <st_kits>
 #include <st_menu>
 #include <st_side>
@@ -689,6 +690,10 @@ public cmd_list(id, level, cid)
 	}
 	new arg[8];
 	read_argv(1, arg, charsmax(arg));
+	if (equali(arg, "clear") && !St_DevAccess(id, level, cid, 1))
+	{
+		return PLUGIN_HANDLED;
+	}
 	if (equali(arg, "clear"))
 	{
 		clear_all();

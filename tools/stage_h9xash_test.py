@@ -148,6 +148,7 @@ def make_base(T):
     w(S, "ts/gameinfo.txt", "x\r\n")
     w(S, "ts/autoexec.cfg", "echo hi\r\n")
     w(S, "ts/userconfig.cfg", "echo hi\r\n")
+    w(S, "ts/config.stock.cfg", 'name "Proletarian"\r\nbind "w" "+forward"\r\nvolume "0.060"\r\n')
     w(S, "ts/addons/amxmodx/configs/plugins.ini", "x.amxx\r\n")
     w(S, "ts/addons/amxmodx/configs/amxx.cfg", "echo\r\n")
     # the certificate lists: the clean one, the one a launch made of it on this PC, and compts' clean copy that ships
@@ -177,7 +178,7 @@ def make_base(T):
     w(N, "notes.txt", "x\n")
 
     # ---- the extras: what the rules act on
-    # a player's own config: no stock copy beside H9XASH, so it is scrubbed and the name reset
+    # a player's own config: never shipped
     w(S, "ts/config.cfg",
       'name "RealPlayer"\r\nrcon_password "hunter2"\r\nsensitivity "3"\r\ncl_h9_userid "abc123"\r\n'
       'connect 8.8.8.8:27015\r\nsetinfo "_pw" "x"\r\nbind "x" "+use"\r\n')
@@ -530,7 +531,7 @@ def compare_zips(label, pa, pb, soft_order=False):
 
 def list_vs_zip(dmod, label, list_path, zip_path):
     """The entries a list names are the entries its ZIP holds: path, kind, attributes, system, compression, SHA-256 and size of each. The time of an
-    entry is left out of the comparison: the two come from two runs, and the files a run makes itself (the stock config, networking.ini, the scrubbed
+    entry is left out of the comparison: the two come from two runs, and the files a run makes itself (networking.ini, the scrubbed
     files) and the folders get the time of their own run; each time must still be a real date (year 1980 to 2107, six numbers)."""
     try:
         from_list, _srcs = dmod.entries_of_list(list_path)
@@ -788,9 +789,9 @@ def main():
         ms = rules_windows_zip(tag + "H9XASH.zip", os.path.join(r.out, "H9XASH.zip"))
         skipped_names_absent(tag + "H9XASH.zip", ms)
         d = dict((m["name"], m) for m in ms)
-        check(b"RealPlayer" not in d["H9XASH/ts/config.cfg"]["data"] and b'name "Player"' in d["H9XASH/ts/config.cfg"]["data"]
-              and b"hunter2" not in d["H9XASH/ts/config.cfg"]["data"] and b"8.8.8.8" not in d["H9XASH/ts/config.cfg"]["data"],
-              tag + "ts/config.cfg is the player's own, scrubbed, name reset")
+        check("H9XASH/ts/config.cfg" not in d, tag + "no ts/config.cfg: a ZIP over an older install leaves the player's own alone")
+        check(b'bind "w" "+forward"' in d["H9XASH/ts/config.stock.cfg"]["data"] and b'volume "0.060"' in d["H9XASH/ts/config.stock.cfg"]["data"],
+              tag + "ts/config.stock.cfg, which the engine runs for a new player, is there")
         ex = d["H9XASH/ts/extra.cfg"]["data"]
         check(b"secret" not in ex and b"master 1.2.3.4" not in ex and b"tok" not in ex and b"my_token_x" not in ex
               and b"8.8.4.4" in ex and b"10.1.2.3" in ex and b"ver 1.2.3.4" in ex and b'"h9_userid" "0"' in ex
@@ -841,9 +842,7 @@ def main():
         heading(tag + "stock files and overlay")
         ms = read_zip(os.path.join(r.out, "H9XASH.zip"))
         d = dict((m["name"], m) for m in ms)
-        cfg = d["H9XASH/ts/config.cfg"]["data"]
-        check(b"Stock" in cfg and b"stockpw" not in cfg and b"5.5.5.5" not in cfg and b"+jump" in cfg,
-              tag + "ts/config.cfg is the stock one, scrubbed")
+        check("H9XASH/ts/config.cfg" not in d, tag + "no ts/config.cfg, whatever lies beside H9XASH")
         check(d["H9XASH/networking.ini"]["data"] == b"[net]\r\nport=27015\r\n", tag + "networking.ini is the overlay template")
         check(d["H9XASH/terms_seen.ini"]["data"] == b"; stock\r\n\r\nterms_seen = 0\r\n", tag + "terms_seen.ini is the overlay template, with 0")
         check(not [n for n in d if n.startswith("H9XASH/ts_mods")], tag + "no mods of this player")

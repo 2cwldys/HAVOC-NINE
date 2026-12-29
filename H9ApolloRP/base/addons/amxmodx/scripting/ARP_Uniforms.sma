@@ -4,6 +4,7 @@
 #include <hamsandwich>
 #include <ApolloRP>
 #include <ApolloRP_Chat>
+#include <ApolloRP_Jobs>
 #include <ApolloRP_H9Teams>
 #include <ApolloRP_H9Uniform>
 #include <ApolloRP_H9Cover>
@@ -99,6 +100,7 @@ new g_UDesc[UNI_MAX][64]                         // ARP keeps 63 characters of a
 new g_UFaction[UNI_MAX]
 new g_UAnyone[UNI_MAX]
 new g_UCustom[UNI_MAX]                           // 1: clothes of his own choosing (a model typed in), no faction, no disguise
+new g_UJob[UNI_MAX][33]                          // the one job that wears it (empty: every member of its faction)
 new g_UCover[UNI_MAX][33]                        // the name a disguised wearer passes for
 new bool:g_Cover[MAX_PLAYERS + 1]                // his disguise has not been seen through
 new Float:g_Health                               // of who is being hurt, before the blow
@@ -518,6 +520,7 @@ uni_load()
 			g_UMale[u][0] = 0
 			g_UFemale[u][0] = 0
 			g_UBlond[u][0] = 0
+			g_UJob[u][0] = 0
 			g_USrc[u][0] = 0
 			copy(g_UClean[u],UNI_VAR - 1,"Clean")
 			g_UVarNum[u] = 0
@@ -563,6 +566,8 @@ uni_load()
 			copy(g_UFemale[u],UNI_NAME - 1,value)
 		else if(equali(key,"blond"))
 			copy(g_UBlond[u],UNI_NAME - 1,value)
+		else if(equali(key,"job"))
+			copy(g_UJob[u],32,value)
 		else if(equali(key,"cover"))
 			copy(g_UCover[u],32,value)
 		else if(equali(key,"models"))
@@ -988,6 +993,45 @@ bool:uni_allowed(u,team)
 	return g_UAnyone[u] && get_pcvar_num(p_Disguise)
 }
 
+// a uniform of one job (the job line): whether that job is his
+bool:uni_job(id,u)
+{
+	if(!g_UJob[u][0])
+		return true
+
+	new job[33],num = ARP_GetUserJobId(id)
+	if(ARP_ValidJobId(num))
+		ARP_GetJobName(num,job,32)
+
+	return bool:equali(job,g_UJob[u])
+}
+
+// ARP_Core and others (callfunc): the faction whose uniform he wears for everybody to see, when it is his own; 0 for none. Without an item of the kind (a bot, or
+// a server where the faction's models need no uniform) the model of his faction's list is the uniform.
+public H9_UniformSide(id,unused)
+{
+	#pragma unused unused
+	if(id < 1 || id > MAX_PLAYERS || !is_user_connected(id))
+		return 0
+
+	new team = uni_team(id)
+	if(team != ARP_H9_TEAM_MSR && team != ARP_H9_TEAM_INSURRECTION)
+		return 0
+
+	if(g_Worn[id])
+	{
+		new u = g_Worn[id] - 1
+		return !g_UCustom[u] && !g_USpace[u] && g_UFaction[u] == team ? team : 0
+	}
+
+	static list[UNI_LIST]
+	new model[UNI_NAME]
+	get_user_info(id,"model",model,UNI_NAME - 1)
+	get_cvar_string(team == ARP_H9_TEAM_MSR ? "arp_h9_models_msr" : "arp_h9_models_ins",list,UNI_LIST - 1)
+
+	return uni_in_list(list,model) ? team : 0
+}
+
 // whether he may put the uniform on now; say: tell him why not
 bool:uni_can_use(id,u,bool:say)
 {
@@ -1047,6 +1091,13 @@ bool:uni_can_use(id,u,bool:say)
 		return false
 	}
 
+	if(!uni_job(id,u))
+	{
+		if(say)
+			client_print(id,print_chat,"[ARP] Only the %s may wear the %s.",g_UJob[u],g_UName[u])
+		return false
+	}
+
 	if(!g_UCustom[u] && !uni_parse(u))
 	{
 		if(say)
@@ -1063,9 +1114,11 @@ public H9_UniformIssue(id,team)
 	if(!is_user_alive(id) || is_user_bot(id))
 		return 0
 
-	new u
-	while(u < g_UNum && (g_UFaction[u] != team || g_UAnyone[u] || !g_UItem[u]))
-		u++
+	// the uniform of his job when there is one, else the plain one
+	new u = g_UNum
+	for(new o;o < g_UNum;o++)
+		if(g_UFaction[o] == team && !g_UAnyone[o] && !g_UCustom[o] && !g_USpace[o] && g_UItem[o] && uni_job(id,o) && (u >= g_UNum || (g_UJob[o][0] && !g_UJob[u][0])))
+			u = o
 
 	if(u >= g_UNum || !get_pcvar_num(p_On))
 	{
@@ -1925,6 +1978,11 @@ public uni_tick()
 			{
 				uni_off(id)
 				client_print(id,print_chat,"[ARP] Your faction may not wear the %s: you take it off.",g_UName[u])
+			}
+			else if(ARP_PlayerReady(id) && !uni_job(id,u))
+			{
+				uni_off(id)
+				client_print(id,print_chat,"[ARP] Only the %s may wear the %s: you take it off.",g_UJob[u],g_UName[u])
 			}
 
 			continue

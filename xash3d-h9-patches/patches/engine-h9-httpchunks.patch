@@ -1,0 +1,155 @@
+diff --git a/engine/common/h9_mods.c b/engine/common/h9_mods.c
+--- a/engine/common/h9_mods.c
++++ b/engine/common/h9_mods.c
+@@ -1532,7 +1532,7 @@ void H9Mods_PageState( char *text, size_t size, const char *game, const h9modjob
+ 		else Mods_PageMod( text, size, mod->id, mod->version, on, ( Mods_Usable( mod ) ? !mod->mounted : Mods_InUse( mod )) ? "restart" : "installed", 0, "" );
+ 	}
+ 	if( job && job->state && !told )
+-		Mods_PageMod( text, size, job->id, job->version, false, job->state, job->percent, job->text );
++		Mods_PageMod( text, size, job->id, Q_strcmp( job->state, "failed" ) ? job->version : 0, false, job->state, job->percent, job->text ); // it is not in the game
+ 	Q_strncat( text, "]}", size );
+ }
+ 
+diff --git a/engine/common/http/net_http_xash.c b/engine/common/http/net_http_xash.c
+--- a/engine/common/http/net_http_xash.c
++++ b/engine/common/http/net_http_xash.c
+@@ -145,6 +145,8 @@ typedef struct httpfile_s
+ 	qboolean compressed;
+ 	qboolean chunked;
+ 	int chunksize;
++	char chunk_line[32]; // H9: the head of the next chunk as far as it has come: a packet may end within it
++	int chunk_len;
+ 	resource_t *resource;
+ 	http_process_fn_t pfn_process;
+ 	struct sockaddr_storage addr;
+@@ -965,19 +967,53 @@ static int HTTP_FileSaveReceivedData( httpfile_t *file, int pos, int length )
+ {
+ 	while( length > 0 )
+ 	{
+-		int oldpos = pos;
+ 		int len_to_write;
+ 
+ 		if( file->chunked && file->chunksize <= 0 )
+ 		{
+-			char *begin = &file->buf[pos];
++			// H9: the line with the chunk's size, or the empty one after a chunk's data. Either may come in pieces
++			qboolean whole = false;
++			int i, digits;
+ 
+-			if( begin[0] == '\r' && begin[1] == '\n' )
+-				begin += 2;
++			while( length > 0 && !whole )
++			{
++				char c = file->buf[pos++];
++
++				length--;
++				if( c == '\n' )
++					whole = true;
++				else if( c != '\r' && file->chunk_len < (int)sizeof( file->chunk_line ) - 1 )
++					file->chunk_line[file->chunk_len++] = c;
++			}
+ 
+-			file->chunksize = Q_atoi_hex( 1, begin );
++			if( !whole )
++				return 1; // the rest of it comes with the next packet
+ 
+-			if( !file->chunksize && begin[0] == '0' ) // actually an end, not Q_atoi being stupid
++			file->chunk_line[file->chunk_len] = 0;
++			if( !file->chunk_len )
++				continue;
++			file->chunk_len = 0;
++
++			for( i = digits = 0, file->chunksize = 0; ; i++, digits++ )
++			{
++				const char c = file->chunk_line[i];
++				int digit = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
++
++				if( digit < 0 || digits > 6 )
++					break;
++				file->chunksize = file->chunksize * 16 + digit;
++			}
++
++			if( !digits || digits > 6 ) // 16 MB in one piece is no answer of ours
++			{
++				Con_Printf( S_ERROR "can't parse chunked transfer encoding header for %s\n", file->to_memory ? file->url : file->path );
++				if( http_show_headers.value )
++					Con_Reportf( "Request headers: %s", file->query_backup );
++				HTTP_FreeFile( file, true );
++				return 0;
++			}
++
++			if( !file->chunksize ) // the end
+ 			{
+ 				if( file->compressed )
+ 				{
+@@ -988,7 +1024,7 @@ static int HTTP_FileSaveReceivedData( httpfile_t *file, int pos, int length )
+ 				else if( file->to_memory )
+ 				{
+ 					HTTP_FreeFile( file, false );
+-					return 1;
++					return 0; // H9: it is done and freed: nothing more is read, and nobody is told twice
+ 				}
+ 				else
+ 				{
+@@ -1007,31 +1043,10 @@ static int HTTP_FileSaveReceivedData( httpfile_t *file, int pos, int length )
+ 						HTTP_FreeFile( file, false ); // success
+ 					}
+ 
+-					return 1;
++					return 0;
+ 				}
+ 			}
+-
+-			begin = Q_strstr( begin, "\r\n" );
+-			if( !begin )
+-			{
+-				Con_Printf( S_ERROR "can't parse chunked transfer encoding header for %s\n", file->path );
+-				if( http_show_headers.value )
+-					Con_Reportf( "Request headers: %s", file->query_backup );
+-				HTTP_FreeFile( file, true );
+-				return 0;
+-			}
+-
+-			pos = ( begin + 2 ) - file->buf;
+-			length -= pos - oldpos;
+-
+-			if( length < 0 )
+-			{
+-				Con_Printf( S_ERROR "can't parse chunked transfer encoding header 2 for %s\n", file->path );
+-				if( http_show_headers.value )
+-					Con_Reportf( "Request headers: %s", file->query_backup );
+-				HTTP_FreeFile( file, true );
+-				return 0;
+-			}
++			continue;
+ 		}
+ 
+ 		if( file->chunked )
+@@ -1126,6 +1141,7 @@ static int HTTP_FileProcessStream( httpfile_t *curfile )
+ 
+ 			memcpy( curfile->buf + curfile->header_size, buf, res );
+ 			curfile->buf[curfile->header_size + res] = 0;
++			const int have = curfile->header_size + res; // H9: with what came before this packet
+ 			begin = Q_strstr( curfile->buf, "\r\n\r\n" );
+ 
+ 			if( begin ) // Got full header
+@@ -1270,9 +1286,9 @@ static int HTTP_FileProcessStream( httpfile_t *curfile )
+ 
+ 				begin += 4;
+ 
+-				if( res - ( begin - curfile->buf ) > 0 )
++				if( have - ( begin - curfile->buf ) > 0 )
+ 				{
+-					if( !HTTP_FileSaveReceivedData( curfile, begin - curfile->buf, res - ( begin - curfile->buf )))
++					if( !HTTP_FileSaveReceivedData( curfile, begin - curfile->buf, have - ( begin - curfile->buf )))
+ 						return 0;
+ 				}
+ 			}
+@@ -1741,6 +1757,7 @@ static qboolean HTTP_FileRedirect( httpfile_t *file, const char *location )
+ 	file->compressed = false;
+ 	file->chunked = false;
+ 	file->chunksize = 0;
++	file->chunk_len = 0;
+ 	file->size = file->reported_size;
+ 
+ 	file->url_in_server = true;

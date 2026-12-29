@@ -1,0 +1,318 @@
+diff --git a/dlls/bot.cpp b/dlls/bot.cpp
+index 5b5b00f5a786eed8e1ee8631a8603b384bee0e4c..dfc2a50881d97d2e4a2ce704f7472d86b95520a5 100644
+--- a/dlls/bot.cpp
++++ b/dlls/bot.cpp
+@@ -68,6 +68,7 @@
+ #include "bot_sight.h"
+ #include "bot_air.h"
+ #include "bot_ground.h"
++#include "bot_round.h"
+ #include "entity_state.h"
+ //#include "megahal.h"
+ #include "actionutility.h"
+@@ -730,6 +731,119 @@ namespace
+ 		return std::strncmp(szClassname, "h9_veh_", 7) == 0 && std::strcmp(szClassname, "h9_veh_shell") != 0;
+ 	}
+ 
++	// CHANGE 58: the building or the standing vehicle a bot walks round, by edict index.
++	struct RoundState
++	{
++		edict_t* pThing = nullptr;
++		float fNext = 0.0f;    // when it looks ahead again
++		float fUntil = 0.0f;   // it keeps to the way round until then
++		unsigned iShut = 0;    // corners it stood at and did not get past (bot_round.h)
++		float fShut = 0.0f;    // until when they count
++		int iCorner = -1;
++	};
++	RoundState g_StratRound[MAX_PLAYERS + 1];
++
++	constexpr float ST_ROUND_EVERY = 0.2f;    // between two looks ahead
++	constexpr float ST_ROUND_AHEAD = 160.0f;  // how far it looks
++
++	around::Box StratBoxOf(const edict_t* pEnt)
++	{
++		return { pEnt->v.absmin.x, pEnt->v.absmin.y, pEnt->v.absmax.x, pEnt->v.absmax.y };
++	}
++
++	// What a bot goes round: a building (a frame, a tower's turret too) or a vehicle that stands, of whatever side, and higher than it can jump.
++	bool StratRoundThing(const edict_t* pBot, const edict_t* pEnt)
++	{
++		if (pEnt == nullptr || pEnt->free || pEnt == pBot->v.owner || pEnt->v.solid == SOLID_NOT || pEnt->v.solid == SOLID_TRIGGER)
++			return false;
++
++		const bool bVehicle = StratIsVehicle(pEnt);
++
++		if (!bVehicle && std::strcmp(STRING(pEnt->v.classname), "st_building") != 0 && std::strcmp(STRING(pEnt->v.classname), "turret") != 0)
++			return false;
++		if (bVehicle && pEnt->v.velocity.Length2D() > 40.0f)
++			return false;
++
++		return pEnt->v.absmax.z - pBot->v.absmin.z > around::HOP && pEnt->v.absmin.z < pBot->v.absmax.z;
++	}
++
++	// Where the bot walks to now, on its way to vGoal: true with a corner of what stands in the way in vOut.
++	bool StratRound(edict_t* pBot, const Vector& vGoal, const edict_t* pShootDown, Vector& vOut)
++	{
++		const int iSelf = ENTINDEX(pBot);
++
++		if (iSelf < 1 || iSelf > MAX_PLAYERS)
++			return false;
++
++		RoundState& r = g_StratRound[iSelf];
++		const float fNow = gpGlobals->time;
++
++		if (r.fNext <= fNow || r.fNext > fNow + 1.0f)
++		{
++			r.fNext = fNow + ST_ROUND_EVERY;
++
++			Vector vAhead = vGoal - pBot->v.origin;
++			vAhead.z = 0.0f;
++			const float fFar = vAhead.Length();
++
++			if (fFar > 1.0f)
++			{
++				TraceResult tr;
++
++				vAhead = pBot->v.origin + vAhead * (std::min(fFar, ST_ROUND_AHEAD) / fFar);
++				TRACE_HULL(pBot->v.origin, vAhead, dont_ignore_monsters, head_hull, pBot, &tr);
++
++				if (tr.pHit != nullptr && (tr.flFraction < 1.0f || tr.fStartSolid) && tr.pHit != pShootDown && StratRoundThing(pBot, tr.pHit))
++				{
++					if (r.pThing != tr.pHit)
++						r.iShut = 0;
++					r.pThing = tr.pHit;
++					r.fUntil = fNow + 1.5f;
++				}
++			}
++			if (r.fShut <= fNow || r.fShut > fNow + 60.0f)
++				r.iShut = 0;
++		}
++
++		if (r.pThing == nullptr || r.fUntil <= fNow || r.fUntil > fNow + 3.0f || !StratRoundThing(pBot, r.pThing))
++		{
++			r.pThing = nullptr;
++			return false;
++		}
++
++		around::P out = { 0.0f, 0.0f };
++
++		if (!around::next(StratBoxOf(r.pThing), { pBot->v.origin.x, pBot->v.origin.y }, { vGoal.x, vGoal.y }, r.iShut, out, r.iCorner))
++		{
++			r.iCorner = -1;
++			return false;
++		}
++		vOut = Vector(out.x, out.y, pBot->v.origin.z);
++		return true;
++	}
++
++	// The bot does not get on: true when that is at a building or a vehicle, which no jump helps against. The corner it makes for is shut then,
++	// for a while, and it tries the other way round.
++	bool StratStuckAt(edict_t* pBot)
++	{
++		const int iSelf = ENTINDEX(pBot);
++
++		if (iSelf < 1 || iSelf > MAX_PLAYERS)
++			return false;
++
++		RoundState& r = g_StratRound[iSelf];
++
++		if (r.pThing == nullptr || r.fUntil <= gpGlobals->time || r.fUntil > gpGlobals->time + 3.0f || !StratRoundThing(pBot, r.pThing) ||
++			around::gap(StratBoxOf(r.pThing), { pBot->v.origin.x, pBot->v.origin.y }) > around::WIDE + 24.0f)
++			return false;
++		if (r.iCorner >= 0)
++		{
++			r.iShut |= 1u << r.iCorner;
++			r.fShut = gpGlobals->time + 8.0f;
++		}
++		return true;
++	}
++
+ 	// A building's kind and state as st_build publishes them; the command truck from M3 is a vehicle: BK_TRUCK, finished or a wreck.
+ 	void StratKindState(const edict_t* pEnt, int& iKind, int& iState)
+ 	{
+@@ -12969,7 +13083,14 @@ void CBot::WorkMoveDirection()
+ 	}
+ 	else
+ 	{
+-		fAngle = UTIL_YawAngleBetweenOrigin(pev, m_vMoveToVector);
++		Vector vRound;
++
++		// Strategy (CHANGE 58): round a building or a standing vehicle in the way
++		if (gBotGlobals.IsMod(MOD_TS) && iCurrentClimbState == BOT_CLIMB_NONE && StratOn() &&
++			StratRound(m_pEdict, m_vMoveToVector, m_pBlockingDoor, vRound))
++			fAngle = UTIL_YawAngleBetweenOrigin(pev, vRound);
++		else
++			fAngle = UTIL_YawAngleBetweenOrigin(pev, m_vMoveToVector);
+ 	}
+ 
+ 	if (pev->waterlevel > 0)
+@@ -22531,8 +22652,8 @@ void CBot::CheckStuck()
+ 			{
+ 				UnSetLadderAngleAndMovement();
+ 			}
+-			else // jump (maybe hit an obstacle)
+-				JumpAndDuck();
++			else if (!gBotGlobals.IsMod(MOD_TS) || !StratOn() || !StratStuckAt(m_pEdict)) // jump (maybe hit an obstacle)
++				JumpAndDuck();   // CHANGE 58: never at a building or a vehicle in Strategy
+ 
+ 			if (IsSkulk())
+ 				pev->button |= IN_FORWARD; // try walking up a wall if possible.
+@@ -22591,10 +22712,15 @@ void CBot::CheckStuck()
+ 	}
+ 	else if (m_fStuckTime + 1.0f < gpGlobals->time)
+ 	{
+-		if (iCurrentClimbState == BOT_CLIMB_NONE)
+-			JumpAndDuck();
++		if (iCurrentClimbState == BOT_CLIMB_NONE && gBotGlobals.IsMod(MOD_TS) && StratOn() && StratStuckAt(m_pEdict))
++			m_fStuckTime = gpGlobals->time;   // the other way round now (CHANGE 58)
++		else
++		{
++			if (iCurrentClimbState == BOT_CLIMB_NONE)
++				JumpAndDuck();
+ 
+-		gotStuck();
++			gotStuck();
++		}
+ 	}
+ 	else
+ 	{
+diff --git a/dlls/bot_objective.h b/dlls/bot_objective.h
+index 8454698d4b9dad7158bf9b1d5fab45c701ea81e8..5ab7d79c89da29300ad7b012a541a98f275280de 100644
+--- a/dlls/bot_objective.h
++++ b/dlls/bot_objective.h
+@@ -103,7 +103,7 @@ namespace objplan
+ 
+ 	inline int vehSeats(const int type)
+ 	{
+-		return type == VT_TANK ? 3 : (type == VT_APC ? 8 : (type == VT_TRUCK ? 4 : (type == VT_BUGGY || type == VT_ARTY ? 2 : 0)));
++		return type == VT_TANK ? 3 : (type == VT_APC ? 8 : (type == VT_TRUCK ? 4 : (type == VT_BUGGY ? 3 : (type == VT_ARTY ? 2 : 0))));
+ 	}
+ 
+ 	// A seat's role, seats from 1 (include\st_factory.inc St_VehSeatRole): 1 drives, 2 the gunner, the tank's 3 its commander's gun.
+diff --git a/dlls/bot_round.h b/dlls/bot_round.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..725809bfc607e9f2babb2722d561e15dacc2affe
+--- /dev/null
++++ b/dlls/bot_round.h
+@@ -0,0 +1,121 @@
++// H9 (CHANGE 58): the way round a building or a parked vehicle, by the corners of its box.
++//
++// Strategy's buildings stand where no waypoint knows of them, and a waypoint may even lie under one. A bot walked into the wall of its own side's
++// building, was "stuck", and jumped at it again and again (in TS a jump at a wall with the crouch key is a dive or a kick): it looked as if it
++// attacked the building. A box in the way is now walked round, and no bot jumps at one it cannot jump over.
++// No game and no HL SDK in here: rcbot-patch/test/test_bot_round.cpp.
++#ifndef BOT_ROUND_H
++#define BOT_ROUND_H
++
++#include <cmath>
++
++namespace around
++{
++	constexpr float BODY = 16.0f;    // half a man's width: the middle of him gets this near to a wall
++	constexpr float WIDE = 30.0f;    // he goes round a corner this far from the box
++	constexpr float THERE = 14.0f;   // a corner reached
++	constexpr float HOP = 45.0f;     // what is no higher over his feet than this he may jump over (sandbags)
++
++	struct P { float x, y; };
++
++	struct Box
++	{
++		float x0, y0, x1, y1;
++		Box Out(const float d) const { return { x0 - d, y0 - d, x1 + d, y1 + d }; }
++		bool Has(const P p) const { return p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1; }
++	};
++
++	inline float len(const P a, const P b) { return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)); }
++
++	// Whether the line from a to b goes through the box (its edge does not count).
++	inline bool crosses(const Box& b, const P a, const P c)
++	{
++		float t0 = 0.0f, t1 = 1.0f;
++		const float d[2] = { c.x - a.x, c.y - a.y }, from[2] = { a.x, a.y }, lo[2] = { b.x0, b.y0 }, hi[2] = { b.x1, b.y1 };
++		for (int i = 0; i < 2; i++)
++		{
++			if (std::fabs(d[i]) < 0.001f)
++			{
++				if (from[i] <= lo[i] || from[i] >= hi[i])
++					return false;
++				continue;
++			}
++			float u = (lo[i] - from[i]) / d[i], v = (hi[i] - from[i]) / d[i];
++			if (u > v)
++			{
++				const float w = u;
++				u = v, v = w;
++			}
++			t0 = u > t0 ? u : t0;
++			t1 = v < t1 ? v : t1;
++			if (t0 >= t1)
++				return false;
++		}
++		return true;
++	}
++
++	// Where to walk next to get from `at` to `to` round the box: false when nothing is in the way, or `to` lies in the box itself (he goes to the
++	// thing: to build it, to board it). shut: corners that proved shut, a bit each (a wall stands there); all four shut: as if none was.
++	inline bool next(const Box& thing, const P at, const P to, unsigned shut, P& out, int& corner)
++	{
++		const Box wall = thing.Out(BODY - 2.0f), way = thing.Out(WIDE);
++		if (thing.Out(BODY).Has(to) || !crosses(wall, at, to))
++			return false;
++		if ((shut & 15u) == 15u)
++			shut = 0;
++		const P c[4] = { { way.x0, way.y0 }, { way.x1, way.y0 }, { way.x1, way.y1 }, { way.x0, way.y1 } };
++		float best = 1e18f;
++		bool found = false;
++		// each way round, from each corner he can walk straight to: along the box until the goal is in sight of a corner
++		for (int first = 0; first < 4; first++)
++		{
++			if ((shut >> first) & 1u || crosses(wall, at, c[first]))
++				continue;
++			for (int turn = 1; turn <= 3; turn += 2)
++			{
++				float d = len(at, c[first]);
++				int k = first;
++				bool ok = true;
++				for (int n = 0; n < 4 && crosses(wall, c[k], to); n++)
++				{
++					const int m = (k + turn) & 3;
++					if ((shut >> m) & 1u)
++					{
++						ok = false;
++						break;
++					}
++					d += len(c[k], c[m]);
++					k = m;
++				}
++				if (!ok || crosses(wall, c[k], to))
++					continue;
++				d += len(c[k], to);
++				if (d < best)
++				{
++					best = d;
++					found = true;
++					// at that corner already: on to what comes after it
++					corner = first;
++					out = c[first];
++					if (len(at, c[first]) < THERE)
++					{
++						if (!crosses(wall, c[first], to))
++							out = to;
++						else
++							corner = (first + turn) & 3, out = c[corner];
++					}
++				}
++			}
++		}
++		return found;
++	}
++
++	// How far a point is from the box, 0 inside.
++	inline float gap(const Box& b, const P p)
++	{
++		const float dx = p.x < b.x0 ? b.x0 - p.x : (p.x > b.x1 ? p.x - b.x1 : 0.0f), dy = p.y < b.y0 ? b.y0 - p.y : (p.y > b.y1 ? p.y - b.y1 : 0.0f);
++		return std::sqrt(dx * dx + dy * dy);
++	}
++}
++
++#endif

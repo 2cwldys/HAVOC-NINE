@@ -1,4 +1,4 @@
-// H9 (CHANGE 59): how a bot uses the infantry's movement of a Strategy map (mp.dll, st_move; docs/STRATEGY.txt 10.6): the sprint on a long way with
+// H9 (CHANGE 64): how a bot uses the infantry's movement of a Strategy map (mp.dll, st_move; docs/STRATEGY.txt 10.6): the sprint on a long way with
 // nobody near, the crouch to fire from where it stands, and lying down where it is posted. The rules alone, no engine in here: test\test_bot_march.cpp.
 #ifndef BOT_MARCH_H
 #define BOT_MARCH_H

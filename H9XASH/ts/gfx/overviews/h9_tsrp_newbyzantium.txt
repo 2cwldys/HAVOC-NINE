@@ -1,0 +1,3 @@
+// h9_tsrp_newbyzantium's overview for the Strategy radar and map (tools/radar_maker, from h9_tsrp_newbyzantium.bsp)
+edge 7829
+centre -48 -1400

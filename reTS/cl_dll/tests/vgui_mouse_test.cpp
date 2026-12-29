@@ -71,6 +71,12 @@ int main()
 	Clicks button;
 	Check(!Click(button, 1000 + 100 * 2 + 5, 1.0, w) && !Click(button, 1000 + 100 * 3 + 5, 1.1, w), "the same button of another panel is another target");
 
+	// One click (cl_h9_menu_doubleclick 0).
+	Check(ClickOnce(1, 0.25) && ClickOnce(10, 60.0), "one click picks");
+	Check(!ClickOnce(1, 0.0) && !ClickOnce(1, 0.24), "not in the first quarter of a second");
+	Check(!ClickOnce(0, 5.0), "a click on nothing picks nothing");
+	Check(ClickOnce(1, -30.0), "a clock that went back (a new map) keeps no menu shut");
+
 	// The system's double-click time.
 	Check(Window(0) == 0.4, "no system time: 0.4 s");
 	Check(Window(500) == 0.5, "Windows' default 500 ms");

@@ -214,6 +214,10 @@ bool H9Vgui_KeyInput(bool down, int keynum);
 // ARP HUD panel rolls that panel up or down (h9_minimize.h, h9_arphud.h). True when it took the press.
 bool H9Vgui_MinClick(int buttons);
 
+// h9_minimize_all and h9_restore_all (h9_minimize.cpp): every server panel that is a window goes to its tab; every rolled-up one is rolled down.
+void H9Vgui_MinimizeAll();
+void H9Vgui_RollDownAll();
+
 // From the slot commands (ammo.cpp), after the text menu: a number key bound to a button of an
 // open server panel. True when it was taken.
 bool H9Vgui_TakesSlot(int slot);

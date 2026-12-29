@@ -30,6 +30,7 @@ HOME = os.environ.get("H9_SERVERLIST_HOME") or r"C:\havoc9\data\serverlist"
 INI = os.path.join(HOME, "serverlist.ini")
 CFG = os.path.join(HOME, "serverlist.cfg")
 ANNOUNCED = os.path.join(HOME, "announced_build")
+SCAN = os.path.join(HOME, "announced_scan.json")            # the bot adds the ClamAV badge to the post this names
 
 H9_ORANGE = 0xFF7A18
 BUILD_RE = r"[0-9][A-Za-z0-9._-]{0,31}"
@@ -113,12 +114,13 @@ def main():
         notes = None
     print("patch notes       : %s" % (notes or "(no link)"))
 
+    posted = datetime.now(timezone.utc)
     embed = {
         "title": "HAVOC 9  " + build,
         "description": "A new version is available." + ("\n[Read the patch notes](%s)" % notes if notes else ""),
         "color": H9_ORANGE,
         "url": "https://havoc9.org/downloads/",
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "timestamp": posted.isoformat(),
     }
     if image:
         embed["image"] = {"url": image}
@@ -156,6 +158,16 @@ def main():
         },
     )
 
+    # the commit this build was made from: .commit beside the build's file, written by the delivery (h9_serverlist.py, build_commit)
+    commit = ""
+    try:
+        with io.open(os.path.join(os.path.dirname(build_file), ".commit"), encoding="ascii", errors="replace") as f:
+            words = f.read().split()
+        if len(words) == 2 and words[0] == build and re.fullmatch(r"[0-9a-f]{40}", words[1]):
+            commit = words[1]
+    except OSError:
+        pass
+
     print()
     try:
         with urllib.request.urlopen(req, timeout=20) as r:
@@ -166,6 +178,19 @@ def main():
         die("Discord said HTTP %s: %s" % (e.code, e.read().decode("utf-8", "replace")[:300]))
     except Exception as e:
         die("could not send: %s" % e)
+
+    # The bot looks at this file and edits the post when GitHub's ClamAV run for that commit is done.
+    try:
+        if commit:
+            with io.open(SCAN + ".tmp", "w", encoding="ascii") as f:
+                f.write(json.dumps({"build": build, "commit": commit, "notes": notes, "posted": int(posted.timestamp()),
+                                    "channel": int(channel), "message": int(data["id"]), "shown": ""}) + "\n")
+            os.replace(SCAN + ".tmp", SCAN)
+        elif os.path.exists(SCAN):
+            os.remove(SCAN)
+        print("ClamAV badge      : %s" % ("the bot adds it when the scan is done" if commit else "none (this build names no commit)"))
+    except (OSError, KeyError, ValueError) as e:
+        print("ClamAV badge      : none (%s)" % e)
 
     # Recorded only after it went, so a failure can simply be run again, and recorded at all so
     # the bot does not post the same build a second time when it next looks.
