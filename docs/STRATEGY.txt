@@ -1341,6 +1341,7 @@ guesses.
   The tank's gunner looks from the front of his sight's box, over the turret roof's front edge: free down to 27 degrees ahead (it was 12, from
   behind the roof, which then filled the lower half of the picture). The gunship's gunner looks from under his gun, free to the gun's 50 degrees
   down (in the cockpit the dash hid what is lower than 15); the man on the command truck's bed over its cab.
+  The artillery's driver looks from his windscreen plate's edge, so the cab does not fill his view with the nose up a slope.
 
 8.10.3 The view, the client and prediction (client.dll: h9_vehicle_view.cpp, h9_vehicle_pred.cpp)
   A seated player's view is his seat's eye (rig.json's eyes; the gunner's turns with the turret) with

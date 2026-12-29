@@ -729,7 +729,7 @@ inline Type MakeArty()
 	t.nWeapons = 1;
 	t.weapons[0] = Wpn("Howitzer", WPN_ARTY, ON_GUN, Make(201, 0, 110), 300, 400, 6.0f, 0, 0, 0.5f, 0);
 	t.nSeats = 2;
-	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(112, 24, 108), Make(98, 24, 58));
+	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(128, 24, 114), Make(98, 24, 58));
 #if H9_HATCH_MODELS
 	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_TURRET, Make(-54, 25, 150.5f), Make(-54, 24, 92), true);
 #else
