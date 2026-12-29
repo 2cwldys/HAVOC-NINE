@@ -1176,8 +1176,10 @@ void CTSGun::MG42Frame()
 #ifndef CLIENT_DLL
 static cvar_t st_aim = {"st_aim", "1", FCVAR_SERVER}; // Strategy: the army guns' attack2 aims; 0: TS's stance
 static cvar_t st_aim_bots = {"st_aim_bots", "1", FCVAR_SERVER}; // the share of a running man's wider cone that a running bot has
+cvar_t st_reach = {"st_reach", "1", FCVAR_SERVER}; // Strategy: rifles, machine guns and sniper rifles reach past TS's 8192 units (common/h9_reach.h, TS_combat.cpp)
 void TSGun_AimInit()
 {
+	CVAR_REGISTER(&st_reach);
 	CVAR_REGISTER(&st_aim);
 	CVAR_REGISTER(&st_aim_bots);
 }

@@ -17,6 +17,10 @@
 #include "game.h"         // g_flWeaponCheat (sv_cheats as the map started)
 #include "h9_gore.h"
 #include "h9_smartlink.h" // H9: a smart gun's miss bent to a lock
+#include "ts_weapon_info.h" // TS_StrategyToolsHere
+#include "../common/h9_reach.h"
+
+extern cvar_t st_reach; // ts_gun.cpp
 
 // @ ShootBulletsPlayer__11CBasePlayerUcG6VectorN22fiii (@0x5f69c, decompile-exact) — fire cShots
 // pellets with the TS spread/falloff/penetration model. Returns the LAST pellet's spread offsets
@@ -61,6 +65,9 @@ Vector CBasePlayer::ShootBulletsPlayer(unsigned char cShots, Vector vecSrc, Vect
 		rbullet = 1;
 
 	const s_ammo_info *ai = get_ammo_info(iCaliber);
+	// H9: on a Strategy map a rifle's round goes on past TS's 8192 (common/h9_reach.h; st_reach)
+	const bool far_ = st_reach.value != 0 && TS_StrategyToolsHere();
+	const float flTravel = h9reach::Of(iCaliber, (float)ai->iMaxTravel, far_);
 
 	if (!rbullet)
 		ClearMultiDamage(); // ONE batch for the whole volley
@@ -73,7 +80,8 @@ Vector CBasePlayer::ShootBulletsPlayer(unsigned char cShots, Vector vecSrc, Vect
 	{
 		// THE PIERCE CONTINUATION (depth 1): one 4096u trace from just past the pierced
 		// surface; falloff on the /30 form regardless of the ammo's range unit.
-		Vector vecEnd = vecSrc + vecDirShooting * 4096.0f;
+		const float flThrough = h9reach::Through(iCaliber, far_); // 4096
+		Vector vecEnd = vecSrc + vecDirShooting * flThrough;
 		UTIL_TraceLine_Expanded(vecSrc, vecEnd, dont_ignore_monsters, ENT(pev), &tr);
 		if (tr.flFraction != 1.0f)
 		{
@@ -89,7 +97,7 @@ Vector CBasePlayer::ShootBulletsPlayer(unsigned char cShots, Vector vecSrc, Vect
 					UTIL_VarArgs("damage(piercing):%f\n", flDamageAmount));
 		}
 		// bubbles = trunc(4096 * fraction / 64): fistp under a chop control word (@0x5fa85)
-		UTIL_BubbleTrail(vecSrc, tr.vecEndPos, (int)(4096.0f * tr.flFraction * 0.015625f));
+		UTIL_BubbleTrail(vecSrc, tr.vecEndPos, (int)(flThrough * tr.flFraction * 0.015625f));
 		ApplyMultiDamage(pev, pev);
 		return vecSpread; // the pierce leg returns its spread param unchanged
 	}
@@ -104,7 +112,7 @@ Vector CBasePlayer::ShootBulletsPlayer(unsigned char cShots, Vector vecSrc, Vect
 		x = cos(ang) * shape;
 		y = sin(ang) * shape;
 		vecDir = vecDirShooting + x * vecSpread.x * vecRight + y * vecSpread.y * vecUp;
-		Vector vecEnd = vecSrc + vecDir * (float)ai->iMaxTravel; // +0x14 (8192)
+		Vector vecEnd = vecSrc + vecDir * flTravel; // +0x14 (8192)
 
 		if (!rbullet)
 		{
@@ -113,7 +121,7 @@ Vector CBasePlayer::ShootBulletsPlayer(unsigned char cShots, Vector vecSrc, Vect
 			// H9: a smart gun's miss is bent to a Smart Link lock (h9_smartlink.cpp, rets_api v12 SetSmartLocks): vecDir and tr
 			// become the bent shot's and its damage a share of the gun's; the rest of the block runs on them as on any hit
 			float flPelletDamage = flDamage;
-			H9Smart_Bend(this, vecSrc, vecDir, tr, flPelletDamage, (float)ai->iMaxTravel);
+			H9Smart_Bend(this, vecSrc, vecDir, tr, flPelletDamage, flTravel);
 			if (tr.flFraction != 1.0f)
 			{
 				CBaseEntity *pEntity = CBaseEntity::Instance(tr.pHit);
@@ -155,7 +163,7 @@ Vector CBasePlayer::ShootBulletsPlayer(unsigned char cShots, Vector vecSrc, Vect
 		// bubbles = trunc(max travel * fraction / 64), on the x87 stack (exact in double) and chopped
 		// (fistp, @0x5fffb)
 		UTIL_BubbleTrail(vecSrc, tr.vecEndPos,
-			(int)((double)ai->iMaxTravel * tr.flFraction * 0.015625));
+			(int)((double)flTravel * tr.flFraction * 0.015625));
 	}
 
 	if (!rbullet)

@@ -36,6 +36,9 @@
 #include "game.h"        // g_flWeaponCheat (sv_cheats as the map started)
 #include "h9_vehicle.h" // H9Veh_RiderTrace, H9Veh_BlastShare
 #include "ts_gamerules.h" // TSGameRules->m_iSrvRealBullet (Think's step interval)
+#include "../common/h9_reach.h"
+
+extern cvar_t st_reach; // ts_gun.cpp: how far a round goes on a Strategy map
 
 CBulletManager g_BulletManager; // the original embeds this in CTSGameRules (+0x1864); one instance.
 int glast_weaponid = -1; // @0x10100c (this TU, static-init -1 — V21 resolved from the .data image)
@@ -122,7 +125,7 @@ void CBulletManager::FireBullet(CBasePlayer *owner, const Vector &src, const Vec
 			if (mode != 2 && TS_IsSmartWeapon(b.weaponId))
 			{
 				float scale = 1.0f;
-				CBaseEntity *target = H9Smart_SlowTarget(owner, src, dir, (float)get_ammo_info(caliber)->iMaxTravel, &scale);
+				CBaseEntity *target = H9Smart_SlowTarget(owner, src, dir, h9reach::Of(caliber, (float)get_ammo_info(caliber)->iMaxTravel, st_reach.value != 0 && TS_StrategyToolsHere()), &scale);
 				if (target)
 				{
 					b.target = target;

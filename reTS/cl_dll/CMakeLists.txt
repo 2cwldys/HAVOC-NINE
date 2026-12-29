@@ -973,6 +973,13 @@ add_executable(aim_test EXCLUDE_FROM_ALL
 	../common/h9_aim.h)
 set_target_properties(aim_test PROPERTIES CXX_STANDARD 17)
 
+# How far a round goes on a Strategy map (common/h9_reach.h).
+#   cmake --build <dir> --target reach_test --config Release, then run reach_test
+add_executable(reach_test EXCLUDE_FROM_ALL
+	tests/reach_test.cpp
+	../common/h9_reach.h)
+set_target_properties(reach_test PROPERTIES CXX_STANDARD 17)
+
 # How the army guns move in the hands (h9_gunmotion.h): the same at any frame rate, small, back to rest, all but still while aimed.
 #   cmake --build <dir> --target gunmotion_test --config Release, then run gunmotion_test
 add_executable(gunmotion_test EXCLUDE_FROM_ALL
