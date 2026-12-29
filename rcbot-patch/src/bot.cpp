@@ -522,6 +522,7 @@ namespace
 	constexpr float OBJ_WPT_Z_RANGE = 72.0f;          // a ring's waypoints lie within this of its floor and that height
 	constexpr float OBJ_RING_WPT_SHARE = 0.6f;        // a ring's waypoints lie within this share of its radius, as far as a bot counts as at it
 	constexpr float OBJ_GUARD_RADIUS = 192.0f;        // how near its flag a guard stands
+	constexpr float OBJ_TOWARD_RANGE = 6000.0f;      // and the nearest one to an order's mark, at most this far (CHANGE 58)
 	constexpr float OBJ_NEAR_WPT_RANGE = 400.0f;      // the nearest waypoint to a mark with none inside, at most this far
 	constexpr float OBJ_HERE_SHARE = 0.6f;            // a bot is at a ring when this share of its radius from the middle
 	constexpr float OBJ_STRAIGHT_FLAT = 160.0f;       // within this across the floor a bot walks straight to its mark
@@ -532,6 +533,7 @@ namespace
 	constexpr float OBJ_HUNT_CLOSE = 64.0f;           // a hunter stops this near the carrier it hunts
 	constexpr float OBJ_RETRACK_MOVE = 300.0f;        // a carrier that moved this far since a path was asked for needs a new one
 	constexpr float OBJ_ASK_AGAIN = 2.0f;             // seconds before a bot asks for another path
+	constexpr float OBJ_ASK_FAR = 2.0f;               // and before one sent far, whose asks are spent, asks anew (CHANGE 58)
 	constexpr int OBJ_ASKS_PER_MARK = 3;              // paths a bot asks for toward one mark before it just walks
 	constexpr float OBJ_PROGRESS_DISTANCE = 64.0f;    // walking straight, this far from where it last got to is progress
 	constexpr float OBJ_OFF_FAR = 3000.0f;            // OFF THE WAYPOINTS (CHANGE 36): the nearest waypoint is looked for this far
@@ -802,6 +804,7 @@ namespace
 		bool bOff = false;                 // none is: no path can start here, it walks straight
 		bool bOffAlt = false;              // to the other of the two places it can walk to: the mark, or the nearest waypoint
 		int iOffWpt = -1;                  // that waypoint
+		bool bNowhere = false;             // its straight walk got nowhere: a path, though its waypoint lies behind it (CHANGE 58)
 		float fNextLook = 0.0f;            // when it looks for a drop ahead again
 		Vector vOffTo = Vector(0, 0, 0);   // where it walks to until then
 	};
@@ -1105,6 +1108,31 @@ namespace
 			iWpt = WaypointLocations.NearestWaypoint(vPlace, OBJ_NEAR_WPT_RANGE, -1, false, false, true);
 
 		return iWpt;
+	}
+
+	// The waypoint nearest an order's mark, however far (CHANGE 58): there are places with none for 2700 units, and a bot sent to one of them
+	// asked for no path at all and ran straight at it from where it was, into the wall of its own base.
+	int ObjWaypointToward(const Vector& vPlace)
+	{
+		int iBest = ObjNearestWaypoint(vPlace);
+
+		if (iBest != -1)
+			return iBest;
+
+		float fBest = OBJ_TOWARD_RANGE;
+
+		for (int i = 0; i < num_waypoints; i++)
+		{
+			const float f = ObjWaypointUsable(i) ? (WaypointOrigin(i) - vPlace).Length() : fBest;
+
+			if (f < fBest)
+			{
+				fBest = f;
+				iBest = i;
+			}
+		}
+
+		return iBest;
 	}
 
 	// The waypoints a bot may stand on in the ring around a row's mark: up to OBJ_RING_WPTS of those within fHold across the
@@ -7819,6 +7847,7 @@ bool CBot::ObjLookForNewTasks(const int iSchedule)
 		st.fNextAsk = 0.0f;
 		st.bHere = false;
 		st.bWalking = false;
+		st.bNowhere = false;
 
 		AddTask(CBotTask(BOT_TASK_TS_OBJECTIVE, iSchedule));
 		return true;
@@ -8339,7 +8368,7 @@ void CBot::ObjRunTask(bool& bDone)
 			iGoal = world.iWpt[iRing][iIndex % nGoals];
 		}
 		else if (bNearestNow)
-			iGoal = ObjNearestWaypoint(vMark);
+			iGoal = st.bCmd ? ObjWaypointToward(vMark) : ObjNearestWaypoint(vMark);
 		else
 			iGoal = iNearWpt;
 
@@ -8418,7 +8447,7 @@ void CBot::ObjRunTask(bool& bDone)
 
 			if (bAsk)
 			{
-				iGoal = ObjNearestWaypoint(vMark);
+				iGoal = st.bCmd ? ObjWaypointToward(vMark) : ObjNearestWaypoint(vMark);
 				st.vPathFor = vMark;
 			}
 		}
@@ -8428,10 +8457,16 @@ void CBot::ObjRunTask(bool& bDone)
 		// already at that waypoint: nothing to walk to by path
 		if (iGoal < 0 || objplan::flatDist(WaypointOrigin(iGoal).x, WaypointOrigin(iGoal).y, vOrigin.x, vOrigin.y) <= OBJ_AT_GOAL)
 			bAsk = false;
+
+		// nearer its mark than that waypoint is: the path would lead back (CHANGE 58), unless it got nowhere from here
+		if (bAsk && st.bCmd && !st.bNowhere && !detour::pathHelps((WaypointOrigin(iGoal) - vMark).Length2D(), fFlat))
+			bAsk = false;
 	}
 
 	if (bAsk)
 	{
+		st.bNowhere = false;
+
 		if (!bTrack)
 			st.iGoalWpt = iGoal;
 
@@ -8492,6 +8527,13 @@ void CBot::ObjRunTask(bool& bDone)
 	else
 		SetMoveVector(vMark);
 
+	// a far mark is no straight walk (CHANGE 58): bots whose three asks had failed ran to and fro along the base's wall, and that was progress
+	if (st.bCmd && !bOff && !bNearMark && fFlat > OBJ_OFF_STRAIGHT && st.nAsks >= OBJ_ASKS_PER_MARK && fNow >= st.fNextAsk + OBJ_ASK_FAR)
+	{
+		st.iGoalWpt = -1;
+		st.nAsks = 0;
+	}
+
 	if (!st.bWalking)
 	{
 		st.bWalking = true;
@@ -8513,6 +8555,7 @@ void CBot::ObjRunTask(bool& bDone)
 			st.fNextAsk = fNow + OBJ_ASK_AGAIN;
 			st.bWalking = false;
 			st.bOffAlt = !st.bOffAlt;
+			st.bNowhere = true;
 
 			if (bOff)
 				g_Off.nNowhere++;

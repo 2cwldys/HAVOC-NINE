@@ -490,6 +490,8 @@ test("packs: fives by the way they have to go, only who is ahead waits, and the 
   assert.equal(R.StAp_PackWaits(20, 5, 1, 0), false, "not with an enemy near");
   assert.deepEqual([R.StAp_PackNeed(5, 25), R.StAp_PackNeed(5, 7), R.StAp_PackNeed(14, 25)], [8, 5, 14]);
   assert.deepEqual([R.StAp_PackSecond(8, 20, 5), R.StAp_PackSecond(8, 13, 5), R.StAp_PackSecond(8, 11, 5), R.StAp_PackSecond(9, 20, 14)], [8, 5, 0, 6]);
+  // on a leg of his way only while he walks to a place near its end: not who stands in the yard beside it
+  assert.deepEqual([R.StAp_LegGoes(true, 200), R.StAp_LegGoes(true, 600), R.StAp_LegGoes(false, 0)], [true, false, false]);
   assert.deepEqual([R.StAp_PackGoes(8, 8, 98, 98), R.StAp_PackGoes(7, 8, 150, 98), R.StAp_PackGoes(12, 8, 60, 98)], [true, false, false]);
   assert.deepEqual([R.StAp_PackBuilders(13, 39), R.StAp_PackBuilders(2, 39), R.StAp_PackBuilders(4, 6)], [7, 2, 2]);
   assert.deepEqual([R.StAp_PackBails(10, 1, false, 0), R.StAp_PackBails(10, 1, true, 3000), R.StAp_PackBails(10, 2, true, 9000), R.StAp_PackBails(10, 0, false, 0), R.StAp_PackBails(30, 3, false, 0)], [true, false, true, false, false]);

@@ -395,6 +395,8 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     the side can send, and once its patience is over it no longer waits for nearly half of everybody when that force is there. A second group takes only the men the attack can spare beyond that, four at the least, and a fifth of the side's people
     build at the same time at the most (it was a third). A VEHICLE THAT WILL NOT LAST: with 15 per cent of its hull or less, an enemy in reach, and no
     pad within 5000 units that it is on its way to, its AI crew gets out and fights on foot. 0: as before.
+    LEGS (always): a soldier walks a long way leg by leg. One who stood within 500 units of the leg's end was taken to be there already, so whoever
+    came out of a barracks near a point of the way, or halted beside one, stood there for the rest of the attack. Only who walks to it is now.
     TOGETHER (compiled and the rules tested, not tried in a game). The men of an attack wait for each other on the way to its rally point (st_ai_march)
     and before the target. LATE ONES (st_ai_groups 1): men who come back while the attack is in follow it three together, or once the first of them
     has waited 25 seconds, not one by one into the enemy's fire; they wait where they came back. HELP (st_ai_help 1): when one of its people, a

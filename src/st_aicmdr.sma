@@ -1223,6 +1223,12 @@ bool:field_leg(f, const Float:from[3], Float:reach, Float:out[3], &bool:last, e 
 		last = false;
 		good = good > 3 ? good / 2 : good - 1;
 	}
+	if (e && good == 0 && ways > 1)
+	{
+		// he stands on the way already: its next place, or the leg would end where it begins
+		node_at(way[0], at);
+		good = flat(from, at) < 120.0 ? 1 : 0;
+	}
 	node_at(way[good], out);
 	return true;
 }
@@ -8128,7 +8134,7 @@ bool:send(e, kind, const Float:at[3], target, f, Float:slack = 250.0)
 {
 	new Float:to[3];
 	to = at;
-	new want = kind, aim = target;
+	new want = kind, aim = target, bool:legged;
 	new role = g_role[e];
 	if (f < SA_FIELDS && ((e > g_maxplayers && role != SA_R_DRIVE) || (e <= g_maxplayers && get_gametime() < g_sshort[e] && (role == SA_R_OP || role == SA_R_FLANK || role == SA_R_RES || role == SA_R_SECOND))))
 	{
@@ -8149,6 +8155,7 @@ bool:send(e, kind, const Float:at[3], target, f, Float:slack = 250.0)
 			{
 				want = ST_ORDER_ATTACKMOVE;
 				aim = 0;
+				legged = true;
 				g_rarg[e] = f + 1;
 			}
 			else if (!last)
@@ -8161,6 +8168,7 @@ bool:send(e, kind, const Float:at[3], target, f, Float:slack = 250.0)
 				}
 				want = ST_ORDER_ATTACKMOVE;
 				aim = 0;
+				legged = true;
 				g_rarg[e] = f + 1;
 			}
 			else
@@ -8169,7 +8177,16 @@ bool:send(e, kind, const Float:at[3], target, f, Float:slack = 250.0)
 			}
 		}
 	}
-	if (has_order(e, want, to, slack))
+	new s, order, Float:pt[3], groups;
+	if (legged && st_unit_info(e, s, order, pt, groups))
+	{
+		// who stands somewhere near a leg's end is not on his way: soldiers of an attack stood in the barracks' yard for all of it
+		if (StAp_LegGoes(order == ST_ORDER_ATTACKMOVE, floatround(flat(pt, to))))
+		{
+			return false;
+		}
+	}
+	else if (has_order(e, want, to, slack))
 	{
 		return false;
 	}

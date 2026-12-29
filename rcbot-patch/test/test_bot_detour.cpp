@@ -82,6 +82,8 @@ extern "C" int run()
 		}
 		is(walk(b, m, { -900, 0 }, { 950, 30 }) > 0.0f, "through a random base");
 	}
+	is(pathHelps(2700, 8500) && pathHelps(300, 300), "far off, the path to the nearest waypoint helps");
+	is(!pathHelps(2700, 2700) && !pathHelps(2700, 1200), "past it, it would lead him back");
 	std::printf("detour: %d checks, %d failed\n", n, bad);
 	return bad;
 }

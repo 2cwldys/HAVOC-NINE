@@ -203,6 +203,13 @@ namespace detour
 		float slowSince = 0.0f, sideTo = 0.0f;   // held up by one of its own: since when, and until when it walks past him
 	};
 
+	// Whether a path to the waypoint nearest a mark brings him on: it is at the mark (within 400 units), or nearer it than he is. wpt, he: how
+	// far each is from the mark.
+	inline bool pathHelps(const float wpt, const float he)
+	{
+		return wpt <= 400.0f || wpt + 100.0f < he;
+	}
+
 	// Two men who walk into each other: each goes past on his own right for a moment, so they do not dance.
 	constexpr float HELD = 0.35f, PAST = 0.6f, PAST_BY = 55.0f;
 }

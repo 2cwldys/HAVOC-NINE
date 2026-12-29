@@ -1787,9 +1787,15 @@ from a gun that still swung because its man ran, and at refineries nobody had to
    (CHANGE 51), the launcher and a door in the way keep their own rules. A building it has no order to attack: within 500 units only, 1200 before.
 5. BURSTS of the army guns (54 to 59) end when the spread is wider than 16 units at the target, or 1.6 times the first round's, and the pause is long
    enough for it to close. TS's own guns as in CHANGE 56.
-All on Strategy's maps alone.
+6. THE WAY TO A PLACE WITH NO WAYPOINT NEAR: Rustwater has places 2700 units from the nearest one, and an attack's rally point may lie there. A bot
+   under an order asked for no path at all then and ran straight at it from its base, into the wall, to and fro. It takes the path to the waypoint
+   nearest the place now (ObjWaypointToward) and walks the rest; past that waypoint it is not sent back to it, unless it got nowhere. Three failed
+   asks for a far place are asked again after 4 seconds.
+4 also counts here: men crouch behind sandbags, and where the line to the chest is blocked it aims at the head; a round that would end more than 18 units
+short of him is not fired.
+All on Strategy's maps alone (6: whoever is under a commander's order, which is Strategy).
 
-Tested: test_bot_detour.cpp (313 checks) and test_bot_fight.cpp (761), 0 failed. @@NUMBERS@@
+Tested: test_bot_detour.cpp (315 checks) and test_bot_fight.cpp (761), 0 failed. @@NUMBERS@@
 Not tried with real players.
 
 ===============================================================================

@@ -1248,6 +1248,13 @@ stock bool:StAp_PackWaits(steps, gap, foes, waited)
 	return steps >= 4 && gap >= 3 && foes <= 0 && waited < 12;
 }
 
+/// Whether a man is on the leg of his way he would be given now: he walks (an attack move) to a place near its end. Whoever stands or defends near it is
+/// not, however near it is.
+stock bool:StAp_LegGoes(bool:walks, dist)
+{
+	return walks && dist <= 250;
+}
+
 /// The force an attack goes with: ST_PACK_FORCE, or six of ten where the side has no more to send.
 stock StAp_PackNeed(need, force)
 {
