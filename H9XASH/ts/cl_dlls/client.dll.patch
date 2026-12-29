@@ -3746,3 +3746,8 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    The plate over it, and the line under the crosshair, said "Truck" (h9_vehicle_view.cpp, H9Veh_TitleOf). The supply truck is a type of its own.
    BUILT 2026-12-29 (4803584 bytes): client.dll SHA256
    9ECE71EDDDA31F5C1FA606F6B687D5540C69F9EA202D4FF63B2A8D1E8CE177D4.
+
+405. Built for 1.76 (2026-12-29)
+   Nothing new in it: the version details say 1.76.
+   BUILT 2026-12-29 (4803584 bytes): client.dll SHA256
+   465D81957EDF44F3FADFCFC14934305883447FA372909F0604E3BCBFD3A6DED8.
