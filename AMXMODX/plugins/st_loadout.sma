@@ -469,6 +469,8 @@ claim()
 		g_have_bld ? "read from the core" : "not found: the core has no st_building_info yet");
 }
 
+new g_look_tab[KIT_SLOTS], g_look_page[KIT_SLOTS], Float:g_did_at[KIT_SLOTS];   // the window's page he looks at, and when he last chose in it
+
 public st_phase_changed(old, now)
 {
 	if (!active())
@@ -484,6 +486,20 @@ public st_phase_changed(old, now)
 			if (valid_id(id) && !is_user_bot(id) && player_side(id) >= 1)
 			{
 				open_window(id);
+			}
+		}
+	}
+	if (now == ST_PHASE_PLAY)
+	{
+		// the match runs: the window the countdown opened goes by itself, or a player who does not know it stands blind behind it. It
+		// stays for whoever is choosing in it, and M brings it back
+		new Float:t = get_gametime();
+		for (new id = 1; id < KIT_SLOTS; id++)
+		{
+			remove_task(KIT_TASK_OPEN + id);
+			if (valid_id(id) && !is_user_bot(id) && has_window(id) && g_look_tab[id] == ST_TAB_LOADOUT && g_look_page[id] == 0 && t - g_did_at[id] > 3.0)
+			{
+				st_menu_close(id);
 			}
 		}
 	}
@@ -2826,6 +2842,8 @@ public st_menu_build(id, tab, page)
 	{
 		return;
 	}
+	g_look_tab[id] = tab;
+	g_look_page[id] = page;
 	if (tab == ST_TAB_LOADOUT)
 	{
 		if (page == 1)
@@ -3033,6 +3051,7 @@ public st_menu_do(id, tab, page, ent, const action[])
 	{
 		return;
 	}
+	g_did_at[id] = get_gametime();
 	new msg[80];
 	if (tab == -1)
 	{

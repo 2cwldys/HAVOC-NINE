@@ -2374,7 +2374,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     opened it each time a player waited to spawn, over the Strategy window.
   * A kit has four slots: PRIMARY, SECONDARY, GADGET and ARMOUR. Each class has a default kit, which is
     today's class line, and choices that research unlocks. Kits are free (4.3).
-  * The kit window, an H9 VGUI window, opens at the countdown, at death (for the next spawn), at an Armory
+  * The kit window, an H9 VGUI window, opens at the countdown (and goes as the match runs, unless he is choosing in it), at death (for the next spawn), at an Armory
     and on .loadout.
   * CLASSES ARE PICKED ONLY THERE (its Loadout tab). ts_matchmode's siege class menu never shows on a Strategy map, with the
     match mode as it is on main: it offers that menu only to someone on a side without a class in its record (or to anyone under
