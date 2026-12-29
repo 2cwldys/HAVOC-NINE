@@ -257,6 +257,7 @@ new bool:g_bled[ST_SIDES + 1], Float:g_bled_told[ST_SIDES + 1], g_bled_for[ST_SI
 new bool:g_had_barracks[ST_SIDES + 1];    // it has had one in this match
 new g_edge[ST_SIDES + 1], g_edge_for[ST_SIDES + 1];   // how near its base is to the end, as last said (score_edge)
 new Float:g_edge_told[ST_SIDES + 1];
+#define ST_SCORE_JOINS     90              // seconds of play in which players who come raise both sides' tickets (score_joins)
 #define ST_BLEED_SETTLES  4               // seconds a change of the bleeding lasts before it is said: a zone in the balance goes to and fro
 #define ST_BLEED_AGAIN    60.0            // seconds between two such lines to a side
 #define ST_LEAD_AGAIN     60.0            // seconds between two changes of the lead that are said
@@ -582,8 +583,8 @@ public plugin_init()
 	g_cv_win_hold       = register_cvar("st_win_hold",               "60");
 	g_cv_timelimit      = register_cvar("st_timelimit",              "0");
 	g_cv_win_mode       = register_cvar("st_win_mode",               "0");     // 1: match tickets, the base and a time limit (13.0); 0: total victory
-	g_cv_sc_base        = register_cvar("st_match_tickets",          "150");
-	g_cv_sc_per         = register_cvar("st_match_tickets_perplayer", "5");
+	g_cv_sc_base        = register_cvar("st_match_tickets",          "60");
+	g_cv_sc_per         = register_cvar("st_match_tickets_perplayer", "3");
 	g_cv_sc_death       = register_cvar("st_match_death",            "1");
 	g_cv_sc_bleed       = register_cvar("st_match_bleed",            "2");
 	g_cv_sc_after       = register_cvar("st_match_bleed_after",      "180");
@@ -1888,8 +1889,7 @@ start_countdown()
 	set_phase(ST_PHASE_COUNTDOWN);
 	if (g_rules == ST_RULES_SCORE)
 	{
-		note(ST_TO_ALL, ST_NK_MATCH, ST_NL_INFO, 0, "Tickets", "", "Each side has %d. Each death costs %d; the side with fewer zones keeps losing more.", g_score_start,
-			max(get_pcvar_num(g_cv_sc_death), 0));
+		note(ST_TO_ALL, ST_NK_MATCH, ST_NL_INFO, 0, "Tickets", "", "Each death costs your side %d; the side with fewer zones keeps losing more.", max(get_pcvar_num(g_cv_sc_death), 0));
 	}
 }
 
@@ -3581,6 +3581,27 @@ score_begin()
 	}
 }
 
+/// The first seconds of play: people and bots still come in. Both sides get what they would have begun with, the same for each.
+score_joins()
+{
+	new players = 0;
+	for (new s = 1; s <= St_Sides(); s++)
+	{
+		players = max(players, side_players(s));
+	}
+	new more = St_ScoreStart(get_pcvar_num(g_cv_sc_base), get_pcvar_num(g_cv_sc_per), players) - g_score_start;
+	if (more <= 0)
+	{
+		return;
+	}
+	g_score_start += more;
+	for (new s = 1; s <= St_Sides(); s++)
+	{
+		g_score[s] += g_out[s] ? 0 : more;
+		g_score_was[s] = g_score[s];
+	}
+}
+
 /// Takes tickets from a side (negative: gives), never below 0.
 score_take(side, amount)
 {
@@ -3625,6 +3646,14 @@ score_best()
 score_tick(Float:now)
 {
 	new sides = St_Sides(), secs = floatround(now - g_play_start, floatround_floor), most = 0, reasons = 0, fell = 0;
+	if (secs <= ST_SCORE_JOINS)
+	{
+		score_joins();
+		if (secs == ST_SCORE_JOINS)
+		{
+			log_amx("[STRATEGY] score: %d tickets a side to begin with, %d and %d players.", g_score_start, side_players(1), side_players(2));
+		}
+	}
 	for (new s = 1; s <= sides; s++)
 	{
 		most = g_out[s] ? most : max(most, zones_of(s));
