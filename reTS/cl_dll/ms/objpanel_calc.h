@@ -274,6 +274,8 @@ inline const KeyDef* KeyDefs(int& count)
 		{"arp_storegun", "Store weapon", IN_ROLEPLAY, "/store"},
 		{"messagemode", "Chat", IN_BOTH, nullptr},
 		{"+showscores", "Scoreboard", IN_BOTH, nullptr},
+		{"h9_mouse", "Free the mouse", IN_BOTH, "N"},
+		{"h9_minimize", "Minimize a window", IN_BOTH, nullptr},
 	};
 	count = (int)(sizeof(k) / sizeof(k[0]));
 	return k;

@@ -54,11 +54,6 @@ if ! HERE=$(cd -- "$(dirname -- "$SELF")" 2>/dev/null && pwd); then
 fi
 cd -- "$HERE" || exit 1
 
-# With no ts/config.cfg yet, the game starts from TS's stock binds and settings in
-# ts/config.stock.cfg. A config.cfg that exists is the player's own (it holds their id) and is
-# never replaced.
-if [ ! -e ts/config.cfg ] && [ -f ts/config.stock.cfg ]; then cp -- ts/config.stock.cfg ts/config.cfg; fi
-
 EXE='HAVOC 9.exe'
 NET_BANNER='// Written by h9_networking.ps1 from networking.ini on every launch. Do not edit here.'
 
@@ -342,7 +337,7 @@ pick_from_list() {
 prepare_menu() {
 	local chosen
 	# Xash has no "mp3 on"; "mp3 loop" alone starts the track. The volume is the player's
-	# own MP3Volume (ts/userconfig.cfg sets it), so nothing here sets it.
+	# own MP3Volume (ts/config.cfg keeps it), so nothing here sets it.
 	pick_from_list ts/menu_music.txt equilibrium.mp3; chosen=$REPLY
 	{ printf 'mp3 loop sound/music/%s\r\n' "$chosen" > ts/menu_music_resolved.cfg; } 2>/dev/null ||
 		say_warn 'could not write ts/menu_music_resolved.cfg.'

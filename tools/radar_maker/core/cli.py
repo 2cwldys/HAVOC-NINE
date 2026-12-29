@@ -16,7 +16,7 @@ def parser():
                                  "<map>.spr and <map>.txt (what the game loads from gfx\\overviews) and <map>_overview.png.")
     ap.add_argument("maps", nargs="+", help=".bsp or .map files")
     ap.add_argument("--out", help="write there instead of beside the map")
-    ap.add_argument("--install", action="store_true", help="also copy the .spr and .txt into <game>\\gfx\\overviews")
+    ap.add_argument("--install", action="store_true", help="also copy the .spr and .txt (and a level's pictures and .lvl) into <game>\\gfx\\overviews")
     ap.add_argument("--game", help="the mod folder for --install (default: the map's own when it is in <mod>\\maps, else the H9XASH\\ts "
                                    "this program sits in); its WADs are searched too")
     ap.add_argument("--size", type=int, default=1024, choices=overview.SIZES, help="pixels a side (default 1024)")
@@ -26,7 +26,8 @@ def parser():
     v.add_argument("--interiors", dest="view", action="store_const", const="cutaway",
                    help="the cutaway (the default for a .bsp): the highest floor players reach, walls as dark lines, roofs as a veil")
     v.add_argument("--roofs", dest="view", action="store_const", const="roofs", help="the map as from the sky: roofs, not what is under them")
-    ap.add_argument("--floors", action="store_true", help="also <map>_level0.png, _level1.png ...: one picture per storey players reach")
+    ap.add_argument("--floors", action="store_true", help="one picture per level too, for a map whose places lie over one another: "
+                                                               "<map>_l0.spr, _l1.spr ... (and _level0.png ...), and <map>.lvl, which tells the game what is where")
     ap.add_argument("--level", type=int, help="the sprite shows storey n (0 the lowest) instead of the cutaway")
     ap.add_argument("--edge", type=float, help="half the square's side, in units (default: the map's extent and a margin)")
     ap.add_argument("--centre", "--center", dest="centre", help='the square\'s middle, "x,y" (default: the map\'s middle); "origin" '

@@ -88,6 +88,7 @@ new const FC_CHANNELS[] = { 0, 6, 7 };
 new g_slot_owner[FC_SLOTS];        // which player is in each slot, 0 for free
 new Float:g_slot_until[FC_SLOTS];  // when their words come down
 new g_slot_text[FC_SLOTS][128];
+new bool:g_slot_shout[FC_SLOTS];       // a shout: in yellow, and seen from twice as far
 new g_slot_lines[FC_SLOTS];        // the words' lines, 1 or 2
 new g_slot_width[FC_SLOTS];        // the longer line's length, in characters
 new Float:g_slot_top[FC_SLOTS][2]; // the talker's head above his origin, standing and ducking (head_tops)
@@ -132,9 +133,10 @@ new g_fw_afp = -1;                 // the AddToFullPack pre hook: only while som
  *
  *   byte    the speaker's slot
  *   byte    flags: bit 0 (FC_MSG_F_TEAM) says it was a team line; bit 1 (FC_MSG_F_ACTION) that it is an action, ARP's /me
- *           on a roleplay map, which the client draws in red
+ *           on a roleplay map, which the client draws in red; bit 2 (FC_MSG_F_SHOUT) that it is shouted, ARP's /shout: in yellow;
+ *           bit 3 (FC_MSG_F_LOOC) that it is out of character to those around, ARP's //: "(LOOC)" over the words
  *   short   how long the line stays, in tenths of a second; 0 takes the speaker's line down
- *   short   how far away it shows, in units (fc_range)
+ *   short   how far away it shows, in units (fc_range; a shout twice that)
  *   byte    the top of the speaker's head above his origin standing, in units (head_tops)
  *   byte    the same ducking
  *   string  the words: h9_floatchat_bubble_maxchars at most, never broken into lines
@@ -156,6 +158,8 @@ new g_fw_afp = -1;                 // the AddToFullPack pre hook: only while som
  */
 #define FC_MSG_F_TEAM        1
 #define FC_MSG_F_ACTION      2
+#define FC_MSG_F_SHOUT       4
+#define FC_MSG_F_LOOC        8
 #define FC_BUBBLE_RAW        152    // the most bytes of words sent in one H9Say
 #define FC_BUBBLE_MAXCHARS_MAX 150
 #define FC_BUBBLE_HOLD_MAX   30.0
@@ -1005,6 +1009,73 @@ public cmd_say(id)
 		return PLUGIN_CONTINUE;
 	}
 
+	// ARP's /shout (/s): "!! WORDS !!" in yellow over his head, seen from twice as far, as it is heard twice as far. For a game that
+	// cannot draw the words, the hudmessage has them.
+	skip = equali(said, "/shout ", 7) ? 7 : (equali(said, "/s ", 3) ? 3 : 0);
+	if (skip && (fc_roleplay_map() || fc_arp_chat()))
+	{
+		if (get_pcvar_num(g_cv_words))
+		{
+			new rest[192], loud[FC_BUBBLE_RAW + 4], wrapped[FC_BUBBLE_RAW + 12], slines, swidth;
+			copy(rest, charsmax(rest), said[skip]);
+			trim(rest);
+			if (get_pcvar_num(g_cv_hud))
+			{
+				// room for the marks: six characters
+				fc_tidy(rest, loud, 118, slines, swidth, clamp(get_pcvar_num(g_cv_maxchars), FC_MAXCHARS_MIN, FC_MAXCHARS_MAX) - 6, true);
+				if (loud[0])
+				{
+					fc_upper(loud);
+					formatex(wrapped, charsmax(wrapped), "!! %s !!", loud);
+					take_slot(id, wrapped, slines, swidth + 6, true);
+				}
+			}
+			if (get_pcvar_num(g_cv_bubble))
+			{
+				fc_tidy(rest, loud, charsmax(loud), slines, swidth, clamp(get_pcvar_num(g_cv_bubble_maxchars), FC_MAXCHARS_MIN, FC_BUBBLE_MAXCHARS_MAX) - 6, false);
+				if (loud[0])
+				{
+					fc_upper(loud);
+					formatex(wrapped, charsmax(wrapped), "!! %s !!", loud);
+					send_bubble_words(id, wrapped, false, false, true);
+				}
+			}
+		}
+		return PLUGIN_CONTINUE;
+	}
+
+	// ARP's // is out of character for those around: the words over his head as any line, with "(LOOC)" above them. Nobody's voice says them
+	// (h9_tts leaves every line that starts with / alone).
+	if (said[0] == '/' && said[1] == '/' && (fc_roleplay_map() || fc_arp_chat()))
+	{
+		new rest[192];
+		copy(rest, charsmax(rest), said[2]);
+		trim(rest);
+		if (rest[0] && get_pcvar_num(g_cv_words))
+		{
+			new words[FC_BUBBLE_RAW + 4], olines, owidth;
+			if (get_pcvar_num(g_cv_hud))
+			{
+				new wrapped[136];
+				fc_tidy(rest, words, 118, olines, owidth, clamp(get_pcvar_num(g_cv_maxchars), FC_MAXCHARS_MIN, FC_MAXCHARS_MAX), true);
+				if (words[0])
+				{
+					formatex(wrapped, charsmax(wrapped), "(LOOC)^n%s", words);
+					take_slot(id, wrapped, olines + 1, max(owidth, 6));
+				}
+			}
+			if (get_pcvar_num(g_cv_bubble))
+			{
+				fc_tidy(rest, words, charsmax(words), olines, owidth, clamp(get_pcvar_num(g_cv_bubble_maxchars), FC_MAXCHARS_MIN, FC_BUBBLE_MAXCHARS_MAX), false);
+				if (words[0])
+				{
+					send_bubble_words(id, words, false, false, false, true);
+				}
+			}
+		}
+		return PLUGIN_CONTINUE;
+	}
+
 	// Team chat is ARP's out-of-character chat where ARP runs (ARP_TalkArea): nobody says it, so it is not over his head.
 	new verb[12];
 	read_argv(0, verb, charsmax(verb));
@@ -1049,6 +1120,18 @@ public cmd_say(id)
 		}
 	}
 	return PLUGIN_CONTINUE;
+}
+
+/// A shout is in capitals (fc_tidy sets a line of capitals in sentence case). The letters of ASCII alone: the rest is UTF-8.
+fc_upper(text[])
+{
+	for (new i = 0; text[i]; i++)
+	{
+		if (text[i] >= 'a' && text[i] <= 'z')
+		{
+			text[i] -= 32;
+		}
+	}
 }
 
 /// Whether this map is a roleplay one, by the rule ts_matchmode and ARP_Core use: rp_ or tsrp_ at the start of its name, or
@@ -1219,7 +1302,7 @@ fc_tidy(const said[], out[], len, &lines, &width, maxc, bool:split)
  * Replacing their own first matters: without it somebody talking quickly holds two of the
  * three slots and crowds everyone else out of the only channels we have.
  */
-take_slot(id, const text[], lines, width)
+take_slot(id, const text[], lines, width, bool:shout = false)
 {
 	new Float:now = get_gametime();
 	// fc_hold, and a little longer for a longer line
@@ -1250,6 +1333,7 @@ take_slot(id, const text[], lines, width)
 	g_slot_owner[pick] = id;
 	g_slot_until[pick] = now + hold;
 	copy(g_slot_text[pick], charsmax(g_slot_text[]), text);
+	g_slot_shout[pick] = shout;
 	g_slot_lines[pick] = lines;
 	g_slot_width[pick] = width;
 	head_tops(id, g_slot_top[pick]);
@@ -1263,6 +1347,14 @@ take_slot(id, const text[], lines, width)
 
 /* ---- the words for a client that draws them ------------------------------ */
 
+/// Two players of different instances (the Duel mode, reTS dlls/h9_instance.h): neither sees the other, so neither gets the other's words.
+/// Bit 30 is nobody's group: whoever has it is by himself.
+bool:fc_apart(a, b)
+{
+	new ga = pev(a, pev_groupinfo), gb = pev(b, pev_groupinfo);
+	return a != b && ga != 0 && gb != 0 && (ga & gb & ~(1 << 30)) == 0;
+}
+
 /// Whether this viewer is sent a talker's line as H9Say: his game draws the words itself, he has float chat on, he is
 /// alive, and the line is not a team line of the other side (h9_floatchat_bubble_team). His own line only when
 /// wants_own says so (fc_self, or his game asked).
@@ -1275,6 +1367,14 @@ bool:bubble_viewer(viewer, talker, bool:team_line, team)
 	if (viewer == talker)
 	{
 		return wants_own(viewer);
+	}
+	if (fc_apart(viewer, talker))
+	{
+		return false;
+	}
+	if (pev(talker, pev_groupinfo) != 0)
+	{
+		return true; // with instances a team line is for whoever is in the same one, as the game's own chat has it
 	}
 	return !(team_line && get_pcvar_num(g_cv_bubble_team) && get_user_team(viewer) != team);
 }
@@ -1319,7 +1419,7 @@ send_bubble_clear(talker)
 }
 
 /// A talker's words, sent once to every viewer whose game draws them itself (THE WORDS, FOR A CLIENT THAT DRAWS THEM).
-send_bubble_words(talker, const words[], bool:team_line, bool:action = false)
+send_bubble_words(talker, const words[], bool:team_line, bool:action = false, bool:shout = false, bool:looc = false)
 {
 	if (!g_msg_say || talker < 1 || talker >= MAXPL)
 	{
@@ -1342,14 +1442,14 @@ send_bubble_words(talker, const words[], bool:team_line, bool:action = false)
 		hold = get_pcvar_float(g_cv_hold) + FC_HOLD_PER_CHAR * float(strlen(words));
 	}
 	new ttl = clamp(floatround(hold * 10.0), 1, 300);
-	new range = clamp(floatround(get_pcvar_float(g_cv_range)), 64, 8192);
+	new range = clamp(floatround(get_pcvar_float(g_cv_range)) * (shout ? 2 : 1), 64, 8192);
 
 	new Float:tops[2];
 	head_tops(talker, tops);
 	new stand = clamp(floatround(tops[0]), 1, 255);
 	new duck = clamp(floatround(tops[1]), 1, 255);
 
-	new flags = (team_line ? FC_MSG_F_TEAM : 0) | (action ? FC_MSG_F_ACTION : 0);
+	new flags = (team_line ? FC_MSG_F_TEAM : 0) | (action ? FC_MSG_F_ACTION : 0) | (shout ? FC_MSG_F_SHOUT : 0) | (looc ? FC_MSG_F_LOOC : 0);
 	new team = get_user_team(talker);
 
 	new players[MAX_PLAYERS], pnum;
@@ -1459,6 +1559,7 @@ place_bubble(id, Float:now)
 	new Float:org[3];
 	bubble_anchor(id, org);
 	engfunc(EngFunc_SetOrigin, ent, org);
+	set_pev(ent, pev_groupinfo, pev(id, pev_groupinfo)); // seen by whoever sees him (the Duel mode's instances)
 
 	set_pev(ent, pev_scale, get_pcvar_float(g_cv_scale));
 	// Four frames at ten ticks a second is a dot every two ticks, which reads as typing
@@ -1493,6 +1594,10 @@ draw_for(viewer, talker, slot)
 
 	// One whose game draws the words itself was sent them as H9Say when they were said.
 	if (g_bubble_cli[viewer] && get_pcvar_num(g_cv_bubble))
+	{
+		return;
+	}
+	if (fc_apart(viewer, talker))
 	{
 		return;
 	}
@@ -1546,7 +1651,8 @@ draw_for(viewer, talker, slot)
 
 	// Held a little longer than the tick that draws it, so it does not flicker between
 	// updates, and faded by nothing -- a fade would restart on every re-send.
-	set_hudmessage(get_pcvar_num(g_cv_r), get_pcvar_num(g_cv_g), get_pcvar_num(g_cv_b),
+	new bool:loud = g_slot_shout[slot];
+	set_hudmessage(loud ? 255 : get_pcvar_num(g_cv_r), loud ? 220 : get_pcvar_num(g_cv_g), loud ? 60 : get_pcvar_num(g_cv_b),
 		hx, hy, 0, 0.0, 0.25, 0.0, 0.0, FC_CHANNELS[slot]);
 	show_hudmessage(viewer, "%s", g_slot_text[slot]);
 }
@@ -1568,7 +1674,7 @@ bool:head_on_screen(viewer, talker, slot, &Float:hx, &Float:hy)
 		d[k] = head[k] - eye[k];
 	}
 	new Float:dist = floatsqroot(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-	if (dist > get_pcvar_float(g_cv_range) || dist < 1.0)
+	if (dist > get_pcvar_float(g_cv_range) * (slot >= 0 && slot < FC_SLOTS && g_slot_shout[slot] ? 2.0 : 1.0) || dist < 1.0)
 	{
 		return false;
 	}

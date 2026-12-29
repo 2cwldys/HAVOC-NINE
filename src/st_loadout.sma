@@ -44,8 +44,8 @@
  * he held stays in his hands (TS selects the last weapon given).
  *
  * THE WINDOW. One H9 VGUI menu (include\h9_vgui.inc: a panel on an H9 game, the same text menu on any other, one menucmd
- * handler for both), opened at death, at spawn (for st_loadout_spawn_window seconds), on walking up to an Armory, and on
- * .loadout. Its rows: the class, the four slots, the spawn point, Ready. Each opens a list (the classes with their caps, the
+ * handler for both), opened as a player joins a side (st_loadout_open_join), at death, at spawn (for st_loadout_spawn_window
+ * seconds), with E on an Armory ("Change kit"), and on .loadout. Its rows: the class, the four slots, the spawn point, Ready. Each opens a list (the classes with their caps, the
  * slot's options with the research each needs, the side's spawn points), whose pick comes back to it.
  *
  * THE SPAWN PICKER (11.3). The side's spawn points (st_spawn_list: barracks, and radios and APCs once they exist), each named by
@@ -76,6 +76,7 @@
 #include <nvault>
 #include <tsm_api>
 #include <st_api>
+#include <st_dev>
 #include <st_field>
 #include <st_shield>
 #include <st_menu>
@@ -95,6 +96,7 @@
 #define KIT_SLOTS        (MAX_PLAYERS + 1)
 #define KIT_TASK_TICK    72451
 #define KIT_TASK_CLASS   72452     // keep_classes, four times a second
+#define KIT_JOIN_SECS   5.0     // after a side is joined: a HUD reset within this puts the window up again
 #define KIT_TASK_OPEN    73000     // + player id: the window at death
 #define KIT_TASK_ARMOUR  73200     // + player id: the armour just after an arm
 #define KIT_ARMORIES     16        // most Armories a side is looked at for
@@ -130,6 +132,8 @@ new const g_wpn_name[64][] = {"Kung fu", "Glock-18", "Beretta 92F", "Mini-Uzi", 
 	"KV-7 Ripsaw", "HR-3 Kestrel", "KV-3 Jackal", "HR-9 Monsoon", "KV-12 Mauler", "HR-11 Meridian", "KV-50 Vulture", "S-9 Warden", "S-12 Breaker"};
 
 new g_killer[KIT_SLOTS], g_kill_m[KIT_SLOTS];   // who killed him last (0 nobody) and from how many metres, for the respawn screen
+new g_side_was[KIT_SLOTS], Float:g_join_until[KIT_SLOTS];   // the side each was last seen on; a side just joined: until then the window comes back up after a HUD reset
+new g_cv_open_join;
 new g_cv_on, g_cv_block_buy, g_cv_open_death, g_cv_open_spawn, g_cv_window, g_cv_armory_range, g_cv_resupply, g_cv_days;
 new g_cv_limits, g_cv_tool, g_cv_ckit, g_cv_medpack, g_cv_shield_bots;
 new g_cv_guns;
@@ -276,6 +280,7 @@ public plugin_init()
 	g_cv_on            = register_cvar("st_loadout",                "1");
 	g_cv_block_buy     = register_cvar("st_loadout_block_buy",      "1");
 	g_cv_open_death    = register_cvar("st_loadout_open_death",     "1");
+	g_cv_open_join     = register_cvar("st_loadout_open_join",      "1");
 	g_cv_open_spawn    = register_cvar("st_loadout_open_spawn",     "1");
 	g_cv_window        = register_cvar("st_loadout_spawn_window",   "5");
 	g_cv_armory_range  = register_cvar("st_loadout_armory_range",   "256");
@@ -646,6 +651,8 @@ reset_player(id)
 	g_resupply_at[id] = 0.0;
 	g_at_armory[id] = false;
 	g_play_cls[id] = 0;
+	g_side_was[id] = 0;
+	g_join_until[id] = 0.0;
 }
 
 /// A player of a Strategy map: his vault key and his stored kits.
@@ -1012,7 +1019,7 @@ public tsm_armed(id)
  */
 public ev_resethud(id)
 {
-	if (active() && valid_id(id) && !is_user_bot(id) && st_phase() == ST_PHASE_COUNTDOWN && has_window(id))
+	if (active() && valid_id(id) && !is_user_bot(id) && (st_phase() == ST_PHASE_COUNTDOWN || get_gametime() < g_join_until[id]) && has_window(id))
 	{
 		remove_task(KIT_TASK_OPEN + id);
 		set_task(0.6, "task_open_window", KIT_TASK_OPEN + id);
@@ -1502,6 +1509,32 @@ public task_keep_classes()
 	if (active() && g_claimed)
 	{
 		keep_classes();
+		look_for_joins();
+	}
+}
+
+/// A person who has just joined a side gets the window on its Loadout tab, to pick his class (the owner, 2026-12-28). The spawn that follows resets the
+/// game's HUD, which closes the window: for the next seconds it comes back up after that (ev_resethud).
+look_for_joins()
+{
+	for (new id = 1; id < KIT_SLOTS; id++)
+	{
+		if (!is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
+		{
+			continue;
+		}
+		new side = player_side(id);
+		if (side == g_side_was[id])
+		{
+			continue;
+		}
+		g_side_was[id] = side;
+		if (side >= 1 && get_pcvar_num(g_cv_open_join))
+		{
+			g_join_until[id] = get_gametime() + KIT_JOIN_SECS;
+			remove_task(KIT_TASK_OPEN + id);
+			set_task(0.6, "task_open_window", KIT_TASK_OPEN + id);
+		}
 	}
 }
 
@@ -1683,11 +1716,12 @@ armory_resupply(id)
 	{
 		formatex(kitline[kl], charsmax(kitline) - kl, ", %d teleporter%s", pads, pads == 1 ? "" : "s");
 	}
-	st_notify(id, ST_NK_KIT, ST_NF_GOOD | ST_NF_PERSONAL, 0, "Armory", "", "Armory: restocked %s; health and armour%s%s. Again in %d s. Your kit and class change here (.loadout).",
+	st_notify(id, ST_NK_KIT, ST_NF_GOOD | ST_NF_PERSONAL, 0, "Armory", "", "Armory: restocked %s; health and armour%s%s. Again in %d s. Press E on it to change your kit and class.",
 		n ? what : "your kit", refilled ? ", medpack refilled" : "", kitline, get_pcvar_num(g_cv_resupply));
 }
 
-/// A player walks up to an Armory of his side: ammunition, health and armour (once every st_loadout_resupply s), and the window.
+/// A player walks up to an Armory of his side: ammunition, health and armour (once every st_loadout_resupply s). No menu comes up: the Armory's is
+/// opened with E (st_menu_ctx, "Change kit").
 at_armory(id)
 {
 	new Float:now = get_gametime();
@@ -1701,15 +1735,6 @@ at_armory(id)
 	else if (now >= g_resupply_at[id])
 	{
 		armory_resupply(id);
-	}
-	if (!is_user_bot(id))
-	{
-		g_edit_cls[id] = 0;
-		// the Armory's kit page: the window's Loadout tab where the game draws it, the old menu only where it does not
-		if (!(st_menu_live() && st_menu_open(id, ST_TAB_LOADOUT)))
-		{
-			show_main(id, 10);
-		}
 	}
 }
 
@@ -2624,7 +2649,7 @@ public st_commander_changed(side, now, old)
 
 public cmd_research(id, level, cid)
 {
-	if (!cmd_access(id, level, cid, 3))
+	if (!St_DevAccess(id, level, cid, 3))
 	{
 		return PLUGIN_HANDLED;
 	}

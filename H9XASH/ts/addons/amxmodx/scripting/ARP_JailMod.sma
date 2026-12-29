@@ -8,6 +8,7 @@
 #include <ApolloRP_H9Cfg>
 #include <ApolloRP_H9Teams>
 #include <ApolloRP_H9Wanted>
+#include <ApolloRP_H9Cover>
 
 #define MAX_JAILS 20
 #define ITEMS_PER_MENU 6
@@ -349,10 +350,12 @@ public EventCuffed(Name[],Data[],Len)
 		if(id)
 		{
 			new Name[33],CufferName[33]
-			get_user_name(id,CufferName,32)
+			h9_name_for(Index,id,CufferName,32)
 			client_print(Index,print_chat,"[ARP] You have been uncuffed by %s.",CufferName)
-			get_user_name(Index,Name,32)
+			h9_name_for(id,Index,Name,32)
 			client_print(id,print_chat,"[ARP] You have uncuffed %s.",Name)
+			get_user_name(id,CufferName,32)
+			get_user_name(Index,Name,32)
 			
 			// H9: the cuffs go back to whoever frees him when they were put on with an item (police take them)
 			if(g_Cuffs && g_CuffItem[Index] && !h9_is_law(id))
@@ -400,10 +403,12 @@ public EventCuffed(Name[],Data[],Len)
 	if(id)
 	{
 		new Name[33],CufferName[33]
-		get_user_name(id,CufferName,32)
+		h9_name_for(Index,id,CufferName,32)
 		client_print(Index,print_chat,"[ARP] You have been cuffed by %s.",CufferName)
-		get_user_name(Index,Name,32)
+		h9_name_for(id,Index,Name,32)
 		client_print(id,print_chat,"[ARP] You have cuffed %s.",Name)
+		get_user_name(id,CufferName,32)
+		get_user_name(Index,Name,32)
 		
 		if(Used)
 		{
@@ -882,10 +887,12 @@ PutInJail(id,Index,Num)
 	H9_SetCage(Num,1,id)
 
 	new Name[33],JailerName[33]
-	get_user_name(Index,Name,32)
+	h9_name_for(id,Index,Name,32)
 	client_print(id,print_chat,"[ARP] You have sent %s to %s.",Name,g_JailNames[Num])
-	get_user_name(id,JailerName,32)
+	h9_name_for(Index,id,JailerName,32)
 	client_print(Index,print_chat,"[ARP] You have been sent to %s by %s.",g_JailNames[Num],JailerName)
+	get_user_name(Index,Name,32)
+	get_user_name(id,JailerName,32)
 	
 	new Authid[36],JailerAuthid[36]
 	get_user_authid(id,Authid,35)
@@ -903,10 +910,12 @@ FreePlayer(id,Index)
 		return PLUGIN_CONTINUE
 	
 	new Name[33],JailerName[33]
-	get_user_name(Index,Name,32)
+	h9_name_for(id,Index,Name,32)
 	client_print(id,print_chat,"[ARP] You have freed %s from jail.",Name)
-	get_user_name(id,JailerName,32)
+	h9_name_for(Index,id,JailerName,32)
 	client_print(Index,print_chat,"[ARP] You have been freed from jail by %s.",JailerName)
+	get_user_name(Index,Name,32)
+	get_user_name(id,JailerName,32)
 	
 	new Authid[36],JailerAuthid[36]
 	get_user_authid(id,Authid,35)

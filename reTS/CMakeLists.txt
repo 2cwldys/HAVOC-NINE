@@ -173,6 +173,25 @@ function(set_common_properties TARGET_NAME)
 	endif()
 endfunction()
 
+# MSBuild finds out by itself which headers a source file reads, but not when the tree lies under the user's AppData or Temp folder: its tracker leaves
+# those folders out, and a changed header then compiles nothing again. The old objects still link, and call the wrong functions of a changed class
+# (2026-12-29: the inventory ended the game). So one number over all headers is part of every compile line: a header that changes compiles everything
+# again (a quarter of a minute), and common/h9_same_headers.h has the linker refuse objects of two different numbers.
+if(CMAKE_GENERATOR MATCHES "Visual Studio")
+	file(GLOB_RECURSE H9_ALL_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.h" "${CMAKE_CURRENT_SOURCE_DIR}/*.hpp" "${CMAKE_CURRENT_SOURCE_DIR}/*.inl")
+	list(SORT H9_ALL_HEADERS)
+	set(H9_HEADERS_SUM "")
+	foreach(header ${H9_ALL_HEADERS})
+		file(SHA256 "${header}" sum)
+		string(APPEND H9_HEADERS_SUM "${sum}")
+	endforeach()
+	string(SHA256 H9_HEADERS_SUM "${H9_HEADERS_SUM}")
+	string(SUBSTRING "${H9_HEADERS_SUM}" 0 16 H9_HEADERS_SUM)
+	set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${H9_ALL_HEADERS})
+	add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:/DH9_HEADERS=\"${H9_HEADERS_SUM}\">" "$<$<COMPILE_LANGUAGE:C,CXX>:/FI${CMAKE_CURRENT_SOURCE_DIR}/common/h9_same_headers.h>")
+	message(STATUS "H9 headers: ${H9_HEADERS_SUM}")
+endif()
+
 add_subdirectory(cl_dll)
 add_subdirectory(dlls)
 

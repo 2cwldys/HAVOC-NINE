@@ -148,11 +148,22 @@ rcbot-patch/, applied in this order (rcbot-patch/README.txt, REBUILDING):
   46. rcbot-ts-boxes.patch        CHANGE 54: a man is a box first when a bot looks; his parts only where the box is hit
   47. rcbot-ts-longnames.patch    CHANGE 55: a player's model name of any length is read safely
   48. rcbot-ts-b14.patch          CHANGE 56: after RCBot v1.51b14 by [APG]RoboCop: its fixes that apply here, bursts at far targets, running from live grenades
+  49. rcbot-ts-barehands.patch    CHANGE 57: the reload key is pressed only for what it loads, not with bare hands or a blade
+  50. rcbot-ts-round.patch        CHANGE 58: Strategy: round a building or a parked vehicle, never a jump at it
+  51. rcbot-ts-ownfill.patch      CHANGE 59: min_bots -1 and max_bots -1 leave the bots to the plugin, also after a map change
+  52. rcbot-ts-hatch.patch        CHANGE 60: the man in a vehicle's hatch is what a rifle aims at
+  53. rcbot-ts-exposed.patch      CHANGE 61: anybody in a vehicle or at a tower's gun who is not behind steel, with a man's size to miss by
 
-Size   : 614912 bytes
-SHA256 : 69BF537FC29E19C7CFE884FDAF044C51DDE841F829769E054C7A70B171BBAE10
-MD5    : eb79e017e9e23e4454c8cc573cc675e6
-Latest : 2026-12-24, the forty-eight patches (CHANGE 56), MetaMod Release, Win32, toolset v143. All eleven rule tests, 0 failed.
+Size   : 622592 bytes
+SHA256 : AA3A1DB2301B03E1F887CEBBAFE4A48AE63C1B47EAB0BD3FB2A9455C2642719C
+MD5    : de8e744a54b0d66c56a5aeeda7d94241
+Latest : 2026-12-29, the fifty-three patches (CHANGE 61), MetaMod Release, Win32, toolset v143, a full rebuild. It ran in a hidden Strategy match, 22 bots.
+         Before it: 622080 bytes, SHA256 B00AC175097E41489866DE0C9FFD50CCA458FFAF8ED879C64F3E529017D1B964,
+         MD5 e5eca9e96a85e30f97f8fac873fe9b6c: 2026-12-29, the fifty-two patches (CHANGE 60), MetaMod Release, Win32, toolset v143, a full rebuild.
+         Before it: 621056 bytes, SHA256 696F3D6461BA78E7528E59BA0CCE75DBF4CD375F1147D9FE4FFBDBBB9139FCC4,
+         MD5 ef876b5d5778c18f5cac3e9b1b36dbfc: 2026-12-28, the fifty-one patches (CHANGE 59), MetaMod Release, Win32, toolset v143. test_bot_hand 850 checks, test_bot_round 11 checks, 0 failed.
+         Before it: 614912 bytes, SHA256 69BF537FC29E19C7CFE884FDAF044C51DDE841F829769E054C7A70B171BBAE10,
+         MD5 eb79e017e9e23e4454c8cc573cc675e6: 2026-12-24, the forty-eight patches (CHANGE 56), MetaMod Release, Win32, toolset v143. All eleven rule tests, 0 failed.
          This exact DLL ran on hidden dedicated servers with 32, 64 and 127 bots.
          Before it: 601600 bytes, SHA256 6A9B5D6B8F500DD6344680CDE5367B82B09536A590ED624452065B2D4C4495D7,
          MD5 a0c8d45bc563efbb5c9a7a94bed9f2d2: 2026-12-23, the forty-seven patches (CHANGE 55), MetaMod Release, Win32, toolset v143. All ten rule tests, 0 failed.
@@ -10378,6 +10389,8 @@ index 9cf55dc..1cb10c0 100644
 
 # The twenty-eight patches (CHANGES 1 to 32), built with the toolset v143. rcbot_mm.dll 531968 bytes, SHA256 D846CC2BCE5FEAC5AE7620174984CF3112A50E6DEE4CBE5ECFC49F7BFDE68E60, MD5 651d9715c577e497ec3db48556c560fa
 
-# With rcbot-ts-armyguns.patch (CHANGE 57, 2026-12-28; rcbot-patch\README.txt), toolset v143. rcbot_mm.dll 619008 bytes, SHA256 13ECD8DDE706746C5F73CF78FFC14657ED860AE2D7B6C965CA95E54E3AB07FC8
+# With rcbot-ts-armyguns.patch (CHANGE 62, 2026-12-28; rcbot-patch\README.txt), toolset v143. rcbot_mm.dll 619008 bytes, SHA256 13ECD8DDE706746C5F73CF78FFC14657ED860AE2D7B6C965CA95E54E3AB07FC8
 
-# With rcbot-ts-deliberate.patch (CHANGE 58, BUILT 2026-12-29; rcbot-patch\README.txt), toolset v143. rcbot_mm.dll 633856 bytes, SHA256 D4BE873D22E86DD9CD545148F112350BD9F2BB5766F65D49DC7B616AB8480EE1, MD5 53b64a6f273c75a62e215614a52df208
+# With rcbot-ts-deliberate.patch (CHANGE 63, BUILT 2026-12-29; rcbot-patch\README.txt), toolset v143. rcbot_mm.dll 633856 bytes, SHA256 D4BE873D22E86DD9CD545148F112350BD9F2BB5766F65D49DC7B616AB8480EE1, MD5 53b64a6f273c75a62e215614a52df208
+
+# CHANGES 57 to 63 as one; rcbot-patch\README.txt), toolset v143, BUILT 2026-12-29. rcbot_mm.dll 642560 bytes, SHA256 8895A801AE97B58B49C3E48DEA5B0878542A0B141ACB2AF7B18FBA8356542638, MD5 5c8d8aa332c4fb6968db46b667833e7a

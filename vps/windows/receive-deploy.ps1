@@ -484,6 +484,7 @@ $hdWanted = New-Object System.Collections.Generic.HashSet[string]
 $manifestJsonSha = ''
 $hdManifestSha = ''
 $build = ''
+$commit = ''
 foreach ($line in [IO.File]::ReadAllLines($manifest)) {
     if ($line -match '^([0-9a-f]{64})  ([A-Za-z0-9._-]+)$') { $want[$Matches[2]] = $Matches[1]; continue }
     if ($line -match '^blob ([0-9a-f]{64})$') { [void]$blobsWanted.Add($Matches[1]); continue }
@@ -491,6 +492,7 @@ foreach ($line in [IO.File]::ReadAllLines($manifest)) {
     if ($line -match '^hd ([0-9a-f]{64})$') { [void]$hdWanted.Add($Matches[1]); continue }
     if ($line -match '^hd-manifest ([0-9a-f]{64})$') { $hdManifestSha = $Matches[1]; continue }
     if ($line -match '^build ([0-9][A-Za-z0-9._-]{0,31})$') { $build = $Matches[1]; continue }
+    if ($line -cmatch '^commit ([0-9a-f]{40})$') { $commit = $Matches[1]; continue }
     if ($line.Trim() -eq '' -or $line.StartsWith('#')) { continue }
     Fail "a line deploy-manifest.txt may not have: $line"
 }
@@ -787,6 +789,20 @@ if ($hdTars.Count) {
 }
 
 # 7. the file index (under this build's names), the code's fingerprint, and the checks
+# downloads\.commit: the build in place with its letter, and the commit it was made from. The list's bot shows that commit's ClamAV
+# run in its announcement (serverlist-bot\README.md). Before .build, which is what the bot waits for. A delivery without the
+# updater's files brings no new build and leaves it alone; one that brings them and names no commit takes it away.
+if ($manifestJsonSha) {
+    $cf = Join-Path $Dl '.commit'
+    try {
+        $of = Get-Content -Raw -LiteralPath (Join-Path $Files 'manifest.json') | ConvertFrom-Json
+        $ofBuild = [string]$of.build
+        if ([string]$of.patch -cmatch '^[a-z]$') { $ofBuild += [string]$of.patch }
+        if ($commit -and $ofBuild) { [IO.File]::WriteAllText($cf, "$ofBuild $commit`n", (New-Object Text.ASCIIEncoding)) }
+        elseif (Test-Path -LiteralPath $cf) { Remove-Item -LiteralPath $cf -Force }
+    }
+    catch { Write-Host "  downloads\.commit not written: $($_.Exception.Message)" }
+}
 if ($build) { [IO.File]::WriteAllText((Join-Path $Dl '.build'), "$build`n") }
 # downloads\release.json: the head of the updater's manifest (build, published, count, bytes), public, for the game's
 # main menu (cl_h9update.c: Update Game). files\manifest.json answers only the updater's own headers. Written at every

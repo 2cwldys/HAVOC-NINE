@@ -363,10 +363,12 @@ test("seats for the AI (8.10.7): passengers first, then the gunner, then a gun o
   assert.equal(R.St_AiSeat(T, 0b010, 0, false), 3, "then the commander's MG");
   assert.equal(R.St_AiSeat(K, 0b0100, 0b1000, false), 2, "the truck's passenger seats taken and held: its ring MG");
   const B = R.ST_FVEH_BUGGY;
-  assert.equal(R.St_VehSeats(B), 2, "the buggy: a driver and a gunner");
+  assert.equal(R.St_VehSeats(B), 3, "the buggy: a driver, a gunner and a man beside the driver");
   assert.equal(R.St_VehSeatRole(B, 2), R.ST_ROLE_GUNNER);
-  assert.equal(R.St_AiSeat(B, 0, 0, false), 2, "the buggy has no passenger seat: the gunner's first");
-  assert.equal(R.St_AiSeat(B, 0b10, 0, false), 0, "then only the driver's");
+  assert.equal(R.St_VehSeatRole(B, 3), R.ST_ROLE_PASSENGER);
+  assert.equal(R.St_AiSeat(B, 0, 0, false), 2, "the buggy: the gunner's seat first");
+  assert.equal(R.St_AiSeat(B, 0b010, 0, false), 3, "then the one beside the driver");
+  assert.equal(R.St_AiSeat(B, 0b110, 0, false), 0, "then only the driver's");
 });
 
 test("the chassis a vehicle exists for, and the reTS type each is built as", () => {

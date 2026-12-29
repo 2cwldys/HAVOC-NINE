@@ -157,6 +157,7 @@ and not cf.client.bot
     /webclient/game/, /webclient/engine/, /webclient/relay
                            the browser game's files and its connection (the page /webclient/ itself is checked)
     /landing/, /mods/      pages the game opens in its own window, where a check may not be possible to pass
+                           (what such a page loads has to be exempt too: the mods page has the terms from /api/terms, not from /terms/)
     /assets/, and css, js, pictures, fonts and sound anywhere
                            what those two pages are made of (styles.css and script.js are in the site's root), and link previews. Without
                            this the game's window shows them without their style and pictures

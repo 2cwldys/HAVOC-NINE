@@ -91,6 +91,14 @@ inline bool Click(Clicks& s, int target, double now, double window)
 	return false;
 }
 
+// A click where one is enough (cl_h9_menu_doubleclick 0): it picks what it is on, except in the first moment after the menu came up (up:
+// seconds since), when it is still the shot, or the second half of a double-click, that was meant for what was there before.
+const double SETTLE = 0.25;
+inline bool ClickOnce(int target, double up)
+{
+	return target != 0 && (up < 0 || up >= SETTLE);
+}
+
 // The system's double-click time in seconds: Windows' GetDoubleClickTime() in milliseconds where there is one (pass it), else 0.4 s;
 // kept between 0.2 and 1 s so a strange setting can neither make it impossible nor turn two single clicks a second apart into a pick.
 inline double Window(unsigned int systemMs)

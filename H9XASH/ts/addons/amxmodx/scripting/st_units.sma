@@ -123,6 +123,9 @@
 #define SU_GOT_ON      60.0          // STUCK: a unit that came this far got on
 #define SU_ROUND       320.0         // how far a unit goes beside its way to get round something
 #define SU_ROUND_LEAST 120.0         // ... at the least
+#define SU_SPOT_GAP      72.0      // between the spots of a group sent to one point
+#define SU_ROUND_STEP    600.0     // a unit this far from where it last counted gets on, nearer its point or not
+#define SU_ROUND_MOST    24        // so often in one order at the most (it may walk in circles)
 #define SU_HOLDING_FAR   800.0     // an attacker this near its building's foot is at it (the lapse clock does not run)
 #define SU_PER_MSG       22        // units in one H9StUnits message: 4 bytes of header and 8 a unit, 180 bytes
 #define SU_OP_UNITS      1
@@ -157,6 +160,8 @@ new Float:g_progress_at[SU_MAX_UNITS];
 new g_post[SU_MAX_UNITS];            // a bot's st_order entity, 0 none
 new bool:g_seen[SU_MAX_UNITS];
 new g_person[SU_MAX_UNITS];          // the player whose order it has (0: the mode's or an AI's): it wins until it is done, released or lapses
+new Float:g_wpt[SU_MAX_UNITS][3], g_wn[SU_MAX_UNITS];   // a long way round: where it was when it last counted as getting on, and how often it did so
+new g_nth;                           // the place in a group of the unit that is ordered now (0: the point itself): each its own spot
 new g_by;                            // the player who gives the orders of this moment
 new Float:g_sat[SU_MAX_UNITS][3], Float:g_sats[SU_MAX_UNITS], g_shelp[SU_MAX_UNITS], Float:g_sround[SU_MAX_UNITS];   // STUCK: where it was, since when, the helps it had, on a way round until
 new g_nstuck[2][ST_STUCK_NO + 1];    // how often each help was given: bots, soldiers
@@ -440,6 +445,8 @@ unit_gone(u)
 		g_leash[u] = g_leash[last];
 		g_best[u] = g_best[last];
 		g_progress_at[u] = g_progress_at[last];
+		g_wpt[u] = g_wpt[last];
+		g_wn[u] = g_wn[last];
 		g_post[u] = g_post[last];
 		g_seen[u] = g_seen[last];
 		g_park[u] = g_park[last];
@@ -731,6 +738,8 @@ apply_order(u, kind, const Float:pt[3], target, Float:radius, Float:leash, bool:
 	g_leash[u] = leash;
 	g_best[u] = -1;
 	g_progress_at[u] = get_gametime();
+	g_wn[u] = 0;
+	pev(g_ent[u], pev_origin, g_wpt[u]);
 	if (kind != ST_ORDER_DRIVE && unit_drives(u) && St_DriveKeeps(kind))
 	{
 		drop_post(u);   // DRIVERS: the vehicle goes, the unit rides at the wheel
@@ -966,8 +975,48 @@ order_unit(u, kind, const Float:origin[3], target)
 			leash = 0.0;
 		}
 	}
+	if (g_nth > 0 && !drives && spreads(kind))
+	{
+		own_spot(pt, g_nth, radius > 0.0 ? radius * 0.6 : 1000.0);
+	}
 	apply_order(u, kind, pt, target, radius, leash, true);
 	return ST_ORDER_GIVEN;
+}
+
+/// Orders to a point where each of a group stands on a spot of his own: all of them made for the very same one, and hung on one another there.
+bool:spreads(kind)
+{
+	return kind == ST_ORDER_MOVE || kind == ST_ORDER_ATTACKMOVE || kind == ST_ORDER_DEFEND || kind == ST_ORDER_CAPTURE;
+}
+
+/// The nth spot about a point (on the floor): SU_SPOT_GAP apart in a spiral, straight from the point, on its floor and free. None: the point.
+own_spot(Float:pt[3], nth, Float:most)
+{
+	new Float:from[3], Float:to[3], Float:f[3], Float:frac;
+	from[0] = pt[0];
+	from[1] = pt[1];
+	from[2] = pt[2] + 56.0;
+	for (new i = 0; i < 4; i++)
+	{
+		new n = nth + i * 7, Float:r = floatmin(SU_SPOT_GAP * floatsqroot(float(n)), most);
+		to[0] = pt[0] + floatcos(float(n) * 137.5, degrees) * r;
+		to[1] = pt[1] + floatsin(float(n) * 137.5, degrees) * r;
+		to[2] = from[2];
+		engfunc(EngFunc_TraceHull, from, to, IGNORE_MONSTERS, HULL_HUMAN, 0, 0);
+		get_tr2(0, TR_flFraction, frac);
+		if (get_tr2(0, TR_StartSolid) || frac < 1.0)
+		{
+			continue;
+		}
+		floor_under(to, f);
+		if (floatabs(f[2] - pt[2]) <= 72.0)
+		{
+			pt[0] = f[0];
+			pt[1] = f[1];
+			pt[2] = f[2];
+			return;
+		}
+	}
 }
 
 /// An order for a unit in the air that would put it out: it waits until the machine is down (an AI pilot goes down for it).
@@ -1096,9 +1145,18 @@ queue_order(u, kind, const Float:origin[3], target, bool:queue)
 	}
 	g_qkind[u][n] = kind;
 	g_qtarget[u][n] = target;
-	g_qpt[u][n * 3] = origin[0];
-	g_qpt[u][n * 3 + 1] = origin[1];
-	g_qpt[u][n * 3 + 2] = origin[2];
+	new Float:at[3];
+	at[0] = origin[0];
+	at[1] = origin[1];
+	at[2] = origin[2];
+	if (g_nth > 0 && target <= 0 && spreads(kind) && !unit_drives(u))
+	{
+		floor_under(origin, at);
+		own_spot(at, g_nth, 1000.0);
+	}
+	g_qpt[u][n * 3] = at[0];
+	g_qpt[u][n * 3 + 1] = at[1];
+	g_qpt[u][n * 3 + 2] = at[2];
 	g_qn[u] = n + 1;
 	return ST_ORDER_GIVEN;
 }
@@ -1513,6 +1571,13 @@ check_orders()
 			{
 				g_best[u] = dist;
 			}
+			g_progress_at[u] = now;
+		}
+		else if (g_wn[u] < SU_ROUND_MOST && get_distance_f(o, g_wpt[u]) >= SU_ROUND_STEP)
+		{
+			// a way that leads round something big first takes it away from its point: it gets on all the same
+			g_wpt[u] = o;
+			g_wn[u]++;
 			g_progress_at[u] = now;
 		}
 		if (!veh && kind != ST_ORDER_HOLD && kind != ST_ORDER_UNLOAD && unstick_unit(u, o, now, holding || (kind == ST_ORDER_FOLLOW && dist < 350)))
@@ -2738,11 +2803,13 @@ order_many(const units[], n, kind, const Float:origin[3], target, bool:queue = f
 	new given = 0;
 	for (new i = 0; i < n; i++)
 	{
+		g_nth = i;
 		if (queue_order(units[i], kind, origin, target, queue) == ST_ORDER_GIVEN)
 		{
 			given++;
 		}
 	}
+	g_nth = 0;
 	return given;
 }
 

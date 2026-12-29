@@ -51,7 +51,7 @@
 // instead of a look at every point. The mutants' and the hunters' walks stay within LURK_WALK (4,500): the mutants come within 4,000
 // of a player. Only the soldiers' orders walk farther: MSLurk_LongPath, the net's walks to a point over the whole map, worked out at
 // most once a frame and kept for LURK_FIELDS points (the next soldier sent to the same point reads it). Its cost on 16,384 points:
-// about 1 to 3 ms for a new point (a breadth-first pass over every link, each point a few times at most), 64 KB kept for each point;
+// a few ms for a new point (the nearest first, so each point is settled once), 64 KB kept for each point;
 // then a stretch of GD_PATH points is read from it in microseconds. Every other map is as before: the same cap, the same look at
 // every point, the same walks.
 #include "inc_weapondefs.h"
@@ -60,6 +60,9 @@
 #undef DLLEXPORT
 #define DLLEXPORT __declspec(dllexport)
 #include <meta_api.h>
+#include <algorithm>
+#include <utility>
+#include <vector>
 #include "lurkers.h"
 
 CBaseEntity *MSHost_Entity(int idx);
@@ -70,7 +73,8 @@ bool MSProbe_Bots(); // monprobe.cpp: bots count as people, in a test
 #define LURK_NODES_STD 4096 // the points of any other map's net at the most (darkspots.mjs knows the number)
 #define LURK_NODES_ST 16384 // of a Strategy map's (A STRATEGY MAP'S NET, above)
 #define LURK_WALK_ST 131072.0f // MSLurk_LongPath on a Strategy map: no walk on a map of +/-32,768 is longer
-#define LURK_FIELDS 4		   // MSLurk_LongPath's points kept, with their walks
+#define LURK_FIELDS 16		   // MSLurk_LongPath's points kept, with their walks
+#define LURK_FIELD_OLD 20.0f   // a net that is being learnt grows all the time: its walks are good this long all the same
 #define LURK_CELL 384.0f	   // the grid of a Strategy map's net (NodeAt's reach)
 #define LURK_CELLS 171		   // across +/-32,768
 #define LURK_LINKS 8
@@ -638,22 +642,24 @@ static int NodeAt(const Vector &At, float Reach = 384.0f)
 static float s_Walk[LURK_NODES];
 static void WalkTo(int Node, float Limit = LURK_WALK)
 {
-	static short s_Queue[LURK_NODES];
-	static bool s_In[LURK_NODES];
+	// the nearest first: each point is settled once. In the order they came in, a Strategy map's 16,000 points were gone over many times each
+	static std::vector<std::pair<float, short>> s_Open;
 	for (int i = 0; i < s_nNodes; i++)
 		s_Walk[i] = 1e9f;
 	if (Node < 0)
 		return;
-	memset(s_In, 0, s_nNodes * sizeof(s_In[0]));
-	int Head = 0, Count = 1;
-	s_Queue[0] = (short)Node;
+	const auto Farther = [](const std::pair<float, short> &a, const std::pair<float, short> &b) { return a.first > b.first; };
+	s_Open.clear();
+	s_Open.push_back(std::make_pair(0.0f, (short)Node));
 	s_Walk[Node] = 0;
-	while (Count > 0)
+	while (!s_Open.empty())
 	{
-		int n = s_Queue[Head];
-		Head = (Head + 1) % LURK_NODES;
-		Count--;
-		s_In[n] = false;
+		std::pop_heap(s_Open.begin(), s_Open.end(), Farther);
+		const std::pair<float, short> Top = s_Open.back();
+		s_Open.pop_back();
+		const int n = Top.second;
+		if (Top.first > s_Walk[n])
+			continue; // a nearer way to it was found since
 		const lurknode_t &N = s_Nodes[n];
 		for (int i = 0; i < N.nLinks; i++)
 		{
@@ -662,10 +668,8 @@ static void WalkTo(int Node, float Limit = LURK_WALK)
 			if (Far >= s_Walk[o] || Far >= Limit)
 				continue;
 			s_Walk[o] = Far;
-			if (s_In[o])
-				continue;
-			s_In[o] = true;
-			s_Queue[(Head + Count++) % LURK_NODES] = (short)o;
+			s_Open.push_back(std::make_pair(Far, (short)o));
+			std::push_heap(s_Open.begin(), s_Open.end(), Farther);
 		}
 	}
 }
@@ -1436,8 +1440,8 @@ Vector MSLurk_WayPoint(const Vector &From, const Vector &To, const short *pPath,
 struct lurkfield_t
 {
 	int Goal; // -1: none
-	int Nodes, Links; // the net it was worked out on: one that has grown since is worked out again
-	float Used;
+	int Nodes, Links; // the net it was worked out on: one that has grown since is worked out again, after LURK_FIELD_OLD seconds
+	float Used, Made;
 	float Walk[LURK_NODES];
 };
 static lurkfield_t *s_Fields; // LURK_FIELDS of them, made on the first use
@@ -1448,11 +1452,45 @@ static void ForgetFields()
 		s_Fields[i].Goal = -1;
 	s_FieldAt = -1;
 }
+// The point for a body or an order that is off the net (NodeAt has none): of the six nearest within LURK_OFF, height counted twice, the first
+// that can be walked to straight, else the nearest
+#define LURK_OFF 1500.0f
+static int NodeNear(const Vector &At)
+{
+	int Node = NodeAt(At);
+	if (Node >= 0)
+		return Node;
+	int Best[6] = {-1, -1, -1, -1, -1, -1};
+	float Far[6] = {LURK_OFF, LURK_OFF, LURK_OFF, LURK_OFF, LURK_OFF, LURK_OFF};
+	for (int i = 0; i < s_nNodes; i++)
+	{
+		Vector D = s_Nodes[i].Origin - At;
+		if (fabs(D.x) >= Far[5] || fabs(D.y) >= Far[5])
+			continue;
+		float Dist = D.Length2D() + 2 * fabs(D.z);
+		for (int k = 0; k < 6; k++)
+			if (Dist < Far[k])
+			{
+				for (int m = 5; m > k; m--)
+				{
+					Far[m] = Far[m - 1];
+					Best[m] = Best[m - 1];
+				}
+				Far[k] = Dist;
+				Best[k] = i;
+				break;
+			}
+	}
+	for (int k = 0; k < 6; k++)
+		if (Best[k] >= 0 && Straight(At, s_Nodes[Best[k]].Origin))
+			return Best[k];
+	return Best[0];
+}
 float MSLurk_LongWalk() { return MSHost_Strategy() ? LURK_WALK_ST : LURK_WALK; }
 int MSLurk_LongPath(const Vector &From, const Vector &To, short *pPath, int Max, float &Walk)
 {
 	Walk = 1e9f;
-	int Node = NodeAt(From), Goal = NodeAt(To);
+	int Node = NodeNear(From), Goal = NodeNear(To);
 	if (Node < 0 || Goal < 0)
 		return 0;
 	if (!s_Fields)
@@ -1465,7 +1503,7 @@ int MSLurk_LongPath(const Vector &From, const Vector &To, short *pPath, int Max,
 	for (int i = 0; i < LURK_FIELDS && !pF; i++)
 	{
 		lurkfield_t &F = s_Fields[i];
-		if (F.Goal == Goal && F.Nodes == s_nNodes && F.Links == s_nLinks)
+		if (F.Goal == Goal && ((F.Nodes == s_nNodes && F.Links == s_nLinks) || (Node < F.Nodes && F.Nodes <= s_nNodes && gpGlobals->time >= F.Made && gpGlobals->time < F.Made + LURK_FIELD_OLD)))
 			pF = &F;
 		else if (F.Goal < 0 || F.Used < pOld->Used)
 			pOld = &F;
@@ -1480,6 +1518,7 @@ int MSLurk_LongPath(const Vector &From, const Vector &To, short *pPath, int Max,
 		pF->Goal = Goal;
 		pF->Nodes = s_nNodes;
 		pF->Links = s_nLinks;
+		pF->Made = gpGlobals->time;
 		memcpy(pF->Walk, s_Walk, s_nNodes * sizeof(float));
 	}
 	pF->Used = gpGlobals->time;
@@ -1493,7 +1532,7 @@ int MSLurk_LongPath(const Vector &From, const Vector &To, short *pPath, int Max,
 		int Next = -1;
 		float Far = pF->Walk[At];
 		for (int i = 0; i < s_Nodes[At].nLinks; i++)
-			if (pF->Walk[s_Nodes[At].Link[i]] < Far)
+			if (s_Nodes[At].Link[i] < pF->Nodes && pF->Walk[s_Nodes[At].Link[i]] < Far) // a point learnt since has no walk in it
 				Far = pF->Walk[Next = s_Nodes[At].Link[i]];
 		if (Next < 0)
 			break;

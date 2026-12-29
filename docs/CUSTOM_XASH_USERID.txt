@@ -70,7 +70,9 @@
  saves cl_h9_userid there, and h9_userid.ps1 takes out a line an older build
  left), not in ts\userid_resolved.cfg (the launcher writes it with no id), and
  no config or console can set cl_h9_userid any more (it is read-only). A
- launch straight from HAVOC 9.exe, without h9xash.bat, has its id too.
+ launch straight from HAVOC 9.exe, without h9xash.bat, has its id too, and a
+ new player's keys and settings: the engine runs ts\config.stock.cfg itself
+ while there is no ts\config.cfg.
 
  An older install's user_id.ini, with the id as plain text (id=), is taken as
  it is and protected at the first start of this H9XASH; user_id.ini.bak (an

@@ -7,6 +7,7 @@
 #include "vgui_TeamFortressViewport.h"
 #include "vgui_H9Panel.h"
 #include "h9_arpinv.h"
+#include "h9_arpradar.h" // H9ArpRadar_BarShift
 #include "h9_arpshop.h"
 #include "h9_ctxanim.h" // H9ArpWindow_IsUp
 #include "h9_customvgui.h"
@@ -136,7 +137,7 @@ public:
 		int n = 0;
 		for (int c = 0; c < 5; c++)
 		{
-			const int x = 8 + 128 * c, bottom = gHUD.m_TSWeaponBar.DrawnBottom(x, x + 128);
+			const int x = 8 + 128 * c + H9ArpRadar_BarShift(), bottom = gHUD.m_TSWeaponBar.DrawnBottom(x, x + 128);
 			if (bottom > 0)
 				extra[n++] = {x, 0, 128, bottom};
 		}

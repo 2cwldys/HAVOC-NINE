@@ -17,7 +17,13 @@ namespace
 {
 const int PAD = 3;         // around each glyph in the atlas: room for its halo
 const int ATLAS_W = 512;
-const int MAX_ATLASES = 96; // a face at a size each; a Strategy match with every window seen takes more than 48
+const int MAX_ATLASES = 96;   // a face at a size each; Strategy's windows and HUD together ask for more than 48 at some screens and window sizes
+const float ATLAS_REST = 2.0f; // seconds one has not been drawn from before it may make room
+
+void AtlasName(char* out, size_t len, int face, int px)
+{
+	snprintf(out, len, "h9ui_f%d_%d", face, px);
+}
 
 // the glyph a byte stands for: Latin-1, with the middle dot drawn as the bullet where the face has no dot
 int CodeFor(const stbtt_fontinfo& f, unsigned char c)
@@ -145,21 +151,58 @@ bool BakeAtlas(const std::vector<uint8_t>& ttf, int face, int px, Atlas& out, st
 	return true;
 }
 
-Atlas* Ui::AtlasFor(int face, int px)
+Atlas* Ui::AtlasFor(int face, int px, float& k)
 {
+	const int want = px;
+	k = 1.0f;
 	if (face < 0 || face >= F_COUNT || missing[face])
 		return nullptr;
+	Atlas* nearest = nullptr; // the face's nearest size that has its texture
 	for (Atlas* a : atlases)
-		if (a->face == face && a->px == px)
-			return a->tex ? a : nullptr;
-	if ((int)atlases.size() >= MAX_ATLASES)
 	{
-		// no room for one more: the same face at the size nearest to it, not the engine's own small letters
-		Atlas* best = nullptr;
-		for (Atlas* a : atlases)
-			if (a->face == face && a->tex && (!best || abs(a->px - px) < abs(best->px - px)))
-				best = a;
-		return best;
+		if (a->used > now) // the clock started again
+			a->used = now;
+		if (a->face != face)
+			continue;
+		if (a->px == px && a->tex)
+		{
+			a->used = now;
+			return a;
+		}
+		if (a->tex && (!nearest || abs(a->px - want) < abs(nearest->px - want)))
+			nearest = a;
+		if (a->px == px) // this size could not be made
+			px = -1;
+	}
+	char name[48];
+	if (px > 0 && (int)atlases.size() >= MAX_ATLASES)
+	{
+		size_t old = 0;
+		for (size_t i = 1; i < atlases.size(); i++)
+			if (atlases[i]->used < atlases[old]->used)
+				old = i;
+		if (now - atlases[old]->used < ATLAS_REST)
+			px = -1;
+		else
+		{
+			Atlas* a = atlases[old];
+			AtlasName(name, sizeof(name), a->face, a->px);
+			if (a->tex)
+				gfx.Free(a->tex, name);
+			if (nearest == a)
+				nearest = nullptr;
+			delete a;
+			atlases.erase(atlases.begin() + old);
+		}
+	}
+	if (px <= 0)
+	{
+		if (nearest)
+		{
+			nearest->used = now;
+			k = (float)want / nearest->px;
+		}
+		return nearest;
 	}
 	std::vector<uint8_t> ttf;
 	char path[96];
@@ -173,13 +216,30 @@ Atlas* Ui::AtlasFor(int face, int px)
 	std::vector<uint8_t> rgba;
 	if (BakeAtlas(ttf, face, px, *a, rgba))
 	{
-		char name[48];
-		snprintf(name, sizeof(name), "h9ui_f%d_%d", face, px);
+		AtlasName(name, sizeof(name), face, px);
 		a->tex = gfx.Upload(name, a->w, a->h, rgba.data());
 	}
 	a->face = face, a->px = px; // kept even when it failed, so it is not baked again every frame
+	a->used = now;
 	atlases.push_back(a);
-	return a->tex ? a : nullptr;
+	if (a->tex)
+		return a;
+	if (nearest)
+		k = (float)want / nearest->px;
+	return nearest;
+}
+
+void Ui::Drop()
+{
+	for (Atlas* a : atlases)
+	{
+		char name[48];
+		AtlasName(name, sizeof(name), a->face, a->px);
+		if (a->tex)
+			gfx.Free(a->tex, name);
+		delete a;
+	}
+	atlases.clear();
 }
 
 bool Ui::Picture(const char* file, float x, float y, int times, Rgb c, int a)
@@ -314,14 +374,15 @@ int Ui::TextW(const char* s, int face, float refPx, float track)
 		return 0;
 	if (plain)
 		return gfx.PlainTextW(s);
-	Atlas* a = AtlasFor(face, (int)floorf(refPx * this->s + 0.5f));
+	float k;
+	Atlas* a = AtlasFor(face, (int)floorf(refPx * this->s + 0.5f), k);
 	if (!a)
 		return gfx.PlainTextW(s);
 	float w = 0;
 	const float tr = track * this->s;
 	for (const unsigned char* p = (const unsigned char*)s; *p; p++)
 	{
-		w += a->g[*p].adv + (p[1] ? a->Kern(p[0], p[1]) + tr : 0.0f);
+		w += a->g[*p].adv * k + (p[1] ? a->Kern(p[0], p[1]) * k + tr : 0.0f);
 	}
 	return (int)ceilf(w);
 }
@@ -330,8 +391,9 @@ int Ui::CapH(int face, float refPx)
 {
 	if (plain)
 		return gfx.PlainCharH() * 2 / 3;
-	Atlas* a = AtlasFor(face, (int)floorf(refPx * s + 0.5f));
-	return a ? a->capH : gfx.PlainCharH() * 2 / 3;
+	float k;
+	Atlas* a = AtlasFor(face, (int)floorf(refPx * s + 0.5f), k);
+	return a ? (int)(a->capH * k + 0.5f) : gfx.PlainCharH() * 2 / 3;
 }
 
 int Ui::Text(float x, float y, const char* s, int face, float refPx, Rgb c, int a, int align, float track, bool vcentre, bool halo, float maxW)
@@ -343,7 +405,8 @@ int Ui::Text(float x, float y, const char* s, int face, float refPx, Rgb c, int 
 		x -= w;
 	else if (align == AL_CENTRE)
 		x -= w / 2;
-	Atlas* at = plain ? nullptr : AtlasFor(face, (int)floorf(refPx * this->s + 0.5f));
+	float k = 1.0f;
+	Atlas* at = plain ? nullptr : AtlasFor(face, (int)floorf(refPx * this->s + 0.5f), k);
 	if (!at)
 	{
 		const int ch = gfx.PlainCharH();
@@ -351,7 +414,7 @@ int Ui::Text(float x, float y, const char* s, int face, float refPx, Rgb c, int 
 		const int maxX = maxW > 0 ? (int)(x + maxW) : gfx.Width();
 		return gfx.PlainText((int)x, top, maxX, s, c);
 	}
-	const float base = floorf(vcentre ? y + at->capH * 0.5f + 0.5f : y + at->capH + 0.5f);
+	const float base = floorf(vcentre ? y + at->capH * k * 0.5f + 0.5f : y + at->capH * k + 0.5f);
 	const float tr = track * this->s;
 	const float limit = maxW > 0 ? x + maxW : 1e9f;
 	x = floorf(x + 0.5f);
@@ -369,15 +432,15 @@ int Ui::Text(float x, float y, const char* s, int face, float refPx, Rgb c, int 
 			const Glyph& g = at->g[*p];
 			if (g.has && g.x1 > g.x0)
 			{
-				float gx = floorf(pen + g.xoff + 0.5f), gy = base + g.yoff;
+				float gx = floorf(pen + g.xoff * k + 0.5f), gy = base + g.yoff * k;
 				float u0 = g.x0, v0 = g.y0, u1 = g.x1, v1 = g.y1;
 				if (pass == 0) // the halo: the cell around the glyph, a pixel lower
 				{
-					gx -= PAD, gy -= PAD - 1;
+					gx -= PAD * k, gy -= (PAD - 1) * k;
 					u0 -= PAD, v0 -= PAD - 0, u1 += PAD, v1 += PAD;
 					v0 += at->haloDy, v1 += at->haloDy;
 				}
-				const float gw = u1 - u0, gh = v1 - v0;
+				const float gw = (u1 - u0) * k, gh = (v1 - v0) * k;
 				if (gx + gw - (pass == 0 ? PAD : 0) > limit)
 					break;
 				const uint8_t aa = (uint8_t)(al < 0 ? 0 : (al > 255 ? 255 : al));
@@ -386,7 +449,7 @@ int Ui::Text(float x, float y, const char* s, int face, float refPx, Rgb c, int 
 					{gx + gw, gy + gh, u1 * iw, v1 * ih, col.r, col.g, col.b, aa}, {gx, gy + gh, u0 * iw, v1 * ih, col.r, col.g, col.b, aa}};
 				buf.insert(buf.end(), q, q + 6);
 			}
-			pen += g.adv + (p[1] ? at->Kern(p[0], p[1]) + tr : 0.0f);
+			pen += g.adv * k + (p[1] ? at->Kern(p[0], p[1]) * k + tr : 0.0f);
 		}
 		if (!buf.empty())
 			Emit(at->tex, buf.data(), (int)buf.size(), false);

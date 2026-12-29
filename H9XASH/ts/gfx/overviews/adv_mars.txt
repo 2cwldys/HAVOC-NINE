@@ -1,0 +1,3 @@
+// adv_mars's overview for the Strategy radar and map (tools/radar_maker, from adv_mars.bsp)
+edge 1917
+centre 800 136

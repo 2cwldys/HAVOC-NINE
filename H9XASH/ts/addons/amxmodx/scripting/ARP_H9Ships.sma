@@ -65,6 +65,7 @@
 #define SH_DBAYS 16          // the most bays of another map that are known here
 #define BEAM_SECONDS 5       // how long he stands still at a spacedock before the transporter takes him up
 #define BEAM_SOUND "tsm_tpad/hum.wav"
+#define NO_SOUND "buttons/button10.wav"      // a ship's console, port or hold that he may not use
 #define CUT_SOUND "h9/ship_cutoff.wav"      // the thrusters cut out at the end of a cruise (modelling\make-ship-sounds.py)
 #define THRUST_SOUND "h9/ship_thrust.wav"   // the engines' loop, which the game DLL plays too (the same script)
 #define TAKEOFF_SOUND "h9/ship_takeoff.wav" // a take-off once: the spool-up, the lift-off and the climb away (arp_h9_ships_flight_sounds)
@@ -586,6 +587,7 @@ public plugin_precache()
 		return
 
 	ports_load()
+	precache_sound(NO_SOUND)
 	g_BeamSound = file_exists("sound/" + BEAM_SOUND,true) != 0
 	if(g_BeamSound)
 		precache_sound(BEAM_SOUND)
@@ -807,6 +809,7 @@ public plugin_init()
 	set_task(0.5,"sh_place",SH_TASK)
 	set_task(2.0,"TripScan",SH_TASK + 2)
 	set_task(1.0,"sh_tick",SH_TASK + 1,_,_,"b")
+	set_task(0.2,"ArriveFast",SH_TASK + 4,_,_,"b")
 }
 
 public ARP_Error(const Reason[])
@@ -922,6 +925,17 @@ clean_text(text[])
 	for(new i;text[i];i++)
 		if(text[i] == '%' || text[i] == '\' || text[i] == '"' || text[i] == '|' || (text[i] > 0 && text[i] < 32))
 			text[i] = '?'
+}
+
+// He may not use that: a buzz, heard at the thing's side of him too, at most once in half a second
+no_sound(id)
+{
+	static Float:last[MAX_PLAYERS + 1]
+	new Float:now = get_gametime()
+	if(id < 1 || id > MAX_PLAYERS || !is_user_alive(id) || (now >= last[id] && now - last[id] < 0.5))
+		return
+	last[id] = now
+	emit_sound(id,CHAN_ITEM,NO_SOUND,0.7,ATTN_STATIC,0,PITCH_NORM)
 }
 
 say(id,const fmt[],any:...)
@@ -2665,6 +2679,7 @@ bool:web_refuse(id)
 		return false
 
 	say(id,H9_WEB_SHIPS)
+	no_sound(id)
 	return true
 }
 
@@ -3560,6 +3575,7 @@ bool:may(id,const sh[SHIP],right)
 		return true
 
 	say(id,"You may not do that with %s.",sh[S_NAME])
+	no_sound(id)
 
 	return false
 }
@@ -4562,6 +4578,7 @@ public ARP_BoxAsk(id,ent,what,cell,item,boxnum,idnum)
 	if(!g_StKnown[id] || !(rights_of(id,sh) & RIGHT_CARGO))
 	{
 		say(id,"You may not use the hold and the crates of %s.",sh[S_NAME])
+		no_sound(id)
 		return 1
 	}
 	if(what == BOX_OPEN)
@@ -4593,6 +4610,7 @@ public ARP_BoxMove(id,ent,from,to,num)
 	if(!g_StKnown[id] || !(rights_of(id,sh) & RIGHT_CARGO))
 	{
 		say(id,"You may not use the hold and the crates of %s.",sh[S_NAME])
+		no_sound(id)
 		return 1
 	}
 
@@ -5051,8 +5069,14 @@ public _Fuel(id,ItemId)
 // The fuel port of a ship in its bay
 public _FuelPort(id,ent)
 {
-	if(!g_Up || !is_user_alive(id) || !pev_valid(ent) || !g_StKnown[id])
+	if(!is_user_alive(id) || !pev_valid(ent))
 		return PLUGIN_HANDLED
+	if(!g_Up || !g_StKnown[id])
+	{
+		say(id,"The ship's computer does not answer yet. Try it again in a moment.")
+		no_sound(id)
+		return PLUGIN_HANDLED
+	}
 
 	if(web_refuse(id))
 		return PLUGIN_HANDLED
@@ -7799,15 +7823,33 @@ bool:travel_on()
 	return get_pcvar_num(p_On) && (mode >= 2 || (mode == 1 && !is_dedicated_server()))
 }
 
+// The terminal and the pad open for everybody aboard, with the rows grey for who may not fly the ship: he hears it as well
+may_not(id)
+{
+	new i = ship_find(g_MShip[id]),sh[SHIP]
+	if(i < 0)
+		return
+	ArrayGetArray(g_Ships,i,sh)
+	if(!(rights_of(id,sh) & RIGHT_LAUNCH))
+		no_sound(id)
+}
+
 public _Terminal(id,ent)
 {
-	if(!g_Up || !is_user_alive(id) || !pev_valid(ent) || !g_StKnown[id])
+	if(!is_user_alive(id) || !pev_valid(ent))
 		return PLUGIN_HANDLED
+	if(!g_Up || !g_StKnown[id])
+	{
+		say(id,"The ship's computer does not answer yet. Try it again in a moment.")
+		no_sound(id)
+		return PLUGIN_HANDLED
+	}
 
 	if(web_refuse(id))
 		return PLUGIN_HANDLED
 	g_MShip[id] = pev(ent,pev_iuser2)
 	g_AtPad[id] = 0
+	may_not(id)
 	menu_fly(id)
 
 	return PLUGIN_HANDLED
@@ -7816,13 +7858,20 @@ public _Terminal(id,ent)
 // E on the console of a ship's transporter pad
 public _Pad(id,ent)
 {
-	if(!g_Up || !is_user_alive(id) || !pev_valid(ent) || !g_StKnown[id])
+	if(!is_user_alive(id) || !pev_valid(ent))
 		return PLUGIN_HANDLED
+	if(!g_Up || !g_StKnown[id])
+	{
+		say(id,"The ship's computer does not answer yet. Try it again in a moment.")
+		no_sound(id)
+		return PLUGIN_HANDLED
+	}
 
 	if(web_refuse(id))
 		return PLUGIN_HANDLED
 	g_MShip[id] = pev(ent,pev_iuser2)
 	g_AtPad[id] = ent
+	may_not(id)
 	menu_pad(id)
 
 	return PLUGIN_HANDLED
@@ -9410,6 +9459,20 @@ rider_find(id)
 	return -1
 }
 
+// Five times a second, but only while somebody who flew here is not aboard yet: he does not wait for the next full second at every step
+public ArriveFast()
+{
+	if(!g_Up || !g_Placed)
+		return
+	new now = get_systime()
+	if(g_AShip && ArraySize(g_Riders))
+		trip_arrive(now)
+	if(g_StCentral)
+		for(new id = 1;id <= MaxClients;id++)
+			if(g_SShip[id])
+				net_arrive(id,now)
+}
+
 trip_arrive(now)
 {
 	if(!g_Placed)
@@ -9453,7 +9516,7 @@ trip_arrive(now)
 		new at = is_user_connected(id) ? rider_find(id) : -1
 		if(at < 0)
 			continue
-		if(!g_Alive[id])
+		if(!is_user_alive(id))
 		{
 			wake(id,now)
 			continue
@@ -10564,12 +10627,23 @@ net_arrive(id,now)
 		}
 		if(g_Space && !g_AShip)
 			space_take(sh[S_NUM])
-		if(sh[S_ENT] && pev_valid(sh[S_ENT]) && sh[S_OPEN] && !g_Alive[id])
+		// he is in the game: a ship that is still coming down is down now, and nobody waits for it
+		if(sh[S_ENT] && pev_valid(sh[S_ENT]) && !sh[S_OPEN])
+		{
+			new down[32]
+			ship_cmd(down,charsmax(down),"h9_ship_down %d",sh[S_BAY])
+			if(equal(down,"ok",2))
+			{
+				ship_arrived(i)
+				ArrayGetArray(g_Ships,i,sh)
+			}
+		}
+		if(sh[S_ENT] && pev_valid(sh[S_ENT]) && sh[S_OPEN] && !is_user_alive(id))
 		{
 			wake(id,now)
 			return
 		}
-		if(sh[S_ENT] && pev_valid(sh[S_ENT]) && (g_Alive[id] || !sh[S_OPEN]))
+		if(sh[S_ENT] && pev_valid(sh[S_ENT]) && (is_user_alive(id) || !sh[S_OPEN]))
 		{
 			if(sh[S_OPEN] && put_aboard(id,sh,g_SRider[id],g_SRider[id][R_PLACE] != 0))
 			{
@@ -10602,7 +10676,7 @@ net_arrive(id,now)
 	}
 	else if(now >= g_SNext[id])
 	{
-		g_SNext[id] = now + 10
+		g_SNext[id] = now + 4
 		central_ask("H9Central_Fresh")
 	}
 	if(now < g_SEnd[id])

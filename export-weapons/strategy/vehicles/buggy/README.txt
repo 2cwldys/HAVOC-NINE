@@ -1,4 +1,4 @@
-ST_BUGGY -- HAVOC 9 Strategy mode's light buggy (a fast two-seat raider and scout), its crew, and its burnt wreck
+ST_BUGGY -- HAVOC 9 Strategy mode's light buggy (a fast three-seat raider and scout), its crew, and its burnt wreck
 =================================================================================================================
 
 Our own design, on the vehicles' library (..\README.txt): an apocalyptic-era open buggy, a driver and a gunner on a light MG.
@@ -14,7 +14,7 @@ An open tube space frame and roll cage (a dash hoop, A-pillars and roof rails, t
 back stays down to a rear hoop), double wishbones at every corner with orange coil-over shocks in plain sight (long travel: their
 outer ends stay with the wheels while the body moves, see Bones), big knobbly tyres on dished beadlock rims, a skid plate under a
 short nose (the radiator behind a bolted-on armour plate, a second plate on the bonnet), a push bar with a lamp pair, thin armour
-plates bolted to the cockpit's sides, the driver's bucket seat, an ammo crate and a radio on the right, a tread-plate locker for
+plates bolted to the cockpit's sides, two bucket seats (the driver's on the left, the passenger's on the right) with an ammo crate and a radio between them, a tread-plate locker for
 the gunner to stand on, the ring on its stand with a light belt-fed MG and a small shield, mesh panels behind the cage with
 jerry cans racked on them, the bare engine at the back (two finned banks in a vee, a red air filter drum, the headers into
 silencers and two pipes out past the spare wheel), a scrap sheet for shade over the driver, a whip antenna with the side's pennant.
@@ -78,6 +78,7 @@ Attachments (the client keeps the first four)
   0 mg_muzzle (gun) (8, 0, 85.4): 43 ahead of the ring's middle   1 exhaust (hull) (-107, 27.5, 36): the left pipe's mouth
   2 gunner_eye (gun) (-34, 0, 96): 9 behind the trunnion, 11 above it   3 driver_eye (hull) (8, 16, 62)
   4 driver_seat (hull) (5, 16, 24)   5 gunner_seat (hull) (-44, 0, 30): where he stands, on the locker's tread plate
+  The passenger's seat is at (5, -16, 24), his eye at (8, -16, 62); the client draws him, he is no body part
   6 fx_engine (hull) (-71, 0, 60)   7 fx_nose (hull) (92, 0, 38)
 source\rig.json "fx": 12 smoke and spark points (engine, exhaust, radiator, nose plate, the side plates, the jerry cans on each side,
 a front and a rear wheel, the cockpit, the ring), each with bone, at, local, out and what it is for. rig.json also keeps "seats",

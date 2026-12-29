@@ -30,7 +30,8 @@ Read from the model, by number:
     colour 0 neutral, 1 side 1 (blue), 2 side 2 (red); damage 0 whole, 1 damaged, 2 heavily damaged; phase 0..2 (a tank: 30 skin families,
     every other vehicle 10). A wreck model: skin 0 burnt, 1 to 3 aged (neutral, side 1, side 2).
   * Body, by number: only the buggy's crew. pev->body = driver + 2 x gunner; body part 1 is the hull, part 2 the driver (2
-    submodels), part 3 the gunner (2 submodels: none, shown).
+    submodels), part 3 the gunner (2 submodels: none, shown). The passenger beside the driver (seat 3) is no body part: the client
+    draws him, so a model needs only a free place there (seat (5, -16, 24), eye (8, -16, 62)).
   * The bounding box of the model is NOT used for collision. mp.dll fits its own box (length x width x height in section 6, the origin
     on the ground in the middle) and the model is drawn in it.
 

@@ -332,6 +332,25 @@ downloaded; the game plays exactly as it did. Once they are installed, every lat
 them up to date without --hd, because an installed pack is a thing to maintain, not a thing to
 ask about again.
 
+THE MAIN MENU OFFERS THEM
+
+A game without them asks when it starts, a second after the main menu is up: Yes, No, Don't show
+again. Only a game linked to a havoc9.org account is asked, because the download is for those
+only, and only one that has an updater to start.
+
+    Yes                host_allow_materials 1, then h9_update hd: the game closes, the updater
+                       installs them and starts it again, with them on
+    No                 not again until the next start
+    Don't show again   needs_hd.ini in the H9XASH folder, "needs_hd = 0". Delete the file, or put
+                       a 1 there, and the menu asks again
+
+"Have them" means .h9xash-updater\hd\installed.json, the updater's own record, or
+ts\materials\hd-pack.json, which every copy of the pack holds. [hd] offer = 0 in updater.ini, the
+same answer given to the updater in its own window, keeps the menu quiet as well. needs_hd.ini is
+the player's: no package carries it and no update touches it. In the console, h9_hdoffer show
+brings the question up now. Repair Game (h9_update repair) never adds the HD textures: it puts
+back the game's own files, and Update Game, HD textures, is the way to have them.
+
 THE SKIES TRAVEL IN IT AS ORDINARY FILES
 
 The publisher walks all of ts\materials, so a sky face is an entry like any other in
