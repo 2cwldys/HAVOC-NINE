@@ -465,3 +465,34 @@ test("three and four sides: no second ore node to be had, credits idle: the fact
   assert.equal(next({ phase: O, have, nodes: 0, credits: 4000 }), "nothing", "with two sides it waits, as before");
   assert.equal(next({ phase: O, have: { ...have, 2: p(1, 0, 4000, 3) }, nodes: 0, credits: 4000 }), "factory");
 });
+
+test("packs: fives by the way they have to go, only who is ahead waits, and the attack keeps its men", () => {
+  // a line of men two steps apart: walking (a step a second) and waiting by the rule, all are together and none stands for long
+  const men = Array.from({ length: 20 }, (_, i) => ({ s: 30 + i * 2, waited: 0 }));
+  const packs = [];
+  for (const m of men) {
+    const p = packs.at(-1);
+    if (p && R.StAp_PackTakes(p.length, m.s - p[0].s)) p.push(m); else packs.push([m]);
+  }
+  assert.deepEqual(packs.map((p) => p.length), [5, 5, 5, 5]);
+  for (let t = 0; t < 100; t++) {
+    for (const p of packs) {
+      const gaps = p.map((m) => Math.max(0, ...p.map((o) => o.s - m.s).filter((g) => g <= R.ST_PACK_REACH)));
+      assert.ok(gaps.some((g) => g < 3), "somebody of every pack always walks");
+      p.forEach((m, i) => { if (R.StAp_PackWaits(m.s, gaps[i], 0, m.waited)) m.waited++; else m.s = Math.max(0, m.s - 1); });
+    }
+  }
+  for (const p of packs) {
+    assert.ok(p.every((m) => m.s === 0), "all are there");
+    assert.ok(p.every((m) => m.waited <= 12));
+  }
+  assert.equal(R.StAp_PackTakes(3, 9), false, "too far behind the first");
+  assert.equal(R.StAp_PackWaits(20, 5, 1, 0), false, "not with an enemy near");
+  assert.deepEqual([R.StAp_PackNeed(5, 25), R.StAp_PackNeed(5, 7), R.StAp_PackNeed(14, 25)], [8, 5, 14]);
+  assert.deepEqual([R.StAp_PackSecond(8, 20, 5), R.StAp_PackSecond(8, 13, 5), R.StAp_PackSecond(8, 11, 5), R.StAp_PackSecond(9, 20, 14)], [8, 5, 0, 6]);
+  // on a leg of his way only while he walks to a place near its end: not who stands in the yard beside it
+  assert.deepEqual([R.StAp_LegGoes(true, 200), R.StAp_LegGoes(true, 600), R.StAp_LegGoes(false, 0)], [true, false, false]);
+  assert.deepEqual([R.StAp_PackGoes(8, 8, 98, 98), R.StAp_PackGoes(7, 8, 150, 98), R.StAp_PackGoes(12, 8, 60, 98)], [true, false, false]);
+  assert.deepEqual([R.StAp_PackBuilders(13, 39), R.StAp_PackBuilders(2, 39), R.StAp_PackBuilders(4, 6)], [7, 2, 2]);
+  assert.deepEqual([R.StAp_PackBails(10, 1, false, 0), R.StAp_PackBails(10, 1, true, 3000), R.StAp_PackBails(10, 2, true, 9000), R.StAp_PackBails(10, 0, false, 0), R.StAp_PackBails(30, 3, false, 0)], [true, false, true, false, false]);
+});

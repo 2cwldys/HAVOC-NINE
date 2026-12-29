@@ -78,7 +78,7 @@ stock St_BotClassLean(cls, armour, foot, siege)
 	if (cls == 4)
 	{
 		new tanks = armour > 3 ? 3 : armour;
-		return tanks * 3 + (siege > 0 ? 2 : 0);
+		return tanks * 4 + (siege > 0 ? 2 : 0);   // 4: with 24 bots, one more Heavy for each
 	}
 	if (cls == 5)
 	{
@@ -98,7 +98,8 @@ stock St_BotClassLean(cls, armour, foot, siege)
 /// St_BotClassWant with a share grown by lean percent.
 stock St_BotClassWantLean(cls, bots, cap, people, held, lean)
 {
-	new share = St_BotClassShare(cls) + (bots >= 8 ? lean : 0);   // a few bots: the plain mix, or rounding leaves no Assault
+	new more = (bots < 20 && lean > 11) ? 11 : lean;
+	new share = St_BotClassShare(cls) + (bots >= 8 ? more : 0);   // a few bots: the plain mix, or rounding leaves no Assault
 	new want = (bots * share + 50) / 100;
 	if (cap < 0)
 	{

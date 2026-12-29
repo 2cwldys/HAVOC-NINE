@@ -159,6 +159,38 @@ int main(int argc, char** argv)
 		snprintf(name, sizeof(name), "/matchbar_%d_%dx%d.ppm", shot, W, H);
 		g.SavePpm((std::string(argv[2]) + name).c_str());
 	}
+	// a match won by tickets: level, the player's side bleeding, the last minute with respawns that cost tickets too, and four sides
+	for (int shot = 0; shot < 4; shot++)
+	{
+		RasterGfx g(W, H, argv[1]);
+		if (argc > 3 && argv[3][0] != '-')
+			g.LoadPpm(argv[3]);
+		cmdui::Ui ui(g);
+		ui.Begin(1.0f);
+		m.sides = shot == 3 ? 4 : 2, m.side = 1;
+		snprintf(m.sideName[3], sizeof(m.sideName[3]), "Third Team"), snprintf(m.sideTag[4], sizeof(m.sideTag[4]), "TEAM4");
+		memset(m.zones, 0, sizeof(m.zones));
+		for (int i = 1; i <= 9; i++)
+			Zone(m, i, four[i - 1] <= m.sides ? four[i - 1] : (shot == 1 ? 2 : 0), 0, 0);
+		h9note::Status st = s;
+		h9note::Sides sd;
+		sd.have = sd.score = true, sd.left = shot == 2 ? 47 : 1063;
+		const int tk[4][4] = {{284, 291, 0, 0}, {142, 203, 0, 0}, {18, 64, 0, 0}, {284, 91, 160, 12}};
+		for (int k = 1; k <= 4; k++)
+			sd.tickets[k] = tk[shot][k - 1];
+		sd.bleeds = shot == 1 ? 1 : (shot == 3 ? 10 : 0);
+		if (shot == 2)
+			st.flags = h9note::S_TICKETS, st.tickets = 412;
+		HudPainter::More more;
+		more.sides = &sd;
+		HudPainter(ui).DrawObjective(m, &st, "rustwater", true, 0.2f, 18, true, nullptr, &more);
+		printf("by tickets %d: %.0f of %.0f px\n", shot, more.width, W - 2 * ui.S(262));
+		if (more.width > W - 2 * ui.S(262) + 1)
+			failed++, printf("FAILED: it runs into the radar\n");
+		char name[64];
+		snprintf(name, sizeof(name), "/tickets_%d_%dx%d.ppm", shot, W, H);
+		g.SavePpm((std::string(argv[2]) + name).c_str());
+	}
 	// the zone he stands in, in the cluster: contested, being taken, defended, with no wave's strip, with warnings under it, fading, four sides, and
 	// beside the commander's FORCE WAVE button
 	for (int shot = 0; shot < 9; shot++)

@@ -333,6 +333,8 @@ int MsgNote(const char* pszName, int iSize, void* pbuf)
 	{
 		if (!ParseSides(pbuf, iSize, s_sides))
 			s_feed.refused++;
+		else
+			s_sides.at = now;
 		return 1;
 	}
 	if (first == OP_PROGRESS)
