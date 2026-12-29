@@ -6393,7 +6393,6 @@ bool:op_lives(side)
 	return foe_lives(side, bs);
 }
 
-/// Whether it goes for the enemy's truck and barracks now, by tickets (assault_job).
 /// Whether the enemy holds the key zone of a match by tickets and the side goes for it all together (st_ai_retake).
 bool:retakes(side)
 {
@@ -6401,6 +6400,7 @@ bool:retakes(side)
 	return z > 0 && !oldplan(side) && by_tickets() && get_pcvar_num(g_cv_retake) > 0 && St_IsFoe(side, st_zone_owner(z));
 }
 
+/// Whether it goes for the enemy's truck and barracks now, by tickets (assault_job).
 bool:assaulting(side)
 {
 	return storms(side) && by_tickets() && get_pcvar_num(g_cv_assault) > 0;
