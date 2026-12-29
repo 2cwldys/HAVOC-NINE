@@ -188,6 +188,7 @@ target_sources(client PRIVATE
 	h9_farfire.cpp
 	h9_aimview.cpp
 	h9_stimpact.cpp
+	h9_callouts.cpp
 	h9_screencopy.cpp
 	h9_arphud.cpp
 	h9_arpctx.cpp
@@ -466,6 +467,7 @@ target_sources(client PRIVATE
 	h9_farfire.h
 	h9_aimview.h
 	h9_stimpact.h
+	h9_callouts.h
 	h9_stimpact_calc.h
 	../common/h9_stmaterial.h
 	../common/h9_aim.h

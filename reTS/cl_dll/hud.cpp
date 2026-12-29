@@ -47,6 +47,7 @@
 #include "h9_vehdes.h"
 #include "h9_sttab.h"       // H9 Strategy tablet: H9StTab_Init, the Strategy menu on the menu key
 #include "h9_farfire.h"     // H9 Strategy: H9Far_Init, gunfire from far away
+#include "h9_callouts.h"    // H9 Strategy: H9Callouts_Init, the side's voice
 #include "h9_aimview.h"     // H9 Strategy: H9Aim_Init, aiming
 #include "h9_stimpact.h"    // H9 Strategy: H9Imp_Init, rounds that strike and pass
 #include "h9_hitmark.h"     // H9 Strategy: H9Hitmark_Init, the hit marker
@@ -554,6 +555,7 @@ void CHud::Init()
 	H9StNote_Init(); // H9 Strategy: the notices as toasts under the radar, H9StNote, cl_h9_st_notices*, _h9stn, st_notices (h9_stnote.cpp); after the window
 	H9Vgui_InitV2(); // H9: the server's menus, notices and panels in the UI v2 look (h9_vgui.cpp, h9_panel_v2.h); under the team select window
 	H9Far_Init(); // H9 Strategy: gunfire and explosions from far away, cl_h9_st_farfire (h9_farfire.cpp)
+	H9Callouts_Init(); // H9 Strategy: the side's voice on the radio, cl_h9_st_callouts (h9_callouts.cpp)
 	H9Imp_Init(); // H9 Strategy: the sounds of rounds that strike and pass, cl_h9_st_impacts (h9_stimpact.cpp)
 	H9Aim_Init(); // H9 Strategy: aiming with its guns, cl_h9_st_aim_toggle, cl_h9_st_aim_sens (h9_aimview.cpp)
 	H9Hitmark_Init(); // H9 Strategy: the hit marker at the crosshair, cl_h9_st_hitmark, cl_h9_st_hitmark_volume (h9_hitmark.cpp)

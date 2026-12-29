@@ -3955,6 +3955,29 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   2026-12-19: before the notices (c762e71e) REMAINING 177; after this change REMAINING 0, NOTICE 12, ROUTED 346, OFF 702, MENU 45; 2026-12-21: REMAINING 0,
   UNGATED 0, WINDOW 16, NOTICE 12, ROUTED 346 (client_print_color and a server's say now too, through SayText), OFF 704, MENU 47.
 
+15.12 The side's voice on the radio (st_callouts.amxx, include\st_callouts.inc; client.dll h9_callouts.cpp; not yet heard in a game)
+  * A voice of his own side tells each person the few things that matter: a man's for side 1 (and 3), a woman's for side 2 (and 4). st_callouts 1
+    is the server's, cl_h9_st_callouts 0.8 each one's volume, 0 off. Bots and games without the notices are told nothing. The popups stay.
+  * WHAT IS SAID, the more important first, and the seconds before the same person hears the same again:
+      victory, defeat                                                    30
+      our base nearly gone: its truck or its last barracks (13.0)       150
+      our base under attack: a building within its build radius          60
+      a zone lost, with its letter                                        5
+      our tickets down to a fifth of what the side began with           600, once a match
+      an enemy's tank, APC or walker with a crew within 2200 units of
+      him, that his side has in sight (what the radar shows)             90
+      a zone taken, with its letter                                       5
+      an enemy's tickets down to a fifth                                600, once a match and side
+  * ONE LINE AT A TIME: a person's radio is busy 3.5 seconds with a zone, 5.5 with the rest. What waits keeps for 9 seconds (armour 4, the tickets,
+    the base's end and the match's 25), then it is no news and is dropped; of those that wait the most important is next.
+  * It watches the other plugins by their natives once a second and needs nothing called. The tickets of 13.0 and the base's end are read when it is
+    compiled with an st_rules.inc that has ST_RULES_SCORE; under ticket respawns the side's respawn tickets count.
+  * ANY PLUGIN can say one: st_callout(ST_TO_SIDE(side), ST_CO_BASE), st_callout(id, ST_CO_LOST, 'C'). Too often is left out by itself.
+  * The message: H9StNote op 19, byte voice, byte event, byte letter (1 = A, 0 none).
+  * THE LINES are files, sound\h9\strategy\radio\<voice>_<event>_<letter>.wav (zones A to L; a farther one is "a zone") and <voice>_<event><n>.wav,
+    played by the client, not precached. tools\strategy\radio_lines.py speaks them with the shipped Kokoro helper (h9tts) and puts them through a radio.
+    A new line: the tool's LINES, h9_callouts.cpp's table, a run of the tool. Test: tools\strategy\st_callouts.test.mjs.
+
 16. BOTS, MSSCRIPT SOLDIERS AND MUTANTS
 ---------------------------------------
 
@@ -4268,6 +4291,7 @@ countdown.
                                       barracks or not; 0: the barracks rule holds from the vote on
   st_aim                       1      attack2 aims the army guns, and running from the hip widens them (10.2f)         live
   st_hitmark                   1      a person's hits on the enemy are told to his game (10.2c)       live
+  st_callouts                  1      the side's voice tells its persons what matters (15.12)         live
   st_respawn_wave              25     seconds between waves                                           live
   st_forcewave                 1      the commander's forced wave (11.3b); 0 off                      live
   st_forcewave_cost            500    its price from the pool                                         live
@@ -4427,6 +4451,7 @@ countdown.
   cl_h9_st_aim_toggle          0      aiming (10.2f): 0 hold attack2, 1 press it on and off
   cl_h9_st_aim_sens            1      the mouse while aiming, times what the closer view asks for
   cl_h9_st_farfire             1      guns and explosions far away have their own dull, late sound: its volume, 0 off (10.2d)
+  cl_h9_st_callouts            0.8    how loud the side's voice on the radio is, 0 off (15.12)
   cl_h9_st_impacts             1      rounds sound like what they strike, spark on machines, snap past (10.2g)
   cl_h9_st_gunfx               1      the ten guns' larger flash and tracers (10.2e)
   cl_h9_veh_dust               2      what the wheels throw up (8.12)

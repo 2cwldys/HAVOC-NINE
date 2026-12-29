@@ -30,6 +30,7 @@
 #include "h9_force_v2.h"
 #include "h9_fullmap.h"
 #include "h9_farfire.h"
+#include "h9_callouts.h"
 #include "h9_hitmark.h"
 #include "h9_vehdes.h"         // the vehicle designer's messages
 #include "h9_respawn.h"        // H9Respawn_Msg: a dead player's spawn points
@@ -225,6 +226,8 @@ int MsgNote(const char* pszName, int iSize, void* pbuf)
 	if (H9Hitmark_Msg(first, pbuf, iSize)) // (whether the notices are on or not)
 		return 1;
 	if (H9Far_Msg(first, pbuf, iSize))
+		return 1;
+	if (H9Callouts_Msg(first, pbuf, iSize))
 		return 1;
 	if (!On())
 		return 1;
