@@ -878,7 +878,7 @@ order_look(lead)
 		{
 			continue;   // in a vehicle, on its way to one, or somebody else's
 		}
-		if (g_ord_got[b] != num)
+		if (g_ord_got[b] != num || St_PartyOrderLost(who, order != ST_ORDER_NONE))
 		{
 			if (order_give(lead, b, kind, k, g_ord_at[side][p], g_ord_ent[side][p]))
 			{

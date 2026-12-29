@@ -1912,6 +1912,9 @@ Later, in src\ alone and not in the .patch: one with a place of its own goes aft
 nearer than 120 until there are 160 between them, still firing (bot_fight.h Apart, CBot::ApartMove, rcbot_st_apart 1); rcbot_st_follow_log writes what
 one far from its player is doing. A path is given up when it no longer leads to the player, or belongs to the order before (objplan::followPathStale,
 ObjUpkeep): paths were walked to their end first, so a follower passed his player at 230 units and ran on 4300 to where he had been.
+A path no order of its own asked for is cut too (CBot::FollowUpkeep), and one that led it 600 farther from its place by its own steps
+(objplan::Away): it walks straight then, looking for drops, and where that gets nowhere asks again. The next path may lead 1800 away, the third as far
+as it likes, so it cannot drop and ask for ever round a building. rcbot_st_follow_log writes the path's own goal and each cut.
 
 ===============================================================================
 CHANGE 64: STRATEGY -- A VEHICLE'S SPEED, AND NO JUMP ON THE WAY ROUND (rcbot-ts-ways.patch)

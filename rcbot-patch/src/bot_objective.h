@@ -1096,6 +1096,70 @@ namespace objplan
 		return moved > std::max(300.0f, left * 0.35f);
 	}
 
+	// A follower whose path leads it away from its place (CHANGE 65). grew: how much farther from the place its own last steps took it (less than 0
+	// nearer), the place taken as it is now, so that a player who walks off counts for nothing. A path that has led it AWAY farther is dropped and it
+	// walks straight; where that gets nowhere it asks again, and the next path may lead three times as far round, the third as far as it likes. So
+	// a building is gone round after two tries at most. It starts afresh at its place, or once the place is somewhere else (AWAY_MOVED).
+	constexpr float AWAY = 600.0f;
+	constexpr float AWAY_ROUND = 1800.0f;
+	constexpr float AWAY_MOVED = 1500.0f;
+	constexpr float AWAY_STEP = 400.0f;     // farther than this between two looks: it was put there
+	constexpr float AWAY_GAIN = 64.0f;      // straight on, this much nearer than ever is getting on
+	constexpr float AWAY_WAIT = 5.0f;       // and this long without it is getting nowhere
+
+	struct Away
+	{
+		float gone = 0.0f;         // how far the paths since the last drop have led it away
+		int drops = 0;
+		bool straight = false;     // it walks straight, and asks for no path
+		float best = 0.0f, bestAt = 0.0f;
+		float x = 0.0f, y = 0.0f;  // the place at the last drop
+
+		void clear() { *this = Away(); }
+
+		// One look. onPath: it walks a path. True: drop that path.
+		bool look(const float grew, const bool onPath, const float left, const float px, const float py, const float now)
+		{
+			if (drops > 0 && std::hypot(px - x, py - y) > AWAY_MOVED)
+				clear();
+
+			if (straight)
+			{
+				if (left < best - AWAY_GAIN || bestAt > now)
+				{
+					best = left;
+					bestAt = now;
+				}
+				else if (now - bestAt > AWAY_WAIT)
+					nowhere();
+			}
+
+			if (!onPath)
+				return false;
+
+			gone = std::max(0.0f, gone + grew);
+
+			if (drops >= 2 || gone <= (drops == 0 ? AWAY : AWAY_ROUND))
+				return false;
+
+			gone = 0.0f;
+			drops++;
+			straight = true;
+			best = left;
+			bestAt = now;
+			x = px;
+			y = py;
+			return true;
+		}
+
+		// Straight on got nowhere: a path again
+		void nowhere()
+		{
+			straight = false;
+			gone = 0.0f;
+		}
+	};
+
 	inline int orderHelps(const Order& o)
 	{
 		return o.kind == O_FOLLOW && o.leash >= 1.0f ? static_cast<int>(o.leash + 0.5f) : 0;

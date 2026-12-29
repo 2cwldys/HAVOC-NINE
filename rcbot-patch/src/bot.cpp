@@ -976,6 +976,10 @@ namespace
 		Vector vPathFor = Vector(0, 0, 0); // where a carrier it tracks was when a path was asked for
 		bool bPathTracks = false;          // the path asked for last was to somebody it tracks
 		float fNextCut = 0.0f;             // CHANGE 65: when it looks again whether its path is still the right one
+		float fAskLeft = 0.0f;             // how far it was from the place that path was asked for
+		objplan::Away Away;                // whether its paths lead it away from its place
+		Vector vLook = Vector(0, 0, 0);    // where it was at the last look
+		int nCutStock = 0, nCutAway = 0;   // for rcbot_st_follow_log
 		bool bHere = false;                // at its mark
 		bool bWalking = false;             // walking straight to it
 		Vector vProgressFrom = Vector(0, 0, 0);
@@ -8122,6 +8126,72 @@ bool CBot::ObjLookForNewTasks(const int iSchedule)
 	return true;
 }
 
+// A follower off its way (CHANGE 65): a path no order of its own asked for (what it did before the order, or stock roaming), or one that leads it away
+// from its place. True: that path is gone, and the order starts again from here. An open lift or door is left to it, and close by whatever it does.
+bool CBot::FollowUpkeep(const bool bOrderRuns)
+{
+	const int iIndex = ENTINDEX(m_pEdict);
+	ObjBot& st = g_ObjBot[iIndex];
+	const float fNow = gpGlobals->time;
+	const objplan::Order* pCmd = CmdOf(iIndex);
+	const edict_t* pLeader = pCmd != nullptr && pCmd->kind == objplan::O_FOLLOW ? ObjPlayerEdict(pCmd->target) : nullptr;
+	const Vector vWas = st.vLook;
+
+	st.vLook = pev->origin;
+
+	if (pLeader == nullptr || !IsAlive() || (pev->effects & EF_NODRAW) != 0 || (pev->origin - vWas).Length2D() > objplan::AWAY_STEP)
+	{
+		st.Away.clear();   // no follower, or it was put here (a respawn, a seat)
+
+		if (pLeader == nullptr || !IsAlive() || (pev->effects & EF_NODRAW) != 0)
+			return false;
+	}
+
+	const Vector vPlace = objplan::orderHasSpot(*pCmd) ? Vector(pCmd->x, pCmd->y, pCmd->z) : Vector(pLeader->v.origin);
+	const float fLeft = (vPlace - pev->origin).Length2D();
+	const CBotTask* pFront = m_Tasks.CurrentTask();
+	const bool bPath = pFront != nullptr && pFront->Task() == BOT_TASK_FIND_PATH;
+	const bool bMoved = (pev->origin - vWas).Length2D() <= objplan::AWAY_STEP;
+
+	if (st.bHere && bOrderRuns)
+		st.Away.clear();   // at its place; near it is not enough: that may be behind a wall
+
+	const bool bAway = st.Away.look(bMoved ? fLeft - (vPlace - vWas).Length2D() : 0.0f, bPath, fLeft, vPlace.x, vPlace.y, fNow);
+
+	if (!bPath || (m_pEnemy != nullptr && !FNullEnt(m_pEnemy)))
+	{
+		if (bAway)
+			st.Away.clear();   // not now
+
+		return false;
+	}
+
+	const bool bStray = !bOrderRuns && fLeft > objplan::ORDER_FOLLOW_FAR && (fNow >= st.fNextCut || st.fNextCut > fNow + 3.0f);
+
+	if ((!bAway && !bStray) || m_Tasks.HasSchedule(BOT_SCHED_USE_LIFT) || m_Tasks.HasTask(BOT_TASK_WAIT_FOR_LIFT) || m_Tasks.HasTask(BOT_TASK_USE_DOOR_BUTTON))
+	{
+		if (bAway)
+			st.Away.clear();
+
+		return false;
+	}
+
+	(bAway ? st.nCutAway : st.nCutStock)++;
+
+	if (CVAR_GET_FLOAT("rcbot_st_follow_log") > 0.0f)
+		UTIL_LogPrintf("[RCBOT FOLLOW] %d: path cut, %s; %.0f from the place, path's goal %d, %.0f from the place, order runs %d, drops %d\n", iIndex,
+			bAway ? "it led away" : "no order asked for it", fLeft, m_iWaypointGoalIndex,
+			m_iWaypointGoalIndex >= 0 ? (WaypointOrigin(m_iWaypointGoalIndex) - vPlace).Length2D() : -1.0f, bOrderRuns, st.Away.drops);
+
+	if (m_stSquad != nullptr)
+		SetFollowTarget(nullptr);
+
+	st.fNextCut = fNow + OBJ_ASK_AGAIN;
+	st.bRunning = false;
+	RoamForgetWay();
+	return true;
+}
+
 // Once a think, before the tasks: how it is hurt, whether its post is still queued, and the choice of a new one. A bot that
 // is walking one of the stock roam paths and has a post in the plan leaves the path for it.
 void CBot::ObjUpkeep()
@@ -8159,6 +8229,9 @@ void CBot::ObjUpkeep()
 			ObjBlock(st, st.iObj, fNow + OBJ_BLOCK_FOR);
 	}
 
+	if (FollowUpkeep(bHasTask && st.bRunning && st.bCmd))
+		return;
+
 	if (bHasTask)
 	{
 		// the switch went off, the round ended, or a squad took the bot: its post ends
@@ -8188,7 +8261,7 @@ void CBot::ObjUpkeep()
 				const edict_t* pLeader = bFollows ? ObjPlayerEdict(pCmd->target) : nullptr;
 				const Vector vPlace = pLeader != nullptr && !objplan::orderHasSpot(*pCmd) ? Vector(pLeader->v.origin) : Vector(pCmd->x, pCmd->y, pCmd->z);
 				const bool bStale = pLeader != nullptr && st.bPathTracks &&
-					objplan::followPathStale((vPlace - st.vPathFor).Length2D(), (vPlace - pev->origin).Length2D());
+					objplan::followPathStale((vPlace - st.vPathFor).Length2D(), std::min((vPlace - pev->origin).Length2D(), st.fAskLeft));
 
 				if (bOther || bStale)
 				{
@@ -8684,7 +8757,8 @@ void CBot::ObjRunTask(bool& bDone)
 
 	OffLog(fNow);
 
-	const bool bOff = st.bCmd && st.bOff && !bNearMark;
+	const bool bStraight = st.bCmd && bTrack && st.Away.straight && !bNearMark;   // CHANGE 65: its path led it away
+	const bool bOff = (st.bCmd && st.bOff && !bNearMark) || bStraight;
 
 	if (!bOff && !bNearMark && fNow >= st.fNextAsk)
 	{
@@ -8697,6 +8771,7 @@ void CBot::ObjRunTask(bool& bDone)
 			{
 				iGoal = st.bCmd ? ObjWaypointToward(vMark) : ObjNearestWaypoint(vMark);
 				st.vPathFor = vMark;
+				st.fAskLeft = fFlat;
 			}
 		}
 		else
@@ -8731,7 +8806,7 @@ void CBot::ObjRunTask(bool& bDone)
 		{
 			st.fNextLook = fNow + 0.2f;
 
-			const Vector vTo = st.iOffWpt >= 0 && (fFlat > OBJ_OFF_STRAIGHT) != st.bOffAlt ? WaypointOrigin(st.iOffWpt) : vMark;
+			const Vector vTo = !bStraight && st.iOffWpt >= 0 && (fFlat > OBJ_OFF_STRAIGHT) != st.bOffAlt ? WaypointOrigin(st.iOffWpt) : vMark;
 			Vector vDir = Vector(vTo.x - vOrigin.x, vTo.y - vOrigin.y, 0.0f);
 			const float fLength = vDir.Length();
 
@@ -8805,6 +8880,9 @@ void CBot::ObjRunTask(bool& bDone)
 			st.bWalking = false;
 			st.bOffAlt = !st.bOffAlt;
 			st.bNowhere = true;
+
+			if (bStraight)
+				st.Away.nowhere();
 
 			if (bOff)
 				g_Off.nNowhere++;
@@ -15032,12 +15110,22 @@ void CBot::FollowLog()
 	const CBotTask* pTask = m_Tasks.CurrentTask();
 	const bool bEnemy = m_pEnemy != nullptr && !FNullEnt(m_pEnemy);
 	const float fGone = st.bWalking ? (pev->origin - st.vProgressFrom).Length() : -1.0f;
+	char szUnder[64] = "none";   // the kinds of task it has queued besides the one it is at
+	std::size_t nUnder = 0;
 
-	UTIL_LogPrintf("[RCBOT FOLLOW] %d: %.0f from player %d, place %.0f; task %d, schedule %d, post %d; enemy %s at %.0f, seen %d; goal waypoint %d (%.0f from the place), asks %d, off %d, nowhere %d, walked %.0f in %.1f s; speed %.0f, wants %.0f; seated %d\n",
+	for (int i = 1; i < 100 && nUnder + 6 < sizeof szUnder; i++)
+	{
+		if ((pTask == nullptr || i != static_cast<int>(pTask->Task())) && m_Tasks.HasTask(static_cast<eBotTask>(i)))
+			nUnder += snprintf(szUnder + nUnder, sizeof szUnder - nUnder, nUnder != 0 ? "+%d" : "%d", i);
+	}
+
+	UTIL_LogPrintf("[RCBOT FOLLOW] %d: %.0f from player %d, place %.0f; task %d, schedule %d, post %d; enemy %s at %.0f, seen %d; path's goal %d (%.0f from the place, task's %d), next waypoint %d; under it %s; led away %.0f, drops %d, straight %d, cut %d and %d; asks %d, off %d, nowhere %d, walked %.0f in %.1f s; speed %.0f, wants %.0f; seated %d\n",
 		iIndex, (pLeader->v.origin - pev->origin).Length2D(), pCmd->target, (Vector(pCmd->x, pCmd->y, pCmd->z) - pev->origin).Length2D(),
 		pTask != nullptr ? static_cast<int>(pTask->Task()) : -1, pTask != nullptr ? pTask->GetScheduleId() : -1, st.bRunning && st.bCmd,
 		bEnemy ? STRING(m_pEnemy->v.classname) : "none", bEnemy ? (m_pEnemy->v.origin - pev->origin).Length() : 0.0f, HasCondition(BOT_CONDITION_SEE_ENEMY),
-		st.iGoalWpt, st.iGoalWpt >= 0 ? (WaypointOrigin(st.iGoalWpt) - Vector(pCmd->x, pCmd->y, pCmd->z)).Length2D() : -1.0f, st.nAsks, st.bOff, st.bNowhere,
+		m_iWaypointGoalIndex, m_iWaypointGoalIndex >= 0 ? (WaypointOrigin(m_iWaypointGoalIndex) - Vector(pCmd->x, pCmd->y, pCmd->z)).Length2D() : -1.0f,
+		pTask != nullptr && pTask->Task() == BOT_TASK_FIND_PATH ? pTask->TaskInt() : -1, m_iCurrentWaypointIndex, szUnder, st.Away.gone, st.Away.drops,
+		st.Away.straight, st.nCutStock, st.nCutAway, st.nAsks, st.bOff, st.bNowhere,
 		fGone, st.bWalking ? fNow - st.fProgressTime : 0.0f, pev->velocity.Length2D(), std::sqrt(m_fMoveSpeed * m_fMoveSpeed + m_fStrafeSpeed * m_fStrafeSpeed),
 		(pev->effects & EF_NODRAW) != 0);
 }

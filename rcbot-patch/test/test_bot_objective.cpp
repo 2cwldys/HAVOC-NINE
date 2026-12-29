@@ -803,6 +803,26 @@ static void orderCases()
 		CHECK(orderMayChase(s, 5000.0f));
 		CHECK(!followPathStale(299.0f, 100.0f) && followPathStale(301.0f, 100.0f));
 		CHECK(!followPathStale(600.0f, 2000.0f) && followPathStale(4300.0f, 300.0f));   // far off a little is nothing; gone by him: it is
+		{   // a path that leads away: dropped once past 600, then past 1800, then never, and afresh at its place or once that is elsewhere
+			Away a;
+			float t = 0.0f;
+			int cuts = 0;
+			for (int i = 0; i < 6; i++) cuts += a.look(100.0f, true, 1000.0f, 0.0f, 0.0f, t += 0.25f);
+			CHECK(cuts == 0);
+			CHECK(a.look(100.0f, true, 1700.0f, 0.0f, 0.0f, t += 0.25f) && a.straight && a.drops == 1);
+			CHECK(!a.look(-80.0f, false, 1500.0f, 0.0f, 0.0f, t += 4.0f) && a.straight);     // straight on, and nearer
+			CHECK(!a.look(0.0f, false, 1500.0f, 0.0f, 0.0f, t += 5.1f) && !a.straight);      // nowhere: a path
+			for (int i = 0; i < 18; i++) cuts += a.look(100.0f, true, 1500.0f, 0.0f, 0.0f, t += 0.25f);
+			CHECK(cuts == 0 && a.look(100.0f, true, 1500.0f, 0.0f, 0.0f, t += 0.25f) && a.drops == 2);
+			a.nowhere();
+			for (int i = 0; i < 200; i++) cuts += a.look(100.0f, true, 1500.0f, 0.0f, 0.0f, t += 0.25f);
+			CHECK(cuts == 0);                                                                // round a big building: no loop
+			a.look(0.0f, true, 1500.0f, 1501.0f, 0.0f, t += 0.25f);
+			CHECK(a.drops == 0);
+			Away b;
+			for (int i = 0; i < 400; i++) cuts += b.look(i % 2 ? 100.0f : -100.0f, true, 900.0f, 0.0f, 0.0f, t += 0.25f);
+			CHECK(cuts == 0);                                                                // to and fro is not away
+		}
 		Order own = order(1, 1, O_FOLLOW, 1);
 		own.radius = 1.0f;
 		CHECK(orderMayChase(orderShape(own), ORDER_SPOT_LEASH) && !orderMayChase(orderShape(own), ORDER_SPOT_LEASH + 1.0f));

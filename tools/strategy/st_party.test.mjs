@@ -150,6 +150,12 @@ test("when the leader's order is over", () => {
   assert.equal(over(0, 0, -1), true);
 });
 
+test("his order goes before a duty or the AI commander", () => {
+  assert.equal(R.St_PartyOrderLost(0, true), true, "sent elsewhere by nobody's order: it gets his again");
+  assert.equal(R.St_PartyOrderLost(0, false), false, "it arrived, it is free: it holds the place");
+  assert.equal(R.St_PartyOrderLost(3, true), false, "at his own order");
+});
+
 test("when a bot follows", () => {
   const f = R.St_PartyFollows;   // seated, lead_rides, called, his, dist
   assert.equal(f(false, false, false, false, 9000), true, "on foot: always");

@@ -3326,6 +3326,7 @@ public:
 	int ObjSide() const;
 	bool ObjLookForNewTasks(int iSchedule);
 	void ObjUpkeep();
+	bool FollowUpkeep(bool bOrderRuns);     // CHANGE 65: a follower off its way
 	void ObjRunTask(bool& bDone);
 	bool ObjCarrierRuns() const;
 

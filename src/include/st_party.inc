@@ -180,6 +180,15 @@ stock bool:St_PartyOrderOver(order, secs, there)
 	return order < ST_PARTY_ATTACK || order > ST_PARTY_GO || there >= 12 || secs >= 120;
 }
 
+/**
+ * Whether a bot that had the leader's order has been sent elsewhere since: it has an order that is nobody's (who 0: a duty's, the AI commander's).
+ * Between the end of one order of his and the next it is free for a moment. His order goes before theirs, so it gets it again.
+ */
+stock bool:St_PartyOrderLost(who, bool:ordered)
+{
+	return who == 0 && ordered;
+}
+
 /* ---- where a bot of a squad stands about its leader --------------------------------------------------------------------------- */
 
 #define ST_PARTY_NEAR   130   // nearer his leader than this he is in the way
