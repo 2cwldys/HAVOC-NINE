@@ -2071,5 +2071,8 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
 196. Strategy, together with 1.76; branch strategy-rustwater (with client.dll item 408)
    The sources of items 181 to 195 as one. Items 194 and 195 were built before main's 181 to 193 came in.
    A person may come back at a zone his side holds: st_zone_spawns_people (plugins; client.dll draws the cards).
-   BUILT 2026-12-29 (1733632 bytes): mp.dll SHA256
-   033FDAEC204F368D6318D4E09DDBC93A6B604FEF96DA618B85014F76C106695B.
+   st_reach 1: on a Strategy map a rifle's and a machine gun's round goes 16384 units and a .50's 32768, not TS's 8192 (common/h9_reach.h).
+   st_move 0: the infantry's own movement, off (dlls/h9_soldier.cpp, pm_shared/h9_soldiermove.cpp). It goes with this client.dll and with
+   H9XASH\ts\delta.lst, whose fuser2 and fuser3 of the player's own data are wider.
+   BUILT 2026-12-29 (1742336 bytes): mp.dll SHA256 :
+   E20A7A2FCB278EC6B333FC397A0FDA266AB69792C7A4542BBE869FF544EFDE21.

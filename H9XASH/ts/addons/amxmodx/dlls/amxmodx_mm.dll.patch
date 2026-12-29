@@ -66,3 +66,10 @@ with AMX Mod X loaded only once both of these are done too:
   * The stock plugins (admin.amxx and the rest) are the release's, compiled for
     MAX_PLAYERS 32: get_players() writes one cell per player into their 32-cell
     buffers. They need compiling against this amxconst.inc.
+
+get_user_ip and long addresses (source only)
+--------------------------------------------
+
+amxmodx.cpp, get_user_ip: its buffer was 32 letters, and an IPv6 address with its port has
+up to 47: strcpy wrote past it. It is 64 now, and the copy is bounded.
+NOT BUILT: the amxmodx_mm.dll in this tree is from before it. The next build of the core has it.

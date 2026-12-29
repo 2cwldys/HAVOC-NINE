@@ -963,4 +963,5 @@ History
 95. Strategy, together with 1.76; branch strategy-rustwater
     The sources of items 90 to 94 as one. Item 94 was built before main's 90 to 93 came in. BUILT 2026-12-29.
 
-    msscript_mm.dll MD5 : 73a7edad60156c472ac0dc4c99cbb62e
+    msscript_mm.dll MD5 : 65f949acf2fd594c1bcd5cff0e428747
+    msscript_mm.dll SHA256 : 148F4159D02F4C65ACA22FE03403DF0795C71A87F17A2C77E1737AA4935B78CF
