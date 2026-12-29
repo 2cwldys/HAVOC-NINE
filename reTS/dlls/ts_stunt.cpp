@@ -23,6 +23,7 @@
 #include "game.h"       // friendlyfire (run-through teammate gate)
 #include "gamerules.h"  // g_pGameRules->PlayerRelationship / GR_TEAMMATE
 #include "h9_blade_srv.h"
+#include "h9_soldier.h" // H9 Strategy: no stunts there
 #include "ts_gamerules.h" // Victim{Kungfu,Katana,Knife}Hold (run-through deflects)
 
 int gmsgTSNextStunt = 0; // "NextStunt" 1 (registered centrally in LinkUserMessages) — stunt-meter byte (client: CHudTSReticle::MsgFunc_NextStunt)
@@ -172,11 +173,11 @@ void CTSStunt::Play()
 		}
 
 		if (pev->iuser4 & TSSTUNT_DIVE)       HandleDive();
-		if (pev->iuser4 & TSSTUNT_SLIDE)      HandleSlide();
+		if ((pev->iuser4 & TSSTUNT_SLIDE) && !H9Soldier_Lies(m_pPlayer)) HandleSlide(); // H9: Strategy's prone has the same bits
 		if (pev->iuser4 & (TSSTUNT_WHEEL_HI | TSSTUNT_WHEEL_LO)) HandleWheel();
 		if (pev->iuser4 & TSSTUNT_WALLJUMP_A) HandleWallJump();
 		if (pev->iuser4 & TSSTUNT_WALLCLIMB_A) HandleWallClimb();
-		if (pev->button & (IN_JUMP | IN_ALT1)) HandleStunt(); // @orig: 0x180 & 0x4002, no stood-up gate
+		if ((pev->button & (IN_JUMP | IN_ALT1)) && !H9Soldier_NoStunts(m_pPlayer)) HandleStunt(); // @orig: 0x180 & 0x4002, no stood-up gate
 	}
 	else
 	{

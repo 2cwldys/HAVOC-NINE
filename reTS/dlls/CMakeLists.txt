@@ -86,9 +86,11 @@ target_sources(hl PRIVATE
 	h9_sentrykit.cpp
 	h9_car.cpp
 	h9_parachute.cpp
+	h9_soldier.cpp
 	h9_towerman.cpp
 	h9_towerman.h
 	h9_parachute.h
+	h9_soldier.h
 	h9_vehicle.cpp
 	h9_vehicle_calc.h
 	h9_vehicle_move.h
@@ -147,6 +149,7 @@ target_sources(hl PRIVATE
 	../pm_shared/TS_pm_shared.cpp
 	../pm_shared/pm_shared.cpp
 	../pm_shared/h9_rally.cpp
+	../pm_shared/h9_soldiermove.cpp
 
 	../public/interface.cpp
 

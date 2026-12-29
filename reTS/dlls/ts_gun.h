@@ -120,6 +120,8 @@ public:
 	void MG42Mount(bool bMount, bool bForceAnim); // deploy (true) or fold (false) the bipod: anim, models, sound, timers
 	void MG42Frame();                            // every frame it is wielded: the server's verdict, and the fold when it is lost
 	// H9 Strategy: aiming with the army guns on attack2 (common/h9_aim.h, st_aim)
+	void HandsFrame();                           // H9 Strategy: no attack while he sprints, lies down or gets up (common/h9_soldier.h)
+	float StanceScale() const;                   // ... and how much steadier an army gun is crouched and lying
 	bool AimFrame();                             // every frame such a gun is wielded: whether it can, whether he does; true: attack2 is taken
 	void AimSet(bool on, bool anim);
 	void AimAllow();                             // the server writes its word

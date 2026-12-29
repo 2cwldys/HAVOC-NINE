@@ -56,6 +56,7 @@ void VectorAngles(const float* forward, float* angles);
 #include "h9_quickthrow.h"
 #include "h9_blade_hud.h" // H9Blade_Watched
 #include "h9_aimview.h" // H9 Strategy: aiming with its guns
+#include "h9_soldier_view.h" // H9 Strategy: the gun lowered at a sprint
 #include "ts_attachments.h" // TS_Spots_Feed (the flashlight cones)
 
 extern engine_studio_api_t IEngineStudio;
@@ -1138,6 +1139,8 @@ void V_CalcNormalRefdef(struct ref_params_s* pparams)
 	// H9 Strategy: an aimed gun comes to the middle (h9_aimview.cpp)
 	H9Aim_Gun(view->origin, pparams->forward, pparams->right, pparams->up);
 	H9Aim_Motion(view->origin, view->angles, pparams->forward, pparams->right, pparams->up, pparams->cl_viewangles, pparams->simvel, 0 != pparams->onground, 0 != pparams->paused ? 0.0f : pparams->frametime);
+
+	H9Soldier_Gun(view->origin, view->angles, pparams->forward, pparams->right, pparams->up, 0 != pparams->paused ? 0.0f : pparams->frametime); // H9 Strategy: lowered at a sprint
 
 	// pushing the view origin down off of the same X/Z plane as the ent's origin will give the
 	// gun a very nice 'shifting' effect when the player looks up/down. If there is a problem

@@ -14,6 +14,7 @@
 #include "pm_shared.h"
 #include "pm_movevars.h"
 #include "TS_pm_shared.h"
+#include "h9_soldiermove.h" // H9 Strategy: the infantry's movement
 
 // pm_shared.cpp globals we hook into (declared there, non-static)
 void PM_CatagorizePosition();
@@ -213,7 +214,7 @@ void TSHandle()
 {
 	// @0xe96ca (the TSHandle HEAD, BEFORE the STOP damp — order load-bearing): holding JUMP
 	// while airborne runs the wall-scramble probe every frame.
-	if ((pmove->cmd.buttons & IN_JUMP) != 0 && pmove->onground == -1)
+	if ((pmove->cmd.buttons & IN_JUMP) != 0 && pmove->onground == -1 && !H9Soldier_On()) // H9: no wall is climbed on a Strategy map
 		PseudoClimb();
 
 	// STOP / SLIDE damp the MOVE COMMAND (not velocity) — your launch/landing velocity carries
@@ -225,7 +226,7 @@ void TSHandle()
 		pmove->cmd.sidemove *= 0.5f;
 		pmove->cmd.upmove *= 0.5f;
 	}
-	if (pmove->iuser4 & TSPM_SLIDE)
+	if ((pmove->iuser4 & TSPM_SLIDE) && !H9Soldier_OnFoot()) // H9: Strategy's crawls every way (H9Soldier_Speed)
 	{
 		pmove->cmd.forwardmove = 0;    // strafe only — no forward/back thrust while prone/sliding
 		pmove->cmd.sidemove *= 0.3f;   // slow strafe
