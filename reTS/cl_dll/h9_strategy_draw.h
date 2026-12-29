@@ -90,16 +90,30 @@ struct Painter
 		return clipR <= 0 || (room >= 0.0f && dx * dx + dy * dy <= room * room);
 	}
 
+	// The cosine of k 64ths of a turn (the sine: 48 further on).
+	static float Turn(int k)
+	{
+		static float t[64];
+		static bool have = false;
+		if (!have)
+		{
+			for (int i = 0; i < 64; i++)
+				t[i] = cosf(i * 6.2831853f / 64);
+			have = true;
+		}
+		return t[k & 63];
+	}
+
 	// A ring (ri 0: a disc) in triangles, where the canvas has them: hundreds of rows a frame cost more than the rest of the screen.
 	bool Round(float cx, float cy, float ri, float r, const Rgb& c, int a)
 	{
 		if (a <= 0 || !Inside(cx, cy, r))
 			return false;
-		const int al = a > 255 ? 255 : a, n = r > 40.0f ? 64 : (r > 8.0f ? 32 : 12);
+		const int al = a > 255 ? 255 : a, n = r > 40.0f ? 64 : (r > 8.0f ? 32 : 16);
 		float px = cx + r, py = cy, qx = cx + ri, qy = cy;
 		for (int i = 1; i <= n; i++)
 		{
-			const float t = i == n ? 0.0f : i * 6.2831853f / n, co = cosf(t), si = sinf(t);
+			const float co = Turn(i * (64 / n)), si = Turn(i * (64 / n) + 48);
 			const float nx = cx + co * r, ny = cy + si * r, mx = cx + co * ri, my = cy + si * ri;
 			const float one[6] = {qx, qy, px, py, nx, ny}, two[6] = {qx, qy, nx, ny, mx, my};
 			if (!cv.Tri(one, c.r, c.g, c.b, al))
@@ -251,11 +265,15 @@ struct Painter
 					for (int col = 0; col < 5; col++)
 						if (g[row] & (0x10 >> col))
 						{
+							int run = 1; // the dots side by side in one rectangle
+							while (col + run < 5 && (g[row] & (0x10 >> (col + run))))
+								run++;
 							const int px = x + col * scale - o, py = y0 + row * scale - o;
 							if (pass == 0)
-								Fill(px, py, scale + 2 * o, scale + 2 * o, look.dark, a * 3 / 4);
+								Fill(px, py, run * scale + 2 * o, scale + 2 * o, look.dark, a * 3 / 4);
 							else
-								Fill(px, py, scale, scale, c, a);
+								Fill(px, py, run * scale, scale, c, a);
+							col += run;
 						}
 				x += 6 * scale;
 			}

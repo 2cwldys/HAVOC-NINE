@@ -72,22 +72,33 @@ struct EngineGfx : cmdui::Gfx
 		const int mode = add ? kRenderTransAdd : kRenderTransAlpha;
 		tri->RenderMode(mode);
 		tri->CullFace(TRI_NONE);
-		tri->Begin(TRI_TRIANGLES);
+		// A whole HUD is some 20000 corners a frame, and each call for one costs: a list of nothing but quads (text, bars, strokes) goes as quads,
+		// four corners for six, and a corner's colour and texture place are told only where they change.
+		bool quads = n % 6 == 0;
+		for (int i = 0; quads && i < n; i += 6)
+			quads = 0 == memcmp(&v[i], &v[i + 3], sizeof(cmdui::Vtx)) && 0 == memcmp(&v[i + 2], &v[i + 4], sizeof(cmdui::Vtx));
+		tri->Begin(quads ? TRI_QUADS : TRI_TRIANGLES);
 		const bool move = themed && !exact && !h9theme::Held().shift.identity;
-		int r = 0, g = 0, b = 0, last = -1;
+		int r = 0, g = 0, b = 0, last = -1, lastA = -1;
+		float pu = 0.0f, pv = 0.0f;
 		for (int i = 0; i < n - n % 3; i++)
 		{
+			if (quads && (i % 6 == 3 || i % 6 == 4))
+				continue; // the first and the third corner again
 			const cmdui::Vtx& p = v[i];
 			const int key = p.r << 16 | p.g << 8 | p.b;
 			if (key != last) // most of a shape's corners have one colour
 			{
-				last = key;
 				r = p.r, g = p.g, b = p.b;
 				if (move)
 					h9theme::TintHeld(r, g, b);
 			}
-			tri->Color4fRendermode(r / 255.0f, g / 255.0f, b / 255.0f, p.a / 255.0f, mode);
-			tri->TexCoord2f(p.u, p.v);
+			if (key != last || p.a != lastA)
+				tri->Color4fRendermode(r / 255.0f, g / 255.0f, b / 255.0f, p.a / 255.0f, mode);
+			last = key, lastA = p.a;
+			if (i == 0 || p.u != pu || p.v != pv)
+				tri->TexCoord2f(p.u, p.v);
+			pu = p.u, pv = p.v;
 			tri->Vertex3f(p.x, p.y, 0.0f);
 		}
 		tri->End();
