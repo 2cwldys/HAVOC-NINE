@@ -106,7 +106,7 @@ inline bool TS_IsEnergyCaliber(int c) { return c == TS_CALIBER_PLASMA || c == TS
 // its spread and view kick are MG42_MOUNTED_SCALE of the M60's; a player who fires it unmounted gets MG42_UNMOUNTED_SPREAD
 // and MG42_UNMOUNTED_KICK times them (a bot fires it unmounted with the M60's own). The server's verdict rides the player's iuser3, sent to the owner
 // in his client data: MG42_IU3_CANMOUNT while he could mount it now, MG42_IU3_MOUNTED while it is mounted (pm_shared
-// holds him still then). The two bits are the only use of a living player's iuser3.
+// holds him still then). Beside them in a living player's iuser3 are only the two of common/h9_aim.h (2 and 4).
 #define MG42_IU3_CANMOUNT 8
 #define MG42_IU3_MOUNTED 16
 #define MG42_IU3_BITS (MG42_IU3_CANMOUNT | MG42_IU3_MOUNTED)

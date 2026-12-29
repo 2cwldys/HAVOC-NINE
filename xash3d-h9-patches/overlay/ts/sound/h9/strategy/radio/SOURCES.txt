@@ -1,0 +1,4 @@
+The voices on the radio in Strategy. Made by tools/strategy/radio_lines.py; no recording of a person is in them.
+Spoken by the Kokoro-82M text to speech model with its voices bm_george (1_*) and af_heart (2_*), by hexgrad, Apache License 2.0
+  https://huggingface.co/hexgrad/Kokoro-82M    notice and licence: ts/h9tts/NOTICE.txt, ts/h9tts/LICENSE-kokoro-apache-2.0.txt
+The radio (narrow band, hiss, click, squelch) is computed by the same tool.

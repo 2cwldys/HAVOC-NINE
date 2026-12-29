@@ -3,6 +3,7 @@
  * bot at the artillery's gun, which shells what is marked. On ts_strategy and st_loadout (include\st_api.inc).
  *
  *   A PERSON holds attack2 on a point for ST_DES_HOLD tenths of a second (st_designator_key 0: only the command st_designate, for a key of his own).
+ *   Not while he aims a gun with it (mp.dll st_aim, docs\STRATEGY.txt 10.2f): then st_designate, or from the hip, or through a scope.
  *   A BOT marks what it has in sight and in front of it for as long: an enemy building, a vehicle that stands, three men or more together; only
  *   while a manned artillery piece of its side reaches the place and nobody of its side is within ST_DES_FRIENDS units of it.
  *
@@ -32,6 +33,7 @@
 #define AUTHOR  "tsm"
 
 #define DS_TICK      0.2
+#define DS_AIMING    4         // in a living player's iuser3: he aims a gun (reTS common/h9_aim.h IU3_ON)
 #define DS_IDS       129       // players 1 to 128: the loops go to the server's maxplayers, not to 32
 #define DS_UNITS     128
 #define DS_FACING    0.7         // the cosine: what a bot marks is within 45 degrees of its look
@@ -711,7 +713,7 @@ public tick()
 			}
 			continue;
 		}
-		if (!key || !(pev(id, pev_button) & IN_ATTACK2))
+		if (!key || !(pev(id, pev_button) & IN_ATTACK2) || (pev(id, pev_iuser3) & DS_AIMING))
 		{
 			g_hold[id] = 0.0;
 			g_done[id] = false;

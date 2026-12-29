@@ -79,3 +79,9 @@ test("the client reads the same numbers", () => {
     assert.equal(c[k], HM["ST_HM_" + k], k);
   }
 });
+
+test("a player in any slot is served: bots fill the low ones, people come after them", () => {
+  const src = read("src/st_hitmark.sma");
+  assert.ok(+/#define HM_SLOTS\s+(\d+)/.exec(src)[1] >= 129);
+  assert.ok(!/\[33\]/.test(src), "no array of 32 players");
+});

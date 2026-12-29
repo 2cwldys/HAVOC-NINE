@@ -119,6 +119,12 @@ public:
 	bool MG42CanMount();                         // lying down, or the gun rested on cover in front of the view
 	void MG42Mount(bool bMount, bool bForceAnim); // deploy (true) or fold (false) the bipod: anim, models, sound, timers
 	void MG42Frame();                            // every frame it is wielded: the server's verdict, and the fold when it is lost
+	// H9 Strategy: aiming with the army guns on attack2 (common/h9_aim.h, st_aim)
+	bool AimFrame();                             // every frame such a gun is wielded: whether it can, whether he does; true: attack2 is taken
+	void AimSet(bool on, bool anim);
+	void AimAllow();                             // the server writes its word
+	bool AimCan() const;                         // the server's word (IU3_CAN)
+	float Aimed() const;                         // 0 from the hip to 1 fully aimed
 	bool MG42Mounted() const { return m_weaponType == TSW_MG42 && m_bHoldPosition; }
 	void KnifeFire();                            // @KnifeFire__6CTSGun @0x74044 — knife slash AND throw (item+0x24)
 	void CCombatAttack();                    // @CCombatAttack — kung-fu contextual punch/kick (reads IN_ATTACK/IN_ATTACK2)
