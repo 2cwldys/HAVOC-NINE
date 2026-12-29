@@ -585,6 +585,7 @@ public:
 		// the UI v2 look (cl_h9_st_ui 1): the same layout with the new look's sizes, drawn through the command UI
 		cmdui::Ui* ui = H9CmdUi_On() ? &H9CmdUi_Frame() : nullptr;
 		const Metrics m = ui ? MetricsV2(CurrentMetrics(), *ui, ScreenWidth) : CurrentMetrics();
+		H9CmdUiBatch batch;
 		{
 			// other plugins' HUD texts, as panels where they put them
 			if (ui)

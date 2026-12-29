@@ -38,8 +38,8 @@ inline void Back(cmdui::Ui& ui, const RadarBox& b)
 	ui.Poly(p, 8, cmdui::BG, ui.Ground(cmdui::PANEL_A));
 }
 
-// After it: the rim, the frame, north and the range. northDeg: the angle of north on the screen (h9st::NorthAngle); range: units, 0 none.
-inline void Front(cmdui::Ui& ui, const RadarBox& b, int innerR, float northDeg, int range)
+// After it: the rim, the frame and the range (units, 0 none), which stand still, so the game keeps them between frames; then North.
+inline void FrontStill(cmdui::Ui& ui, const RadarBox& b, int innerR, int range)
 {
 	using namespace cmdui;
 	Kit k(ui);
@@ -57,12 +57,6 @@ inline void Front(cmdui::Ui& ui, const RadarBox& b, int innerR, float northDeg, 
 		ui.Rect(cx - L / 2, cy + R - t / 2, L, t, ORANGE, 255);
 	ui.Rect(cx - R - t / 2, cy - L / 2, t, L, ORANGE, 255);
 	ui.Rect(cx + R - t / 2, cy - L / 2, t, L, ORANGE, 255);
-	// north: a chip on the rim, turning with the view
-	const float na = northDeg * 3.14159265f / 180.0f;
-	const float nx = cx + sinf(na) * innerR, ny = cy - cosf(na) * innerR;
-	ui.Circle(nx, ny, ui.S(11), BG, 245);
-	ui.Arc(nx, ny, ui.S(11), 0, 360, ui.Hair(), EDGE, 255);
-	ui.Text(nx, ny, "N", F_DISPLAY, 12, ORANGE, 255, AL_CENTRE, 0, true, false);
 	// the range on the bottom flat
 	if (range > 0)
 	{
@@ -72,6 +66,21 @@ inline void Front(cmdui::Ui& ui, const RadarBox& b, int innerR, float northDeg, 
 		k.Slab(cx - w / 2, cy + R - h / 2, w, h, 4, BG, 245, &EDGE, 255);
 		ui.Text(cx, cy + R, s, F_MONO, 14, MUTED, 255, AL_CENTRE, 0, true, false);
 	}
+}
+// north: a chip on the rim, turning with the view. northDeg: its angle on the screen (h9st::NorthAngle)
+inline void North(cmdui::Ui& ui, const RadarBox& b, int innerR, float northDeg)
+{
+	using namespace cmdui;
+	const float na = northDeg * 3.14159265f / 180.0f;
+	const float nx = b.cx + sinf(na) * innerR, ny = b.cy - cosf(na) * innerR;
+	ui.Circle(nx, ny, ui.S(11), BG, 245);
+	ui.Arc(nx, ny, ui.S(11), 0, 360, ui.Hair(), EDGE, 255);
+	ui.Text(nx, ny, "N", F_DISPLAY, 12, ORANGE, 255, AL_CENTRE, 0, true, false);
+}
+inline void Front(cmdui::Ui& ui, const RadarBox& b, int innerR, float northDeg, int range)
+{
+	FrontStill(ui, b, innerR, range);
+	North(ui, b, innerR, northDeg);
 }
 } // namespace v2
 } // namespace h9st

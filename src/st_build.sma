@@ -121,7 +121,6 @@
 #define SB_MT_NONE       0
 #define SB_RENDER_NORMAL 0
 #define SB_RENDER_TEXTURE 2
-#define SB_RENDER_ADD    5
 #define SB_FX_NONE       0
 #define SB_FX_SHELL      19
 #define SB_EF_NODRAW     128
@@ -713,6 +712,13 @@ public st_phase_changed(old, now)
 	if (!task_exists(SB_TASK_TICK))
 	{
 		set_task(SB_TICK, "task_tick", SB_TASK_TICK, "", 0, "b");
+	}
+	if (now == ST_PHASE_END)
+	{
+		for (new id = 1; id < SB_SLOTS; id++)
+		{
+			ghost_off(id);   // nothing is placed any more
+		}
 	}
 	if (now == ST_PHASE_LOBBY || now == ST_PHASE_VOTE)
 	{
@@ -4315,8 +4321,8 @@ ghost_on(id, kind)
 		set_pev(ent, pev_classname, "st_ghost");
 		set_pev(ent, pev_movetype, SB_MT_NONE);
 		set_pev(ent, pev_solid, SB_SOLID_NOT);
-		set_pev(ent, pev_rendermode, SB_RENDER_ADD);
-		set_pev(ent, pev_renderamt, 100.0);
+		set_pev(ent, pev_rendermode, SB_RENDER_TEXTURE);   // as a frame (look)
+		set_pev(ent, pev_renderamt, 130.0);
 		set_pev(ent, pev_renderfx, SB_FX_SHELL);
 		set_pev(ent, pev_owner, id);
 		g_ghost[id] = ent;

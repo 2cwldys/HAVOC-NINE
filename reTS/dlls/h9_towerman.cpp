@@ -340,6 +340,12 @@ void CH9TowerMan::Take(CBasePlayer* pPlayer)
 	pPlayer->pev->takedamage = DAMAGE_AIM;
 	Place();
 	Tell(true);
+	MESSAGE_BEGIN(MSG_ONE, gmsgShowMenu, NULL, pPlayer->pev); // a menu left open (the kit's) would hide a third of what he aims at
+	WRITE_SHORT(0);
+	WRITE_CHAR(0);
+	WRITE_BYTE(0);
+	WRITE_STRING("");
+	MESSAGE_END();
 	ClientPrint(pPlayer->pev, HUD_PRINTCENTER, UTIL_VarArgs("%s\nattack fires, the mouse aims, reload changes the camera, use gets down", Gun().title));
 	pev->nextthink = gpGlobals->time;
 }

@@ -3156,7 +3156,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   As a match ends every H9 screen has one panel for st_end_time seconds (12 at the least): victory, defeat or a draw, why, each side's tickets
   left, zones held, kills, buildings and vehicles lost, the best three of each side, and the player's own kills, deaths, zones taken
   and place. A zone taken with him in it counts as two kills for the order. It comes after .forfeit too. ts_strategy.sma sum_*, client
-  h9_stsum_v2.h; H9StNote op 22, a head and a part a side (the bytes are listed there). The server's log has "[STRATEGY] summary: ...".
+  h9_stsum_v2.h; H9StNote op 22, a head and a part a side (the bytes are listed there); it stays until the match leaves its end, which
+  a head with no seconds and no sides tells (12 seconds more at most). The server's log has "[STRATEGY] summary: ...".
 
 
 14. COMMANDING THE AI

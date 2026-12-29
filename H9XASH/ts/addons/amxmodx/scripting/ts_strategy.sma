@@ -1204,6 +1204,10 @@ set_phase(phase)
 	{
 		remove_task(ST_TASK_ENDHOLD);
 	}
+	if (old == ST_PHASE_END)
+	{
+		sum_over();
+	}
 	if (phase == ST_PHASE_VOTE || phase <= ST_PHASE_LOBBY)
 	{
 		for (new s = 1; s <= St_Sides(); s++)
@@ -4073,6 +4077,29 @@ sum_rank(id)
 		rank += (his > mine || (his == mine && (g_sum_deaths[p] < g_sum_deaths[id] || (g_sum_deaths[p] == g_sum_deaths[id] && p < id)))) ? 1 : 0;
 	}
 	return rank;
+}
+
+/// The match's end is over: a summary still up goes (its head with no seconds and no sides).
+sum_over()
+{
+	new maxp = get_maxplayers();
+	for (new id = 1; id <= maxp; id++)
+	{
+		if (!note_has(id))
+		{
+			continue;
+		}
+		engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg_note, Float:{0.0, 0.0, 0.0}, id);
+		write_byte(NOTE_OP_SUMMARY);
+		write_byte(0);
+		write_byte(0);
+		write_byte(0);
+		write_byte(g_rules);
+		write_byte(0);
+		w_note_short(0);
+		write_byte(0);
+		message_end();
+	}
 }
 
 /// To every H9 screen, once a match: who won and why, each side's numbers, his own, and the best three of each side.
