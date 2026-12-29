@@ -4002,7 +4002,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
       a zone taken, with its letter                                       5
       an enemy's tickets down to a fifth                                600, once a match and side
   * ONE LINE AT A TIME: a person's radio is busy 3.5 seconds with a zone, 5.5 with the rest. What waits keeps for 9 seconds (armour 4, the tickets,
-    the base's end and the match's 25), then it is no news and is dropped; of those that wait the most important is next.
+    the base's end and the match's 25), then it is not news and is dropped; of those that wait the most important is next.
   * It watches the other plugins by their natives once a second and needs nothing called. The tickets of 13.0 and the base's end are read when it is
     compiled with an st_rules.inc that has ST_RULES_SCORE; under ticket respawns the side's respawn tickets count.
   * ANY PLUGIN can say one: st_callout(ST_TO_SIDE(side), ST_CO_BASE), st_callout(id, ST_CO_LOST, 'C'). Too often is left out by itself.
