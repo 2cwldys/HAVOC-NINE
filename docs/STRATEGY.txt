@@ -1291,7 +1291,7 @@ guesses.
 
 8.10.2 The controls
   Use key on a vehicle: the free seat nearest you. Use key again: out, beside your seat (else round the
-  hull). 1-8: to that seat, when it is free. Driver: W/S drive, A/D steer, jump brakes. Gunner and
+  hull). 1-8: to that seat, when it is free or a bot's (8.18). Driver: W/S drive, A/D steer, jump brakes. Gunner and
   commander: the mouse aims, attack (attack2) fires. R: the camera, your seat's eye or behind the vehicle
   (cl_h9_veh_chase). The enemy cannot climb in (st_veh_steal 0).
   With a wall behind it the camera first climbs over the hull and comes closer; with no room at all the view is the seat's until there is.
@@ -2097,7 +2097,8 @@ guesses.
   * TAKE A BOT'S SEAT (st_veh_take_bot_seat 1): the vehicle's E menu has a row for each seat a bot or soldier of your side holds. The bot
     moves to a free seat behind the wheel; with none it gets out and does not climb back for 20 seconds. Never a person's seat, never an
     enemy's vehicle; the command truck's wheel is the commander's. With the vehicle full, a TAP of E takes a bot passenger's seat. From
-    another seat of the same vehicle you change places. A helicopter in the air puts nobody out.
+    another seat of the same vehicle you change places: the seat's number key (1 to 8) does it at once, as it moves you to a free one.
+    A helicopter in the air puts nobody out.
   * PUT THE BOTS OUT (the same menu): every bot and soldier out.
   * CALL A CREW (st_veh_call 1): the side's nearest idle bots within st_veh_call_radius (1500) walk to the free seats and get in; the
     wheel stays yours. Bots under an order of the commander do not come. The side's people nearby are told and see an arrow over it (15 s). A bot gives up after 25

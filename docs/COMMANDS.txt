@@ -5706,7 +5706,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
 
  Seats shared with bots (st_seats.amxx; docs\STRATEGY.txt 8.18):
  st_takeseat  /  .takeseat       take a seat a bot or soldier of your side
-                                 holds (also in the vehicle's E menu)
+                                 holds (also in the vehicle's E menu; in the
+                                 vehicle the seat's number key, 1 to 8)
  st_botsout  /  .botsout         every bot and soldier out of your vehicle
  st_crew  /  .crew               call the idle bots near to its free seats
 
@@ -5786,7 +5787,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  amx_st_factory                   (admin, ADMIN_KICK) the queues, requests,
      the factories' vehicles and the libraries
  h9_veh_seat <1-8>               (client; sent by the number keys in a
-                                 vehicle) move to that seat when it is free
+                                 vehicle) move to that seat when it is free,
+                                 or a bot's (st_seats.amxx)
  h9_veh_camera                   (client) switch the vehicle camera, as R
  h9_veh_board <player> <vehicle> [<seat 1-8>]   (server console; plugins)
      Seat a player (a bot) in a vehicle entity: the seat, or the free one

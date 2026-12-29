@@ -86,6 +86,7 @@ public plugin_init()
 	g_cv_cool   = register_cvar("st_veh_call_cooldown", "10");     // seconds between two calls of one player
 	g_maxplayers = get_maxplayers();
 	register_clcmd("st_takeseat", "cmd_take");
+	register_clcmd("h9_veh_seat", "cmd_key");
 	register_clcmd("st_botsout", "cmd_out");
 	register_clcmd("st_crew", "cmd_crew");
 	register_clcmd("say .takeseat", "cmd_take");
@@ -413,6 +414,38 @@ bots_out(id, ent)
 		}
 	}
 	return n;
+}
+
+/* THE NUMBER KEYS in a vehicle (h9_veh_seat 1..8): the game library moves him to a free seat; one a bot or soldier holds is taken from it here, as
+ * st_takeseat does. A person's seat, and all else, is the library's to answer. */
+public cmd_key(id)
+{
+	new seat, crew;
+	new ent = st_vehicle_seat(id, seat);
+	new type = ent ? own_vehicle(id, ent, crew) : 0;
+	if (!type || !get_pcvar_num(g_cv_take))
+	{
+		return PLUGIN_CONTINUE;
+	}
+	new arg[4];
+	read_argv(1, arg, charsmax(arg));
+	new want = str_to_num(arg);
+	if (want < 1 || want > g_count[type] || want == seat)
+	{
+		return PLUGIN_CONTINUE;
+	}
+	if (!St_SeatMayTake(true, type == ST_VEH_TRUCK, want, st_is_commander(id) != false))
+	{
+		refuse(id, "Only the commander drives the command truck (.command takes the empty chair).");
+		return PLUGIN_HANDLED;
+	}
+	new p = holder(ent, want, crew);
+	if (!p || (p > 0 && !is_user_bot(p)))
+	{
+		return PLUGIN_CONTINUE;
+	}
+	take(id, ent, want);
+	return PLUGIN_HANDLED;
 }
 
 /* A TAP of the use key on a full vehicle of his side takes a bot passenger's seat (a free seat is the game's own to give). */

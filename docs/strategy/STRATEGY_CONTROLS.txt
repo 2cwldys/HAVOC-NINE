@@ -43,7 +43,7 @@ IN A VEHICLE
   Key / action     What it does
   ---------------  ------------------------------------------------------------------------
   E (tap)          get into the free seat nearest you; again, get out
-  1 to 8           move to that seat when it is free
+  1 to 8           move to that seat when it is free; a bot in it changes places with you
   W, S             drive forward / back (driver)
   A, D             steer (driver)
   Jump             brake (ground driver)
