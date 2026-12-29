@@ -50,7 +50,7 @@ inline const Gun& Of(int weapon)
 		{true, false, 0.004f, 0.94f, 1.0f, 0.85f, 1.15f, 5.75f, 1.4f, -2.0f, 0.7f},   // Breaker
 	};
 	// the S-4 Quarrel: to the middle and a little closer; a rocket flies where he looks either way, so nothing else changes
-	static const Gun kTube = {true, false, 0, 1, 1, 1, 1.25f, 3.4f, 1.95f, 2.0f, 0.5f};
+	static const Gun kTube = {true, false, 0, 1, 1, 1, 1.25f, 3.65f, 1.2f, 2.0f, 0.5f};
 	if (weapon == kLauncher)
 		return kTube;
 	return weapon >= kFirst && weapon < kFirst + kCount ? kGuns[weapon - kFirst] : kNone;

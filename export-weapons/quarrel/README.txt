@@ -22,7 +22,7 @@ THE PARTS AND THE BONES (the donor is v_m60, whose sequences are v_mechrocket's 
 
 THE ANIMATIONS (build/anims.mjs; frames at the sequence's own rate)
   Reload 3.00 s, what h9_mechrocket_reload asks for. Idle loops in 3 s. The stock blow is never played (the launcher has none).
-  Aimed (reTS common/h9_aim.h) the view model moves 3.4 left, 1.95 up and 2 ahead: the crosshair stands in the sight's window. The receiver's
+  Aimed (reTS common/h9_aim.h) the view model moves 3.65 left, 1.2 up and 2 ahead: the crosshair stands in the sight's window. The receiver's
   back is lined inside (lined), for the near plane reaches it on a wide screen.
 
 TO MAKE THEM AGAIN (from the repository's root)

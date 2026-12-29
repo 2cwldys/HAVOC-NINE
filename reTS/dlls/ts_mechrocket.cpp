@@ -36,9 +36,10 @@ static const char *const kViewModel = "models/h9/v_mechrocket.mdl";
 static const char *const kPlayerModel = "models/h9/p_mechrocket.mdl";
 static const char *const kWorldModel = "models/h9/w_mechrocket.mdl";
 static const char *const kLightModels[3] = {"models/h9/v_lightrocket.mdl", "models/h9/p_lightrocket.mdl", "models/h9/w_lightrocket.mdl"};
-// Strategy's own launcher on a man's shoulder (h9_fieldgear; export-weapons/quarrel): the look, the name and the launch's sound alone
+// Strategy's own launcher on a man's shoulder (h9_fieldgear; export-weapons/quarrel): the look, the name, the launch's sound and where a rocket starts
 static const char *const kFieldModels[3] = {"models/h9/v_quarrel.mdl", "models/h9/p_quarrel.mdl", "models/h9/w_quarrel.mdl"};
 static const char *const kFieldName = "S-4 Quarrel"; // the client has the same (cl_dll/h9_fieldgear.cpp)
+static const float kFieldSide = 5.0f; // units right of the eye a rocket of its starts
 static const char *const kFieldSound = "h9/quarrel/fire.wav";
 static const char *const kRocketModel = "models/h9/mechrocket.mdl"; // optional: the rocket in flight
 static const char *const kRocketModelStock = "models/rpgrocket.mdl";
@@ -736,7 +737,9 @@ void TSMechRocketLaunch(CBasePlayer *pPlayer, const Vector &vecSrc, const Vector
 	// left from the middle of its chest. h9_mechrocket_side moves the start sideways: negative is
 	// the Mech's left, where the arm is. The trace below still starts at the eye, so a rocket fired
 	// with the arm inside a wall is still stopped at the wall rather than being put through it.
-	const Vector vecMuzzle = vecSrc + gpGlobals->v_right * h9_mechrocket_side.value;
+	// Strategy's own launcher lies on the right shoulder, close to the eye.
+	const bool bField = TSMechRocket_Field(pPlayer);
+	const Vector vecMuzzle = vecSrc + gpGlobals->v_right * (bField ? kFieldSide : h9_mechrocket_side.value);
 
 	// the rocket starts 24 units out along its way, or at the wall that is nearer
 	Vector vecStart = vecMuzzle + vecDir * 24.0f;
@@ -751,7 +754,6 @@ void TSMechRocketLaunch(CBasePlayer *pPlayer, const Vector &vecSrc, const Vector
 	else if (pRocket)
 		pRocket->SeekAfter(H9VehSeekOf(pPlayer));
 
-	const bool bField = TSMechRocket_Field(pPlayer);
 	if (pRocket && bField)
 		pRocket->Field();
 	const char *pszSound = bField && s_bFieldSound ? kFieldSound : s_bLaunchSound ? kLaunchSound : NULL;

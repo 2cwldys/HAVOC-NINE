@@ -2631,7 +2631,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * THE ROCKET LAUNCHER (41) in a man's hands is the S-4 QUARREL (export-weapons/quarrel; the same cvar): one design for both sides, four
     tubes on the shoulder fed by a cassette from below, with its own animations, hands' sounds, launch, name and pictures. Damage, clip,
     salvo, speed and reload are the h9_mechrocket_* numbers as before. A Mech keeps its arm's launcher ("Mech Rocket"), the light
-    launcher (8.23) its own, and every other map has 41 as it was. The row of weapon 41 is one for the whole server, so
+    launcher (8.23) its own, and every other map has 41 as it was. Its rockets leave from the right shoulder, 5 units off the eye, where
+    the Mech's leave from the left arm (h9_mechrocket_side). The row of weapon 41 is one for the whole server, so
     ts_mechrocket.cpp puts it as the player's whose turn it is, which it did for the light one already. It can be aimed (10.2f).
   * A frag goes off anywhere on the map (cbase.cpp IsInWorld). TS took anything past 4096 units from the map's middle for lost, so out there
     its grenade only vanished when the fuse ran out: on most of Rustwater.
