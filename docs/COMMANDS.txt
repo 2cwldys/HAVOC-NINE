@@ -8991,7 +8991,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       seconds) when it is nearer to the fight;
                                       their barracks is needed and pays as ever;
                                       0: only at spawn points
- st_zone_spawns_people     1          1: people may pick such a zone themselves,
+ st_zone_spawns_people     1 (cfg 0)  1: people may pick such a zone themselves,
                                       on the respawn cards or the Spawn tab
                                       (docs\STRATEGY.txt 11.3); 0: bots only
  st_base_respawn           1          1: before play a side respawns at its
