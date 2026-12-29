@@ -2,7 +2,7 @@
 //
 // The generated hands take the sleeve of the player model he wears, and nearly every uniform of both sides is black: in first person the
 // arms do not say which side he fights for. On a map of Strategy each side wears a guard on both forearms over that sleeve, in the
-// colours of the side's own weapons: the Middle Sea Republic's a clean pale plate with navy edges and a blue light, the Insurgents' a
+// colours of the side's own weapons: the Middle Sea Republic's a clean gunmetal plate with navy edges and a small blue light, the Insurgents' a
 // green plate cut from scrap, rusted, riveted and strapped on, with an orange mark.
 //
 // WHERE. Every view model shares the layout of arms256.bmp (256 x 256, and v_melee's 512 x 512): both arms side by side, the hand
@@ -61,23 +61,23 @@ inline bool Msr(float w, float u, float hw, float x, float y, Rgb& out)
 	const float a = fabsf(u), m = a / hw;
 	if (w < 10.0f || w > 88.0f)
 		return false;
-	const Rgb pale = {150, 159, 173}, navy = {30, 44, 82}, dark = {20, 23, 30}, light = {70, 160, 255};
+	const Rgb plate = {66, 71, 80}, navy = {22, 31, 56}, dark = {13, 15, 20}, light = {50, 116, 188}; // near the soldiers' black: a pale plate looked like another uniform's
 	const float grain = 0.95f + 0.10f * Hash((int)x, (int)y, 3);
 	// two straps of the sleeve's own dark show between three plates
 	const bool gap = (w > 32.0f && w < 34.5f) || (w > 66.0f && w < 68.5f);
-	Rgb c = Scale(pale, 1.06f - 0.30f * m * m);
+	Rgb c = Scale(plate, 1.06f - 0.30f * m * m);
 	if (w < 13.0f || w > 85.0f)
 		c = navy;
 	else if (gap)
 		c = dark;
 	else if ((w > 34.5f && w < 36.0f) || (w > 68.5f && w < 70.0f) || w < 14.2f)
-		c = Scale(pale, 1.28f); // the lit edge under a gap
+		c = Scale(plate, 1.28f); // the lit edge under a gap
 	else if (m > 0.62f && m < 0.68f)
-		c = Scale(pale, 0.42f); // the panel line along the arm
+		c = Scale(plate, 0.42f); // the panel line along the arm
 	else if (m >= 0.68f && w > 36.0f && w < 66.0f)
 		c = Scale(navy, 1.25f); // the navy side panels
-	if (a < 7.0f && fabsf(w - 50.5f) < 12.5f) // the light, in its slot
-		c = a < 2.6f ? light : a < 4.2f ? Scale(light, 0.45f) : dark;
+	if (a < 5.0f && fabsf(w - 50.5f) < 9.0f) // the light, in its slot
+		c = a < 1.7f ? light : a < 3.0f ? Scale(light, 0.40f) : dark;
 	out = Scale(c, grain);
 	return true;
 }

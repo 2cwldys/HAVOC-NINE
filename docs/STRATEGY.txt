@@ -2633,7 +2633,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
 
 10.2b The side's forearm guard (cl_dll\h9_handsbracer.h)
   * The generated hands (h9_customhands 1) take the sleeve of the player model, and nearly every uniform of both sides is black. On an h9_st_ map
-    H9's client paints a guard on both forearms over that sleeve: the MSR's a pale plate with navy edges and a blue light, the
+    H9's client paints a guard on both forearms over that sleeve: the MSR's a gunmetal plate with navy edges and a small blue light, the
     Insurgents' a rusted green plate, riveted and strapped, with orange strokes. Hands and sleeves stay the model's. A Mech and a droid keep their arms.
   * ts_matchmode names the side in the physics key h9hs (1, 2, or 0 none). The saved pictures do not hold the guard, so a change of side is quick.
 
