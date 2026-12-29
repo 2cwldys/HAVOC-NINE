@@ -222,6 +222,7 @@ new g_ad_handle[SB_ADOPT_MAX];
 // RESEARCH (7): one item at a time a side, at a finished Research Lab, paid in full as it starts. What is finished is st_loadout's to
 // keep (st_research_set). An item with a cvar in g_res_cvar is offered while that is not 0 (14, 18 and 19: their plugins register them).
 #define SB_RES_ITEMS 20
+#define SB_RES_PAGE 8        // of them on one page of the window
 new const g_res_name[SB_RES_ITEMS + 1][] = { "", "Field Armour", "Improved Arms", "Anti-Armour Rockets", "Demolitions",
 	"Reinforced Barricades", "Heavy Chassis", "Ballistics", "Walker Program", "Rotor Flight", "Gunship Armament", "Energy Weapons",
 	"Orbital Lance", "Heavy Hull", "Combat Shielding",
@@ -6735,6 +6736,13 @@ public st_menu_build(id, tab, page)
 		{
 			st_menu_row(STM_HEAD, "Build a Research Lab first", "");
 		}
+		// twelve rows with Close are the most a page shows, and the heading, "More research" and Cancel need theirs
+		new offered = 0, at = 0;
+		for (new item = 1; item <= SB_RES_ITEMS; item++)
+		{
+			offered += res_need(item) >= 0 ? 1 : 0;
+		}
+		new each = offered <= SB_RES_PAGE + 1 ? offered : SB_RES_PAGE, first = max(page, 0) * each;
 		new tip[96];
 		for (new item = 1; item <= SB_RES_ITEMS; item++)
 		{
@@ -6742,6 +6750,11 @@ public st_menu_build(id, tab, page)
 			if (need < 0)
 			{
 				continue;   // not in this milestone: hidden, not greyed (19)
+			}
+			at++;
+			if (at <= first || at > first + each)
+			{
+				continue;   // on another page
 			}
 			new action[8], flags = 0, prog = -1;
 			formatex(action, charsmax(action), "r%d", item);
@@ -6798,6 +6811,11 @@ public st_menu_build(id, tab, page)
 			}
 			st_menu_row(flags, g_res_name[item], note, tip, action, prog);
 			st_menu_verb("Research");
+		}
+		if (offered > first + each)
+		{
+			formatex(note, charsmax(note), "%d more", offered - first - each);
+			st_menu_row(STM_ON | STM_MORE | STM_GAP, "More research", note, "", "rmore");
 		}
 		if (g_res_item[side])
 		{
@@ -6887,6 +6905,11 @@ public st_menu_do(id, tab, page, ent, const action[])
 	if (tab == -1)
 	{
 		menu_ctx_do(id, ent, action);
+		return;
+	}
+	if (equal(action, "rmore"))
+	{
+		st_menu_page(id, page + 1);
 		return;
 	}
 	if (equal(action, "bmore"))
