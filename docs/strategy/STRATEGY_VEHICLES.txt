@@ -33,6 +33,7 @@ Health is hull plus armour plates (a plate gives 150 armour on its facing; sides
   helicopter                                                                              (stand-in)
   Gunship       air attack                pilot, gunner, 2 door gunners,         2350   ~1250 1120  1    Gunship Armament
                                           2 passengers
+  VTOL gunship  fast air attack           pilot, gunner                          2050   ~1475 1490  1    Gunship Armament
   Supply truck  carries supplies          driver; 1 passenger; unarmed           4000    320   150   3    st_supply 1
   Command truck the HQ on wheels          driver (commander); gunner (ring MG);  8000    350   free  1    the side's
                                           2 passengers; command seat
@@ -44,12 +45,12 @@ Health is hull plus armour plates (a plate gives 150 armour on its facing; sides
 A model of your own for a vehicle: STRATEGY_VEHICLE_MODELS.txt.
 
 What can actually be bought today. The factory sells the stock designs APC, Light tank, Tank, Heavy tank, Buggy, Artillery
-and Walker, plus a side's saved designs, each gated by research (see below). The Transport helicopter (Rotor Flight) and
-the Gunship (Gunship Armament) are ordered at a finished Helipad. See STRATEGY_RESEARCH.txt.
+and Walker, plus a side's saved designs, each gated by research (see below). The Transport helicopter (Rotor Flight),
+the Gunship and the VTOL gunship (Gunship Armament) are ordered at a finished Helipad. See STRATEGY_RESEARCH.txt.
 The supply truck is not a design: each side has one free and the commander buys more (the price above).
 
 SUPPLIES. With st_supply 1 a vehicle also costs supplies from the factory or Helipad that builds it: tank 20, APC 10, buggy 5,
-artillery 15, helicopter 20, walker 15, gunship 25 (st_supply_veh_*). The command truck and the supply truck cost none.
+artillery 15, helicopter 20, walker 15, gunship 25, VTOL 30 (st_supply_veh_*). The command truck and the supply truck cost none.
 
 
 DAMAGE AND HEALTH RULES
@@ -109,6 +110,9 @@ WHAT EACH VEHICLE IS
    1050 health, bullets do half. Ordered at a Helipad. See HELICOPTERS below.
  * GUNSHIP. Ordered at a Helipad after Gunship Armament. The pilot fires rocket pods, the gunner a heavy MG under the nose that
    follows his look, and two door gunners an MG each; two more only ride. Bullets do 10%.
+ * VTOL GUNSHIP. Ordered at a Helipad after Gunship Armament, one a side (st_vtol 0: none). Two fans that tilt: it hovers with them
+   upright, and nose down they push it to about 1475, faster than anything else. The pilot fires rocket pods, the gunner a quick
+   cannon in the nose that follows his look. Less hull than the gunship. Bullets do 10%.
  * SUPPLY TRUCK. The command truck's chassis, unarmed: hull 4000, top speed 320. Its load shows on the bed. Destroyed, it
    leaves crates.
 
@@ -137,6 +141,7 @@ heaviest the design may be, in tons. Plates is the most plates on any one facing
   Walker        350        --    --      198    2 arms    --      1      --        30     Walker Program
   Transport     600        1400  8 t     1200   S         2       8      14/s      50     Rotor Flight
   Gunship       700        1600  10 t    1300   M, S      3       2      14/s      60     Gunship Armament
+  VTOL gunship  950        1300  10 t    1550   M, M      3       2      14/s      84     Gunship Armament
 
 (The chassis speeds are the rules sheet's; real top speeds in the table above are after the stock design's weight and engine.)
 
@@ -175,6 +180,7 @@ Plates: each weighs 0.5 t, costs 10 credits and gives 150 armour on its facing.
   Walker         Walker                     M60E3 + rocket launcher                 --            --           530
   Transport      Transport + Standard       MG (door gunner)                        1/1/1         2.5 of 8 t   790
   Gunship        Gunship + Standard         Rocket pod, Heavy MG                    2/1/1         5.5 of 10 t  1120
+  VTOL gunship   VTOL + Standard            Rocket pod, Light cannon                2/1/1         6.0 of 10 t  1490
 
 Build time is the chassis's plus 3 seconds for each filled weapon slot. A design over its weight limit, or missing research,
 cannot be saved or requested; the server checks every design again. In this build the designer is a TEXT MENU (keys 1 to 8 turn
@@ -213,7 +219,7 @@ Ordered at a Helipad; an admin can also spawn one (amx_st_vehicle heli, or h9_he
 UNTESTED, and it does not collide with players, other vehicles or props.
 
  * The AI does not fly helicopters yet, and the AI commander orders none.
- * One transport and one gunship a side.
+ * One transport, one gunship and one VTOL gunship a side.
  * Flares: the pilot presses G. Two of them (st_heli_flares), each back after 20 seconds (st_heli_flare_time). They shake off a
    missile and break a lock.
  * Anti-air: the Anti-Air research gives the rocket launcher a lock on helicopters, and lets a side place Anti-Air Towers.

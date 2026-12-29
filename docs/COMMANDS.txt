@@ -5750,7 +5750,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  amx_st_mines [clear]            (admin, ADMIN_CFG) the mines on the map; clear
                                  takes them all away
 
- amx_st_vehicle <tank|apc|truck|buggy|arty|heli|walker|gunship|supply> [<side 0-2>]   (admin, ADMIN_CFG)
+ amx_st_vehicle <tank|apc|truck|buggy|arty|heli|walker|gunship|supply|vtol> [<side 0-2>]   (admin, ADMIN_CFG)
      A vehicle where you aim, facing your way; side: yours unless given
      (0 neutral: anyone may climb in). Only on a Strategy map.
  amx_st_vehicle remove           (admin, ADMIN_CFG)
@@ -5766,7 +5766,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      destroyed) buys a new command truck; a player requests, designs, refits
  .request <design> / st_request <design>   ask the commander for a vehicle
      (buggy, apc, light, tank, heavy, artillery, walker, transport, gunship,
-     or a library design's name; alone: the list).
+     vtol, or a library design's name; alone: the list).
      The commander's own .request orders it at once
  .requests / st_requests          (commander) the oldest waiting request,
      one key to approve (2: approve and save his design), 3 deny, 4 the next
@@ -9320,6 +9320,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_veh_steal              0          1: the enemy may climb into a side's
                                       vehicles (8.2)
  st_gunship                1          0: no gunship is made (8.16)
+ st_vtol                   1          0: no VTOL gunship is made, offered or
+                                      ordered (8.11.9)
  st_satchel                1          1: the satchel charge is offered (8.23)
  st_satchel_kit            1          satchels a Combat Engineer spawns
                                       with, free; 0 none
@@ -9565,8 +9567,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_veh_keep               1          buggies at the base no bot drives off
                                       while people play on the side
  st_start_air              ""         aircraft that stand at the base later:
-                                      words of heli, gunship, up to 2; the
-                                      Strategy preset has "heli"
+                                      words of heli, gunship, vtol, up to 2;
+                                      the Strategy preset has "heli"
  st_start_air_time         480        seconds of play until then, and until a
                                       lost one comes again
  st_veh_abandon            180        seconds an empty vehicle stands far from
@@ -9590,7 +9592,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       player's dearer refit; 0 paid directly
  st_veh_allow              all        vehicle types a map offers (buggy apc
                                       light tank heavy artillery transport
-                                      gunship walker)
+                                      gunship walker vtol)
  st_veh_allow1             ""         side 1's own list; empty: st_veh_allow
  st_veh_allow2             ""         side 2's own list; empty: st_veh_allow
  st_veh_allow3             ""         side 3's own list; empty: st_veh_allow
@@ -9605,6 +9607,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_veh_cost_walker        1.0        the price of the walker times this
  st_veh_cost_transport     1.0        the price of the transport times this
  st_veh_cost_gunship       1.0        the price of the gunship times this
+ st_veh_cost_vtol          1.0        the price of the vtol times this
  st_veh_max_buggy          0          a side's cap on the buggy: 0 the game's,
                                       -1 none
  st_veh_max_apc            0          a side's cap on the apc: 0 the game's, -1
@@ -9623,6 +9626,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       game's, -1 none
  st_veh_max_gunship        0          a side's cap on the gunship: 0 the
                                       game's, -1 none
+ st_veh_max_vtol           0          a side's cap on the vtol: 0 the game's,
+                                      -1 none
  st_veh_max_tanks          4          light, medium and heavy tanks a side in
                                       all; 0 no limit
 
@@ -9779,6 +9784,7 @@ st_side4_picture          ""         the same, side 4
  st_supply_veh_heli        20         supplies a helicopter costs
  st_supply_veh_walker      15         supplies a mech walker costs
  st_supply_veh_gunship     25         supplies a gunship costs
+ st_supply_veh_vtol        30         supplies a VTOL gunship costs
  st_supply_buytruck        -          command: the commander buys a supply truck
  st_sup_send               -          command <place>: the commander sends the next
                                       free supply truck there (a click on the map)

@@ -883,7 +883,7 @@ guesses.
   7   Ballistics              Self-propelled artillery                                     600   120  6
   8   Walker Program          The Mech walker                                              800   150  6
   9   Rotor Flight            The Helipad and the transport helicopter                     900   150  Vehicle Factory
-  10  Gunship Armament        The gunship                                                  900   150  9
+  10  Gunship Armament        The gunship, the VTOL                                        900   150  9
   11  Energy Weapons          The Heavy's Red Laser MG42 (42); the laser rifle (40) for
                               the Assault and the Recon                                     600   120  2
   12  Orbital Lance           The commander's laser barrage (section 9)                   1200   180  11 (not the Radar Mast)
@@ -940,6 +940,8 @@ guesses.
   helicopter                                           passengers (8 seats)                                        Helipad
   Gunship          Air attack                          pilot (rocket pods, 8 of 150     2400   1300  1200    75    1  Gunship Armament
                                                        a salvo); gunner (chaingun)                                 + Helipad
+  VTOL gunship     Fast air attack (8.11.9)            pilot (rocket pods); gunner      2050   1550  1490    90    1  Gunship Armament
+                                                       (nose cannon)                                               + Helipad
   Command Truck    The HQ on wheels (8.8)              driver = the commander;          8000    350  free     --    1  --
                                                        gunner (MG); 2 passengers
 
@@ -1107,6 +1109,7 @@ guesses.
   Walker (Mech)   350   (8.5)   --       198     2 arms (8.9.4)       --      1       --       30   2          Walker Program
   Transport heli  600   1400    8 t     1200     S                     2      8      14/s      50   1          Rotor Flight (M4)
   Gunship         700   1600   10 t     1300     M, M                  3      2      14/s      60   1          Gunship Armament (M4)
+  VTOL gunship    950   1300   10 t     1550     M, M                  3      2      14/s      84   1          Gunship Armament
   Command truck   not customisable (8.8)
 
   * Build time is the chassis's, plus st_veh_build_slot (3) seconds for each filled weapon slot.
@@ -1199,6 +1202,8 @@ guesses.
   Transport      Transport + Standard     MG (door gunner)                   1/1/1         2.5/8 t     790    900
   Gunship        Gunship + Standard       Rocket pod (pilot), Heavy MG       2/1/1         5.5/10 t   1120   1200
                                           (gunner)
+  VTOL gunship   VTOL + Standard          Rocket pod (pilot), Light cannon   2/1/1         6.0/10 t   1490   1500
+                                          (gunner; in the nose a quick one)
 
   * The economy still fits. The first tank is Heavy Chassis 700 + the stock Tank 826, about 1,530, so it
     still comes at about minute 9 to 11. The most a full heavy tank can cost is about 1,500 (Performance
@@ -1805,8 +1810,8 @@ guesses.
     own natives route walkers to them. ARP's mech (ARP_H9Mech.sma) is untouched: st_mech does nothing off h9_st_ maps.
 
 8.10.12 As built: which vehicles a map offers, their price, caps and models
-  * OFFERED: st_veh_allow is a list of words (buggy apc light tank heavy artillery transport gunship walker; "all" or empty:
-    every type); st_veh_allow1 / st_veh_allow2, when not empty, replace it for that side. A type not listed is hidden from the
+  * OFFERED: st_veh_allow is a list of words (buggy apc light tank heavy artillery transport gunship walker vtol; "all" or
+    empty: every type); st_veh_allow1 / st_veh_allow2, when not empty, replace it for that side. A type not listed is hidden from the
     factory's lists, the Designer and requests; a saved design of it shows as unavailable and stays in the library.
   * PRICE: every design's price times st_veh_cost_scale times st_veh_cost_<type> (the same words). Refits are priced from the
     same numbers.
@@ -2038,21 +2043,22 @@ guesses.
   Tests: dlls\tests\heli_pilot_test.cpp, with the real flight model: base to zone over hills and past towers and back to the pad, round
   what is too high, a landing place among walls, none at all, a pad that is taken, the circle and its attack runs, two that meet, a
   hundred random towns (all hundred landed whole).
-8.11.9 PROPOSAL, not built: a VTOL gunship for a crew (as Battlefield 2142's)
-  * WHAT IT IS: two tilting fans in place of the rotor; a pilot, two side gunners, two riders. A team's machine, not the pilot's: slower to turn than the
-    gunship, harder, and worth most with its gunners aboard.
-  * FLIGHT: h9_heli_move.h as it is, with a third Spec beside SpecOf and GunshipSpec: the assist, the wire, the prediction and the AI pilot do not change.
-    About 1.3 times the drag up and down, half the lean (tiltForward 15), more speed at the same lean (a term along the nose while W is held:
-    the fans' tilt, one new number in the Spec, 0 for the others), yawRate two thirds. No tail rotor: no loss of yaw with the engine out.
-    The disc against walls (Tips) becomes two small ones at the fans: a list of hubs in the Spec, about 15 lines. Work: 2 to 3 days with its tests.
-  * GUNS: the pilot a nose gun with little splash; the side gunners the door guns' code with a heavier gun (Swivel rows, two more seats that lay a gun);
-    H9VehHud and the seat list carry it as they do the gunship's five guns.
-  * MODEL: one body of 6,000 to 7,000 triangles and its wreck in the vehicles' library (vehlib's paints, three sides x three damages), 2 fan bones
-    driven by the sequence, the 2 side guns on the four controllers, an open bay whose riders are seen (rig.json's eyes, exits). 3 to 4 days;
-    a rotor sound of its own (two fans) 1 day.
-  * COST IN PLAY: 1500 credits, 90 s, one a side, on the Helipad after Gunship Armament; 3200 health, armour of the APC; the same answers on the ground
-    (missiles, flares). It would also be a spawn for its own squad while hovering low: the rule 8.1 names for the transport.
-  * FIRST: the transport and the gunship must have been flown by people for some evenings; what they find goes into the same model.
+8.11.9 As built: the VTOL gunship (mp.dll and client.dll: h9_veh_vtol; the plugins' vehicle type 10)
+  * WHAT IT IS: a gunship on two ducted fans that tilt, for a pilot and a gunner. The fastest machine of a side and the dearest; its hull is
+    the gunship's less a fifth. It carries nobody else.
+  * ORDERED at the Helipad after Gunship Armament, as the gunship is: 1490 credits, 30 supplies, 90 seconds, one a side. st_vtol 0: none is
+    made, offered or ordered. In the Designer it is a chassis as the others (two M slots, 3 plates a facing, 10 t). A test: amx_st_vehicle vtol.
+  * FLIGHT: h9_heli_move.h with a third Spec (VtolSpec). The fans' tilt follows from the nose and the speed (TiltOf), so nothing was added to
+    the wire, and the assist, the prediction and the AI pilot are the helicopter's. Nose level and slow, the fans stand up and it hovers. Nose down,
+    they tilt ahead and push; from there the wings carry up to 0.62 of its weight, so that it keeps its height through the change. Nose up
+    tilts them back and brakes it. It leans less than a helicopter does.
+    Measured by heli_test: 0 to 1101 units a second in 3 s (gunship 831), level top about 1475 (gunship 1216), aside 533, back 644.
+  * GUNS: the pilot's two pods, salvos of 8 rockets, 24 rounds, as the gunship's. The gunner's nose cannon: 70 a shell with a splash of 90, one
+    every 0.3 s, 150 shells; it follows his look. Flares as the other helicopters'. Missiles, locks and the Anti-Air Tower treat it as a gunship:
+    two missiles bring it down.
+  * THE AI: soldiers take the gun, bots and soldiers fly it where they fly the gunship. The AI commander orders one only while its pool holds 3000.
+  * MODEL: export-weapons/strategy/vehicles/vtol (st_vtol.mdl 6,135 triangles and its wreck). Controllers 0 and 1 are the fans, -20 to 90
+    degrees; the nose cannon's two bones follow the gunner's look. Its sound is sound\h9\vehicles\vtol_fans.wav.
 
 8.12 As built: the vehicles' shot effects (st_vfx.amxx)
   The owner: "Can the mech m60 trails also be applied to all vehicle MG trails in strategy mode, and can there be a trail from tank
@@ -2183,7 +2189,7 @@ guesses.
     there. The spawn screen shows the stock in place of the price. No respawn reserve (st_respawn_reserve) is held back while
     supplies pay.
   * VEHICLES cost their credits AND supplies at the factory or helipad that builds them (st_supply_vehicles 1): tank 20, APC 10,
-    buggy 5, artillery 15, helicopter 20, walker 15, gunship 25 (st_supply_veh_*). The command truck and the supply truck cost none.
+    buggy 5, artillery 15, helicopter 20, walker 15, gunship 25, VTOL 30 (st_supply_veh_*). The command truck and the supply truck cost none.
     The factory's window shows both; a refusal says what is needed and what is in stock; a stocked factory is picked first. A
     cancelled order, or a lost factory, gives them back.
   * THE TRUCK (st_supply_truck_type "supply"; the command truck's body while mp.dll has no such type): one a side free at home, again
@@ -2256,7 +2262,7 @@ guesses.
     (Gunship Armament as well, one a side) is ordered at the side's finished Helipad alone, from the same vehicle list as the rest;
     without one the row reads "Needs a Helipad". Credits and supplies as for every design. It has its own queue, is made on the
     deck when it is free and waits while a machine stands there. The pad's E menu has "Order helicopter" and "Order
-    gunship" (Request.. for a player who may only ask), with the price or why not; .request transport / gunship stay. A Helipad destroyed with orders open gives their price back; machines
+    gunship" and "Order VTOL gunship" (Request.. for a player who may only ask), with the price or why not; .request transport / gunship / vtol stay. A Helipad destroyed with orders open gives their price back; machines
     in the air fly on.
   * ON THE DECK (landed, still): repaired at st_depot_repair hp a second with a bar for the pilot, and rearmed as on a factory's pad.
     A flying machine is repaired, rearmed and refitted nowhere else.
@@ -4386,6 +4392,7 @@ countdown.
                                       all, 2 not to a game with hints (st_guide sets it), 0 none
   h9_veh_hatch_open            1      mp.dll: hatch and door gunners can be shot (8.1); 0: not    live
   h9_veh_crew_bodies           1      mp.dll: a destroyed vehicle's crew are bodies (8.1)             live
+  st_vtol                      1      0: no VTOL gunship is made, offered or ordered (8.11.9)         live
   st_veh_max                   12     vehicles per side, before player tiers (0 no total)             live
   st_veh_scale                 4      more vehicles for each player tier                              live
   st_veh_queue                 3      orders a factory holds besides the one it builds (0 no limit)   live

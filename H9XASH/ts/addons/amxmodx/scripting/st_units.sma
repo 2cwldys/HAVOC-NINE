@@ -1661,7 +1661,7 @@ bool:gun_free(veh)
 		return pilots_fly() && get_cvar_num("h9_veh_soldier_gun") > 0 && St_AiGunSeat(type, pev(veh, pev_iuser2)) > 0;
 	}
 	return St_SoldierGun(cvar_exists("h9_veh_soldier_gun") && get_cvar_num("h9_veh_soldier_gun") > 0, St_VehSeatRole(type, 2) == ST_ROLE_GUNNER,
-		type == ST_VEH_HELI || type == ST_VEH_GUNSHIP, pev(veh, pev_iuser2), pev(veh, pev_playerclass));
+		type == ST_VEH_HELI || type == ST_VEH_GUNSHIP || type == ST_VEH_VTOL, pev(veh, pev_iuser2), pev(veh, pev_playerclass));
 }
 
 /// A soldier that rides goes to the gun. true when it has it.
@@ -2051,7 +2051,7 @@ fly_go(u, veh)
 	{
 		pad = pad_for(g_side[u], veh, to, float(ST_AIR_PAD), at) > 0;
 	}
-	new mode = St_FlyMode(kind, pev(veh, pev_iuser1) == ST_VEH_GUNSHIP, dx * dx + dy * dy < 700.0 * 700.0, pad);
+	new mode = St_FlyMode(kind, pev(veh, pev_iuser1) == ST_VEH_GUNSHIP || pev(veh, pev_iuser1) == ST_VEH_VTOL, dx * dx + dy * dy < 700.0 * 700.0, pad);
 	if (mode != ST_FLY_STAY && !off_ground(veh))
 	{
 		if (g_airwait[u] <= 0.0)
@@ -2164,7 +2164,7 @@ bool:fly_step(u, veh)
 	new hull = most > 0.0 ? floatround(hp * 100.0 / most) : 100, rounds = floatround(shots[0] + shots[1] + shots[2] + rest[0]);
 	if (!g_home[u])
 	{
-		if (now < g_homeat[u] || !St_FlyHome(hull, get_pcvar_num(g_cv_home), pev(veh, pev_iuser1) == ST_VEH_GUNSHIP ? floatround(shots[0]) : -1))
+		if (now < g_homeat[u] || !St_FlyHome(hull, get_pcvar_num(g_cv_home), (pev(veh, pev_iuser1) == ST_VEH_GUNSHIP || pev(veh, pev_iuser1) == ST_VEH_VTOL) ? floatround(shots[0]) : -1))
 		{
 			return false;
 		}

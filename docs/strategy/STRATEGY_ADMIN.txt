@@ -168,6 +168,7 @@ THE ENGINEER'S SENTRY (st_sentry.amxx; STRATEGY.txt 5.1 and 18.5)
   st_cost <kind> <cost> <health> <seconds> <cap>: one config line per building (STRATEGY_BUILDINGS.txt)
 
 VEHICLES AND THE LANCE
+  st_vtol 1 (0: no VTOL gunship).
   st_vehicles 1 (0: no vehicles), st_factory 1, st_veh_custom 1 (0: stock designs only), st_veh_max 12, st_veh_scale 4,
   st_veh_queue 3, st_veh_steal 0, st_veh_crew_dies 1, st_veh_wreck 60, st_veh_abandon 180, st_veh_request_time 120
   free at the base: st_start_vehicles "buggy buggy apc", again after st_veh_respawn 45 (buggies) and st_veh_respawn_heavy 180, at most st_veh_pool 6 a side;
@@ -218,7 +219,7 @@ SUPPLIES (off: set st_supply 1; STRATEGY.txt 8.19). It also offers Logistics Man
   trucks: st_supply_truck_cap 60, st_supply_load_rate 10, st_supply_truck_respawn 90, st_supply_truck_cost 150,
   st_supply_truck_max 3, st_supply_ai 1 (a soldier drives an empty one); vehicles: st_supply_vehicles 1, and what one costs in
   supplies: st_supply_veh_buggy 5, st_supply_veh_apc 10, st_supply_veh_arty 15, st_supply_veh_walker 15, st_supply_veh_tank 20,
-  st_supply_veh_heli 20, st_supply_veh_gunship 25
+  st_supply_veh_heli 20, st_supply_veh_gunship 25, st_supply_veh_vtol 30
   crates: st_supply_drop_pct 50, st_supply_drop_secs 120, st_supply_crate_fetch 2500, st_supply_hand_secs 600,
   st_supply_hand_wait 300, st_supply_crate_truck 400; st_supply_charge_credits 0 (1: respawns cost credits as well)
 
@@ -292,7 +293,7 @@ Strategy status and control
 
 Vehicles
   amx_st_vehicle <tank|apc|truck|buggy|arty|heli|walker> [side 0-2]   a vehicle at your aim (side 0: anyone may enter)
-                                         (also gunship and supply)
+                                         (also gunship, supply and vtol)
   amx_st_vehicle remove | list           remove the one you aim at; list the table
   amx_st_walker [side] | list            a Mech walker at your aim
 

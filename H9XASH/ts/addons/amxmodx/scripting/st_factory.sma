@@ -86,13 +86,13 @@
 #define LM_DELETE    5
 
 new const g_ch_name[ST_CHASSIS + 1][] = { "", "Buggy", "APC", "Light tank", "Medium tank", "Heavy tank", "Artillery", "Walker",
-	"Transport", "Gunship" };
+	"Transport", "Gunship", "VTOL gunship" };
 new const g_en_name[ST_ENGINES + 1][] = { "", "Economy", "Standard", "Performance", "Armoured", "Fusion cell" };
 new const g_wp_name[ST_WEAPONS + 1][] = { "--", "MG", "Heavy MG", "Grenade launcher", "Light cannon", "Cannon", "Missile launcher",
 	"Rocket pod", "Artillery gun" };
 new const g_slot_name[4][] = { "-", "S", "M", "L" };
-new const g_stock_name[ST_STOCKS + 1][] = { "", "Buggy", "APC", "Light tank", "Tank", "Heavy tank", "Artillery", "Transport", "Gunship", "Mech walker" };
-new const g_stock_key[ST_STOCKS + 1][] = { "", "buggy", "apc", "light", "tank", "heavy", "artillery", "transport", "gunship", "walker" };
+new const g_stock_name[ST_STOCKS + 1][] = { "", "Buggy", "APC", "Light tank", "Tank", "Heavy tank", "Artillery", "Transport", "Gunship", "Mech walker", "VTOL gunship" };
+new const g_stock_key[ST_STOCKS + 1][] = { "", "buggy", "apc", "light", "tank", "heavy", "artillery", "transport", "gunship", "walker", "vtol" };
 new const g_dchk[ST_DCHK_COUNT][] = { "it can be built", "no vehicle of that chassis yet", "no such engine", "too many plates on a facing",
 	"a weapon does not fit its slot", "no such weapon", "too heavy for the chassis", "its research is not finished",
 	"only the stock designs (st_veh_custom 0)", "this map does not offer that vehicle (st_veh_allow)", "that defence part or armour does not go on it" };
@@ -246,7 +246,7 @@ public plugin_init()
 	g_cv_back_heavy  = register_cvar("st_veh_respawn_heavy",   "180");
 	g_cv_pool        = register_cvar("st_veh_pool",            "6");
 	g_cv_keep        = register_cvar("st_veh_keep",            "1");     // buggies at the base no bot drives off while people play on the side
-	g_cv_air         = register_cvar("st_start_air",           "");      // the same for aircraft: words of heli, gunship, up to 2; "" none
+	g_cv_air         = register_cvar("st_start_air",           "");      // the same for aircraft: words of heli, gunship, vtol, up to 2; "" none
 	g_cv_air_time    = register_cvar("st_start_air_time",      "480");   // seconds of play before the first stands there, and before one lost comes again
 	g_cv_abandon     = register_cvar("st_veh_abandon",         "180");   // seconds an empty vehicle stands far from everybody before it is taken back; 0 never
 	g_cv_recycle     = register_cvar("st_veh_recycle",         "0.25");  // and the share of its price the pool gets (one the side paid for)
@@ -271,7 +271,7 @@ public plugin_init()
 	g_cv_cust_ok     = register_cvar("st_factory_custom_approve", "1");  // open buying: 1 a design not in the library is still a request; 0 ordered like a stock one
 	g_cv_refit_ok    = register_cvar("st_factory_refit_approve",  "1");  // open buying: 1 a dearer refit is still a request; 0 the player pays it from the pool
 	g_cv_tankcap     = register_cvar("st_veh_max_tanks",       "4");     // light, medium and heavy tanks a side in all; 0 no limit
-	// WHICH VEHICLES A MAP OFFERS (8.10.12): stock keys buggy apc light tank heavy artillery transport gunship walker, separated by spaces; empty
+	// WHICH VEHICLES A MAP OFFERS (8.10.12): stock keys buggy apc light tank heavy artillery transport gunship walker vtol, separated by spaces; empty
 	// or "all" offers every type. st_veh_allow1 / st_veh_allow2 override it for one side when they are not empty. What is not listed is hidden
 	// from the factory's lists, the designer and the requests; a saved design of it shows as unavailable and stays in the library.
 	g_cv_allow       = register_cvar("st_veh_allow",           "all");
@@ -641,6 +641,7 @@ St_ChassisKey(c, out[], len)
 		case ST_CH_WALKER: copy(out, len, "walker");
 		case ST_CH_TRANSPORT: copy(out, len, "transport");
 		case ST_CH_GUNSHIP: copy(out, len, "gunship");
+		case ST_CH_VTOL: copy(out, len, "vtol");
 		default: copy(out, len, "none");
 	}
 }
@@ -648,7 +649,7 @@ St_ChassisKey(c, out[], len)
 /// Whether the map offers a chassis to a side: its st_veh_allow1 .. 4 when that is not empty, else st_veh_allow.
 bool:chassis_offered(side, c)
 {
-	if (!tech_offered(side, St_ChassisNeeds(c)))
+	if (!tech_offered(side, St_ChassisNeeds(c)) || (c == ST_CH_VTOL && cvar_exists("st_vtol") && !get_cvar_num("st_vtol")))
 	{
 		return false;
 	}
@@ -1442,6 +1443,10 @@ type_name(const d[], out[], len)
 		{
 			copy(out, len, "gunship");
 		}
+		case ST_FVEH_VTOL:
+		{
+			copy(out, len, "vtol");
+		}
 		default:
 		{
 			copy(out, len, "tank");
@@ -1803,7 +1808,7 @@ bool:on_deck(ent, side)
 bool:flying_ent(ent)
 {
 	new type = pev(ent, pev_iuser1);
-	return type == ST_VEH_HELI || type == ST_VEH_GUNSHIP;
+	return type == ST_VEH_HELI || type == ST_VEH_GUNSHIP || type == ST_VEH_VTOL;
 }
 
 /// Whether a vehicle stands on a pad of its side (a finished depot's or factory's), stopped.
@@ -2178,9 +2183,9 @@ public task_tick()
 /// The stock design a word of st_start_vehicles means, 0 none.
 fleet_design(const word[], name[], len)
 {
-	new const words[][] = { "buggy", "apc", "light", "tank", "arty", "heli", "gunship" };
-	new const names[][] = { "Buggy", "APC", "Light Tank", "Tank", "Artillery", "Transport Helicopter", "Gunship" };
-	new const stock_n[] = { ST_STOCK_BUGGY, ST_STOCK_APC, ST_STOCK_LIGHT, ST_STOCK_TANK, ST_STOCK_ARTILLERY, ST_STOCK_TRANSPORT, ST_STOCK_GUNSHIP };
+	new const words[][] = { "buggy", "apc", "light", "tank", "arty", "heli", "gunship", "vtol" };
+	new const names[][] = { "Buggy", "APC", "Light Tank", "Tank", "Artillery", "Transport Helicopter", "Gunship", "VTOL Gunship" };
+	new const stock_n[] = { ST_STOCK_BUGGY, ST_STOCK_APC, ST_STOCK_LIGHT, ST_STOCK_TANK, ST_STOCK_ARTILLERY, ST_STOCK_TRANSPORT, ST_STOCK_GUNSHIP, ST_STOCK_VTOL };
 	for (new i = 0; i < sizeof words; i++)
 	{
 		if (equali(word, words[i]))
@@ -3488,10 +3493,10 @@ public menu_design(id, item)
 #define DZ_S_REFIT     8
 #define DZ_S_STOCKONLY 16
 
-new const g_type_model[ST_FVEH_GUNSHIP + 1][] = { "", "models/h9/strategy/st_tank.mdl", "models/h9/strategy/st_apc.mdl", "models/h9/strategy/st_truck.mdl",
+new const g_type_model[ST_FVEH_VTOL + 1][] = { "", "models/h9/strategy/st_tank.mdl", "models/h9/strategy/st_apc.mdl", "models/h9/strategy/st_truck.mdl",
 	"models/h9/strategy/st_buggy.mdl", "models/h9/strategy/st_arty.mdl", "models/h9/strategy/st_heli.mdl",
-	"", "models/h9/strategy/st_gunship.mdl" };
-new const g_type_key[ST_FVEH_GUNSHIP + 1][] = { "", "tank", "apc", "truck", "buggy", "arty", "heli", "walker", "gunship" };
+	"", "models/h9/strategy/st_gunship.mdl", "models/h9/strategy/st_supply.mdl", "models/h9/strategy/st_vtol.mdl" };
+new const g_type_key[ST_FVEH_VTOL + 1][] = { "", "tank", "apc", "truck", "buggy", "arty", "heli", "walker", "gunship", "supply", "vtol" };
 
 /// His game draws the designer: its userinfo says _h9stn 2.
 bool:has_window(id)
@@ -3688,9 +3693,9 @@ des_parts(id, side)
 		message_end();
 	}
 	new type, name[SF_NAME], path[96];
-	for (type = ST_FVEH_TANK; type <= ST_FVEH_GUNSHIP; type++)
+	for (type = ST_FVEH_TANK; type <= ST_FVEH_VTOL; type++)
 	{
-		if (type != ST_FVEH_TRUCK && type != ST_FVEH_WALKER)
+		if (type != ST_FVEH_TRUCK && type != ST_FVEH_WALKER && type != ST_FVEH_SUPPLY)
 		{
 			new model[64];
 			stock_look(side, type, model, charsmax(model));
@@ -4587,10 +4592,10 @@ public st_menu_do(id, tab, page, ent, const action[])
 		{
 			st_menu_open(id, st_is_commander(id) ? ST_TAB_VEHICLES : ST_TAB_TEAM, st_is_commander(id) ? 0 : SF_MENU_REQUEST);
 		}
-		else if (equal(action, "heli") || equal(action, "gship"))
+		else if (equal(action, "heli") || equal(action, "gship") || equal(action, "vtol"))
 		{
 			st_menu_close(id);
-			request_named(id, equal(action, "heli") ? "transport" : "gunship");
+			request_named(id, equal(action, "heli") ? "transport" : (equal(action, "vtol") ? "vtol" : "gunship"));
 		}
 		else if (equal(action, "refit"))
 		{
@@ -4744,6 +4749,10 @@ public st_menu_ctx(id, ent, kind)
 		{
 			helipad_row(id, side, ST_STOCK_TRANSPORT, "helicopter", "heli");
 			helipad_row(id, side, ST_STOCK_GUNSHIP, "gunship", "gship");
+			if (chassis_offered(side, ST_CH_VTOL))
+			{
+				helipad_row(id, side, ST_STOCK_VTOL, "VTOL gunship", "vtol");
+			}
 		}
 		if (k == ST_KIND_FACTORY || k == ST_KIND_DEPOT || k == ST_KIND_HELIPAD)
 		{

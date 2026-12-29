@@ -33,7 +33,8 @@
 #define ST_CH_WALKER       7    // the Mech walker (8.5): no plates, no heat, its own arms
 #define ST_CH_TRANSPORT    8    // the transport helicopter (M4)
 #define ST_CH_GUNSHIP      9    // M4
-#define ST_CHASSIS         9
+#define ST_CH_VTOL         10   // the VTOL gunship (8.11.9): two tilting fans
+#define ST_CHASSIS         10
 
 #define ST_EN_ECONOMY      1
 #define ST_EN_STANDARD     2
@@ -104,8 +105,9 @@
 #define ST_FVEH_ARTY       5
 #define ST_FVEH_HELI       6
 #define ST_FVEH_WALKER     7    // st_mech's walker (8.5), no reTS entity
-#define ST_FVEH_GUNSHIP    8    // the gunship (8.16): no chassis builds it yet (the factory's Helipad order is to come)
+#define ST_FVEH_GUNSHIP    8    // the gunship (8.16)
 #define ST_FVEH_SUPPLY     9    // the supply truck (11.5): st_supply's, a driver and a man beside him
+#define ST_FVEH_VTOL       10   // the VTOL gunship (8.11.9): a pilot and a gunner
 #define ST_WALKER_ARMS     180  // what the walker's arms (the M60E3 and the rocket launcher) add to its chassis (8.9.7: the Walker is 530)
 
 /// The chassis's base cost (8.9.1).
@@ -142,6 +144,10 @@ stock St_ChassisCost(c)
 	if (c == ST_CH_GUNSHIP)
 	{
 		return 700;
+	}
+	if (c == ST_CH_VTOL)
+	{
+		return 950;
 	}
 	return 0;
 }
@@ -181,6 +187,10 @@ stock St_ChassisHull(c)
 	{
 		return 1600;
 	}
+	if (c == ST_CH_VTOL)
+	{
+		return 1300;
+	}
 	return 0;
 }
 
@@ -191,7 +201,7 @@ stock St_ChassisMaxWt(c)
 	{
 		return 6;
 	}
-	if (c == ST_CH_APC || c == ST_CH_LIGHT || c == ST_CH_GUNSHIP)
+	if (c == ST_CH_APC || c == ST_CH_LIGHT || c == ST_CH_GUNSHIP || c == ST_CH_VTOL)
 	{
 		return 20;
 	}
@@ -249,6 +259,10 @@ stock St_ChassisTop(c)
 	{
 		return 1300;
 	}
+	if (c == ST_CH_VTOL)
+	{
+		return 1550;
+	}
 	return 0;
 }
 
@@ -261,7 +275,7 @@ stock St_ChassisSlot(c, slot)
 		{
 			return ST_SLOT_S;
 		}
-		if (c == ST_CH_LIGHT || c == ST_CH_GUNSHIP)
+		if (c == ST_CH_LIGHT || c == ST_CH_GUNSHIP || c == ST_CH_VTOL)
 		{
 			return ST_SLOT_M;
 		}
@@ -273,7 +287,7 @@ stock St_ChassisSlot(c, slot)
 	}
 	if (slot == 2)
 	{
-		if (c == ST_CH_APC || c == ST_CH_HEAVY || c == ST_CH_GUNSHIP)
+		if (c == ST_CH_APC || c == ST_CH_HEAVY || c == ST_CH_GUNSHIP || c == ST_CH_VTOL)
 		{
 			return ST_SLOT_M;
 		}
@@ -323,7 +337,7 @@ stock St_ChassisPlates(c)
 	{
 		return 8;
 	}
-	if (c == ST_CH_ARTILLERY || c == ST_CH_GUNSHIP)
+	if (c == ST_CH_ARTILLERY || c == ST_CH_GUNSHIP || c == ST_CH_VTOL)
 	{
 		return 3;
 	}
@@ -345,7 +359,7 @@ stock St_ChassisHeatOut(c)
 	{
 		return 100;
 	}
-	if (c == ST_CH_TRANSPORT || c == ST_CH_GUNSHIP)
+	if (c == ST_CH_TRANSPORT || c == ST_CH_GUNSHIP || c == ST_CH_VTOL)
 	{
 		return 140;
 	}
@@ -387,6 +401,10 @@ stock St_ChassisBuild(c)
 	{
 		return 60;
 	}
+	if (c == ST_CH_VTOL)
+	{
+		return 84;
+	}
 	return 0;
 }
 
@@ -414,6 +432,10 @@ stock St_ChassisNeeds(c)
 		return ST_FRES_ROTOR;
 	}
 	if (c == ST_CH_GUNSHIP)
+	{
+		return ST_FRES_GUNSHIP;
+	}
+	if (c == ST_CH_VTOL)
 	{
 		return ST_FRES_GUNSHIP;
 	}
@@ -451,13 +473,17 @@ stock St_ChassisType(c)
 	{
 		return ST_FVEH_GUNSHIP;
 	}
+	if (c == ST_CH_VTOL)
+	{
+		return ST_FVEH_VTOL;
+	}
 	return 0;
 }
 
 /// A type that flies: ordered, repaired and rearmed at the Helipad alone.
 stock bool:St_TypeFlies(type)
 {
-	return type == ST_FVEH_HELI || type == ST_FVEH_GUNSHIP;
+	return type == ST_FVEH_HELI || type == ST_FVEH_GUNSHIP || type == ST_FVEH_VTOL;
 }
 
 /// A chassis's own cap per side (8.9.1); the tanks share St_TankCap in all besides.
@@ -475,7 +501,7 @@ stock St_ChassisCap(c)
 	{
 		return 2;
 	}
-	if (c == ST_CH_TRANSPORT || c == ST_CH_GUNSHIP)
+	if (c == ST_CH_TRANSPORT || c == ST_CH_GUNSHIP || c == ST_CH_VTOL)
 	{
 		return 1;
 	}
@@ -793,7 +819,7 @@ stock St_DefenceNeeds(p)
 /// Whether a chassis takes defence parts: the helicopters carry their flares already, the walker is as it is.
 stock bool:St_ChassisDefence(c)
 {
-	return c != ST_CH_WALKER && c != ST_CH_TRANSPORT && c != ST_CH_GUNSHIP;
+	return c != ST_CH_WALKER && c != ST_CH_TRANSPORT && c != ST_CH_GUNSHIP && c != ST_CH_VTOL;
 }
 
 /* ---- a design --------------------------------------------------------------------------------------------------------- */
@@ -1104,7 +1130,8 @@ stock St_DesignSet(d[], c, e, front, side, rear, w1, w2, w3)
 #define ST_STOCK_TRANSPORT 7
 #define ST_STOCK_GUNSHIP   8
 #define ST_STOCK_WALKER    9    // the Mech walker (8.5, 8.9.7: 530): its own arms
-#define ST_STOCKS          9
+#define ST_STOCK_VTOL      10
+#define ST_STOCKS          10
 
 /// Writes stock design n (ST_STOCK_*) into d; 0 for no such design (d is then empty), else 1.
 stock St_StockDesign(n, d[])
@@ -1148,6 +1175,11 @@ stock St_StockDesign(n, d[])
 	if (n == ST_STOCK_GUNSHIP)
 	{
 		St_DesignSet(d, ST_CH_GUNSHIP, ST_EN_STANDARD, 2, 1, 1, ST_WP_ROCKETS, ST_WP_HMG, 0);
+		return 1;
+	}
+	if (n == ST_STOCK_VTOL)
+	{
+		St_DesignSet(d, ST_CH_VTOL, ST_EN_STANDARD, 2, 1, 1, ST_WP_ROCKETS, ST_WP_LCANNON, 0);
 		return 1;
 	}
 	if (n == ST_STOCK_WALKER)
@@ -1478,6 +1510,10 @@ stock St_VehKeyChassis(const w[])
 	{
 		return ST_CH_GUNSHIP;
 	}
+	if (St_VehWordIs(w, "vtol"))
+	{
+		return ST_CH_VTOL;
+	}
 	return 0;
 }
 
@@ -1736,7 +1772,7 @@ stock St_TruckDriver(commander)
 #define ST_ROLE_GUN        3    // a gun of his own (the tank's commander and his pintle MG)
 #define ST_ROLE_PASSENGER  4    // rides; fires nothing
 
-/// The seats of a vehicle type (ST_FVEH_*): the tank 3, the APC 8, the truck 4, the buggy and the artillery 2, what flies 6 (reTS's h9_vehicle_calc.h).
+/// The seats of a vehicle type (ST_FVEH_*): the tank 3, the APC 8, the truck 4, the buggy and the artillery 2, what flies 6, the VTOL 2 (reTS's h9_vehicle_calc.h).
 stock St_VehSeats(type)
 {
 	if (type == ST_FVEH_BUGGY || type == ST_FVEH_ARTY)
@@ -1751,7 +1787,7 @@ stock St_VehSeats(type)
 	{
 		return 6;
 	}
-	if (type == ST_FVEH_SUPPLY)
+	if (type == ST_FVEH_SUPPLY || type == ST_FVEH_VTOL)
 	{
 		return 2;
 	}

@@ -63,7 +63,7 @@
 
 new const g_bld_names[][] = { "", "Barracks", "Refinery", "Armory", "Vehicle Factory", "Research Lab", "Radar Mast", "Repair Depot", "Helipad", "MG Tower", "Rocket Tower",
 	"sentry", "transporter", "Supply Depot", "Anti-Tank Gun" };
-new const g_veh_names[][] = { "", "Tank", "APC", "Command Truck", "Buggy", "Artillery", "Helicopter", "Mech", "Gunship", "Supply Truck" };
+new const g_veh_names[][] = { "", "Tank", "APC", "Command Truck", "Buggy", "Artillery", "Helicopter", "Mech", "Gunship", "Supply Truck", "VTOL Gunship" };
 
 new bool:g_on, bool:g_have_st = true, bool:g_have_tsm = true, bool:g_have_medic = true;
 new g_maxplayers, g_msg;
@@ -895,7 +895,7 @@ choose(id, side, Float:now)
 		new e, vs, bool:alive, crew, Float:hp, Float:most;
 		st_vehicle_info(st_vehicle_of(veh), e, type, vs, alive, crew, hp, most);
 	}
-	new bool:air = type == ST_VEH_HELI || type == ST_VEH_GUNSHIP, bool:arty = type == ST_VEH_ARTY;
+	new bool:air = type == ST_VEH_HELI || type == ST_VEH_GUNSHIP || type == ST_VEH_VTOL, bool:arty = type == ST_VEH_ARTY;
 	if (g_chair[side] && st_commander(side) == id)
 	{
 		new const what[][] = { "", "Deploy the Command Truck", "Place a Refinery", "Place a Vehicle Factory" };
@@ -1077,7 +1077,7 @@ seat_hint(id, side, Float:now)
 		return;
 	}
 	new role = St_VehSeatRole(type, seat);
-	if (role == ST_ROLE_DRIVER && (type == ST_VEH_HELI || type == ST_VEH_GUNSHIP))
+	if (role == ST_ROLE_DRIVER && (type == ST_VEH_HELI || type == ST_VEH_GUNSHIP || type == ST_VEH_VTOL))
 	{
 		formatex(title, charsmax(title), "%s: pilot", g_veh_names[type]);
 		hint(id, ST_HINT_PILOT, now, title, "{j} up   {d} down   {f} {b} forward, back   the nose follows the mouse   {u} out: you fall");

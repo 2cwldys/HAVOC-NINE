@@ -116,7 +116,7 @@ bool:armed(id)
 bool:flyer(ent)
 {
 	new type = pev(ent, pev_iuser1);
-	return type == ST_VEH_HELI || type == ST_VEH_GUNSHIP;
+	return type == ST_VEH_HELI || type == ST_VEH_GUNSHIP || type == ST_VEH_VTOL;
 }
 
 /// A helicopter he can lock on to: an enemy's, whole, out of its flares, in range and in sight. dot: how near his sight, as a cosine.

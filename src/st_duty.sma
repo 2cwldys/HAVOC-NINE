@@ -1288,7 +1288,7 @@ sightings(side, Float:now)
 	for (new h = 1; h <= ST_VEH_MAX; h++)
 	{
 		new ent, type, vs, bool:alive, crew, Float:hp, Float:most, Float:o[3];
-		if (st_vehicle_info(h, ent, type, vs, alive, crew, hp, most) && alive && St_IsFoe(side, vs) && type != ST_VEH_HELI && type != ST_VEH_GUNSHIP
+		if (st_vehicle_info(h, ent, type, vs, alive, crew, hp, most) && alive && St_IsFoe(side, vs) && type != ST_VEH_HELI && type != ST_VEH_GUNSHIP && type != ST_VEH_VTOL
 			&& pev_valid(ent) && st_side_sees_vehicle(side, h))
 		{
 			pev(ent, pev_origin, o);
@@ -2214,7 +2214,7 @@ bool:sat_thing(ent, side, &bool:vehicle, &bool:crewed, &bool:frame)
 		pev(ent, pev_fuser4, up);
 		vehicle = true;
 		if (!st_vehicle_info(h, e, type, vs, alive, crew, hp, most) || !alive || !g_stands[ent] || !st_side_sees_vehicle(side, h)
-			|| ((type == ST_VEH_HELI || type == ST_VEH_GUNSHIP) && up > 60.0))
+			|| ((type == ST_VEH_HELI || type == ST_VEH_GUNSHIP || type == ST_VEH_VTOL) && up > 60.0))
 		{
 			return false;   // a wreck, one that drives or flies, or one his side does not see
 		}
