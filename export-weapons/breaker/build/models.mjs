@@ -19,6 +19,7 @@ const gun = {
   name: "breaker",
   donor: "m3",
   root: "m3",
+  lined: { to: 9.5, uv: [0.1865, 0.0049] },
   textures: { main: ["breaker.png", "breaker.bmp", 0], glow: ["breaker_glow.png", "breaker_glow.bmp", 4] },
   pTextures: { main: ["breaker_p.png", "breaker_p.bmp", 0], glow: ["breaker_p_glow.png", "breaker_p_glow.bmp", 4] },
 };

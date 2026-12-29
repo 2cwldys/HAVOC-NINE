@@ -257,6 +257,32 @@ void H9Satchel_ResolveAssets(bool strategy)
 	s_bTeleporter = ResolveKit(strategy || s_bMatchKits, TSW_TELEPORTER, teleporter, "h9_teleporter");
 }
 
+// From TSPrecache, once a map and before the models are precached: on a Strategy map TS's frag, combat knife and katana wear H9's own models
+// (export-weapons/fieldgear; h9_fieldgear 0: TS's), each when its three files are there. The rows are put back on every other map.
+void H9FieldGear_ResolveAssets(bool strategy)
+{
+	static const struct { int weapon; const char *own[3], *ts[3]; } gear[] = {
+		{TSW_M61, {"models/h9/v_frag.mdl", "models/h9/p_frag.mdl", "models/h9/w_frag.mdl"}, {"models/v_m61.mdl", "models/p_m61.mdl", "models/w_m61.mdl"}},
+		{TSW_KNIFE, {"models/h9/v_trenchknife.mdl", "models/h9/p_trenchknife.mdl", "models/h9/w_trenchknife.mdl"}, {"models/v_knife.mdl", "models/p_knife.mdl", "models/w_knife.mdl"}},
+		{TSW_KATANA, {"models/h9/v_saber.mdl", "models/h9/p_saber.mdl", "models/h9/w_saber.mdl"}, {"models/v_katana.mdl", "models/p_katana.mdl", "models/w_katana.mdl"}},
+	};
+	for (const auto& g : gear)
+	{
+		const char* const (&models)[3] = strategy && CVAR_GET_FLOAT("h9_fieldgear") != 0.0f && AllThere(g.own) ? g.own : g.ts;
+		s_weapon_info* row = (s_weapon_info*)get_weapon_info((tsweapon_t)g.weapon);
+		row->pszViewModel = models[0];
+		row->pszPlayerModel = models[1];
+		row->pszWorldModel = models[2];
+	}
+}
+
+// Whether a weapon of TS's has H9's own look on this map: its world model says it
+bool H9FieldGear_Own(int weapon)
+{
+	const char* world = get_weapon_info((tsweapon_t)weapon)->pszWorldModel;
+	return world != nullptr && strncmp(world, "models/h9/", 10) == 0;
+}
+
 // Called from GameDLLInit.
 void H9SentryKit_Init()
 {

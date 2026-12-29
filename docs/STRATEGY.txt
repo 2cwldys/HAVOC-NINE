@@ -2419,55 +2419,54 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   class lines already have. [R n] means research item n unlocks it. Clips are spare clips.
 
   1  ASSAULT     100 hp, speed 1.00, no perk, no cap
-     Primary     Halcyon (54) x3 for MSR / Ripsaw (55) x3 for Ins [default]; M4A1 (5), AK47 (13) x3;
-                 M16A4 (27) x3; STEYR-AUG (15) x3; Laser Rifle (40) x3 [R11]
-     Secondary   Glock-20C (22) x2 [default]; Beretta 92F (2), Five-seveN (14), Glock-18 (1), SOCOM-MK23 (9),
-                 Desert Eagle (12), Raging Bull (31), Ruger-MK1 (28), x2 each
+     Primary     Halcyon (54) x3 for MSR / Ripsaw (55) x3 for Ins [default]; the other side's TS rifle, AK47 (13) x3 for MSR
+                 / M4A1 (5) x3 for Ins; Laser Rifle (40) x3 [R11]
+     Secondary   Warden (62) x2 [default]; Five-seveN (14) x2; Desert Eagle (12) x2
      Gadget      1 M61 frag (24) [default]; 2 frags [R4]
      Armour      none [default]; Kevlar 50 [R1]
 
   2  COMBAT ENGINEER   100 hp, perk Engineer (build, repair, resupply teammates, engineer doors)
-     Primary     Kestrel (56) x3 for MSR / Jackal (57) x3 for Ins [default]; UMP (23), PPSh-41 (39), MP5K (7) x3;
+     Primary     Kestrel (56) x3 for MSR / Jackal (57) x3 for Ins [default]; MP5K (7) x3;
                  Benelli M3 (4) x3 [R2]
-     Secondary   Glock-20C (22) x2
+     Secondary   Warden (62) x2
      Gadget      the construction kit's defences (always, 10.3); sentry turret (.turret, 5.1) [default]
                  or 3 extra spare clips for teammates (tsm_eng_clips +3); like everyone, the build tool
      Armour      none [default]; Kevlar 50 [R1]
 
   3  MARKSMAN    85 hp, no perk
-     Primary     Meridian (60) x2 for MSR / Vulture (61) x2 for Ins [default]; Barrett M82A1 (18) x2; STEYR-AUG (15) x3 [R2]
-     Secondary   Glock-20C (22) x2 [default]; Desert Eagle (12) x2
+     Primary     Meridian (60) x2 for MSR / Vulture (61) x2 for Ins [default]; STEYR-AUG (15) x3 [R2]
+     Secondary   Warden (62) x2 [default]; Desert Eagle (12) x2
      Gadget      target designator (10.3) [default]
      Armour      none [default]; Kevlar 50 [R1]
 
   4  HEAVY       200 hp, armour 50, speed 0.60, perk Regeneration
-     Primary     Monsoon (58) x2 for MSR / Mauler (59) x2 for Ins [default]; M60E3 (32) x2; Red Laser MG42 (42) x2 [R11]; rocket launcher (41), 4 in the clip
+     Primary     Monsoon (58) x2 for MSR / Mauler (59) x2 for Ins [default]; Red Laser MG42 (42) x2 [R11]; rocket launcher (41), 4 in the clip
                  and 4 spare [R3]
-     Secondary   Glock-20C (22) x2
+     Secondary   Warden (62) x2
      Gadget      1 M61 frag (24) [default]; 2 frags [R4]
      Armour      50 [default]; Heavy 100 [R1]
 
   5  BREACHER    125 hp, perk Breacher (breach doors, plant charges)
-     Primary     Breaker (63) x4 [default]; Benelli M3 (4) x4; SPAS-12 (20) x4; Mossberg 500 (26) x4; USAS-12 (11) x3
-     Secondary   Glock-20C (22) x2 [default]; Sawed-off (33) x2
+     Primary     Breaker (63) x4 [default]; SPAS-12 (20) x4; USAS-12 (11) x3
+     Secondary   Warden (62) x2 [default]; Sawed-off (33) x2
      Gadget      1 demolition charge [default]; 3 charges [R4] (10.3)
      Armour      none [default]; Kevlar 50 [R1]
 
   6  MEDIC       100 hp, perk Medic (his heal in Strategy is the medpack's: the perk's own E-heal is off, 10.3)
-     Primary     Kestrel (56) x3 for MSR / Jackal (57) x3 for Ins [default]; Glock-20C (22) x4; MP7-PDW (19) x3 [R2]; Mini-Uzi (3) x3
-     Secondary   Combat Knife (25)
+     Primary     Kestrel (56) x3 for MSR / Jackal (57) x3 for Ins [default]; MP7-PDW (19) x3 [R2]
+     Secondary   Warden (62) x2 [default]; Combat Knife (25)
      Gadget      THE MEDPACK (weapon 49, always; 10.3), outside the slots
      Armour      none [default]; Kevlar 50 [R1]
 
   7  OFFICER     100 hp, perk Officer (.follow bots, kung fu), carries the respawn radio
      Primary     Laser Rifle (40) x3 [default]; MP5SD (6) x3
-     Secondary   Glock-18 (1) x4 and Katana (34) [default]
+     Secondary   Warden (62) x3 and Katana (34) [default]
      Gadget      respawn radio (always; 11.2)
      Armour      none [default]; Kevlar 50 [R1]
 
   8  RECON       75 hp, speed 1.20, perk Recon (cloak)
-     Primary     STEYR-AUG (15) x2 [default]; MP5SD (6) x3; Laser Rifle (40) x3 [R11]
-     Secondary   Desert Eagle (12) x2 and Katana (34) [default]
+     Primary     Kestrel (56) x2 for MSR / Jackal (57) x2 for Ins [default]; MP5SD (6) x3, the silent one; Laser Rifle (40) x3 [R11]
+     Secondary   Warden (62) x2 and Katana (34) [default]
      Gadget      target designator (10.3) [default]
      Armour      none (no Kevlar: the cloak is his armour)
 
@@ -2475,17 +2474,23 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
                   turret or ammo pack, the designator or the charges. The build tool, the Medic's medpack, the
                   Officer's radio and the commander's and Engineers' construction kit are outside the slot and stay.
 
-  The Breacher's default is the Benelli M3, id 4, as ts_matchmode.cfg has it. docs\CLASSES.txt says id 9,
-  which is the SOCOM. CLASSES.txt is out of date there.
+  The first gun of every class and slot is one H9 made; at most two of TS's follow it (tested). The army guns have no silencer: the
+  MP5SD is the only silent gun of a kit.
 
-  WHAT THE BOTS CARRY. A bot takes its primary and its secondary from the same lists, only what its side's research opens,
-  the same gun for the same bot, so a side carries a mix; never the rocket launcher. A kit saved before the lists grew keeps
-  the same weapons: a Heavy who had the Red Laser MG42 has the M60E3 until Energy Weapons is done, then the MG42 again.
+  WHAT THE BOTS CARRY. A bot carries its side's own gun and the Warden, never one of TS's: those are for people. One bot in eight (by its
+  number, so the same bot keeps the same gun) takes the class's other gun of H9's once its side has researched it: the Assault's and the
+  Recon's laser rifle, the Heavy's red laser MG42. Never the rocket launcher.
+
+  AI SOLDIERS (msscript guards.cpp) of the squads and the barracks carry their side's Halcyon or Ripsaw and the Warden on a Strategy map, unless
+  msscript_soldier_weapons_msr or _ins names others.
+
+  SAVED KITS. st_loadout saves "v3:"; a "v1:" or "v2:" kit keeps each weapon that is still in the list (St_KitFromV1, St_KitFromV2), and has the
+  class's first gun for one that is not. A person who had the old first gun of a slot has the new first one.
 
 10.2a The side's own guns (ids 54 to 63; reTS ts_weapon_info.cpp, the table guns[])
   * Ten original designs, five for a side or shared, on h9_st_ maps alone (TS_IsArmyGun): the MSR's are precise and easy to hold, the
-    Insurgents' hit harder and kick more. They are a kit's default; TS's guns stay in the list as other choices. The sidearm of classes 1 to 5
-    is the Warden.
+    Insurgents' hit harder and kick more. They are a kit's default; TS's guns stay in the list as other choices. The sidearm of every
+    class is the Warden.
   * THE KICK. TS's guns throw the view up and leave it there. These throw it little and give most of it back by themselves (flKickReturn, the
     share given back; the Breaker's too).
   * THE SPREAD. Each shot of a held trigger adds more to the cone than the time to the next one takes away (0.1 a second), so a long burst
@@ -2495,8 +2500,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
       id  name      side  class                 damage  seconds a shot  kick  gives back   spread (units at 1000) after 1 / 5 / 20 rounds
       54  Halcyon   MSR   Assault                   31           0.085  0.55        0.80   3.5 /  7 / 25
       55  Ripsaw    Ins   Assault                   37           0.100  0.85        0.60   4.5 /  9 / 32
-      56  Kestrel   MSR   Engineer, Medic           21           0.066  0.40        0.80    12 / 15 / 31
-      57  Jackal    Ins   Engineer, Medic           28           0.090  0.60        0.60    14 / 18 / 38
+      56  Kestrel   MSR   Engr, Medic, Recon         21           0.066  0.40        0.80    12 / 15 / 31
+      57  Jackal    Ins   Engr, Medic, Recon         28           0.090  0.60        0.60    14 / 18 / 38
       58  Monsoon   MSR   Heavy                     29           0.092  0.50        0.75    10 / 11 / 18
       59  Mauler    Ins   Heavy                     36           0.120  0.75        0.55    12 / 13 / 20
       60  Meridian  MSR   Marksman                  92           1.000  3.00        0.80   0.5
@@ -2512,6 +2517,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * THE FIRE SOUNDS are mastered together (tools\strategy\gun_sounds.py, after each gun's own make_sounds.py): an open-air tail and the loudness
     of TS's guns. tools\strategy\gun_loudness.mjs measures them.
 
+  * THE FRAG, THE KATANA AND THE KNIFE (24, 34, 25) keep TS's numbers and names but wear H9's own models here, and the frag has its own pin,
+    lever and bounce (export-weapons/fieldgear). h9_fieldgear 0 gives TS's back at the next map; no other map ever has these.
   * h9_armyguns tells the plugins the highest of these ids the game library has (63); without it the kits keep TS's guns.
   * 64 weapon ids is all the game's masks hold: another weapon needs them widened first.
 
@@ -2695,7 +2702,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   armed again in full (every gun's spare clips, the throwables such as frags up to the kit's count, the class
   tools, the armour), the class's health and the Medic's medpack. On walking up, and again every
   st_loadout_resupply (30) seconds while the player stays; the cooldown is the player's, so walking away and
-  back does not refill sooner. The note says what came back ("Armory: restocked M4A1 x3, Glock-20C x2, 1 frag;
+  back does not refill sooner. The note says what came back ("Armory: restocked Halcyon x3, Warden x2, 1 frag;
   health and armour. Again in 30 s."). Gadget charges of the match mode's own pieces (the Engineer's turret)
   are not refilled here (owner, 2026-12-21; STRATEGY_FIX_LOG #25).
 
@@ -2862,8 +2869,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
 12.5 Neutral defenders (SETTLED in intent; the numbers are first guesses)
   * At the countdown, every FIELD zone gets st_neutral_defenders (6) neutral defenders, of the kind
     st_neutral_kind says:
-      soldiers  (the default) msscript soldiers on no side, with rifles (st_neutral_gun, one a post in turn: AK47,
-                M16A4, AUG, M4A1; a pistol behind it)
+      soldiers  (the default) msscript soldiers on no side, with rifles (st_neutral_gun, one a post in turn: Ripsaw,
+                Halcyon, Jackal, Kestrel; the Warden behind it)
       mutants   msscript mutants (lurkers)
       mixed     half and half, rounded towards soldiers
     BASE zones never get defenders. A map can change the count or the kind for one zone (20.2).
@@ -4482,7 +4489,7 @@ countdown.
   st_zone_links                1      zones can be taken only along links                             live
   st_zone_score                5      scoreboard points per capturer                                  live
   st_neutral_defenders         6      neutral defenders in each field zone at the countdown; 0 = none next
-  st_neutral_gun  ak47 m16 aug m4     their rifles, one a post in turn (guards.ini names each)         next
+  st_neutral_gun  ripsaw halcyon jackal kestrel  their rifles, one a post in turn (guards.ini names TS's)  next
   st_neutral_kind              soldiers  soldiers, mutants or mixed (12.5)                            next
   st_neutral_respawn           0      seconds an empty neutral zone waits to get its defenders back;  live
                                       0 = never

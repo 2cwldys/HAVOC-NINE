@@ -14,7 +14,8 @@
  *   weapon (a TS weapon id, 0 none), the insurgents' weapon in its place (0: the same), its clips,
  *   a second weapon given with it (0 none) and its clips, the gadget (ST_GADGET_*), the amount (armour points for an armour
  *   row; how many for a gadget).
- * A class's options for a slot are its rows for that slot in table order; the FIRST is the default and is always open. Clips are
+ * A class's options for a slot are its rows for that slot in table order; the FIRST is the default, always open and a gun H9 made; at
+ * most two of TS's guns follow it. A row taken out or moved needs a new letter of the saved kits (St_KitFromV2, st_loadout). Clips are
  * spare clips, as a tsm_classN line has them; for the frag grenade (24) the figure is the extra grenades: 24:0 one, 24:1 two.
  * The Mech (tsm_class9) is not a class in Strategy (8.5): it has no rows.
  */
@@ -81,24 +82,17 @@
 #define ST_KF_GADGET  8
 #define ST_KF_AMOUNT  9
 #define ST_KIT_W      10
-#define ST_KIT_ROWS   77
+#define ST_KIT_ROWS   69
 
 // STRATEGY.txt 10.2, row by row. Weapon ids: docs\WEAPON_DAMAGES.txt.
 stock const St_Kit[] = {
 	// 1 ASSAULT
 	1, 1, 0,  54, 55, 3, 0, 0, 0, 0,     // HR-7 Halcyon x3 (the insurgents' KV-7 Ripsaw x3), H9's own (10.2a; the TS gun it stands on where they are not in play)
 	1, 1, 0,  13, 5, 3,  0, 0, 0, 0,     // the other side's rifle: AK47 x3 (the insurgents' M4A1 x3)
-	1, 1, 0,  27, 0, 3,  0, 0, 0, 0,     // M16A4 x3
-	1, 1, 0,  15, 0, 3,  0, 0, 0, 0,     // STEYR-AUG x3
 	1, 1, 11, 40, 0, 3,  0, 0, 0, 0,     // Laser Rifle x3, Energy Weapons
 	1, 2, 0,  62, 0, 2,  0, 0, 0, 0,     // S-9 Warden x2, H9's own, every class's sidearm
-	1, 2, 0,  2, 0, 2,   0, 0, 0, 0,     // Beretta 92F x2
 	1, 2, 0,  14, 0, 2,  0, 0, 0, 0,     // Five-seveN x2
-	1, 2, 0,  1, 0, 2,   0, 0, 0, 0,     // Glock-18 x2
-	1, 2, 0,  9, 0, 2,   0, 0, 0, 0,     // SOCOM-MK23 x2
 	1, 2, 0,  12, 0, 2,  0, 0, 0, 0,     // Desert Eagle x2
-	1, 2, 0,  31, 0, 2,  0, 0, 0, 0,     // Raging Bull x2
-	1, 2, 0,  28, 0, 2,  0, 0, 0, 0,     // Ruger-MK1 x2
 	1, 3, 0,  24, 0, 0,  0, 0, 1, 1,     // 1 frag
 	1, 3, 4,  24, 0, 1,  0, 0, 1, 2,     // 2 frags, Demolitions
 	1, 3, 14, 0, 0, 0,   0, 0, 8, 1,     // combat shielding, Combat Shielding
@@ -136,7 +130,6 @@ stock const St_Kit[] = {
 	// 5 BREACHER
 	5, 1, 0,  63, 0, 4,  0, 0, 0, 0,     // S-12 Breaker x4
 	5, 1, 0,  20, 0, 4,  0, 0, 0, 0,     // SPAS-12 x4
-	5, 1, 0,  26, 0, 4,  0, 0, 0, 0,     // Mossberg 500 x4
 	5, 1, 0,  11, 0, 3,  0, 0, 0, 0,     // USAS-12 x3
 	5, 2, 0,  62, 0, 2,  0, 0, 0, 0,     // S-9 Warden x2
 	5, 2, 0,  33, 0, 2,  0, 0, 0, 0,     // Sawed-off x2
@@ -148,7 +141,7 @@ stock const St_Kit[] = {
 	// 6 MEDIC
 	6, 1, 0,  56, 57, 3, 0, 0, 0, 0,     // HR-3 Kestrel x3 (the insurgents' KV-3 Jackal x3)
 	6, 1, 2,  19, 0, 3,  0, 0, 0, 0,     // MP7-PDW x3, Improved Arms
-	6, 1, 0,  3, 0, 3,   0, 0, 0, 0,     // Mini-Uzi x3
+	6, 2, 0,  62, 0, 2,  0, 0, 0, 0,     // S-9 Warden x2
 	6, 2, 0,  25, 0, 0,  0, 0, 0, 0,     // Combat Knife
 	6, 3, 0,  0, 0, 0,   0, 0, 6, 1,     // heal with E
 	6, 3, 14, 0, 0, 0,   0, 0, 8, 1,     // combat shielding, Combat Shielding
@@ -157,16 +150,16 @@ stock const St_Kit[] = {
 	// 7 OFFICER
 	7, 1, 0,  40, 0, 3,  0, 0, 0, 0,     // Laser Rifle x3
 	7, 1, 0,  6, 0, 3,   0, 0, 0, 0,     // MP5SD x3
-	7, 2, 0,  1, 0, 4,   34, 0, 0, 0,    // Glock-18 x4 and the Katana
+	7, 2, 0,  62, 0, 3,  34, 0, 0, 0,    // S-9 Warden x3 and the Katana
 	7, 3, 0,  0, 0, 0,   0, 0, 7, 1,     // the respawn radio
 	7, 3, 14, 0, 0, 0,   0, 0, 8, 1,     // combat shielding, Combat Shielding
 	7, 4, 0,  0, 0, 0,   0, 0, 0, 0,
 	7, 4, 1,  0, 0, 0,   0, 0, 0, 50,
 	// 8 RECON (no Kevlar: the cloak is his armour)
-	8, 1, 0,  15, 0, 2,  0, 0, 0, 0,     // STEYR-AUG x2
-	8, 1, 0,  6, 0, 3,   0, 0, 0, 0,     // MP5SD x3
+	8, 1, 0,  56, 57, 2, 0, 0, 0, 0,     // HR-3 Kestrel x2 (the insurgents' KV-3 Jackal x2)
+	8, 1, 0,  6, 0, 3,   0, 0, 0, 0,     // MP5SD x3, the silent one
 	8, 1, 11, 40, 0, 3,  0, 0, 0, 0,     // Laser Rifle x3, Energy Weapons
-	8, 2, 0,  12, 0, 2,  34, 0, 0, 0,    // Desert Eagle x2 and the Katana
+	8, 2, 0,  62, 0, 2,  34, 0, 0, 0,    // S-9 Warden x2 and the Katana
 	8, 3, 0,  0, 0, 0,   0, 0, 4, 1,     // the target designator
 	8, 3, 14, 0, 0, 0,   0, 0, 8, 1,     // combat shielding, Combat Shielding
 	8, 4, 0,  0, 0, 0,   0, 0, 0, 0
@@ -302,40 +295,87 @@ stock St_KitFromV1(cls, slot, opt)
 }
 
 /*
- * A bot's primary or secondary: one of the slot's open guns, the same one for the same seed (his id), so a side carries a mix.
- * Never the rocket launcher (weapon 41): rcbot fires it only as a Mech.
+ * A saved option of a "v2" kit as this table counts it: the same weapon, and the default (H9's own gun) for a TS gun that is no longer
+ * in the list: the Assault's M16A4, STEYR-AUG and five of his pistols, the Breacher's Mossberg, the Medic's Mini-Uzi. The Medic's one
+ * sidearm was the knife, now his second: he has the Warden until he picks. A "v1" kit goes through St_KitFromV1 first.
  */
-stock St_KitBotPick(cls, slot, seed, mask)
+stock St_KitFromV2(cls, slot, opt)
 {
-	new count = St_KitCount(cls, slot);
-	new n = 0;
-	for (new opt = 0; opt < count; opt++)
+	if (cls == 1 && slot == ST_SLOT_PRIMARY)
 	{
-		new row = St_KitRow(cls, slot, opt);
-		if (St_KitOpen(row, mask) && St_KitField(row, ST_KF_WPN) != 41)
+		if (opt == 4)
 		{
-			n++;
+			return 2;
+		}
+		if (opt == 2 || opt == 3)
+		{
+			return 0;
 		}
 	}
-	if (n <= 0 || seed < 0)
+	if (cls == 1 && slot == ST_SLOT_SECONDARY)
+	{
+		if (opt == 2)
+		{
+			return 1;
+		}
+		if (opt == 5)
+		{
+			return 2;
+		}
+		return 0;
+	}
+	if (cls == 5 && slot == ST_SLOT_PRIMARY)
+	{
+		if (opt == 2)
+		{
+			return 0;
+		}
+		if (opt == 3)
+		{
+			return 2;
+		}
+	}
+	if (cls == 6 && slot == ST_SLOT_PRIMARY && opt == 2)
+	{
+		return 0;
+	}
+	return opt;
+}
+
+/// Whether a row's gun is one H9 made (40 and up: the laser rifle, the red laser MG42, the army guns) that a bot can use: never the rocket
+/// launcher (41), which rcbot fires only as a Mech.
+stock bool:St_KitOwnGun(row)
+{
+	return St_KitField(row, ST_KF_WPN) >= 40 && St_KitField(row, ST_KF_WPN) != 41;
+}
+
+/*
+ * A bot's primary or secondary: the slot's first, its side's own gun; one bot in ST_KIT_BOT_OTHER (by seed, his id, so the same bot
+ * keeps the same gun) takes the class's other H9 gun once it is researched. The TS guns in the lists are for people.
+ */
+#define ST_KIT_BOT_OTHER 8
+stock St_KitBotPick(cls, slot, seed, mask)
+{
+	if (seed <= 0)
 	{
 		return 0;
 	}
 	new k = seed;
-	while (k >= n)
+	while (k >= ST_KIT_BOT_OTHER)
 	{
-		k -= n;
+		k -= ST_KIT_BOT_OTHER;
 	}
-	for (new opt = 0; opt < count; opt++)
+	if (k != 0)
+	{
+		return 0;
+	}
+	new n = St_KitCount(cls, slot);
+	for (new opt = 1; opt < n; opt++)
 	{
 		new row = St_KitRow(cls, slot, opt);
-		if (St_KitOpen(row, mask) && St_KitField(row, ST_KF_WPN) != 41)
+		if (St_KitOpen(row, mask) && St_KitOwnGun(row))
 		{
-			if (k == 0)
-			{
-				return opt;
-			}
-			k--;
+			return opt;
 		}
 	}
 	return 0;
