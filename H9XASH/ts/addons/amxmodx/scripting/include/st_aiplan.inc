@@ -521,6 +521,12 @@ stock bool:StAp_RiderOut(away, foes)
 	return away <= 2800 || foes > 0;
 }
 
+/// Whether an APC stops where it is (st_ai_tempo): it brings men to a fight for a zone and stays out of it, for its gun would do all the killing there.
+stock bool:StAp_CarrierStops(away)
+{
+	return away <= 2800;
+}
+
 #define ST_TEMPO_WAIT  10   // and with st_ai_tempo they wait so long at the most, those who close up too: they come back near the fight
 
 /// Whether those who come late to an attack that has gone in follow it now: three together, or the first of them has waited 25 seconds.

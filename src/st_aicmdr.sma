@@ -9299,6 +9299,15 @@ bool:drive_one(side, e, i, Float:now, const Float:home[3])
 			{
 				return false;   // the armour goes in with the men, not alone ahead of them
 			}
+			if (type == ST_VEH_APC && tempo(side) && g_okind[side] == ST_AIT_ZONE && StAp_CarrierStops(floatround(flat(at, g_oat[side]))))
+			{
+				new s, order, Float:pt[3], groups;
+				if (st_unit_info(e, s, order, pt, groups) && order == ST_ORDER_HOLD)
+				{
+					return false;
+				}
+				return order_to(e, ST_ORDER_HOLD, at) == ST_ORDER_GIVEN;   // its men go on on foot; after a while its crew too (StAi_CrewOut)
+			}
 			return attack_with(side, e, i, f);
 		}
 	}
