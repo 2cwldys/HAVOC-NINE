@@ -230,6 +230,10 @@ void H9CmdUi_Break()
 	s_batch.v.clear(), s_batch.lists.clear(), s_gfx.rec = &s_batch;
 }
 
+// Longest a drawing is kept: Ui::AtlasFor gives a font picture nobody asked for in 2 seconds (h9_cmdui.cpp, ATLAS_REST) to another size, and a kept
+// drawing does not ask for its own.
+const float KEEP_MOST = 1.0f;
+
 bool H9CmdUi_KeepDraw(H9CmdUiKeep& k, unsigned key, float life)
 {
 	if (s_gfx.Plain() || s_gfx.rec)
@@ -240,6 +244,7 @@ bool H9CmdUi_KeepDraw(H9CmdUiKeep& k, unsigned key, float life)
 	for (int i : own)
 		h = (h ^ (unsigned)i) * 16777619u;
 	const float age = gHUD.m_flTime - k.at;
+	life = fminf(life, KEEP_MOST);
 	if (k.have && k.key == h && age >= 0.0f && age < life)
 	{
 		const bool was = s_gfx.exact;
