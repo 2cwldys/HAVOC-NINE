@@ -8949,7 +8949,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       0: as before
  st_ai_retake              0          1: the key zone, when the enemy holds it, is
                                       retaken all together from the side's own
-                                      nearest zone; 0: as any other attack
+                                      nearest zone; 0: as any other attack. Not
+                                      shown to win it back: 3 tries, none did
  st_ai_muster              0          1: an attack from far away gathers at the
                                       barracks first
  st_ai_veh_wait            40         seconds a gunner sits in a standing
