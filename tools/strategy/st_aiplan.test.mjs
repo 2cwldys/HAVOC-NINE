@@ -389,6 +389,7 @@ test("an attack goes on while its men are on their way there", () => {
 });
 
 test("a target is worth more where the enemy, a person of ours or our vanguard is", () => {
+  assert.deepEqual([R.StAp_LateGo(1, 10), R.StAp_LateGo(1, 10, R.ST_TEMPO_WAIT), R.StAp_CloseUp(8, 14, 0, 10), R.StAp_CloseUp(8, 14, 0, 10, R.ST_TEMPO_WAIT)].map(Boolean), [false, true, true, false], "shorter waits");
   const w = R.StAp_TempoWorth;
   assert.equal(w(false, false, false), 0);
   assert.ok(w(true, false, false) > 0 && w(false, true, false) > 0 && w(false, false, true) > w(true, true, false));

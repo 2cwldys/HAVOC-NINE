@@ -458,9 +458,9 @@ stock bool:StAp_Together(near, have, waited, patience)
  *   mine    his steps to the target       pack   the steps within which six of ten of the attack are       foes   enemies near him
  *   waited  seconds he has waited in this attack already
  */
-stock bool:StAp_CloseUp(mine, pack, foes, waited)
+stock bool:StAp_CloseUp(mine, pack, foes, waited, most = 25)
 {
-	return mine >= 6 && pack - mine >= 4 && foes <= 0 && waited < 25;
+	return mine >= 6 && pack - mine >= 4 && foes <= 0 && waited < most;
 }
 
 /// How many more enemies than friends are about one of its people, when he needs help: two seen at least. 0: he does not. own counts him too.
@@ -507,10 +507,12 @@ stock bool:StAp_GoesStraight(there, foes, bool:free)
 	return (free && foes < 3) || (there >= 4 && foes <= there);
 }
 
+#define ST_TEMPO_WAIT  10   // and with st_ai_tempo they wait so long at the most, those who close up too: they come back near the fight
+
 /// Whether those who come late to an attack that has gone in follow it now: three together, or the first of them has waited 25 seconds.
-stock bool:StAp_LateGo(late, waited)
+stock bool:StAp_LateGo(late, waited, most = 25)
 {
-	return late >= 3 || (late > 0 && waited >= 25);
+	return late >= 3 || (late > 0 && waited >= most);
 }
 
 /* ---- the scout (st_ai_scout) --------------------------------------------------------------------------------------------------------------------- */

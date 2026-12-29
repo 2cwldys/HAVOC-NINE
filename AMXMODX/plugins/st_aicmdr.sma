@@ -1610,7 +1610,7 @@ side_begin(side)
 	g_2zone[side] = g_2ent[side] = g_2cars[side] = 0;
 	g_2van[side] = false;
 	second_cars(side);
-	g_2next[side] = now + (tempo(side) ? 15.0 : 60.0);
+	g_2next[side] = now + (tempo(side) ? 6.0 : 60.0);
 	g_want[side] = 0;
 	g_wspot[side] = false;
 	g_wtry[side] = 0;
@@ -6779,7 +6779,7 @@ second_job(side, Float:now)
 		{
 			return;
 		}
-		g_2next[side] = now + 15.0;
+		g_2next[side] = now + ((tempo(side) && st_play_seconds() < 90) ? 5.0 : 15.0);   // the first minute counts most
 		new van = tempo(side) ? StAp_Vanguard(men, g_oneed[side], foes_near(side, g_oat[side], 2500.0) - st_zone_defenders(g_okind[side] == ST_AIT_ZONE ? g_oid[side] : 0)) : 0;
 		z = van > 0 ? van_pick(side) : 0;
 		if (z)
@@ -7293,7 +7293,7 @@ role_job(side, Float:now)
 	}
 	new bool:open = g_op[side] <= ST_AIO_GATHER;
 	new running = floatround(now - g_osince[side]);
-	new late = 0, bool:go = !in_groups(side) || g_op[side] != ST_AIO_GO || StAp_LateGo(g_late[side], floatround(now - g_lateat[side]));
+	new late = 0, bool:go = !in_groups(side) || g_op[side] != ST_AIO_GO || StAp_LateGo(g_late[side], floatround(now - g_lateat[side]), tempo(side) ? ST_TEMPO_WAIT : 25);
 	new flank = 0, wflank = g_oflank[side] ? (left - wfree - wres) / 3 : 0;
 	for (new i = 0; i < m; i++)
 	{
@@ -9091,7 +9091,7 @@ bool:closes_up(side, e, f, const Float:at[3], Float:now)
 		g_cwait[e] = 0.0;
 		g_cat[e] = 0.0;
 	}
-	if (!StAp_CloseUp(way_steps(f, at, g_oat[side]), g_pack[side], foes_near(side, at, 1600.0), floatround(g_cwait[e])))
+	if (!StAp_CloseUp(way_steps(f, at, g_oat[side]), g_pack[side], foes_near(side, at, 1600.0), floatround(g_cwait[e]), tempo(side) ? ST_TEMPO_WAIT : 25))
 	{
 		return false;
 	}
