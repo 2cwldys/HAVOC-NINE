@@ -31,13 +31,13 @@ int main(int argc, char** argv)
 	Model m;
 	Msg a, l;
 	a.B(OP_SPAWN).B(0).B(0).B(2).B(8).B(41).B(0).S("Ridge").S("MP5SD, Glock-18, Sentry turret, Light vest");
-	l.B(OP_SPAWNS).B(4).B(3).B(1).B(0).B('A').S("Base").B(4).B(1).B(2).B('F').S("Slag Works").B(5).B(2).B(0).B('D').S("Dry River").B(6).B(3).B(0).B('C').S("");
+	l.B(OP_SPAWNS).B(5).B(3).B(1).B(0).B('A').S("Base").B(4).B(1).B(2).B('F').S("Slag Works").B(5).B(2).B(0).B('D').S("Dry River").B(6).B(3).B(0).B('C').S("").B(200).B(K_LEADER).B(SP_CLOSED).B(0).S("Under fire");
 	Check(ParseSpawn(a.b, a.n, m.info), "the head parses");
 	Check(ParseSpawns(l.b, l.n, m.info), "the points parse");
-	Check(m.info.num == 4 && m.info.metres == 41 && m.info.killer == 8 && m.info.pt[1].state == SP_ENEMY && m.info.pt[3].zone[0] == 0, "what they say");
+	Check(m.info.num == 5 && m.info.pt[4].kind == K_LEADER && !strcmp(KindName(K_LEADER), "Squad leader") && m.info.metres == 41 && m.info.killer == 8 && m.info.pt[1].state == SP_ENEMY && m.info.pt[3].zone[0] == 0, "what they say");
 	for (int cut = 0; cut < l.n; cut++)
 		Check(!ParseSpawns(l.b, cut, m.info), "a cut message is refused");
-	Check(m.info.num == 4, "a refused message leaves what was there");
+	Check(m.info.num == 5, "a refused message leaves what was there");
 	{
 		Info z;
 		Msg zones;

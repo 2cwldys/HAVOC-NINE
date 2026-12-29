@@ -47,7 +47,7 @@
 #define PA_OP      23      // H9StNote's (client.dll h9_strategy_calc.h ParseSquad)
 #define PA_TELL    3.0     // alive in play this long: the line about his squad
 
-new g_cv_on, g_cv_size, g_cv_bots, g_cv_share, g_cv_order;
+new g_cv_on, g_cv_size, g_cv_bots, g_cv_share, g_cv_order, g_cv_back;
 new g_maxplayers;
 new bool:g_have_core = true;
 
@@ -76,6 +76,9 @@ new Float:g_ord_when[ST_SIDES + 1][ST_PARTIES + 1], Float:g_ord_there[ST_SIDES +
 new g_ord_got[PA_SLOTS];           // the number of the order this bot has; 0 none
 new bool:g_ord_done[PA_SLOTS];     // it is there, and holds the place
 
+new Float:g_hot_at[PA_SLOTS], Float:g_hp[PA_SLOTS];   // when he was last hit, or shot at an enemy; his health (his vehicle's in one) a moment ago
+new const g_seats[] = { 0, 3, 8, 4, 3, 2, 6, 1, 6, 2 };   // by ST_VEH_*, as st_menu has them
+
 new g_msg, g_sent[PA_SLOTS][40], Float:g_sent_at[PA_SLOTS];   // what his game was told last, and when
 
 public plugin_natives()
@@ -84,6 +87,7 @@ public plugin_natives()
 	register_native("st_party_of",     "nat_party_of");
 	register_native("st_party_leader", "nat_party_leader");
 	register_native("st_party_list",   "nat_party_list");
+	register_native("st_party_back",   "nat_party_back");
 }
 
 public native_filter(const name[], index, trap)
@@ -113,6 +117,7 @@ public plugin_init()
 	g_cv_bots  = register_cvar("st_party_bots",  "1");    // 1: bots fill the places people leave free; 0: people only
 	g_cv_share = register_cvar("st_party_share", "50");   // percent of a side's bots all its squads may have together (0 to 100)
 	g_cv_order = register_cvar("st_party_order", "1");    // 1: a leader sends his squad: attack, defend or go where he looks; 0: they only follow
+	g_cv_back  = register_cvar("st_party_back",  "1");    // 1: a person may come back beside his squad's leader; 0: never
 	register_clcmd("say", "cmd_say");
 	register_clcmd("say_team", "cmd_say");
 	register_clcmd("st_party_do", "cmd_party", 0, "[leave | join <n> | lead | attack | defend | go | back] - STRATEGY: your squad, and the leader's order where he looks");
@@ -437,6 +442,7 @@ public think()
 		order_look(i);
 		if (!is_user_alive(i))
 		{
+			g_hp[i] = 0.0;
 			g_lead_dead[i] = true;
 			g_rides[i] = 0;
 			continue;
@@ -447,6 +453,7 @@ public think()
 			come_back(i);
 		}
 		look_foe(i);
+		look_hurt(i);
 		lead_on(i);
 	}
 }
@@ -508,6 +515,124 @@ look_foe(lead)
 	{
 		g_foe[lead] = hit;
 		g_foe_at[lead] = now;
+	}
+}
+
+/// Whether the leader is under fire: his health or his vehicle's fell since the last look, or he shoots at an enemy.
+look_hurt(lead)
+{
+	new seat, veh = st_vehicle_seat(lead, seat), Float:hp, Float:now = get_gametime();
+	if (veh)
+	{
+		pev(veh, pev_health, hp);
+		hp += 100000.0;   // getting in or out is no hit
+	}
+	else
+	{
+		new Float:armour;
+		pev(lead, pev_health, hp);
+		pev(lead, pev_armorvalue, armour);
+		hp += armour;
+	}
+	if (g_hp[lead] > 0.0 && hp < g_hp[lead] - 0.5 && (hp > 50000.0) == (g_hp[lead] > 50000.0))
+	{
+		g_hot_at[lead] = now;
+	}
+	g_hp[lead] = hp;
+	if (g_foe[lead])
+	{
+		g_hot_at[lead] = floatmax(g_hot_at[lead], g_foe_at[lead]);
+	}
+}
+
+/// Whether a person may come back beside his leader now: ST_PBK_*, by where everybody really is.
+back_why(id, &lead)
+{
+	new side = g_side[id], p = g_party[id];
+	lead = p ? g_lead[side][p] : 0;
+	if (!active() || !get_pcvar_num(g_cv_back) || !lead || lead == id || !is_person(id) || st_side(id) != side || st_phase() != ST_PHASE_PLAY)
+	{
+		return ST_PBK_NONE;
+	}
+	if (!is_user_alive(lead))
+	{
+		return ST_PBK_DOWN;
+	}
+	new Float:me[3], Float:o[3], foe = -1, base = -1, units[128];
+	pev(lead, pev_origin, me);
+	for (new i = 1; i <= g_maxplayers; i++)
+	{
+		if (is_user_alive(i) && St_IsSide(st_side(i)) && St_IsFoe(side, st_side(i)))
+		{
+			pev(i, pev_origin, o);
+			nearer(foe, me, o);
+		}
+	}
+	for (new s = 1; s <= St_Sides(); s++)
+	{
+		if (!St_IsFoe(side, s))
+		{
+			continue;
+		}
+		new n = st_units_list(s, units, sizeof units, ST_UNIT_SOLDIER);
+		for (new i = 0; i < n; i++)
+		{
+			if (pev_valid(units[i]))
+			{
+				pev(units[i], pev_origin, o);
+				nearer(foe, me, o);
+			}
+		}
+		new Float:yaw, Float:bar[4], Float:rad;
+		if (st_base_info(s, o, yaw, bar, rad))
+		{
+			nearer(base, me, o);
+		}
+	}
+	for (new h = 1; h <= ST_MAX_SPAWNS; h++)
+	{
+		new s, kind, bool:ready;
+		if (st_spawn_info(h, s, kind, ready, o) && kind == ST_SPAWN_BARRACKS && St_IsFoe(side, s))
+		{
+			nearer(base, me, o);
+		}
+	}
+	new bool:hot = false;
+	for (new z = 1; z <= st_zone_count() && !hot; z++)
+	{
+		new name[2], Float:rad, Float:high, zb, start;
+		if (st_zone_info(z, name, charsmax(name), o, rad, high, zb, start) && float(floor_dist(me, o)) <= rad + 200.0)
+		{
+			hot = st_zone_owner(z) != side || st_zone_taker(z) != 0;
+		}
+	}
+	new seat, veh = st_vehicle_seat(lead, seat), bool:room;
+	if (veh)
+	{
+		new h = st_vehicle_of(veh), ent, type, vs, bool:up, crew, Float:hp, Float:most, taken = 0;
+		if (h && st_vehicle_info(h, ent, type, vs, up, crew, hp, most) && up && type > 0 && type < sizeof g_seats)
+		{
+			for (new k = 1; k < g_seats[type]; k++)   // the wheel is the leader's, or nobody's to give
+			{
+				taken += (crew >> k) & 1;
+			}
+			room = taken < g_seats[type] - 1;
+		}
+	}
+	else
+	{
+		room = (pev(lead, pev_flags) & FL_ONGROUND) != 0;
+	}
+	new Float:since = get_gametime() - g_hot_at[lead];
+	return St_PartyBack(true, g_hot_at[lead] <= 0.0 ? 999 : floatround(since, floatround_floor), foe, hot, base, room);
+}
+
+nearer(&best, const Float:a[3], const Float:b[3])
+{
+	new d = floatround(get_distance_f(a, b));
+	if (best < 0 || d < best)
+	{
+		best = d;
 	}
 }
 
@@ -1097,6 +1222,8 @@ forget(id)
 	g_dead[id] = false;
 	g_live_at[id] = 0.0;
 	g_sent[id][0] = 0;
+	g_hot_at[id] = 0.0;
+	g_hp[id] = 0.0;
 }
 
 /* ---- what a person asks for -------------------------------------------------------------------------------------------------- */
@@ -1388,6 +1515,17 @@ public nat_party_of(plugin, params)
 {
 	new id = get_param(1);
 	return (id > 0 && id < PA_SLOTS && active()) ? g_party[id] : 0;
+}
+
+public nat_party_back(plugin, params)
+{
+	new id = get_param(1), lead = 0, why = ST_PBK_NONE;
+	if (id > 0 && id < PA_SLOTS && g_have_core && is_user_connected(id))
+	{
+		why = back_why(id, lead);
+	}
+	set_param_byref(2, lead);
+	return why;
 }
 
 public nat_party_leader(plugin, params)

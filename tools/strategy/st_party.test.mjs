@@ -106,6 +106,21 @@ test("a doorway has a wall on both sides", () => {
   assert.equal(R.St_PartyNarrow(10, -1), false, "along one wall");
 });
 
+test("when a man comes back beside his leader", () => {
+  const back = (o) => { const v = { alive: true, fire: 60, foe: -1, zone: false, base: -1, room: true, ...o }; return R.St_PartyBack(v.alive, v.fire, v.foe, v.zone, v.base, v.room); };
+  assert.equal(back({}), R.ST_PBK_OPEN);
+  assert.equal(back({ alive: false }), R.ST_PBK_DOWN);
+  assert.equal(back({ fire: 5 }), R.ST_PBK_FIRE);
+  assert.equal(back({ fire: 6 }), R.ST_PBK_OPEN);
+  assert.equal(back({ foe: 1199 }), R.ST_PBK_FOE);
+  assert.equal(back({ foe: 1200 }), R.ST_PBK_OPEN);
+  assert.equal(back({ zone: true }), R.ST_PBK_ZONE, "a zone that is fought over is not refilled");
+  assert.equal(back({ base: 3999 }), R.ST_PBK_BASE, "no chain of men on an enemy base, quiet or not");
+  assert.equal(back({ base: 4000 }), R.ST_PBK_OPEN);
+  assert.equal(back({ room: false }), R.ST_PBK_ROOM);
+  assert.equal(R.ST_PBK_NONE, 0, "what the native answers without the plugin");
+});
+
 test("when the leader's order is over", () => {
   const over = R.St_PartyOrderOver;   // order, secs, there
   assert.equal(over(R.ST_PARTY_ATTACK, 30, -1), false, "one is still at it");

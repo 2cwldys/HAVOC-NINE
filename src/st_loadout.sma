@@ -83,6 +83,7 @@
 #include <h9_vgui>
 #include <h9_clientid>
 #include <h9_uinfo>
+#include <st_party>
 #include <st_side>
 
 #define GUNS_BEFORE "weapons_before_strategy.txt"   // the guns as they were before this map (st_weapon_file)
@@ -254,6 +255,10 @@ public native_filter(const name[], index, trap)
 	{
 		g_have_bld = false;
 		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_party_", 9))
+	{
+		return PLUGIN_HANDLED;   // no squads: nobody comes back at a leader
 	}
 	if (equal(name, "st_", 3))
 	{
@@ -1851,7 +1856,31 @@ bool:same_point(id, h)
 keep_spawn(id, side)
 {
 	new want = g_front[side];
-	if (g_last_pick[id])
+	if (g_last_pick[id] == ST_SPAWN_LEADER)
+	{
+		new lead, why = st_party_back(id, lead);
+		if (why == ST_PBK_NONE)
+		{
+			g_last_pick[id] = 0;   // no leader of his now
+		}
+		else if (why == ST_PBK_OPEN)
+		{
+			want = ST_SPAWN_LEADER;
+			g_shut_told[id] = false;
+		}
+		else
+		{
+			// the pick stays, as a zone's does: the front's point until the leader is free again
+			if (!g_shut_told[id])
+			{
+				g_shut_told[id] = true;
+				new text[24];
+				back_text(why, text, charsmax(text));
+				st_notify(id, ST_NK_RESPAWN, ST_NL_WARN | ST_NF_PERSONAL, 0, "Not at your leader yet", "", "%s. Until he can take you, you respawn at the point nearest the front.", text);
+			}
+		}
+	}
+	else if (g_last_pick[id])
 	{
 		new z = g_last_pick[id] > ST_SPAWN_ZONES ? g_last_pick[id] - ST_SPAWN_ZONES : 0;
 		if (spawn_usable(g_last_pick[id], side) && same_point(id, g_last_pick[id]))
@@ -1936,6 +1965,22 @@ pick_spawn(id, h)
 	}
 }
 
+/// Why nobody comes back beside the leader now, as the card and the tab say it; "" while he may.
+back_text(why, out[], len)
+{
+	switch (why)
+	{
+		case ST_PBK_OPEN: out[0] = EOS;
+		case ST_PBK_DOWN: copy(out, len, "He is down");
+		case ST_PBK_FIRE: copy(out, len, "Under fire");
+		case ST_PBK_FOE: copy(out, len, "Enemy near");
+		case ST_PBK_ZONE: copy(out, len, "In a contested zone");
+		case ST_PBK_BASE: copy(out, len, "At an enemy base");
+		case ST_PBK_ROOM: copy(out, len, "No room by him");
+		default: copy(out, len, "No leader");
+	}
+}
+
 /// Why nobody comes back at a zone now, as the cards and the tab say it; "" while it is open.
 zone_why_text(z, side, out[], len)
 {
@@ -2005,6 +2050,11 @@ held_zones(side, out[], most)
 /// "Barracks, zone B (Ridge)" or "Radio, near zone D": the point named by the zone it stands in or is nearest to. A zone: "Zone B (Ridge)".
 spawn_name(h, out[], len)
 {
+	if (h == ST_SPAWN_LEADER)
+	{
+		copy(out, len, "your squad's leader");
+		return;
+	}
 	new s, kind, bool:ready, Float:org[3];
 	if (!st_spawn_info(h, s, kind, ready, org))
 	{
@@ -3217,9 +3267,20 @@ menu_spawns(id)
 		}
 		st_menu_row(STM_ON | (chosen ? 0 : STM_SEL), "Nearest the front", where,
 			"Respawn at the open point nearest the zone your side is fighting for; it moves with the front.", "sp0");
-		new zone[KIT_SPAWN_ZONES], nz = held_zones(side, zone, KIT_SPAWN_ZONES);
-		n = min(n, KIT_TAB_ROWS - 1 - nz);
-		room = KIT_TAB_ROWS - 1 - nz - n;
+		new zone[KIT_SPAWN_ZONES], nz = held_zones(side, zone, KIT_SPAWN_ZONES), lead, back = st_party_back(id, lead);
+		if (back != ST_PBK_NONE)
+		{
+			new name[32], text[24];
+			get_user_name(lead, name, charsmax(name));
+			formatex(where, charsmax(where), "Squad leader (%.12s)", name);
+			back_text(back, text, charsmax(text));
+			formatex(action, charsmax(action), "sp%d", ST_SPAWN_LEADER);
+			st_menu_row((text[0] ? 0 : STM_ON) | (chosen == ST_SPAWN_LEADER ? STM_SEL : 0), where, text[0] ? text : (chosen == ST_SPAWN_LEADER ? "yours" : ""),
+				"Beside him, or in a free seat of his vehicle, while it is quiet about him.", action);
+		}
+		new most = KIT_TAB_ROWS - 1 - nz - (back != ST_PBK_NONE ? 1 : 0);
+		n = min(n, most);
+		room = most - n;
 		for (new i = 0; i < n; i++)
 		{
 			spawn_name(list[i], where, charsmax(where));
@@ -3409,7 +3470,13 @@ send_respawn(id)
 	message_end();
 
 	// the points, then the zones; at least three cards for zones where there are as many
-	new pt[KIT_SPAWN_CARDS], np = 0, zone[KIT_SPAWN_CARDS], nz = held_zones(side, zone, KIT_SPAWN_CARDS);
+	new pt[KIT_SPAWN_CARDS], np = 0, zone[KIT_SPAWN_CARDS], nz = held_zones(side, zone, KIT_SPAWN_CARDS), lead, back = st_party_back(id, lead);
+	new info[4];
+	h9_uinfo_get(id, "_h9stn", info, charsmax(info));
+	if (back != ST_PBK_NONE && info[0] >= '4')
+	{
+		pt[np++] = ST_SPAWN_LEADER;   // first, so that it keeps its key
+	}
 	for (new h = 1; h <= ST_MAX_SPAWNS && np < KIT_SPAWN_CARDS - min(nz, 3); h++)
 	{
 		if (st_spawn_info(h, s, kind, ready, org) && s == side)
@@ -3430,6 +3497,21 @@ send_respawn(id)
 	write_byte(np);
 	for (new i = 0; i < np; i++)
 	{
+		if (pt[i] == ST_SPAWN_LEADER)
+		{
+			// kind 7: its words are the leader's name while it is open, else why not
+			back_text(back, where, 20);
+			if (!where[0])
+			{
+				get_user_name(lead, where, 16);
+			}
+			write_byte(pt[i]);
+			write_byte(7);
+			write_byte(back == ST_PBK_OPEN ? 0 : 3);
+			write_byte(0);
+			write_string(where);
+			continue;
+		}
 		st_spawn_info(pt[i], s, kind, ready, org);
 		new letter = spawn_zone(org, where, 16);   // 8 points in the message's 192 bytes
 		if (kind == ST_SPAWN_ZONE)
@@ -3448,7 +3530,7 @@ send_respawn(id)
 		{
 			// two of a kind at one place looked the same on their cards: how far from the front each is
 			new s2, kind2, bool:ready2, Float:org2[3], where2[24];
-			if (j != i && st_spawn_info(pt[j], s2, kind2, ready2, org2) && kind2 == kind && spawn_zone(org2, where2, 16) == letter)
+			if (j != i && pt[j] != ST_SPAWN_LEADER && st_spawn_info(pt[j], s2, kind2, ready2, org2) && kind2 == kind && spawn_zone(org2, where2, 16) == letter)
 			{
 				new Float:far = front_far(side, org);
 				if (far >= 0.0)

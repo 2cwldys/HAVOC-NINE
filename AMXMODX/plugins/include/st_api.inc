@@ -842,6 +842,8 @@ native st_party_of(id);
 native st_party_leader(id);
 /** st_party: everybody in his squad, himself too, people and bots. Returns how many were written, 0 when he is in none. */
 native st_party_list(id, ids[], max);
+/** st_party: whether a person may come back beside his squad's leader now: ST_PBK_* (st_party.inc; 0 also without st_party). lead: that leader. */
+native st_party_back(id, &lead);
 
 #define ST_VEH_TANK     1
 #define ST_VEH_APC      2

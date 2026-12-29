@@ -9463,6 +9463,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_party_order            1          1: a leader sends his squad where he
                                       looks (attack, defend, go); 0: his bots
                                       only follow him
+ st_party_back             1          1: people may come back beside their squad's
+                                      leader while it is quiet about him; 0: never
 
 
  STRATEGY'S MENUS  (st_menu.amxx; docs\STRATEGY.txt 15.8)

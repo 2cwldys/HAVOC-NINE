@@ -42,6 +42,7 @@
 #define ST_SPAWN_RADIO    2    // a respawn radio (the Officer's forward spawn): usable only while a barracks stands
 #define ST_SPAWN_APC      3    // an APC (M3): usable only while a barracks stands
 #define ST_SPAWN_ZONE     4    // a zone the side holds (st_zone_spawns_people): its handle is ST_SPAWN_ZONES + the zone's; usable while it is quiet
+#define ST_SPAWN_LEADER   200  // a spawn choice, no point of the table: beside his squad's leader (st_party's st_party_back)
 #define ST_SPAWN_ZONES    100  // past every handle of st_spawn_add's (ST_MAX_SPAWNS), and with 32 zones still a byte
 
 // Why a mutiny may not start (St_MutinyMayStart).

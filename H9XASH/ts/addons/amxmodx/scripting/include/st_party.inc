@@ -92,6 +92,51 @@ stock bool:St_PartyBotFree(bool:alive, bool:same_side, bool:seated, bool:busy, b
 	return alive && same_side && !seated && !busy && !others && (!ordered || ai_commands);
 }
 
+/* ---- coming back at the leader -------------------------------------------------------------------------------------------------- */
+
+#define ST_PBK_NONE   0    // never now: no leader, himself, a bot, the switch off
+#define ST_PBK_OPEN   1
+#define ST_PBK_DOWN   2    // the leader is dead
+#define ST_PBK_FIRE   3    // he was hit, or shot at an enemy, a moment ago
+#define ST_PBK_FOE    4    // an enemy is near him
+#define ST_PBK_ZONE   5    // he stands in a zone that is not wholly his side's
+#define ST_PBK_BASE   6    // he is at an enemy's base or barracks
+#define ST_PBK_ROOM   7    // his vehicle is full, or he is in the air
+
+#define ST_PBK_QUIET  6      // seconds since he was hit or shot at an enemy
+#define ST_PBK_NEAR   1200   // no enemy nearer to him than this
+#define ST_PBK_KEEP   4000   // and no enemy base or barracks nearer than this
+
+/**
+ * Whether a man comes back beside his leader, what is most pressing first. fire: seconds since the leader was hit or shot at an enemy; foe, base:
+ * units to the nearest enemy and to the nearest enemy base or barracks (-1 none); zone: he stands in a zone another side holds, nobody holds or
+ * somebody is taking; room: a floor under him, or a free seat beside him.
+ */
+stock St_PartyBack(bool:alive, fire, foe, bool:zone, base, bool:room)
+{
+	if (!alive)
+	{
+		return ST_PBK_DOWN;
+	}
+	if (base >= 0 && base < ST_PBK_KEEP)
+	{
+		return ST_PBK_BASE;
+	}
+	if (zone)
+	{
+		return ST_PBK_ZONE;
+	}
+	if (foe >= 0 && foe < ST_PBK_NEAR)
+	{
+		return ST_PBK_FOE;
+	}
+	if (fire < ST_PBK_QUIET)
+	{
+		return ST_PBK_FIRE;
+	}
+	return room ? ST_PBK_OPEN : ST_PBK_ROOM;
+}
+
 /* ---- the leader's order ---------------------------------------------------------------------------------------------------------- */
 
 #define ST_PARTY_ATTACK 1    // the wire's numbers too (H9StNote op 23, client.dll h9_strategy_calc.h ParseSquad)
