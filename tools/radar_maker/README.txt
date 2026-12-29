@@ -11,12 +11,15 @@ THE PROGRAM:  tools\radar_maker\dist\H9RadarMaker\H9RadarMaker.exe
   No dist folder yet? It is built, not kept in git: run setup.cmd --build once, then build.cmd (section 8).
 
 On a Strategy map (h9_st_*) the game draws a picture of the map under the radar at the top right, under the commander's minimap and
-in the Strategy window's MAP tab. That picture is two small files per map. This program makes them from the compiled map (.bsp) or
+in the Strategy window's MAP tab; on a roleplay or adventure map it lies under the radar at the top left (docs\ARP_RADAR.txt), by
+floor when the map has a picture for each level (section 3). That picture is two small files per map, and a few more with levels. This program makes them from the compiled map (.bsp) or
 its source (.map), in a few seconds. It needs no Python, no Node and no network; from source it needs Python 3.10+ with numpy and
 Pillow (setup.cmd installs them into .venv here).
 
   H9RadarMaker.exe       the window (drop maps on it)
   h9radar.exe            the same program on the command line: h9radar make <maps> [options]   (CLI.txt)
+  h9radar.exe describe   tells in words how a map is built: its levels, what lies over what, the ways between, the places on it
+  AGENTS.md              for an AI agent (and anybody else) who has to understand a huge map stacked on itself, or make its radar
   run.cmd / run.sh       the window from source (after setup.cmd / setup.sh)
   test_radar.py          the tests, no game needed: .venv\Scripts\python test_radar.py
 
@@ -29,8 +32,13 @@ Pillow (setup.cmd installs them into .venv here).
                                  edge <units>        half the square's side
                                  centre <x> <y>      the square's middle (left out when it is 0 0)
 
+With a picture per level (--floors) also:
+
+  ts\gfx\overviews\<map>_l0.spr, <map>_l1.spr ...   one picture for each level, 0 the lowest, at most 8, the same square
+  ts\gfx\overviews\<map>.lvl                        which level a spot belongs to (core\levels.py says how it is written)
+
 <map> is the map's file name without .bsp (h9_st_rustwater). A map without the two files plays the same with a plain dark radar.
-The client reads them once a map; the game shows them on h9_st_ maps. <map>_overview.png is the same picture in full colour, to look
+The client reads them once a map; the game shows them on h9_st_ maps, and those of a roleplay or adventure map on its own radar. <map>_overview.png is the same picture in full colour, to look
 at; it is not shipped.
 
 
@@ -50,7 +58,8 @@ Several maps: drop them all, then Make and save all. From the command line (CLI.
 
   h9radar make H9XASH\ts\maps\h9_st_mymap.bsp --install
   h9radar make mymap.bsp --style tactical --size 2048 --out C:\temp\radar
-  h9radar make mymap.bsp --floors          and one picture per storey (section 3)
+  h9radar make mymap.bsp --floors          and one picture per level (section 3)
+  h9radar describe mymap.bsp               the map in words
   h9radar make mymap.bsp --roofs           the roofs, as from the sky
 
 
@@ -73,9 +82,12 @@ crates and doorways, and a roof players can walk on gives way to the rooms under
 a roof is a light veil of its colour with its edge drawn, so you still see where the buildings are. Open ground looks as from the sky.
 A wall standing in the open keeps its top. A .map has no player hull, so its overview shows the roofs.
 
-  A picture per storey (--floors) writes <map>_level0.png (the lowest: the ground floor, a tunnel), _level1.png the one above, and
-  so on; where a place has fewer storeys its highest is shown. "Sprite shows" (--level n) puts storey n in the sprite instead of the
-  cutaway. Roofs (--roofs) draws the map from the sky.
+  A picture per level (--floors) writes a sprite <map>_l0.spr and the same in full colour, <map>_level0.png, for the lowest level, _l1
+  for the one above, and so on, and <map>.lvl. A level is not a count of storeys at each spot: floors that lead into one another
+  belong together (a street with its pavements, ramps and the rooms off it), and what lies over them is another level. So a street and
+  the street under it are two levels, and a ramp does not cut a room in two. At most 8; a map with more storeys has near ones share a
+  level. In a level's picture its own rooms are bright and what lies under it is dim. "Sprite shows" (--level n) puts level n in the
+  one picture instead of the cutaway. Roofs (--roofs) draws the map from the sky.
 
 THE SQUARE. The program finds where players can go and leaves out the scenery beyond, small far-off parts (spectator boxes, test
 rooms) and the void; it centres the square on what is left and adds a margin into which the sprite's edge fades.
@@ -83,8 +95,8 @@ rooms) and the void; it centres the square on what is left and adds a margin int
   Size                256, 512, 1024 (default, about 1 MB) or 2048
   View                Interiors (the cutaway) or Roofs                        --interiors / --roofs
   Style               Terrain (textures, light, relief, shadows) or Tactical (flat colours, hard outlines, height bands)
-  Sprite shows        the cutaway, or one storey                              --level <n>
-  A picture per storey                                                        --floors
+  Sprite shows        the cutaway, or one level                               --level <n>
+  A picture per level                                                         --floors
   Edge                half the square's side in units; blank: the map's        --edge <units>
   Centre              the square's middle, x,y; origin: 0,0 (section 6)        --centre <x,y | origin>
   Baked light, Shadows, Keep far-off parts                                    --no-light, --no-shadows, --all-parts
@@ -107,7 +119,9 @@ rooms) and the void; it centres the square on what is left and adds a margin int
 
   * HAVOC 9's own maps: commit H9XASH\ts\gfx\overviews\<map>.spr and <map>.txt with the map. The release ZIP and the updater take
     every file of H9XASH, so nothing else lists them.
-  * A server running a map players may not have: add both to the map's <map>.res beside the .bsp, so the server sends them with the
+    With levels: <map>.lvl and every <map>_l<n>.spr as well (--install copies all of them, and takes away those of a level that is
+    gone).
+  * A server running a map players may not have: add all of them to the map's <map>.res beside the .bsp, so the server sends them with the
     map:
         gfx/overviews/<map>.spr
         gfx/overviews/<map>.txt
@@ -127,7 +141,7 @@ map then fills less of it). A .txt without a centre line (h9_st_rustwater's) mea
 ------------------
 
   The radar is blank (plain dark)
-    - The map's name must begin with h9_st_: the overview is drawn on Strategy maps only.
+    - The overview is drawn on Strategy maps (h9_st_) and on roleplay and adventure maps with arp_h9_radar 1; in no other mode.
     - Both files must be in ts\gfx\overviews and named exactly as the map (h9_st_mymap.spr, .txt).
     - The .txt must have "edge" from 256 to 131072. Open it and look.
     - On a server: are both in the map's .res, and does the server have them where the .res says?
@@ -137,6 +151,10 @@ map then fills less of it). A .txt without a centre line (h9_st_rustwater's) mea
     - Out of date: the map was moved or rebuilt. Make them again from the new .bsp.
   Too dark, too bright, too busy
     - Style Tactical draws flat colours and hard outlines; untick Baked light.
+  The radar shows the wrong floor, or two floors in one picture
+    - h9radar describe <map> --at x,y,z says which level the tool gives a spot (cl_showpos 1 shows where you stand). A map with more
+      storeys than 8 levels has near ones share one. AGENTS.md, "Known traps".
+    - <map>.lvl and the _l<n>.spr are from different runs. Ship them together.
   Only roofs show, not the floors under them
     - Interiors needs the compiled map (.bsp) and a spawn point: the log says "interiors: ...". A building players cannot get into
       stays a roof. "Sprite shows" picks a storey; --zmax <height> leaves out everything above a height.
@@ -171,6 +189,6 @@ TESTING THE WINDOW without a hand on the mouse: H9RADAR_SCRIPT names a file of s
   with steps.txt holding lines such as: wait / shot 1.png / save / install C:\scratch\game / shot 2.png / quit.
 
 How it works: core\bspfile.py reads the files, core\raster.py draws (the reach of the player hull, the storeys, the picture),
-core\overview.py writes the sprite and the .txt, ui\ is the window (the look of the other H9 tools). The client's side:
-docs\STRATEGY.txt 15.9 (client.dll items 186 and 230). The old pipeline for h9_st_rustwater (export-map\st_overview.mjs and
+core\levels.py joins the floors into levels, core\describe.py puts a map into words, core\overview.py writes the sprites and the .txt, ui\ is the window (the look of the other H9 tools). The client's side:
+docs\STRATEGY.txt 15.9 (client.dll items 186 and 230) and docs\ARP_RADAR.txt (item 398). The old pipeline for h9_st_rustwater (export-map\st_overview.mjs and
 tools\strategy\overview_sprite.py) made its overview from its plan.mjs; this program needs only the map.

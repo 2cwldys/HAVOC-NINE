@@ -56,7 +56,7 @@ describe("the central ARP database", () => {
     const there = r.json.character;
     assert.equal(there.money, 450);
     assert.equal(there.bank, 2000);
-    assert.deepEqual(there.data, { gender: "male", job: "hacker" });
+    assert.deepEqual(there.data, { gender: "male", starter: 1, job: "hacker" });
     assert.deepEqual(there.containers.find((k) => k.kind === "inventory").items, { Cola: 2, Lockpick: 1 });
     assert.deepEqual(there.containers.find((k) => k.id === bank.id).items, {});
     // A's late save is refused: it no longer holds him
@@ -202,12 +202,13 @@ describe("one character on roleplay and adventure maps", () => {
     r = await call(t, "arp/save", A, { id: neoA(), slot: 1, rev: ch.rev, money: 0, bank: 0, data: { gender: "male", adventure: { level: 999 }, job: "Guard", guns: "x", uniform: "MSR" } });
     assert.equal(r.status, 200, r.text);
     const now = (await call(t, "arp/claim", A, { id: neoA(), slot: 1 })).json.character;
-    assert.deepEqual(now.data, { gender: "female", job: "Guard", guns: "x", uniform: "MSR" });
+    // starter: the character has its first items (a flashlight) to come, until the plugin that gave them says so
+    assert.deepEqual(now.data, { gender: "female", starter: 1, job: "Guard", guns: "x", uniform: "MSR" });
   });
 
   test("data a save leaves out stays, null takes it out", async () => {
     const ch = (await call(t, "arp/claim", A, { id: neoA(), slot: 1 })).json.character;
-    const r = await call(t, "arp/save", A, { id: neoA(), slot: 1, rev: ch.rev, money: 0, bank: 0, data: { hunger: 5, uniform: null } });
+    const r = await call(t, "arp/save", A, { id: neoA(), slot: 1, rev: ch.rev, money: 0, bank: 0, data: { hunger: 5, uniform: null, starter: null } });
     assert.equal(r.status, 200, r.text);
     assert.deepEqual((await call(t, "arp/claim", A, { id: neoA(), slot: 1 })).json.character.data, { gender: "female", job: "Guard", guns: "x", hunger: 5 });
   });
@@ -427,7 +428,7 @@ describe("live edits by H9's site admins", () => {
     assert.equal(r.status, 200, r.text);
     const ch = r.json.character;
     assert.equal(ch.account, "Neo");
-    assert.deepEqual(ch.data, { gender: "male", job: "hacker" });
+    assert.deepEqual(ch.data, { gender: "male", starter: 1, job: "hacker" });
     assert.deepEqual(ch.containers.find((k) => k.kind === "inventory").items, { Cola: 2 });
     assert.equal(ch.lease.name, "Hive");
     assert.ok(ch.lease.seconds > 0);

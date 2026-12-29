@@ -68,7 +68,11 @@ A station affects only the player who asked for it. It is client-side audio.
                         the feature is off, and touches nothing.
     h9_radio_ambient    1 = this plugin drives the ambient rotation
     h9_radio_default    a station tuned for a joining player; empty for none
-    h9_radio_volume     0.0 to 1.0, applied client side as MP3Volume
+    h9_radio_volume     0 (the default): the player's own MP3Volume is left alone. Above 0,
+                        to 1.0: every track sets his MP3Volume to this
+
+The ambient rotation skips a player who turned the music off (tsm_music 0): no track, no
+change of his volume. A station he tunes himself with .radio still plays for him.
 
 Two more are registered by the engine half, on the client:
 

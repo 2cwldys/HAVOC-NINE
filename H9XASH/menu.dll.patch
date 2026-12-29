@@ -14,9 +14,9 @@ Rebuilt 2026-12-23 (later): mainui-h9-smokeall.patch: the smoke stays behind eve
 Rebuilt 2026-12-23 (last): mainui-h9-modfiles.patch: the buttons Files and Open folder under Installed, and which HAVOC 9 a mod is made for. Built with waf from the whole chain in a folder of its own.
 Rebuilt 2026-12-23 (evening): mainui-h9-letter.patch: the corner shows the letter of a patch, H9XASH 1.75a, when ts/h9_patch.txt names one. Built with waf from the whole chain in a folder of its own; the source is those patches.
 Rebuilt 2026-12-26: mainui-h9-menurepair.patch: Up to Date and Ahead of Update can be clicked to repair the game, after a warning with YES and NO; the hints of the row are shorter. Built by xash.bat from the whole chain.
-Size          : 1402880 bytes
-SHA256        : DA49E2589044560395978A51D2BE2131F6CCD25444E23A1CF90693BDA93F65DC
-MD5           : EF32295D250A88D4D56CB690A40D3AE7
+Size          : 1404416 bytes
+SHA256        : 78562AC9E42E29D2FDC778E53E46CCABFDE5054944740936F6DF78251C12A0B1
+MD5           : 7C510F87FF2CB7593B3439A64D8526BC
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e. Below is the whole
 source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
@@ -1290,6 +1290,45 @@ Lines of the previous diff that this build replaced, kept here:
 +	viewdist.SetCoord( 390, 625 );
  	SET_EVENT_MULTI( msgBox.onNegative,
 Diff sha256 812b336fe383e3e800486805e4bb5965e0f80d2aed7fa396bc4f28a2de2538da, the diff below.
+
+Generated Tue 12/29/2026  0:28:47.75, from branch h9 at e8d773ea, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M BaseMenu.cpp
+ M BaseMenu.h
+ M Utils.h
+ M controls/Action.h
+ M controls/BackgroundBitmap.cpp
+ M controls/BackgroundBitmap.h
+ M controls/BaseItem.h
+ M controls/CheckBox.h
+ M controls/DropDown.h
+ M controls/PicButton.h
+ M controls/Switch.h
+ M controls/Table.h
+ M enginecallback_menu.h
+ M menus/Configuration.cpp
+ M menus/ConnectionProgress.cpp
+ M menus/CreateGame.cpp
+ M menus/CustomGame.cpp
+ M menus/Main.cpp
+ M menus/PlayerSetup.cpp
+ M menus/ServerBrowser.cpp
+ M menus/VideoOptions.cpp
+ M sdk_includes/common/xash3d_types.h
+ M sdk_includes/engine/menu_int.h
+ M sdk_includes/public/build.h
+ M sdk_includes/public/buildenums.h
+?? controls/H9MenuLogo.cpp
+?? controls/H9MenuLogo.h
+?? controls/H9Mods.cpp
+?? controls/H9Mods.h
+?? menus/H9Ships.cpp
+?? menus/H9Ships.h
+Commits on h9 since upstream that touch these paths, oldest first:
+In 3rdparty/mainui, since its upstream commit bb47191cec4f26093503be9f976d6f087886c403:
+Lines of the previous diff that this build replaced, kept here:
++	CMenuH9Button *foot[] = { &done, &load, &go2url, &restart, &alloff, &removeall, &stop };
+Diff sha256 ae19e29f3cd30015e4da5734702c3748b5afa38586359f330729f62ad1bb6339, the diff below.
 
 diff --git a/3rdparty/mainui/BaseMenu.cpp b/3rdparty/mainui/BaseMenu.cpp
 index 7b727eb..cfa3303 100755
@@ -4201,7 +4240,7 @@ index 00deec5..a1e5623 100644
  			self->SetBuffer( MAX_CLIENTS_STRING() );
  	});
 diff --git a/3rdparty/mainui/menus/CustomGame.cpp b/3rdparty/mainui/menus/CustomGame.cpp
-index 5237a13..f2a0378 100644
+index 5237a13..4a0d113 100644
 --- a/3rdparty/mainui/menus/CustomGame.cpp
 +++ b/3rdparty/mainui/menus/CustomGame.cpp
 @@ -24,9 +24,19 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
@@ -4303,7 +4342,7 @@ index 5237a13..f2a0378 100644
  
  private:
  	void ShowDialog( void )
-@@ -120,9 +188,94 @@ private:
+@@ -120,9 +188,96 @@ private:
  	void Go2Site( void *pExtra );
  	void UpdateExtras( );
  	virtual void _Init( ) override;
@@ -4344,17 +4383,18 @@ index 5237a13..f2a0378 100644
 +	void WebAsk( const char *what );
 +	void WebYes( void ) { asking = false; EngFuncs::ClientCmd( true, "h9_browse yes\n" ); }
 +	void WebNo( void ) { asking = false; EngFuncs::ClientCmd( true, "h9_browse no\n" ); }
-+
+ 
+-	CMenuPicButton	*load;
+-	CMenuPicButton	*go2url;
 +	// a mod on its way here
 +	void Get( void );
 +	void GetYes( void ) { getting = false; answered = true; EngFuncs::ClientCmd( true, "h9_modget yes\n" ); }
 +	void GetNo( void ) { getting = false; answered = true; EngFuncs::ClientCmd( true, "h9_modget no\n" ); }
 +	void GetStop( void ) { EngFuncs::ClientCmd( true, "h9_modget stop\n" ); }
 +	void GetSeen( void );
++	void GetAgain( void );
 +	void Update( void );
- 
--	CMenuPicButton	*load;
--	CMenuPicButton	*go2url;
++
 +	class CPanel : public CMenuBaseItem
 +	{
 +	public:
@@ -4375,6 +4415,7 @@ index 5237a13..f2a0378 100644
 +	CMenuH9Button onoff, up, down, remove, back, self, update, showfiles; // of the picked mod
 +	CMenuH9Button folder;                                   // the same, beside its name
 +	CMenuH9Button stop;                                     // while one is being fetched
++	CMenuH9Button again;                                    // when it did not come
 +	CMenuH9Button restart, alloff, removeall;
 +	CMenuH9Button link;                                     // Browse, while the game is not linked
 +	CMenuH9Button webopen, website;                         // Browse, while its page is not there
@@ -4400,7 +4441,7 @@ index 5237a13..f2a0378 100644
  
  	// prompt dialog
  	CMenuYesNoMessageBox msgBox;
-@@ -131,6 +284,16 @@ private:
+@@ -131,6 +286,16 @@ private:
  	CMenuModListModel modListModel;
  };
  
@@ -4417,7 +4458,7 @@ index 5237a13..f2a0378 100644
  void CMenuCustomGame::ChangeGame( void *pExtra )
  {
  	char cmd[128];
-@@ -152,11 +315,10 @@ void CMenuCustomGame::UpdateExtras( )
+@@ -152,11 +317,10 @@ void CMenuCustomGame::UpdateExtras( )
  	if( !modListModel.mods.IsValidIndex( i ))
  		return;
  
@@ -4432,7 +4473,7 @@ index 5237a13..f2a0378 100644
  
  	msgBox.onPositive.pExtra = modListModel.mods[i].dir;
  }
-@@ -235,6 +397,769 @@ bool CMenuModListModel::Sort(int column, bool ascend)
+@@ -235,6 +399,781 @@ bool CMenuModListModel::Sort(int column, bool ascend)
  	return false;
  }
  
@@ -4733,6 +4774,17 @@ index 5237a13..f2a0378 100644
 +		EngFuncs::ClientCmd( true, "h9_modget seen\n" );
 +}
 +
++// the one that did not come, once more
++void CMenuCustomGame::GetAgain( void )
++{
++	char cmd[64];
++
++	if( strcmp( get.step, "failed" ) || get.id <= 0 || get.version <= 0 )
++		return;
++	snprintf( cmd, sizeof( cmd ), "h9_modget get %d %d\n", get.id, get.version );
++	EngFuncs::ClientCmd( true, cmd );
++}
++
 +void CMenuCustomGame::Update( void )
 +{
 +	char cmd[64];
@@ -4915,6 +4967,7 @@ index 5237a13..f2a0378 100644
 +	folder.SetVisibility( there );
 +	files.SetVisibility( there && listed );
 +	stop.SetVisibility( shown != TAB_FULL && !strcmp( get.step, "busy" ));
++	again.SetVisibility( shown != TAB_FULL && !strcmp( get.step, "failed" ));
 +	restart.SetVisibility( in );
 +	alloff.SetVisibility( in );
 +	removeall.SetVisibility( in );
@@ -5000,7 +5053,7 @@ index 5237a13..f2a0378 100644
 +	files.CalcSizes();
 +	files.Scroll( 0 );
 +
-+	CMenuH9Button *foot[] = { &done, &load, &go2url, &restart, &alloff, &removeall, &stop };
++	CMenuH9Button *foot[] = { &done, &load, &go2url, &restart, &alloff, &removeall, &stop, &again };
 +	x = 72;
 +	for( CMenuH9Button *b : foot )
 +	{
@@ -5202,7 +5255,7 @@ index 5237a13..f2a0378 100644
  /*
  =================
  UI_CustomGame_Init
-@@ -243,15 +1168,41 @@ UI_CustomGame_Init
+@@ -243,15 +1182,41 @@ UI_CustomGame_Init
  void CMenuCustomGame::_Init( void )
  {
  	banner.SetPicture( ART_BANNER );
@@ -5247,7 +5300,7 @@ index 5237a13..f2a0378 100644
  
  	modList.onChanged = VoidCb( &CMenuCustomGame::UpdateExtras );
  	modList.SetupColumn( 0, L( "GameUI_Type" ), 0.20f );
-@@ -260,10 +1211,72 @@ void CMenuCustomGame::_Init( void )
+@@ -260,10 +1225,75 @@ void CMenuCustomGame::_Init( void )
  	modList.SetupColumn( 3, L( "Size" ), 0.15f );
  	modList.SetModel( &modListModel );
  	modList.bAllowSorting = true;
@@ -5318,11 +5371,14 @@ index 5237a13..f2a0378 100644
 +	stop.Set( L( "Stop" ), L( "What has come so far stays, and the next try goes on from there" ));
 +	stop.onReleased = VoidCb( &CMenuCustomGame::GetStop );
 +	AddItem( stop );
++	again.Set( L( "Try again" ), L( "Fetches this mod once more" ));
++	again.onReleased = VoidCb( &CMenuCustomGame::GetAgain );
++	AddItem( again );
 +
  	for( int i = 0; i < modListModel.GetRows(); i++ )
  	{
  		if( !stricmp( modListModel.mods[i].dir, gMenu.m_gameinfo.gamefolder ) )
-@@ -276,4 +1289,12 @@ void CMenuCustomGame::_Init( void )
+@@ -276,4 +1306,12 @@ void CMenuCustomGame::_Init( void )
  	}
  }
  
@@ -5766,7 +5822,7 @@ index 0000000..630e4bc
 +void UI_H9Ships_Ask( void );
 +const char *UI_H9Ships_Why( void );
 diff --git a/3rdparty/mainui/menus/Main.cpp b/3rdparty/mainui/menus/Main.cpp
-index 4d1a382..4b5bd7a 100644
+index 4d1a382..73e6dc9 100644
 --- a/3rdparty/mainui/menus/Main.cpp
 +++ b/3rdparty/mainui/menus/Main.cpp
 @@ -30,6 +30,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
@@ -5777,7 +5833,7 @@ index 4d1a382..4b5bd7a 100644
  
  #define ART_MINIMIZE_N	"gfx/shell/min_n"
  #define ART_MINIMIZE_F	"gfx/shell/min_f"
-@@ -38,9 +39,459 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+@@ -38,9 +39,504 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
  #define ART_CLOSEBTN_F	"gfx/shell/cls_f"
  #define ART_CLOSEBTN_D	"gfx/shell/cls_d"
  
@@ -6048,6 +6104,51 @@ index 4d1a382..4b5bd7a 100644
 +	}
 +};
 +
++/*
++=================
++H9: the HD textures, offered
++
++A game without them asks once, a moment after its main menu is up: _h9hd is 1 (cl_h9update.c, engine-h9-hdoffer.patch) and
++the game is linked to a havoc9.org account, as the download is for those only. Yes installs them with the updater and
++switches them on, No (and Escape) is for this run, Don't show again writes needs_hd.ini. h9_hdoffer does each of them.
++Update Game keeps its own HD textures whatever is answered here.
++=================
++*/
++class CMenuH9HdDialog : public CMenuYesNoMessageBox
++{
++public:
++	CMenuH9HdDialog() : CMenuYesNoMessageBox( false ) { }
++
++	void _Init() override
++	{
++		SetMessage( L( "HD TEXTURES\n\nThis game does not have the HD textures yet: sharper walls,\nfloors, models and skies on every map. Install them now?\n\nAbout 11 GB to download and 20 GB installed. 40 GB must be free.\nThe game closes, H9XASH-Updater installs them, and it starts again." ));
++		SetPositiveButton( L( "Yes" ), PC_OK );
++		SetNegativeButton( L( "No" ), PC_CANCEL );
++		onPositive.SetCommand( false, "h9_hdoffer yes\n" );
++		CMenuYesNoMessageBox::_Init();
++
++		never.szName = L( "Don't show again" );
++		never.SetPicture( PC_CANCEL );
++		never.bEnableTransitions = false;
++		never.onReleased.pExtra = this;
++		SET_EVENT_MULTI( never.onReleased,
++		{
++			((CMenuH9HdDialog *)pExtra)->Hide();
++			EngFuncs::ClientCmd( false, "h9_hdoffer never\n" );
++		});
++		AddItem( never );
++
++		// three in a row
++		const int y = 204;
++		yes.SetRect( 60, y, 120, UI_BUTTONS_HEIGHT );
++		no.SetRect( 230, y, 120, UI_BUTTONS_HEIGHT );
++		never.SetRect( 400, y, 200, UI_BUTTONS_HEIGHT );
++	}
++
++private:
++	CMenuPicButton never;
++};
++
 +class CMenuH9UpdateButton : public CMenuPicButton
 +{
 +public:
@@ -6237,7 +6338,7 @@ index 4d1a382..4b5bd7a 100644
  	CMenuMain() : CMenuFramework( "CMenuMain" ) { }
  
  	bool KeyDown( int key ) override;
-@@ -51,16 +502,24 @@ private:
+@@ -51,16 +547,24 @@ private:
  	void _Init() override;
  	void _VidInit( ) override;
  	void Think() override;
@@ -6262,7 +6363,7 @@ index 4d1a382..4b5bd7a 100644
  
  	CMenuPicButton	console;
  	CMenuPicButton	resumeGame;
-@@ -77,10 +536,37 @@ private:
+@@ -77,10 +581,41 @@ private:
  	// buttons on top right. Maybe should be drawn if fullscreen == 1?
  	CMenuBitmap	minimizeBtn;
  	CMenuBitmap	quitButton;
@@ -6295,12 +6396,16 @@ index 4d1a382..4b5bd7a 100644
 +	CMenuH9UpdateButton h9update;
 +	CMenuH9UpdateDialog h9updateDialog;
 +	CMenuH9RepairDialog h9repairDialog;
++	// H9: the HD textures, offered once
++	CMenuH9HdDialog h9hdDialog;
++	int	h9hdFrom = 0; // uiStatic.realTime this page has been the one in front since, 0 when it is not
++	void H9HdOffer();
 +#endif
 +
  	bool bTrainMap;
  	bool bCustomGame;
  };
-@@ -96,10 +582,140 @@ void CMenuMain::QuitDialogCb()
+@@ -96,10 +631,140 @@ void CMenuMain::QuitDialogCb()
  	dialog.Show();
  }
  
@@ -6442,7 +6547,7 @@ index 4d1a382..4b5bd7a 100644
  	CalcPosition();
  	CalcSizes();
  	VidInitItems();
-@@ -119,6 +735,65 @@ void CMenuMain::HazardCourseDialogCb()
+@@ -119,6 +784,65 @@ void CMenuMain::HazardCourseDialogCb()
  	dialog.Show();
  }
  
@@ -6508,7 +6613,7 @@ index 4d1a382..4b5bd7a 100644
  /*
  =================
  CMenuMain::Key
-@@ -218,7 +893,9 @@ void CMenuMain::_Init( void )
+@@ -218,7 +942,9 @@ void CMenuMain::_Init( void )
  
  	saveRestore.iFlags |= QMF_NOTIFY;
  
@@ -6519,7 +6624,7 @@ index 4d1a382..4b5bd7a 100644
  	customGame.SetPicture( PC_CUSTOM_GAME );
  	customGame.iFlags |= QMF_NOTIFY;
  	customGame.onReleased = UI_CustomGame_Menu;
-@@ -269,6 +946,10 @@ void CMenuMain::_Init( void )
+@@ -269,6 +995,10 @@ void CMenuMain::_Init( void )
  		newGame.SetGrayed( true );
  	}
  
@@ -6530,7 +6635,7 @@ index 4d1a382..4b5bd7a 100644
  	if( FBitSet( gMenu.m_gameinfo.flags, GFL_ANIMATED_TITLE ))
  	{
  		if( animatedBanner.TryLoad())
-@@ -301,6 +982,29 @@ void CMenuMain::_Init( void )
+@@ -301,6 +1031,30 @@ void CMenuMain::_Init( void )
  	AddItem( quit );
  	AddItem( minimizeBtn );
  	AddItem( quitButton );
@@ -6555,12 +6660,13 @@ index 4d1a382..4b5bd7a 100644
 +	h9update.Hide();
 +	h9updateDialog.Link( this );
 +	h9repairDialog.Link( this );
++	h9hdDialog.Link( this );
 +	AddItem( h9update );
 +#endif
  }
  
  /*
-@@ -312,6 +1016,8 @@ void CMenuMain::VidInit( bool connected )
+@@ -312,6 +1066,8 @@ void CMenuMain::VidInit( bool connected )
  {
  	int hoffset = ( 70 / 640.0 ) * 1024.0;
  
@@ -6569,7 +6675,7 @@ index 4d1a382..4b5bd7a 100644
  	// in original menu Previews is located at specific point
  	int previews_voffset = ( 404 / 480.0 ) * 768.0;
  
-@@ -321,12 +1027,19 @@ void CMenuMain::VidInit( bool connected )
+@@ -321,12 +1077,19 @@ void CMenuMain::VidInit( bool connected )
  	// statically positioned items
  	minimizeBtn.SetRect( uiStatic.width - 72, 13, 32, 32 );
  	quitButton.SetRect( uiStatic.width - 36, 13, 32, 32 );
@@ -6590,7 +6696,7 @@ index 4d1a382..4b5bd7a 100644
  
  	if( bCustomGame )
  	{
-@@ -339,8 +1052,11 @@ void CMenuMain::VidInit( bool connected )
+@@ -339,8 +1102,11 @@ void CMenuMain::VidInit( bool connected )
  
  	bool single = gpGlobals->maxClients < 2;
  
@@ -6604,7 +6710,7 @@ index 4d1a382..4b5bd7a 100644
  
  	configuration.SetCoord( hoffset, yoffset );
  	yoffset -= ygap;
-@@ -351,8 +1067,11 @@ void CMenuMain::VidInit( bool connected )
+@@ -351,8 +1117,11 @@ void CMenuMain::VidInit( bool connected )
  		yoffset -= ygap;
  	}
  
@@ -6618,7 +6724,7 @@ index 4d1a382..4b5bd7a 100644
  
  	if( connected )
  	{
-@@ -371,6 +1090,9 @@ void CMenuMain::VidInit( bool connected )
+@@ -371,6 +1140,9 @@ void CMenuMain::VidInit( bool connected )
  
  	// now figure out what's visible
  	resumeGame.SetVisibility( connected );
@@ -6628,7 +6734,7 @@ index 4d1a382..4b5bd7a 100644
  	disconnect.SetVisibility( connected && !single );
  
  	if( connected && single )
-@@ -390,10 +1112,19 @@ void CMenuMain::VidInit( bool connected )
+@@ -390,10 +1162,40 @@ void CMenuMain::VidInit( bool connected )
  void CMenuMain::_VidInit()
  {
  	VidInit( CL_IsActive() );
@@ -6637,6 +6743,27 @@ index 4d1a382..4b5bd7a 100644
 +#endif
  }
  
++#if !defined( __EMSCRIPTEN__ )
++// H9: the offer of the HD textures, when this page has been in front for a second and no game runs
++void CMenuMain::H9HdOffer()
++{
++	const char offer = EngFuncs::GetCvarString( "_h9hd" )[0];
++
++	if(( offer != '1' && offer != '2' ) || EngFuncs::GetCvarString( "_h9lnk" )[0] != '1' || CL_IsActive() || uiStatic.menu.Current() != this )
++	{
++		h9hdFrom = 0;
++		return;
++	}
++	if( !h9hdFrom )
++		h9hdFrom = uiStatic.realTime | 1;
++	if( uiStatic.realTime - h9hdFrom < 1000 )
++		return;
++	h9hdFrom = 0;
++	EngFuncs::ClientCmd( false, "h9_hdoffer shown\n" );
++	h9hdDialog.Show();
++}
++#endif
++
  void CMenuMain::Think()
  {
 +	const bool connected = CL_IsActive();
@@ -6648,7 +6775,13 @@ index 4d1a382..4b5bd7a 100644
  	if( gpGlobals->developer )
  	{
  		if( !console.IsVisible( ))
-@@ -408,8 +1139,77 @@ void CMenuMain::Think()
+@@ -405,11 +1207,83 @@ void CMenuMain::Think()
+ 			console.Hide();
+ 	}
+ 
++#if !defined( __EMSCRIPTEN__ )
++	H9HdOffer();
++#endif
  	CMenuFramework::Think();
  }
  

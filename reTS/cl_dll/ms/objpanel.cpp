@@ -231,7 +231,7 @@ protected:
 			getPos(px, py);
 			cmdui::Ui& ui = H9PanelV2_ArpFrame();
 			ui.Fade(m_iAlpha / 255.0f);
-			msobj2::Paint(ui, m_Look, (float)px, (float)py, m_iTbHot == TB_ROLL, m_iTbHot == TB_CLOSE);
+			msobj2::Paint(ui, m_Look, (float)px, (float)py, m_iTbHot == TB_ROLL, m_iTbHot == TB_CLOSE, g_iVisibleMouse);
 			ui.Fade(1.0f);
 			return;
 		}
@@ -781,6 +781,14 @@ bool MSObjPanel_Click(int mx, int my)
 			return true;
 	}
 	return false;
+}
+
+void MSObjPanel_RollAll()
+{
+	if (s_pList && s_pList->Up())
+		H9Min_Remember(h9min::MARK_HUD, KEY_LIST, true);
+	if (s_pKeys && s_pKeys->Up())
+		H9Min_Remember(h9min::MARK_HUD, KEY_KEYS, true);
 }
 
 bool MSObjPanel_CharacterMap()

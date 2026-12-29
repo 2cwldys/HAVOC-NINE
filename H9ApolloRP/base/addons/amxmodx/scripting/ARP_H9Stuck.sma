@@ -5,6 +5,8 @@
 #include <ApolloRP>
 #include <ApolloRP_Chat>
 #include <ApolloRP_Events>
+#include <ApolloRP_H9Spot> // spot_free
+#include <ApolloRP_H9Person>
 #include <h9_vgui>
 
 // H9: ARP_H9Stuck -- /stuck: the transporter takes a player who is stuck to a safe place of the map (arp_h9_stuck 1; the plugin's own default is 0).
@@ -21,7 +23,7 @@
 //
 // REFUSED while he is dead, an observer or his character is not in play, cuffed or in jail (ARP_JailMod; a search needs that too, and ends with it), wanted by any faction
 // (ARP_H9Wanted: a bounty of any size), hurt by somebody or hurting somebody in the last arp_h9_stuck_combat seconds, and within arp_h9_stuck_cooldown seconds of the last time it
-// took him away (kept by his Steam ID, else by his address, so that a reconnect does not clear it).
+// took him away: him alone (kept by his havoc9.org account and his game's own id, so that a reconnect does not clear it).
 // CALLED OFF, the bar saying why, when he is hurt by somebody, attacks (the attack buttons too), dies, is cuffed, jailed or searched, or leaves. Somebody: a player, a bot or a
 // monster, msscript's too (seen by the health he loses without the game's damage, or by ARP_H9_ShieldHit). Falls and hunger are no fight.
 //
@@ -30,11 +32,6 @@
 #define ST_TASK   48410
 #define ST_TICK   0.1
 #define ST_MAX    256           // places of one list that are tried
-#define ST_STAND  36.0          // a standing origin is this far above the floor
-#define ST_EYE    28.0          // his eyes above his origin
-#define ST_GROUND 128.0         // how far below him there must be ground
-#define ST_NEAR   40.0          // another player this near (across) stands on the place
-#define ST_TALL   72.0          // and this near up or down
 
 new p_On
 new p_Time
@@ -43,7 +40,7 @@ new p_Wait
 
 new Array:g_Spots                        // stuck.ini: x y z yaw
 new Array:g_Spawns                       // the map's spawn points: x y z yaw
-new Trie:g_Used                          // his Steam ID or address: when it last took him away (get_systime)
+new Trie:g_Used                          // a person (ApolloRP_H9Person): when it last took him away (get_systime)
 
 new bool:g_On[MAX_PLAYERS + 1]
 new Float:g_Till[MAX_PLAYERS + 1]
@@ -53,6 +50,16 @@ new Float:g_Fought[MAX_PLAYERS + 1]      // when he was last hurt by somebody, o
 new Float:g_Health[MAX_PLAYERS + 1]
 new bool:g_Took[MAX_PLAYERS + 1]         // the game's damage reached him since the last tick
 new bool:g_Shield[MAX_PLAYERS + 1]       // his combat shielding took a hit since the last tick
+
+public plugin_natives()
+	set_native_filter("NativeFilter")
+
+// a game without h9_presence: nobody has an account there
+public NativeFilter(const name[],index,trap)
+{
+	#pragma unused index
+	return equal(name,"h9p_",4) && !trap ? PLUGIN_HANDLED : PLUGIN_CONTINUE
+}
 
 public plugin_precache()
 	h9vgui_precache()
@@ -240,52 +247,6 @@ bool:spot_at(id,const Float:spot[4],Float:out[4])
 	return true
 }
 
-// His body fits there (no wall, no player, no NPC), nobody else stands on it, his head is not in water or a wall nor his feet in slime or lava, and there is ground under him
-bool:spot_free(id,const Float:at[3])
-{
-	new tr = create_tr2(),Float:p[3],Float:part,bool:ok,c
-	engfunc(EngFunc_TraceHull,at,at,DONT_IGNORE_MONSTERS,HULL_HUMAN,id,tr)
-	ok = !get_tr2(tr,TR_StartSolid) && !get_tr2(tr,TR_AllSolid)
-	if(ok)
-	{
-		p[0] = at[0]
-		p[1] = at[1]
-		p[2] = at[2] + ST_EYE
-		c = engfunc(EngFunc_PointContents,p)
-		ok = c != CONTENTS_WATER && c != CONTENTS_SLIME && c != CONTENTS_LAVA && c != CONTENTS_SOLID && c != CONTENTS_SKY
-		p[2] = at[2] - ST_STAND + 4.0
-		c = engfunc(EngFunc_PointContents,p)
-		ok = ok && c != CONTENTS_SLIME && c != CONTENTS_LAVA
-	}
-	if(ok)
-	{
-		p[0] = at[0]
-		p[1] = at[1]
-		p[2] = at[2] - ST_GROUND
-		engfunc(EngFunc_TraceHull,at,p,IGNORE_MONSTERS,HULL_HUMAN,id,tr)
-		get_tr2(tr,TR_flFraction,part)
-		ok = part < 1.0
-		if(ok)
-		{
-			get_tr2(tr,TR_vecEndPos,p)
-			p[2] -= ST_STAND + 2.0
-			ok = engfunc(EngFunc_PointContents,p) != CONTENTS_SKY
-		}
-	}
-	free_tr2(tr)
-
-	for(new o = 1;ok && o <= MAX_PLAYERS;o++)
-	{
-		if(o == id || !is_user_alive(o))
-			continue
-		pev(o,pev_origin,p)
-		if(floatabs(p[2] - at[2]) < ST_TALL && floatsqroot((p[0] - at[0]) * (p[0] - at[0]) + (p[1] - at[1]) * (p[1] - at[1])) < ST_NEAR)
-			ok = false
-	}
-
-	return ok
-}
-
 // ---------------------------------------------------------------------------------------------------------------------- /stuck
 
 public CmdStuck(id)
@@ -381,9 +342,7 @@ arrive(id)
 	set_pev(id,pev_v_angle,angles)
 	set_pev(id,pev_fixangle,1)
 
-	new key[40]
-	key_of(id,key,charsmax(key))
-	TrieSetCell(g_Used,key,get_systime())
+	used(id)
 	h9vgui_notice_bar(id,"stuck.beam","You are in a safe place",1000,2.0,150,220,150,-1.0,0.3)
 }
 
@@ -587,26 +546,26 @@ beam_flash(id)
 
 // ---------------------------------------------------------------------------------------------------------------------- the wait between two
 
-// his Steam ID, else his address
-key_of(id,key[],len)
+// Kept for the person: his havoc9.org account and his game's own id (ApolloRP_H9Person), so nobody waits for another
+used(id)
 {
-	get_user_authid(id,key,len)
-	if(!key[0] || containi(key,"PENDING") != -1 || containi(key,"LAN") != -1 || equali(key,"STEAM_0:0") || containi(key,"UNKNOWN") != -1 || equali(key,"BOT"))
-	{
-		new ip[32]
-		get_user_ip(id,ip,charsmax(ip),1)
-		formatex(key,len,"ip %s",ip)
-	}
+	new key[H9PERSON_LEN],now = get_systime()
+	h9_person_game(id,key,charsmax(key))
+	TrieSetCell(g_Used,key,now)
+	if(h9_person_account(id,key,charsmax(key)))
+		TrieSetCell(g_Used,key,now)
 }
 
 cooldown_left(id)
 {
-	new key[40],at
-	key_of(id,key,charsmax(key))
-	if(!TrieGetCell(g_Used,key,at))
-		return 0
+	new key[H9PERSON_LEN],at,last
+	h9_person_game(id,key,charsmax(key))
+	if(TrieGetCell(g_Used,key,at))
+		last = at
+	if(h9_person_account(id,key,charsmax(key)) && TrieGetCell(g_Used,key,at))
+		last = max(last,at)
 
-	return max(0,at + get_pcvar_num(p_Wait) - get_systime())
+	return last ? max(0,last + get_pcvar_num(p_Wait) - get_systime()) : 0
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- the server's console

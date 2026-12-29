@@ -24,10 +24,12 @@ Sets the location of the input for chat text
 */
 
 bool H9SayText_InputPosition(int* x, int* y); // saytext.cpp
+void H9SayText_LimitTyping();
 
 void DLLEXPORT HUD_ChatInputPosition(int* x, int* y)
 {
 	//	RecClChatInputPosition( x, y );
+	H9SayText_LimitTyping(); // H9: no more can be typed than is sent on
 
 	if (g_iUser1 != 0 || 0 != gEngfuncs.IsSpectateOnly())
 	{

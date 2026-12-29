@@ -24,4 +24,6 @@ void MSObjPanel_Mode(int mode);
 bool MSObjPanel_CharacterMap();
 // A press of the left button while the cursor is up (H9Vgui_MinClick): true when it was on a box of one of the two panels.
 bool MSObjPanel_Click(int mx, int my);
+// h9_minimize_all: the two that are on the screen are rolled up.
+void MSObjPanel_RollAll();
 // ---- end MS objective panel -------------------------------------------------------------------------------------------------------

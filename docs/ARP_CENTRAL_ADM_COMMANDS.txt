@@ -73,6 +73,29 @@ Property and doors
                                                 (arp_h9_opendoor 1)
 
 
+Bringing and holding players
+----------------------------
+
+In the console, or in chat with / and without the arp_: /bring Tim. (arp_h9_admin_tools 1)
+
+  arp_bring    <user>                           they come to a free place beside you
+  arp_goto     <user>                           you go to a free place beside them
+  arp_sendback <user>                           back to where they were before that; with your own
+                                                name, you
+  arp_hold     <user> [reason]                  they stand still in a blue glow: they can look and
+                                                talk, and nothing else, and nothing hurts them. It
+                                                goes on when they leave and come back, for
+                                                arp_h9_admin_hold_max minutes at most (30; 0: until
+                                                you release them)
+  arp_release  <user>                           they can move again
+
+Nobody is ever put into a wall or into somebody: with no free place near, nobody moves and you
+are told. The dead, somebody at the character screen, on the way aboard a ship, and a map of
+open space are refused. An admin cannot hold another admin. Each use goes into the AMX log.
+
+On a server that does not use the central database these are for its own admins (the letter h).
+
+
 Players (central admins only)
 -----------------------------
 

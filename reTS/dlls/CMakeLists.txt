@@ -88,6 +88,7 @@ target_sources(hl PRIVATE
 	h9_parachute.cpp
 	h9_towerman.cpp
 	h9_towerman.h
+	h9_usehint.cpp
 	h9_parachute.h
 	h9_vehicle.cpp
 	h9_vehicle_calc.h
@@ -106,6 +107,7 @@ target_sources(hl PRIVATE
 	h9_blade.cpp
 	h9_blade_srv.h
 	h9_heal.cpp
+	h9_bottorch.cpp
 	h9_instance.cpp
 	h9_instance.h
 	h9_quickthrow.cpp

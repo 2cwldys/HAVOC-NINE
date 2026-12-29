@@ -33,13 +33,17 @@ export function statusText(status) {
   return STATUS_TEXT[status] || "Error";
 }
 
+// A game's request (its link token, or the engine's User-Agent). Its reader takes an answer of a known length: one that Caddy or Cloudflare
+// compresses comes in chunks, and releases up to 1.75b lose a long one when a chunk's head is cut between two packets.
+const isGame = (req) => !!req && (/^Bearer /.test(String(req.headers.authorization || "")) || /xash/i.test(String(req.headers["user-agent"] || "")));
+
 export function sendJson(res, status, body, headers = {}) {
   if (res.headersSent) return;
   const text = JSON.stringify(body);
   res.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
     "Content-Length": Buffer.byteLength(text),
-    "Cache-Control": "no-store",
+    "Cache-Control": isGame(res.req) ? "no-store, no-transform" : "no-store",
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
     "Cross-Origin-Resource-Policy": "same-origin",
@@ -202,6 +206,15 @@ export class Router {
     this.log = log;
     this.csrfGuard = csrfGuard;
     this.trustProxy = trustProxy;
+    this.told = new Map(); // route and code -> when its "not now" was last logged
+  }
+
+  // once a minute for each route: a part that is closed is asked all the time
+  notNow(route, err) {
+    const key = route + " " + err.code, at = Date.now();
+    if (at - (this.told.get(key) || 0) < 60000) return;
+    this.told.set(key, at);
+    this.log.warn("http.not_now", { route, status: err.status, code: err.code });
   }
 
   add(method, pattern, handler, opts = {}) {
@@ -284,6 +297,8 @@ export class Router {
       if (!res.headersSent) throw new Error("the handler sent no answer");
     } catch (err) {
       if (err instanceof HttpError) {
+        // a refusal is nobody's fault; "not now" is one of ours, and a player will tell us of it
+        if (this.log && err.status >= 500) this.notNow(route.method + " " + route.pattern, err);
         sendError(res, err);
       } else {
         if (this.log) this.log.error("handler.error", { route: route.method + " " + route.pattern, error: err && err.stack ? err.stack.split("\n").slice(0, 3).join(" | ") : String(err) });

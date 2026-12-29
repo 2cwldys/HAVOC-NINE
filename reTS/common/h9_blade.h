@@ -22,6 +22,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define H9BLADE_KEY "h9bl"
 #define H9BLADE_REST_KEY "h9rest" // physinfo, "1": see Numbers::rests; "0" he fights; "2" he is alone and swings at the air; src/ts_duel.sma sets it
@@ -81,11 +82,16 @@ const int WISH_AUTO = 16; // his game picks the guard's side for him (cl_h9_blad
 
 const float SETTLE = 0.15f; // how long after the blade went up a flick still turns the cut
 
+const float FADE = 1.0f;   // seconds in which a cut held too long goes from a full charge to none (Numbers::tires)
+
 struct Numbers // what the client's prediction needs of the server's cvars
 {
 	float strike, quick, full;
 	bool marks = true;  // the players' games may show the directions (h9_duel_indicators)
 	bool bound = false; // what he holds stays with him (an Adventure item's stand-in): no throw
+	bool either = false; // a guard stops a cut from the opposite side too: up for down, left for right (GuardStops)
+	float tires = 0.0f;  // held longer than this a raised cut loses its charge again, over FADE seconds, and costs stamina; 0 never
+	float walk = 1.0f, run = 1.0f; // times the stamina comes back while he walks or stands, and while he runs (Refill)
 	bool rests = false; // his katana does not strike and does not guard: the Duel mode, while he is in no duel (H9BLADE_REST_KEY)
 };
 
@@ -119,12 +125,12 @@ inline bool IsDir(int d) { return d > DIR_NONE && d < DIR_COUNT; }
 
 inline int Mirror(int d) { return d == DIR_LEFT ? (int)DIR_RIGHT : d == DIR_RIGHT ? (int)DIR_LEFT : d; }
 
+inline int Opposite(int d) { return d == DIR_LEFT ? (int)DIR_RIGHT : d == DIR_RIGHT ? (int)DIR_LEFT : d == DIR_OVER ? (int)DIR_THRUST : d == DIR_THRUST ? (int)DIR_OVER : d; }
+
 // The direction a cut gets when "d" was stopped last time
 inline int Allowed(int d, int refused)
 {
-	if (d != refused || !IsDir(d))
-		return d;
-	return d == DIR_LEFT ? (int)DIR_RIGHT : d == DIR_RIGHT ? (int)DIR_LEFT : d == DIR_OVER ? (int)DIR_THRUST : (int)DIR_OVER;
+	return d == refused ? Opposite(d) : d;
 }
 
 inline int WishDir(int wish)
@@ -146,6 +152,19 @@ inline void Go(State& s, int phase)
 	s.t = 0.0f;
 }
 
+// He holds a raised cut longer than his arms like it
+inline bool Tires(const State& s, const Numbers& n) { return s.phase == PHASE_CHARGE && n.tires > 0.0f && s.t > n.tires; }
+
+// How far a cut held for t seconds is charged, 0..1: nothing until it is no quick one, up to full, for a while as hard as it gets, and down again
+inline float ChargeAt(float t, const Numbers& n)
+{
+	if (t < n.quick)
+		return 0.0f;
+	if (n.tires > 0.0f && t > n.tires)
+		return t >= n.tires + FADE ? 0.0f : 1.0f - (t - n.tires) / FADE;
+	return n.full <= n.quick || t >= n.full ? 1.0f : (t - n.quick) / (n.full - n.quick);
+}
+
 // One command of one player who holds the blade
 inline int Step(State& s, const Input& in, const Numbers& n)
 {
@@ -164,8 +183,8 @@ inline int Step(State& s, const Input& in, const Numbers& n)
 			Aim(s, in.wish);
 		if (in.attack)
 			return EVENT_NONE;
-		s.charged = s.t >= n.quick;
-		s.charge = !s.charged ? 0 : (n.full <= 0.0f || s.t >= n.full ? 100 : (int)(s.t / n.full * 100.0f));
+		s.charge = (int)(ChargeAt(s.t, n) * 100.0f);
+		s.charged = s.t >= n.quick && (n.tires <= 0.0f || s.t < n.tires + FADE); // held until nothing was left of it: a quick one
 		Go(s, PHASE_STRIKE);
 		return EVENT_RELEASE;
 	case PHASE_STRIKE:
@@ -225,7 +244,11 @@ inline bool InFront(float yaw, float dx, float dy, float arc)
 	return (cosf(a) * dx + sinf(a) * dy) / len >= cosf(arc * 0.5f * 0.017453293f) - 0.0001f;
 }
 
-inline bool GuardStops(int guard, int cut) { return IsDir(guard) && guard == Mirror(cut); }
+// "either" (h9_blade_mirror 1): the opposite side does as well, so left and right are one, and so are above and below
+inline bool GuardStops(int guard, int cut, bool either = false)
+{
+	return IsDir(guard) && (guard == Mirror(cut) || (either && guard == Opposite(Mirror(cut))));
+}
 
 // Two cuts that meet: how long each is out of it, by how hard they were (0 for a quick one, else its charge)
 inline void ClashTimes(int mine, int his, float& me, float& him)
@@ -276,23 +299,47 @@ inline State Unpack(int a, int b, int c, float f)
 	return s;
 }
 
+// ---- how fast the stamina comes back: a run is more than RUN_SHARE of his full speed (the walk key makes it 0.3, a crouch 0.33), a jump too ----
+
+const float RUN_SHARE = 0.6f;
+
+inline bool Running(float speed, float maxspeed)
+{
+	return speed > (maxspeed > 1.0f ? maxspeed : 270.0f) * RUN_SHARE;
+}
+
+inline float Refill(const Numbers& n, float speed, float maxspeed)
+{
+	return Running(speed, maxspeed) ? n.run : n.walk;
+}
+
 // ---- the physinfo key: milliseconds, "strike,quick,full" and whether directions are shown; no key: the blade is TS's own ----
 
 inline void WriteKey(char* out, int size, const Numbers& n)
 {
 	snprintf(out, size, "%d,%d,%d,%d,%d", (int)(n.strike * 1000 + 0.5f), (int)(n.quick * 1000 + 0.5f), (int)(n.full * 1000 + 0.5f), n.marks ? 1 : 0, n.bound ? 1 : 0);
+	const int used = (int)strlen(out);
+	const int walk = (int)(n.walk * 100 + 0.5f), run = (int)(n.run * 100 + 0.5f);
+	if (n.tires > 0.0f)
+		snprintf(out + used, size - used, ",%d,%d,%d,%d", walk, run, n.either ? 1 : 0, (int)(n.tires * 100 + 0.5f));
+	else if (n.walk != 1.0f || n.run != 1.0f || n.either)
+		snprintf(out + used, size - used, n.either ? ",%d,%d,1" : ",%d,%d", walk, run);
 }
 
 inline bool ReadKey(const char* text, Numbers& n)
 {
-	int a = 0, b = 0, c = 0, marks = 1, bound = 0;
-	if (text == nullptr || text[0] == 0 || sscanf(text, "%d,%d,%d,%d,%d", &a, &b, &c, &marks, &bound) < 3 || a < 0 || b < 0 || c < 0)
+	int a = 0, b = 0, c = 0, marks = 1, bound = 0, walk = 100, run = 100, either = 0, tires = 0;
+	if (text == nullptr || text[0] == 0 || sscanf(text, "%d,%d,%d,%d,%d,%d,%d,%d,%d", &a, &b, &c, &marks, &bound, &walk, &run, &either, &tires) < 3 || a < 0 || b < 0 || c < 0)
 		return false;
 	n.strike = a * 0.001f;
 	n.quick = b * 0.001f;
 	n.full = c * 0.001f;
 	n.marks = marks != 0;
 	n.bound = bound != 0;
+	n.walk = walk * 0.01f;
+	n.run = run * 0.01f;
+	n.either = either != 0;
+	n.tires = tires > 0 ? tires * 0.01f : 0.0f;
 	return true;
 }
 

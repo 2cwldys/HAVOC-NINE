@@ -3291,10 +3291,10 @@ public:
 
 	// Bursts, live grenades and where a shot came from (rcbot-patch CHANGE 56, bot.cpp, FIGHTING; bot_fight.h has the rules)
 	bool BurstHold(float fDist);
-	bool AimSettled(float fDist);   // CHANGE 57: its view is on what it fights
+	bool AimSettled(float fDist);   // CHANGE 62: its view is on what it fights
 	bool StratAims() const;
-	Vector StratAimAt(const edict_t* pEnemy, float fLead);   // CHANGE 58: what shows of him, led by his way and its own
-	void FireMove();                        // CHANGE 58: it stands to fire, and fires only what can meet its enemy
+	Vector StratAimAt(const edict_t* pEnemy, float fLead);   // CHANGE 63: what shows of him, led by his way and its own
+	void FireMove();                        // CHANGE 63: it stands to fire, and fires only what can meet its enemy
 	bool FireLine(const edict_t* pEnemy, float fDist) const;
 	Vector m_vStratAim = Vector(0, 0, 0);   // where it aims
 	Vector m_vStratErr = Vector(0, 0, 0);   // its hand's error: -1 to 1 each way
@@ -3308,7 +3308,7 @@ public:
 
 	fight::State m_Fight;
 
-	// Round what was built in the way on Strategy's maps (rcbot-patch CHANGE 58, bot.cpp, DETOURS; bot_detour.h has the rule)
+	// Round what was built in the way on Strategy's maps (rcbot-patch CHANGE 63, bot.cpp, DETOURS; bot_detour.h has the rule)
 	Vector Detour(const Vector& vTo);
 
 	detour::State m_Detour;
@@ -4129,10 +4129,7 @@ public:
 		pev->button |= IN_ALT1;
 	}
 
-	void Reload() const
-	{
-		pev->button |= IN_RELOAD;
-	}
+	bool Reload() const;   // presses the reload key; false when what the bot holds has none (CHANGE 57)
 
 	// -------------------------------------------------------
 	// Bot Conditions

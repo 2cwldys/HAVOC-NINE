@@ -334,6 +334,7 @@ public:
 	void WaterMove();
 	void EXPORT PlayerDeathThink();
 	void PlayerUse();
+	CBaseEntity* UseTarget(); // H9: what the use key finds now (PlayerUse, h9_usehint.cpp)
 
 	void CheckSuitUpdate();
 	void SetSuitUpdate(const char* name, bool fgroup, int iNoRepeat);

@@ -97,6 +97,8 @@ static const char *DamageTypeName(int bits)
 	return "generic";
 }
 
+bool MSAccident_LetBe(CMSMonster *pMonster, entvars_t *pevAttacker, float flDamage, int bitsDamageType); // accident.cpp
+
 // The kind of damage of a hit on one of ours: the element of the player's weapon that dealt it (MSEquip_HitElement:
 // the Laser Rifle's lightning, the Mech rocket's fire), else TS's bits' (DamageTypeName)
 static const char *HitType(CBaseEntity *pOurs, int bits)
@@ -147,6 +149,8 @@ static void __fastcall Hook_TraceAttack(void *pThis, void *, entvars_t *pevAttac
 		return;
 	}
 	if (!pMonster->IsAlive() || !pMonster->pev->takedamage || flDamage <= 0)
+		return;
+	if (MSAccident_LetBe(pMonster, pevAttacker, flDamage, bitsDamageType)) // a stray blow at somebody peaceful (accident.cpp)
 		return;
 
 	Vector Dir(vecDir.x, vecDir.y, vecDir.z);
@@ -217,6 +221,8 @@ static bool __fastcall Hook_TakeDamage(void *pThis, void *, entvars_t *pevInflic
 	if (!pMonster)
 		return s_TakeDamage(pThis, NULL, pevInflictor, pevAttacker, flDamage, bitsDamageType);
 	if (!pMonster->IsAlive() || !pMonster->pev->takedamage)
+		return false;
+	if (MSAccident_LetBe(pMonster, pevAttacker, flDamage, bitsDamageType))
 		return false;
 	flDamage *= MSDifficulty_HitOnMonster(pMonster); // the monster's health by the difficulty (difficulty.cpp)
 	// its kind, weighed by the monster's takedmg as a blow's is (Classic's TakeDamage does not weigh it: TraceAttack does)

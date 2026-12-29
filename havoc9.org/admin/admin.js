@@ -118,7 +118,7 @@
 
   // ---- tabs --------------------------------------------------------------------------------------
 
-  const TABS = ["reports", "forum", "accounts", "needs", "patchnotes", "renames", "presence", "levels", "roleplay", "mods", "site", "audit"];
+  const TABS = ["reports", "forum", "accounts", "needs", "patchnotes", "renames", "presence", "levels", "roleplay", "cknames", "mods", "site", "audit"];
   // the view of each tab, named in the code: the tab from the address picks one of these, never a property by its name
   function tabView(tab) {
     switch (tab) {
@@ -131,6 +131,7 @@
       case "presence": return showPresence;
       case "levels": return showLevels;
       case "roleplay": return showCentralAdmins;
+      case "cknames": return showDeadNames;
       case "mods": return showMods;
       case "site": return showSite;
       case "audit": return showAudit;
@@ -141,7 +142,7 @@
   const FORUM_TABS = ["reports", "forum", "needs", "patchnotes"];
 
   function open(tab) {
-    if (!tabView(tab) || (tab !== "accounts" && !me.admin && (tab === "renames" || tab === "presence" || tab === "levels" || tab === "roleplay" || tab === "mods" || tab === "audit" || tab === "site")) || (!forumOn && FORUM_TABS.includes(tab))) tab = forumOn ? "reports" : "accounts";
+    if (!tabView(tab) || (tab !== "accounts" && !me.admin && (tab === "renames" || tab === "presence" || tab === "levels" || tab === "roleplay" || tab === "cknames" || tab === "mods" || tab === "audit" || tab === "site")) || (!forumOn && FORUM_TABS.includes(tab))) tab = forumOn ? "reports" : "accounts";
     for (const b of $("panelTabs").querySelectorAll("button")) b.setAttribute("aria-selected", b.getAttribute("data-tab") === tab ? "true" : "false");
     for (const name of TABS) $("tab-" + name).hidden = name !== tab;
     const view = tabView(tab);
@@ -1165,6 +1166,44 @@
     section.append(box("Central admins",
       el("p", { class: "forum-row-meta", text: "They have the roleplay admin commands on every server that uses the central database, and their characters do not die for good. Who is on this list has a CENTRAL ADMIN tag on the forum. A change reaches somebody who is playing within a minute or so. Site admins always have this." }),
       form, msg, el("div", { class: "panel-wrap" }, table)));
+  }
+
+  // ---- the names of the dead ------------------------------------------------------------------------------------
+
+  // The names of the central characters that died for good: nobody can give one to a new character until it is released
+  // here (h9web's modules/presence/arpdeaths.js).
+  async function showDeadNames(section, text = "", done = "") {
+    const res = await call("GET", "presence/arp/admin/dead-names?q=" + encodeURIComponent(text));
+    section.textContent = "";
+    if (res.status !== 200) return section.append(el("p", { class: "forum-error", text: problem(res) }));
+    const msg = note();
+    if (done) say(msg, { status: 200 }, done);
+    const q = input({ maxlength: 64, placeholder: "a character's name or a username", "aria-label": "Search the names" });
+    q.value = text;
+    const form = el("form", { class: "panel-actions" }, q, el("button", { type: "submit", class: "btn btn-primary btn-sm", text: "Search" }));
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      showDeadNames(section, q.value.trim());
+    });
+    const table = el("table", { class: "panel-table" }, el("tr", null, ["Name", "Account", "Died", ""].map((h) => el("th", { text: h }))));
+    for (const n of res.data.names) {
+      table.append(el("tr", null, el("td", { text: n.name }), el("td", { text: n.account || "a deleted account" }), el("td", { text: when(n.at) }),
+        el("td", null, button("Release", async () => {
+          const r = await call("POST", "presence/arp/admin/dead-names/release", { name: n.name });
+          if (say(msg, r, "")) showDeadNames(section, text, n.name + " can be taken again.");
+        }))));
+    }
+    const reset = button("Reset the list", async () => {
+      if (!confirm("Release all " + res.data.total + " names? Anybody can take them again, and the list starts empty.")) return;
+      const r = await call("POST", "presence/arp/admin/dead-names/reset", { confirm: "RESET" });
+      if (say(msg, r, "")) showDeadNames(section, "", "The list is empty: " + r.data.released + " names can be taken again.");
+    }, "danger");
+    reset.disabled = !res.data.total;
+    section.append(box("CK names (" + res.data.total + ")",
+      el("p", { class: "forum-row-meta", text: "The names of the roleplay characters that died for good. Nobody can give one to a new character, on any account, until it is released here. A character that is brought back takes its name off this list." }),
+      form, msg,
+      res.data.names.length ? el("div", { class: "panel-wrap" }, table) : el("p", { class: "forum-row-meta", text: text ? "No such name on the list." : "The list is empty." }),
+      el("div", { class: "panel-actions" }, reset)));
   }
 
   // ---- the audit log ----------------------------------------------------------------------------------------

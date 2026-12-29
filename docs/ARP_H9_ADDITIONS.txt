@@ -495,10 +495,10 @@ CONTENTS
 
 4.26 THE FLASHLIGHT IN THE HAND  [docs\WEAPON_DAMAGES.txt; ORIGIN 170; ARP_Items, ARP_TS, ARP_H9Guns, ARP_H9Carry, ARP_H9Wanted]
      What     the Flashlight item gives weapon 46, a flashlight held in the right hand, as a gun's item gives its gun (held by its item with
-              arp_h9_guns_held 1). Its right click or F turns its light on and off; its left click swings it. The old flashlight (a light at the
+              arp_h9_guns_held 1). Its right click or L (the flashlight key) turns its light on and off; L takes it out of the bag first; its left click swings it. The old flashlight (a light at the
               aimed point, the TE_DLIGHT dot) is gone. A tool to the law: no licence, never fined or taken (arp_h9_law_tools).
-     You see  the flashlight in your hand and its cone of light (h9_newrenderer 1); another player holds it up beside his head. F with
-              nothing that has a light tells you once how to have one.
+     You see  the flashlight in your hand and its cone of light (h9_newrenderer 1); another player holds it up beside his head. L with
+              nothing that has a light tells you once how to have one. Every new character has one (arp_h9_starter_items).
      Switch   h9_flashlight (the game library has it), h9_customweapons; mp_flashlight (0: no hand light without it); arp_h9_law_tools.
 
 5. TEAMS, DOORS AND THE WORLD
@@ -840,8 +840,12 @@ arp.cfg and change the map. arp_h9_state lists the switches that are not at thei
   arp_h9_shielding_delay    12                     12                     live, when one is switched on
   arp_h9_shielding_fall     0                      0                      live, when one is switched on
   arp_h9_shielding_price    20000                  20000                  live
+  arp_h9_greet              0                      1                      live
+  arp_h9_radio              0                      1                      item: map change
+  arp_h9_radar              0                      1                      live
   arp_h9_turrets            0                      1                      item: map change; off: live
   arp_h9_turret_price       10000                  10000                  live
+  arp_h9_turret_pad_price   5000                   5000                   live
   arp_h9_cloak              0                      1                      item: map change; off: live
   arp_h9_cloak_time         30                     30                     live
   arp_h9_cloak_wait         30                     30                     live

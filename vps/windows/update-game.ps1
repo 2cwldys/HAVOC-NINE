@@ -18,6 +18,10 @@
   The server's name is the +hostname on h9xash_server.bat's launch line, and the release ships that file with its own name. -Apply
   reads the name before the update and puts it back after, so an update never renames the server. The same goes for the map on the
   launch line (+map): the one the server starts on stays.
+
+  The official server never lets anybody play on characters of its own when havoc9.org does not answer: arp_h9_central_local in
+  configs\arp\arp.cfg is 0 here, where the release has 1 for games at home. -Apply keeps the value there was, and writes 0 where
+  there was none.
 #>
 param(
     [switch]$Apply,
@@ -64,6 +68,15 @@ if ($Apply -and -not $Rollback -and (Test-Path -LiteralPath $bat)) {
     if ($m.Success) { $keepMap = $m.Groups[2].Value }
 }
 
+# arp.cfg's arp_h9_central_local
+$arpCfg = Join-Path $Dir 'ts\addons\amxmodx\configs\arp\arp.cfg'
+$localRe = '(?m)^([ \t]*arp_h9_central_local[ \t]+")([^"\r\n]*)(")'
+$keepLocal = '0'
+if ($Apply -and -not $Rollback -and (Test-Path -LiteralPath $arpCfg)) {
+    $m = [regex]::Match($latin1.GetString([IO.File]::ReadAllBytes($arpCfg)), $localRe)
+    if ($m.Success) { $keepLocal = $m.Groups[2].Value }
+}
+
 Write-Host "== H9XASH-Updater $($updaterArgs -join ' ')"
 & $exe @updaterArgs
 if ($LASTEXITCODE) { throw "the updater said no (exit $LASTEXITCODE); nothing was left half-done: --rollback puts the last files back" }
@@ -83,6 +96,16 @@ if ($null -ne $keepMap -and (Test-Path -LiteralPath $bat)) {
         $text = $text.Substring(0, $m.Groups[2].Index) + $keepMap + $text.Substring($m.Groups[2].Index + $m.Groups[2].Length)
         [IO.File]::WriteAllBytes($bat, $latin1.GetBytes($text))
         Write-Host "== kept this server's map: +map $keepMap (the release's h9xash_server.bat says $($m.Groups[2].Value))"
+    }
+}
+if ($Apply -and -not $Rollback -and (Test-Path -LiteralPath $arpCfg)) {
+    $text = $latin1.GetString([IO.File]::ReadAllBytes($arpCfg))
+    $m = [regex]::Match($text, $localRe)
+    if (-not $m.Success) { $text = $text.TrimEnd() + "`r`narp_h9_central_local `"$keepLocal`"`r`n" }
+    elseif ($m.Groups[2].Value -ne $keepLocal) { $text = $text.Substring(0, $m.Groups[2].Index) + $keepLocal + $text.Substring($m.Groups[2].Index + $m.Groups[2].Length) }
+    if (-not $m.Success -or $m.Groups[2].Value -ne $keepLocal) {
+        [IO.File]::WriteAllBytes($arpCfg, $latin1.GetBytes($text))
+        Write-Host "== arp_h9_central_local is $keepLocal on this server"
     }
 }
 if ($Apply) { Write-Host "== updated. Start the server with $Dir\h9xash_server.bat (it sets up the Visual C++ runtime on a PC that lacks it)." }

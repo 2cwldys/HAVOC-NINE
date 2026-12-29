@@ -4,6 +4,7 @@
     H9RadarMaker.exe <maps>               the window, with those maps loaded (dropping maps on the exe in Explorer does this)
     h9radar.exe make <maps> [options]     the command line, no window (CLI.txt)
     h9radar.exe <maps> [options]          the same
+    h9radar.exe describe <map> [--json]   the map in words: its levels, what lies over what, the ways between them, named places (AGENTS.md)
     --check                               say what it found and exit
     --selftest                            make, draw and check two small maps, then exit (what proves a built copy works)
 
@@ -47,6 +48,9 @@ def main() -> int:
     if args and args[0] == "--selftest":
         from core.selftest import run
         return 0 if run() else 1
+    if args and args[0] == "describe":
+        from core.describe import main as describe_main
+        return describe_main(args[1:])
     if args and args[0] == "make":
         from core.cli import main as cli_main
         return cli_main(args[1:])

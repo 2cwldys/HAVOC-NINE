@@ -12,8 +12,9 @@
  *   - "Watch a duel" makes a player a spectator inside that duel's instance until it is over;
  *   - both duellists are put on their marks (the info_targets h9_dojo_a and h9_dojo_b, else where they stand), healed, and held there for
  *     the duel_countdown seconds; then they fight until one of them falls. Afterwards each is back where he was, menu and all;
- *   - a duel is fought in its square (the info_targets h9_ring_a and h9_ring_b, two of its corners, any height). Who steps out of it brings
- *     both back to their marks, with "Stay in the battle" on their screens; their health stays as it is. A map without them has no square;
+ *   - duellists may go anywhere. With duel_bounds 1 a duel is fought in its square (the info_targets h9_ring_a and h9_ring_b, two of its
+ *     corners, any height): who steps out of it brings both back to their marks, with "Stay in the battle" on their screens; their health
+ *     stays as it is. A map without them has no square;
  *   - in the group room anybody may fight anybody, for practice: nothing of it is counted, not on the scoreboard, not in a career
  *     (h9_compete reads duel_brawl). A bot there walks about and fights only who has struck it;
  *   - the scoreboard has the duels won and lost. A duel between two players with havoc9.org accounts counts for their careers, by the kill
@@ -81,7 +82,7 @@ new const TAGS[][] = { "", "[No Duel] ", "[Players Only] " }
 
 new bool:g_on
 new g_cBotScores // duel_bot_scores
-new g_cOn, g_cBots, g_cCountdown, g_cAuto, g_cLimit, g_cBrawl, g_cSpar
+new g_cOn, g_cBots, g_cCountdown, g_cAuto, g_cLimit, g_cBounds, g_cBrawl, g_cSpar
 new g_type[MAX_PLAYERS + 1], Float:g_calm[MAX_PLAYERS + 1] // DUELIST and so on; nobody of the group room picks a fight with him until then
 new bool:g_asks[MAX_PLAYERS + 1] // the use key brought up his hidden menu
 new bool:g_face[MAX_PLAYERS + 1] // whom he picked he stands before: a [No Duel] bot says yes to that
@@ -138,6 +139,7 @@ public plugin_init()
 	g_cSpar = register_cvar("duel_sparring", "0")	// how many more bots duel players only, never each other: always one free
 	g_cLimit = register_cvar("duel_limit", "180")	// seconds after which a duel is a draw, 0 never
 	g_cBotScores = register_cvar("duel_bot_scores", "0")	// 1: a duel with a bot in it goes on the scoreboard too, 0: only one between two players
+	g_cBounds = register_cvar("duel_bounds", "0")	// 1: who leaves the duel's square brings both back to their marks, 0: duellists may go anywhere
 	register_cvar("duel_powerups", "0")	// 1: the players have The Specialists' powerups and slow motion on a Duel map; bots never
 	if (!g_on)
 		return
@@ -374,7 +376,7 @@ public tick()
 // Who leaves the square (the info_targets h9_ring_a and h9_ring_b, two of its corners) brings both back to their marks
 public ring()
 {
-	if (!g_ring)
+	if (!g_ring || !get_pcvar_num(g_cBounds))
 		return
 	for (new a = 1; a <= MaxClients; a++)
 	{
@@ -1131,13 +1133,6 @@ bots()
 	new players[MAX_PLAYERS], humans, num
 	get_players(players, humans, "ch")
 	get_players(players, num, "dh")
-	if (!g_botsOurs)
-	{
-		// its own fill would take ours away again (min_bots 0) or bring more
-		server_cmd("rcbot config min_bots -1")
-		server_cmd("rcbot config max_bots -1")
-		g_botsOurs = true
-	}
 	new Float:now = get_gametime()
 	if (now < g_nextBot)
 		return
@@ -1146,6 +1141,11 @@ bots()
 	want = min(want, max(MaxClients - humans - 1, 1)) // a place stays open for the next player
 	if (num < want)
 	{
+		// its own fill would take ours away again (min_bots 0) or bring more. Said with each bot: ts_matchmode sets 0 and 0 some seconds into the map,
+		// and with max_bots 0 none could be added
+		server_cmd("rcbot config min_bots -1")
+		server_cmd("rcbot config max_bots -1")
+		g_botsOurs = true
 		server_cmd("rcbot addbot")
 		g_nextBot = now + 3.0
 	}

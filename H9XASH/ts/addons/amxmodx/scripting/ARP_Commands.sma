@@ -7,6 +7,7 @@
 #include <ApolloRP_VGui>
 #include <ApolloRP_H9Pay>
 #include <ApolloRP_H9Wanted>
+#include <ApolloRP_H9Cover>
 
 new g_EmployMenu[] = "ARP_EmployMenu"
 new g_FineMenu[] = "ARP_FineMenu"
@@ -908,10 +909,10 @@ public CmdSay(id,Mode,Args[])
 		ARP_SetUserWallet(Index,ARP_GetUserWallet(Index) + Amount)
 		
 		new Name[33]
-		get_user_name(id,Name,32)
+		h9_name_for(Index,id,Name,32)
 		client_print(Index,print_chat,"[ARP] %s has given you $%d.",Name,Amount)
 		
-		get_user_name(Index,Name,32)
+		h9_name_for(id,Index,Name,32)
 		client_print(id,print_chat,"[ARP] You have given %s $%d.",Name,Amount)
 		
 		return PLUGIN_HANDLED
@@ -1167,7 +1168,7 @@ public FineHandle(id,Key)
 
 PrintPay(id,Finer,Name[33])
 {
-	get_user_name(id,Name,32)
+	h9_name_for(Finer,id,Name,32)
 	client_print(Finer,print_chat,"[ARP] %s has paid your fine.",Name)
 	
 	client_print(id,print_chat,"[ARP] You have paid the fine.")

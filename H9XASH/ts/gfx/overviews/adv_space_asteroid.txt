@@ -1,0 +1,2 @@
+// adv_space_asteroid's overview for the Strategy radar and map (tools/radar_maker, from adv_space_asteroid.bsp)
+edge 8440

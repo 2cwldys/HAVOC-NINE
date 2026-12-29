@@ -1,0 +1,112 @@
+diff --git a/menus/Main.cpp b/menus/Main.cpp
+--- a/menus/Main.cpp
++++ b/menus/Main.cpp
+@@ -306,6 +306,51 @@ public:
+ 	}
+ };
+ 
++/*
++=================
++H9: the HD textures, offered
++
++A game without them asks once, a moment after its main menu is up: _h9hd is 1 (cl_h9update.c, engine-h9-hdoffer.patch) and
++the game is linked to a havoc9.org account, as the download is for those only. Yes installs them with the updater and
++switches them on, No (and Escape) is for this run, Don't show again writes needs_hd.ini. h9_hdoffer does each of them.
++Update Game keeps its own HD textures whatever is answered here.
++=================
++*/
++class CMenuH9HdDialog : public CMenuYesNoMessageBox
++{
++public:
++	CMenuH9HdDialog() : CMenuYesNoMessageBox( false ) { }
++
++	void _Init() override
++	{
++		SetMessage( L( "HD TEXTURES\n\nThis game does not have the HD textures yet: sharper walls,\nfloors, models and skies on every map. Install them now?\n\nAbout 11 GB to download and 20 GB installed. 40 GB must be free.\nThe game closes, H9XASH-Updater installs them, and it starts again." ));
++		SetPositiveButton( L( "Yes" ), PC_OK );
++		SetNegativeButton( L( "No" ), PC_CANCEL );
++		onPositive.SetCommand( false, "h9_hdoffer yes\n" );
++		CMenuYesNoMessageBox::_Init();
++
++		never.szName = L( "Don't show again" );
++		never.SetPicture( PC_CANCEL );
++		never.bEnableTransitions = false;
++		never.onReleased.pExtra = this;
++		SET_EVENT_MULTI( never.onReleased,
++		{
++			((CMenuH9HdDialog *)pExtra)->Hide();
++			EngFuncs::ClientCmd( false, "h9_hdoffer never\n" );
++		});
++		AddItem( never );
++
++		// three in a row
++		const int y = 204;
++		yes.SetRect( 60, y, 120, UI_BUTTONS_HEIGHT );
++		no.SetRect( 230, y, 120, UI_BUTTONS_HEIGHT );
++		never.SetRect( 400, y, 200, UI_BUTTONS_HEIGHT );
++	}
++
++private:
++	CMenuPicButton never;
++};
++
+ class CMenuH9UpdateButton : public CMenuPicButton
+ {
+ public:
+@@ -565,6 +610,10 @@ private:
+ 	CMenuH9UpdateButton h9update;
+ 	CMenuH9UpdateDialog h9updateDialog;
+ 	CMenuH9RepairDialog h9repairDialog;
++	// H9: the HD textures, offered once
++	CMenuH9HdDialog h9hdDialog;
++	int	h9hdFrom = 0; // uiStatic.realTime this page has been the one in front since, 0 when it is not
++	void H9HdOffer();
+ #endif
+ 
+ 	bool bTrainMap;
+@@ -1003,6 +1052,7 @@ void CMenuMain::_Init( void )
+ 	h9update.Hide();
+ 	h9updateDialog.Link( this );
+ 	h9repairDialog.Link( this );
++	h9hdDialog.Link( this );
+ 	AddItem( h9update );
+ #endif
+ }
+@@ -1117,6 +1167,27 @@ void CMenuMain::_VidInit()
+ #endif
+ }
+ 
++#if !defined( __EMSCRIPTEN__ )
++// H9: the offer of the HD textures, when this page has been in front for a second and no game runs
++void CMenuMain::H9HdOffer()
++{
++	const char offer = EngFuncs::GetCvarString( "_h9hd" )[0];
++
++	if(( offer != '1' && offer != '2' ) || EngFuncs::GetCvarString( "_h9lnk" )[0] != '1' || CL_IsActive() || uiStatic.menu.Current() != this )
++	{
++		h9hdFrom = 0;
++		return;
++	}
++	if( !h9hdFrom )
++		h9hdFrom = uiStatic.realTime | 1;
++	if( uiStatic.realTime - h9hdFrom < 1000 )
++		return;
++	h9hdFrom = 0;
++	EngFuncs::ClientCmd( false, "h9_hdoffer shown\n" );
++	h9hdDialog.Show();
++}
++#endif
++
+ void CMenuMain::Think()
+ {
+ 	const bool connected = CL_IsActive();
+@@ -1136,6 +1207,9 @@ void CMenuMain::Think()
+ 			console.Hide();
+ 	}
+ 
++#if !defined( __EMSCRIPTEN__ )
++	H9HdOffer();
++#endif
+ 	CMenuFramework::Think();
+ }
+ 

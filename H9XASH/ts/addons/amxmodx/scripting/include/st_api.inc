@@ -830,7 +830,7 @@ native st_seat_busy(bot);
 #define ST_VEH_TANK     1
 #define ST_VEH_APC      2
 #define ST_VEH_TRUCK    3
-#define ST_VEH_BUGGY    4   // the light buggy (M3's third pass): driver and a gunner on its MG, both seats open
+#define ST_VEH_BUGGY    4   // the light buggy (M3's third pass): driver, a gunner on its MG and a passenger beside the driver, all seats open
 #define ST_VEH_ARTY     5   // the self-propelled artillery (8.4): deploys, fires on an arc at its gunner's aim or the side's marks
 #define ST_VEH_HELI     6   // the helicopter (M4, reTS TYPE_HELI h9_veh_heli)
 #define ST_VEH_WALKER   7   // the Mech walker (8.5): st_mech.amxx's h9_veh_walker, no reTS entity; its pilot is a player wearing the Mech
@@ -853,6 +853,12 @@ native st_vehicle_spawn(const type[], side, const Float:origin[3], Float:yaw = 0
 
 /** Takes a vehicle away now (a wreck too), its crew put out beside it first. 1 when ent was a vehicle. */
 native st_vehicle_despawn(ent);
+
+/**
+ * A vehicle that was made neutral (side 0) goes to a side: 1 when it is that side's now, 0 when it is another side's, or in another side's hands. A
+ * neutral one is also the side's whose crew sits in it, and nobody's again a minute after the last one left. Not a walker, not a wreck.
+ */
+native st_vehicle_claim(ent, side);
 
 /** The highest handle in the table (handles run 1 to it); 0 for none. */
 native st_vehicle_max();
