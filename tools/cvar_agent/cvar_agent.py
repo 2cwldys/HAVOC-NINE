@@ -25,31 +25,31 @@ sys.dont_write_bytecode = True
 from core import agent as agent_mod  # noqa: E402
 from core import configs, runtime  # noqa: E402
 from core.meaning import running_embedder  # noqa: E402
+from core.look import Look  # noqa: E402
 from core.paths import as_game_root, save_setting  # noqa: E402
 from core.service import Service  # noqa: E402
 
 
-def confirm_and_apply(service: Service, plan) -> int:
-    print(plan.text())
+def confirm_and_apply(service: Service, plan, look: Look) -> int:
+    look.show(plan.text())
     try:
-        answer = input("Type yes to write it: ")
+        answer = look.ask("write it?", "Type yes to write it: ")
     except EOFError:
         answer = ""
     if answer.strip().lower() != "yes":
         service.plans.pop(plan.id, None)
-        print("Nothing was written.")
+        look.show("Nothing was written.")
         return 1
-    print(service.apply(plan.id))
+    look.show(service.apply(plan.id))
     return 0
 
 
-def chat(service: Service) -> int:
+def chat(service: Service, look: Look) -> int:
     helper = agent_mod.Agent(service)
-    print("HAVOC 9 cvar helper. Ask about a setting, or: set NAME VALUE, undo, status, quit.")
-    print("The local model is %s." % ("running" if running_embedder() else "not running: search by words only"))
+    look.banner(running_embedder() is not None)
     while True:
         try:
-            q = input("\n> ").strip()
+            q = look.ask().strip()
         except (EOFError, KeyboardInterrupt):
             print()
             return 0
@@ -59,13 +59,13 @@ def chat(service: Service) -> int:
             return 0
         try:
             if q.lower() == "status":
-                print(service.status_text())
+                look.show(service.status_text())
                 continue
             reply = helper.ask(q)
             if reply.text:
-                print(reply.text)
+                look.show(reply.text)
             if reply.plan:
-                confirm_and_apply(service, reply.plan)
+                confirm_and_apply(service, reply.plan, look)
         except configs.Refused as e:
             print("Not done: %s" % e)
         except (OSError, ValueError) as e:
@@ -117,16 +117,17 @@ def main(argv=None) -> int:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
     a = parser().parse_args(argv)
+    look = Look()
     game, docs = getattr(a, "game", None), getattr(a, "docs", None)
     try:
         if a.command == "install":
-            return runtime.install(a.yes, a.from_dir)
+            return runtime.install(a.yes, a.from_dir, say=look.show)
         if a.command == "remove":
-            return runtime.remove()
+            return runtime.remove(look.show)
         if a.command == "stop":
-            return runtime.stop()
+            return runtime.stop(look.show)
         if a.command == "start":
-            return runtime.start(game, docs, a.port, a.web_port, not a.no_model, not a.no_web)
+            return runtime.start(game, docs, a.port, a.web_port, not a.no_model, not a.no_web, say=look.show)
         if a.command == "use":
             root = as_game_root(a.folder)
             if root is None:
@@ -144,31 +145,31 @@ def main(argv=None) -> int:
             web.run(a.port, game, docs)
             return 0
         if a.command == "status":
-            runtime.status()
-            print(Service(game, docs).status_text())
+            runtime.status(look.show)
+            look.show(Service(game, docs).status_text())
             return 0
         service = Service(game, docs)
         service.refresh()
         if a.command == "search":
-            print(service.search_text(" ".join(a.words)))
+            look.show(service.search_text(" ".join(a.words)))
         elif a.command == "ask":
             reply = agent_mod.Agent(service).ask(" ".join(a.words))
             if reply.text:
-                print(reply.text)
+                look.show(reply.text)
             if reply.plan:
-                return confirm_and_apply(service, reply.plan)
+                return confirm_and_apply(service, reply.plan, look)
         elif a.command == "get":
-            print(service.get_text(a.name))
+            look.show(service.get_text(a.name))
         elif a.command == "current":
-            print(service.current_text(a.name))
+            look.show(service.current_text(a.name))
         elif a.command == "read":
-            print(service.read_text(a.file, a.line, a.count))
+            look.show(service.read_text(a.file, a.line, a.count))
         elif a.command == "set":
-            return confirm_and_apply(service, service.plan_set(a.name, a.value, a.file, a.map))
+            return confirm_and_apply(service, service.plan_set(a.name, a.value, a.file, a.map), look)
         elif a.command == "undo":
-            return confirm_and_apply(service, service.plan_undo())
+            return confirm_and_apply(service, service.plan_undo(), look)
         elif a.command == "chat":
-            return chat(service)
+            return chat(service, look)
         return 0
     except (ValueError, OSError) as e:        # configs.Refused is a ValueError
         print("Not done: %s" % e)

@@ -27,7 +27,7 @@ sys.dont_write_bytecode = True
 TOOL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TOOL))
 
-from core import agent, configs, mcp, meaning, runtime, web  # noqa: E402
+from core import agent, configs, look, mcp, meaning, runtime, web  # noqa: E402
 from core.paths import as_game_root, repo_root  # noqa: E402
 from core.service import Service  # noqa: E402
 
@@ -604,6 +604,35 @@ class Processes(Sandbox):
             runtime.stop(said.append)
             self.assertIn("left alone", "\n".join(said))
             self.assertIsNone(sleeper.poll())
+
+
+class Terminal(Sandbox):
+    """The colours and frames of core/look.py."""
+
+    CODES = re.compile(r"\x1b\[[\d;]*[A-Za-z]")
+
+    def test_painting_changes_no_word(self):
+        for text in (self.service.search_text("fall damage"), self.service.get_text("h9_realfall"), self.service.current_text("h9_realfall"),
+                     self.service.plan_set("h9_realfall", "0").text(), self.service.status_text()):
+            painted = look.Look(True, 60).paint(text)
+            self.assertIn("\x1b[", painted)
+            self.assertEqual(self.CODES.sub("", painted).split(), text.split())
+            self.assertEqual(look.Look(False, 60).paint(text), text)
+
+    def test_long_descriptions_stay_in_the_window(self):
+        text = "h9_x [cvar, server]\n    " + "many short words " * 30 + "\n    source: CVARS.md:1"
+        rows = self.CODES.sub("", look.Look(True, 60).paint(text)).split("\n")
+        self.assertLessEqual(max(map(len, rows)), 60)
+        self.assertTrue(all(r.startswith("    ") for r in rows[1:]))
+
+    def test_a_pipe_or_no_color_stays_plain(self):
+        class Screen(io.StringIO):
+            def isatty(self):
+                return True
+        self.assertFalse(look.can_colour(io.StringIO()))
+        os.environ["NO_COLOR"] = "1"
+        self.addCleanup(os.environ.pop, "NO_COLOR", None)
+        self.assertFalse(look.can_colour(Screen()))
 
 
 class Scripts(unittest.TestCase):

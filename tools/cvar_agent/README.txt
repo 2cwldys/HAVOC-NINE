@@ -91,6 +91,7 @@ GOOD TO KNOW
 * remove.cmd deletes only what install made. Your settings, logs and config backups stay in the data folder.
 * A short question ("turn off fall damage") works best, with and without the model. In a long story it finds the setting less
   often; the model helps most there.
+* The terminal shows it in colour. For plain text set the environment variable NO_COLOR to 1; into a file or a pipe it is always plain.
 * If a question finds nothing, try the game's own words (round, respawn, renderer, roleplay), or part of a cvar name.
 * MCP clients (AI programs) can use the same tools: see AGENTS.md.
 

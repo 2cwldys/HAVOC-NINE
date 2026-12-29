@@ -54,6 +54,7 @@ Use a full path to `cvar_agent.py` when the client does not start in the reposit
 | `core/mcp.py`, `core/mcp_protocol.py` | the MCP server |
 | `core/meaning.py` | search by meaning with the local model, and how its order is mixed with that of the words |
 | `core/agent.py`, `core/web.py` | the question flow; the page |
+| `core/look.py` | colours, banner and typing frame of the terminal; the tools' texts themselves stay plain |
 | `core/runtime.py` | pinned downloads, install, remove, start, stop, status |
 | `tests/` | `test_cvar_agent.py`; `questions.json` (search was tuned on it), `questions_holdout.json` (never tuned on) |
 
