@@ -3723,6 +3723,21 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * The other side gets none of it: the server sends health and who commands to one's own side only (delta.lst: health).
   * cl_h9_st_plates 1; 0: TS's green names and dots, and the server's line under the crosshair.
 
+15.2c The side mark on soldiers (client.dll h9_sidemark.cpp, h9_sidemark_calc.h; dlls\h9_sentside.h; cl_h9_st_sidemark)
+  * Players, bots and AI soldiers wear a cloth in their side's colour, each side in another place of the body, so that nobody has to tell
+    the colours apart: side 1 a band round each upper arm, side 2 a sash from the left shoulder to the right hip, before and behind, side 3
+    a band round the head, side 4 a band round each thigh, the zones' neutral defenders a pale belt round the chest.
+  * It is cut out of the model's own triangles as it is first seen (h9_bonenames.h: English and Italian bones), so it fits every uniform and
+    needs no new model; farther than 400 units a ring of 24 or 32 triangles a piece stands in for it. A model without the bones wears none.
+  * It gives nobody away: it is drawn with the solid things and hidden by whatever hides him, in the light he stands in (none in the
+    dark) and in the map's fog; who is cloaked, or the faint body of a scan, wears none. The dead wear none: a mark is a living man. Nobody
+    sees his own in first person. People in vehicles' seats wear it, the AI figures there do not.
+  * The server says an AI soldier's side in his colormap (as 15.10j does for buildings), on h9_st_ maps, while he lives and has no colours
+    of his own. With an older server AI soldiers have no mark; players and bots do.
+  * cl_h9_st_sidemark 1; 0: none. With 64 marked men in view it costs about 0.8 ms of a 13.4 ms frame (measured on
+    Rustwater). The map's name is asked for once a frame: asked for every man (H9Strategy_OnMap) it cost 2 ms by itself.
+  * Tests: sidemark_test, tools\strategy\st_sidemark.test.mjs.
+
 15.3 The radar (top right) (SETTLED in intent)
   * A round radar at the top right of the screen, turning with the player. It shows a radius of
     cl_h9_st_radar_range (4000) units, and the zoom key steps it through 2000, 4000 and 8000.
@@ -4997,6 +5012,7 @@ countdown.
 18.10a Client cvars (each player's own, saved in his config)
   cl_h9_st_markers             1      world markers: 1 glow and icons, 2 icons only, 0 off (15.2)
   cl_h9_st_plates              1      name plates over one's side (15.2b)
+  cl_h9_st_sidemark            1      the side's cloth on soldiers (15.2c)
   cl_h9_st_teamcolors          1      vehicles and buildings in their team's own colour (15.10j); 0 as shipped
   cl_h9_ui_opacity             1      how solid the panels are, 0.3 to 1; text and bars stay solid
   cl_h9_heli_sounds            1      the helicopters' turbine, hurt engine and warning tone (8.25)
