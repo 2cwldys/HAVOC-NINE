@@ -4381,6 +4381,7 @@ countdown.
   st_vdmg_bullet_armour        0.10   bullet damage to armoured vehicles                              live
   st_vdmg_bullet_light         0.5    bullet damage to the buggy and transport helicopter             live
   st_arty_deploy               6      seconds to deploy the artillery                                 live
+  st_veh_ai_men_reach          2000   how far an AI gunner's MG shoots at men (3500 at the rest)      live
   st_arty_drive_pack           1      W or S held by a person at the wheel packs it up                live
   st_arty_min                  2000   artillery minimum range                                         live
   st_arty_max                  10000  artillery maximum range                                         live

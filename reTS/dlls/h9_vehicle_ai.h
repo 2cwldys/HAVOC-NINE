@@ -565,6 +565,7 @@ void CH9Vehicle::AiGunScan()
 		return;
 	const bool cannon = T().weapons[w[0]].kind == WPN_CANNON;
 	const Vector eye = World(TurnYaw(T().gunPivot, T().turretPivot, m_tu.yaw));
+	const float menReach = StCvar("st_veh_ai_men_reach", 2000);
 	// what it could take, and its own side's men on foot (friends), sorted out below
 	const int MOST = 48;
 	CBaseEntity* could[MOST];
@@ -612,6 +613,8 @@ void CH9Vehicle::AiGunScan()
 		else
 			continue;
 		const Vector at = (e->pev->absmin + e->pev->absmax) * 0.5f;
+		if (!GunnerReaches((at - eye).Length(), kind, cannon, menReach))
+			continue;
 		if (!SightReach(SightOf(AiSight(), kind == GUN_INFANTRY), (at - eye).Length()) || SmokeHides(eye, at))
 			continue; // the haze, or a tank's smoke, hides it from a player as well
 		TraceResult tr;

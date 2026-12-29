@@ -516,6 +516,9 @@ static void TestReplanAndGunner()
 	}
 	// the gunner
 	Expect(GunnerScore(1000, GUN_VEHICLE, true) < GunnerScore(800, GUN_INFANTRY, true), "the cannon goes for a vehicle before nearer infantry");
+	Expect(GunnerReaches(1900, GUN_INFANTRY, false, 2000) && !GunnerReaches(2100, GUN_INFANTRY, false, 2000), "an MG takes men within their reach only");
+	Expect(GunnerReaches(3400, GUN_VEHICLE, false, 2000) && GunnerReaches(3400, GUN_INFANTRY, false, 0) && GunnerReaches(5000, GUN_INFANTRY, true, 2000) &&
+		!GunnerReaches(3600, GUN_VEHICLE, false, 0), "a vehicle, a cannon, and 0 are by the gun's own reach");
 	Expect(GunnerScore(1000, GUN_INFANTRY, false) < GunnerScore(800, GUN_VEHICLE, false), "an MG goes for infantry before a nearer vehicle");
 	Expect(GunnerFires(2.0f, GUN_SETTLE, true, 2000) && !GunnerFires(2.0f, GUN_SETTLE * 0.5f, true, 2000), "laid and settled it fires; not before");
 	Expect(!GunnerFires(3.0f, 1.0f, true, 2000) && GunnerFires(3.0f, 1.0f, false, 2000), "the cannon wants 2.5 degrees, an MG 5");
