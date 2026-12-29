@@ -22375,6 +22375,12 @@ public task_wave_tick()
 			}
 		}
 
+		if (g_state != ST_LIVE && equal(g_mode_name, "strategy"))
+		{
+			wait_panel_close(id);
+			continue;       // the battle is decided: "RESPAWN WAVE IN 3s" stood under who won, and no wave comes
+		}
+
 		new bool:waiting = g_revive_pending[id] || joining;
 		new bool:officer = (class_is_officer(id) && is_user_alive(id) && !g_elim[id]);
 		// tsm_show_reinforce: a living player of a side that has a wave clock sees it too, as the Officer does, and so does a teammate
