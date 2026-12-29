@@ -28,6 +28,8 @@ inline const Layer& LayerOf(int c)
 	return l[c >= 0 && c < CLASSES ? c : RIFLE];
 }
 
+const int OP_FARFIRE = 18;           // H9StNote's: a sentry's or a tower's fire (st_farfire.inc ST_FF_OP)
+const float STATIC_LOUD = 0.7f;      // they fire for as long as they see somebody: not as loud as a man's gun
 const float NEAR_GUN = 1250.0f;      // where a hand gun's own sound ends (ATTN_NORM 0.8)
 const float BLAST_ATTN = 0.35f;      // an explosion's own sound while the layer is on (TS's 0.2 is as crisp at 4000 units as at 400)
 const float SOUND_SPEED = 13500.0f;  // units a second (an inch a unit)
