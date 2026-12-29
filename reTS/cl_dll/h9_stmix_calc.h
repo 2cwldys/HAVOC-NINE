@@ -11,7 +11,7 @@
 
 namespace h9mix
 {
-enum Class { OTHER = 0, OWN_GUN, GUN, BLAST, FAR_FIRE, ENGINE, IMPACT, STEP, OWN_STEP, RADIO, NOTICE, AMBIENCE, CLASSES };
+enum Class { OTHER = 0, OWN_GUN, GUN, BLAST, FAR_FIRE, ENGINE, IMPACT, STEP, OWN_STEP, RADIO, NOTICE, AMBIENCE, FRAG, CLASSES };
 
 struct Row
 {
@@ -36,6 +36,7 @@ inline const Row& Of(Class c)
 		{1.25f, 0.0f, 0.0f, 0.0f, 1.0f},   // RADIO
 		{1.0f, 0.0f, 0.0f, 0.0f, 0.7f},    // NOTICE
 		{1.0f, 0.05f, 0.0f, 0.6f, 0.5f},   // AMBIENCE
+		{3.0f, 0.1f, 0.1f, 0.0f, 0.9f},    // FRAG
 	};
 	return k[c >= 0 && c < CLASSES ? c : OTHER];
 }
@@ -62,6 +63,8 @@ inline Class Sort(const char* file, int channel, bool mine)
 		return FAR_FIRE;
 	if (starts("h9/imp/") || starts("weapons/ric") || starts("h9/crack/"))
 		return IMPACT;
+	if (starts("h9/frag/bounce") || starts("weapons/grenbounce"))
+		return FRAG; // one landing near is a warning, and TS plays it at a quarter
 	if (starts("player/pl_"))
 		return mine ? OWN_STEP : STEP;
 	if (starts("explo/") || starts("weapons/explode") || has("_impact.wav") || has("explode.wav") || has("collapse"))

@@ -2615,7 +2615,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     man's steps at 300 units were 22 dB under the guns.
   * NOW (cl_h9_st_mix 1, h9_st_ maps) each sound has a gain by what it is, sorted by its file: a trim of its own; its share of a cut while the loud
     ones together are over a budget (BUDGET 0.28 rms; it comes in 0.02 s, goes in 0.35; the own gun takes half as much of it as the others', steps and
-    the radio none); and its duck while the radio speaks (guns to a quarter). Steps of others are 5 dB up near by. No limit on the number of
+    the radio none); and its duck while the radio speaks (guns to a quarter). Steps of others are 5 dB up near by. A frag that lands (TS plays it at a
+    quarter) is three times as loud: it is a warning. No limit on the number of
     voices: the budget does its work, and nothing vanishes.
   * How: Xash3D's sound interface (HUD_GetSoundInterface, version 1) asks the client how loud each sound is. On other maps and with 0 the engine is
     given no function and does all itself. The menu's sounds, voice chat and music do not pass here.
@@ -2633,6 +2634,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
       engines                                                -21 / -24
       impacts                                   -20 / -25                              -20 / -29
       others' steps                 -30 / -26   -30 / -26    -28 / -27    -29 / -27    -30 / -26
+      a frag landing near                       -31 / -22                              -31 / -23
       own steps                     -29 / -32   -29 / -34    -29 / -32                 -29 / -39
       the radio                                                                        -21 / -19
       ambience                      -31 / -31   -31 / -33    -31 / -32    -31 / -31    -31 / -36

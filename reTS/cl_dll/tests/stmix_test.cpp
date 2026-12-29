@@ -24,7 +24,7 @@ int main()
 		{"h9/vehicles/vehicle_explode.wav", 4, false, BLAST}, {"h9/vehicles/cannon_reload.wav", 3, false, OTHER},
 		{"player/pl_dirt1.wav", 4, false, STEP}, {"player/pl_dirt1.wav", 4, true, OWN_STEP}, {"player/headshot1.wav", 4, false, OTHER},
 		{"h9/strategy/radio/1_lost_a.wav", 612, true, RADIO}, {"h9/strategy/note_info.wav", 0, true, NOTICE}, {"h9/strategy/lance_beam.wav", 6, false, OTHER}, {"h9/strategy/zone_taken.wav", 0, true, NOTICE}, {"h9/strategy/collapse.wav", 6, false, BLAST},
-		{"h9/weather/sand.wav", 6, false, AMBIENCE}, {"h9/far/rifle.wav", 610, false, FAR_FIRE}, {"h9/imp/earth1.wav", 6, false, IMPACT}, {nullptr, 0, false, OTHER}};
+		{"h9/weather/sand.wav", 6, false, AMBIENCE}, {"h9/far/rifle.wav", 610, false, FAR_FIRE}, {"h9/frag/bounce2.wav", 2, false, FRAG}, {"h9/frag/pin.wav", 1, true, OTHER}, {"h9/imp/earth1.wav", 6, false, IMPACT}, {nullptr, 0, false, OTHER}};
 	for (const auto& s : sorts)
 		Expect(Sort(s.file, s.channel, s.mine) == s.is, s.file ? s.file : "no file");
 
@@ -68,7 +68,7 @@ int main()
 	for (int c = 0; c < CLASSES; c++)
 	{
 		const Row& r = Of((Class)c);
-		Expect(r.trim > 0.2f && r.trim <= 2 && r.share >= 0 && r.share <= 1 && r.duck > 0.1f && r.duck <= 1 && r.loud >= 0 && r.fades >= 0, "the table's bounds");
+		Expect(r.trim > 0.2f && r.trim <= 3 && r.share >= 0 && r.share <= 1 && r.duck > 0.1f && r.duck <= 1 && r.loud >= 0 && r.fades >= 0, "the table's bounds");
 	}
 	printf("his gun: alone x%.2f, two others x%.2f, eight x%.2f; the others' x%.2f, x%.2f\n", alone, two, eight, twoG, eightG);
 	printf("stmix: %d checks, %d bad\n", s_checks, s_bad);

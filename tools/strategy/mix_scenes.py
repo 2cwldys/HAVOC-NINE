@@ -189,6 +189,8 @@ def fight(seed=2, dur=14):
         guns(r, out, "others' guns", f"g{i}", f"h9/{name}/fire.wav", gap, at, 0.3, dur - 1, int(r.integers(4, 9)), 1.3)
     impacts(r, out, 0.5, dur - 1, 9)
     blast(r, out, 4.0, (520, 35))
+    for i, t in enumerate((7.4, 7.75, 7.95)):  # one that lands beside him
+        out.append(Sound(t, "a frag landing", f"h9/frag/bounce{i + 1}.wav", 0.25, 0.8, (220, 40)))
     blast(r, out, 9.3, (900, -60))
     steps(out, "others' steps", (300, 150), 1, dur - 1)
     steps(out, "own steps", (0, 0), 6, 8, True)
@@ -256,7 +258,7 @@ SCENES = [("1 alone at the base", base), ("2 firefight at 600", fight), ("3 besi
 
 # --------------------------------------------------------------------------------------------------------- the mixer
 LAYER = {"own gun": "OWN_GUN", "others' guns": "GUN", "vehicles' guns": "GUN", "explosions": "BLAST", "far fire": "FAR_FIRE", "engines": "ENGINE", "impacts": "IMPACT",
-         "others' steps": "STEP", "own steps": "OWN_STEP", "radio": "RADIO", "notices": "NOTICE", "ambience": "AMBIENCE"}
+         "others' steps": "STEP", "own steps": "OWN_STEP", "radio": "RADIO", "notices": "NOTICE", "ambience": "AMBIENCE", "a frag landing": "FRAG"}
 
 
 def numbers():
@@ -347,7 +349,7 @@ def main():
               f"{100 * (np.abs(full * a.volume) > 1).any(0).mean():.2f}% of the time (at volume 1: {100 * (np.abs(full) > 1).any(0).mean():.2f}%)")
         for name, st in sorted(layers.items(), key=lambda v: -lufs(v[1])):
             more = ""
-            if name in ("radio", "others' steps"):
+            if name in ("radio", "others' steps", "a frag landing"):
                 more = f"   heard over the rest: {clarity(st, full - st, SPEECH if name == 'radio' else STEP):.2f}"
             print(f"  {name:16s} {lufs(st * a.volume):6.1f} LUFS  peak {db(np.abs(st).max() * a.volume):+6.1f}{more}")
         if a.out:
