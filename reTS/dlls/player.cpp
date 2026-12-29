@@ -62,6 +62,7 @@
 #define H9UINFO_SERVER
 #include "h9_uinfo.h" // H9UInfo_Announce: this server reads the packed userinfo key _h9f
 #include "h9_parachute.h" // H9 Strategy: H9Para_PreThink
+#include "h9_soldier.h" // H9 Strategy: the infantry's movement
 #include "h9_leghit_calc.h" // H9: what share of a hit the legs take
 #include "ts_weapon_info.h" // TS_StrategyToolsHere
 
@@ -1867,7 +1868,7 @@ void CBasePlayer::Jump()
 	// flip landing prone (backward = on feet). If it takes, the normal jump is skipped. GoWheel had no
 	// caller here, so the double-jump did nothing.
 	// H9 carry weight (ARP_H9Carry, the physics key h9ns): too heavily loaded for the flip; the plain jump below goes on
-	if (FBitSet(m_afButtonPressed, IN_JUMP) && !H9NoStunts(edict()) && m_TSStunt.GoWheel())
+	if (FBitSet(m_afButtonPressed, IN_JUMP) && !H9NoStunts(edict()) && !H9Soldier_NoStunts(this) && m_TSStunt.GoWheel())
 		return;
 
 	// jump velocity is sqrt( height * gravity * 2)
@@ -1940,7 +1941,8 @@ void CBasePlayer::Duck()
 	// GoRoll had ZERO callers, so the move was dead code (= the "double-jump does nothing" bug). If the
 	// roll doesn't take (too slow / stunt active / cooldown), fall back to the plain duck-transition
 	// animation (goduck) while starting to duck.
-	if ((m_afButtonPressed & IN_DUCK) && m_TSStunt.GoRoll(0x30))
+	// (H9 Strategy: no dive-roll from a run there; whoever comes down hard still rolls)
+	if ((m_afButtonPressed & IN_DUCK) && H9Soldier_MayRoll(this, m_TSStunt.m_flRollNextTime) && m_TSStunt.GoRoll(0x30))
 		return;
 	if ((pev->button & IN_DUCK) && !FBitSet(pev->flags, FL_DUCKING))
 		m_TSAnim.Animate(this, TSA_DUCK);
@@ -2067,6 +2069,7 @@ void CBasePlayer::PreThink()
 	H9MechJump(this);
 	H9Veh_Spectate(this); // H9 Strategy: he watches somebody in a vehicle (h9_vehicle.cpp)
 	H9Para_PreThink(this); // H9 Strategy: the parachute (h9_parachute.cpp)
+	H9Soldier_PreThink(this); // H9 Strategy: the infantry's movement (h9_soldier.cpp)
 
 	if (g_fGameOver)
 		return; // intermission or finale

@@ -9754,6 +9754,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       stands for up to 2.4 seconds to fire, then
                                       goes on; 0: it fires as it runs
                                       (rcbot_mm.dll)
+ rcbot_st_march            1          1: on Strategy's maps, with st_move 1, bots
+                                      sprint with nobody near, crouch to fire
+                                      from 600 units off and lie down where they
+                                      are posted; 0: they run and stand. No
+                                      stunts either way (rcbot_mm.dll)
  rcbot_st_detour           1          1: on Strategy's maps bots walk round
                                       buildings and parked vehicles that stand
                                       in their way; 0: straight on, as before
@@ -10071,6 +10076,29 @@ st_side4_picture          ""         the same, side 4
                                       their cone; 0: attack2 is TS's
  st_aim_bots               1          the share of that wider cone a running bot
                                       has (it never aims); 0: none
+ st_reach                  1          Strategy: 1: sniper rifles' rounds carry
+                                      32768 units, rifles' and machine guns'
+                                      16384; 0: TS's 8192 (docs\STRATEGY.txt
+                                      10.2m)
+
+ THE INFANTRY'S MOVEMENT  (mp.dll; configs\ts_strategy.cfg;
+ docs\STRATEGY.txt 10.6)
+
+ st_move                   0          1: on a Strategy map nobody wall jumps,
+                                      climbs walls, dives, cartwheels or
+                                      superjumps; +speed sprints, +alt1 lies
+                                      down; 0: TS's movement
+ st_move_run               260        units a second, class speed 1.00
+ st_move_sprint            365        the same, sprinting
+ st_move_stamina           7          seconds a full breath lasts; 0: no sprint
+ st_move_rest              8          seconds until all of it is back
+ st_move_crawl             60         units a second, lying
+ st_move_pause             1.2        seconds from getting up until he can lie
+                                      down again
+ st_move_crouch            0.75       times an army gun's cone and kick,
+                                      crouched and still
+ st_move_prone             0.55       times an army gun's cone and kick,
+                                      lying and still
 
  THE VEHICLES' SHOT EFFECTS  (st_vfx.amxx; configs\ts_strategy.cfg;
  docs\STRATEGY.txt 8.12)

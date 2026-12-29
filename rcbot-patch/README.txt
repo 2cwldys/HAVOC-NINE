@@ -87,6 +87,7 @@ with this install -- with additive changes:
  32. min_bots -1 and max_bots -1 leave the bots to the plugin, also after a map change; max_bots -1 kicks nobody as a player joins (see CHANGE 59)
  33. Strategy: bots walk round buildings, stand to fire at the body they see, and burst by the army guns' spread (see CHANGE 63)
  34. Strategy: a bot of a player's squad stands at a place of its own about him and shoots first at whom he shoots at (see CHANGE 65)
+ 35. Strategy with the infantry's own movement (st_move 1): no stunts; a sprint on the way, a crouch to fire, lying down at a post (see CHANGE 66)
 
 Win32, MetaMod Release, MSVC v145.
 
@@ -1807,7 +1808,22 @@ h9_st_rustwater, 7 minutes each, together with the AI commander's changes of the
 About half of the rounds still end in a building: most of them just passed a man crouching at a sandbag wall. Kills are too few and too uneven to
 say that either side got better at them.
 Not tried with real players.
-=======
+
+===============================================================================
+CHANGE 66: STRATEGY -- THE INFANTRY'S MOVEMENT (in src\ alone, no .patch of its own yet)
+===============================================================================
+
+    bot_march.h (new; every rule); CBot::MarchMove (bot.cpp), the last word before the command goes to the engine; rcbot_st_march (dll.cpp,
+    rcbot_meta_api.cpp)
+
+mp.dll's st_move 1 (docs\STRATEGY.txt 10.6) takes TS's stunts off a Strategy map and gives a sprint (IN_RUN) and lying down (+alt1). A bot presses the stunt
+key for nothing else there, whatever asked for it. With rcbot_st_march 1 it sprints when it has seen no enemy and taken no hit for 2.5 seconds and runs
+straight ahead, from 70 per cent of its breath down to 5; it crouches when it stands to fire (CHANGE 63) at a man from 600 units off; and it lies down
+where it is posted, from 900. What gets it up again, and where it does not lie down, is in bot_march.h. With st_move 0 all of it is as before.
+
+Tested: test_bot_march.cpp (22 checks, 0 failed).
+
+===============================================================================
 CHANGE 57: BARE HANDS ARE NOT RELOADED (rcbot-ts-barehands.patch)
 ===============================================================================
 
@@ -1878,6 +1894,7 @@ an Anti-Tank Gun's gun. The one at a gun first, then the driver, then a passenge
 How far a bot misses goes with the size of what it aims at, and that was the whole vehicle: it sprayed the tank and hit nobody. It is a man's size now.
 With an mp.dll from before it, CHANGE 60 stays as it was.
 
+===============================================================================
 CHANGE 65: STRATEGY -- WITH THE LEADER OF ITS SQUAD (rcbot-ts-squad.patch)
 ===============================================================================
 

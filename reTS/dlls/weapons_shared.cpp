@@ -219,6 +219,8 @@ void CBasePlayerWeapon::ItemPostFrame()
 		return;
 	}
 
+	gun->HandsFrame(); // H9 Strategy: his hands are taken while he sprints, lies down or gets up
+
 	// H9 Strategy: attack2 on an army gun aims it, and is no attack to anything below
 	int buttons = m_pPlayer->pev->button;
 	if (gun->AimFrame())

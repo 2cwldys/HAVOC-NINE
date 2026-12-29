@@ -33,6 +33,7 @@
 #include "h9_aim.h" // H9 Strategy: the aim's bits (common/)
 #include "ts_gun.h" // CTSGun — predicted client-side so its viewmodel anims stick (step 3b)
 #include "h9_vehicle_view.h" // H9Veh_InSeat: a vehicle's crew fires the vehicle's guns, not his own
+#include "h9_soldier_view.h" // H9 Strategy: H9Soldier_Predict
 #include "h9_blade_hud.h" // H9: the katana's directional fight
 
 // Pool of client side entities/entvars_t
@@ -835,8 +836,8 @@ void HUD_WeaponsPostThink(local_state_s* from, local_state_s* to, usercmd_t* cmd
 	player.pev->weaponanim = from->client.weaponanim;
 	player.pev->viewmodel = from->client.viewmodel;
 	player.m_flNextAttack = from->client.m_flNextAttack;
-	player.m_flNextAmmoBurn = from->client.fuser2;
-	player.m_flAmmoStartCharge = from->client.fuser3;
+	// (H9: fuser2 and fuser3 are not HL's egon here, which TS has not: the movement's own, pm_shared/h9_soldiermove.cpp)
+	H9Soldier_Predict(to->client.iuser4, to->client.fuser3, (to->client.flags & FL_DUCKING) != 0, from->client.velocity);
 	// clientdata.iuser4 carries the stunt flags (pev->iuser4), which the stunt prediction reads. The
 	// powerup bits ride vuser1.y: TS 3.0's UpdateClientData (0xa0475) sends (float)m_iPowerups there and
 	// client.dll (0x10003949) reads it into the predicted player.
@@ -921,8 +922,6 @@ void HUD_WeaponsPostThink(local_state_s* from, local_state_s* to, usercmd_t* cmd
 	to->client.fov = player.m_iFOV;
 	to->client.weaponanim = player.pev->weaponanim;
 	to->client.m_flNextAttack = player.m_flNextAttack;
-	to->client.fuser2 = player.m_flNextAmmoBurn;
-	to->client.fuser3 = player.m_flAmmoStartCharge;
 	to->client.maxspeed = player.pev->maxspeed;
 
 	//HL Weapons
@@ -1097,18 +1096,6 @@ void HUD_WeaponsPostThink(local_state_s* from, local_state_s* to, usercmd_t* cmd
 	if (to->client.m_flNextAttack < -0.001)
 	{
 		to->client.m_flNextAttack = -0.001;
-	}
-
-	to->client.fuser2 -= cmd->msec / 1000.0;
-	if (to->client.fuser2 < -0.001)
-	{
-		to->client.fuser2 = -0.001;
-	}
-
-	to->client.fuser3 -= cmd->msec / 1000.0;
-	if (to->client.fuser3 < -0.001)
-	{
-		to->client.fuser3 = -0.001;
 	}
 
 	// client.dll 0x10004083: on a first prediction the spread accumulator recovers by a tenth of the

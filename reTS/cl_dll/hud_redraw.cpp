@@ -25,6 +25,7 @@
 #include "h9_weather.h" // H9Weather_DrawHud
 #include "h9_implantfx.h" // H9ImplantFx_DrawScreen
 #include "h9_parachute_view.h" // H9Para_DrawScreen
+#include "h9_soldier_view.h" // H9Soldier_DrawScreen
 #include "h9_medpack_fx.h" // H9Medpack_DrawScreen
 #include "h9_rage.h" // H9Rage_DrawScreen
 #include "h9_commander_view.h" // H9Commander_IsUp: TS's gun and health parts hidden in the commander's view
@@ -232,6 +233,9 @@ bool CHud::Redraw(float flTime, bool intermission)
 			pList = pList->pNext;
 		}
 	}
+
+	if (!intermission && (m_iHideHUDDisplay & HIDEHUD_ALL) == 0 && !H9Commander_IsUp() && !MSCharSel_IsUp())
+		H9Soldier_DrawScreen(); // H9 Strategy: his breath, while it is not full (h9_soldier_view.cpp)
 
 	MSCharSel_Draw(); // nothing else of the HUD while the character screen is up
 
