@@ -2086,3 +2086,9 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    st_veh_mg_men 0.45, from 0.6: a vehicle's machine gun does less to men.
    BUILT 2026-12-29 (1750528 bytes): mp.dll SHA256 :
    0A297F94E228E0FB6B00FB0296626A088888E024C2F182340938672097E7CEA3.
+
+198. Players: the engine's lag compensation works again; branch fix-player-lag-compensation (with client.dll item 410)
+   client.cpp, AddToFullPack: a living player whose health is not told goes out as 127, not 0. The engine's sv_unlag leaves whoever was sent
+   with 0 where he stands, so since the name plates (a4ed911bd) no shot at a player was compensated, in any mode, but at one's own side in Strategy.
+   BUILT 2026-12-29 (1750528 bytes): mp.dll SHA256 :
+   77CE12D21DD05FC0A0838958CEC672D8EB47CF437AFCEBAFA744821AD6AA70C2.

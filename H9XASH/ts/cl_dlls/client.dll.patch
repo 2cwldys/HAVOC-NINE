@@ -3788,3 +3788,8 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    h9_sidemark.cpp: each side's mark on its soldiers, by bone (cl_h9_st_sidemark, 1).
    BUILT 2026-12-29 (4957184 bytes): client.dll SHA256 :
    7D97E4568CCE810B6F3953BE4C8143B9C22CA56A8D662F665B02F50C9E940668.
+
+410. Players: the engine's lag compensation works again; branch fix-player-lag-compensation (with mp.dll item 198)
+   entity.cpp, HUD_ProcessPlayerState: a player's health over 100 ("he lives, no more is told") is 0 again for the name plates and the overview.
+   BUILT 2026-12-29 (4957184 bytes): client.dll SHA256 :
+   3751750C04F65FB95755758DFAF92281790BB29B206194AC79C32962F04FB296.
