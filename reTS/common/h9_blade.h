@@ -155,14 +155,14 @@ inline void Go(State& s, int phase)
 // He holds a raised cut longer than his arms like it
 inline bool Tires(const State& s, const Numbers& n) { return s.phase == PHASE_CHARGE && n.tires > 0.0f && s.t > n.tires; }
 
-// How far a cut held for t seconds is charged, 0..1: up to full, for a while as hard as it gets, and down again
+// How far a cut held for t seconds is charged, 0..1: nothing until it is no quick one, up to full, for a while as hard as it gets, and down again
 inline float ChargeAt(float t, const Numbers& n)
 {
 	if (t < n.quick)
 		return 0.0f;
 	if (n.tires > 0.0f && t > n.tires)
 		return t >= n.tires + FADE ? 0.0f : 1.0f - (t - n.tires) / FADE;
-	return n.full <= 0.0f || t >= n.full ? 1.0f : t / n.full;
+	return n.full <= n.quick || t >= n.full ? 1.0f : (t - n.quick) / (n.full - n.quick);
 }
 
 // One command of one player who holds the blade
@@ -184,7 +184,7 @@ inline int Step(State& s, const Input& in, const Numbers& n)
 		if (in.attack)
 			return EVENT_NONE;
 		s.charge = (int)(ChargeAt(s.t, n) * 100.0f);
-		s.charged = s.t >= n.quick && (s.charge > 0 || n.tires <= 0.0f || s.t <= n.tires); // held until nothing was left of it: a quick one
+		s.charged = s.t >= n.quick && (n.tires <= 0.0f || s.t < n.tires + FADE); // held until nothing was left of it: a quick one
 		Go(s, PHASE_STRIKE);
 		return EVENT_RELEASE;
 	case PHASE_STRIKE:

@@ -54,7 +54,7 @@ rows.
 
   Attacking
     Hold attack       the blade goes up on the side the cut will come from, for everybody to see. Let go to cut.
-    Quick or held     a quick click does 0.3 times the katana's damage, a cut held 0.6 seconds 1.6 times.
+    Quick or held     a quick click does 0.15 times the katana's damage, a cut held 0.6 seconds 1.6 times, and in between it grows evenly.
     Held too long     after 1.5 seconds the cut gets weaker again and takes 15 stamina a second. A second later it is a quick cut. (h9_blade_tire)
     In a jump         every side works. A quick cut from above is The Specialists' own jump attack.
     Backing up        a quick click with no side chosen is The Specialists' sweep behind you.
@@ -76,15 +76,15 @@ rows.
                       Under other keys it is +attack2 or +reload, with +alt1. With h9_blade 0 the right mouse button alone throws, as in TS.
 
   Parrying by a clash
-    Cut at the same time as he does and the blades meet: sparks, and nobody is hurt. Each pays a little stamina.
+    Cut at the same time as he does and the blades meet: sparks, and nobody is hurt. It costs no stamina.
 
   Stamina (of 100; it refills when you neither cut nor block)
     WALK TO GET IT BACK: walking (the walk key), crouching or standing gives 30 a second. Running and jumping give nothing. So run to attack, and
     walk to hold your guard. A tired bot walks too. (h9_blade_walk 1; h9_blade_refill_walk 2 and h9_blade_refill_run 0, times 15 a second)
     raise the guard   3                 hold it            5 a second
-    block             8, a held cut 14  perfect block      gives 25 back
+    block             4, a held cut 7   perfect block      gives 25 back
     quick cut         8                 held cut           15
-    your cut blocked  33                clash              10 each
+    your cut blocked  33                clash              nothing
     a feint           20 (a raised cut turned into a guard)
     a kill            fills it up (h9_blade_kill)
     At 0 your guard falls and the next blow knocks your katana away. It is gone until the next duel or respawn, or until you pick it up: fists

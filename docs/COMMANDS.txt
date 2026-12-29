@@ -10625,7 +10625,7 @@ st_side4_picture          ""         the same, side 4
                                       other clash and neither is hurt
  h9_blade_quick            0.2        held no longer than this it is a quick
                                       cut
- h9_blade_quick_damage     0.3        times the katana's damage a quick cut does; it
+ h9_blade_quick_damage     0.15       times the katana's damage a quick cut does; it
                                       grows from there with the time held
  h9_blade_full             0.6        seconds the key is held for the hardest
                                       cut
@@ -10650,15 +10650,15 @@ st_side4_picture          ""         the same, side 4
  h9_blade_cost_tire        15         holding a cut too long (h9_blade_tire), for each
                                       second
  h9_blade_cost_feint       20         turning a raised cut into a guard
- h9_blade_cost_block       8          blocking a quick cut or a knife
- h9_blade_cost_block_charged  14      blocking a held cut
+ h9_blade_cost_block       4          blocking a quick cut or a knife
+ h9_blade_cost_block_charged  7       blocking a held cut
  h9_blade_cost_perfect     -25        blocking just in time; below 0 it gives stamina
                                       back
  h9_blade_kill             100        stamina a kill gives back in the Duel mode, at
                                       most up to full. 0: none
  h9_blade_cost_blocked     33         to him whose cut was blocked, instead of
                                       the cut's own price
- h9_blade_cost_clash       10         to each of two whose cuts met, instead of
+ h9_blade_cost_clash       0          to each of two whose cuts met, instead of
                                       the cut's own price
  h9_blade_cost_auto        1.5        times the price of a block whose side the
                                       player's game picked (cl_h9_blade_block 3)

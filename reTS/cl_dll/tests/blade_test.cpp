@@ -241,7 +241,7 @@ static void Wire()
 	n.tires = 1.5f;
 	WriteKey(longest, sizeof(longest), n);
 	CHECK(ReadKey(longest, m) && m.tires == 1.5f && !m.either && m.walk == 1.0f && m.bound == n.bound);
-	CHECK(ChargeAt(0.1f, m) == 0.0f && fabsf(ChargeAt(0.3f, m) - 0.5f) < 0.01f && ChargeAt(0.6f, m) == 1.0f && ChargeAt(1.5f, m) == 1.0f && fabsf(ChargeAt(2.0f, m) - 0.5f) < 0.01f && ChargeAt(2.5f, m) == 0.0f);
+	CHECK(ChargeAt(0.1f, m) == 0.0f && ChargeAt(0.2f, m) == 0.0f && fabsf(ChargeAt(0.3f, m) - 0.25f) < 0.01f && fabsf(ChargeAt(0.4f, m) - 0.5f) < 0.01f && ChargeAt(0.6f, m) == 1.0f && ChargeAt(1.5f, m) == 1.0f && fabsf(ChargeAt(2.0f, m) - 0.5f) < 0.01f && ChargeAt(2.5f, m) == 0.0f);
 	CHECK(ChargeAt(9.0f, N) == 1.0f);
 	const float holds[] = {0.1f, 0.4f, 1.0f, 2.0f, 3.0f};
 	const bool charged[] = {false, true, true, true, false};

@@ -2006,3 +2006,11 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    tests\blade_test.cpp 2389 checks.
    BUILT 2026-12-28 (1705984 bytes): mp.dll SHA256
    9302C76B1B7534F187B47462A5562CBA02AA7DCC672F0E29F890EAFAFE20F3B4.
+
+186. Quick cuts, blocks and clashes (2026-12-28; branch tester-fixes; with client.dll item 402)
+   h9_blade.cpp, common/h9_blade.h ChargeAt: a quick cut does 0.15 times the katana's damage, not 0.3 (h9_blade_quick_damage), and a short hold
+   adds little to it; a block costs 4, of a held cut 7, not 8 and 14 (h9_blade_cost_block, h9_blade_cost_block_charged); a clash costs nothing,
+   not 10 (h9_blade_cost_clash 0).
+   tests\blade_test.cpp 2389 checks.
+   BUILT 2026-12-28 (1705984 bytes): mp.dll SHA256
+   CEEA2735840803EB362D6004FFA258053700EC6A61E0AD9213D52C56E97DA479.

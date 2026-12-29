@@ -3725,3 +3725,9 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    h9_blade_hud.cpp, common/h9_blade.h ChargeAt: the arrow of the player's own cut fades as a cut held too long loses its charge.
    BUILT 2026-12-28 (4803072 bytes): client.dll SHA256
    9F8BD97306FB87EE78062BD2D8E374E2756A39A9C6159244ED0475AFB44D314F.
+
+402. The charge of a short hold (2026-12-28; branch tester-fixes; with mp.dll item 186)
+   common/h9_blade.h ChargeAt: the charge begins at nothing when the cut is no quick one any more, and is full at h9_blade_full. Before, it
+   began at a third. The arrow of the player's own cut shows it.
+   BUILT 2026-12-28 (4803072 bytes): client.dll SHA256
+   CA182ACDAB3EBA4206FF5F9F98EDB1CCB751BBF5D15C718E9A90BE84CF43D38A.

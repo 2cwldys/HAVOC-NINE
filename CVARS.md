@@ -395,11 +395,11 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_blade_bot_windup` | `0.3` | seconds a bot's blade is up at the least before it cuts, so that its side can be seen | server library |
 | `h9_blade_charge` | `1.6` | times the katana's damage that one does | server library |
 | `h9_blade_cost_auto` | `1.5` | times the price of a block whose side the player's game picked (cl_h9_blade_block 3) | server library |
-| `h9_blade_cost_block` | `8` | blocking a quick cut or a knife | server library |
-| `h9_blade_cost_block_charged` | `14` | blocking a held cut | server library |
+| `h9_blade_cost_block` | `4` | blocking a quick cut or a knife | server library |
+| `h9_blade_cost_block_charged` | `7` | blocking a held cut | server library |
 | `h9_blade_cost_blocked` | `33` | to him whose cut was blocked, instead of the cut's own price | server library |
 | `h9_blade_cost_charged` | `15` | stamina a held cut costs | server library |
-| `h9_blade_cost_clash` | `10` | to each of two whose cuts met, instead of the cut's own price | server library |
+| `h9_blade_cost_clash` | `0` | to each of two whose cuts met, instead of the cut's own price | server library |
 | `h9_blade_cost_feint` | `20` | turning a raised cut into a guard | server library |
 | `h9_blade_cost_guard` | `3` | stamina raising the guard costs | server library |
 | `h9_blade_cost_hold` | `5` | holding it, for each second | server library |
@@ -413,7 +413,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_blade_mirror` | `0` | 1: in the Duel mode the opposite guard blocks too, and is a perfect block when it is just in time: a cut from above or below is stopped up or down, one from a side left or right. | server library |
 | `h9_blade_perfect` | `0.2` | a guard raised no longer ago than this blocks for h9_blade_cost_perfect | server library |
 | `h9_blade_quick` | `0.2` | held no longer than this it is a quick cut | server library |
-| `h9_blade_quick_damage` | `0.3` | times the katana's damage a quick cut does; it grows from there with the time held | server library |
+| `h9_blade_quick_damage` | `0.15` | times the katana's damage a quick cut does; it grows from there with the time held | server library |
 | `h9_blade_refill_run` | `0` | (no description yet) | server library |
 | `h9_blade_refill_walk` | `2` | times the 15 a second while he walks | server library |
 | `h9_blade_rest` | `0.6` | seconds after a cut before the stamina refills (15 a second, TS's own) | server library |
