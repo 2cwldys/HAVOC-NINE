@@ -1209,7 +1209,8 @@ look(s)
 	set_solid(ent, g_kind[s] == ST_KIND_HEDGEHOG ? SB_SOLID_NOT : SB_SOLID_BBOX);
 	if (frame)
 	{
-		set_pev(ent, pev_rendermode, SB_RENDER_ADD);
+		// blended, not added: added to sunlit ground a frame was a white glare from close by, with nothing of it to be made out
+		set_pev(ent, pev_rendermode, SB_RENDER_TEXTURE);
 		set_pev(ent, pev_renderamt, 150.0);
 		set_pev(ent, pev_renderfx, SB_FX_SHELL);
 		new Float:tint[3];

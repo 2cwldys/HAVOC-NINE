@@ -1264,8 +1264,8 @@ void Frame()
 	{
 		if (s_Notices[i].used && NoticeAlpha(s_Notices[i], now) <= 0)
 			s_Notices[i].used = false;
-		// Strategy's objective cluster shows the match bar's and the wave notice's lines itself (h9_sthud.h)
-		const bool inCluster = H9StHud_ObjectiveShown() && (0 == strcmp(s_Notices[i].slot, "tsm.bar") || 0 == strcmp(s_Notices[i].slot, "tsm.wave"));
+		// Strategy's objective cluster shows the match bar's and the wave notice's lines itself (h9_sthud.h), and a vote's strip says that it is one
+		const bool inCluster = (H9StHud_ObjectiveShown() || H9StHud_OwnsBar()) && (0 == strcmp(s_Notices[i].slot, "tsm.bar") || 0 == strcmp(s_Notices[i].slot, "tsm.wave"));
 		const bool inStrip = H9Respawn_OwnsWatch() && 0 == strcmp(s_Notices[i].slot, "tsm.spec");
 		const bool inBar = bar && (0 == strcmp(s_Notices[i].slot, "tsm.bar") || (0 == strcmp(s_Notices[i].slot, "tsm.wave") && h9match::ReadWave(s_Notices[i].text, wave)));
 		if (!s_Notices[i].used || inCluster || inStrip || inBar || teamSel)

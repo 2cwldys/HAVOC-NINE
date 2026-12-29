@@ -43,6 +43,7 @@ void H9StHud_Bar(const H9StBarCell (*cells)[H9ST_BAR_ROWS], const int* counts, i
 // From Strategy's HUD element (h9_strategy_hud.cpp): the zones, the clock, the next wave, what wants the side.
 void H9StHud_Objective();
 // Whether the objective cluster shows (this frame or the last), and the y under it.
+bool H9StHud_OwnsBar(); // the cluster or a vote's strip stands this frame where the match bar's notice would
 bool H9StHud_ObjectiveShown();
 int H9StHud_ObjectiveBottom();
 // A side's vote (h9_vote_v2.h): its message, and F1 to F4 while its strip shows (true: the key was its).
