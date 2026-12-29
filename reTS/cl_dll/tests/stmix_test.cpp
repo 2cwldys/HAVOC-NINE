@@ -16,7 +16,8 @@ static void Expect(bool ok, const char* what)
 int main()
 {
 	static const struct { const char* file; int channel; bool mine; Class is; } sorts[] = {
-		{"h9/halcyon/fire.wav", 1, true, OWN_GUN}, {"h9/halcyon/fire.wav", 1, false, GUN}, {"weapons/m4a1-fire.wav", 1, false, GUN},
+		{"h9/halcyon/fire.wav", 1, true, OWN_GUN}, {"turret/turret-2.wav", 1, false, GUN}, {"turret/turret_ping.wav", 4, false, OTHER},
+		{"h9/halcyon/fire.wav", 1, false, GUN}, {"weapons/m4a1-fire.wav", 1, false, GUN},
 		{"h9/halcyon/magout.wav", 1, true, OTHER}, {"weapons/pistol-empty.wav", 1, true, OTHER}, {"weapons/reload1.wav", 1, true, OTHER},
 		{"turret/tu_fire1.wav", 1, false, GUN}, {"weapons/explode4.wav", 1, false, BLAST}, {"explo/explode2.wav", 6, false, BLAST},
 		{"h9/vehicles/tank_idle.wav", 6, false, ENGINE}, {"h9/vehicles/tank_tracks.wav", 3, false, ENGINE}, {"h9/vehicles/cannon_fire.wav", 1, false, GUN},
