@@ -492,7 +492,7 @@ stock StAp_TempoWorth(bool:theirs, bool:person, bool:vanguard)
 /// between the bases. The attack keeps what it needs, six at the least; fewer than four stay with it.
 stock StAp_Vanguard(men, need, foes)
 {
-	if (foes > 2)
+	if (foes >= 3)
 	{
 		return 0;
 	}
@@ -504,7 +504,7 @@ stock StAp_Vanguard(men, need, foes)
 /// defenders), or when four or more of its men stand at the target already, a vanguard as a rule, and no more enemies than they are.
 stock bool:StAp_GoesStraight(there, foes, bool:free)
 {
-	return (free && foes <= 2) || (there >= 4 && foes <= there);
+	return (free && foes < 3) || (there >= 4 && foes <= there);
 }
 
 /// Whether those who come late to an attack that has gone in follow it now: three together, or the first of them has waited 25 seconds.
