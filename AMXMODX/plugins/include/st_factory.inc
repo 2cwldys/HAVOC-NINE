@@ -1845,3 +1845,56 @@ stock St_AiSeatOf(type, taken, role)
 	}
 	return 0;
 }
+
+/*
+ * THE BASE'S OWN VEHICLES (8.2.1). A place in the list (st_start_vehicles, st_start_air) is filled again once its vehicle was destroyed, or has been away
+ * from the base, for `wait` seconds; never while the side has `most` of them standing (their owners must lose or leave some first). wait 0: once a match.
+ *   had    whether the place had one yet     gone   seconds since it was last at the base (or since the match began, had false)    first  the seconds before
+ *   the first one (0 ground vehicles; the aircraft's st_start_air_time)
+ */
+stock bool:St_FleetDue(bool:had, bool:home, gone, wait, first, standing, most)
+{
+	if (home || (most > 0 && standing >= most))
+	{
+		return false;
+	}
+	if (!had)
+	{
+		return gone >= first;
+	}
+	return wait > 0 && gone >= wait;
+}
+
+/// Whether an empty vehicle is taken back: nobody aboard, away from the base and no teammate near for `limit` seconds (0 never).
+stock bool:St_VehAbandoned(secs, limit)
+{
+	return limit > 0 && secs >= limit;
+}
+
+/// What the pool gets for one that was bought: `pct` per cent of its price.
+stock St_RecycleRefund(cost, pct)
+{
+	if (cost <= 0 || pct <= 0)
+	{
+		return 0;
+	}
+	return (cost * pct) / 100;
+}
+
+/**
+ * How many of the light vehicles standing empty at the base are kept from bot drivers for people: `keep` while people play on the side, and one more for each
+ * three people past the first three, never more than there are; 0 without people.
+ */
+stock St_KeptForPeople(people, keep, there)
+{
+	if (people < 1 || keep < 1)
+	{
+		return 0;
+	}
+	new n = keep;
+	if (people > 3)
+	{
+		n += (people - 1) / 3;
+	}
+	return n < there ? n : there;
+}

@@ -996,14 +996,25 @@ guesses.
     free to anyone on the side.
   * The enemy can never enter a side's vehicles (st_veh_steal 0).
   * Abandoned: a vehicle with nobody in it, farther than 2000 units from any teammate, for st_veh_abandon
-    (180) seconds is recycled, and the pool gets st_veh_recycle (0.25) of its cost back.
+    (180) seconds is recycled, and the pool gets st_veh_recycle (0.25) of its cost back. Built: st_factory.sma abandoned_tick (a
+    vehicle at its own base, within 1500, never is; nor the command and supply trucks; one of the base's own, 8.2.1, gives nothing back).
   * Engineers repair vehicles with E, at st_repair_rate_vehicle (25) hp a second. The Repair and Refit Depot repairs
     them faster (5.1).
 
 8.2.1 The vehicles a match starts with (st_start_vehicles; st_factory.sma)
   * When the match goes into play each side gets the vehicles named in st_start_vehicles, free and at its base, in that order: a list of
-    design names with spaces between ("buggy buggy apc" in the preset; "" for none, the plugin's own default). They count toward the caps and
-    are not given again. Before, nobody had a vehicle until a factory stood and had built one, and bots and players walked the first minutes.
+    design names with spaces between ("buggy buggy apc" in the preset; "" for none, the plugin's own default). They count toward the caps.
+    Before, nobody had a vehicle until a factory stood and had built one, and bots and players walked the first minutes.
+  * THEY COME AGAIN: each place of the list is filled again st_veh_respawn (45) seconds after its vehicle was destroyed or driven off the base
+    (further than 1500), a type other than the buggy after st_veh_respawn_heavy (180); 0 never. At most st_veh_pool (6) of them stand a side, at
+    the base and in the field together, and never past st_veh_max: a side that leaves its buggies about gets the next when one is lost or taken
+    back (8.2, Abandoned). Tanks and artillery are the factory's, as before, unless a host lists them.
+  * KEPT FOR PEOPLE: while people play on a side, st_veh_keep (1) of the buggies that stand empty at its base, and one more for each three people past
+    the first three, are driven off by no bot (h9_veh_driver <vehicle> -2), and the pool is that many larger: with the whole pool in the bots' hands
+    a person still finds his. Without people, or st_veh_keep 0, the bots take all.
+  * AIRCRAFT: st_start_air ("heli" in the preset: the transport; also gunship, up to 2) stands at the base after st_start_air_time (480) seconds of play, and
+    again as long after it was lost. It needs no Helipad and no research, but is not given with st_tech_heli (st_tech_gunship) 0 or where
+    the map does not allow it. It is kept for people as the buggies are. The Helipad (8.11) still makes the rest, and only it rearms them.
   * The AI commander uses them as any other vehicle of his side.
 
 8.3 The APC as a spawn: see 11.2.
@@ -1313,10 +1324,13 @@ guesses.
   nothing to its side's men (mp.dll change 97); the bots never take their own side's vehicles for enemies (rcbot CHANGE 33).
 
 8.10.2 The controls
-  Use key on a vehicle: the free seat nearest you. Use key again: out, beside your seat (else round the
+  Use key on a vehicle: the best seat there is for you: the wheel when it is free or a bot holds it (the bot moves over), else a gun, else a
+  place (st_veh_best_seat 1, 8.18; 0: the free seat nearest you). Use key again: out, beside your seat (else round the
   hull). 1-8: to that seat, when it is free or a bot's (8.18). Driver: W/S drive, A/D steer, jump brakes. Gunner and
-  commander: the mouse aims, attack (attack2) fires. R: the camera, your seat's eye or behind the vehicle
-  (cl_h9_veh_chase). The enemy cannot climb in (st_veh_steal 0).
+  commander: the mouse aims, attack (attack2) fires. R: the camera, your seat's eye or behind the vehicle:
+  the driver and the passengers begin behind it (cl_h9_veh_chase_drive 1), who lays a gun at its sight (cl_h9_veh_chase 0); each is remembered.
+  The driver's and the passengers' view turns with the hull, and with the mouse left alone comes round behind it while it moves
+  (cl_h9_veh_follow 1; h9_vehlook_calc.h); a gun's sight stays on what it looks at while the hull turns under it. cl_h9_veh_sens: the mouse at a gun, times. The enemy cannot climb in (st_veh_steal 0).
   With a wall behind it the camera first climbs over the hull and comes closer; with no room at all the view is the seat's until there is.
   THE GUN'S SIGHT: from every gunner's seat the eye is behind the ring sight and tips with the gun, so the ring lies round the crosshair,
   where the rounds go (h9_vehcrew_calc.h SwivelEye; test: vehcrew_test). A gun that cannot follow the look any farther (its highest,
@@ -1326,7 +1340,8 @@ guesses.
   A seated player's view is his seat's eye (rig.json's eyes; the gunner's turns with the turret) with
   his own mouse look, worked out on the client from the vehicle as it is drawn, so looking costs no
   delay. The crew's HUD: hull, the four facings' armour, the guns' readiness, the speed, the seats, a
-  crosshair and where the gun points. Every vehicle in view puffs exhaust, and raises dust at speed
+  crosshair and where the gun points; who sits in which seat; a red arc towards where a hit came from (H9VehHud's last two bytes); ON FIRE under a
+  fifth of the hull. Every vehicle in view puffs exhaust, and raises dust at speed
   (cl_h9_veh_fx). His own guns predict nothing while seated, and his movement keys reach the server only
   as the vehicle's buttons.
   PREDICTION, as built (cl_h9_veh_predict 1): the driver's keys move his vehicle on his own screen in
@@ -1499,7 +1514,7 @@ guesses.
   - The designer as an H9 VGUI window, renaming a saved design, the commander's info box in the top-down view
     showing the requests (the requests reach him as a menu and a line on his screen now), the factory
     terminal on the M map.
-  - Abandoned vehicles recycled (st_veh_abandon, st_veh_recycle); a refit that keeps the vehicle's damage.
+  - A refit that keeps the vehicle's damage.
   - AI driving: built (8.10.10). msscript soldiers in passengers' and gunners' seats (a soldier drives only).
   - The commander's away timer (3.5, st_cmd_away; driving the truck counts as being in it).
   - Helicopters (M4). The buggy, open seats, the artillery piece and the Mech walker: 8.10.11.
@@ -1685,7 +1700,9 @@ guesses.
   gun house at the rear. Seats: 1 Driver, 2 Gunner.
   - DEPLOY: Q (or the middle mouse) for its driver or gunner, or st_vehicle_act(id, "deploy"), standing still:
     st_arty_deploy (6) seconds to lower the two legs and the spade, the same to pack up; from the first moment of a
-    deploy to the end of a pack-up it cannot move (turning back halfway goes from where the legs are). Not deployed,
+    deploy to the end of a pack-up it cannot move (turning back halfway goes from where the legs are). A person at the
+    wheel who holds W or S for 0.7 s packs it up too, unless another person is at its gun, and a bot at the gun lowers the legs only 4 s after
+    the driver last held them (st_arty_drive_pack 1). Not deployed,
     the gun rests in its travel lock over the cab and cannot fire.
   - TARGET: its gunner's own aim (the point he looks at, within his sight; not the sky) or one of the side's MARKS:
     the commander's attack marks (st_arty_radar 1: not these) and
@@ -1830,6 +1847,8 @@ guesses.
     by thrust against drag: 0 to 750 in 3 s, about 1,050 flat out (the buggy does 975), 6 s to stop.
   - It weathercocks: drag is three times stronger sideways than ahead, so the flight comes round to the
     nose in a turn, and it banks into a turn at speed.
+  - SET DOWN ON A HILLSIDE (crouch, no other key, under 200 units a second over the ground): the nose or the boom may touch first; it then drops its
+    blades and takes the ground's tilt, and stands (slopes to 27 degrees tested). Before, it slid off down the hill on its belly.
   - GROUND EFFECT: within 300 units of the ground under it the rotor lifts up to 22% more; a hover 50
     units up needs an eighth less collective than one high up (0.52 against 0.60), and a descent is
     cushioned.
@@ -2019,6 +2038,22 @@ guesses.
   Tests: dlls\tests\heli_pilot_test.cpp, with the real flight model: base to zone over hills and past towers and back to the pad, round
   what is too high, a landing place among walls, none at all, a pad that is taken, the circle and its attack runs, two that meet, a
   hundred random towns (all hundred landed whole).
+8.11.9 PROPOSAL, not built: a VTOL gunship for a crew (as Battlefield 2142's)
+  * WHAT IT IS: two tilting fans in place of the rotor; a pilot, two side gunners, two riders. A team's machine, not the pilot's: slower to turn than the
+    gunship, harder, and worth most with its gunners aboard.
+  * FLIGHT: h9_heli_move.h as it is, with a third Spec beside SpecOf and GunshipSpec: the assist, the wire, the prediction and the AI pilot do not change.
+    About 1.3 times the drag up and down, half the lean (tiltForward 15), more speed at the same lean (a term along the nose while W is held:
+    the fans' tilt, one new number in the Spec, 0 for the others), yawRate two thirds. No tail rotor: no loss of yaw with the engine out.
+    The disc against walls (Tips) becomes two small ones at the fans: a list of hubs in the Spec, about 15 lines. Work: 2 to 3 days with its tests.
+  * GUNS: the pilot a nose gun with little splash; the side gunners the door guns' code with a heavier gun (Swivel rows, two more seats that lay a gun);
+    H9VehHud and the seat list carry it as they do the gunship's five guns.
+  * MODEL: one body of 6,000 to 7,000 triangles and its wreck in the vehicles' library (vehlib's paints, three sides x three damages), 2 fan bones
+    driven by the sequence, the 2 side guns on the four controllers, an open bay whose riders are seen (rig.json's eyes, exits). 3 to 4 days;
+    a rotor sound of its own (two fans) 1 day.
+  * COST IN PLAY: 1500 credits, 90 s, one a side, on the Helipad after Gunship Armament; 3200 health, armour of the APC; the same answers on the ground
+    (missiles, flares). It would also be a spawn for its own squad while hovering low: the rule 8.1 names for the transport.
+  * FIRST: the transport and the gunship must have been flown by people for some evenings; what they find goes into the same model.
+
 8.12 As built: the vehicles' shot effects (st_vfx.amxx)
   The owner: "Can the mech m60 trails also be applied to all vehicle MG trails in strategy mode, and can there be a trail from tank
   shots and smoke from the tank barrel when fired." The vehicles fire inside mp.dll (reTS h9_vehicle.cpp: FireMg, FireCannon), where
@@ -2117,9 +2152,14 @@ guesses.
   * POINT BLANK: a man or a wall between the hull and the muzzle, in the barrel's line, is hit.
 
 8.18 As built: people and bots share the seats (st_seats.amxx, include\st_seats.inc)
+  * E GETS A PERSON THE BEST SEAT (st_veh_best_seat 1): the wheel when it is free or a bot holds it, else a gun, else a place. The game library gives the
+    best free seat (h9_vehicle.cpp Use, BestFreeSeat), and in the same moment a bot in a better one changes places with him, under way too: nobody gets
+    out. The bots aboard are his crew from then on, as if called. A vehicle full of bots: a bot passenger (else the gunner) gets out for him. Never
+    a person's seat. The command truck's wheel stays the commander's: he gets its gun and is told how to become one. An aircraft's bot pilot is
+    asked by the number key 1, not by E: it may be over a roof.
   * TAKE A BOT'S SEAT (st_veh_take_bot_seat 1): the vehicle's E menu has a row for each seat a bot or soldier of your side holds. The bot
     moves to a free seat behind the wheel; with none it gets out and does not climb back for 20 seconds. Never a person's seat, never an
-    enemy's vehicle; the command truck's wheel is the commander's. With the vehicle full, a TAP of E takes a bot passenger's seat. From
+    enemy's vehicle; the command truck's wheel is the commander's. From
     another seat of the same vehicle you change places: the seat's number key (1 to 8) does it at once, as it moves you to a free one.
     A helicopter in the air puts nobody out.
   * PUT THE BOTS OUT (the same menu): every bot and soldier out.
@@ -4362,8 +4402,15 @@ countdown.
   st_vehicles                  1      0: the plugins spawn and track no vehicle (8.10)                live
   st_veh_wreck                 60     seconds a wreck stays (8.1)                                     live
   st_veh_crew_dies             1      1: everyone aboard dies with the vehicle; 0: put out (8.1)      live
-  st_veh_abandon               180    seconds before an abandoned vehicle is recycled                 live
-  st_veh_recycle               0.25   refund for a recycled vehicle                                   live
+  st_veh_abandon               180    seconds before an abandoned vehicle is recycled (0 never)       live
+  st_veh_recycle               0.25   refund for a recycled vehicle the side paid for                 live
+  st_veh_best_seat             1      E gives a person the wheel, else a gun; 0 the nearest seat      live
+  st_veh_respawn               45     seconds until a buggy of the base stands there again (8.2.1)    live
+  st_veh_respawn_heavy         180    the same for the others of st_start_vehicles; 0 never           live
+  st_veh_pool                  6      the most of the base's own vehicles a side has standing         live
+  st_veh_keep                  1      buggies at the base kept from the bots for people               live
+  st_start_air                 ""     aircraft at the base (the preset: heli)                         live
+  st_start_air_time            480    seconds of play until it stands there, and again                live
   st_veh_custom                1      vehicle designs on; 0 = stock designs only (8.9)                live
   st_veh_heavy_max             2      heavy tanks per side, inside the tank cap of 4                  live
   st_veh_build_slot            3      extra build seconds for each filled weapon slot                 live
@@ -4383,6 +4430,8 @@ countdown.
   st_vdmg_bullet_armour        0.10   bullet damage to armoured vehicles                              live
   st_vdmg_bullet_light         0.5    bullet damage to the buggy and transport helicopter             live
   st_arty_deploy               6      seconds to deploy the artillery                                 live
+  st_veh_ai_men_reach          2000   how far an AI gunner's MG shoots at men (3500 at the rest)      live
+  st_arty_drive_pack           1      W or S held by a person at the wheel packs it up                live
   st_arty_min                  2000   artillery minimum range                                         live
   st_arty_max                  10000  artillery maximum range                                         live
   st_arty_damage               300    artillery shell damage                                          live
@@ -4604,6 +4653,10 @@ countdown.
   cl_h9_st_callouts            0.8    how loud the side's voice on the radio is, 0 off (15.12)
   cl_h9_st_impacts             1      rounds sound like what they strike, spark on machines, snap past (10.2g)
   cl_h9_st_gunfx               1      the ten guns' larger flash and tracers (10.2e)
+  cl_h9_veh_chase_drive        1      the driver's and passengers' view: 1 from behind, 0 the seat's eye (8.10.2)
+  cl_h9_veh_chase              0      the same for who lays a gun
+  cl_h9_veh_follow             1      the driver's view turns with the vehicle and comes round behind it
+  cl_h9_veh_sens               1      the mouse at a vehicle's gun, times (0.2 to 3)
   cl_h9_veh_dust               2      what the wheels throw up (8.12)
   cl_h9_veh_flash              1      the fire and smoke at the vehicles' guns (8.12)
   cl_h9_veh_crew               1      the people in the vehicles' open seats are drawn (8.1)

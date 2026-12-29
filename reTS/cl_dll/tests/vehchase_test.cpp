@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <initializer_list>
 #include "../h9_vehchase_calc.h"
+#include "../h9_vehlook_calc.h"
 using namespace h9chase;
 
 static int s_bad;
@@ -37,8 +38,82 @@ static bool Inside(const Scene& q, const float* e)
 	return fabsf(e[0]) < q.box.half[0] && fabsf(e[1]) < q.box.half[1] && e[2] < q.box.high;
 }
 
+static void Boxes()
+{
+	const float at[3] = {0, 0, 50}, lo[3] = {-300, -40, 0}, hi[3] = {-200, 40, 100}, back[3] = {-1, 0, 0}, side[3] = {0, 1, 0}, ahead[3] = {1, 0, 0};
+	CHECK(fabsf(RayBox(at, back, lo, hi, 480) - 200) < 0.01f, "a building behind stops the camera");
+	CHECK(RayBox(at, back, lo, hi, 150) == 150 && RayBox(at, side, lo, hi, 480) == 480 && RayBox(at, ahead, lo, hi, 480) == 480, "past it, beside it, ahead of it");
+	const float in[3] = {-250, 0, 50};
+	CHECK(RayBox(in, back, lo, hi, 480) == 480, "one it stands in counts for nothing");
+}
+
+static void Look()
+{
+	using namespace h9look;
+	h9look::State s;
+	float v[2] = {-10, 200}, hull = 90;
+	const float dt = 0.01f;
+	CHECK(h9look::Step(s, 7, 0, true, true, true, hull, 0, 0, dt, v) && v[1] == 90 && v[0] == kBehind, "he takes the wheel: along the hull, %.1f %.1f", v[0], v[1]);
+	// it turns through north at 80 degrees a second: the view goes with it, no more behind than a degree
+	for (int i = 0; i < 600; i++)
+	{
+		hull = fmodf(hull + 0.8f, 360.0f);
+		h9look::Step(s, 7, 0, true, true, true, hull, 0, 400, dt, v);
+		CHECK(fabsf(Diff(v[1], hull)) < 0.01f, "with the hull: %.2f %.2f", v[1], hull);
+	}
+	// he looks to the left with the mouse: it stays there while the mouse moves and a while after, then comes back with no jump
+	for (int i = 0; i < 50; i++)
+		v[1] += 1, h9look::Step(s, 7, 0, true, true, true, hull, 0, 400, dt, v);
+	CHECK(fabsf(Diff(v[1], hull) - 50) < 0.1f, "he looks aside: %.1f", Diff(v[1], hull));
+	for (int i = 0; i < 100; i++)
+		h9look::Step(s, 7, 0, true, true, true, hull, 0, 400, dt, v);
+	CHECK(fabsf(Diff(v[1], hull) - 50) < 0.1f, "a second later still: %.1f", Diff(v[1], hull));
+	float most = 0;
+	for (int i = 0; i < 300; i++)
+	{
+		const float was = v[1];
+		h9look::Step(s, 7, 0, true, true, true, hull, 0, 400, dt, v);
+		most = fmaxf(most, fabsf(Diff(v[1], was)));
+	}
+	CHECK(fabsf(Diff(v[1], hull)) < 1 && most <= kFastest * dt + 0.001f, "and back: %.2f off, %.2f a frame at most", Diff(v[1], hull), most);
+	// standing it stays where he looks; a passenger's never comes back by itself but turns with the hull
+	v[1] += 90;
+	for (int i = 0; i < 400; i++)
+		h9look::Step(s, 7, 0, true, true, true, hull, 0, 0, dt, v);
+	CHECK(fabsf(Diff(v[1], hull) - 90) < 0.1f, "standing: %.1f", Diff(v[1], hull));
+	h9look::State p;
+	float w[2] = {5, 30};
+	CHECK(!h9look::Step(p, 7, 3, true, false, true, 0, 0, 300, dt, w) && w[1] == 30, "a passenger looks where he looked");
+	for (int i = 1; i <= 300; i++)
+		h9look::Step(p, 7, 3, true, false, true, i * 0.2f, 0, 300, dt, w);
+	CHECK(fabsf(w[1] - 90) < 0.05f && w[0] == 5, "and turns with it: %.1f", w[1]);
+	// at a gun: an angle of the world; to the gun and back to the wheel
+	h9look::State g;
+	float a[2] = {3, 10};
+	for (int i = 0; i <= 300; i++)
+		CHECK(!h9look::Step(g, 7, 1, false, false, false, i * 0.2f, 0, 300, dt, a), "a gun's view is left alone");
+	CHECK(a[0] == 3 && a[1] == 10, "stays on its target");
+	// 20 and 200 frames a second come back alike
+	float end[2];
+	for (int f = 0; f < 2; f++)
+	{
+		h9look::State q;
+		float b[2] = {0, 0};
+		const float t = f ? 0.005f : 0.05f;
+		h9look::Step(q, 7, 0, true, true, true, 0, 0, 300, t, b);
+		b[1] = 60;
+		h9look::Step(q, 7, 0, true, true, true, 0, 0, 300, t, b);
+		for (float c = 0; c < 2.0f; c += t)
+			h9look::Step(q, 7, 0, true, true, true, 0, 0, 300, t, b);
+		end[f] = b[1];
+	}
+	CHECK(fabsf(end[0] - end[1]) < 3, "20 frames %.1f, 200 frames %.1f", end[0], end[1]);
+}
+
 int main()
 {
+	Boxes();
+	Look();
 	const struct { const char* name; float l, w, h; } types[] = {{"tank", 300, 170, 100}, {"apc", 300, 150, 108}, {"truck", 350, 126, 118}, {"buggy", 212, 108, 80}, {"arty", 360, 130, 125}};
 	for (const auto& t : types)
 	{

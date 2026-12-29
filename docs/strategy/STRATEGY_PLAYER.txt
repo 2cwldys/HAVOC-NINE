@@ -202,10 +202,13 @@ The commander buys vehicles; any player can ask for one with .request <design> (
 TEAM tab. The request reaches the commander with one-click approval, and the vehicle is reserved for you for 30 seconds.
 The enemy can never enter your side's vehicles. The full table is STRATEGY_VEHICLES.txt.
 
- * ENTERING. Tap E on a vehicle to take the free seat nearest you. E again to get out. Number keys 1 to 8 move to that seat
+ * AT YOUR BASE. Buggies and an APC stand there from the start, free: take one. A new buggy comes about 45 seconds after the last was lost or
+   driven off, an APC after 3 minutes, and after 8 minutes a transport helicopter.
+ * ENTERING. Tap E on a vehicle: you get the wheel if it is free or a bot has it (the bot moves over), else a gun, else a place. Only the command
+   truck's wheel is the commander's. E again to get out. Number keys 1 to 8 move to that seat
    when it is free or a bot has it (you change places). HOLD E (about 0.4 seconds) for the vehicle's menu: Drive, Gunner, Passenger, Refit on a pad.
  * DRIVING. W and S drive, A and D steer, jump brakes. The mouse aims for gunners; attack and attack2 fire.
- * CAMERA. R switches between your seat's eye and a view from behind the vehicle (a helicopter defaults to behind).
+ * CAMERA. R switches between your seat's eye and a view from behind the vehicle (drivers and passengers begin behind, gunners at the sight).
  * WEAPON GROUPS. In a seat with two guns, F cycles what attack fires: the first, the second, or both. A tank driver with
    the gunner's seat empty lays the turret himself and fires both.
  * HEAT. Every gun adds heat, and full throttle too. The vehicle sheds heat steadily. Past 80 the heat bar flashes and a tone
