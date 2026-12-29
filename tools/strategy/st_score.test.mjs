@@ -117,3 +117,36 @@ test("the AI: when everybody goes", () => {
   assert.equal(P({ mine: 90, his: 200, bar: 0 }), false);
   assert.equal(P({ mine: 90, his: 200, danger: 80 }), false);
 });
+
+test("the key zone breaks a stalemate: as many zones each, and the side without it bleeds", () => {
+  assert.equal(R.St_ZoneWeight(4, true, 2), 5);
+  assert.equal(R.St_ZoneWeight(4, false, 2), 4);
+  assert.equal(R.St_ZoneWeight(4, true, 1), 4, "a weight of one is no key zone");
+  assert.equal(R.St_BleedRate(300, 180, R.St_ZoneWeight(4, false, 2), R.St_ZoneWeight(4, true, 2), 2), 2);
+  assert.equal(R.St_BleedRate(300, 180, R.St_ZoneWeight(5, false, 2), R.St_ZoneWeight(4, true, 2), 2), 0, "one zone more makes up for it");
+});
+
+test("the summary's order: a zone is worth two kills", () => {
+  assert.equal(R.St_SummaryPoints(3, 2), 7);
+  assert.ok(R.St_SummaryPoints(0, 2) > R.St_SummaryPoints(3, 0));
+});
+
+test("the AI: when it goes for his base", () => {
+  const go = (o) => { const s = { army: true, since: -1, bar: 1, danger: 0, own: 30, foes: 10, ours: 5, theirs: 4, mine: 90, his: 90, start: 130, left: 900, ...o };
+    return A.StAp_Assaults(s.army, s.since, s.bar, s.danger, s.own, s.foes, s.ours, s.theirs, s.mine, s.his, s.start, s.left); };
+  assert.equal(go({}), true, "more zones");
+  assert.equal(go({ army: false }), false);
+  assert.equal(go({ ours: 4, mine: 80 }), false, "level on zones and behind");
+  assert.equal(go({ ours: 4 }), true, "level on both");
+  assert.equal(go({ ours: 2, theirs: 6, his: 40 }), true, "he is nearly out of tickets");
+  assert.equal(go({ ours: 3 }), false, "behind on zones: those first");
+  assert.equal(go({ since: 100 }), false, "the last one is hardly over");
+  assert.equal(go({ left: 200 }), false, "no time to get there");
+  assert.equal(go({ own: 10 }), false);
+  assert.equal(go({ own: 20, foes: 30 }), false);
+  assert.equal(go({ danger: 60 }), false, "its own base first");
+  const w = A.StAp_AssaultWorth;
+  assert.ok(w(true, false, 500) > w(false, true, 500) && w(false, true, 500) > w(false, true, 15000));
+  assert.ok(w(false, false, 0) < -600, "a refinery wins nothing");
+  assert.ok(A.StAp_KeyZone(true) > A.StAp_KeyZone(false));
+});

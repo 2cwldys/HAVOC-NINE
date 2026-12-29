@@ -338,7 +338,7 @@ new g_cry[ST_SIDES + 1], g_crymore[ST_SIDES + 1], Float:g_cryend[ST_SIDES + 1], 
 new g_joined[ST_SIDES + 1];                               // men and vehicles who joined an attack under way
 new g_count[ST_SIDES + 1][8];                 // for amx_st_ai: buildings, research, squads, vehicles, operations, won, lost, stalls
 
-new g_cv_atgun, g_cv_walker, g_cv_mines, g_cv_scout, g_cv_smoke, g_cv_help, g_cv_groups, g_cv_classes, g_cv_designs, g_cv_posts, g_cv_spawns, g_cv_old, g_cv_push, g_cv_shells, g_cv_walls, g_cv_march, g_cv_muster, g_cv_vwait, g_cv_diff, g_cv_sdiff[ST_SIDES + 1], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh, g_cv_heli, g_cv_gship;
+new g_cv_atgun, g_cv_walker, g_cv_mines, g_cv_scout, g_cv_smoke, g_cv_help, g_cv_groups, g_cv_classes, g_cv_designs, g_cv_posts, g_cv_spawns, g_cv_old, g_cv_push, g_cv_assault, g_cv_shells, g_cv_walls, g_cv_march, g_cv_muster, g_cv_vwait, g_cv_diff, g_cv_sdiff[ST_SIDES + 1], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh, g_cv_heli, g_cv_gship;
 new g_maxplayers, bool:g_core = true, bool:g_missing;
 new g_logfile[96];
 
@@ -396,6 +396,7 @@ public plugin_init()
 	g_cv_hints    = register_cvar("st_ai_hints",        "60");   // seconds between two hints to a player (0: none)
 	g_cv_every    = register_cvar("st_ai_notice_every", "25");   // seconds between two lines of its plan to a side
 	g_cv_log      = register_cvar("st_ai_log",          "0");    // 1: its decisions to logs\st_ai
+	g_cv_assault  = register_cvar("st_ai_assault",      "1");    // 1: in a match by tickets it goes for the enemy's truck and barracks with everybody once it is ahead
 	g_cv_push     = register_cvar("st_ai_push",         "1");    // 1: once it is ahead, or late in a match, everything that can move goes in waves until the enemy has nothing left
 	g_cv_shells   = register_cvar("st_ai_shells",       "1");    // 1: it marks what its artillery shells: known buildings, towers first, and men it sees together
 	g_cv_walls    = register_cvar("st_ai_walls",        "1");    // 1: sandbags, barriers, tank traps and scrap walls where its buildings were attacked
@@ -2489,7 +2490,7 @@ judge(side, Float:now)
 	new s = StAp_Stance(g_phase[side], g_bar[side], g_danger[side], g_alive[side], own, g_fseen[side], g_zfree[side], g_zown[side], g_ztheirs[side], lost, st_pool_get(side));
 	if (by_tickets())
 	{
-		s = StAp_ScoreStance(s, g_zown[side], g_ztheirs[side], foe_falls(foe_of(side)));
+		s = StAp_ScoreStance(s, zones_count(side, g_zown[side]), zones_count(foe_of(side), g_ztheirs[side]), foe_falls(foe_of(side)));
 	}
 	if (s == was || (now >= g_stat[side] && now - g_stat[side] < 20.0 && s != ST_AIS_DEFEND && s != ST_AIS_RECOVER))
 	{
@@ -5671,6 +5672,38 @@ push_job(side, Float:now)
 	}
 }
 
+/// The men and vehicles an operation could be made of now.
+own_force(side)
+{
+	new own = g_vforce[side];
+	for (new i = 0; i < g_un[side]; i++)
+	{
+		new role = g_role[g_ul[side][i]];
+		own += (role == SA_R_OP || role == SA_R_FLANK || role == SA_R_FREE) ? 1 : 0;
+	}
+	return own;
+}
+
+/// Zones as the bleeding counts them: the key zone double.
+zones_count(side, zones)
+{
+	new key = st_key_zone();
+	return St_ZoneWeight(zones, key > 0 && st_zone_owner(key) == side, 2);
+}
+
+/// By tickets: whether it goes for the enemy's base with everybody now (StAp_Assaults).
+bool:assaults(side, own, Float:now)
+{
+	if (!by_tickets() || oldplan(side) || many() || get_pcvar_num(g_cv_assault) < 1)
+	{
+		return false;
+	}
+	new foe = foe_of(side), start, mine = st_score(side, start);
+	new since = g_stormnext[side] > 0.0 && g_stormnext[side] < now + 900.0 ? floatround(now - (g_stormnext[side] - 480.0)) : -1;   // storm_end sets it 480 s on
+	return StAp_Assaults(g_phase[side] >= ST_PH_ARMY, since, g_bar[side], g_danger[side], own, g_fseen[side], zones_count(side, g_zown[side]), zones_count(foe, g_ztheirs[side]), mine, st_score(foe), start,
+		st_score_left());
+}
+
 op_pick(side)
 {
 	new bool:each = many(), foe = foe_of(side), best = 0, bs = -9999;   // however poor, the best there is: a side that waits never wins
@@ -5685,14 +5718,17 @@ op_pick(side)
 		ailog(side, "EVERYBODY against the enemy's base: %d credits, nothing left to build, %d vehicles", st_pool_get(side), g_vn[side]);
 		tell(side, false, "Everybody: we attack the enemy's base together.");
 	}
+	if (!storms(side) && assaults(side, own_force(side), now))
+	{
+		g_stormto[side] = now + 720.0;
+		ailog(side, "THE ASSAULT on the enemy's base: tickets %d to %d, zones %d to %d, own force %d, enemies seen %d", st_score(side), st_score(foe), g_zown[side], g_ztheirs[side], own_force(side), g_fseen[side]);
+		tell(side, true, "Everybody: their command truck and their barracks. We go together.");
+	}
 	new bool:storm = storms(side), bool:push = g_push[side], Float:last[3], bool:base_yet = storm || oldplan(side) || (g_phase[side] >= ST_PH_ARMY && g_stance[side] != ST_AIS_EXPAND);   // the enemy's base only once it has an army
 	last = g_oat[side];
-	new own = g_vforce[side];
-	for (new i = 0; i < g_un[side]; i++)
-	{
-		new role = g_role[g_ul[side][i]];
-		own += (role == SA_R_OP || role == SA_R_FLANK || role == SA_R_FREE) ? 1 : 0;
-	}
+	new own = own_force(side);
+	new bool:assault = storm && by_tickets() && get_pcvar_num(g_cv_assault) > 0, Float:mid[3], Float:myaw, Float:mbb[4], Float:mr;
+	st_base_info(foe, mid, myaw, mbb, mr);
 	if (!storm && StAi_Rich(st_pool_get(side)) >= 2)
 	{
 		ailog(side, "no all-out attack yet: idle %d, vehicles %d of %d, last ordered %d s ago, zones %d, danger %d", g_idle[side], g_vn[side], vehicle_most(side), floatround(now - g_vorder[side]), g_zown[side], g_danger[side]);
@@ -5749,7 +5785,8 @@ op_pick(side)
 		}
 		if (tickets)
 		{
-			worth += StAp_ScoreZone(g_zown[side], g_ztheirs[side], St_IsFoe(side, owner));
+			worth += StAp_ScoreZone(zones_count(side, g_zown[side]), zones_count(foe, g_ztheirs[side]), St_IsFoe(side, owner));
+			worth += z == st_key_zone() ? StAp_KeyZone(St_IsFoe(side, owner)) : 0;
 		}
 		new bars = st_zone_barring(z, side);   // the enemy's buildings there have to go first (12.2)
 		worth = max(worth - min(bars, 6) * 5, 20);
@@ -5786,7 +5823,7 @@ op_pick(side)
 		{
 			continue;   // one enemy at a time: another's only where it stands by its own ground, one of a side that is out never
 		}
-		known += (!each || bside == foe) ? 1 : 0;
+		known += ((!each || bside == foe) && (!assault || (kind == ST_BLD_BARRACKS && ready))) ? 1 : 0;   // an assault with neither known goes and looks at the base
 		switch (kind)
 		{
 			case ST_BLD_BARRACKS:
@@ -5833,6 +5870,7 @@ op_pick(side)
 		new s = StAi_TargetScore(ST_AIT_BUILDING, worth, steps_from_ours(side, at), foes, fails, lead, aggr) + random(12) - far;
 		s += storm ? 600 + min(steps_from_ours(side, at), 200) : 0;
 		s += tickets ? StAp_ScoreBase(false, kind == ST_BLD_BARRACKS && ready, stands, standing) : 0;
+		s += assault ? StAp_AssaultWorth(false, kind == ST_BLD_BARRACKS && ready, floatround(flat(at, mid))) : 0;
 		if (s > bs)
 		{
 			best = op_key(ST_AIT_BUILDING, b);
@@ -5857,6 +5895,7 @@ op_pick(side)
 		new s = StAi_TargetScore(ST_AIT_TRUCK, 180, steps_from_ours(side, at), foes, fails, lead, aggr) + random(12) - far;
 		s += storm ? 650 + min(steps_from_ours(side, at), 200) : 0;
 		s += tickets ? StAp_ScoreBase(true, false, stands, standing) : 0;
+		s += assault ? StAp_AssaultWorth(true, false, floatround(flat(at, mid))) : 0;
 		if (s > bs)
 		{
 			best = op_key(ST_AIT_TRUCK, foe_id(side));
@@ -5888,6 +5927,10 @@ op_pick(side)
 	if (!best)
 	{
 		return 0;
+	}
+	if (g_chain[side] && flat(g_oat[side], last) > 6000.0)
+	{
+		g_chain[side] = false;   // not next door: together again first, or they arrive one by one
 	}
 	new men = 0;
 	for (new i = 0; i < g_un[side]; i++)
