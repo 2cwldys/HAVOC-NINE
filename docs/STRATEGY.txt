@@ -119,7 +119,8 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
 
 2.2 COMMANDER VOTE (the first part of the match; both sides vote at the same time)
   * Opens as the match begins (the match mode's round start, a second after the lobby ends) and runs
-    st_vote_time (30) seconds. It comes after the lobby, not in its last seconds, because the match mode
+    st_vote_time (30) seconds; on a side where only the AI commander stands at most st_vote_alone (12),
+    given back up to 15 when a player stands. It comes after the lobby, not in its last seconds, because the match mode
     sets the sides as a match begins (the bots are placed afresh, the teams are fixed for the match): a vote
     before that would elect a commander for a side he may no longer be on. Players stand with .volunteer
     in the lobby and during the vote. A
@@ -3634,7 +3635,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     short the older toasts collapse to one row each, then "+N more (st_notices)". Designed at 1920x1080 and scaled from the screen's
     height (2560x1440, 1280x720 and 800x600 tested); the text is the HUD font, never scaled. The look is a set of style tokens
     (h9_stnote_draw.h Style). With cl_h9_st_ui 1 (the default: Strategy's UI v2) they are drawn through the command UI instead
-    (h9_stnote_v2.h over h9_cmdui.h and h9_cmdui_kit.h, client.dll item 243): the toast 420 x 66 (42 without its detail), 10 apart,
+    (h9_stnote_v2.h over h9_cmdui.h and h9_cmdui_kit.h, client.dll item 243): the toast 420 x 66 (88 when its detail takes two rows, 42 without it), 10 apart,
     chamfered, a wash of its level's colour (info purple, warning amber, alert red with a halo, good news green), the side's rail, a
     line icon, the title in Orbitron, the detail in Rajdhani, the count in Share Tech Mono, a segmented life bar; the kill feed's rows
     40 tall with the weapon's icon, "KILLED YOU" and "TEAM KILL" tags, an orange frame for your own kill; the live bars on plates;
@@ -4144,6 +4145,7 @@ countdown.
   st_lobby_min_side            1      players (bots count as fill) each side needs before the lobby   live
                                       ends; never fewer than 1
   st_vote_time                 30     seconds of commander voting, as the match begins                next
+  st_vote_alone                12     the most of it where only the AI stands; 0 = the whole of it    next
   st_vote_majority             0.5    more than this share of a side's humans wins the vote at once;  live
                                       0 = the vote always runs its time
   st_vote_draft_time           15     extra seconds when nobody volunteered                           next

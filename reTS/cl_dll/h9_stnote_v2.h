@@ -1,7 +1,8 @@
 // ---- H9 Strategy notices in the UI v2 look (cl_h9_st_ui 1) -------------------------------------------------------------------------------
 // The same toasts, kill feed, live bars, HUD text panels, history and Strategy window button as h9_stnote_draw.h, drawn through the Strategy
 // command UI (h9_cmdui.h's Ui, h9_cmdui_kit.h's Kit, the line icons, Orbitron / Rajdhani / Share Tech Mono) to the design's numbers
-// (scratchpad ui_v2 mock hud.py toast() and killfeed(), 1080p reference): a toast 420 wide, 66 tall with its detail (42 without), a 10 px
+// (scratchpad ui_v2 mock hud.py toast() and killfeed(), 1080p reference): a toast 420 wide, 66 tall with its detail (42 without; 88 when
+// the detail needs a second row: what it says is not cut in the middle), a 10 px
 // chamfer top left and bottom right, a soft wash of its level's colour, a 4 px rail in its side's colour, a 28 px icon, the title in the
 // display face, the detail in the body face, a count in mono, a segmented life bar; an alert has a red halo. The level colours: info purple,
 // warning amber, alert red, good news green. What shows and where is h9_stnote_calc.h's, the same as for the old look.
@@ -24,6 +25,7 @@ inline Metrics MetricsV2(const Metrics& base, const cmdui::Ui& ui, int W)
 	m.gap = MaxI(3, ui.Si(10));
 	m.v2H = ui.Si(66);
 	m.v2HCompact = ui.Si(42);
+	m.v2Row = ui.Si(22);
 	m.margin = MaxI(10, ui.Si(22)); // the design's column: 1898 is its right edge at 1080p
 	return m;
 }
@@ -80,6 +82,25 @@ struct V2
 		out[i] = 0;
 	}
 
+	// The rows of a toast's detail, two at most; how many.
+	int DetailRows(const Toast& t, float w, char (*rows)[128])
+	{
+		const float room = w - ui.S(14) - ui.S(56);
+		char r[ROWS + 1][128] = {};
+		const int n = kit.Wrap(t.shown, cmdui::F_BODY_MED, 20, room, r, ROWS + 1);
+		if (n > ROWS)
+		{
+			char rest[260];
+			snprintf(rest, sizeof(rest), "%s %s", r[ROWS - 1], r[ROWS]);
+			snprintf(r[ROWS - 1], sizeof(r[0]), "%.127s", rest); // longer than two rows: the second ends in "..."
+		}
+		const int shown = n < 1 ? 1 : (n > ROWS ? ROWS : n);
+		for (int i = 0; i < shown; i++)
+			ui.Fit(rows[i], sizeof(rows[i]), r[i], cmdui::F_BODY_MED, 20, room);
+		return shown;
+	}
+	static const int ROWS = 2;
+
 	// One toast; compact: the title alone (42 tall).
 	void Toast1(const Toast& t, float x, float y, float w, bool compact, float alpha, float slide, float flash, float life)
 	{
@@ -87,7 +108,9 @@ struct V2
 			return;
 		const Note& n = t.note;
 		x += (1.0f - slide) * w * 0.35f;
-		const float h = (float)(compact ? m.v2HCompact : m.v2H);
+		char rows[ROWS][128] = {};
+		const int nRows = compact ? 1 : DetailRows(t, w, rows);
+		const float h = (float)ToastH(m, nRows, compact);
 		const cmdui::Rgb col = LevelCol(n);
 		const bool loud = n.Level() >= LEVEL_WARN;
 		if (n.Level() >= LEVEL_ALERT)
@@ -113,9 +136,8 @@ struct V2
 			cmdui::AL_LEFT, 1.4f, true, true, right - countW - tx);
 		if (!compact)
 		{
-			char d[DETAIL_LEN];
-			ui.Fit(d, sizeof(d), t.shown, cmdui::F_BODY_MED, 20, right - tx);
-			ui.Text(tx, y + ui.S(45), d, cmdui::F_BODY_MED, 20, cmdui::TEXT, A(255, alpha), cmdui::AL_LEFT, 0, true);
+			for (int i = 0; i < nRows; i++)
+				ui.Text(tx, y + ui.S(45) + i * m.v2Row, rows[i], cmdui::F_BODY_MED, 20, cmdui::TEXT, A(255, alpha), cmdui::AL_LEFT, 0, true);
 		}
 		kit.SegBar(x + ui.S(12), y + h - ui.S(4), w - ui.S(24), fmaxf(1, ui.S(2)), life, col, cmdui::LINE, 5, 2, A(255, alpha));
 	}
@@ -132,7 +154,10 @@ struct V2
 		int rows[SHOW_MAX], ys[SHOW_MAX];
 		bool compact[SHOW_MAX];
 		for (int k = 0; k < n; k++)
-			rows[k] = 1;
+		{
+			char text[ROWS][128];
+			rows[k] = DetailRows(f.t[order[k]], (float)col.w, text);
+		}
 		int hidden = 0;
 		const int shown = h9note::Stack(m, col, rows, n, ys, compact, hidden);
 		int bottom = 0;
@@ -142,7 +167,7 @@ struct V2
 			t.y = Follow(t.y, (float)ys[k], dt);
 			const float y = col.y + t.y;
 			Toast1(t, (float)col.x, y, (float)col.w, compact[k], Alpha(t, now), SlideIn(t, now), Flash(t, now), LifeLeft(t, now));
-			bottom = (int)y + ToastH(m, 1, compact[k]);
+			bottom = (int)y + ToastH(m, rows[k], compact[k]);
 		}
 		for (int k = shown; k < n; k++)
 			f.t[order[k]].y = -1.0f;

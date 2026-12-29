@@ -175,6 +175,7 @@
 #define ST_VOTE_AI        9999      // the AI as a candidate, where a player's id would stand (g_vote_for)
 #define ST_AI_NAME        "AI Commander"
 
+new g_cv_vote_alone;
 new g_cv_enabled, g_cv_desc, g_cv_vote_time, g_cv_draft_time, g_cv_vote_major, g_cv_countdown, g_cv_revote_vol, g_cv_revote_time;
 new g_cv_mutiny, g_cv_mut_grace, g_cv_mut_time, g_cv_mut_ratio, g_cv_mut_cool, g_cv_mut_pcool, g_cv_mut_min, g_cv_mut_bar;
 new g_cv_start_credits, g_cv_ref_amount, g_cv_ref_tick, g_cv_ref_tickets, g_cv_ref_ticket_tick, g_cv_truck_income, g_cv_credit_cap;
@@ -545,6 +546,7 @@ public plugin_init()
 	g_cv_enabled        = register_cvar("st_enabled",                "1");
 	g_cv_desc           = register_cvar("st_gamedesc",               "Strategy");
 	g_cv_vote_time      = register_cvar("st_vote_time",              "30");
+	g_cv_vote_alone     = register_cvar("st_vote_alone",             "12");    // the most of it on a side where only the AI stands; 0 the whole of it
 	g_cv_draft_time     = register_cvar("st_vote_draft_time",        "15");
 	g_cv_vote_major     = register_cvar("st_vote_majority",          "0.5");
 	g_cv_countdown      = register_cvar("st_countdown",              "10");
@@ -1858,8 +1860,11 @@ public task_vote_open()
 	for (new s = 1; s <= St_Sides(); s++)
 	{
 		open_vote(s, false);
+		if (ai_mode() != 1 || human_stands(s))   // else vote_check says that the AI commands: one line, not two
+		{
+			note(ST_TO_SIDE(s), ST_NK_VOTE, ST_NL_WARN, s, "Commander vote", "", "Vote with .vote, or stand with .volunteer");
+		}
 	}
-	note(ST_TO_ALL, ST_NK_VOTE, ST_NL_WARN, 0, "Commander vote", "", "Vote for your side's commander (.vote). Stand for it with .volunteer.");
 }
 
 /// The countdown: the pools are set as it starts (4.3, 4.4).
@@ -2228,10 +2233,30 @@ open_vote(side, bool:revote)
 	else
 	{
 		g_vote_stage[side] = VS_VOTE;
-		g_vote_end[side] = now + float(max(get_pcvar_num(revote ? g_cv_revote_time : g_cv_vote_time), 1));
+		new secs = max(get_pcvar_num(revote ? g_cv_revote_time : g_cv_vote_time), 1);
+		new alone = get_pcvar_num(g_cv_vote_alone);
+		if (!revote && alone > 0 && secs > alone && ai_mode() == 1 && ai_candidate(side) && !human_stands(side))
+		{
+			secs = alone;   // nothing to choose between: a short time to stand oneself, and the match goes on
+		}
+		g_vote_end[side] = now + float(secs);
 	}
 	clear_votes(side);
 	show_vote_menus(side);
+}
+
+/// Whether a person of the side stands for its chair.
+bool:human_stands(side)
+{
+	new maxp = get_maxplayers();
+	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
+	{
+		if (g_volunteer[id] && !g_barred[id] && is_human(id) && side_of(id) == side)
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 show_vote_menus(side)
@@ -2394,7 +2419,7 @@ vote_check(side, bool:final)
 		}
 		if (!runs)
 		{
-			note(ST_TO_SIDE(side), ST_NK_VOTE, ST_NL_WARN, side, "Commander vote", "", "Nobody is running: the AI commander takes over. To command yourself: .volunteer");
+			note(ST_TO_SIDE(side), ST_NK_VOTE, ST_NL_WARN, side, "Commander vote", "", "The AI commands. Rather you? Type .volunteer");
 		}
 	}
 	new pick = St_VotePick(votes, vol, line, n, side_humans(side), pct_of(g_cv_vote_major), final);
@@ -2687,6 +2712,11 @@ volunteer(id)
 		if (side > 0)
 		{
 			note(ST_TO_SIDE(side), ST_NK_VOTE, ST_NL_INFO, side, "Volunteer", "# stand for commander", "%s stands for commander.", name);
+			if (g_vote_stage[side] == VS_VOTE)
+			{
+				g_vote_end[side] = floatmax(g_vote_end[side], get_gametime() + 15.0);   // now there is a choice: time to make it
+				g_vote_told[side] = g_vote_end[side];
+			}
 		}
 	}
 	else
