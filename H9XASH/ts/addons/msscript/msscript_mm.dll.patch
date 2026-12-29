@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2627584 bytes
-SHA256        : AFBA80F3C3024022F6F5558830091E7799D0170AC79F8D752F67AA00AC9F9A46
+Size          : 2646528 bytes
+SHA256        : DD57BE37C194C7F4F34B60F91C754B08097AA60B14B78EE060B77E4025140543
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 

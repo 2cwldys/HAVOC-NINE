@@ -14,9 +14,9 @@ Rebuilt 2026-12-23 (later): mainui-h9-smokeall.patch: the smoke stays behind eve
 Rebuilt 2026-12-23 (last): mainui-h9-modfiles.patch: the buttons Files and Open folder under Installed, and which HAVOC 9 a mod is made for. Built with waf from the whole chain in a folder of its own.
 Rebuilt 2026-12-23 (evening): mainui-h9-letter.patch: the corner shows the letter of a patch, H9XASH 1.75a, when ts/h9_patch.txt names one. Built with waf from the whole chain in a folder of its own; the source is those patches.
 Rebuilt 2026-12-26: mainui-h9-menurepair.patch: Up to Date and Ahead of Update can be clicked to repair the game, after a warning with YES and NO; the hints of the row are shorter. Built by xash.bat from the whole chain.
-Size          : 1402880 bytes
-SHA256        : DA49E2589044560395978A51D2BE2131F6CCD25444E23A1CF90693BDA93F65DC
-MD5           : EF32295D250A88D4D56CB690A40D3AE7
+Size          : 1404416 bytes
+SHA256        : 78562AC9E42E29D2FDC778E53E46CCABFDE5054944740936F6DF78251C12A0B1
+MD5           : 7C510F87FF2CB7593B3439A64D8526BC
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e. Below is the whole
 source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.

@@ -11,9 +11,10 @@ Rebuilt 2026-12-23 (late night): engine-h9-menuversion.patch: no engine version 
 Rebuilt 2026-12-24: engine-h9-presence.patch and engine-h9-maptitles.patch: the Duel mode has its name on Discord's card and in the map list.
 Rebuilt 2026-12-24 (night): engine-h9-modfolders.patch: a mod may have folders inside maps and mapconfigs, so it can bring ships in maps/ships; the game's own files in folders cannot be replaced. Built with xash.bat engine from the whole chain.
 Rebuilt 2026-12-26: engine-h9-menurepair.patch: h9_update repair, the updater with --no-hd --force --repair, for the main menu. Built by xash.bat from the whole chain.
-Size          : 4247040 bytes
-SHA256        : 1B0B77772E6D1922DEED22EF5252EB7EE7909B2705F9FE930958EBDFD824D2D1
-MD5           : FEB21322D84C3A975C074A175BB075CA
+Rebuilt 2026-12-29: engine-h9-stockcfg.patch (config.stock.cfg runs when there is no config.cfg), engine-h9-chatinput.patch (h9_chatmax), engine-h9-httpchunks.patch, engine-h9-modretry.patch (long answers and Try again in Browse Content) and engine-h9-hdoffer.patch (the HD textures offered in the menu). Built by xash.bat from the whole chain.
+Size          : 4258304 bytes
+SHA256        : 1DDDADF1039CBACB8D602B68634F3B90E5C395DA5C49BD70676064EDD24CCE1D
+MD5           : 906065C97968D6DAD99155C904E1B219
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus uncommitted changes in engine/server (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
