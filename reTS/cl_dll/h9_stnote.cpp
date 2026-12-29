@@ -545,7 +545,7 @@ void DrawHint(cmdui::Ui& ui, float now)
 		CountHint(id);
 	if (!s_cards.Up(now) || Value(s_cvHints, 1) == 0.0f)
 		return;
-	if (H9StTab_IsUp() || H9FullMap_IsUp() || H9VehDes_IsUp() || H9TeamSel_IsUp() || H9Commander_IsUp() || H9Respawn_IsUp())
+	if (H9StTab_IsUp() || H9FullMap_IsUp() || H9VehDes_IsUp() || H9TeamSel_IsUp() || H9Commander_IsUp() || H9Respawn_IsUp() || H9StHud_SummaryUp())
 	{
 		s_cards.End(now);
 		return;
