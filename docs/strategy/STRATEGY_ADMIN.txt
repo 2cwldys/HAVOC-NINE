@@ -87,7 +87,7 @@ MODE AND FLOW
   st_gamedesc "Strategy"  the browser and Discord name
   st_sides 2              sides a match may have, 2 to 4, with a base on the map for each; read as the map loads. See "Three and four sides"
                           below. st_sides_play is written by the plugin: the sides in play. Do not set it
-  st_lobby_time 90, st_lobby_min_side 1, st_vote_time 30, st_vote_draft_time 15, st_vote_majority 0.5, st_countdown 10,
+  st_lobby_time 90, st_lobby_soon 20, st_lobby_min_side 1, st_vote_time 30, st_vote_alone 12, st_vote_draft_time 15, st_vote_majority 0.5, st_countdown 10,
   st_end_time 15
 
 COMMANDER AND MUTINY
@@ -116,6 +116,7 @@ It needs st_aicmdr.amxx in plugins.ini. Without it no AI takes a chair, whatever
   st_ai_scout 1: it sends one man or a buggy to look where nobody of its side has looked for two minutes, needs st_duty 1 (0: only the bot Recons scout)
   st_ai_smoke 1: its crews use smoke when hit hard and driving off, and a flare on a lock; its tanks and APCs are bought with smoke (0: flares against a missile only)
   st_ai_groups 1: its men who are late for an attack follow it three together (0: one by one)
+  st_ai_pack 1: the men of an attack walk in fives and go with 8 or more; a crew leaves a vehicle that will not last (0: as before)
   st_ai_help 1: its free men go to one of its people, a player too, who has more enemies about him than friends (0: they do not)
   st_ai_classes 1: its bots' classes lean to what it has met, people's never touched (0: fixed shares)
   st_ai_designs 1: its vehicles are fitted against the tanks, aircraft or men it has met; needs st_veh_custom 1 (0: stock designs)
@@ -236,7 +237,7 @@ BOT DUTIES AND GADGETS (duties, designator, satchel and launcher on, the rest of
     launcher: st_rocket_light_cost 100, st_rocket_light_refill 40, st_rocket_light_kit 1 (a Heavy spawns with one),
     st_rocket_light_spare 2, st_rocket_light_damage 400, st_rocket_light_reload 8
   rcbot_st_rockets 1: bots use the rocket launcher
-  rcbot_st_frags, rcbot_st_wptfree (0): bots use frags and clear waypoints; rcbot_st_air 1: bots
+  rcbot_st_frags (0): bots use frags; rcbot_st_wptfree, rcbot_st_detour (1): they leave out waypoints under a building and walk round it; rcbot_st_air 1: bots
   in a helicopter's gun seats fire
 
 ZONES AND WINNING

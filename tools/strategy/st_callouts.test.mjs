@@ -96,3 +96,20 @@ test("the plugin has room for every player slot, is loaded, and no other op has 
       for (const m of read(`${dir}/${f}`).matchAll(/#define \w*OP(_\w+)?\s+19\b/g)) ops.push(f);
   assert.deepEqual(ops, ["st_callouts.inc"]);
 });
+
+test("the two voices are as loud as each other", () => {
+  const mean = { 1: [], 2: [] };
+  for (const f of fs.readdirSync(path.join(ROOT, RADIO)).filter((f) => f.endsWith(".wav"))) {
+    const pcm = fs.readFileSync(path.join(ROOT, RADIO, f)).subarray(44), n = 4410, blocks = [];
+    for (let i = 0; i + n <= pcm.length; i += n / 4) {
+      let sum = 0;
+      for (let k = Math.floor(i); k < i + n; k++) sum += ((pcm[k] - 128) / 127) ** 2;
+      blocks.push(sum / n);
+    }
+    const all = blocks.reduce((a, b) => a + b) / blocks.length, loud = blocks.filter((b) => b > all / 10);
+    mean[f[0]].push(10 * Math.log10(loud.reduce((a, b) => a + b) / loud.length));
+  }
+  const [a, b] = voices.map((v) => mean[v].reduce((x, y) => x + y) / mean[v].length);
+  assert.ok(Math.abs(a - b) < 1, `${a} and ${b} dB`);
+  for (const v of voices) assert.ok(Math.max(...mean[v]) - Math.min(...mean[v]) < 3, `voice ${v}`);
+});

@@ -186,7 +186,7 @@ OTHER GADGETS
  * ANTI-TANK MINE (Combat Engineer, once Mines is researched): .mine or the Build tab. Stand still for 2.5 seconds; 60 credits, 10 a
    side. An enemy vehicle over it takes 400 to the belly. The other side sees it from 300 units; an Engineer lifts it the same way.
  * TARGET DESIGNATOR (Marksman, Recon): hold attack2 for 1 second on a point within 8000 to put a mark there for 30 seconds.
-   (With a gun that aims on attack2 in hand, use a key bound to st_designate.)
+   (With a gun that aims on attack2 in hand, press F3 instead.)
    The side sees it as a dot, and artillery and the Orbital Lance can fire on it. One mark each. UNTESTED.
  * DEMOLITION CHARGE (Breacher): .demo plants a charge on the enemy building, frame or barricade you aim at; it goes off 8
    seconds later for 600 to buildings. In this build it is planted by the .demo command; holding E and the enemy disarm are

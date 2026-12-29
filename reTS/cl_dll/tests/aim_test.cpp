@@ -26,6 +26,7 @@ int main()
 		if (!g.aims)
 		{
 			Expect(Cone(g, 0.01f, 300, 1) == 0.01f && Growth(g, 0.01f, 1) == 0.01f && Kick(g, 1, 1) == 1, "a gun that does not aim is left as it is");
+			Expect(BotCone(g, 0.01f, 300, 1) == 0.01f && g.calm == 0, "nor is a bot's");
 			continue;
 		}
 		aim++;
@@ -41,6 +42,9 @@ int main()
 		}
 		Expect(Cone(g, base, kRun, 0) > base + 0.003f, "running costs");
 		Expect(Growth(g, 1, 1) <= 1 && Kick(g, 1, 1) < 1 && Growth(g, 1, 0) == 1 && Kick(g, 1, 0) == 1, "the kick and the growth");
+		Expect(BotCone(g, base, 0, 1) == base && BotCone(g, base, 300, 0) == base && BotCone(g, base, 300, 5) == Cone(g, base, 300, 0), "a bot has a man's cone from the hip, or none of it");
+		Expect(fabsf(BotCone(g, base, 300, 0.5f) - base - g.run * 0.5f) < 0.00001f, "or half");
+		Expect(g.calm >= 0 && g.calm < 0.9f, "a shot is always seen a little");
 		Expect(g.zoom >= 1.1f && g.zoom <= 1.3f, "a mild zoom");
 		Expect(fabsf(g.left) < 8 && fabsf(g.up) < 4 && fabsf(g.ahead) <= 3, "the gun is moved a little");
 	}

@@ -340,9 +340,10 @@ struct Painter
 			Card(m, s, L.card[s], L.tall);
 		auto button = [&](const Box& b, const char* label, Pick p, const char* icon, float px) {
 			const char key[2] = {(char)('0' + KeyOf(p, L.sides) % 10), 0};
-			kit.Button(b.x, b.y, b.w, b.h, label, m.hover == p ? cmdui::ST_HOT : cmdui::ST_NORMAL, key, icon, px);
+			const bool first = p == PICK_AUTO && m.hover == PICK_NONE; // Enter's: lit while the mouse is on nothing
+			kit.Button(b.x, b.y, b.w, b.h, label, m.hover == p || first ? cmdui::ST_HOT : cmdui::ST_NORMAL, p == PICK_AUTO ? "ENTER" : key, icon, px);
 		};
-		button(L.autoPick, L.sides > 2 ? "AUTO-ASSIGN: SMALLEST SIDE" : "AUTO-ASSIGN: SMALLER SIDE", PICK_AUTO, "team", 17);
+		button(L.autoPick, "PICK FOR ME", PICK_AUTO, "team", 17);
 		button(L.spectate, "SPECTATE", PICK_SPECTATE, nullptr, 14);
 		button(L.close, "CLOSE", PICK_CLOSE, nullptr, 14);
 		ui.Text(W / 2, L.close.y + ui.S(L.tall ? 80.0f : 88.0f), m.foot, cmdui::F_BODY, 22, cmdui::MUTED, 255, cmdui::AL_CENTRE, 0, true, true, W - ui.S(40));

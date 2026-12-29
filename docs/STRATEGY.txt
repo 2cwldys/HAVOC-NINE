@@ -94,6 +94,10 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     three seconds without getting anywhere is put back where that player last stood free, or beside it; one who never stood free in this
     life goes to the nearest free place. Stuck there again within half a minute, the player is put further out each time (not run). Never anybody in a seat or a walker, in the command view, frozen, flying, or crouched where a
     crouched body fits. The server's log names each: "was stuck at".
+  * WHAT A PLAYER SEES AND HOLDS AS HE COMES IN. He looks the way the spawn point does, unless a wall, a building or somebody is
+    within 300 units before his eyes: then the nearest turn from it with room (open_yaw). A new squad of soldiers comes out
+    beside its barracks, its door last (st_squads). He holds his kit's primary gun; out of a vehicle's seat, an MG Tower or a
+    mounted gun he has back the weapon he had in his hands as he got in (mp.dll, CTSGun::Unstow).
   * Players can damage each other, and a death costs nothing (no credits). Buildings, frames and trucks
     take no damage. Nobody can build, research or spend.
   * During the lobby a human may type .volunteer (or tick "Stand for commander" in the Strategy menu) to
@@ -101,18 +105,22 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * The lobby lasts st_lobby_time (90). It goes on waiting until each side has at least st_lobby_min_side
     (1) players, its bots (st_bots) counting as the side's fill, and never fewer than one, so a match
     never starts with an empty side; and until a human is on a side (a server of bots alone waits).
+    Once every human on the server has a side (nobody still choosing, watching or connecting) at most st_lobby_soon (20)
+    seconds of it are left; 0: always the whole st_lobby_time.
   * An admin can cut the lobby short with amx_st_start (a test with bots alone too).
   * BUILT: the lobby is the match mode's warmup, and Strategy's own gate starts the match. The match mode is
     main's, unchanged: ts_strategy holds tsm_live_gate at 1 on a Strategy map (put back at the map's end) so
     its gate-off start never runs, st_loadout answers .ready in the lobby before the match mode hears it
     ("No .ready in Strategy"), and ts_strategy begins the match with amx_match_start (the match mode's own
     forced start) when its gate opens. The warmup bar (the match mode's "tsm.bar" status) says what the
-    lobby waits for, written there by ts_strategy each second of the lobby: "STRATEGY LOBBY -- MATCH IN
-    63 s", "WAITING FOR PLAYERS", "<n> MORE ON <SIDE>".
+    lobby waits for, written there by ts_strategy each second of the lobby: "STRATEGY LOBBY", then
+    "THE MATCH BEGINS IN 63 s", "WAITING FOR SOMEBODY TO PICK A SIDE", "<n> MORE ON <SIDE>". The match mode writes the same
+    line, not its own ".ready" counts, which mean nothing here.
 
 2.2 COMMANDER VOTE (the first part of the match; both sides vote at the same time)
   * Opens as the match begins (the match mode's round start, a second after the lobby ends) and runs
-    st_vote_time (30) seconds. It comes after the lobby, not in its last seconds, because the match mode
+    st_vote_time (30) seconds; on a side where only the AI commander stands at most st_vote_alone (12),
+    given back up to 15 when a player stands. It comes after the lobby, not in its last seconds, because the match mode
     sets the sides as a match begins (the bots are placed afresh, the teams are fixed for the match): a vote
     before that would elect a commander for a side he may no longer be on. Players stand with .volunteer
     in the lobby and during the vote. A
@@ -393,6 +401,14 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     never when a person sits at the wheel or a gun: the charges are his. So that there is smoke: it researches Smoke and Flares once tanks roll out,
     sooner after losses, and its APCs, tanks and artillery are ordered with launchers (60 credits) when the design can carry them and the pool can pay
     (with st_ai_designs 1). Charges come back at a pad, as for everybody.
+    PACKS (st_ai_pack 1; run in matches of bots alone). The men of an attack are put into fives by the way they have to go. On the way to the rally
+    point only a man three steps of the net (1,150 units) or more ahead of the last of his five waits, twelve seconds an attack at the most; before,
+    whoever had somebody behind him waited, and most of an attack stood along the way. An attack goes with a force of 8 or more, or six tenths of what
+    the side can send, and once its patience is over it no longer waits for nearly half of everybody when that force is there. A second group takes only the men the attack can spare beyond that, four at the least, and a fifth of the side's people
+    build at the same time at the most (it was a third). A VEHICLE THAT WILL NOT LAST: with 15 per cent of its hull or less, an enemy in reach, and no
+    pad within 5000 units that it is on its way to, its AI crew gets out and fights on foot. 0: as before.
+    LEGS (always): a soldier walks a long way leg by leg. One who stood within 500 units of the leg's end was taken to be there already, so whoever
+    came out of a barracks near a point of the way, or halted beside one, stood there for the rest of the attack. Only who walks to it is now.
     TOGETHER (compiled and the rules tested, not tried in a game). The men of an attack wait for each other on the way to its rally point (st_ai_march)
     and before the target. LATE ONES (st_ai_groups 1): men who come back while the attack is in follow it three together, or once the first of them
     has waited 25 seconds, not one by one into the enemy's fire; they wait where they came back. HELP (st_ai_help 1): when one of its people, a
@@ -400,8 +416,8 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     attack within 3500 of him go there, as many as he is short and one more, five at the most. A place that is being lost comes before him. Three people
     are looked at in each piece of its thinking, so everybody within a few seconds, from distances alone. Nobody a person has given an order goes.
     ANSWERS TO WHAT IT HAS MET (compiled and the rules tested, not tried in a game). It remembers the armour, aircraft and men on foot its side has
-    seen lately (it forgets them bit by bit every 45 seconds). CLASSES (st_ai_classes 1): its bots' shares (10.5) grow by 3 in 100 Heavies for each
-    enemy tank up to three, by 5 Breachers and 2 Heavies while it attacks a building, by 3 Medics against eight or more men on foot and, with no
+    seen lately (it forgets them bit by bit every 45 seconds). CLASSES (st_ai_classes 1): its bots' shares (10.5) grow by 4 in 100 Heavies for each
+    enemy tank or carrier up to three (a buggy seen in the last two minutes counts for one), by 5 Breachers and 2 Heavies while it attacks a building, by 3 Medics against eight or more men on foot and, with no
     armour about, 3 Marksmen; a bot changes at its next respawn, within the caps, and people's classes and the place kept open for them are not
     touched. VEHICLES (st_ai_designs 1, with st_veh_custom 1): a stock design is fitted before it is ordered. Against tanks: an APC with a light
     cannon beside its MG, a heavy tank with a light cannon for its heavy MG, two more plates in front and one more on the sides. Against aircraft: a
@@ -2406,7 +2422,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     opened it each time a player waited to spawn, over the Strategy window.
   * A kit has four slots: PRIMARY, SECONDARY, GADGET and ARMOUR. Each class has a default kit, which is
     today's class line, and choices that research unlocks. Kits are free (4.3).
-  * The kit window, an H9 VGUI window, opens at the countdown, at death (for the next spawn), at an Armory
+  * The kit window, an H9 VGUI window, opens at the countdown (and goes as the match runs, unless he is choosing in it), at death (for the next spawn), at an Armory
     and on .loadout.
   * CLASSES ARE PICKED ONLY THERE (its Loadout tab). ts_matchmode's siege class menu never shows on a Strategy map, with the
     match mode as it is on main: it offers that menu only to someone on a side without a class in its record (or to anyone under
@@ -2571,10 +2587,14 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * The vehicles' shots and blasts were 10 dB and more quieter than a rifle: tools\make-vehicle-sounds.py brings them up.
 
 10.2e Flash and tracers (client.dll ev_ts.cpp; cl_h9_st_gunfx; not yet seen in a game)
-  * The ten guns' muzzle flash is larger and lasts two or three frames, larger still on another man's gun; one round in three draws a tracer, a
+  * The ten guns' muzzle flash lasts two or three frames, and on another man's gun it is larger than TS's; one round in three draws a tracer, a
     machine gun's one in two. cl_h9_st_gunfx 0: as TS's guns.
+  * For the man who fires, the flash has a size on the SCREEN (common\h9_gunflash.h; gunflash_test): a rifle's a fifth of its height wide, a
+    machine gun's, sniper rifle's or shotgun's 0.28, 12% more or less from shot to shot, and never so wide that it reaches the
+    crosshair (0.09 at the least). Aimed it is 0.8 of that and half as bright: narrower still and the gun would hide it. Through a scope there is none. One scale for all had made it 0.35 to 0.8 of the screen's
+    height, by how near the gun's muzzle is to the eye, over the crosshair and the man fired at.
 
-10.2f Aiming (mp.dll, client.dll and pm_shared: common\h9_aim.h, the table and every rule; not yet seen in a game)
+10.2f Aiming (mp.dll, client.dll and pm_shared: common\h9_aim.h, the table and every rule)
   * Before: attack2 on the Halcyon, the Ripsaw, the Kestrel and the Warden toggled TS's hold stance, which changes the arms' animations and
     nothing else; on the other four it did nothing. The two sniper rifles have scopes, which stay as they are.
   * Now attack2 HELD aims the eight others (st_aim 1). The view closes in 1.25 times in a sixth of a second (the Warden 1.2, the Breaker
@@ -2585,10 +2605,15 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     rifles, +5 the submachine guns, +14 the machine guns, +6 the Warden, +4 the Breaker. Aimed, half of that counts, and he is not that fast.
     The crosshair shows both.
   * IT ENDS with the button, a reload, a bash, another weapon, a dive, wheel, roll or wall jump (lying still where a dive ended he can aim),
-    a seat, and death; after a reload it comes back if the button is still down. cl_h9_st_aim_toggle 1 holds the button for him. TS has no
+    a seat, and death; after a reload, a bash or a draw it comes back if the button is still down. cl_h9_st_aim_toggle 1 holds the button for him. TS has no
     sprint, so there is none to end it.
   * How it travels: two bits of iuser3 (2 it can be, the server's word; 4 he does), beside the MG42's. The client predicts it from his own
-    button, pm_shared slows him on both sides alike. A bot is not given it and fires as in 10.2a.
+    button, pm_shared slows him on both sides alike.
+  * A BOT does not aim. From the hip on the move its cone opens as a person's does, times st_aim_bots.
+  * A SHOT, AIMED: the Breaker's and the Warden's own shot animations lift the gun in front of the target; while its owner aims he is shown
+    0.3 and 0.65 of that movement (the table's last column, calm; drawn so by the client, the model is as it was).
+  * THE OTHERS SEE IT: who aims stands with the gun at the shoulder (two hands: the pose shoot_twohanded ends in, as the launcher's, for the
+    Republic's own aim_twohanded is a gun at the hip; one hand: aim_onehanded; crouched: crouch_aim_*), not in the idle.
   * Seconds to kill by tools\strategy\gun_handling.mjs (standing from the hip / running from the hip / aimed; a model, for comparing):
 
                     300 units           800 units          1500 units          2500 units
@@ -2601,7 +2626,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
       Warden    .39 / .39 / .39    .49 / .70 / .39    1.3 / 3.4 / .71    4.4 /   - / 2.3
       Breaker   .31 / .38 / .23    1.4 / 1.7 / 1.3    6.5 / 7.4 / 5.8      -
 
-  * Tests: aim_test (reTS), tools\strategy\gun_handling.test.mjs. tools\strategy\aim_pose.mjs draws the eight guns as they stand aimed.
+  * Tests: aim_test (reTS), tools\strategy\gun_handling.test.mjs. tools\strategy\aim_pose.mjs draws the eight guns roughly as they stand aimed; the
+    game shows them about half a unit higher, so the table's places were set from pictures of the game itself.
 
 10.2g Rounds that strike and rounds that pass (client.dll h9_stimpact.cpp; common\h9_stmaterial.h; cl_h9_st_impacts; not yet heard in a game)
   * Before: sound\materials.txt knows none of the map's textures (and the game reads its first 512 lines only), so the whole of Rustwater was
@@ -2618,7 +2644,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
 
 10.3 New gadgets
   * TARGET DESIGNATOR (Marksman, Recon): it replaces the zoom key's second use. Holding attack2 for 1
-    second (not while it aims a gun, 10.2f: then st_designate on a key) on a point within 8000 puts a MARK there for 30 seconds. The mark shows as a dot for the
+    second (not while it aims a gun, 10.2f: then st_designate, F3 while F3 has no bind and the command no key) on a point within 8000 puts a MARK there for 30 seconds. The mark shows as a dot for the
     side, and the side's artillery and the Orbital Lance can fire on it. Each player can have one mark.
   * DEMOLITION CHARGE (Breacher): hold E for 2 seconds on a building, frame, vehicle or barricade to plant
     it. It goes off st_demo_fuse (8) seconds later for st_demo_damage (600) to buildings and barricades,
@@ -3285,7 +3311,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     stands, a building; within 4000 units and no farther than the haze lets a player see. Only while a manned artillery piece of its side
     reaches the place, never with anybody or anything of its side within 600 units of it (the shell's reach and its spread), two marks of
     bots a side at once. The mark stays 30 seconds; it goes earlier when its target is destroyed or 400 units away, or its own side comes near.
-  * A PERSON holds attack2 on a point for a second (not aiming a gun with it, 10.2f), or uses st_designate (10.3). His mark stays until its time is over.
+  * A PERSON holds attack2 on a point for a second (not aiming a gun with it, 10.2f), or uses st_designate, F3 (10.3). His mark stays until its time is over.
   * It is one of the side's eight marks (kind "order", which sends no unit anywhere) and never takes another mark's place; the AI commander's
     own are slots 0 to 2, the designator's 3 to 7 (the last first; the AI commander's fire plan, 3.8, takes the first free one from 3 on).
   * THE BOT AT THE GUN: until now it fired as soon as its side had any mark, at wherever it happened to look. Now it is given a mark once a
@@ -3295,9 +3321,15 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * Not done: gunships and the Orbital Lance do not look at designator marks.
 
 
-14.16 What bots can do with their kit once it is switched on (rcbot_mm.dll, rcbot-patch CHANGES 38, 39 and 42; the rockets on, the rest off, not tried in a game)
+14.16 What bots can do with their kit once it is switched on (rcbot_mm.dll, rcbot-patch CHANGES 38, 39, 42 and 58; the frags off, the rest on)
   * rcbot_st_frags 1: frags at groups or behind cover. rcbot_st_rockets 1: the launcher against vehicles and buildings.
-    rcbot_st_wptfree 1: no way over a waypoint that a building or a parked vehicle stands on.
+    rcbot_st_wptfree 1 (the default since CHANGE 58): no way over a waypoint that a building or a parked vehicle stands on.
+  * rcbot_st_detour 1 (CHANGE 58): the waypoints were laid on the empty map, so a building may stand between two of them. A bot on its way walks round
+    the corners of what stands there, and past one of its own it meets on his right. 0: straight on.
+  * rcbot_st_halt 1, rcbot_st_aim_error 0.5 (CHANGE 58): with a man in its sights 450 units off or more a bot stands for up to 2.4 seconds to fire, then
+    goes on for 1.3. It aims at the chest or, where only that shows, the head of his body as he stands or crouches, and does not fire when the round would
+    end in something before him, beyond its gun's reach (10.2a), at a dead one or with nobody there. At a building it has no order to attack it fires
+    within 500 units only.
   * rcbot_st_air 1 (the default; CHANGE 43, not tried in a game): a bot in a Helicopter's or Gunship's armed seat fires its gun at what that gun
     reaches: door guns at men, buggies and Helicopters, the chin gun also at armour and buildings, the pilot's pods at vehicles, buildings and groups.
   * rcbot_st_suppress 1 (the default; CHANGE 51, not tried in a game): when the enemy a bot fought goes out of its sight it fires bursts for 2.6
@@ -3667,7 +3699,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     short the older toasts collapse to one row each, then "+N more (st_notices)". Designed at 1920x1080 and scaled from the screen's
     height (2560x1440, 1280x720 and 800x600 tested); the text is the HUD font, never scaled. The look is a set of style tokens
     (h9_stnote_draw.h Style). With cl_h9_st_ui 1 (the default: Strategy's UI v2) they are drawn through the command UI instead
-    (h9_stnote_v2.h over h9_cmdui.h and h9_cmdui_kit.h, client.dll item 243): the toast 420 x 66 (42 without its detail), 10 apart,
+    (h9_stnote_v2.h over h9_cmdui.h and h9_cmdui_kit.h, client.dll item 243): the toast 420 x 66 (88 when its detail takes two rows, 42 without it), 10 apart,
     chamfered, a wash of its level's colour (info purple, warning amber, alert red with a halo, good news green), the side's rail, a
     line icon, the title in Orbitron, the detail in Rajdhani, the count in Share Tech Mono, a segmented life bar; the kill feed's rows
     40 tall with the weapon's icon, "KILLED YOU" and "TEAM KILL" tags, an orange frame for your own kill; the live bars on plates;
@@ -3752,6 +3784,9 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   gfx/vgui/h9_sides/sides.txt gives model and emblem by the side's tag.
   Keys: 1 to n the sides; with two, 3 spectate and 4 auto-assign; with three or four, 5 and 6; 0 close. "Full" counts against
   the smallest other side. Auto-assign takes the smallest side, of equals the one with the fewest people.
+  ENTER is auto-assign ("PICK FOR ME", lit while the mouse is on nothing). The server's welcome text (MOTD) no longer comes over
+  the window at a join: it is not shown by itself on these maps. cl_h9_st_motd 1 shows it, and the window comes once it is
+  closed; the motd command shows it at any time.
   How to change a team's name, tag, colour, icon and soldier (a map's mapconfigs\<map>.cfg; "" leaves the game's own):
     tsm_team1_name_h9 "Iron League"   tsm_team1_tag_h9 "IRL"   st_side1_color "200 120 40"
     st_side1_emblem "irl"             st_side1_picture "irl_soldier"                             (side 2: the same with 2)
@@ -4071,7 +4106,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   (1500 units; 4000 in its first 10 seconds): St_GoalCost and St_GoalChanges. Only what his side knows is told.
   THE HINTS (st_hints 1). A card with the keys the first times something comes up: each seat of a vehicle, the command truck for one who does not
   command, the goal's marker, a zone's ring, buildings that keep a zone, a wounded man (Medic), something damaged (Engineer), a frame, a launcher in
-  hand and an enemy vehicle in sight, no rounds left, a free vehicle near while the goal is far, the menu key, the commander's chair. The
+  hand and an enemy vehicle in sight, no rounds left, a free vehicle near while the goal is far, aiming, the target designator, the menu key, the
+  commander's chair, how a match by tickets is won. The
   keys are the player's own. Two to four times each and never again, over maps: his game counts them (cl_h9_st_hints_seen; "" begins anew).
   cl_h9_st_hints 0: none. While they are on, the game library's own line at a seat goes only to games that show no hints (h9_veh_seat_notice 2, set
   by st_guide), and the AI commander's "Suggestion" (3.8) only to those without a goal.
@@ -4104,6 +4140,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * The message: H9StNote op 19, byte voice, byte event, byte letter (1 = A, 0 none).
   * THE LINES are files, sound\h9\strategy\radio\<voice>_<event>_<letter>.wav (zones A to L; a farther one is "a zone") and <voice>_<event><n>.wav,
     played by the client, not precached. tools\strategy\radio_lines.py speaks them with the shipped Kokoro helper (h9tts) and puts them through a radio.
+    Every clip has the same loudness, -15 LUFS by BS.1770's measure (the tool's LEVEL), whoever speaks. The words are those that offline speech
+    recognition hears right in that voice (OTHERWISE holds the exceptions).
     A new line: the tool's LINES, h9_callouts.cpp's table, a run of the tool. Test: tools\strategy\st_callouts.test.mjs.
 
 16. BOTS, MSSCRIPT SOLDIERS AND MUTANTS
@@ -4174,6 +4212,7 @@ countdown.
   st_lobby_min_side            1      players (bots count as fill) each side needs before the lobby   live
                                       ends; never fewer than 1
   st_vote_time                 30     seconds of commander voting, as the match begins                next
+  st_vote_alone                12     the most of it where only the AI stands; 0 = the whole of it    next
   st_vote_majority             0.5    more than this share of a side's humans wins the vote at once;  live
                                       0 = the vote always runs its time
   st_vote_draft_time           15     extra seconds when nobody volunteered                           next
@@ -4208,6 +4247,8 @@ countdown.
   st_ai_scout                  1      it sends one man or a buggy where nobody has looked (3.8)           not run
   st_ai_smoke                  1      its crews use smoke and flares, its tanks carry smoke (3.8)        not run
   st_ai_groups                 1      men late for an attack follow it three together (3.8); 0: singly   not run
+  st_ai_pack                   1      an attack's men walk in fives, 8 or more go, a crew leaves a     bots only
+                                      vehicle that will not last (3.8); 0: as before
   st_ai_help                   1      free men go to one of its people who is outnumbered (3.8)          not run
   st_ai_classes                1      its bots' classes lean to what it has met (3.8); 0: fixed shares   not run
   st_ai_designs                1      its vehicles are fitted for the enemy it has met (3.8); 0: the     not run
@@ -4429,6 +4470,7 @@ countdown.
   st_base_respawn              1      before play (vote, countdown) a side respawns at its base,      live
                                       barracks or not; 0: the barracks rule holds from the vote on
   st_aim                       1      attack2 aims the army guns, and running from the hip widens them (10.2f)         live
+  st_aim_bots                  1      the share of a running person's wider cone a running bot has (10.2f)            live
   st_hitmark                   1      a person's hits on the enemy are told to his game (10.2c)       live
   st_callouts                  1      the side's voice tells its persons what matters (15.12)         live
   st_respawn_wave              25     seconds between waves                                           live
@@ -4622,6 +4664,8 @@ countdown.
   cl_h9_st_notices_max         3      the notices on show at once (1 to 6)
   cl_h9_st_hints               1      the hints with the keys the first times something comes up (15.11); 0 none
   cl_h9_st_hints_seen          ""     how often each was shown, kept by the game; "" begins anew
+  cl_h9_st_hitlines            0      1: a line at the bottom left for each hit given and taken ("You hit the ... for 21 damage")
+  cl_h9_st_motd                0      1: the server's welcome text by itself at a join, before the side window (15.10g)
   cl_h9_st_simple              1      a plain soldier's screen without the commander's business (15.11); 0 everything
 
 18.10c Bots (st_bots.amxx; all live)
@@ -4645,6 +4689,9 @@ countdown.
   st_empty_reset               60     a match with no person connected (players, spectators and those still connecting count; HLTV does
                                       not) is cancelled (amx_match_cancel) after this many seconds: a clean lobby, where bots alone wait
                                       for a person. Never during an AI against AI test. 0: never
+  rcbot_st_aim_error           0.5    (RCBot's) degrees a bot's hand is off a man when it first sees him (14.16)     bots only
+  rcbot_st_halt                1      (RCBot's) bots stand for up to 2.4 seconds to fire at a man 450 units off or more (14.16)   bots only
+  rcbot_st_detour              1      (RCBot's) bots walk round buildings and parked vehicles in their way (14.16)   bots only
   rcbot_st_aim                 1      (RCBot's) bots fire once their view is on the target, and lead a moving one; 0: as soon as they see it  live
   While st_bots fills a Strategy map it also holds tsm_halt_humans at 0: a person leaving does not halt the others' match over the
   people's numbers alone.

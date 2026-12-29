@@ -5247,6 +5247,8 @@ bool CBasePlayer::SwitchWeapon(CBasePlayerItem* pWeapon)
 
 void CBasePlayer::EquipWeapon()
 {
+	if (CTSGun* pGun = GetPlayerTSGun(this); pGun && pGun == m_pActiveItem && pGun->Unstow())
+		return;
 	if (m_pActiveItem)
 	{
 		if ((!FStringNull(pev->viewmodel) || !FStringNull(pev->weaponmodel)))

@@ -25,7 +25,7 @@ EVERYONE, ON FOOT
   Left mouse (Teleporter)   lay the pad where its ghost lies (green)
   Hold right mouse (the side's own guns)  aim: closer view, truer fire, smaller kick, and you walk
                             (cl_h9_st_aim_toggle 1: press to aim, press again to stop); the sniper rifles: the scope
-  Hold attack2 1 s          Marksman, Recon: place a target designator mark (30 s); not while aiming a gun: bind a key to st_designate
+  Hold attack2 1 s          Marksman, Recon: place a target designator mark (30 s); not while aiming a gun: then F3
   Hold E 2 s                Officer: plant the respawn radio; Breacher: (planned) plant a charge
   Zoom key                  steps the radar range 2000, 4000, 8000
   say_team                  team chat (the [TEAM] window)
@@ -33,6 +33,8 @@ EVERYONE, ON FOOT
   N                         the full-screen map, open and close (bind h9_st_map to use another key): wheel zooms, drag moves,
                             HOME shows the whole map or where you are, a click pings or marks, ESC closes; you can keep walking
   F1 to F4                  answer the vote strip under the zones
+  F3 (no vote up)           Marksman, Recon: the target designator's mark on what you look at, at once, with any weapon in hand (a bind of
+                            your own on F3 stays; the key is under STRATEGY in the controls menu)
   F4 (no vote up)           NEARBY AI, orders to your side's bots and soldiers near you: get in my vehicle, follow me, hold
                             here, attack what I look at, help build, all out of my vehicle, back to the commander (a bind
                             of your own on F4 stays; the key is under STRATEGY in the controls menu; chat: .ai)

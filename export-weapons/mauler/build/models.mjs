@@ -13,6 +13,7 @@ const facts = buildGun(
     name: "mauler",
     donor: "m60",
     root: "m60",
+    pPart: { match: /box/i, scale: [0.72, 0.72, 1], shift: [-1.1, -0.4, 0] }, // in a player's hands: clear of the left sleeve
     textures: { main: ["mauler.png", "mauler.bmp", 0], glow: ["mauler_glow.png", "mauler_glow.bmp", 4] },
     pTextures: { main: ["mauler_p.png", "mauler_p.bmp", 0], glow: ["mauler_p_glow.png", "mauler_p_glow.bmp", 4] },
   },

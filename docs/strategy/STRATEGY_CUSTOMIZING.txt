@@ -81,7 +81,7 @@ The haze follows the limit by itself (VIEW_DISTANCE.txt).
 7. RULES
 --------
 
-  Flow        st_lobby_time, st_lobby_min_side, st_vote_time, st_countdown, st_timelimit, st_mutiny*
+  Flow        st_lobby_time, st_lobby_soon, st_lobby_min_side, st_vote_time, st_countdown, st_timelimit, st_mutiny*
   Economy     st_start_credits, st_refinery_amount / _tick, st_truck_income, st_credit_cap
   Respawning  st_respawn_mode credits|tickets|free, st_respawn_cost, st_class_cost, st_respawn_wave, st_respawn_reserve
   Winning     st_win_mode 1 (by tickets): st_match_tickets, st_match_tickets_perplayer, st_match_death, st_match_bleed,

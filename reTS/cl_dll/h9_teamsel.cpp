@@ -46,6 +46,9 @@ int s_picGen = -1; // H9CmdUi_Generation the pictures were made in: their textur
 
 Model s_model;
 bool s_bWasUp = false;
+bool s_bAsked = false;    // it has been up for a frame at least: s_model.own is of this time
+bool s_bMotdCame = false; // this map's first welcome text has come
+cvar_t* s_cvMotd;         // cl_h9_st_motd: 1 the server's welcome text at a join, before this window
 
 bool Board() { return gViewPort && gViewPort->IsScoreBoardVisible(); }
 
@@ -74,8 +77,8 @@ void Fill()
 	snprintf(s_model.sub, sizeof(s_model.sub), "STRATEGY  /  %s", map);
 	for (char* c = s_model.sub; *c; c++)
 		*c = *c == '_' ? ' ' : (*c >= 'a' && *c <= 'z' ? *c - 32 : *c);
-	snprintf(s_model.foot, sizeof(s_model.foot), "%s", sd.have && sd.running ? "The match is on: you come in with your side's next wave.  .team opens this again."
-		: "You can change side until the match starts.  .team opens this again.");
+	snprintf(s_model.foot, sizeof(s_model.foot), "%s", sd.have && sd.running ? "The match is on: you come in with your side's next wave.  Say .team to change side."
+		: "You can change side until the match starts: say .team.");
 	s_model.gap = sd.have ? sd.gap : -1;
 	s_model.sides = st.sides;
 	const bool match = H9MatchUi_On();
@@ -197,13 +200,19 @@ public:
 		{
 			s_bWasUp = up;
 			s_model.hover = PICK_NONE;
+			s_bAsked = false;
 			if (gViewPort)
 				gViewPort->UpdateCursorState();
 			if (up)
 				PlaySound("common/wpn_hudon.wav", 0.5f);
 		}
-		if (up)
-			Fill();
+		if (!up)
+			return;
+		const int was = s_model.own;
+		Fill();
+		if (s_bAsked && was == 0 && s_model.own > 0)
+			gHUD.m_Menu.SelectMenuItem(PICK_CLOSE); // he came onto a side another way (a command, the server's pick): nothing is left to choose
+		s_bAsked = true;
 	}
 	bool Draw(float) override
 	{
@@ -231,12 +240,19 @@ void H9TeamSel_NameFromMenu(int side, char* out, size_t cap)
 void H9TeamSel_Init()
 {
 	s_Hud.Init();
+	s_cvMotd = CVAR_CREATE("cl_h9_st_motd", "0", FCVAR_ARCHIVE);
 	gHUD.AddHudElem(&s_Hud);
 }
 
 bool H9TeamSel_Takes(const char* menuId)
 {
 	return menuId && 0 == strcmp(menuId, "tsm.side") && ((H9CmdUi_On() && H9Strategy_OnMap()) || H9MatchUi_On());
+}
+
+bool H9TeamSel_HasSide()
+{
+	cl_entity_t* me = gEngfuncs.GetLocalPlayer();
+	return me && me->index >= 1 && me->index <= MAX_PLAYERS && H9Board_SideOf(me->index) > 0;
 }
 
 bool H9TeamSel_IsSideText(const char* text)
@@ -264,9 +280,35 @@ int H9TeamSel_EmblemTexture(const char* emblem, int size)
 	return s_pics.EmblemTexture(H9CmdUi_Frame(), emblem, size);
 }
 
-bool H9TeamSel_IsUp()
+bool H9TeamSel_Waits()
 {
 	return gHUD.m_Menu.m_fMenuDisplayed && !gHUD.m_iIntermission && H9Vgui_Menu("tsm.side") != nullptr && H9TeamSel_Takes("tsm.side");
+}
+
+bool H9TeamSel_IsUp()
+{
+	return H9TeamSel_Waits() && !(gViewPort && gViewPort->WelcomeUp());
+}
+
+bool H9TeamSel_Enter()
+{
+	if (!H9TeamSel_IsUp() || Board())
+		return false;
+	Fill();
+	Do(PICK_AUTO);
+	return true;
+}
+
+void H9TeamSel_NewMap()
+{
+	s_bMotdCame = false;
+}
+
+bool H9TeamSel_HoldsMotd()
+{
+	const bool first = !s_bMotdCame;
+	s_bMotdCame = true;
+	return first && H9TeamSel_Takes("tsm.side") && H9Strategy_OnMap() && !(s_cvMotd && s_cvMotd->value != 0.0f);
 }
 
 bool H9TeamSel_Click()
