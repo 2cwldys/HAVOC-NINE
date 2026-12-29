@@ -465,7 +465,8 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * WHO SITS TOO LONG gets out: a gunner in a vehicle that stands with no enemy near after st_ai_veh_wait (40) seconds, the driver of a
     stuck one after twice that; 0: never.
   * THE HUMANS are never ordered. They see its marks (attack, rally, defend), a line that says what is next and why (at most one every
-    st_ai_notice_every seconds), and now and then a suggestion that fits them (st_ai_hints; .aihints turns them off for oneself).
+    st_ai_notice_every seconds), and now and then a suggestion that fits them (st_ai_hints; .aihints turns them off for oneself;
+    a player whose screen shows his goal, 15.11, gets none).
   * DIFFICULTY (st_ai_difficulty 1 to 3): how fast it thinks, how much it leaves unspent, how many vehicles it keeps. Never free credits.
   * TESTING. amx_st_ai prints what it sees, wants and does; st_ai_log 1 writes its decisions to logs\st_ai. amx_st_ai_match [matches]
     [economy] [minutes] (st_aitest.amxx) plays AI against AI with nobody on the server and writes a summary of each match there. It
@@ -3265,7 +3266,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * zones being taken (amber) or lost (flashing);
   * buildings under attack (red, for 10 seconds);
   * frames waiting to be built (orange, for engineers only);
-  * designator marks (white crosshair).
+  * designator marks (white crosshair);
+  * his next goal (orange, 15.11), in place of the commander's mark it stands on.
   A player sees at most st_dots_max (8), nearest first. Every dot is a mark the server sends. The client
   never makes one up.
 
@@ -3910,6 +3912,37 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   2026-12-19: before the notices (c762e71e) REMAINING 177; after this change REMAINING 0, NOTICE 12, ROUTED 346, OFF 702, MENU 45; 2026-12-21: REMAINING 0,
   UNGATED 0, WINDOW 16, NOTICE 12, ROUTED 346 (client_print_color and a server's say now too, through SayText), OFF 704, MENU 47.
 
+15.11 What to do next: the goal, the hints and the plain view (st_guide.amxx, include\st_guide.inc; client.dll h9_stgoal_v2.h)
+  THE GOAL (st_goal 1). Each person has one thing to do next, chosen on the server once a second: a line under the match bar ("CAPTURE B  South
+  Yard  119 m") and an orange marker on the world with the distance, at the screen's edge with an arrow while it is outside the view, and on the
+  radar. At a zone the marker is a frame round the zone's own icon. In the ring, or beside the thing, the marker goes and the line stays. What he
+  gets, the first that there is:
+  * dead: pick a spawn point;
+  * the zone he stands in, while his side can take it: stay;
+  * he commands: the first thing his base lacks and the pool pays for (the truck deployed, a refinery, a vehicle factory);
+  * a Medic with charges: somebody wounded near; an Engineer: something damaged near; anybody: a frame near; at the wheel of a badly hurt
+    vehicle: the Repair Depot;
+  * a person commander's marks (attack, defend; rally and move only without those), then the AI commander's;
+  * what of his side is being taken or shot at within 7000 units;
+  * the best zone to take from where he is: the nearest, an enemy base's zone and a defended one count as farther, and each three of his side
+    already there make it 700 units farther. Enemy buildings that keep a zone (st_zone_buildings) are the goal themselves from near;
+  * else what the enemy has left that his side knows of, or the front.
+  In a helicopter or artillery he gets zones to attack or shell, none to capture. A goal stays until it is done or another is clearly better
+  (1500 units; 4000 in its first 10 seconds): St_GoalCost and St_GoalChanges. Only what his side knows is told.
+  THE HINTS (st_hints 1). A card with the keys the first times something comes up: each seat of a vehicle, the command truck for one who does not
+  command, the goal's marker, a zone's ring, buildings that keep a zone, a wounded man (Medic), something damaged (Engineer), a frame, a launcher in
+  hand and an enemy vehicle in sight, no rounds left, a free vehicle near while the goal is far, the menu key, the commander's chair. The
+  keys are the player's own. Two to four times each and never again, over maps: his game counts them (cl_h9_st_hints_seen; "" begins anew).
+  cl_h9_st_hints 0: none. While they are on, the game library's own line at a seat goes only to games that show no hints (h9_veh_seat_notice 2, set
+  by st_guide), and the AI commander's "Suggestion" (3.8) only to those without a goal.
+  THE PLAIN VIEW (cl_h9_st_simple 1; client only). For everybody but the commander, on a server that names goals: no NEXT WAVE strip while alive (the
+  respawn screen has it), no dots for where the AI units go (world and radar), ore nodes marked only within 2400 units (the map has all), and
+  the commander's business (a frame placed, a vehicle ordered, research, credits, his orders: the calm ones only, no loss and no attack) and who joins the game go
+  to the notices' history without a popup. 0: everything as before. Whoever takes the command sees everything at once.
+  WIRE: H9StNote ops 20 (goal) and 21 (hint) to a game with _h9stn 4 or more (cl_h9_st_ui 1 and cl_h9_st_notices 1); the bytes are in
+  st_guide.sma. An older game gets neither and keeps every old line. amx_st_goals prints each player's goal. st_goal 2 gives bots one too (tests).
+  Tests: tools\strategy\st_guide.test.mjs, reTS\cl_dll\tests\render_stgoal_v2.cpp.
+
 16. BOTS, MSSCRIPT SOLDIERS AND MUTANTS
 ---------------------------------------
 
@@ -4135,6 +4168,8 @@ countdown.
   st_heli_flare_time           20     seconds for one to come back                                    map
   h9_veh_shell_gib             1      mp.dll: whom a shell kills is blown apart (8.17); 0: any blast  live
   h9_veh_tank_reload           5.5    mp.dll: seconds a tank's cannon takes to load (1 to 30)         live
+  h9_veh_seat_notice           1      mp.dll: a seat's name and keys as a line at every boarding: 1    live
+                                      all, 2 not to a game with hints (st_guide sets it), 0 none
   h9_veh_hatch_open            1      mp.dll: hatch and door gunners can be shot (8.1); 0: not    live
   h9_veh_crew_bodies           1      mp.dll: a destroyed vehicle's crew are bodies (8.1)             live
   st_veh_max                   12     vehicles per side, before player tiers (0 no total)             live
@@ -4348,6 +4383,9 @@ countdown.
   st_menu_tap                  0.3    a press of E shorter than this is a tap                         live
   st_menu_rate                 12     menu commands a player's game may send a second                 live
   st_map_pings                 4      pings a player may make on the map in ten seconds; 0 none        live
+  st_goal                      1      each person's next goal on his screen (15.11); 0 none; 2 bots    live
+                                      get one too, for tests
+  st_hints                     1      the hints with the keys the first times (15.11); 0 none          live
 
   st_chat_sound                1      0: no chat sound of Strategy's own for anybody (18.10a)            map
 
@@ -4392,6 +4430,9 @@ countdown.
   cl_h9_st_notices             1      the notices as popups, the status panel and the live bars (15.10); 0: the old lines
   cl_h9_st_notices_sound       1      a soft sound for each new notice, by its priority
   cl_h9_st_notices_max         3      the notices on show at once (1 to 6)
+  cl_h9_st_hints               1      the hints with the keys the first times something comes up (15.11); 0 none
+  cl_h9_st_hints_seen          ""     how often each was shown, kept by the game; "" begins anew
+  cl_h9_st_simple              1      a plain soldier's screen without the commander's business (15.11); 0 everything
 
 18.10c Bots (st_bots.amxx; all live)
   st_bots                      63     bots a Strategy map is filled with, slots allowing; -1: tsm_bots is left alone

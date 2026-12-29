@@ -19,6 +19,14 @@ const h9note::Live* H9StNote_LiveShown(int slot); // the same with the moment it
 // Both sides, for the team select window (h9note::Sides::have false until the server has said).
 const h9note::Sides& H9StNote_Sides();
 
+// What he is to do next (h9_stgoal_v2.h, docs\STRATEGY.txt 15.11), kind 0 while the server names nothing.
+namespace h9goal { struct Goal; }
+const h9goal::Goal& H9StGoal_Get();
+// The distance to it in units, -1 where it has no place; at: where it is now (a man or a vehicle in sight is followed).
+float H9StGoal_Dist(float* at);
+// cl_h9_st_simple: he is a plain soldier whose server names goals, so what only a commander needs stays off his screen.
+bool H9StGoal_Simple();
+
 // The Strategy window's part (h9_sttab.cpp). Each frame the window is drawn: its panel, its body (the rows and the detail pane) and its line at
 // the bottom. The notices keep their toasts clear of the panel, draw a NOTICES button at the right of the line, and over the body the history
 // while it is open.

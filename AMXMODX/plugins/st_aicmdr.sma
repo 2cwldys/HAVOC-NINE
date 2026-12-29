@@ -38,6 +38,7 @@
 #include <st_aicmdr>
 #include <st_aiplan>
 #include <st_side>
+#include <st_guide>
 
 #pragma semicolon 1
 
@@ -9465,7 +9466,7 @@ human_job(side, Float:now)
 	}
 	for (new id = 1; id <= g_maxplayers && id < sizeof(g_hint_at); id++)
 	{
-		if (is_user_alive(id) && !is_user_bot(id) && st_side(id) == side && !g_hints_off[id] && now >= g_hint_at[id])
+		if (is_user_alive(id) && !is_user_bot(id) && st_side(id) == side && !g_hints_off[id] && now >= g_hint_at[id] && !st_goal_on(id))   // st_guide's goal says it better
 		{
 			g_hint_at[id] = now + floatmax(every, 15.0);
 			hint(side, id);

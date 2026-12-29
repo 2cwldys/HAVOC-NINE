@@ -26,6 +26,7 @@
 #include "h9_cmdhud_v2.h"      // h9cmd::v2::Lay: the same view in the UI v2 look
 #include "h9_sthud.h"          // H9StHud_VoteMsg, H9StHud_ShieldMsg
 #include "h9_sthud_v2.h"       // OP_SHIELD
+#include "h9_stgoal_v2.h"      // his next goal and the hints
 #include "h9_vote_v2.h"
 #include "h9_force_v2.h"
 #include "h9_fullmap.h"
@@ -58,6 +59,12 @@ cvar_t* s_cvOn;    // cl_h9_st_notices: 1 the toasts (the server sends H9StNote)
 cvar_t* s_cvSound; // cl_h9_st_notices_sound: 1 a soft sound for each new toast, by its priority
 cvar_t* s_cvMax;   // cl_h9_st_notices_max: toasts on show at once, 1 to 6
 cvar_t* s_cvInfo;  // _h9stn
+cvar_t* s_cvHints;  // cl_h9_st_hints: 1 a card with the keys the first times something comes up
+cvar_t* s_cvSeen;   // cl_h9_st_hints_seen: how often he has seen each, a digit a hint
+cvar_t* s_cvSimple; // cl_h9_st_simple: 1 a plain soldier's screen without the commander's business
+h9goal::Goal s_goal;
+h9goal::Cards s_cards;
+bool s_bGoals;      // this map's server has named a goal
 bool s_bInited;
 char s_level[64];
 float s_flLastDraw;
@@ -149,6 +156,9 @@ void CheckLevel()
 	for (HudText& h : s_hud)
 		h = HudText();
 	s_kills.Clear();
+	s_goal = h9goal::Goal();
+	s_cards = h9goal::Cards();
+	s_bGoals = false;
 	s_bTabOpen = false;
 	s_flListUntil = -1.0f;
 }
@@ -210,10 +220,33 @@ void Receive(const Note& in)
 	ExpandText(n.detail, sizeof(n.detail));
 	ExpandText(n.plural, sizeof(n.plural));
 	s_feed.maxShown = ClampI((int)Value(s_cvMax, 3), 1, SHOW_MAX);
+	if (H9StGoal_Simple() && h9goal::Quiet(n))
+	{
+		s_feed.received++;
+		s_feed.AddHistory(n, Now()); // st_notices has it
+		return;
+	}
 	const int snd = s_feed.Push(n, Now());
 	// the console keeps a line of each, for a player who looks back (the screen's chat does not)
 	gEngfuncs.Con_DPrintf("[ST] %s: %s\n", n.title, n.detail);
 	PlayFor(snd);
+}
+
+void CountHint(int id)
+{
+	char store[h9goal::HINTS + 1];
+	h9goal::Count(store, s_cvSeen ? s_cvSeen->string : "", id);
+	gEngfuncs.Cvar_Set("cl_h9_st_hints_seen", store);
+}
+
+void Hint(const h9goal::Hint& in)
+{
+	if (Value(s_cvHints, 1) == 0.0f || !s_cvSeen || h9goal::Seen(s_cvSeen->string, in.id) >= in.most)
+		return;
+	h9goal::Hint h = in;
+	h9goal::Keys(in.text, h.text, sizeof(h.text), LookKey, nullptr);
+	if (s_cards.Push(h, Now()))
+		CountHint(h.id);
 }
 
 int MsgNote(const char* pszName, int iSize, void* pbuf)
@@ -254,6 +287,29 @@ int MsgNote(const char* pszName, int iSize, void* pbuf)
 		return 1;
 	if (H9VehDes_Msg(first, pbuf, iSize))
 		return 1;
+	if (first == h9goal::OP_GOAL)
+	{
+		h9goal::Goal g;
+		if (h9goal::ParseGoal(pbuf, iSize, g))
+		{
+			const bool same = g.kind == s_goal.kind && 0 == strcmp(g.title, s_goal.title);
+			g.at = same ? s_goal.at : now;
+			s_goal = g;
+			s_bGoals = s_bGoals || g.Has();
+		}
+		else
+			s_feed.refused++;
+		return 1;
+	}
+	if (first == h9goal::OP_HINT)
+	{
+		h9goal::Hint h;
+		if (h9goal::ParseHint(pbuf, iSize, h))
+			Hint(h);
+		else
+			s_feed.refused++;
+		return 1;
+	}
 	if (first == h9force::OP_FORCE)
 	{
 		if (!H9StHud_ForceMsg(pbuf, iSize))
@@ -312,12 +368,13 @@ int MsgNote(const char* pszName, int iSize, void* pbuf)
 	return 1;
 }
 
-// _h9stn is what the server reads: 1 while this game shows the toasts, 2 with the respawn screen and the UI v2 windows, 3 with {key:...} in the texts.
+// _h9stn is what the server reads: 1 while this game shows the toasts, 2 with the respawn screen and the UI v2 windows, 3 with {key:...} in the texts,
+// 4 with the goal and the hints (ops 20 and 21).
 void SyncUserinfo()
 {
 	if (!s_cvInfo)
 		return;
-	const char* want = On() ? (H9CmdUi_On() ? "3" : "1") : "0"; // 2 and more: the respawn screen too (h9_respawn.cpp)
+	const char* want = On() ? (H9CmdUi_On() ? "4" : "1") : "0"; // 2 and more: the respawn screen too (h9_respawn.cpp)
 	if (!s_cvInfo->string || 0 != strcmp(s_cvInfo->string, want))
 		gEngfuncs.Cvar_Set(INFOKEY, want);
 }
@@ -444,6 +501,21 @@ void DrawLeftAndCentre(const Metrics& m, float now, cmdui::Ui* ui)
 	p.LiveLines(s_live, now, ScreenWidth / 2, ScreenHeight / 2 + ScreenHeight * 7 / 100);
 }
 
+// The card with the keys: over the middle's lower part, away while a window or the commander's view is up.
+void DrawHint(cmdui::Ui& ui, float now)
+{
+	if (const int id = s_cards.Turn(now))
+		CountHint(id);
+	if (!s_cards.Up(now) || Value(s_cvHints, 1) == 0.0f)
+		return;
+	if (H9StTab_IsUp() || H9FullMap_IsUp() || H9VehDes_IsUp() || H9TeamSel_IsUp() || H9Commander_IsUp() || H9Respawn_IsUp())
+	{
+		s_cards.End(now);
+		return;
+	}
+	h9goal::Painter(ui).Card(s_cards.cur, ScreenHeight * 0.80f, s_cards.Alpha(now));
+}
+
 class CHudH9StNote : public CHudBase
 {
 public:
@@ -487,6 +559,8 @@ public:
 			}
 		}
 		DrawLeftAndCentre(m, now, ui);
+		if (ui && H9Strategy_Active())
+			DrawHint(*ui, now);
 		const Scene sc = BuildScene();
 		const Column col = Place(sc, m);
 		Painter p(s_Canvas, m);
@@ -839,6 +913,32 @@ const h9note::Sides& H9StNote_Sides()
 	return s_sides;
 }
 
+const h9goal::Goal& H9StGoal_Get()
+{
+	return s_goal;
+}
+
+float H9StGoal_Dist(float* at)
+{
+	cl_entity_t* me = gEngfuncs.GetLocalPlayer();
+	if (!me || !s_goal.Place())
+		return -1.0f;
+	float p[3] = {s_goal.x, s_goal.y, s_goal.z};
+	cl_entity_t* e = s_goal.ent > 0 ? gEngfuncs.GetEntityByIndex(s_goal.ent) : nullptr;
+	if (e && e->curstate.messagenum == me->curstate.messagenum)
+		for (int i = 0; i < 3; i++)
+			p[i] = e->origin[i];
+	if (at)
+		at[0] = p[0], at[1] = p[1], at[2] = p[2];
+	const float dx = p[0] - me->origin[0], dy = p[1] - me->origin[1];
+	return sqrtf(dx * dx + dy * dy);
+}
+
+bool H9StGoal_Simple()
+{
+	return s_bInited && s_bGoals && Value(s_cvSimple, 1) != 0.0f && H9CmdUi_On() && H9Strategy_Active() && !(s_status.have && (s_status.flags & S_YOU_COMMAND) != 0);
+}
+
 const h9note::Status& H9StNote_Status()
 {
 	return s_status;
@@ -863,6 +963,9 @@ void H9StNote_Init()
 	s_cvSound = CVAR_CREATE("cl_h9_st_notices_sound", "1", FCVAR_ARCHIVE);
 	s_cvMax = CVAR_CREATE("cl_h9_st_notices_max", "3", FCVAR_ARCHIVE);
 	s_cvInfo = CVAR_CREATE(INFOKEY, "1", 0);
+	s_cvHints = CVAR_CREATE("cl_h9_st_hints", "1", FCVAR_ARCHIVE);
+	s_cvSeen = CVAR_CREATE("cl_h9_st_hints_seen", "", FCVAR_ARCHIVE);
+	s_cvSimple = CVAR_CREATE("cl_h9_st_simple", "1", FCVAR_ARCHIVE);
 	gEngfuncs.pfnHookUserMsg("H9StNote", MsgNote);
 	gEngfuncs.pfnHookUserMsg("H9Print", MsgPrint); // the engine's own, engine-h9-printhook.patch (never a server's message)
 	gEngfuncs.pfnAddCommand("st_notices", CmdList);
