@@ -1297,6 +1297,8 @@ DOES = {
     "Motorola RAZR": "Opens the phone menu: Status (On, Invisible, Off), Ring (Ring, Vibrate, Silent) and Place Call, a phonebook of the other living players who carry one of the three phones; the other answers or ignores. The three phones are the same.",
     "Sony Ericsson": "The same as the Motorola RAZR.",
     "Nokia 6820": "The same as the Motorola RAZR.",
+    "Radio": "Opens the radio's menu: on and off, the channel (100.0 to 999.9), the encrypted channel of the user's faction (the Republic's arp_h9_radio_msr, the Insurrection's arp_h9_radio_ins), speak. "
+             "/r <words> speaks to everybody on the map who carries one on the same channel (docs\\ARP_RADIO.txt).",
     "Phone Subscription": "Cannot be used (\"Use a phone, instead\"). Nothing in any plugin reads it: calls need no subscription. (ARP_NPCs names Subscription only in the market's list of fixed prices, arp_h9_market_fixed.)",
     "Phone Prepaid Card": "Cannot be used (\"Use a phone, instead\"). Nothing in any plugin reads it: calls need no card. (ARP_Inventory's bot loot, arp_h9_botloot_items, may carry one.)",
     "Bug": "Bugs the living player in view within 100 units: the user then reads what that player says ([BUG] lines in chat) until a Bug Scanner clears it, the bugged player dies, or either of them leaves. Used up even when nobody is in view.",
@@ -1653,6 +1655,7 @@ PLUGIN_TITLE = {
     "ARP_H9Stalls": "the market stall",
     "ARP_H9Mining": "crystals, Spice, Clarity Serum, Abyss Ichor, the ore",
     "ARP_H9Carry": "the backpacks",
+    "ARP_H9Radio": "the Radio",
 }
 
 

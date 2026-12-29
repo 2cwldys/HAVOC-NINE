@@ -58,7 +58,7 @@
     {
       "kind": "amxx",
       "file": "ARP_Core.amxx",
-      "sha256": "c1b11ecfa9b4398f37921833f0d2cdc84082215470a65f58f48883dfdf6ae3d3",
+      "sha256": "e4559b0c17069fa8f2d59fffe769cf24edcab4164ce9f7a0b930d3d849506cc2",
       "note": "build 1.75"
     },
     {
@@ -106,7 +106,7 @@
     {
       "kind": "amxx",
       "file": "ARP_TalkArea.amxx",
-      "sha256": "f2dd94404643efce8f3a1fc0fbe2304daac5d0371095a042c97dcd80a5877acd",
+      "sha256": "7312643e9d11c52d864a828b4d17639e7c8b949e62c7809be8a65696ce014909",
       "note": "build 1.75"
     },
     {
@@ -166,7 +166,7 @@
     {
       "kind": "amxx",
       "file": "h9_tts.amxx",
-      "sha256": "94f9bd0002c2d2d273373ec020370f8bb3b0f70620fe4c1a389c889c165254d5",
+      "sha256": "b320d1a6695307739e6d89a5900eedb31519b65f01f41a8c10a8ae364b223f58",
       "note": "build 1.75"
     },
     {

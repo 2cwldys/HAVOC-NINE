@@ -245,6 +245,7 @@ stock const g_H9Off[][H9OFF_ROW] =
 	{"arp_h9_ctx_range",H9OFF_DETAIL},
 	{"arp_h9_heal","0"},
 	{"arp_h9_greet","0"},
+	{"arp_h9_radio","0"},
 	{"arp_h9_heal_medic",H9OFF_DETAIL},
 	{"arp_h9_insurgent_access",H9OFF_DETAIL},
 	{"arp_h9_homes_slots",H9OFF_DETAIL},

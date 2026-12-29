@@ -79,6 +79,8 @@
    /ooc <text>            out of character, to everybody (arp_ooc: 0 off, 1 in chat, 2 in a box on the right of the screen). On adventure maps too.
    //<text>               out of character, to the players in talking range. An H9 game also shows it over your head with (LOOC) above it; no voice
                           says it.
+   /r <text>              speaks on the radio you carry, to everybody on your channel; /r alone opens its menu (docs\ARP_RADIO.txt).
+   /freq <100.0-999.9>    tunes the radio.
    /cnn <text>            a news headline to everybody, once every arp_cnn seconds per server (0 turns it off).
    /advert <text>         an advertisement to everybody, once every arp_advert seconds (0 turns it off).
    /com <text>            police only: a message to every police officer.

@@ -811,6 +811,47 @@ speak_near(id, const text[], bool:team_only)
 	}
 }
 
+/// Another plugin has a player's words go over a radio (ARP_H9Radio, callfunc): to[] are the num players who hear them, wherever they are, at full volume, from no
+/// direction and muffled as a small loudspeaker is. Whom his chat's voice would not speak for (muted, hidden, dead) this does not either. 1 when it was sent to anybody.
+public H9Tts_Radio(id, const words[], const to[], num)
+{
+	if (!g_msg || !tts_on() || id < 1 || id > g_maxplayers || !may_speak(id))
+	{
+		return 0;
+	}
+	new text[TTS_RAW_LEN];
+	copy(text, charsmax(text), words);
+	if (!tts_clean(text))
+	{
+		return 0;
+	}
+
+	new flags, sent;
+	new voice = voice_of(id, flags);
+	new detail = (flags & TTS_F_DROID) ? 1 : 0;
+	for (new i = 0; i < num; i++)
+	{
+		new p = to[i];
+		if (p < 1 || p > g_maxplayers || !is_user_connected(p) || is_user_bot(p) || !hears(p) || !listener_credit(p, get_gametime()))
+		{
+			continue;
+		}
+		engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg, Float:{0.0, 0.0, 0.0}, p);
+		write_byte(id);
+		write_byte(voice);
+		write_byte(100);
+		write_byte(TTS_F_MUFFLED | TTS_F_GLOBAL);
+		write_string(text);
+		write_byte(g_pref_variant[id]);
+		write_char(g_pref_depth[id]);
+		write_char(0);
+		write_byte(detail);
+		message_end();
+		sent = 1;
+	}
+	return sent;
+}
+
 /* ---- what the NPCs say ------------------------------------------------------------------------ */
 
 /// Another plugin has an entity say something: a shopkeeper, a monster of msscript, a bot on patrol. speaker is its entity index.

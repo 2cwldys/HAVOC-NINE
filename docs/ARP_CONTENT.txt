@@ -277,7 +277,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
     Pizza 50, Hamburger 70, Steak 90
 
   Tech Counter (shop)
-    Motorola RAZR 400, Sony Ericsson 500, Nokia 6820 200, Phone Prepaid Card 60, Phone Subscription 150,
+    Motorola RAZR 400, Sony Ericsson 500, Nokia 6820 200, Phone Prepaid Card 60, Phone Subscription 150, Radio 1500,
     Flashlight 40, Bug Scanner 700
 
   Black Market (shop)

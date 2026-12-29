@@ -1910,6 +1910,11 @@ apply_character(id, EzJSON:ch)
 		ezjson_object_get_string(data, "known", g_guns, charsmax(g_guns))
 	greet_load(id, g_guns)
 
+	new radio[24]
+	if (data != EzInvalid_JSON && ezjson_object_has_value(data, "radio", EzJSONString))
+		ezjson_object_get_string(data, "radio", radio, charsmax(radio))
+	radio_load(id, radio)
+
 	new fled[16]
 	if (data != EzInvalid_JSON && ezjson_object_has_value(data, "fled", EzJSONString))
 		ezjson_object_get_string(data, "fled", fled, charsmax(fled))
@@ -2216,6 +2221,36 @@ greet_get(id, text[], len)
 greet_drop(id)
 {
 	if (!runs("ARP_H9Greet.amxx") || callfunc_begin("H9Greet_Drop", "ARP_H9Greet.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_end()
+}
+
+// ARP_H9Radio: the channel of the character's radio, and whether it is on (callfunc)
+radio_load(id, const text[])
+{
+	if (!runs("ARP_H9Radio.amxx") || callfunc_begin("H9Radio_Load", "ARP_H9Radio.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_push_str(text, false)
+	callfunc_end()
+}
+
+radio_get(id, text[], len)
+{
+	text[0] = 0
+	if (!runs("ARP_H9Radio.amxx") || callfunc_begin("H9Radio_Get", "ARP_H9Radio.amxx") != 1)
+		return -1
+	callfunc_push_int(id)
+	callfunc_push_array(text, len + 1, true)
+	callfunc_push_int(len)
+	return callfunc_end()
+}
+
+// ... the central character is no longer in play: the local one's is read
+radio_drop(id)
+{
+	if (!runs("ARP_H9Radio.amxx") || callfunc_begin("H9Radio_Drop", "ARP_H9Radio.amxx") != 1)
 		return
 	callfunc_push_int(id)
 	callfunc_end()
@@ -2974,6 +3009,8 @@ app_save_fields(id, bool:adventure)
 	app_field("piecepay", has, text)
 	has = greet_get(id, g_guns, charsmax(g_guns))
 	app_field("known", has, g_guns)
+	has = radio_get(id, text, charsmax(text))
+	app_field("radio", has, text)
 	app_spot(id)
 	if (g_starter[id])
 		app_raw(",^"starter^":null")
@@ -5961,6 +5998,7 @@ go_local()
 			addict_drop(p)
 			piece_drop(p)
 			greet_drop(p)
+			radio_drop(p)
 			uniform_load(p, "", "")
 			faction_load(p, 0, "")
 			model_set(p, "")

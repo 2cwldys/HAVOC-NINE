@@ -97,7 +97,7 @@ stock arpvgui_init(const ns[])
 }
 
 /// Whether the player is given Apollo RP's menus as panels: the server's arp_h9_vgui must be 1, and his game's cl_h9_arpvgui,
-/// which it keeps in the private userinfo key _h9arpvgui ("0" off, "1" on), must not be 0. A game without the key (an older
+/// which it keeps in the private userinfo key _h9arpvgui ("0" off, "1" on, "2" on and in the new look), must not be 0. A game without the key (an older
 /// client) wants them. With arp_h9_vgui 0 nobody does: every menu is the classic text menu.
 stock bool:arpvgui_wanted(id)
 {

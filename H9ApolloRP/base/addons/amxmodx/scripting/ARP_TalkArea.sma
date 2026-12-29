@@ -189,6 +189,10 @@ public _ARP_H9Gag(Plugin,Params)
 	return SUCCEEDED
 }
 
+// ARP_H9Radio (callfunc): whether his mouth is taped
+public H9Talk_Gagged(id)
+	return id >= 1 && id <= MAX_PLAYERS && g_Gagged[id] ? 1 : 0
+
 public _ARP_AddChat(Plugin,Params)
 {
 	if(Params != 2)

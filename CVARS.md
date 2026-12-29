@@ -2510,6 +2510,16 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_piecepay_cap` | `2500` | the most a character earns by work in a payday's time, per character per payday on every server together (arp_h9_payday_clock 1); 0: no limit. On a central server havoc9.org sets it (the central setting piecepayCap) |
 | `arp_h9_piecepay_jobs` | `Unemployed;Laborer` | the jobs paid by work, by their names as arp_joblist lists them, ; between two |
 
+#### ARP_H9Radio
+
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Radio.sma`. Config: `arp.cfg`. 3 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_radio` | `0` | 1 item: map change |
+| `arp_h9_radio_ins` | `233.1` | the Insurrection's |
+| `arp_h9_radio_msr` | `417.5` | the Republic's channel. |
+
 #### ARP_H9Ranks
 
 `H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Ranks.sma`. Config: `arp.cfg`. 25 cvars.
