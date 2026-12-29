@@ -36,6 +36,7 @@ HOW TO MAKE THEM AGAIN (from the repository's root)
   blender --background --factory-startup --python export-weapons/meridian/source/run_meridian.py        (Blender 5.3)
   node export-weapons/meridian/build/models.mjs [--previews <folder>]
   python export-weapons/meridian/build/make_sounds.py export-weapons/meridian/ts/sound
+  python tools/strategy/gun_sounds.py meridian      (runs the line above by itself, then masters the report with the other nine: this is what ships)
   python export-weapons/meridian/build/make_reload_sounds.py export-weapons/meridian/ts/sound      (needs pysdt, numpy and ffmpeg)
   node export-weapons/smartpistol/build/hudsprite.mjs export-weapons/meridian/ts/models/h9/p_meridian.mdl export-weapons/meridian/ts/sprites/weapons/meridian.spr [preview.png]
   Shipping after a change to the v_ model: as export-weapons/halcyon/README.txt says.

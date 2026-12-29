@@ -31,6 +31,7 @@ HOW TO MAKE THEM AGAIN (from the repository's root)
   blender --background --factory-startup --python export-weapons/warden/source/run_warden.py
   node export-weapons/warden/build/models.mjs [--previews <folder>]
   python export-weapons/warden/build/make_sounds.py export-weapons/warden/ts/sound
+  python tools/strategy/gun_sounds.py warden      (runs the line above by itself, then masters the report with the other nine: this is what ships)
   python export-weapons/warden/build/make_reload_sounds.py export-weapons/warden/ts/sound      (needs pysdt, numpy and ffmpeg)
   node export-weapons/smartpistol/build/hudsprite.mjs export-weapons/warden/ts/models/h9/p_warden.mdl \
        export-weapons/warden/ts/sprites/weapons/warden.spr [preview.png]

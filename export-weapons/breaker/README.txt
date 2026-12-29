@@ -32,6 +32,7 @@ HOW TO MAKE THEM AGAIN (from the repository's root)
   blender --background --factory-startup --python export-weapons/breaker/source/run_breaker.py
   node export-weapons/breaker/build/models.mjs [--previews <folder>]
   python export-weapons/breaker/build/make_sounds.py export-weapons/breaker/ts/sound
+  python tools/strategy/gun_sounds.py breaker      (runs the line above by itself, then masters the report with the other nine: this is what ships)
   python export-weapons/breaker/build/make_reload_sounds.py export-weapons/breaker/ts/sound      (needs pysdt, numpy and ffmpeg)
   node export-weapons/smartpistol/build/hudsprite.mjs export-weapons/breaker/ts/models/h9/p_breaker.mdl \
        export-weapons/breaker/ts/sprites/weapons/breaker.spr [preview.png]

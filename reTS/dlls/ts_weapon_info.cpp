@@ -1216,7 +1216,7 @@ void compile_weapons_info()
     SetSpartaWeapon(TSW_SMARTSMG, 0.005f, 0.4f, 0.003f, 16.0f);
   }
 
-  // The army guns (H9 additions, TS_IsArmyGun; docs/STRATEGY.txt 10.2c): Strategy's own weapons. MSR's are precise and easy to hold; the
+  // The army guns (H9 additions, TS_IsArmyGun; docs/STRATEGY.txt 10.2a): Strategy's own weapons. MSR's are precise and easy to hold; the
   // kick is small, most of it settles back by itself (flKickReturn), and long bursts are paid for in spread (flRecoil a shot).
   // The HR-7 Halcyon, MSR's assault rifle: the M4A1's row whole, for its models sit on the M4A1's arms (export-weapons/halcyon).
   {
@@ -1245,7 +1245,7 @@ void compile_weapons_info()
     h.animBlock[4] = h.animBlock[3];
     h.animBlockHold[4] = h.animBlockHold[3];
     h.flKickReturn = 0.8f;
-    SetSpartaWeapon(TSW_HALCYON, 0.0035f, 0.55f, 0.0035f, 31.0f);
+    SetSpartaWeapon(TSW_HALCYON, 0.0035f, 0.55f, 0.0053f, 31.0f);
   }
 
   // The other nine, each the row of the TS gun whose arms and animations its models ride (the donor). The insurgents' hit harder and kick more than
@@ -1259,15 +1259,15 @@ void compile_weapons_info()
       float rate, spread, kick, recoil, damage, giveBack;
     };
     static const ArmyGun guns[] = {
-      {TSW_RIPSAW, TSW_AK47, "KV-7 Ripsaw", "models/h9/v_ripsaw.mdl", "models/h9/p_ripsaw.mdl", "models/h9/w_ripsaw.mdl", "h9/ripsaw/fire.wav", 0, 0.1f, 0.0045f, 0.95f, 0.0055f, 37.0f, 0.6f},
-      {TSW_KESTREL, TSW_MP5K, "HR-3 Kestrel", "models/h9/v_kestrel.mdl", "models/h9/p_kestrel.mdl", "models/h9/w_kestrel.mdl", "h9/kestrel/fire.wav", 0, 0.066f, 0.011f, 0.4f, 0.003f, 21.0f, 0.8f},
-      {TSW_JACKAL, TSW_MAC10, "KV-3 Jackal", "models/h9/v_jackal.mdl", "models/h9/p_jackal.mdl", "models/h9/w_jackal.mdl", "h9/jackal/fire.wav", 32, 0.095f, 0.016f, 0.65f, 0.0045f, 28.0f, 0.6f},
-      {TSW_MONSOON, TSW_M60, "HR-9 Monsoon", "models/h9/v_monsoon.mdl", "models/h9/p_monsoon.mdl", "models/h9/w_monsoon.mdl", "h9/monsoon/fire.wav", 0, 0.092f, 0.01f, 0.5f, 0.0022f, 29.0f, 0.75f},
-      {TSW_MAULER, TSW_M60, "KV-12 Mauler", "models/h9/v_mauler.mdl", "models/h9/p_mauler.mdl", "models/h9/w_mauler.mdl", "h9/mauler/fire.wav", 0, 0.12f, 0.013f, 0.8f, 0.003f, 36.0f, 0.55f},
-      {TSW_MERIDIAN, TSW_BARRETT, "HR-11 Meridian", "models/h9/v_meridian.mdl", "models/h9/p_meridian.mdl", "models/h9/w_meridian.mdl", "h9/meridian/fire.wav", 7, 1.0f, 0.0005f, 3.0f, 0.05f, 95.0f, 0.8f},
-      {TSW_VULTURE, TSW_BARRETT, "KV-50 Vulture", "models/h9/v_vulture.mdl", "models/h9/p_vulture.mdl", "models/h9/w_vulture.mdl", "h9/vulture/fire.wav", 0, 1.4f, 0.001f, 5.0f, 0.07f, 125.0f, 0.6f},
-      {TSW_WARDEN, TSW_MK23, "S-9 Warden", "models/h9/v_warden.mdl", "models/h9/p_warden.mdl", "models/h9/w_warden.mdl", "h9/warden/fire.wav", 0, 0.13f, 0.008f, 1.0f, 0.004f, 30.0f, 0.7f},
-      {TSW_BREAKER, TSW_BENELLIM3, "S-12 Breaker", "models/h9/v_breaker.mdl", "models/h9/p_breaker.mdl", "models/h9/w_breaker.mdl", "h9/breaker/fire.wav", 0, 0.225f, 0.04f, 3.0f, 0.0f, 12.0f, 0.7f},
+      {TSW_RIPSAW, TSW_AK47, "KV-7 Ripsaw", "models/h9/v_ripsaw.mdl", "models/h9/p_ripsaw.mdl", "models/h9/w_ripsaw.mdl", "h9/ripsaw/fire.wav", 0, 0.1f, 0.0045f, 0.85f, 0.0064f, 37.0f, 0.6f},
+      {TSW_KESTREL, TSW_MP5K, "HR-3 Kestrel", "models/h9/v_kestrel.mdl", "models/h9/p_kestrel.mdl", "models/h9/w_kestrel.mdl", "h9/kestrel/fire.wav", 0, 0.066f, 0.0115f, 0.4f, 0.0041f, 21.0f, 0.8f},
+      {TSW_JACKAL, TSW_MAC10, "KV-3 Jackal", "models/h9/v_jackal.mdl", "models/h9/p_jackal.mdl", "models/h9/w_jackal.mdl", "h9/jackal/fire.wav", 32, 0.09f, 0.0135f, 0.6f, 0.0057f, 28.0f, 0.6f},
+      {TSW_MONSOON, TSW_M60, "HR-9 Monsoon", "models/h9/v_monsoon.mdl", "models/h9/p_monsoon.mdl", "models/h9/w_monsoon.mdl", "h9/monsoon/fire.wav", 0, 0.092f, 0.01f, 0.5f, 0.0053f, 29.0f, 0.75f},
+      {TSW_MAULER, TSW_M60, "KV-12 Mauler", "models/h9/v_mauler.mdl", "models/h9/p_mauler.mdl", "models/h9/w_mauler.mdl", "h9/mauler/fire.wav", 0, 0.12f, 0.0115f, 0.75f, 0.0071f, 36.0f, 0.55f},
+      {TSW_MERIDIAN, TSW_BARRETT, "HR-11 Meridian", "models/h9/v_meridian.mdl", "models/h9/p_meridian.mdl", "models/h9/w_meridian.mdl", "h9/meridian/fire.wav", 7, 1.0f, 0.0005f, 3.0f, 0.05f, 92.0f, 0.8f},
+      {TSW_VULTURE, TSW_BARRETT, "KV-50 Vulture", "models/h9/v_vulture.mdl", "models/h9/p_vulture.mdl", "models/h9/w_vulture.mdl", "h9/vulture/fire.wav", 0, 1.1f, 0.001f, 4.2f, 0.07f, 98.0f, 0.6f},
+      {TSW_WARDEN, TSW_MK23, "S-9 Warden", "models/h9/v_warden.mdl", "models/h9/p_warden.mdl", "models/h9/w_warden.mdl", "h9/warden/fire.wav", 0, 0.13f, 0.008f, 1.0f, 0.0092f, 30.0f, 0.7f},
+      {TSW_BREAKER, TSW_BENELLIM3, "S-12 Breaker", "models/h9/v_breaker.mdl", "models/h9/p_breaker.mdl", "models/h9/w_breaker.mdl", "h9/breaker/fire.wav", 0, 0.225f, 0.034f, 3.0f, 0.0f, 14.0f, 0.7f},
     };
     for (const ArmyGun &a : guns)
     {
@@ -1283,6 +1283,12 @@ void compile_weapons_info()
       h.iPrice = 0;
       if (a.clip)
         h.iClip = a.clip;
+      if (a.id == TSW_KESTREL || a.id == TSW_JACKAL) // one kick for every shot, as the Halcyon's row says; nothing holds their bolts open
+        for (int k = 4; k <= 6; k++)
+        {
+          h.animBlock[k] = h.animBlock[3];
+          h.animBlockHold[k] = h.animBlockHold[3];
+        }
       const int scope = TS_IsHeavySniper(a.id) ? 8 : 0;
       h.attachSupported = scope;
       h.attachBuiltin = scope;

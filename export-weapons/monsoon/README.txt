@@ -40,6 +40,7 @@ HOW TO MAKE THEM AGAIN (from the repository's root)
   blender --background --factory-startup --python export-weapons/monsoon/source/run_monsoon.py        (Blender 5.3)
   node export-weapons/monsoon/build/models.mjs [--previews <folder>]
   python export-weapons/monsoon/build/make_sounds.py export-weapons/monsoon/ts/sound
+  python tools/strategy/gun_sounds.py monsoon      (runs the line above by itself, then masters the report with the other nine: this is what ships)
   python export-weapons/monsoon/build/make_reload_sounds.py export-weapons/monsoon/ts/sound      (needs pysdt, numpy and ffmpeg)
   node export-weapons/smartpistol/build/hudsprite.mjs export-weapons/monsoon/ts/models/h9/p_monsoon.mdl export-weapons/monsoon/ts/sprites/weapons/monsoon.spr [preview.png]
   Blender packs the seven like rounds' texture islands in a varying order, so v_monsoon.mdl's bytes can change from run to run (its look

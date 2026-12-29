@@ -29,6 +29,7 @@
 #include "h9_vote_v2.h"
 #include "h9_force_v2.h"
 #include "h9_fullmap.h"
+#include "h9_hitmark.h"
 #include "h9_vehdes.h"         // the vehicle designer's messages
 #include "h9_respawn.h"        // H9Respawn_Msg: a dead player's spawn points
 #include "h9_sthud.h"          // H9StHud_ObjectiveShown, H9StHud_ObjectiveRect
@@ -219,9 +220,11 @@ int MsgNote(const char* pszName, int iSize, void* pbuf)
 {
 	CheckLevel();
 	const float now = Now();
+	const int first = iSize > 0 && pbuf ? *(const unsigned char*)pbuf : 0;
+	if (H9Hitmark_Msg(first, pbuf, iSize)) // (whether the notices are on or not)
+		return 1;
 	if (!On())
 		return 1;
-	const int first = iSize > 0 && pbuf ? *(const unsigned char*)pbuf : 0;
 	if (first == OP_STATUS)
 	{
 		Status st;

@@ -70,6 +70,12 @@ static bool TS_ToScreen(const Vector& point, int& x, int& y)
 	return true;
 }
 
+// H9: where the third-person crosshair stands on the screen (the hit marker, h9_hitmark.cpp). False, and x and y kept, behind the view.
+bool TS_AimScreen(int& x, int& y)
+{
+	return TS_ToScreen(s_vecAimPoint, x, y);
+}
+
 // client.dll 0x1004acc0, run by the status draw while nohud is 0 and the player is alive and playing:
 // a player trace (studio boxes, the local player left out) 8192 units along the view from the eye.
 // Its end is the third-person aim point. A player hit is an enemy when the GameMode byte is 0 or his
@@ -355,7 +361,9 @@ void CHudTSReticle::DrawCrosshair()
 		if (type != 0 && type != 25 && type != 24)
 		{
 			extern float g_flTSSpreadAdd;
-			gap = (int)(g_flTSSpreadAdd * 160.0f + (laser ? 0x0c : 0x16));
+			// H9: Strategy's own guns show the spread a burst has gathered at its real size on the screen, so that one sees when to let go
+			const float scale = TS_IsArmyGun(type) ? ScreenWidth * 0.5f / tanf(V_max(gHUD.m_iFOV, 40) * 0.00872665f) : 160.0f;
+			gap = (int)(g_flTSSpreadAdd * scale + (laser ? 0x0c : 0x16));
 		}
 		if (g_iTSAimTarget == 1)
 		{

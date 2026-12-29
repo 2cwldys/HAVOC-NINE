@@ -39,7 +39,8 @@ THE ANIMATIONS (build/anims.mjs; frames at the sequence's own rate)
   Shots   the kick is over by the next shot (0.085 s). Sequences 3 and 5 are equal and the table uses only the first: the client blends
           0.2 s between two different sequences, which hid the kick when one of two was drawn at random. The last round leaves the bolt open.
   Idle    a loop of exactly 3 s, the time after which the game starts it again.
-  Known: in the raised stance's reload the stock is cut open by the near plane for an instant (about frames 6 to 9, and 76 to 78).
+  Raised   the reload comes down to the hip before the lift and goes back after it, so the near plane never cuts the stock
+           (tools/viewanim/cut.mjs shows it).
 
 WHAT IS ORIGINAL
   The gun's shape, pictures and sound. So are the animations and the reload's sounds, but for

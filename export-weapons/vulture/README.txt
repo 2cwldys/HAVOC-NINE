@@ -38,6 +38,7 @@ HOW TO MAKE THEM AGAIN (from the repository's root)
   blender --background --factory-startup --python export-weapons/vulture/source/run_vulture.py
   node export-weapons/vulture/build/models.mjs [--previews <folder>]     (reads H9XASH/ts/models/{v,p,w}_m82.mdl)
   python export-weapons/vulture/build/make_sounds.py export-weapons/vulture/ts/sound
+  python tools/strategy/gun_sounds.py vulture      (runs the line above by itself, then masters the report with the other nine: this is what ships)
   python export-weapons/vulture/build/make_reload_sounds.py export-weapons/vulture/ts/sound      (needs pysdt, numpy and ffmpeg)
   mkdir -p export-weapons/vulture/ts/sprites/weapons     (the sprite's tool does not make its folder)
   node export-weapons/smartpistol/build/hudsprite.mjs export-weapons/vulture/ts/models/h9/p_vulture.mdl export-weapons/vulture/ts/sprites/weapons/vulture.spr

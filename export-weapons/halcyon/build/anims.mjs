@@ -56,7 +56,7 @@ export const gunDef = (rig) => ({
 const HIP = [0.5, -0.4, 0.25, 0.6, 2.6, -2];
 const RAISED = [0, 0, 0.1, 0, 0, 0];
 const TO_RAISED = [-1.9, 5.29, 0.32];
-const partWay = (k, more = [0, 0, 0]) => TO_RAISED.map((v, i) => v * k + more[i]);
+const partWay = (k) => TO_RAISED.map((v) => v * k);
 
 // ---- idle: one breath in three seconds, which is how often TS starts the idle again, so it never shows ------------------
 const breath = (size) => (f) => {
@@ -79,14 +79,14 @@ const kick = (k, turn) => [
   [21, [0, 0, 0, 0, 0, 0]],
 ];
 const pull = [[0, 1], [3, 1], [6, 0]];
-const SHOOT = { name: "shoot1", frames: 25, fps: 60, base: [[0, HIP]], gun: kick(1, 1), trigger: pull, bolt: [[0, 0.5], [1, 1.25], [2, 1.2], [4, 0], [24, 0]] };
+const SHOOT = { name: "shoot1", frames: 25, fps: 60, base: [[0, HIP]], gun: kick(1, 1), trigger: pull, bolt: [[0, 0.25], [1, 0.6], [2, 0.58], [4, 0], [24, 0]] };
 // the magazine's last round: the handle stays back
-const LAST = { ...SHOOT, name: "shoot2", gun: kick(1.15, 1.2), bolt: [[0, 0.5], [1, 1.25], [24, 1.25]] };
+const LAST = { ...SHOOT, name: "shoot2", gun: kick(1.15, 1.2), bolt: [[0, 0.25], [1, 0.6], [24, 0.6]] };
 // raised, the receiver is a hand from the eye: a long way back would take the handle behind the near plane and cut the gun open,
 // so the gun and its bolt travel less there and the muzzle does the kicking
 const raised = (clip, name, k) => ({
   ...clip, name, base: [[0, RAISED]], stance: TO_RAISED,
-  gun: kick(k, 0.6).map(([f, v]) => [f, [v[0] * 0.3, ...v.slice(1)]]), bolt: clip.bolt.map(([f, v]) => [f, v * 0.35]),
+  gun: kick(k, 0.6).map(([f, v]) => [f, [v[0] * 0.3, ...v.slice(1)]]), bolt: clip.bolt.map(([f, v]) => [f, v * 0.7]),
 });
 
 // ---- draw: up from under the right side, the left hand meeting the handguard -------------------------------------------
@@ -114,7 +114,7 @@ const RELOAD = {
     [4, [-0.3, -0.05, -0.45, -2.5, -0.5, -4]],         // a dip before the lift
     [13, [1.0, -0.3, 2.2, 15, 12, 24]],
     [17, [1.0, -0.35, 2.1, 14, 12, 23]],                // held out to the hand
-    [22, [0.9, -0.2, 2.5, 17, 13, 28]],                 // lighter with the magazine gone
+    [22, [0.7, -0.2, 2.15, 16, 12, 25]],                 // lighter with the magazine gone
     [31, [0.7, -0.6, 1.5, 10, 10, 16]],                 // sinks while the hand is at the pouch
     [36, [0.8, -0.6, 1.6, 11, 10, 17]],
     [44, [1.0, -0.3, 2.3, 15, 12, 26]],                 // turned to meet the new one
@@ -150,11 +150,14 @@ const RELOAD = {
   ],
   fingers: [[0, "guard"], [4, "guard"], [8, "open"], [12, "open"], [15.5, "mag"], [55, "mag"], [59, "open"], [77, "open"], [82, "guard"], [95, "guard"]],
   sounds: [[2, SND("handle")], [17, SND("magout")], [28, SND("pouch")], [50, SND("magin")], [70, SND("bolt")]], // make_reload_sounds.py is timed on these
-  bolt: [[0, 0], [18, 0], [19.2, 1.25], [70, 1.25], [71.2, 0], [95, 0]],
+  bolt: [[0, 0], [18, 0], [19.2, 0.6], [70, 0.6], [71.2, 0], [95, 0]],
 };
+// Raised: down to the hip before the lift, and lifted down again before it goes back. Both at once would swing the stock through the
+// near plane, which cuts it open (tools/viewanim/cut.mjs finds that)
 const RELOAD2 = {
-  ...RELOAD, name: "reload2", base: [[0, RAISED], [13, HIP], [66, HIP], [83, RAISED]],
-  stance: [[0, TO_RAISED], [13, partWay(0)], [66, partWay(0)], [83, TO_RAISED], [95, TO_RAISED]],
+  ...RELOAD, name: "reload2", base: [[0, RAISED], [8, HIP], [78, HIP], [88, RAISED]],
+  stance: [[0, TO_RAISED], [8, partWay(0)], [78, partWay(0)], [88, TO_RAISED], [95, TO_RAISED]],
+  gun: [[0, [0, 0, 0, 0, 0, 0]], [4, [-0.3, 0, -0.5, -1.5, 0, -3]], [7, [0, -0.1, -0.2, 1, 2, 3]], ...RELOAD.gun.slice(2, 11), [73, [0.6, -0.2, 0.8, 5, 4, 4]], [79, [0, -0.1, -0.2, 0, 1, -1]], [82, [-0.4, 0, -0.75, -2, 0, -3]], [88, [-0.05, 0, -0.1, 0.4, 0, 1]], [95, [0, 0, 0, 0, 0, 0]]],
 };
 
 // ---- from the hip to the raised stance and back -------------------------------------------------------------------------
@@ -169,8 +172,8 @@ const STOCK = {
   gun: [
     [0, [0, 0, 0, 0, 0, 0]],
     [1.5, [-0.4, 0.4, 0.3, 6, 18, -8]],
-    [4, [4.4, 3.4, 1.6, 20, 58, -24]],
-    [6, [4.7, 3.7, 1.7, 21, 62, -26]],
+    [4, [3.7, 3.1, 1.1, 18, 56, -22]],
+    [6, [3.9, 3.3, 1.1, 19, 60, -24]],
     [11, [2.6, 2.6, 0.2, 11, 34, -12]],
     [18, [0, 0.2, -0.4, -1.5, 2, 4]],
     [24, [0, 0, 0.05, 0.4, 0, -0.6]],
