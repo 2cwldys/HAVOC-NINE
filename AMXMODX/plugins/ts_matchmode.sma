@@ -22375,10 +22375,10 @@ public task_wave_tick()
 			}
 		}
 
-		if (g_state != ST_LIVE && equal(g_mode_name, "strategy"))
+		if (g_wave_secs[team] < 0.0 && equal(g_mode_name, "strategy"))
 		{
 			wait_panel_close(id);
-			continue;       // the battle is decided: "RESPAWN WAVE IN 3s" stood under who won, and no wave comes
+			continue;       // its waves are off (no barracks, or the battle is decided): "RESPAWN WAVE IN 3s" stood there and never counted
 		}
 
 		new bool:waiting = g_revive_pending[id] || joining;

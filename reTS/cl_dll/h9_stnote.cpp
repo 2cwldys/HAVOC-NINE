@@ -68,6 +68,7 @@ cvar_t* s_cvSeen;   // cl_h9_st_hints_seen: how often he has seen each, a digit 
 cvar_t* s_cvSimple; // cl_h9_st_simple: 1 a plain soldier's screen without the commander's business
 h9goal::Goal s_goal;
 h9goal::Cards s_cards;
+int s_cardSeat = -1;        // the seat he sat in at the last frame (H9Veh_SeatNow), -1 none
 bool s_bGoals;      // this map's server has named a goal
 bool s_bInited;
 char s_level[64];
@@ -523,8 +524,15 @@ void DrawLeftAndCentre(const Metrics& m, float now, cmdui::Ui* ui)
 // The card with the keys: over the middle's lower part, away while a window or the commander's view is up.
 void DrawHint(cmdui::Ui& ui, float now)
 {
-	if (s_cards.cur.now && now - s_cards.from > 1.0f && !H9Veh_InSeat())
-		s_cards.End(now); // a seat's keys go with the seat
+	const int seat = H9Veh_InSeat() ? H9Veh_SeatNow() : -1;
+	if (seat != s_cardSeat)
+	{
+		if (s_cards.cur.now && now - s_cards.from > 0.6f)
+			s_cards.End(now); // a seat's keys go with the seat, and another seat has its own (which may have come a moment before the seat)
+		s_cardSeat = seat;
+	}
+	if (s_cards.cur.now && now - s_cards.from > 1.0f && seat < 0)
+		s_cards.End(now);
 	if (const int id = s_cards.Turn(now))
 		CountHint(id);
 	if (!s_cards.Up(now) || Value(s_cvHints, 1) == 0.0f)
@@ -534,7 +542,11 @@ void DrawHint(cmdui::Ui& ui, float now)
 		s_cards.End(now);
 		return;
 	}
-	h9goal::Painter(ui).Card(s_cards.cur, ScreenHeight * 0.80f, s_cards.Alpha(now));
+	h9goal::Painter card(ui);
+	float bottom = ScreenHeight * 0.80f;
+	if (H9Veh_InSeat()) // the vehicle seen from behind stands there: under the match bar and his goal's line, over the sky
+		bottom = H9StHud_ObjectiveBottom() + ui.S(12) + card.CardH(s_cards.cur);
+	card.Card(s_cards.cur, bottom, s_cards.Alpha(now));
 }
 
 class CHudH9StNote : public CHudBase

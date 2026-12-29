@@ -296,10 +296,10 @@ struct EngineCanvas : Canvas
 	bool Backdrop(const RadarBox& b, const View& v) override
 	{
 		EnsureOverview();
+		Draw(); // what lies under it, and before its texture is bound
 		struct model_s* spr = s_ov.have ? SpriteModel(s_iOverviewSpr) : nullptr;
 		if (!spr || b.radius < 8 || 0 == gEngfuncs.pTriAPI->SpriteTexture(spr, 0))
 			return false;
-		Draw();
 		const int SEGS = 48;
 		gEngfuncs.pTriAPI->CullFace(TRI_NONE);
 		gEngfuncs.pTriAPI->RenderMode(kRenderTransTexture);
