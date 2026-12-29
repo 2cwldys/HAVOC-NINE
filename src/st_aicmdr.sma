@@ -1047,7 +1047,9 @@ field_next(f, n)
 	{
 		return 0;
 	}
-	new side = f % ST_SIDES + 1, through = 0;
+	// a diagonal counts as one step too, so there are many ways of as many steps: of the next places the one nearest the goal. The first in the net's
+	// order had the north base's men walk through their first zone to a rally point behind it, and the south's stop short of theirs
+	new side = f % ST_SIDES + 1, through = 0, best = 0, goal = g_fgoal[f], Float:bd = 0.0;
 	for (new l = g_nhead[n]; l; l = g_lnext[l])
 	{
 		if (g_field[f][g_lto[l]] != d - 1)
@@ -1067,9 +1069,15 @@ field_next(f, n)
 				continue;
 			}
 		}
-		return g_lto[l];
+		new m = g_lto[l];
+		new Float:x = g_nx[m] - g_nx[goal], Float:y = g_ny[m] - g_ny[goal];
+		if (!best || x * x + y * y < bd)
+		{
+			best = m;
+			bd = x * x + y * y;
+		}
 	}
-	return through;
+	return best ? best : through;
 }
 
 /// Whether a man walks straight from one place to another (both a standing player's origin): a low hull at the height of the chest, so that
