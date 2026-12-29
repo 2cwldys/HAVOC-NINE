@@ -1804,6 +1804,20 @@ a rocket, a bot aims at him when nothing but the vehicle stands between, and wit
 building. Rockets go for the vehicle as before.
 
 ===============================================================================
+CHANGE 61: ANYBODY WHO IS NOT BEHIND STEEL (rcbot-ts-exposed.patch)
+===============================================================================
+
+    bot.cpp (GameExposedAt, StratGunnerAt, GetAimVector)
+
+CHANGE 60 knew one man of a vehicle, the first in pev->movedir, whether he could be hit from there or not, and nobody at a tower. mp.dll (item 192) now
+answers H9_ExposedAt: who can be hit from the bot's eye and where, with each seat's shield, rim and door. That is a buggy's driver, gunner and passenger,
+the command truck's gunner and its open seat, the hatches of tank, APC and artillery, the doors of helicopter and gunship, and the man at an MG Tower's or
+an Anti-Tank Gun's gun. The one at a gun first, then the driver, then a passenger. People behind steel are left out, and so is a mech's pilot.
+
+How far a bot misses goes with the size of what it aims at, and that was the whole vehicle: it sprayed the tank and hit nobody. It is a man's size now.
+With an mp.dll from before it, CHANGE 60 stays as it was.
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1862,14 +1876,15 @@ REBUILDING
     git apply rcbot-ts-round.patch
     git apply rcbot-ts-ownfill.patch
     git apply rcbot-ts-hatch.patch
+    git apply rcbot-ts-exposed.patch
     MSBuild dlls\HPB_bot.vcxproj /t:Rebuild /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The fifty-two together give, file for file, the source in src\;
+In this order. The fifty-three together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
-apply those to the working tree, without --index (all fifty-two applied to the working
+apply those to the working tree, without --index (all fifty-three applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of all fifty-two, CHANGE 60 included.
+the build of all fifty-three, CHANGE 61 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).

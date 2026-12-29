@@ -152,11 +152,14 @@ rcbot-patch/, applied in this order (rcbot-patch/README.txt, REBUILDING):
   50. rcbot-ts-round.patch        CHANGE 58: Strategy: round a building or a parked vehicle, never a jump at it
   51. rcbot-ts-ownfill.patch      CHANGE 59: min_bots -1 and max_bots -1 leave the bots to the plugin, also after a map change
   52. rcbot-ts-hatch.patch        CHANGE 60: the man in a vehicle's hatch is what a rifle aims at
+  53. rcbot-ts-exposed.patch      CHANGE 61: anybody in a vehicle or at a tower's gun who is not behind steel, with a man's size to miss by
 
-Size   : 622080 bytes
-SHA256 : B00AC175097E41489866DE0C9FFD50CCA458FFAF8ED879C64F3E529017D1B964
-MD5    : e5eca9e96a85e30f97f8fac873fe9b6c
-Latest : 2026-12-29, the fifty-two patches (CHANGE 60), MetaMod Release, Win32, toolset v143, a full rebuild.
+Size   : 622592 bytes
+SHA256 : AA3A1DB2301B03E1F887CEBBAFE4A48AE63C1B47EAB0BD3FB2A9455C2642719C
+MD5    : de8e744a54b0d66c56a5aeeda7d94241
+Latest : 2026-12-29, the fifty-three patches (CHANGE 61), MetaMod Release, Win32, toolset v143, a full rebuild. It ran in a hidden Strategy match, 22 bots.
+         Before it: 622080 bytes, SHA256 B00AC175097E41489866DE0C9FFD50CCA458FFAF8ED879C64F3E529017D1B964,
+         MD5 e5eca9e96a85e30f97f8fac873fe9b6c: 2026-12-29, the fifty-two patches (CHANGE 60), MetaMod Release, Win32, toolset v143, a full rebuild.
          Before it: 621056 bytes, SHA256 696F3D6461BA78E7528E59BA0CCE75DBF4CD375F1147D9FE4FFBDBBB9139FCC4,
          MD5 ef876b5d5778c18f5cac3e9b1b36dbfc: 2026-12-28, the fifty-one patches (CHANGE 59), MetaMod Release, Win32, toolset v143. test_bot_hand 850 checks, test_bot_round 11 checks, 0 failed.
          Before it: 614912 bytes, SHA256 69BF537FC29E19C7CFE884FDAF044C51DDE841F829769E054C7A70B171BBAE10,

@@ -690,6 +690,7 @@ public:
 	void Clang(); // the metal sound of a hit, a wreck's too
 	bool SeatOpen(int seat) const; // its rider can be hurt (8.1)
 	int StruckRider(const Vector& start, const Vector& end, float& share, bool& head); // the seat whose rider the round's way strikes first, -1 none
+	bool RiderFrom(int seat, const Vector& eye, const edict_t* pIgnore, Vector& at);
 	CBasePlayer* CrewAt(int seat) { return Crew(seat); }
 	int Kind() const { return m_iType; }
 	bool Smoked() const; // in its own smoke (its flares): nothing locks on or lays on it
@@ -2245,6 +2246,74 @@ bool H9Veh_RiderTrace(const Vector& start, const Vector& end, const edict_t* pIg
 		struck = true;
 	}
 	return struck;
+}
+
+// Where to aim from eye at this seat's rider so that a bullet strikes him and not the steel: his chest, else (behind a shield, a rim) his head.
+bool CH9Vehicle::RiderFrom(int seat, const Vector& eye, const edict_t* pIgnore, Vector& at)
+{
+	CBaseEntity* p = SeatOpen(seat) && !m_bWreck ? RiderAt(seat) : NULL;
+	const Exposed* x = p && p->IsAlive() ? ExposedOf(m_iType, seat) : NULL;
+	if (!x)
+		return false;
+	for (const float up : {0.72f, 0.94f})
+	{
+		V3 m = Make(x->low.x + (x->high.x - x->low.x) * up, x->low.y + (x->high.y - x->low.y) * up, x->low.z + (x->high.z - x->low.z) * up);
+		if (const Swivel* w = SwivelOf(m_iType, seat))
+			m = TurnYaw(m, w->ring, m_sw[seat].yaw);
+		at = World(Mounted(T(), x->on, m, m_tu.yaw, 0));
+		float share = 0;
+		bool head = false;
+		if (StruckRider(eye, eye + (at - eye) * 1.05f, share, head) != seat)
+			continue;
+		TraceResult tr;
+		UTIL_TraceLine(eye, at, dont_ignore_monsters, const_cast<edict_t*>(pIgnore), &tr);
+		if (tr.flFraction >= 1.0f || tr.pHit == edict() || tr.flFraction >= share)
+			return true;
+	}
+	return false;
+}
+
+// For the bots (rcbot, CHANGE 61): who of a vehicle's people, or at a tower's gun, can be hit from pEye, and where. The one at a gun first, then the
+// driver, then a passenger. His seat + 1, a tower's man 1; 0 nobody.
+extern "C" DLLEXPORT int H9_ExposedAt(const edict_t* pEnt, const float* pEye, const edict_t* pSelf, float* pAt)
+{
+	if (!pEnt || pEnt->free || !pEye || !pAt)
+		return 0;
+	const Vector eye(pEye[0], pEye[1], pEye[2]);
+	Vector at;
+	int found = 0, best = -1;
+	if (CBaseEntity* pMan = H9TowerMan_Of(pEnt))
+	{
+		at = pMan->Center();
+		TraceResult tr;
+		UTIL_TraceLine(eye, at, dont_ignore_monsters, const_cast<edict_t*>(pSelf), &tr);
+		found = tr.flFraction >= 1.0f || tr.pHit == pMan->edict() ? 1 : 0;
+	}
+	for (int i = 0; i < s_nVehList && !found; i++)
+	{
+		CBaseEntity* pEntity = s_vehList[i];
+		if (!pEntity || pEntity->edict() != pEnt)
+			continue;
+		CH9Vehicle* v = static_cast<CH9Vehicle*>(pEntity);
+		const Type& t = TypeOf(v->Kind());
+		int seatOf = 0;
+		for (int seat = 0; seat < t.nSeats && seat < MAX_VEH_SEATS; seat++)
+		{
+			const int role = t.seats[seat].role, rank = role == ROLE_GUNNER || role == ROLE_COMMANDER ? 2 : (role == ROLE_DRIVER ? 1 : 0);
+			Vector where;
+			if (rank > best && v->RiderFrom(seat, eye, pSelf, where))
+			{
+				best = rank;
+				at = where;
+				seatOf = seat + 1;
+			}
+		}
+		found = seatOf;
+		break;
+	}
+	if (found)
+		pAt[0] = at.x, pAt[1] = at.y, pAt[2] = at.z;
+	return found;
 }
 
 float H9Veh_BlastShare(CBaseEntity* pEntity, const TraceResult& tr)

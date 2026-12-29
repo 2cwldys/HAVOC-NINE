@@ -2038,3 +2038,9 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
 191. Built whole (2026-12-29; branch tester-fixes; see client.dll item 403)
    BUILT 2026-12-29 (1709568 bytes): mp.dll SHA256
    1CF9950F1B65D752B470579F78B7A189B96BF7ADD6907A9C947F0C9839E523CF.
+
+192. The bots ask who can be shot (2026-12-29; branch tester-fixes; with rcbot's CHANGE 61)
+   h9_vehicle.cpp H9_ExposedAt (exported), CH9Vehicle::RiderFrom, h9_towerman.cpp H9TowerMan_Of: who of a vehicle's people, or at a tower's gun, a
+   bullet from a given eye strikes, and where: his chest, else his head over the shield. The same rules as a real bullet's (StruckRider).
+   BUILT 2026-12-29 (1712128 bytes): mp.dll SHA256
+   C30ECE1313DD559BCA9961653430B0B67F17009247EA54B2FE36130DDD7CBDFC.
