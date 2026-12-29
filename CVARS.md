@@ -782,7 +782,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_aicmdr
 
-`src/st_aicmdr.sma`. Config: `ts_strategy.cfg`. 35 cvars.
+`src/st_aicmdr.sma`. Config: `ts_strategy.cfg`. 36 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -812,6 +812,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_ai_pack` | `1` | 1: the men of an attack walk in fives, it goes with 8 or more when the side has them, a fifth of the side builds at the most, and a crew leaves a vehicle that |
 | `st_ai_posts` | `1` | 1: men on guard stand behind cover and face the enemy, far refineries get a guard; 0: they do not |
 | `st_ai_push` | `1` | 1: ahead, or late in a match, everything that can move goes in waves until the enemy has nothing left; 0: single attacks |
+| `st_ai_retake` | `0` | 1: the key zone, when the enemy holds it, is retaken all together from the side's own nearest zone; 0: as any other attack. |
 | `st_ai_scout` | `1` | 1: it sends one man or a buggy to look where nobody of its side has looked for two minutes (needs st_duty 1); 0: it does not |
 | `st_ai_shells` | `1` | 1: it marks targets for its artillery |
 | `st_ai_smoke` | `1` | 1: its crews use smoke when hit and driving off and a flare on a lock; its tanks carry smoke; 0: flares against a missile only |
@@ -1238,7 +1239,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_seats
 
-`src/st_seats.sma`. Config: `ts_strategy.cfg`. 5 cvars.
+`src/st_seats.sma`. Config: `ts_strategy.cfg`. 6 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1246,6 +1247,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_veh_call` | `1` | 1: "Call a crew" brings bots to the free seats |
 | `st_veh_call_cooldown` | `10` | seconds between two calls of one player |
 | `st_veh_call_radius` | `1500` | how far a bot hears the call |
+| `st_veh_passengers_out` | `1` | 1: the AI passengers of a vehicle a person is in get out where it stops for a fight; 0: only when told (T in the seat) |
 | `st_veh_take_bot_seat` | `1` | 1: a person may take the seat a bot or soldier holds (st_seats.amxx, docs\STRATEGY.txt 8.18) |
 
 #### st_sentry

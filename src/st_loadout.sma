@@ -101,6 +101,7 @@
 #define KIT_TASK_ARMOUR  73200     // + player id: the armour just after an arm
 #define KIT_ARMORIES     16        // most Armories a side is looked at for
 #define KIT_SPAWN_ZONES  5         // held zones the Spawn tab and the picker list
+#define KIT_CHOOSING_SECS 3.0      // he chose in the window this recently: it is not closed under his hands
 #define KIT_TAB_ROWS     11        // rows the Spawn tab has (st_menu's 12 less Close)
 #define KIT_SPAWN_ROWS   8         // spawn points the picker lists with a key (keys 2-9)
 #define KIT_KEY_LEN      48
@@ -505,7 +506,7 @@ public st_phase_changed(old, now)
 		for (new id = 1; id < KIT_SLOTS; id++)
 		{
 			remove_task(KIT_TASK_OPEN + id);
-			if (valid_id(id) && !is_user_bot(id) && has_window(id) && g_look_tab[id] == ST_TAB_LOADOUT && g_look_page[id] == 0 && t - g_did_at[id] > 3.0)
+			if (valid_id(id) && !is_user_bot(id) && has_window(id) && g_look_tab[id] == ST_TAB_LOADOUT && g_look_page[id] == 0 && t - g_did_at[id] > KIT_CHOOSING_SECS)
 			{
 				st_menu_close(id);
 			}
@@ -1428,9 +1429,16 @@ public ev_death()
 		pev(killer, pev_origin, b);
 		g_kill_m[id] = min(floatround(get_distance_f(a, b) / 39.37), 9999);
 	}
-	// a game that draws the respawn screen has it at once; the kit is one key of it
+	// a game that draws the respawn screen has it at once; the kit is one key of it (L). So a window left on the Loadout or Spawn tab goes,
+	// or it covers the cards and the wait; it stays for whoever is choosing in it, as when the match starts to run. Nothing opens it here
+	// again: st_loadout_open_death below is for a game without that screen, and an opening still waiting from the spawn is dropped
 	if (has_respawn(id))
 	{
+		remove_task(KIT_TASK_OPEN + id);
+		if (has_window(id) && (g_look_tab[id] == ST_TAB_LOADOUT || g_look_tab[id] == ST_TAB_SPAWN) && get_gametime() - g_did_at[id] > KIT_CHOOSING_SECS)
+		{
+			st_menu_close(id);
+		}
 		send_respawn(id);
 		return;
 	}
@@ -2548,7 +2556,7 @@ public spawn_key(id, key)
 			pick_spawn(id, h);
 			new where[48];
 			spawn_name(h, where, charsmax(where));
-			st_notify(id, ST_NK_RESPAWN, ST_NF_PERSONAL, 0, "Respawn point", "", "You respawn at the %s.", where);
+			st_notify(id, ST_NK_RESPAWN, ST_NF_PERSONAL, 0, "Respawn point", "", "You respawn at %s%s.", h > ST_SPAWN_ZONES ? "" : "the ", where);
 		}
 		else
 		{
@@ -3489,7 +3497,7 @@ menu_spawn_pick(id, h)
 		pick_spawn(id, h);
 		new where[48];
 		spawn_name(h, where, charsmax(where));
-		st_menu_note(id, STM_NOTE_DONE, "You respawn at the %s.", where);
+		st_menu_note(id, STM_NOTE_DONE, "You respawn at %s%s.", h > ST_SPAWN_ZONES ? "" : "the ", where);
 	}
 	else
 	{

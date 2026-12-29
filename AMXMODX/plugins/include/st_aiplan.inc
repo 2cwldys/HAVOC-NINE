@@ -515,6 +515,15 @@ stock bool:StAp_SeatRoom(bots, seated)
 	return seated < StAp_Max((bots) / 5, 2);
 }
 
+#define ST_VEH_LEAVES  12   // seconds a vehicle at the base waits for its gunner and riders once somebody is at its wheel: then it goes with whoever is in
+
+/// Whether a vehicle at the base goes now, whoever is still on his way to it. stood: seconds since its driver got in. The waits for a gunner and for
+/// riders each start again with every man sent, so they need an end of their own.
+stock bool:StAp_VehGoes(bool:base, stood)
+{
+	return base && stood >= ST_VEH_LEAVES;
+}
+
 /// Whether one who only rides gets out now (st_ai_tempo): a transport stops before the fight and is no place to fight from. away: the vehicle's way to
 /// the target; foes: enemies near the vehicle.
 stock bool:StAp_RiderOut(away, foes)
@@ -1447,6 +1456,15 @@ stock bool:StAp_ScorePushes(minutes, barracks, danger, own, foes, bool:near, min
 stock StAp_KeyZone(bool:his)
 {
 	return his ? 160 : 120;
+}
+
+/// The men at the gathering point without whom a retake (st_ai_retake) does not leave at all: fewer would walk into the zone one by one.
+#define ST_RETAKE_MEN 5
+
+/// How many steps short of the key zone a retake gathers: a little before the side's own nearest place, `best` steps from it, never nearer than any attack.
+stock StAp_RetakeKeep(best)
+{
+	return (best - 3 > 8) ? best - 3 : 8;
 }
 
 /**
