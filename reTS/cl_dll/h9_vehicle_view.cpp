@@ -1597,6 +1597,8 @@ bool H9Veh_GunAt(int vehicle, int on, const float at[3], float yaw, float pitch,
 const char* H9Veh_TitleOf(int vehicle)
 {
 	const int t = TypeSeen(vehicle);
+	if (t == TYPE_TRUCK)
+		return "Command Truck"; // over it and under the crosshair; the supply truck is a type of its own
 	return t == TYPE_NONE ? nullptr : TypeOf(t).title;
 }
 

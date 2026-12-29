@@ -3741,3 +3741,8 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    h9_heli_move.h: as mp.dll item 189, for the pilot's own prediction.
    BUILT 2026-12-29 (4803584 bytes): client.dll SHA256
    5CF9B9742E514453434C64B547117D497AD8A4CB9F0AE2FC254F897F41E195E3.
+
+404. "COMMAND TRUCK" over a side's command truck (2026-12-29; branch tester-fixes)
+   The plate over it, and the line under the crosshair, said "Truck" (h9_vehicle_view.cpp, H9Veh_TitleOf). The supply truck is a type of its own.
+   BUILT 2026-12-29 (4803584 bytes): client.dll SHA256
+   9ECE71EDDDA31F5C1FA606F6B687D5540C69F9EA202D4FF63B2A8D1E8CE177D4.
