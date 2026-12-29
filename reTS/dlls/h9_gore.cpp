@@ -24,6 +24,7 @@
 #include "ts_bullet.h" // glast_weaponid
 #include "ts_player.h" // glast_closecombat, DMG_TSCLOSECOMBAT
 #include "UserMessages.h"
+#include "h9_farspot.h" // H9: places past 4096 units
 
 #include "h9_gore.h"
 #include "h9_instance.h" // H9Instance_Apart
@@ -653,6 +654,7 @@ static void Tell(int what, edict_t* ed, const Victim& v, int blood, const Cuts* 
 				WRITE_CHAR(Signed8(rel.z));
 			}
 		}
+		H9FarSpot_Write(v.at);
 		MESSAGE_END();
 	}
 }
@@ -1070,6 +1072,7 @@ bool H9Gore_MachineHit(CBasePlayer* pPlayer, const Vector& vecAt, const Vector& 
 		WRITE_COORD(vecDir.y);
 		WRITE_COORD(vecDir.z);
 		WRITE_BYTE(128);
+		H9FarSpot_Write(vecAt);
 		MESSAGE_END();
 	}
 	if (machine == MACHINE_DROID)

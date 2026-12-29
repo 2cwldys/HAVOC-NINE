@@ -132,6 +132,23 @@ static void TestDamage()
 	Expect(HitFacing(Make(0.2f, 0, 1), false) == FACE_FRONT, "a bullet from high ahead is not splash: by its yaw");
 	Expect(HitFacing(Make(0, 0, 1), false) == FACE_REAR && HitFacing(Make(0, 0, -1), true) == FACE_REAR, "straight up or down: the rear");
 
+	{	// 8.23: light rockets an armoured carrier and a tank take, by the side they come from (nothing else hurting it)
+		const auto hits = [](int type, int facing, float damage) {
+			Health v;
+			HealthInit(v, TypeOf(type).hull, TypeOf(type).plates, TypeOf(type).plateArmour);
+			int n = 0;
+			while (v.hull > 0 && n < 99)
+			{
+				ApplyHit(v, facing, damage);
+				n++;
+			}
+			return n;
+		};
+		Expect(hits(TYPE_APC, FACE_REAR, 500) == 3 && hits(TYPE_APC, FACE_LEFT, 500) == 3 && hits(TYPE_APC, FACE_RIGHT, 500) == 3 && hits(TYPE_APC, FACE_FRONT, 500) == 4,
+			"light rockets of 500: a carrier dies to 3 from the rear or a side, 4 from the front");
+		Expect(hits(TYPE_TANK, FACE_REAR, 400) == 6 && hits(TYPE_TANK, FACE_LEFT, 400) == 7 && hits(TYPE_TANK, FACE_FRONT, 400) == 7, "a tank takes 400 of each: 6, 7 and 7 as before");
+	}
+
 	// armour first, then the hull
 	Health h;
 	const Type& tank = TypeOf(TYPE_TANK);
@@ -1072,6 +1089,29 @@ static void TestRiders()
 				Expect(ExposedOf(type, s) != nullptr, "every open seat has what shows of its rider");
 }
 
+// The tank's gunner sees over his own turret: its roof (st_tank.mdl: to x 33.6 ahead, z 95) does not stand before his crosshair at any angle the gun
+// reaches, nor with the hull 15 degrees nose up or down.
+static void TestGunnerSees()
+{
+	// the Anti-Tank Gun's eye is before its sight's lens (export-weapons/strategy/buildings/atgun/shape.mjs: 12.1 ahead, 53.6 up, 2.3 round) however
+	// the gun is laid, and over the shield's lower wings
+	const TowerGun& at = *TowerGunOf(TOWER_AT);
+	for (float p = at.down; p <= at.up; p += 1)
+	{
+		float ahead, left, up;
+		TowerEye(at, p, ahead, left, up);
+		const float s = sinf(p * RAD), c = cosf(p * RAD), x = 12.1f - at.pin[0], z = 53.6f - at.pin[1] - 2.3f;
+		Expect(ahead > at.pin[0] + x * c - z * s + 2 && up > 51, "the Anti-Tank Gun's gunner looks from before its sight");
+	}
+	const Type& t = TypeOf(TYPE_TANK);
+	for (int yaw = -180; yaw < 180; yaw += 30)
+	{
+		const V3 eye = TurnYaw(SeatEye(t, 1, (float)yaw, 0), t.turretPivot, (float)-yaw);
+		for (float down = 0; down <= -t.gunMin + 15; down += 1)
+			Expect(eye.z - Max(33.6f - eye.x, 0) * tanf(down * RAD) > 95 + 4, "the tank's gunner looks over the turret's roof"); // (4: the near plane)
+	}
+}
+
 // The gun goes to the point under the crosshair, from the seat and from the camera behind, on level ground and on slopes: how far the gun's line
 // passes from what he aims at, once the turret has turned there. aim_near: from here on out the gun reaches a standing man's middle.
 struct AimRow
@@ -1228,6 +1268,7 @@ static void TestSides()
 
 int main()
 {
+	TestGunnerSees();
 	TestSides();
 	TestAim();
 	TestBore();

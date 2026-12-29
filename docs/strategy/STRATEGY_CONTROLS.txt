@@ -198,6 +198,7 @@ CLIENT CVARS (each player's own)
   cl_h9_st_callouts 0.8     how loud your side's voice on the radio is (0 off)
   cl_h9_st_impacts 1        rounds sound like what they strike, and snap past (0 off)
   cl_h9_st_gunsway 1        your gun trails a turn, leans, dips on landing (0 off)
+  cl_h9_st_blast 1          blasts leave thin grey smoke (0 TS's white glow)
   cl_h9_st_gunfx 1          the side's own guns: larger flash, tracers (0 off)
   cl_h9_veh_dust 2          snow, sand and dirt behind vehicles; 1 half, 0 none
   cl_h9_veh_flash 1         fire and smoke at the vehicles' guns (0 off)

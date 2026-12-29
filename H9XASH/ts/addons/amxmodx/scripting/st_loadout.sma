@@ -972,6 +972,12 @@ public tsm_armed(id)
 	set_task(0.2, "task_armour", KIT_TASK_ARMOUR + id);
 
 	new cls = player_class(id), side = player_side(id), phase = st_phase();
+	if (!is_user_bot(id) && menu_page(id) != 0)
+	{
+		// the kit menu he left open tells of the life before ("Marksman (next spawn)" to one who is a Marksman): its first page, written again
+		g_edit_cls[id] = 0;
+		show_main(id, -1);
+	}
 	if (St_KitClass(cls) && side >= 1 && phase >= ST_PHASE_VOTE && phase <= ST_PHASE_PLAY && g_fw_played != -1)
 	{
 		new ret;
@@ -1951,6 +1957,39 @@ send_menu(id, keys, const text[], time, const amx[], const panel[], const title[
 		h9vgui_menu_mouse(true);
 	}
 	h9vgui_menu_send(id, keys, text, time, amx);
+}
+
+/// The page of the kit menu he has open (its menu id), 0 none.
+menu_page(id)
+{
+	static page[4];
+	if (!page[0])
+	{
+		page[0] = register_menuid(MENU_MAIN);
+		page[1] = register_menuid(MENU_CLASS);
+		page[2] = register_menuid(MENU_SLOT);
+		page[3] = register_menuid(MENU_SPAWN);
+	}
+	new menu, keys;
+	get_user_menu(id, menu, keys);
+	for (new i = 0; menu > 0 && i < sizeof page; i++)
+	{
+		if (menu == page[i])
+		{
+			return menu;
+		}
+	}
+	return 0;
+}
+
+/// He sat down in a vehicle: the kit menu goes, it would hide a third of what he drives or shoots at.
+public st_vehicle_crew(ent, id, seat, bool:in)
+{
+	if (in && active() && valid_id(id) && is_user_connected(id) && !is_user_bot(id) && menu_page(id) != 0)
+	{
+		g_edit_cls[id] = 0;
+		show_menu(id, 0, "^n", 1);
+	}
 }
 
 /// The class the window shows: the one he picked in it, else the one asked for, else the one he plays, else his last.

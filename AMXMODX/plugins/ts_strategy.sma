@@ -184,7 +184,7 @@ new g_cv_start_credits, g_cv_ref_amount, g_cv_ref_tick, g_cv_ref_tickets, g_cv_r
 new g_cv_tk_base, g_cv_tk_perplayer, g_cv_tk_cap, g_cv_zone_tickets, g_cv_zone_ticket_tick, g_cv_class_cost;
 new g_cv_win_nodes, g_cv_win_truck, g_cv_win_zones, g_cv_win_bld, g_cv_win_wipe, g_cv_win_hold, g_cv_timelimit;
 new g_cv_win_mode, g_cv_sc_base, g_cv_sc_per, g_cv_sc_death, g_cv_sc_bleed, g_cv_sc_after, g_cv_sc_time, g_cv_key, g_cv_key_w, g_cv_sum;   // the tickets rules (13.0)
-new g_cv_resp_wave, g_cv_resp_mode, g_cv_resp_cost, g_cv_base_respawn, g_cv_foes, g_cv_hud;
+new g_cv_resp_wave, g_cv_resp_mode, g_cv_resp_cost, g_cv_base_respawn, g_cv_zone_spawns, g_cv_foes, g_cv_hud;
 new g_cv_def_count, g_cv_def_kind, g_cv_def_respawn, g_cv_def_model, g_cv_storm_every, g_cv_storm_for, g_cv_storm_first;
 new g_cv_def_gun;                               // st_neutral_gun
 new g_cv_infolines; // st_info_lines: AMXX's timed information line on Strategy maps too
@@ -281,6 +281,7 @@ new Float:g_zone_org[ST_MAX_ZONES + 1][3];
 new Float:g_zone_rad[ST_MAX_ZONES + 1];
 new g_zone_owner[ST_MAX_ZONES + 1];
 new g_zone_taker[ST_MAX_ZONES + 1];
+new Float:g_zone_since[ST_MAX_ZONES + 1];      // when its owner last changed (st_zone_spawns)
 new g_zone_prog[ST_MAX_ZONES + 1];             // how far its taker is, 0 to 100 (st_zones reports it); -1 unknown or nobody
 new g_zone_letter[ST_MAX_ZONES + 1];          // 'A' ... from the map; 0 for a zone a plugin registered
 new g_zone_name[ST_MAX_ZONES + 1][32];
@@ -453,6 +454,7 @@ public plugin_natives()
 	register_native("st_building_info",     "nat_building_info");
 	register_native("st_building_ready",    "nat_building_ready");
 	register_native("st_zone_taker",        "nat_zone_taker");
+	register_native("st_zone_opens",        "nat_zone_opens");
 	register_native("st_zone_progress",     "nat_zone_progress");
 	register_native("st_node_state",        "nat_node_state");
 	register_native("st_truck_ent",         "nat_truck_ent");
@@ -482,13 +484,15 @@ public plugin_natives()
 // st_vehicles' and st_command's (st_api.inc keeps them from the core): asked by stuck_update only, 0 where the plugin is not loaded
 native st_vehicle_seat(id, &seat = 0);
 native bool:st_in_command_view(id);
+// st_aicmdr's: the held zone a dead bot is wanted at (st_zone_spawns), 0 where the plugin is not loaded
+native st_ai_zone(id);
 native rtv_vote_running();   // ts_rtv: the map vote is up or about to be; 0 without it
 
 public native_filter(const name[], index, trap)
 {
-	if (!trap || equal(name, "rtv_", 4) || equal(name, "st_menu_", 8) || equal(name, "st_vehicle_seat") || equal(name, "st_in_command_view"))
+	if (!trap || equal(name, "rtv_", 4) || equal(name, "st_menu_", 8) || equal(name, "st_vehicle_seat") || equal(name, "st_in_command_view") || equal(name, "st_ai_zone"))
 	{
-		return PLUGIN_HANDLED;   // st_menu missing: the vote and mutiny menus stand (every call is behind st_menu_live); the other two: nobody sits or looks down
+		return PLUGIN_HANDLED;   // st_menu missing: the vote and mutiny menus stand (every call is behind st_menu_live); the others: nobody sits, looks down or comes back at a zone
 	}
 	if (equal(name, "tsm_", 4))
 	{
@@ -609,6 +613,7 @@ public plugin_init()
 	g_cv_resp_wave      = register_cvar("st_respawn_wave",           "25");
 	g_cv_resp_mode      = register_cvar("st_respawn_mode",           "credits");
 	g_cv_resp_cost      = register_cvar("st_respawn_cost",           "10");
+	g_cv_zone_spawns    = register_cvar("st_zone_spawns",            "1");   // 1: bots led by an AI commander may come back at a zone their side holds
 	g_cv_base_respawn   = register_cvar("st_base_respawn",           "1");
 	g_cv_foes           = register_cvar("st_foes",                   "1");
 	g_cv_hud            = register_cvar("st_hud",                    "1");
@@ -1502,6 +1507,7 @@ apply_entity(const cls[], bool:from_ini)
 			g_zone_start[z] = -1;
 			g_zone_owner[z] = 0;
 			g_zone_taker[z] = 0;
+			g_zone_since[z] = 0.0;
 			g_zone_defn[z] = -1;
 			g_zone_kind[z] = -1;
 			g_zone_prog[z] = -1;
@@ -4670,7 +4676,11 @@ public tsm_armed(id)
 	{
 		pool_change(side, -cost);
 	}
-	place_player(id, h);
+	new z = is_user_bot(id) ? st_ai_zone(id) : 0;
+	if (!z || !zone_opens(z, side) || !place_at_zone(id, z))
+	{
+		place_player(id, h);
+	}
 	if (g_sp_stock[h] > 0)
 	{
 		g_sp_stock[h]--;   // at once, so that a whole wave cannot take more than is there
@@ -4805,6 +4815,48 @@ Float:open_yaw(id, const Float:pos[3], Float:yaw)
 	}
 	free_tr2(tr);
 	return best;
+}
+
+/// Whether men of a side may come back at a zone now: St_ZoneSpawn, by where its enemies really stand.
+bool:zone_opens(z, side)
+{
+	if (z < 1 || z > g_zone_n || !St_IsSide(side) || g_zone_owner[z] != side || get_pcvar_num(g_cv_zone_spawns) < 1)
+	{
+		return false;
+	}
+	new near = -1;
+	for (new i = 1; i <= MaxClients; i++)
+	{
+		if (!is_user_alive(i) || !St_IsFoe(side, side_of(i)))
+		{
+			continue;
+		}
+		new Float:o[3];
+		pev(i, pev_origin, o);
+		new d = floatround(get_distance_f(o, g_zone_org[z]));
+		if (near < 0 || d < near)
+		{
+			near = d;
+		}
+	}
+	return St_ZoneSpawn(true, g_zone_base[z] != 0, floatround(get_gametime() - g_zone_since[z]), g_zone_taker[z] != 0, near);
+}
+
+/// A bot comes back at a zone: in the rings round its middle (stand_near). false: no room there.
+bool:place_at_zone(id, z)
+{
+	new Float:pos[3];
+	pos[0] = g_zone_org[z][0];
+	pos[1] = g_zone_org[z][1];
+	pos[2] = g_zone_org[z][2];
+	if (!stand_near(id, pos, pos, 9, 2))
+	{
+		return false;
+	}
+	engfunc(EngFunc_SetOrigin, id, pos);
+	new Float:still[3];
+	set_pev(id, pev_velocity, still);
+	return true;
 }
 
 /// Puts a player on a spawn point or beside it (stand_near); with no room there on a free spot of his side's base.
@@ -6937,6 +6989,10 @@ public nat_zone_report(plugin, params)
 		return 0;
 	}
 	new was = g_zone_owner[z];
+	if (was != owner)
+	{
+		g_zone_since[z] = get_gametime();
+	}
 	g_zone_owner[z] = owner;
 	if (owner && owner != was && g_phase == ST_PHASE_PLAY)
 	{
@@ -7079,6 +7135,11 @@ public nat_zone_taker(plugin, params)
 {
 	new z = get_param(1);
 	return (z >= 1 && z <= g_zone_n) ? g_zone_taker[z] : 0;
+}
+
+public nat_zone_opens(plugin, params)
+{
+	return zone_opens(get_param(1), get_param(2));
 }
 
 public nat_zone_progress(plugin, params)
