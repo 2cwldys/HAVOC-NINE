@@ -2560,6 +2560,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * THE FRAG, THE KATANA AND THE KNIFE (24, 34, 25) keep TS's numbers but wear H9's own models here, and the frag has its own pin,
     lever and bounce (export-weapons/fieldgear). h9_fieldgear 0 gives TS's back at the next map; no other map ever has these.
     They are called Frag Grenade, Field Saber and Trench Knife then (kills, the weapon bar, the kit) and have pictures of their own.
+    A frag goes off anywhere on the map (cbase.cpp IsInWorld). TS took anything past 4096 units from the map's middle for lost, so out there
+    its grenade only vanished when the fuse ran out: on most of Rustwater.
   * h9_armyguns tells the plugins the highest of these ids the game library has (63); without it the kits keep TS's guns.
   * 64 weapon ids is all the game's masks hold: another weapon needs them widened first.
 
@@ -2605,9 +2607,15 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * An AI SOLDIER'S gun flashes the same way at its own muzzle: it has no fire event, so the gun in his hand counts his rounds in its last
     controller (msscript guards.cpp, msscript_soldier_round), which travels with it, and the client draws a flash when the count changes.
     No glow about his waist then, as his other weapons have.
+    The flash is made as the count is seen, before the frame is drawn, so it shows at any frame rate.
+  * WHERE THE MUZZLE IS in another's hands: no p_ model has attachments. For an army gun the client takes the end of its mesh in the bone
+    "Bip01 DX Mano" (StudioModelRenderer.cpp H9_GunMuzzle), for soldiers and players. Before, a soldier's flash was at his waist, and a
+    player's came from his body's own attachment, 15 units past the hand for every gun: well inside a Vulture, which is 52 long.
   * THE GUN SITS IN HIS HAND by its bone "Bip01 DX Mano", the Italian name in TS's player models. Sixteen more of the models that come with
     the game and the zone defenders' own, "soldier", say "Bip01 R Hand", and any gun hung in the air by them: on an h9_st_ map the client
     takes the two for the same bone (h9_bonenames.h), for soldiers and players alike.
+    That body's poses are TS's own, bone for bone: with the hand found, the gun lies along his arms, the left hand is at the fore-end and
+    the stock at the shoulder, standing, walking, kneeling and firing, as in both sides' and the factions' bodies (seen in the client).
 
 10.2f Aiming (mp.dll, client.dll and pm_shared: common\h9_aim.h, the table and every rule)
   * Before: attack2 on the Halcyon, the Ripsaw, the Kestrel and the Warden toggled TS's hold stance, which changes the arms' animations and
@@ -2704,6 +2712,9 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     lean 1.4 degrees into a sidestep and dip on landing: a quarter of a unit for a jump, under one for the longest fall. All of it is back at
     rest in a fraction of a second. Only the gun moves: never the view, the crosshair or where a round goes.
   * Aimed, 0.12 of that is left, and 0.3 of the walking bob, so that the sight stays on the target.
+  * Measured in the client, 1 against 0: turning at 180 degrees a second 1.5 degrees; a sidestep 1.2 of lean; a jump's landing 0.45 units and
+    0.7 degrees; running straight nothing. The gun that sinks as he runs is TS's own bob, the same with 0: from 0.4 units over its place to 1.3
+    under it at 260 units a second, its muzzle 2.6 degrees up.
   * cl_h9_st_gunsway 0 to 1 is how much; 0: as TS, the bob while aiming too. Test: gunmotion_test.
 
 10.3 New gadgets

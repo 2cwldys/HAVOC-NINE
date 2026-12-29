@@ -72,21 +72,28 @@ static bool H9_GunMuzzle(const studiohdr_t* hdr, float (*bones)[3][4], float* ou
 	if (hand == hdr->numbones || hdr->numbodyparts < 1)
 		return false;
 	const mstudiobodyparts_t* part = (const mstudiobodyparts_t*)((const byte*)hdr + hdr->bodypartindex);
-	const mstudiomodel_t* mesh = (const mstudiomodel_t*)((const byte*)hdr + part->modelindex);
-	const byte* of = (const byte*)hdr + mesh->vertinfoindex;
-	const Vector* v = (const Vector*)((const byte*)hdr + mesh->vertindex);
 	float end = -9999;
-	for (int i = 0; i < mesh->numverts; i++)
-		if (of[i] == hand && v[i][0] > end)
-			end = v[i][0];
 	float sum[3] = {0, 0, 0};
 	int n = 0;
-	for (int i = 0; i < mesh->numverts; i++)
-		if (of[i] == hand && v[i][0] > end - 0.5f)
+	for (int pass = 0; pass < 2; pass++) // how far it reaches, then the middle of what is there
+		for (int p = 0; p < hdr->numbodyparts; p++) // all of them: these guns' first part is empty
 		{
-			for (int k = 0; k < 3; k++)
-				sum[k] += v[i][k];
-			n++;
+			const mstudiomodel_t* mesh = (const mstudiomodel_t*)((const byte*)hdr + part[p].modelindex);
+			const byte* of = (const byte*)hdr + mesh->vertinfoindex;
+			const Vector* v = (const Vector*)((const byte*)hdr + mesh->vertindex);
+			for (int i = 0; i < mesh->numverts; i++)
+			{
+				if (of[i] != hand)
+					continue;
+				if (pass == 0 && v[i][0] > end)
+					end = v[i][0];
+				if (pass == 1 && v[i][0] > end - 0.5f)
+				{
+					for (int k = 0; k < 3; k++)
+						sum[k] += v[i][k];
+					n++;
+				}
+			}
 		}
 	if (n == 0)
 		return false;
