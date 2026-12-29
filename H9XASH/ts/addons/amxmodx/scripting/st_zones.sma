@@ -1074,7 +1074,19 @@ bars(z, const players[], pnum)
 		{
 			continue;
 		}
-		if (st_notify_progress(id, ST_LIVE_ZONE, ST_NK_ZONE, live, g_state[z] == TSB_TAKING ? pct * 10 : -1, 0.6, "%s", text))
+		// what it is to him: his side taking it, the enemy, or what stops it
+		new mine[80], level = live;
+		copy(mine, charsmax(mine), text);
+		if (g_state[z] == TSB_TAKING)
+		{
+			level = st_side(id) == g_taker[z] ? ST_NL_INFO : ST_NL_WARN;
+			formatex(mine, charsmax(mine), st_side(id) == g_taker[z] ? "TAKING ZONE %c -- STAY IN THE RING" : "THE ENEMY IS TAKING ZONE %c", g_letter[z]);
+		}
+		else if (g_state[z] == TSB_CONTESTED)
+		{
+			formatex(mine, charsmax(mine), "ZONE %c CONTESTED -- CLEAR THE ENEMY OUT", g_letter[z]);
+		}
+		if (st_notify_progress(id, ST_LIVE_ZONE, ST_NK_ZONE, level, g_state[z] == TSB_TAKING ? pct * 10 : -1, 0.6, "%s", mine))
 		{
 			// the live bar under the crosshair (STRATEGY.txt 15.10)
 		}

@@ -12723,7 +12723,13 @@ issue_armament(id)
 			delay = 0.5;
 		}
 
-		if (g_state == ST_FREEZE)
+		if (g_state == ST_FREEZE && equal(g_mode_name, "strategy") && !is_user_bot(id))
+		{
+			// Strategy: the freeze is a person's first look at the war, and bare hands were all he saw of it for 2.4 s. The burst
+			// the slots below spread is the bots'.
+			delay = 0.1;
+		}
+		else if (g_state == ST_FREEZE)
 		{
 			new Float:room = float(g_freeze_left) - 1.0;
 			if (room < 0.5)

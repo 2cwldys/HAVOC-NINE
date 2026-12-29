@@ -211,7 +211,7 @@ struct Painter
 		const float base = L.panel.y;
 		const bool clock = m.playing && !m.info.blocked && m.wave >= 0;
 		const float small = k < 0.75f ? 0.7f : 1.0f;
-		ui.Text(cx, base - ui.S(228) * small, m.info.blocked ? "NO REINFORCEMENTS" : (m.playing ? "REINFORCEMENTS IN" : "WAITING FOR THE MATCH"), cmdui::F_DISPLAY, 21 * small,
+		ui.Text(cx, base - ui.S(228) * small, m.info.blocked ? "NO REINFORCEMENTS" : (m.playing ? "YOU COME BACK IN" : "WAITING FOR THE MATCH"), cmdui::F_DISPLAY, 21 * small,
 			m.info.blocked ? cmdui::BAD : cmdui::TEXT, 255, cmdui::AL_CENTRE, 3, true, true);
 		if (clock)
 		{
@@ -269,11 +269,11 @@ struct Painter
 		const float cx = b.x + b.w / 2, k = b.h / ui.S(150);
 		const cmdui::Rgb ink = off ? cmdui::FAINT : cmdui::TEXT;
 		ui.Icon(p ? KindIcon(p->kind) : "spawn", cx - ui.S(20), b.y + ui.S(26) * k, ui.S(40), sel && !off ? cmdui::ORANGE : ink, 255, 1.6f);
-		ui.Text(cx, b.y + ui.S(94) * k, p ? KindName(p->kind) : "Automatic", cmdui::F_BODY_BOLD, 25, ink, 255, cmdui::AL_CENTRE, 0, true, true);
+		ui.Text(cx, b.y + ui.S(94) * k, p ? KindName(p->kind) : "Nearest the front", cmdui::F_BODY_BOLD, 25, ink, 255, cmdui::AL_CENTRE, 0, true, true);
 		char sub[80], fit[80];
 		cmdui::Rgb sc = off ? cmdui::BAD : cmdui::MUTED;
 		if (!p)
-			snprintf(sub, sizeof(sub), m.info.autoWhere[0] ? "nearest the front  -  %s" : "nearest the front", m.info.autoWhere);
+			snprintf(sub, sizeof(sub), "%s", m.info.autoWhere[0] ? m.info.autoWhere : "picked for you");
 		else
 		{
 			char at[48];

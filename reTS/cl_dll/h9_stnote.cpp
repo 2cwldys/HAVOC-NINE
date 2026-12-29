@@ -475,7 +475,7 @@ void DrawLeftAndCentre(const Metrics& m, float now, cmdui::Ui* ui)
 		const int x = 10;
 		int y = H * 20 / 100;
 		// before the countdown a side has neither credits nor zones: a panel of zeros says nothing (the vote is on its own strip)
-		bool show = s_status.pool > 0 || s_status.zonesUs > 0 || s_status.zonesThem > 0 || s_status.commander[0];
+		bool show = s_status.zonesUs > 0 || s_status.zonesThem > 0; // nor are the last match's credits news in the next one's lobby
 		if (TabletFresh() && s_tabPanel.x < x + w + 6)
 			show = false;
 		int cx, cy, cw, ch;
@@ -740,6 +740,15 @@ bool H9StNote_TSMessage(const char* text)
 	{
 		n.kind = K_MATCH;
 		Copy(n.title, sizeof(n.title), "The Specialists");
+		// "Enforcer 12 is a Hard Target! 3 kills in a row!": in a battle of 48 that is another man's news. His own he keeps
+		const int me = gEngfuncs.GetLocalPlayer() ? gEngfuncs.GetLocalPlayer()->index : 0;
+		const char* own = me >= 1 && me <= MAX_PLAYERS_HUD ? LocalName() : nullptr;
+		if (H9StGoal_Simple() && own && own[0] && !strstr(n.detail, own) && !strstr(n.detail, "You"))
+		{
+			s_feed.received++;
+			s_feed.AddHistory(n, Now()); // st_notices has it
+			return true;
+		}
 	}
 	Receive(n);
 	return true;

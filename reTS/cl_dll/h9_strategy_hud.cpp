@@ -309,6 +309,16 @@ void LiveUnits(Model& m)
 const float FAR_NODE = 2400.0f; // a plain soldier sees the ore nodes near him only (cl_h9_st_simple); the map has them all
 const int ORDER_IDS = 9;        // st_radar.sma: marks from this id on are where the side's AI units go, the ones before it the commander's own
 
+// A marker that would stand on the cluster at the top (the match bar, the goal's line) goes under it. half: its half, with what is written over it.
+int ClearOfTop(int x, int y, float half)
+{
+	int bx, by, bw, bh;
+	if (!H9StHud_ObjectiveRect(bx, by, bw, bh) || x + half < bx || x - half > bx + bw)
+		return y;
+	const int low = by + bh + (int)half + 4;
+	return y < low ? low : y;
+}
+
 // The marker of his next goal (15.11).
 void DrawGoal(const float* body, const float* angles, float now)
 {
@@ -348,7 +358,10 @@ void DrawGoal(const float* body, const float* angles, float now)
 		in = true, x = screen[0], y = -screen[1]; // the engine's own place where it has one: it knows the camera
 	else
 		in = false;
-	const float cx = (1.0f + x) * 0.5f * ScreenWidth, cy = (1.0f + y) * 0.5f * ScreenHeight;
+	const float cx = (1.0f + x) * 0.5f * ScreenWidth;
+	float cy = (1.0f + y) * 0.5f * ScreenHeight;
+	if (in)
+		cy = (float)ClearOfTop((int)cx, (int)cy, zone && alpha > 0.5f ? half : H9CmdUi_Frame().S(40)); // a zone's: where its own marker goes
 	h9goal::Painter(H9CmdUi_Frame()).Marker(g, cx, cy, d, zone && alpha > 0.5f, half, !in, x * ScreenWidth, y * ScreenHeight, now);
 }
 
@@ -384,7 +397,12 @@ void DrawMarkers(Painter& pt, const float* eye, float now, bool topDown)
 		float at[3] = {z.x, z.y, z.z + ZONE_LIFT};
 		if (a <= 0.0f || 0 != gEngfuncs.pTriAPI->WorldToScreen(at, screen))
 			continue;
-		const int sx = (int)((1.0f + screen[0]) * 0.5f * ScreenWidth), sy = (int)((1.0f - screen[1]) * 0.5f * ScreenHeight);
+		if (simple && dx * dx + dy * dy < z.radius * z.radius)
+			continue; // he stands in it: its bar and its ring say so, and its marker hung over them
+		const int sx = (int)((1.0f + screen[0]) * 0.5f * ScreenWidth);
+		int sy = (int)((1.0f - screen[1]) * 0.5f * ScreenHeight);
+		if (!topDown)
+			sy = ClearOfTop(sx, sy, fmaxf(H9CmdUi_Frame().S(13), MarkerPixels(d, ScreenHeight, false) * 0.42f));
 		if (H9CmdUi_On())
 			v2::MarkerPainter(H9CmdUi_Frame()).Zone(z, (float)sx, (float)sy, (float)MarkerPixels(d, ScreenHeight, false), a, now, topDown ? -1.0f : d);
 		else

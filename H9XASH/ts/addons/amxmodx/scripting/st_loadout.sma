@@ -1745,6 +1745,26 @@ front_spawn(side)
 	return (pick >= 0) ? list[pick] : 0;
 }
 
+/// Units from a place to the nearest zone the side does not hold; -1 when it holds them all.
+Float:front_far(side, const Float:org[3])
+{
+	new Float:best = -1.0, zones = min(st_zone_count(), ST_MAX_ZONES);
+	for (new z = 1; z <= zones; z++)
+	{
+		new name[2], Float:at[3], Float:radius, Float:height, base, start;
+		if (st_zone_owner(z) == side || !st_zone_info(z, name, charsmax(name), at, radius, height, base, start))
+		{
+			continue;
+		}
+		new Float:d = get_distance_f(org, at);
+		if (best < 0.0 || d < best)
+		{
+			best = d;
+		}
+	}
+	return best;
+}
+
 bool:spawn_usable(h, side)
 {
 	if (h <= 0)
@@ -3208,6 +3228,20 @@ send_respawn(id)
 	{
 		st_spawn_info(pt[i], s, kind, ready, org);
 		new letter = spawn_zone(org, where, 16);   // 8 points in the message's 192 bytes
+		for (new j = 0; j < np; j++)
+		{
+			// two of a kind at one place looked the same on their cards: how far from the front each is
+			new s2, kind2, bool:ready2, Float:org2[3], where2[24];
+			if (j != i && st_spawn_info(pt[j], s2, kind2, ready2, org2) && kind2 == kind && spawn_zone(org2, where2, 16) == letter)
+			{
+				new Float:far = front_far(side, org);
+				if (far >= 0.0)
+				{
+					formatex(where, 16, "%d m to front", floatround(far / 39.37));
+				}
+				break;
+			}
+		}
 		write_byte(pt[i]);
 		write_byte(kind);
 		write_byte(spawn_usable(pt[i], side) ? 0 : (ready ? 3 : (kind == ST_SPAWN_BARRACKS ? KIT_SPAWN_ENEMY : 1)));

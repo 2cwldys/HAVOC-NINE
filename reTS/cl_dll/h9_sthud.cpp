@@ -332,7 +332,15 @@ void H9StHud_Objective()
 	// a living soldier needs no wave's clock (cl_h9_st_simple); the respawn screen has its own
 	const bool clock = (!wave || wave->value != 0.0f) && !H9Respawn_IsUp() && !H9StGoal_Simple();
 	float bottom = h9sthud::HudPainter(ui).DrawObjective(m, &shown, name, clock, gHUD.m_flTime, 18, true, &s_clusterEnd, &more);
-	if (!H9Commander_IsUp()) // his view has what he does along its bottom
+	// in the ring of the goal's own zone the zone's bar says what happens there: one line, not two
+	// "you come back by yourself": his respawn screen says it larger, and back alive (a second before the next goal comes) it is no longer true
+	bool told = H9StGoal_Get().kind == h9goal::G_SPAWN && (H9Respawn_IsUp() || !H9Respawn_OwnsWatch());
+	float at[3];
+	const float far = H9StGoal_Dist(at);
+	if (more.zone && far >= 0.0f && (H9StGoal_Get().flags & h9goal::F_ATZONE) != 0)
+		for (int i = 1; i <= h9st::MAX_ZONES; i++)
+			told = told || (m.zones[i].have && fabsf(m.zones[i].x - at[0]) < 64.0f && fabsf(m.zones[i].y - at[1]) < 64.0f && far < m.zones[i].radius);
+	if (!H9Commander_IsUp() && !told) // his view has what he does along its bottom
 		bottom = h9goal::Painter(ui).Strip(H9StGoal_Get(), bottom, H9StGoal_Dist(nullptr), gHUD.m_flTime);
 	s_w = (int)(m.sides > 2 && more.width > ui.S(700) ? more.width : ui.S(700));
 	s_x = (ScreenWidth - s_w) / 2;
