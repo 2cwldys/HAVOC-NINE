@@ -5752,7 +5752,7 @@ op_pick(side)
 	new bool:storm = storms(side), bool:push = g_push[side], Float:last[3], bool:base_yet = storm || oldplan(side) || (g_phase[side] >= ST_PH_ARMY && g_stance[side] != ST_AIS_EXPAND);   // the enemy's base only once it has an army
 	last = g_oat[side];
 	new own = own_force(side);
-	new bool:assault = storm && by_tickets() && get_pcvar_num(g_cv_assault) > 0, Float:mid[3], Float:myaw, Float:mbb[4], Float:mr;
+	new bool:assault = assaulting(side), Float:mid[3], Float:myaw, Float:mbb[4], Float:mr;
 	st_base_info(foe, mid, myaw, mbb, mr);
 	if (!storm && StAi_Rich(st_pool_get(side)) >= 2)
 	{
@@ -6038,6 +6038,27 @@ bool:op_lives(side)
 	return foe_lives(side, bs);
 }
 
+/// Whether it goes for the enemy's truck and barracks now, by tickets (assault_job).
+bool:assaulting(side)
+{
+	return storms(side) && by_tickets() && get_pcvar_num(g_cv_assault) > 0;
+}
+
+/// Whether it knows a finished barracks of the enemy's.
+bool:barracks_known(side)
+{
+	new most = min(st_building_max(), ST_MAX_BUILDINGS), foe = foe_of(side);
+	for (new b = 1; b <= most; b++)
+	{
+		new bside, ent, kind, bool:alive, bool:ready;
+		if (st_building_info(b, bside, ent, kind, alive, ready) && alive && ready && bside == foe && kind == ST_BLD_BARRACKS && st_side_knows_building(side, b))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 /// Whether the operation's target is won (or gone by itself).
 bool:op_done(side)
 {
@@ -6058,7 +6079,7 @@ bool:op_done(side)
 		}
 		case ST_AIT_SCOUT:
 		{
-			return g_kfoe[side] > 0 || truck_known(side) || (g_searched[side] >= g_osince[side] && g_op[side] == ST_AIO_GO);
+			return (assaulting(side) ? barracks_known(side) : g_kfoe[side] > 0) || truck_known(side) || (g_searched[side] >= g_osince[side] && g_op[side] == ST_AIO_GO);
 		}
 	}
 	return true;
