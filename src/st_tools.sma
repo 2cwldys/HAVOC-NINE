@@ -275,6 +275,10 @@ public fw_playback(flags, invoker, eventid, Float:delay, Float:origin[3], Float:
 	}
 	if (i2 == TL_TORCH)
 	{
+		if (is_user_bot(invoker))
+		{
+			return FMRES_IGNORED;   // only seen and heard: whose order it works on has counted the stroke (st_botwork.inc)
+		}
 		if (b1 == 0 && g_have_tpad && g_have_tsm)
 		{
 			new pad = pad_ahead(invoker);   // it lies on the floor, just past the flame's 96 units from where its owner laid it

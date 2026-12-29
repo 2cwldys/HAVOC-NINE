@@ -3071,7 +3071,14 @@ void CBasePlayer::PostThink()
 	// Handle Tank controlling
 	if (m_pTank != NULL)
 	{ // if they've moved too far from the gun,  or selected a weapon, unuse the gun
-		if (m_pTank->OnControls(pev) && 0 == pev->weaponmodel)
+		if ((m_afButtonPressed & IN_USE) != 0 && H9TowerMan_Holds(m_pTank))
+		{
+			// H9 Strategy: E gets him down from a tower's gun. PlayerUse never sees the key there: ItemPostFrame returns before it
+			m_pTank->Use(this, this, USE_OFF, 0);
+			m_pTank = NULL;
+			m_afButtonPressed &= ~IN_USE; // this press is spent: it takes nothing he lands beside
+		}
+		else if (m_pTank->OnControls(pev) && 0 == pev->weaponmodel)
 		{
 			m_pTank->Use(this, this, USE_SET, 2); // try fire the gun
 		}

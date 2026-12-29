@@ -1019,6 +1019,8 @@ void ServerActivate(edict_t* pEdictList, int edictCount, int clientMax)
 	H9Blade_MapStart();
 	void H9Heal_MapStart(); // h9_heal.cpp
 	H9Heal_MapStart();
+	void H9BotTorch_MapStart(); // h9_bottorch.cpp
+	H9BotTorch_MapStart();
 	H9Factions_MapStart();
 	H9Shielding_MapStart();
 	H9Gore_MapStart();
@@ -2311,6 +2313,8 @@ void CmdStart(const edict_t* player, const struct usercmd_s* cmd, unsigned int r
 	pl->random_seed = random_seed;
 	H9Instance_Acts(player); // H9: what his command does is of his instance (h9_instance.cpp)
 	H9Blade_CmdStart(pl, cmd); // H9: the direction he asks for (h9_blade.cpp)
+	void H9BotTorch_CmdStart(CBasePlayer*, usercmd_s*); // h9_bottorch.cpp
+	H9BotTorch_CmdStart(pl, const_cast<usercmd_s*>(cmd)); // H9 Strategy: a bot at work turns to it, the torch in its hands
 	H9Vehicle_CmdStart(player, cmd); // H9 Strategy: a driver's command steps his vehicle, by its own length (h9_vehicle.cpp)
 }
 

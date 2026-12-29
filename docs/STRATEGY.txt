@@ -747,6 +747,11 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
   * Both exist on h9_st_ maps alone: nowhere else are they precached or given, the buy menu never sells
     them, and they are never dropped (a dead player's are gone; he gets them again as he spawns). Bots never
     choose them (rcbot's weapon table makes them no gun).
+  * A BOT AT WORK (h9_bot_torch 1): a bot that builds a frame up or repairs a building, a vehicle or a sentry takes the Sapper's Torch in its
+    hands, turns to its work, and works on it with the flame, the sparks and the hiss. When it is done it has the weapon it held before back.
+    It has it back at once when it wants to shoot, is hurt or has an enemy before it (1400 units), and then leaves the torch alone for 4
+    seconds. How fast it builds is unchanged: the plugins count its strokes and say "h9_bot_work <bot> <entity>" to the game library
+    (reTS dlls\h9_bottorch.cpp, src\include\st_botwork.inc). AI soldiers (msscript's) work with the gun they have.
   * HOW THE GAME TELLS THE PLUGINS: neither fires. Each stroke of the torch and each press of the kit plays
     the event events\h9_stwork.sc (the entity touched, the stroke or the press); the clients draw it and
     st_tools.amxx reads it and calls st_build_work (rate 0: st_build decides) or st_build_menu. reTS and
@@ -822,7 +827,7 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
 6.3 As built: how the MG Tower shoots (st_build.amxx, include\st_tower.inc)
   * It picks a target in clear sight within st_tower_range and within its head's 60 degrees of pitch: a man, soldier or hostile
     monster first (never a cloaked one); none, a manned enemy buggy, truck or helicopter (st_tower_vehicles; tanks and other armour
-    with st_tower_armour). It keeps it while it stays one; out of sight up to 0.5 s does not start the aim over.
+    too, st_tower_armour 1). It keeps it while it stays one; out of sight up to 0.5 s does not start the aim over.
   * Its head turns at st_tower_turn degrees a second. It fires once the head is within 4 degrees and st_tower_aim_time has passed.
   * Each round goes somewhere in a cone of st_tower_spread (2.0) degrees, is traced, and hurts what it meets that is not its own
     side's; a vehicle takes it as any bullet (st_vdmg_bullet_*). One round in st_tower_trail_every is drawn with st_vfx's bullet,
@@ -1460,7 +1465,9 @@ guesses.
   The Sapper's Torch repairs a vehicle of the side (st_tools: a stroke on a vehicle is st_vehicle_repair)
   at st_repair_rate_vehicle a second, an Engineer st_build_eng_rate times as fast, the hull first. The
   radar (st_radar) shows the side's own vehicles, and the enemy's for st_spot_hold seconds after the side
-  saw them. Admins: amx_st_vehicle <tank|apc|truck> [side] at the aim, remove, list.
+  saw them. Admins: amx_st_vehicle <tank|apc|truck> [side] at the aim, remove, list
+  (havoc9.org's admins alone, st_dev_h9admin 1). One of side 0 is nobody's: anyone climbs in, and while a crew is in it, or was called to
+  it, it is that side's in everything (calling a crew, repairs, the towers' aim); a minute after they left it is nobody's again.
 
 8.10.7 Boarding for the AI (the contract of 14.3's board and unload; live from the second pass)
   A unit boards with st_vehicle_board(unit, ent, seat): an RCBot is a player and takes the seat st_factory.inc's
@@ -1887,14 +1894,14 @@ guesses.
     needs the same fence (8.11.7).
 
 8.11.6 Tests and tools
-  dlls\tests\heli_test.cpp (138 checks; no game): the hover (a minute within a unit), every key, no
+  dlls\tests\heli_test.cpp (159 checks; no game): the hover (a minute within a unit), every key, no
   overshoot, the look's rate, the cushion, a duck-held landing unhurt, a slope, the rotor's and the
   ceiling's limits, the downwash, the engine out with nobody and with a pilot, every crash threshold,
   into a wall, tips on a wall, a run-on landing, a roof's edge (found in the engine, below); the same
   commands the same body bit for bit; six frame rates; prediction with 80 and
   250 ms of ping at the origin and at 30,000 (no correction; a shove, a lost command and a teleport
   corrected and eased); the wire; the look through the command's field; anyone else's view; the far
-  corner. "heli_test measure" prints 8.11.5's numbers; "heli_test csv" with tools\strategy\heli_plot.py
+  corner; no lean and no dip in the ground lets it sink through. "heli_test measure" prints 8.11.5's numbers; "heli_test csv" with tools\strategy\heli_plot.py
   draws a flight (export-weapons\strategy\previews\heli\flight_telemetry.png). The stand-in model:
   export-weapons\strategy\vehicles\heli\build\heli.mjs (previews beside the plot). Its rotor's loop:
   tools\make-vehicle-sounds.py (heli_rotor.wav).

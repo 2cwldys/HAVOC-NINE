@@ -76,6 +76,7 @@
 #include <nvault>
 #include <tsm_api>
 #include <st_api>
+#include <st_dev>
 #include <st_field>
 #include <st_shield>
 #include <st_menu>
@@ -2380,7 +2381,7 @@ public st_commander_changed(side, now, old)
 
 public cmd_research(id, level, cid)
 {
-	if (!cmd_access(id, level, cid, 3))
+	if (!St_DevAccess(id, level, cid, 3))
 	{
 		return PLUGIN_HANDLED;
 	}

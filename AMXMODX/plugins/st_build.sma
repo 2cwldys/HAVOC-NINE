@@ -89,6 +89,7 @@
 #include <h9_ai_sight>
 #include <st_sphere>   // the walk over the entities near a point: never a loop on the engine's own search
 #include <st_side>
+#include <st_botwork>   // a bot at work holds the torch
 #include <st_tower>
 #include <st_vff>
 #include <st_field>
@@ -548,7 +549,7 @@ public plugin_init()
 	g_cv_tower_turn   = register_cvar("st_tower_turn",            "120");    // degrees a second the head turns
 	g_cv_tower_spread = register_cvar("st_tower_spread",          "2.0");    // degrees: a round's cone, half angle
 	g_cv_tower_vehicles = register_cvar("st_tower_vehicles",      "1");      // 1: it shoots manned enemy buggies, trucks, helicopters
-	g_cv_tower_armour = register_cvar("st_tower_armour",          "0");      // 1: tanks and other armour too
+	g_cv_tower_armour = register_cvar("st_tower_armour",          "1");      // 1: tanks and other armour too (a tenth of a round gets through, a man in a hatch is hit whole)
 	g_cv_tower_trail  = register_cvar("st_tower_trail_every",     "2");      // draw the M60's bullet for every Nth round
 	g_cv_tower_man    = register_cvar("st_tower_man",             "1");      // 1: a player may take the gun (mp.dll reads it)
 	g_cv_aa_max = register_cvar("st_aa_tower_max", "2");                     // Anti-Air Towers a side
@@ -5405,6 +5406,7 @@ public nat_build_work(plugin, params)
 	g_tool_ent[id] = ent;
 	g_tool_rate[id] = max(rate, 0);
 	g_tool_until[id] = get_gametime() + (is_user_bot(id) ? 0.7 : 0.3);   // a bot is told every half second
+	St_BotWork(id, ent);
 	return 1;
 }
 

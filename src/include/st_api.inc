@@ -823,6 +823,12 @@ native st_vehicle_spawn(const type[], side, const Float:origin[3], Float:yaw = 0
 /** Takes a vehicle away now (a wreck too), its crew put out beside it first. 1 when ent was a vehicle. */
 native st_vehicle_despawn(ent);
 
+/**
+ * A vehicle that was made neutral (side 0) goes to a side: 1 when it is that side's now, 0 when it is another side's, or in another side's hands. A
+ * neutral one is also the side's whose crew sits in it, and nobody's again a minute after the last one left. Not a walker, not a wreck.
+ */
+native st_vehicle_claim(ent, side);
+
 /** The highest handle in the table (handles run 1 to it); 0 for none. */
 native st_vehicle_max();
 

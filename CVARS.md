@@ -421,6 +421,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_blade_strike` | `0.15` | seconds from letting go of the attack key to the hit; two who cut within it of each other clash and neither is hurt | server library |
 | `h9_blade_tire` | `1.5` | seconds a cut can be held at its hardest. | server library |
 | `h9_blade_walk` | `1` | stamina comes back faster to whoever walks, stands or crouches, and not at all to whoever runs or jumps: 1 in the Duel mode, 2 in every mode, 0 never | server library |
+| `h9_bot_torch` | `1` | 1: Strategy's bots build and repair with the Sapper's Torch in their hands, and take the weapon they held back when they are done or an enemy comes; 0: with whatever they hold | server library |
 | `h9_buildkit` | `1` | the same for Strategy's construction kit (weapon 48): h9_st_ maps only; st_loadout gives it to the commander and the Combat Engineers (st_kit_weapon). | server library |
 | `h9_corpse` | `15` | the same on every other map (TS's own was 10); at least 1. | server library |
 | `h9_corpse_dm` | `10` | the seconds a dead player's body lies on a map of TS's own deathmatch (its name begins ts_), fading over the last two thirds; at least 1. | server library |
@@ -906,7 +907,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_tech_smoke` | `1` | Smoke and Flares and the smoke launchers |
 | `st_tech_walker` | `1` | Walker Program and the walker, likewise |
 | `st_tower_aim_time` | `0.5` | seconds from picking a target to the first round |
-| `st_tower_armour` | `0` | 1: tanks and other armour too |
+| `st_tower_armour` | `1` | 1: tanks and other armour too, when no man is in reach (its rounds do a tenth to them, but hit whoever stands in a hatch) |
 | `st_tower_classic` | `0` | 1: the old MG Tower (at once, every round true, men only, plain tracer) |
 | `st_tower_damage` | `16` | the MG Tower: damage a round |
 | `st_tower_man` | `1` | 1: a player may take a finished tower's gun (needs the game library's half) |
@@ -1852,7 +1853,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ts_strategy
 
-`src/ts_strategy.sma`. Config: `ts_strategy.cfg`. 76 cvars.
+`src/ts_strategy.sma`. Config: `ts_strategy.cfg`. 77 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1864,6 +1865,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_class_cost` | `1,1,1,2,1,1,2,1` | class weights for a respawn, tsm_class1..8 next |
 | `st_countdown` | `10` | seconds from the vote to the play |
 | `st_credit_cap` | `20000` | the most credits a pool holds |
+| `st_dev_h9admin` | `1` | 1: the test commands (amx_st_vehicle, amx_st_credits ...) are for havoc9.org's own admins and the server's console alone; 0: for the server's own admins (users.ini) |
 | `st_enabled` | `1` | 1: every h9_st_ map plays Strategy; 0: off everywhere; 2 (a map's mapconfig): this map plays it whatever its name |
 | `st_end_time` | `15` | seconds a decided match is held, the win shown, before the match mode ends it; 0: at once (at most 120) |
 | `st_faction3` | (empty) | Side 3's faction file, configs\strategy\factions\&lt;this&gt;.ini: its class models, soldiers, men at the guns, pilot, card and emblem. |

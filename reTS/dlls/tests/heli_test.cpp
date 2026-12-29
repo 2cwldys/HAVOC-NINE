@@ -426,6 +426,81 @@ static void TestCushion()
 	Expect(Len(Sub(slope.b.origin, was)) < 1, "and does not slide down it");
 }
 
+// A dip in the ground (its sides rise one in four and one in twelve): the ground under the middle and the ground its box stands on are tilted
+// differently, so taking the ground's tilt, or a pilot's first lean, may not turn the middle's box into it: nothing held it then, and it fell
+// through the map (2026-12-29, h9_st_rustwater)
+struct Dip : Map
+{
+	float steep, flat;
+	Dip(float a, float b) : steep(a), flat(b) { blocks.clear(); }
+	void Sides(const V3& from, const V3& to, float grow, Trace& tr)
+	{
+		tr = Trace();
+		float best = 1;
+		const V3 side[2] = {Norm(Make(-steep, 0, 1)), Norm(Make(flat, 0, 1))};
+		for (const V3& n : side)
+		{
+			float f;
+			bool inside;
+			if (Plane(from, to, n, grow * (fabsf(n.x) + fabsf(n.z)), f, inside))
+			{
+				if (f < best)
+					best = f, tr.normal = n;
+			}
+			else if (inside)
+				tr.startSolid = true;
+		}
+		const float length = Len(Sub(to, from));
+		if (best < 1 && length > 0)
+			best = Max(0, best - 0.03125f / length);
+		tr.fraction = best;
+		tr.end = Add(from, Mul(Sub(to, from), best));
+	}
+	void Line(const V3& from, const V3& to, bool, Trace& tr) override { Sides(from, to, 0, tr); }
+	void Box(const V3& from, const V3& to, Trace& tr) override { Sides(from, to, 32, tr); }
+};
+
+static void TestSinking()
+{
+	printf("the ground holds it\n");
+	static const float sides[4][2] = {{0, 0}, {0.25f, 0.0833f}, {0.0833f, 0.25f}, {0.5f, 0.03f}};
+	static const int keys[6] = {0, BTN_FORWARD, BTN_BACK, BTN_MOVELEFT, BTN_MOVERIGHT, BTN_FORWARD | BTN_MOVELEFT};
+	int sunk = 0, stuck = 0;
+	float worst = 0;
+	for (const auto& side : sides)
+		for (int x = -30; x <= 30; x += 6)
+			for (int yaw = 0; yaw < 360; yaw += 90)
+				for (int key : keys)
+				{
+					Dip map(side[0], side[1]);
+					Pilot p(&map, Make((float)x, 0, 20), (float)yaw);
+					float low = 0;
+					auto Watch = [&](float seconds, int buttons, bool pilot) {
+						for (float t = 0; t < seconds; t += 0.1f)
+						{
+							p.Fly(0.1f, buttons, -1, pilot);
+							const float at = p.b.origin.x, ground = Max(at * side[0], -at * side[1]);
+							low = fminf(low, p.b.origin.z - ground);
+						}
+					};
+					Watch(2, 0, false);            // it stands, nobody aboard
+					Watch(1, key, true);           // a pilot, the keys before the rotor turns
+					Watch(5, key | BTN_JUMP, true); // and up
+					if (low < -12)
+						sunk++;
+					if (p.b.origin.z < 100)
+						stuck++;
+					worst = fminf(worst, low);
+				}
+	printf("  lowest under the ground %.1f; %d sank, %d did not get up\n", worst, sunk, stuck);
+	Expect(sunk == 0, "it never sinks into the ground it stands on");
+	Expect(stuck == 0, "and it takes off from there");
+	// put down in the ground (a spot a little under it): lifted out
+	Dip flat(0, 0);
+	Pilot low(&flat, Make(0, 0, -60));
+	Expect(low.b.grounded && fabsf(low.b.origin.z) < 0.2f, "put down in the ground it is lifted onto it");
+}
+
 static void TestLimits()
 {
 	printf("limits\n");
@@ -1223,6 +1298,7 @@ int RunTests(int argc, char** argv)
 	TestHover();
 	TestKeys();
 	TestCushion();
+	TestSinking();
 	TestLimits();
 	TestCrash();
 	TestLedge();

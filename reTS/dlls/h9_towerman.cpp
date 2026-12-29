@@ -576,6 +576,8 @@ static CBaseEntity* AimedAt(CBasePlayer* pPlayer)
 	return NULL;
 }
 
+bool H9TowerMan_Holds(CBaseEntity* pTank) { return pTank && FClassnameIs(pTank->pev, "h9_tower_man"); }
+
 static float s_flPressed[MAX_PLAYERS + 1];
 static EHANDLE s_hPressed[MAX_PLAYERS + 1];
 

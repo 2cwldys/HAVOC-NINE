@@ -441,6 +441,8 @@ void CTSStunt::GoBulletTime()
 	TS_MotionBlur(m_pPlayer, -1); // always
 }
 
+static bool H9JumpKicksPeople(CBasePlayer *pPlayer); // H9, below
+
 int CTSStunt::GoWheel()
 {
 	// cartwheel/flip — DOUBLE-TAP gated (RE GoWheel@0x9c9bc), the double-JUMP move. m_flWheelNextTime is
@@ -494,7 +496,7 @@ int CTSStunt::GoWheel()
 		// whiff-lunge BACKWARD — window 0.3, force = -kick damage (doubled under KungFu), kungfu
 		// type, own block window closed. The lunge CONSUMER (PreThink velocity apply) is
 		// stunt-cluster scope — until it lands the arm only feeds the KungfuHold counter gate.
-		if (dir == 3)
+		if (dir == 3 && H9JumpKicksPeople(m_pPlayer)) // H9: else the flip is a flip, and costs no stamina
 		{
 			m_pPlayer->UpdateMeleeBar(22.5f); // fc_15 * fc_1_5 (decompile-exact)
 			float kick = 15.0f; // RE gowheel.txt: force base = fc_15 (POSITIVE), doubled under KungFu
@@ -749,6 +751,14 @@ bool CTSStunt::CheckForWallClimb()
 
 // ---- close-combat (jump-kick) + the run-into sweep -------------------------
 
+// H9: on a roleplay or adventure map a jump kicks nobody by accident (h9_story_jumpkick 0): TS kicks whoever is in front of a player
+// that holds jump with a weapon in his hands, and who only hopped about in a street had a citizen or a guard after him. With an attack
+// button held as well the kick is meant, and it is TS's own. True: the jump alone kicks people
+static bool H9JumpKicksPeople(CBasePlayer *pPlayer)
+{
+	return h9_story_jumpkick.value != 0.0f || (pPlayer->pev->button & (IN_ATTACK | IN_ATTACK2)) != 0 || !H9_StoryMap();
+}
+
 // @0x8c630 CloseAttack — the JUMP-KICK (called from CBasePlayer::Jump). Speed-scaled melee
 // when you jump into a breakable/person with a real weapon. Returns true on a hit. (This was
 // the free function TSTryJumpKick; relocated to its real class. The original routes the hit
@@ -794,6 +804,15 @@ int CTSStunt::CloseAttack()
 	UTIL_MakeVectors(pev->v_angle);
 	Vector vecSrc = m_pPlayer->GetGunPosition();
 	Vector vecEnd = vecSrc + gpGlobals->v_forward * 48.0f;
+
+	if (!H9JumpKicksPeople(m_pPlayer)) // H9: a player, a bot or an NPC in the way is let be; anything else is kicked as before
+	{
+		TraceResult ahead;
+		m_pPlayer->CheckHull(vecSrc, vecEnd, ahead, 3);
+		CBaseEntity *pAhead = ahead.flFraction < 1.0f && ahead.pHit ? CBaseEntity::Instance(ahead.pHit) : nullptr;
+		if (pAhead && (pAhead->IsPlayer() || (pAhead->pev->flags & FL_MONSTER) != 0))
+			return 0;
+	}
 
 	CBaseEntity *pHit = m_pPlayer->CloseCombatAttack(vecSrc, vecEnd, gpGlobals->v_forward,
 		3, dmg, -1, true, false, true, true);
