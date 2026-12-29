@@ -9055,6 +9055,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_neutral_defenders      6          neutral defenders holding each field zone
                                       at the countdown; 0: none
  st_neutral_gun            ripsaw halcyon jackal kestrel  their rifles, one a post in turn
+ st_weapon_file            weapons_strategy.txt  how TS's guns handle on a Strategy map:
+                                      a file in ts\ with each gun's accuracy,
+                                      kick, damage and price; "": TS's own
  st_neutral_kind           soldiers   soldiers, mutants or mixed (half and half,
                                       rounded towards soldiers)
  st_neutral_respawn        0          0: cleared defenders never come back;
