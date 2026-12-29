@@ -1283,6 +1283,12 @@ void compile_weapons_info()
       h.iPrice = 0;
       if (a.clip)
         h.iClip = a.clip;
+      if (a.id == TSW_KESTREL || a.id == TSW_JACKAL) // one kick for every shot, as the Halcyon's row says; nothing holds their bolts open
+        for (int k = 4; k <= 6; k++)
+        {
+          h.animBlock[k] = h.animBlock[3];
+          h.animBlockHold[k] = h.animBlockHold[3];
+        }
       const int scope = TS_IsHeavySniper(a.id) ? 8 : 0;
       h.attachSupported = scope;
       h.attachBuiltin = scope;
@@ -1297,6 +1303,19 @@ void compile_weapons_info()
       h.flKickReturn = a.giveBack;
       SetSpartaWeapon(a.id, a.spread, a.kick, a.recoil, a.damage);
     }
+    // guns with first-person animations of their own (export-weapons/<gun>/build/anims.mjs): every shot plays the one sequence, for the client's
+    // 0.2 s blend between two different ones waters the kick down (TS draws one of two for each shot). Block 6, the last round, stays apart
+    static const tsweapon_t ownAnims[] = {TSW_WARDEN, TSW_MERIDIAN, TSW_VULTURE, TSW_MONSOON, TSW_MAULER};
+    for (const tsweapon_t id : ownAnims)
+    {
+      s_weapon_info &h = g_weaponInfo[id];
+      h.animBlock[4] = h.animBlock[5] = h.animBlock[3];
+      h.animBlockHold[4] = h.animBlockHold[5] = h.animBlockHold[3];
+    }
+    g_weaponInfo[TSW_MERIDIAN].animBlock[6] = g_weaponInfo[TSW_VULTURE].animBlock[6] = 4; // shoot2, their last round (the Barrett's row plays shoot2 for any)
+    // the Breaker's rack, heard by everyone (events/pump.sc); its two rack sequences are one
+    g_weaponInfo[TSW_BREAKER].pszAltSound = "h9/breaker/rack.wav";
+    g_weaponInfo[TSW_BREAKER].animBlock[14] = g_weaponInfo[TSW_BREAKER].animBlock[13];
   }
 
   // The mining laser (H9 addition, TSW_MININGLASER; docs/ARP_MINING.txt). A tool for mining, not a weapon: Apollo RP's crystals

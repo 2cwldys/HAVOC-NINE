@@ -137,8 +137,8 @@ def km_glow_decals(P, n, cls, col, dist):
 
 LOW = globals().get("LOW", False)
 PFX = "KML_" if LOW else "KM_"
-fp = [bpy.data.objects[PFX + n] for n in ["frame", "cover", "trigger"] + ["round%d" % i for i in range(1, 8)]]
-gl = [bpy.data.objects[PFX + "glow"]]
+fp = [bpy.data.objects[PFX + n] for n in ["frame", "box", "cover", "trigger"] + ["round%d" % i for i in range(1, 8)]]
+gl = [bpy.data.objects[PFX + n] for n in ("glow", "boxglow")]
 unwrap(fp, margin=0.010 if LOW else 0.004)
 unwrap(gl, margin=0.04)
 stem = "mauler_p" if LOW else "mauler"

@@ -903,6 +903,11 @@ play_second(Float:now)
 		say_all("zones %d:%d  pool %d:%d  buildings %d:%d  units %d:%d  vehicles %d:%d  kills %d:%d  frame %.1f ms (worst %.0f)", zones_of(1), zones_of(2),
 			st_pool_get(1), st_pool_get(2), st_building_count(1), st_building_count(2), st_units_list(1, list, 96), st_units_list(2, list, 96), v1, v2,
 			g_kills[1], g_kills[2], g_mframes ? g_mfsum / float(g_mframes) : 0.0, g_mfmax);
+		if (st_win_rules() == ST_RULES_SCORE)
+		{
+			say_all("tickets %d:%d  bleeding %d:%d a minute  left %d s  trucks %d:%d  barracks %d:%d", st_score(1), st_score(2), st_score_bleed(1), st_score_bleed(2), st_score_left(),
+				st_truck_alive(1), st_truck_alive(2), st_base_barracks(1), st_base_barracks(2));
+		}
 		g_mframes = 0;
 		g_mfsum = g_mfmax = 0.0;
 		say_classes();
@@ -925,6 +930,10 @@ public st_match_won(winner, reasons)
 	g_left--;
 	g_win[clamp(winner, 0, 2)]++;
 	new secs = g_secs;
+	if (st_win_rules() == ST_RULES_SCORE)
+	{
+		say_all("SUMMARY match %d: tickets %d:%d, trucks %d:%d, barracks %d:%d", g_done, st_score(1), st_score(2), st_truck_alive(1), st_truck_alive(2), st_base_barracks(1), st_base_barracks(2));
+	}
 	say_all("SUMMARY match %d: winner %d (reasons %d) after %d:%02d, stalls %d, frame %.1f ms mean, %.0f worst, %d over 50 ms", g_done, winner, reasons,
 		secs / 60, secs % 60, g_stalls, g_frames ? g_fsum / float(g_frames) : 0.0, g_fmax, g_slow);
 	for (new s = 1; s <= St_Sides(); s++)

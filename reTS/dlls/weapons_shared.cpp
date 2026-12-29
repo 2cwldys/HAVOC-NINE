@@ -219,30 +219,35 @@ void CBasePlayerWeapon::ItemPostFrame()
 		return;
 	}
 
+	// H9 Strategy: attack2 on an army gun aims it, and is no attack to anything below
+	int buttons = m_pPlayer->pev->button;
+	if (gun->AimFrame())
+		buttons &= ~IN_ATTACK2;
+
 	// 2. DISPATCH.
 	bool idleDirect = false;
-	if ((m_pPlayer->pev->button & IN_ATTACK2) != 0 &&
+	if ((buttons & IN_ATTACK2) != 0 &&
 		CanAttack(m_flNextSecondaryAttack, gpGlobals->time, UseDecrement()))
 	{
 		SecondaryAttack();
 	}
-	else if ((m_pPlayer->pev->button & IN_ATTACK) != 0 &&
+	else if ((buttons & IN_ATTACK) != 0 &&
 		CanAttack(m_flNextPrimaryAttack, gpGlobals->time, UseDecrement()) &&
 		(gun->m_weaponType != TSW_CONTENDER || gun->m_iClip != 0))
 	{
 		PrimaryAttack();
 	}
-	else if ((m_pPlayer->pev->button & IN_CANCEL) != 0 &&
+	else if ((buttons & IN_CANCEL) != 0 &&
 		CanAttack(gun->m_flNextAlternateAttack, gpGlobals->time, UseDecrement()))
 	{
 		gun->AlternateAttack(); // +alt2 = the IN_CANCEL bit (0x40); ColdCock re-arms the gate
 	}
-	else if ((m_pPlayer->pev->button & IN_RELOAD) != 0 && !gun->m_fInReload &&
+	else if ((buttons & IN_RELOAD) != 0 && !gun->m_fInReload &&
 		gun->m_weaponType != TSW_CONTENDER)
 	{
 		Reload();
 	}
-	else if ((m_pPlayer->pev->button & (IN_ATTACK | IN_ATTACK2)) == 0)
+	else if ((buttons & (IN_ATTACK | IN_ATTACK2)) == 0)
 	{
 		idleDirect = true; // no fire buttons: straight to WeaponIdle (skips ShouldWeaponIdle)
 	}

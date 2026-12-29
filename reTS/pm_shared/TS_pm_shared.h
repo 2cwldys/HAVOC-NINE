@@ -28,7 +28,7 @@
                                   // wallclimb LAUNCH bits 0x1000/0x8000 — ours wrongly added 0xC000)
 
 // The MG42's mount bits in pmove->iuser3 (mirror dlls/ts_weapon_info.h MG42_IU3_*): the server sets them on a living
-// player (his iuser3 is otherwise unused) and sends them in his client data. Mounted, he is held still.
+// player (his iuser3 else has only the aim's bits, common/h9_aim.h) and sends them in his client data. Mounted, he is held still.
 #define TSPM_MG42_MOUNTED 16
 #define TSPM_MG42_BITS    24
 

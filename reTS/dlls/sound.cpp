@@ -25,6 +25,7 @@
 #include "gamerules.h"
 #include "pm_defs.h"
 #include "pm_materials.h"
+#include "../common/h9_stmaterial.h"
 #include "pm_shared.h"
 
 static char* memfgets(byte* pMemFile, int fileSize, int& filePos, char* pBuffer, int bufferSize);
@@ -1643,7 +1644,8 @@ char TEXTURETYPE_Find(char* name)
 			return (grgchTextureType[i]);
 	}
 
-	return CHAR_TEX_CONCRETE;
+	const char own = H9St_Material(name); // H9: as pm_shared's PM_FindTextureType
+	return own != 0 ? own : CHAR_TEX_CONCRETE;
 }
 
 // play a strike sound based on the texture that was hit by the attack traceline.  VecSrc/VecEnd are the
