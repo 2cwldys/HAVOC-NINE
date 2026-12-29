@@ -331,7 +331,9 @@ RADAR, MARKERS, DOTS AND PINGS
 
 The bar at the top shows both sides' TICKETS in large figures (red and beating: that side is losing some because it holds
 fewer zones), the zone letters in their holders' colours, and the time left. Run the enemy out of tickets, or destroy their
-command truck and every barracks. Dying costs your side a ticket, so a live soldier in a zone is worth more than a dead hero.
+command truck and every barracks. The zone in the gold frame is the KEY ZONE: it counts double. Dying costs your side a ticket,
+so a live soldier in a zone is worth more than a dead hero. As the match ends a panel shows who won and why, what each side
+held and lost, its best three, and your own result.
 
 
 THE COMMANDER AND YOU

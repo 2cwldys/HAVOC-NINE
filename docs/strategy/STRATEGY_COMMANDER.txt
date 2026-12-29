@@ -271,8 +271,8 @@ WINNING AND LOSING
 
 BY TICKETS (the default, st_win_mode 1). Each side's tickets stand in the bar at the top. A death costs one; the side with fewer
 zones loses 2 a minute for each zone it is behind. A side loses at 0 tickets, or at once when its command truck AND its last
-finished barracks are gone. After 30 minutes the side with more tickets wins. So: hold one zone more than they do and they must
-come to you; keep a second barracks standing, so that the loss of the truck is not the end; and when you are far behind,
+finished barracks are gone. After 30 minutes the side with more tickets wins. The key zone (the gold frame) counts double for
+that loss. So: hold one zone more than they do, or as many with the key one, and they must come to you; keep a second barracks standing, so that the loss of the truck is not the end; and when you are far behind,
 their base is the way back: truck first, so that they cannot rebuild, then the barracks.
 
 TOTAL VICTORY (st_win_mode 0). A side wins by meeting every goal that is on, all at once, for 60 seconds: every node refined and held, the enemy truck
