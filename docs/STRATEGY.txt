@@ -2470,19 +2470,30 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     Insurgents' hit harder and kick more. They are a kit's default; TS's guns stay in the list as other choices. The sidearm of classes 1 to 5
     is the Warden.
   * THE KICK. TS's guns throw the view up and leave it there. These throw it little and give most of it back by themselves (flKickReturn, the
-    share given back); what grows in a long burst is the spread.
+    share given back; the Breaker's too).
+  * THE SPREAD. Each shot of a held trigger adds more to the cone than the time to the next one takes away (0.1 a second), so a long burst
+    opens and a short one stays true; it closes again in a tenth to a third of a second. The crosshair opens with it at its real size on the
+    screen. The recoil number of a gun is (growth + 0.1 x gap) / (2 x (1 - gap)): under 0.1 x gap / 2 nothing would grow.
 
-      id  name      side  class                 damage  seconds a shot  kick  gives back
-      54  Halcyon   MSR   Assault                   31           0.085  0.55        0.80
-      55  Ripsaw    Ins   Assault                   37           0.100  0.95        0.60
-      56  Kestrel   MSR   Engineer, Medic           21           0.066  0.40        0.80
-      57  Jackal    Ins   Engineer, Medic           28           0.095  0.65        0.60
-      58  Monsoon   MSR   Heavy                     29           0.092  0.50        0.75
-      59  Mauler    Ins   Heavy                     36           0.120  0.80        0.55
-      60  Meridian  MSR   Marksman                  95           1.000  3.00        0.80
-      61  Vulture   Ins   Marksman                 125           1.400  5.00        0.60
-      62  Warden    both  sidearm                   30           0.130  1.00        0.70
-      63  Breaker   both  Breacher, a pellet        12           0.225  3.00        0.70
+      id  name      side  class                 damage  seconds a shot  kick  gives back   spread (units at 1000) after 1 / 5 / 20 rounds
+      54  Halcyon   MSR   Assault                   31           0.085  0.55        0.80   3.5 /  7 / 25
+      55  Ripsaw    Ins   Assault                   37           0.100  0.85        0.60   4.5 /  9 / 32
+      56  Kestrel   MSR   Engineer, Medic           21           0.066  0.40        0.80    12 / 15 / 31
+      57  Jackal    Ins   Engineer, Medic           28           0.090  0.60        0.60    14 / 18 / 38
+      58  Monsoon   MSR   Heavy                     29           0.092  0.50        0.75    10 / 11 / 18
+      59  Mauler    Ins   Heavy                     36           0.120  0.75        0.55    12 / 13 / 20
+      60  Meridian  MSR   Marksman                  92           1.000  3.00        0.80   0.5
+      61  Vulture   Ins   Marksman                  98           1.100  4.20        0.60   1.0
+      62  Warden    both  sidearm                   30           0.130  1.00        0.70     8 / 17
+      63  Breaker   both  Breacher, a pellet        14           0.225  3.00        0.70    34
+
+  * Neither marksman's rifle kills a healthy man of 100 with one round in the body (the head, yes); the Vulture does it to one who has lost
+    two points. On the move (over 70 units a second) their first shot goes wide, for half a second after; the Barrett's does for three.
+    The two machine guns' spread grows twice as fast over 175 units a second.
+  * tools\strategy\gun_handling.mjs works the times to kill out of these numbers with a model of a decent player, and gun_handling.test.mjs
+    holds the sides' guns to each other.
+  * THE FIRE SOUNDS are mastered together (tools\strategy\gun_sounds.py, after each gun's own make_sounds.py): an open-air tail and the loudness
+    of TS's guns. tools\strategy\gun_loudness.mjs measures them.
 
   * h9_armyguns tells the plugins the highest of these ids the game library has (63); without it the kits keep TS's guns.
   * 64 weapon ids is all the game's masks hold: another weapon needs them widened first.
@@ -2492,6 +2503,32 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     H9's client paints a guard on both forearms over that sleeve: the MSR's a pale plate with navy edges and a blue light, the
     Insurgents' a rusted green plate, riveted and strapped, with orange strokes. Hands and sleeves stay the model's. A Mech and a droid keep their arms.
   * ts_matchmode names the side in the physics key h9hs (1, 2, or 0 none). The saved pictures do not hold the guard, so a change of side is quick.
+
+10.2c The hit marker (st_hitmark.amxx, include\st_hitmark.inc; client.dll h9_hitmark.cpp; not yet seen in a game)
+  * When a person's shot costs an enemy health his game alone is told, and draws a marker at the crosshair with a short, quiet sound: four
+    white ticks for a man, longer gold ones for a bullet in the head, amber corners for a vehicle, a walker, a building or a sentry, small
+    grey ticks when the armour shrugged it off (a machine that lost less than a quarter of the shot's damage; a shield that took it all).
+    Red and larger: it was the last hit.
+  * It is the damage done: the health before and after, past every plugin's and mp.dll's rules. So no marker for one's own side, oneself, the
+    map's own glass and crates, or a miss. It counts for guns, grenades, satchels, rockets, a vehicle's guns, shells and wheels, and a tower's gun
+    he stands at; not for what works without him, though he is credited with it (his sentry, his mines, the Lance).
+  * H9StNote op 17, one byte: bits 0 to 2 the kind (1 dull, 2 machine, 3 man, 4 head), bit 3 the kill, bits 4 and 5 how hard. At most one every
+    0.07 s a player, the best hit since the last; a kill at once, and reliably.
+  * st_hitmark 0 turns it off for all; cl_h9_st_hitmark, cl_h9_st_hitmark_volume for oneself. Sounds: tools\strategy\hit_sounds.py.
+
+10.2d Gunfire from far away (client.dll h9_farfire.cpp; not yet heard in a game)
+  * The engine lets a sound go in a straight line to nothing: a gun ended at 1250 units, and an explosion was as crisp at 4000 as at 400. On
+    an h9_st_ map a dull, rolling layer comes in between 40% and 100% of the near sound's reach, arrives late (13500 units a second), lower the
+    further away, and carries 6000 units (rifles, pistols), 8000 (machine guns, shotguns, marksmen's rifles), 12000 (cannons) and 14000 (blasts).
+    An explosion's own sound then ends at 2850. A silenced gun has none.
+  * Four files shared by all guns, h9\far\*.wav (tools\strategy\far_sounds.py), played by the client: nothing is precached or sent. It hears of
+    a shot by TS's fire event, H9VehFire and TSFrags, so of those the server sends him (the potentially audible set).
+  * At most 14 at once, two a shooter; the quietest gives way. cl_h9_st_farfire is its volume, 0 off.
+  * The vehicles' shots and blasts were 10 dB and more quieter than a rifle: tools\make-vehicle-sounds.py brings them up.
+
+10.2e Flash and tracers (client.dll ev_ts.cpp; cl_h9_st_gunfx; not yet seen in a game)
+  * The ten guns' muzzle flash is larger and lasts two or three frames, larger still on another man's gun; one round in three draws a tracer, a
+    machine gun's one in two. cl_h9_st_gunfx 0: as TS's guns.
 
 10.3 New gadgets
   * TARGET DESIGNATOR (Marksman, Recon): it replaces the zoom key's second use. Holding attack2 for 1
@@ -4198,6 +4235,7 @@ countdown.
   st_start_barracks            1      each side starts with one free, finished barracks (11.0)        next
   st_base_respawn              1      before play (vote, countdown) a side respawns at its base,      live
                                       barracks or not; 0: the barracks rule holds from the vote on
+  st_hitmark                   1      a person's hits on the enemy are told to his game (10.2c)       live
   st_respawn_wave              25     seconds between waves                                           live
   st_forcewave                 1      the commander's forced wave (11.3b); 0 off                      live
   st_forcewave_cost            500    its price from the pool                                         live
@@ -4352,6 +4390,10 @@ countdown.
   cl_h9_st_uiscale             1      the size of the screens and the HUD (0.75 to 1.5)
   cl_h9_shield                 1      the shells of combat shielding are drawn (10.3)
   cl_h9_shield_own             1      one's own in first person, 0 to 2
+  cl_h9_st_hitmark             1      a marker and a sound when your shot hurts an enemy (10.2c)
+  cl_h9_st_hitmark_volume      0.7    how loud its sound is; 0 the marker alone
+  cl_h9_st_farfire             1      guns and explosions far away have their own dull, late sound: its volume, 0 off (10.2d)
+  cl_h9_st_gunfx               1      the ten guns' larger flash and tracers (10.2e)
   cl_h9_veh_dust               2      what the wheels throw up (8.12)
   cl_h9_veh_flash              1      the fire and smoke at the vehicles' guns (8.12)
   cl_h9_veh_crew               1      the people in the vehicles' open seats are drawn (8.1)

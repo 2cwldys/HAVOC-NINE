@@ -35,5 +35,6 @@ HOW TO MAKE THEM AGAIN (from the repository's root)
   blender --background --factory-startup --python export-weapons/mauler/source/run_mauler.py
   node export-weapons/mauler/build/models.mjs [--previews <folder>]     (reads H9XASH/ts/models/{v,p,w}_m60.mdl)
   python export-weapons/mauler/build/make_sounds.py export-weapons/mauler/ts/sound
+  python tools/strategy/gun_sounds.py mauler      (runs the line above by itself, then masters the report with the other nine: this is what ships)
   mkdir -p export-weapons/mauler/ts/sprites/weapons     (the sprite's tool does not make its folder)
   node export-weapons/smartpistol/build/hudsprite.mjs export-weapons/mauler/ts/models/h9/p_mauler.mdl export-weapons/mauler/ts/sprites/weapons/mauler.spr

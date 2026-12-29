@@ -35,6 +35,7 @@ HOW TO MAKE THEM AGAIN (from the repository's root, Git Bash; no window opens)
   "/c/Program Files/Blender Foundation/Blender 5.3/blender.exe" --background --factory-startup --python export-weapons/ripsaw/source/run_ripsaw.py
   node export-weapons/ripsaw/build/models.mjs [--models <donors>] [--src <source>] [--out <folder>] [--previews <folder>]
   python export-weapons/ripsaw/build/make_sounds.py export-weapons/ripsaw/ts/sound
+  python tools/strategy/gun_sounds.py ripsaw      (runs the line above by itself, then masters the report with the other nine: this is what ships)
   node export-weapons/smartpistol/build/hudsprite.mjs export-weapons/ripsaw/ts/models/h9/p_ripsaw.mdl export-weapons/ripsaw/ts/sprites/weapons/ripsaw.spr
   To measure the donor again: node export-weapons/smartpistol/build/refkit.mjs H9XASH/ts/models/v_ak47.mdl <folder>
   Shipping it: ../smartpistol/README.txt, steps 5 and 6.

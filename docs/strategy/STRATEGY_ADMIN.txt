@@ -27,6 +27,7 @@ WHAT STRATEGY NEEDS
      st_forcewave        the commander's forced respawn wave
      st_vfx              the vehicles' shot effects
      st_vff              vehicle friendly fire (st_vehicle_ff, off)
+     st_hitmark          the hit marker; its line stands before st_loadout and st_build
      st_shield           combat shielding                 st_mines        anti-tank mines
      st_aa               anti-air                         st_seats        people and bots share seats
      st_antiveh          satchel, light launcher          st_supply       supplies (off)

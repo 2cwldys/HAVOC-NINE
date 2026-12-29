@@ -87,7 +87,7 @@ static const H9StockVm s_stock[] =
 	{"h9/v_sentrykit.mdl", 1489016, 0xF49A362EB0034CBFULL},   // Strategy's sentry kit on the MP5K's arms (export-weapons/sentrykit)
 	{"h9/v_teleporter.mdl", 1436524, 0x9FB02B286F0F9D50ULL},  // Strategy's teleporter kit on the MP5K's arms (export-weapons/teleporter)
 	{"h9/v_entmover.mdl", 552792, 0x59821AD16E429CDCULL},   // EntMod's phaser on the Glock-18's arms (export-weapons/entmover)
-	{"h9/v_halcyon.mdl", 960368, 0xF1D07DCC8625181EULL},   // Strategy's HR-7 Halcyon on the M4A1's arms (export-weapons/halcyon)
+	{"h9/v_halcyon.mdl", 1129532, 0xF256BC0752051DF2ULL},   // Strategy's HR-7 Halcyon on the M4A1's arms (export-weapons/halcyon)
 	{"h9/v_ripsaw.mdl", 947296, 0x19B9630145458DA7ULL},   // Strategy's army guns (export-weapons/ripsaw)
 	{"h9/v_kestrel.mdl", 915148, 0x92527B616A6DCE0CULL},   // Strategy's army guns (export-weapons/kestrel)
 	{"h9/v_jackal.mdl", 1033308, 0xEF7F7D95773DB926ULL},   // Strategy's army guns (export-weapons/jackal)

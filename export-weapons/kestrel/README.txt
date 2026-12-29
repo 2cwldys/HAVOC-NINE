@@ -30,4 +30,5 @@ HOW TO MAKE THEM AGAIN (from the repository's root)
   blender --background --factory-startup --python export-weapons/kestrel/source/run_kestrel.py        (Blender 5.3)
   node export-weapons/kestrel/build/models.mjs [--previews <folder>]
   python export-weapons/kestrel/build/make_sounds.py export-weapons/kestrel/ts/sound
+  python tools/strategy/gun_sounds.py kestrel      (runs the line above by itself, then masters the report with the other nine: this is what ships)
   node export-weapons/smartpistol/build/hudsprite.mjs export-weapons/kestrel/ts/models/h9/p_kestrel.mdl export-weapons/kestrel/ts/sprites/weapons/kestrel.spr [preview.png]

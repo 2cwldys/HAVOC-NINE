@@ -184,6 +184,8 @@ target_sources(client PRIVATE
 	h9_vehdust.cpp
 	h9_helifx.cpp
 	h9_vehflash.cpp
+	h9_hitmark.cpp
+	h9_farfire.cpp
 	h9_screencopy.cpp
 	h9_arphud.cpp
 	h9_arpctx.cpp
@@ -457,6 +459,10 @@ target_sources(client PRIVATE
 	h9_helifx_calc.h
 	h9_vehflash.h
 	h9_vehflash_calc.h
+	h9_hitmark.h
+	h9_hitmark_calc.h
+	h9_farfire.h
+	h9_farfire_calc.h
 	h9_screencopy.h
 	h9_weather_body.inl
 	h9_weather_body_calc.h
@@ -921,6 +927,24 @@ add_executable(vehflash_test EXCLUDE_FROM_ALL
 	h9_vehflash_calc.h)
 target_include_directories(vehflash_test PRIVATE .)
 set_target_properties(vehflash_test PROPERTIES CXX_STANDARD 17)
+
+# Gunfire from far away (h9_farfire_calc.h): how loud a gun is at every distance, the voices; it prints the table.
+#   cmake --build <dir> --target farfire_test --config Release, then run farfire_test
+add_executable(farfire_test EXCLUDE_FROM_ALL
+	tests/farfire_test.cpp
+	h9_farfire_calc.h)
+target_include_directories(farfire_test PRIVATE .)
+set_target_properties(farfire_test PROPERTIES CXX_STANDARD 17)
+
+# The hit marker (h9_hitmark_calc.h): its message, shapes and times; given a fonts folder and a file it draws every kind.
+#   cmake --build <dir> --target hitmark_test --config Release, then run hitmark_test [<fonts folder> <out.ppm>]
+add_executable(hitmark_test EXCLUDE_FROM_ALL
+	tests/hitmark_test.cpp
+	tests/cmdui_raster.h
+	h9_cmdui.cpp
+	h9_hitmark_calc.h)
+target_include_directories(hitmark_test PRIVATE .)
+set_target_properties(hitmark_test PROPERTIES CXX_STANDARD 17)
 
 # The parachute's rules and movement (pm_shared/h9_parachute.h): when it opens and closes, how it falls.
 #   cmake --build <dir> --target parachute_test --config Release, then run parachute_test
