@@ -725,7 +725,7 @@ start_soldiers_out(side, want)
 	new n = 0;
 	for (new k = 0; k < 12 && n < want; k++)
 	{
-		new Float:a = ang[1] + 90.0 + float(k) * 30.0;   // beside it first (a squad comes out of the front), then round it
+		new Float:a = ang[1] + 90.0 + float(k) * 30.0;   // beside it first, then round it
 		new Float:at[3], Float:feet[3];
 		at[0] = bo[0] + floatcos(a, degrees) * dist;
 		at[1] = bo[1] + floatsin(a, degrees) * dist;

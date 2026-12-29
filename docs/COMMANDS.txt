@@ -6620,6 +6620,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  saved (docs\STRATEGY.txt 15.11)
  cl_h9_st_hints_seen "<digits>"  how often you have seen each hint; the game
                                  keeps it. "" shows them all anew. Saved
+ cl_h9_st_motd 0|1               Strategy maps: the server's welcome text
+                                 comes by itself at a join, before the
+                                 window to pick a side (1), or not (0; the
+                                 motd command shows it any time). H9's
+                                 client.dll; saved
  cl_h9_st_simple 0|1             a plain soldier's screen (1): no next wave
                                  clock while you live, no dots for the AI
                                  units' ways, only the ore nodes near you,

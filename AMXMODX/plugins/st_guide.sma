@@ -1135,6 +1135,11 @@ hints_for(id, side, Float:now)
 	{
 		return;
 	}
+	if (g_card[id] > 0.0 && st_win_rules() == ST_RULES_SCORE
+		&& hint(id, ST_HINT_WIN, now, "How to win", "Run the enemy out of tickets: hold more zones than they do. Or destroy their Command Truck and every Barracks."))
+	{
+		return;
+	}
 	// his hands: a gun that had rounds and has none; a launcher and something to shoot it at
 	new clip, ammo, mode, extra, w = ts_getuserwpn(id, clip, ammo, mode, extra);
 	if (w > 0 && w == g_gun[id] && clip <= 0 && ammo <= 0
