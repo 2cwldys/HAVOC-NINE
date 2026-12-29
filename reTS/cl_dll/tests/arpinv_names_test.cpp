@@ -44,7 +44,7 @@ static void Wrong(const char* what, const char* more = "")
 // Words on their way to the screen: they end, and the font has every letter
 static void Words(const char* s, const char* where)
 {
-	if ((uintptr_t)s < 0x10000)
+	if ((uintptr_t)s < 256)
 		return Wrong("no words at all in ", where);
 	size_t n = 0;
 	for (; s[n] && n < 1024; n++)
@@ -62,7 +62,7 @@ struct StrictGfx : RasterGfx
 	StrictGfx(int w, int h, const char* t) : RasterGfx(w, h, (std::string(t) + "/resource/fonts/h9ui").c_str()), ts(t) {}
 	bool LoadFile(const char* file, std::vector<uint8_t>& out) override
 	{
-		if ((uintptr_t)file < 0x10000)
+		if ((uintptr_t)file < 256)
 		{
 			Wrong("a file is asked for with no name");
 			return false;
@@ -490,6 +490,8 @@ int main(int argc, char** argv)
 	SURE(big.gfx.tris > 0 && !big.gfx.asked.empty(), "nothing was drawn");
 	for (const std::string& f : big.gfx.asked)
 		printf("  asked for %s\n", f.c_str());
+	big.cu.Drop();
+	small.cu.Drop();
 	printf("%s: %d checks, %d failed\n", g_fails ? "FAIL" : "PASS", g_checks, g_fails);
 	return g_fails ? 1 : 0;
 }

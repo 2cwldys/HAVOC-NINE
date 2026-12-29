@@ -156,7 +156,7 @@ under the user's AppData and Temp folders, so a tree that is built there compile
 
 WHAT HOLDS IT NOW. One number over all headers is in every compile line (a changed header compiles everything, a quarter of a minute), and
 common\h9_same_headers.h has the linker refuse two different numbers: "LNK2038: mismatch detected for 'H9 headers'".
-The inventory itself: reTS\cl_dll\tests\arpinv_names_test.cpp puts every kind of broken name through the messages and every window.
+The inventory itself (CI runs it): reTS\cl_dll\tests\arpinv_names_test.cpp puts every kind of broken name through the messages and every window.
 
 HOW TO FIND ONE LIKE IT. A crash that makes no sense from the source, a call one place off in a class's functions: delete the build folder,
 build again, and see whether it is gone. Other projects built under Temp (rcbot, modules): always with Rebuild.
