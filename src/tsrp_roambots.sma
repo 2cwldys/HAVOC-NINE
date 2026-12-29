@@ -2299,6 +2299,9 @@ keep_count()
 		g_next_join = get_gametime() + RB_JOIN_GAP;
 		g_n_joins_asked++;
 		next_bot();
+		// said again with each: ts_matchmode sets 0 and 0 some seconds into the map, and RCBot then takes a citizen away as a player joins
+		server_cmd("rcbot config min_bots -1");
+		server_cmd("rcbot config max_bots -1");
 		server_cmd("rcbot addbot");
 	}
 }
