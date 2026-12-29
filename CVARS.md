@@ -2014,7 +2014,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_win_wipe` | `0` | the tickets mode: 1, a side with no tickets and nobody alive loses at once |
 | `st_win_zones` | `1` | goal: every zone held |
 | `st_zone_spawns` | `1` | 1: bots led by an AI commander may come back at a zone their side holds (quiet, held 20 seconds) when it is nearer to the fight; their barracks is needed and pays as ever; |
-| `st_zone_spawns_people` | `1` | 1: people may pick such a zone themselves, on the respawn cards or the Spawn tab (docs\STRATEGY.txt 11.3); 0: bots only |
+| `st_zone_spawns_people` | `1` | 1: people may pick such a zone too (11.3); needs st_zone_spawns 1 live |
 | `st_zone_ticket_tick` | `30` | the tickets mode: seconds between those |
 | `st_zone_tickets` | `1` | the tickets mode: tickets a held zone adds each zone tick |
 | `tsm_team1_tag_h9` | (empty) | Side 1's short tag, which stands where there is no room for its name. |
