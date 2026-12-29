@@ -17,12 +17,12 @@ WHAT IS ON IT
   name is on it.
 
 FOR A PLAYER
-  M, HUD options, Radar on/off     or h9_arp_radar_toggle, or cl_h9_arp_radar 0
+  M, HUD options, Radar on/off     or h9_arp_radar_toggle, or h9_arp_radar 0
   the mouse                        moves it like H9's other windows, while a window has the cursor or N has freed it (docs\H9_VGUI.txt); it stays where you put
                                    it, and the weapon bar and the status panel go back to their own places. h9_windows_reset puts it back
-  cl_h9_arp_radar_size 20          percent of the screen's height, 12 to 40
-  cl_h9_arp_radar_range 1500       units from the middle to the rim, 300 to 8000
-  cl_h9_arp_radar_rotate 1         0: north is up
+  h9_arp_radar_size 20          percent of the screen's height, 12 to 40
+  h9_arp_radar_range 1500       units from the middle to the rim, 300 to 8000
+  h9_arp_radar_rotate 1         0: north is up
   It is not there with h9_customvgui 0 or 2, cl_h9_vgui 0, cl_h9_arp_ui 0 or cl_h9_arpvgui 0, with Legacy Roleplay (h9_rp_legacy 1), and in the web client.
 
 FOR A SERVER (configs\arp\arp.cfg; all live)

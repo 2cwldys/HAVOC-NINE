@@ -212,10 +212,6 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `_h9sttab` | `2` | the window's protocol (PROTOCOL), in the userinfo from the connect on | client library |
 | `_h9wx` | `1` | the server sends H9Weather only to a game that says it knows it | client library |
 | `cl_h9_aimplaque` | `1` | the teammate under the crosshair as a plaque (his name, class, health and armour over a bar), with TS's own green name left out, on a server that sends it (tsm_hover_plaque; 1); 0 | client library |
-| `cl_h9_arp_radar` | `1` | the radar of Roleplay and Adventure at the top left, where the server has one (1). | client library |
-| `cl_h9_arp_radar_range` | `1500` | units from the middle to the rim, 300 to 8000 | client library |
-| `cl_h9_arp_radar_rotate` | `1` | 1: it turns with you, ahead is up (1); 0: north is up. | client library |
-| `cl_h9_arp_radar_size` | `20` | its size, in percent of the screen's height (20). | client library |
 | `cl_h9_arp_ui` | `1` | the new look of Roleplay's and Adventure's windows, menus, HUD and scoreboard (1); 0: the look of before, with the same buttons. | client library |
 | `cl_h9_arphud` | `1` | Apollo RP's HUD as panels (1); 0: the server's text HUD instead, all of it, and the panels' other switches do nothing. | client library |
 | `cl_h9_arphud_icon` | `1` | the picture of an item lying on the floor, above the notice that names it; 0 leaves the notice as text alone | client library |
@@ -386,6 +382,10 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_weather_volume` | `0.8` | how loud rain, wind, sand and thunder are (0.8). | client library |
 | `cl_h9_windows` | (empty) | "": every window in its own place | client library |
 | `cl_h9_wrist` | `1` | your left wrist comes up with its light, and you hear it, while a window or menu of Apollo RP is open (1); 0: your own view stays as it is, the others still see it on you. | client library |
+| `h9_arp_radar` | `1` | the radar of Roleplay and Adventure at the top left, where the server has one (1). | client library |
+| `h9_arp_radar_range` | `1500` | units from the middle to the rim, 300 to 8000 | client library |
+| `h9_arp_radar_rotate` | `1` | 1: it turns with you, ahead is up (1); 0: north is up. | client library |
+| `h9_arp_radar_size` | `20` | its size, in percent of the screen's height (20). | client library |
 | `h9_attach_answer` | (empty) | The game library's answer to h9_attach (the held weapon's attachments), read by the plugin h9_attachments: ok and the weapon's attachments, or why not (off, noplayer, dead, nogun, busy). | server library |
 | `h9_blade` | `1` | 1: the katana cuts and guards in four directions (left, right, overhead, thrust), in every mode, Roleplay and Adventure too, and the knives guard in | server library |
 | `h9_blade_arc` | `120` | degrees in front of him a guard covers | server library |
@@ -1042,7 +1042,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_loadout
 
-`src/st_loadout.sma`. Config: `ts_strategy.cfg`. 13 cvars.
+`src/st_loadout.sma`. Config: `ts_strategy.cfg`. 14 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1053,6 +1053,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_loadout_block_buy` | `1` | 1: TS's buy menu is refused on a Strategy map, whatever tsm_block_buy says |
 | `st_loadout_days` | `120` | days a player's stored kits are kept; 0 forever |
 | `st_loadout_open_death` | `1` | 1: the window opens after a death |
+| `st_loadout_open_join` | `1` | 1: the window opens on its Loadout tab as a player joins a side |
 | `st_loadout_open_spawn` | `1` | 1: the window opens at a spawn |
 | `st_loadout_resupply` | `30` | seconds between a player's resupplies at an Armory |
 | `st_loadout_spawn_window` | `5` | seconds after a spawn in which a changed kit goes on at once |
@@ -1104,10 +1105,12 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_menu
 
-`src/st_menu.sma`. Config: `ts_strategy.cfg`. 8 cvars.
+`src/st_menu.sma`. Config: `ts_strategy.cfg`. 10 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
+| `st_look` | `1` | Strategy: a plate about whoever the crosshair is on (one of your side: health and more; an enemy: name, class, side) |
+| `st_look_enemy_range` | `1200` | units from which an enemy's plate comes up; 0: never |
 | `st_map_pings` | `4` | pings a player may make on the Strategy map in ten seconds (a click on the MAP tab's map; one a second at most); 0 none |
 | `st_menu` | `1` | 1: the Strategy window on the menu key and the context menus; 0: the chat commands and their menus only |
 | `st_menu_ctx` | `1` | 1: the use key's context menus on Strategy's things; 0: E as it was |

@@ -199,7 +199,7 @@ INFANTRY AND SPAWNING
   st_class_limits "0,6,3,4,4,4,0,4", st_start_barracks 1, st_base_respawn 1, st_radio_* (the Officer's radio), st_apc_wave 6,
   st_apc_gap 1000, st_demo_fuse 8, st_demo_damage 600, st_medpack_* (heal 40, channel 1.5, charges 4, cooldown 4 ...)
   kits (st_loadout.amxx): st_loadout_block_buy 1 (TS's buy menu refused on a Strategy map), st_loadout_open_death 1 and
-  st_loadout_open_spawn 1 (the window opens after a death, at a spawn), st_loadout_spawn_window 5 (seconds after a spawn in which a
+  st_loadout_open_spawn 1 (the window opens after a death, at a spawn), st_loadout_open_join 1 (as a player joins a side), st_loadout_spawn_window 5 (seconds after a spawn in which a
   changed kit goes on at once), st_loadout_armory_range 256, st_loadout_days 120 (days a player's kits are kept; 0 for ever)
   mines (st_mines.amxx): st_tech_mines 1, st_mine_cost 60, st_mine_time 2.5, st_mine_max 10 a side, st_mine_damage 400,
   st_mine_see 300

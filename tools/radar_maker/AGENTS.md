@@ -131,7 +131,7 @@ That puts `<map>.spr`, `<map>.txt`, `<map>_l0.spr` ... and `<map>.lvl` into `gfx
 2. **Every `_level<n>.png`, with your own eyes.** Bright: that level's rooms, whole, with their doorways. Dim: what lies under. A room cut in two, or two streets drawn over each other, is a fault.
 3. **A place you know:** take one from PLACES and find it in the picture of its level. The pixel is `px = size/2 + (x - cx) / edge * size/2`, `py = size/2 - (y - cy) / edge * size/2`, with `edge` and
    `centre` from the `.txt`.
-4. **In the game:** `cl_h9_arp_radar_rotate 0`, `cl_showpos 1`, stand on a crossroads of each level. Take a stair: the picture changes once, a moment after you arrive.
+4. **In the game:** `h9_arp_radar_rotate 0`, `cl_showpos 1`, stand on a crossroads of each level. Take a stair: the picture changes once, a moment after you arrive.
 
 Make all files again when the map's layout changes, and always ship them together.
 

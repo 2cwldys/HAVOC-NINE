@@ -736,7 +736,8 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
     at every spawn (st_tool_weapon 47), outside the kit's slots; it weighs nothing for the speed. Held on
     the left mouse button, it works every 0.2 seconds on what its flame touches within 96 units: a frame or
     a damaged building of his side is built up or repaired, at the class's rate (an Engineer
-    st_build_eng_rate times as fast). Sparks fly where it works and the flame hisses at its tip. The right
+    st_build_eng_rate times as fast). Sparks fly where it works and the flame hisses at its tip, and
+    who holds it aims it as he works, for himself and for everybody who sees him. The right
     mouse button is a light whack with it (15).
   * THE CONSTRUCTION KIT (weapon 48) is a rugged field planner held in two hands, a screen showing the site
     plan and a projector lens in front. st_loadout gives it to the commander and every Combat Engineer
@@ -902,7 +903,7 @@ guesses.
   Vehicle          Role                                Seats                          Health  Speed  Cost  Build  Cap  Needs
   ---------------  ----------------------------------  -----------------------------  ------  -----  ----  -----  ---  -----------------
   Buggy            Fast scout, raider, flag-runner     driver; gunner (MG: 33 a          600    900   150    15    6  Vehicle Factory
-                   for zones                           round, 9 a second)
+                   for zones                           round, 9 a second); 1 passenger
   APC              Troop carrier and mobile spawn      driver; gunner (MG); 6           2500    600   450    30    2  Vehicle Factory
                    (11.2)                              passengers (8 seats)
   Tank             Main battle tank                    driver, who also fires the       4000    450   800    45    4  Heavy Chassis
@@ -925,7 +926,7 @@ guesses.
   * Bullets do st_vdmg_bullet_armour (0.10) to the APC, tank, artillery, gunship and truck, and
     st_vdmg_bullet_light (0.5) to the buggy and the transport helicopter. Explosions do full damage. The
     Mech keeps its own x0.25 against everything.
-  * A gunner in the open can be shot: the buggy's two, the truck's ring and right-hand seat, the men in the hatches of tank, APC and
+  * A gunner in the open can be shot: the buggy's three, the truck's ring and right-hand seat, the men in the hatches of tank, APC and
     artillery and at the helicopters' doors (h9_veh_hatch_open): what shows of him, past the gun's shield. A blast does a man in a
     hatch or a door half. Riders in closed seats cannot be hurt. Whoever is shot out of his seat falls beside the vehicle; the seat is
     free at once.
@@ -1643,7 +1644,8 @@ guesses.
   8.9.7's stock Buggy. Wheeled, 3 t, the chassis's 900 at a third of its weight: 975 a second, the fastest, and
   quick off the mark (560 a second squared) and to stop; 32 degrees of steering. Hull 400 and one front plate:
   550 in all; bullets do half (8.1). Seats: 1 Driver (fires nothing), 2 Gunner on the ring MG (33 a round, 9 a
-  second; the ring turns 150 degrees a second, the MG 75, -10 to +50). Both seats are OPEN (8.1): a round that
+  second; the ring turns 150 degrees a second, the MG 75, -10 to +50), 3 Passenger, in the
+  seat beside the driver (since 2026-12-28; he rides and fires nothing). All seats are OPEN (8.1): a round that
   strikes a rider (within 14 units of the line from his seat up to his eye) hurts him and not the buggy, and a
   blast reaches him; riders in closed seats stay safe. The model shows its crew while their seats are taken
   (bodyparts: pev->body = driver + 2 x gunner), and bounces on its long springs after a landing harder than 280
@@ -2352,8 +2354,9 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     opened it each time a player waited to spawn, over the Strategy window.
   * A kit has four slots: PRIMARY, SECONDARY, GADGET and ARMOUR. Each class has a default kit, which is
     today's class line, and choices that research unlocks. Kits are free (4.3).
-  * The kit window, an H9 VGUI window, opens at the countdown, at death (for the next spawn), at an Armory
-    and on .loadout.
+  * The kit window, an H9 VGUI window, opens as you join a side (its Loadout tab, to pick your class;
+    st_loadout_open_join 1), at the countdown, at death (for the next spawn), with E on an Armory ("Change kit") and on .loadout.
+    Walking past an Armory resupplies you and opens nothing.
   * CLASSES ARE PICKED ONLY THERE (its Loadout tab). ts_matchmode's siege class menu never shows on a Strategy map, with the
     match mode as it is on main: it offers that menu only to someone on a side without a class in its record (or to anyone under
     tsm_classchange 1), so st_loadout keeps every person's class in that record (tsm_set_class four times a second and at the
@@ -2933,7 +2936,9 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
 14.5 When an order ends
   * It is done (the point is reached, the target is destroyed, the zone is held).
   * It is replaced by a new order.
-  * It LAPSES after st_order_timeout (60) seconds with no progress, or sooner when it cannot get there (14.10), and the unit releases itself.
+  * A GROUP sent to one point spreads out there: the first takes the point, each other a free spot of its own 72 units on (order_many, own_spot).
+    Before, all of them made for the very same spot, hung on one another there, and never counted as arrived.
+  * It LAPSES after st_order_timeout (60) seconds with no progress (nearer its point, or 600 units farther on a way round), or sooner when it cannot get there (14.10), and the unit releases itself.
   * Its unit dies. A respawned unit has no order.
   * BUILT (M2, st_units.inc St_OrderEnd, checked twice a second): a move or attack-move within 96 of its point across the
     floor (and 128 up or down), an attack when its building falls (a wreck, or gone), a capture when the side holds the
@@ -2964,7 +2969,13 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     goes to a point beside what it hangs on, four times at the most, each time another side; after 25 seconds the order lapses at once and
     whoever gave it is told. A unit that is seated, frozen, in the Mech, or stands in a tight place on purpose is never moved.
     Soldiers (guards.cpp): one that stands inside another body is set beside it, 96 units at the most and only on free
-    ground; one that a body blocks walks aside for a second; each keeps its own side of the way, so that they do not walk on one line.
+    ground (out of a building or a vehicle 216); one that a body blocks walks aside for a second; each keeps its own side of the way, so that
+    they do not walk on one line.
+    BUILDINGS AND PARKED VEHICLES stand on the map's ways and no way knows of them: a soldier goes round one by its corners (guards.cpp Round,
+    the bots' own rule, rcbot-patch bot_round.h), tries the other way when a corner is shut, and leaves out points of his way that lie inside.
+    A soldier, or a point, OFF THE NET of ways takes the nearest one within 1500 units (it had none, and stood).
+    NO FIGHT KEEPS HIM: under an order on his way he goes on when he has not seen his foe for 3 seconds; on a move also when that one has not hurt
+    him for 6. He stands still at his spot, or within 160 of it when somebody else has it.
   14.11 WHILE THE AI COMMANDS a player may give orders to up to st_ai_own_orders (4; 0 none) AI within 1200: such an order comes before the AI
     commander's until it is done, released or lapsed. No barracks guard, nobody with a seat, nobody who follows another player. A human
     commander's orders are not touched by this; an Officer's .follow squad stays the Officer's.
@@ -3374,8 +3385,10 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
                     (h9_shovemod's, with its wait in the note; on an h9_st_ map with these menus the use key alone shoves nobody)
       AI unit       for everyone of the side Heal and Shove, on a soldier as on a bot; below them the commander's orders to it:
                     follow me, hold here, defend this spot, release (an RCBot teammate too)
-  * A SOLDIER UNDER THE CROSSHAIR reads as a teammate does ("Soldier / AI soldier / N HP" over a bar, within 2000 units;
-    tsm_hover_info 0 none); an enemy's shows nothing. Not yet seen in a game.
+  * WHOEVER THE CROSSHAIR IS ON gets a plate as in Roleplay (the message H9ArpHud, its plaque; st_menu task_aim, st_look 1), within 2000 units.
+    One of your side, a player, a bot or a soldier: name, class, health of how much, armour, kills and deaths, the side. An enemy: a smaller one
+    with the name, the class and the side, no health, only in clear sight within st_look_enemy_range (1200; 0 never) and not through a
+    vehicle's smoke. A game without the panels, or with cl_h9_arphud 0, shows a line of text for its own side only.
       vehicle       Drive (the truck's for the commander only), Gunner, Passenger / Second gun with the seats free; Refit on a pad
       truck         Command view (the commander, with why not), deploy or pack up, the Strategy menu
       building      its name, health and percent; Repair it (hold E) when hurt; Change kit (Armory), Respawn here (Barracks),
@@ -4273,6 +4286,8 @@ countdown.
   st_menu_range                160    how far from the eye a context menu's thing may be              live
   st_menu_hold                 0.4    seconds of E held on a vehicle, the truck or a zone for its menu live
   st_menu_tap                  0.3    a press of E shorter than this is a tap                         live
+  st_look                      1      the plate of who the crosshair is on (15.8); 0: none            live
+  st_look_enemy_range          1200   units from which an enemy's comes up; 0: never                  live
   st_menu_rate                 12     menu commands a player's game may send a second                 live
   st_map_pings                 4      pings a player may make on the map in ten seconds; 0 none        live
 

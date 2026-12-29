@@ -1990,7 +1990,7 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
                       h9_minimize_all         every window on the screen goes to its tab (one without a "_", the inventory, is
                                               rolled up), and every HUD panel that has a "^" is rolled up to its title row.
                                               A menu is left alone
-                      h9_arp_radar_toggle     cl_h9_arp_radar 1 to 0 and back: the radar at the top left (docs\ARP_RADAR.txt), which
+                      h9_arp_radar_toggle     h9_arp_radar 1 to 0 and back: the radar at the top left (docs\ARP_RADAR.txt), which
                                               the mouse moves as it does the other panels (4m)
                       h9_restore_all          every minimized window comes back, and all that is rolled up is rolled down. What
                                               an "X" has closed stays closed (h9_hud_reopen)

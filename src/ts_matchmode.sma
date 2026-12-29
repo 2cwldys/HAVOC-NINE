@@ -15216,10 +15216,17 @@ public fw_takedamage(victim, inflictor, attacker, Float:damage, damagebits)
  * text does not blink between refreshes.
  *
  * Humans only -- a bot has no screen to put it on.
+ *
+ * On a Strategy map st_menu does it (its st_look), for soldiers and enemies too.
  */
+bool:strategy_looks()
+{
+	return equali(g_mapname, "h9_st_", 6) && cvar_exists("st_look") && get_cvar_num("st_look") != 0;
+}
+
 public task_hover_info()
 {
-	if (!get_pcvar_num(g_cv_hoverinfo) || g_state != ST_LIVE)
+	if (!get_pcvar_num(g_cv_hoverinfo) || g_state != ST_LIVE || strategy_looks())
 	{
 		return;
 	}
@@ -15366,7 +15373,11 @@ public task_look_sync()
 	{
 		flags |= 4;
 	}
-	if (g_state == ST_LIVE && get_pcvar_num(g_cv_hoverinfo) && get_pcvar_num(g_cv_hoverplaque))
+	if (strategy_looks())
+	{
+		flags |= 1 | 2;   // st_menu's plates name them
+	}
+	else if (g_state == ST_LIVE && get_pcvar_num(g_cv_hoverinfo) && get_pcvar_num(g_cv_hoverplaque))
 	{
 		flags |= 1;
 	}

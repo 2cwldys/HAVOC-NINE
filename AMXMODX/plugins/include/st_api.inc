@@ -799,7 +799,7 @@ native st_seat_busy(bot);
 #define ST_VEH_TANK     1
 #define ST_VEH_APC      2
 #define ST_VEH_TRUCK    3
-#define ST_VEH_BUGGY    4   // the light buggy (M3's third pass): driver and a gunner on its MG, both seats open
+#define ST_VEH_BUGGY    4   // the light buggy (M3's third pass): driver, a gunner on its MG and a passenger beside the driver, all seats open
 #define ST_VEH_ARTY     5   // the self-propelled artillery (8.4): deploys, fires on an arc at its gunner's aim or the side's marks
 #define ST_VEH_HELI     6   // the helicopter (M4, reTS TYPE_HELI h9_veh_heli)
 #define ST_VEH_WALKER   7   // the Mech walker (8.5): st_mech.amxx's h9_veh_walker, no reTS entity; its pilot is a player wearing the Mech

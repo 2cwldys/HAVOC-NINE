@@ -7229,15 +7229,15 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  and Adventure while N is bound to nothing;
                                  Options, Controls lists it as "Free the
                                  mouse". H9's client.dll
- cl_h9_arp_radar 0|1             the radar of Roleplay and Adventure at the top
+ h9_arp_radar 0|1             the radar of Roleplay and Adventure at the top
                                  left, where the server has one (1). The mouse
                                  moves it as it does H9's other windows.
                                  Saved. H9's client.dll
- cl_h9_arp_radar_size <12-40>    its size, in percent of the screen's height
+ h9_arp_radar_size <12-40>    its size, in percent of the screen's height
                                  (20). Saved. H9's client.dll
- cl_h9_arp_radar_range <300-8000> the units from its middle to its rim (1500).
+ h9_arp_radar_range <300-8000> the units from its middle to its rim (1500).
                                  Saved. H9's client.dll
- cl_h9_arp_radar_rotate 0|1      1: it turns with you, ahead is up (1); 0: north
+ h9_arp_radar_rotate 0|1      1: it turns with you, ahead is up (1); 0: north
                                  is up. Saved. H9's client.dll
  h9_arp_radar_toggle             switches that radar off and on: M, HUD options,
                                  Radar on/off. H9's client.dll
@@ -8889,6 +8889,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       map, whatever tsm_block_buy says
  st_loadout_open_death     1          1: the window opens after a death
  st_loadout_open_spawn     1          1: the window opens at a spawn
+ st_loadout_open_join      1          1: the window opens on its Loadout tab
+                                      as a player joins a side
  st_loadout_spawn_window   5          seconds after a spawn in which a changed
                                       kit goes on at once
  st_loadout_armory_range   256        units from an Armory to change the kit at
@@ -9268,6 +9270,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_menu_tap               0.3        a press of E shorter than this is a tap
                                       (on a building, a frame or a node; on a
                                       teammate or a unit any press opens it)
+ st_look                   1          Strategy: a plate about whoever the
+                                      crosshair is on (one of your side: health
+                                      and more; an enemy: name, class, side)
+ st_look_enemy_range       1200       units from which an enemy's plate comes
+                                      up; 0: never
  st_menu_rate              12         menu commands a player's game may send
                                       a second
  st_map_pings              4          pings a player may make on the Strategy
