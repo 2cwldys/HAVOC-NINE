@@ -46,7 +46,7 @@ new Float:g_next_call[ST_PEOPLE];
 new g_cv_auto;                      // st_veh_passengers_out
 new g_out_of[ST_PEOPLE], Float:g_out_at[ST_PEOPLE];   // a bot passenger that got out for a person: of which vehicle, when
 new g_out_men[ST_VEH_MAX + 1][8];   // ... and the soldiers, by vehicle
-new g_halves[ST_VEH_MAX + 1], g_hent[ST_VEH_MAX + 1], bool:g_kept[ST_VEH_MAX + 1], Float:g_keptat[ST_VEH_MAX + 1][3];   // half seconds it has stood; which vehicle that is; they were told to get in here
+new Float:g_hat[ST_VEH_MAX + 1][3], g_halves[ST_VEH_MAX + 1], g_hent[ST_VEH_MAX + 1], bool:g_kept[ST_VEH_MAX + 1], Float:g_keptat[ST_VEH_MAX + 1][3];   // half seconds it has stood; which vehicle that is; they were told to get in here
 
 public plugin_precache()
 {
@@ -1020,7 +1020,7 @@ passengers_watch()
 	new most = min(st_vehicle_max(), ST_VEH_MAX);
 	for (new h = 1; h <= most; h++)
 	{
-		new ent, type, side, bool:alive, crew, Float:hp, Float:maxhp, Float:v[3], Float:at[3], first;
+		new ent, type, side, bool:alive, crew, Float:hp, Float:maxhp, Float:at[3], first;
 		if (!st_vehicle_info(h, ent, type, side, alive, crew, hp, maxhp) || !alive || !pev_valid(ent) || type < 1 || type > ST_VEH_TYPES || type == ST_VEH_WALKER)
 		{
 			g_hent[h] = 0;
@@ -1030,12 +1030,13 @@ passengers_watch()
 		{
 			g_hent[h] = ent;
 			g_halves[h] = 0;
+			pev(ent, pev_origin, g_hat[h]);
 			g_kept[h] = false;
 			arrayset(g_out_men[h], 0, sizeof g_out_men[]);
 		}
-		pev(ent, pev_velocity, v);
 		pev(ent, pev_origin, at);
-		g_halves[h] = vector_length(v) < 60.0 ? g_halves[h] + 1 : 0;
+		g_halves[h] = get_distance_f(at, g_hat[h]) < 30.0 ? g_halves[h] + 1 : 0;   // by its way: a vehicle's pev_velocity is always 0
+		g_hat[h] = at;
 		if (g_kept[h] && get_distance_f(at, g_keptat[h]) > 800.0)
 		{
 			g_kept[h] = false;
