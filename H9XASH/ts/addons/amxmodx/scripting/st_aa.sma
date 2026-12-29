@@ -36,8 +36,7 @@ new bool:g_map, g_maxplayers;
 new g_target[AA_SLOTS];          // the helicopter he is on, 0 none
 new Float:g_since[AA_SLOTS];
 new Float:g_beep[AA_SLOTS];
-new bool:g_locked[AA_SLOTS];     // his lock is on, no rocket has gone with it yet
-new g_clip[AA_SLOTS];
+new bool:g_spent[AA_SLOTS];      // a rocket went with his lock (h9_rocket_spent)
 
 native st_av_light(id);            // st_antiveh: the launcher he carries is the light one, which does not lock
 new bool:g_have_light = true;
@@ -90,6 +89,7 @@ public plugin_init()
 	register_cvar("st_aa_damage", "800");                  // a missile's (reTS)
 	register_cvar("st_heli_flares", "2");                  // charges a helicopter carries (reTS)
 	register_cvar("st_heli_flare_time", "20");             // seconds for one to come back (reTS)
+	register_srvcmd("h9_rocket_spent", "srv_spent");       // mp.dll: h9_rocket_spent <player>, a rocket of his went with the lock
 	g_maxplayers = get_maxplayers();
 	if (g_map)
 	{
@@ -100,6 +100,19 @@ public plugin_init()
 public client_disconnected(id)
 {
 	g_target[id] = 0;
+	g_spent[id] = false;
+}
+
+public srv_spent()
+{
+	new arg[8];
+	read_argv(1, arg, charsmax(arg));
+	new id = str_to_num(arg);
+	if (id >= 1 && id <= g_maxplayers)
+	{
+		g_spent[id] = true;
+	}
+	return PLUGIN_HANDLED;
 }
 
 /// Whether he holds a launcher that may lock.
@@ -212,13 +225,9 @@ public task_tick()
 				}
 			}
 		}
-		new clip, ammo, mode, extra, bool:fired;
-		ts_getuserwpn(id, clip, ammo, mode, extra);
-		fired = g_locked[id] && clip < g_clip[id];
-		g_clip[id] = clip;
-		if (fired || best != g_target[id])
+		if (g_spent[id] || best != g_target[id])
 		{
-			g_locked[id] = false;
+			g_spent[id] = false;
 			g_since[id] = now;
 			server_cmd("h9_rocket_seek %d 0", id);
 		}
@@ -238,7 +247,6 @@ public task_tick()
 		new Float:share = floatmin((now - g_since[id]) / need, 1.0);
 		server_cmd("h9_veh_lock %d %.2f", best, share);
 		new bool:locked = share >= 1.0;
-		g_locked[id] = locked;
 		if (locked)
 		{
 			server_cmd("h9_rocket_seek %d %d", id, best);

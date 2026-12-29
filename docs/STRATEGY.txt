@@ -2194,6 +2194,7 @@ guesses.
   * THE ROCKET LAUNCHER (the Heavy's): with the research, the sight held on an enemy helicopter within 6000 units for 1.5 seconds locks.
     The next rocket fired follows it, and that rocket spends the lock: the others of the salvo fly straight, until the sight has been held on it
     for as long again. The pilot hears and sees the lock. Looking away, losing sight of it or its flares end the lock.
+    mp.dll tells the plugin of it (h9_rocket_spent <player>), so it holds with clips that never empty too.
   * A missile does 800: two bring down a transport, three a gunship. It turns 126 degrees a second, so a hard turn close by sheds it.
   * FLARES: every helicopter carries 2 charges (G in the pilot's seat), one back every 20 seconds. A missile on its way goes
     after the flares and bursts there, under and behind the machine. With the missile nearer than 450 units they come too late: it stays on the
