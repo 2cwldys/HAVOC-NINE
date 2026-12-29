@@ -311,8 +311,8 @@ static void EV_TSMuzzleFlare(int idx, int weaponType, int side, bool silenced)
 	// be found by from afar
 	const bool army = !silenced && ArmyFx(weaponType);
 	const bool big = army && (TS_IsHeavyMG(weaponType) || TS_IsHeavySniper(weaponType) || fwi->iPellets > 1);
-	if (army && vmView && !ent->model)
-		return; // through a scope his gun is not drawn, and its muzzle is where it last was
+	if (army && vmView && (!ent->model || (gHUD.m_iFOV > 0 && gHUD.m_iFOV < 60)))
+		return; // through a scope, or as it comes up: his gun is not drawn, and its muzzle is where it last was
 	float light = 1.0f;
 	const float scale = energy ? 0.75f : rocket ? 1.5f : army ? (vmView ? ArmyFlashScale(weaponType, big, pos, &light) : big ? 1.19f : 0.91f) : 0.5f;
 	// A muzzle flash is a single brief pop — a very short life and NO frame-cycle (FTENT_SPRCYCLE
