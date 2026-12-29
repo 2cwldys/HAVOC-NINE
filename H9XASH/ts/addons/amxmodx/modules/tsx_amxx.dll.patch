@@ -158,3 +158,10 @@ AMX Mod X as H9 ships it is built for servers past 32 slots.
           Weapon 53, Strategy's teleporter kit: known by name; the tables hold one weapon more, so a custom weapon's statistics begin one
           place later. Every source compiled again from an empty folder, as the build before. 479232 bytes,
           SHA256 : ADB6AFB3649CA8A9BBD5FC50653CB8E224A62CF6CDFF1631284EB86C79CBCE1F.
+
+  modules\ts\tsx\usermsg.cpp, CMisc.cpp (2026-12-29)
+          A light rocket that hurts a player no longer ends the server. Client_TSHealth_End copied the classname of what hurt him into
+          16 bytes; "h9_mechrocket_light" (19 letters) and "h9_veh_artyshell" (16) ran past them, and Windows stopped the process
+          (c0000409 in tsx_amxx.dll, a Strategy match). The name is now read where it lies; an address is copied with its limit. Every source
+          compiled again from an empty folder, as the build before. 479232 bytes,
+          SHA256 : 3BEE77885E30073DC8B8F45ECB0B56CD33ED255ACF4B3264B2A6183B90A80A12.

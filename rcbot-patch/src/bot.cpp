@@ -54,6 +54,9 @@
 #else
 #include "h_export_meta.h"
 #include "meta_api.h"
+#ifndef _WIN32
+#include <dlfcn.h> // CHANGE 61
+#endif
 #endif
 #include "cbase.h" // Need CBASE for classify()
 //#include "player.h"
@@ -68,6 +71,7 @@
 #include "bot_sight.h"
 #include "bot_air.h"
 #include "bot_ground.h"
+#include "bot_round.h"
 #include "entity_state.h"
 //#include "megahal.h"
 #include "actionutility.h"
@@ -730,6 +734,119 @@ namespace
 		return std::strncmp(szClassname, "h9_veh_", 7) == 0 && std::strcmp(szClassname, "h9_veh_shell") != 0;
 	}
 
+	// CHANGE 58: the building or the standing vehicle a bot walks round, by edict index.
+	struct RoundState
+	{
+		edict_t* pThing = nullptr;
+		float fNext = 0.0f;    // when it looks ahead again
+		float fUntil = 0.0f;   // it keeps to the way round until then
+		unsigned iShut = 0;    // corners it stood at and did not get past (bot_round.h)
+		float fShut = 0.0f;    // until when they count
+		int iCorner = -1;
+	};
+	RoundState g_StratRound[MAX_PLAYERS + 1];
+
+	constexpr float ST_ROUND_EVERY = 0.2f;    // between two looks ahead
+	constexpr float ST_ROUND_AHEAD = 160.0f;  // how far it looks
+
+	around::Box StratBoxOf(const edict_t* pEnt)
+	{
+		return { pEnt->v.absmin.x, pEnt->v.absmin.y, pEnt->v.absmax.x, pEnt->v.absmax.y };
+	}
+
+	// What a bot goes round: a building (a frame, a tower's turret too) or a vehicle that stands, of whatever side, and higher than it can jump.
+	bool StratRoundThing(const edict_t* pBot, const edict_t* pEnt)
+	{
+		if (pEnt == nullptr || pEnt->free || pEnt == pBot->v.owner || pEnt->v.solid == SOLID_NOT || pEnt->v.solid == SOLID_TRIGGER)
+			return false;
+
+		const bool bVehicle = StratIsVehicle(pEnt);
+
+		if (!bVehicle && std::strcmp(STRING(pEnt->v.classname), "st_building") != 0 && std::strcmp(STRING(pEnt->v.classname), "turret") != 0)
+			return false;
+		if (bVehicle && pEnt->v.velocity.Length2D() > 40.0f)
+			return false;
+
+		return pEnt->v.absmax.z - pBot->v.absmin.z > around::HOP && pEnt->v.absmin.z < pBot->v.absmax.z;
+	}
+
+	// Where the bot walks to now, on its way to vGoal: true with a corner of what stands in the way in vOut.
+	bool StratRound(edict_t* pBot, const Vector& vGoal, const edict_t* pShootDown, Vector& vOut)
+	{
+		const int iSelf = ENTINDEX(pBot);
+
+		if (iSelf < 1 || iSelf > MAX_PLAYERS)
+			return false;
+
+		RoundState& r = g_StratRound[iSelf];
+		const float fNow = gpGlobals->time;
+
+		if (r.fNext <= fNow || r.fNext > fNow + 1.0f)
+		{
+			r.fNext = fNow + ST_ROUND_EVERY;
+
+			Vector vAhead = vGoal - pBot->v.origin;
+			vAhead.z = 0.0f;
+			const float fFar = vAhead.Length();
+
+			if (fFar > 1.0f)
+			{
+				TraceResult tr;
+
+				vAhead = pBot->v.origin + vAhead * (std::min(fFar, ST_ROUND_AHEAD) / fFar);
+				TRACE_HULL(pBot->v.origin, vAhead, dont_ignore_monsters, head_hull, pBot, &tr);
+
+				if (tr.pHit != nullptr && (tr.flFraction < 1.0f || tr.fStartSolid) && tr.pHit != pShootDown && StratRoundThing(pBot, tr.pHit))
+				{
+					if (r.pThing != tr.pHit)
+						r.iShut = 0;
+					r.pThing = tr.pHit;
+					r.fUntil = fNow + 1.5f;
+				}
+			}
+			if (r.fShut <= fNow || r.fShut > fNow + 60.0f)
+				r.iShut = 0;
+		}
+
+		if (r.pThing == nullptr || r.fUntil <= fNow || r.fUntil > fNow + 3.0f || !StratRoundThing(pBot, r.pThing))
+		{
+			r.pThing = nullptr;
+			return false;
+		}
+
+		around::P out = { 0.0f, 0.0f };
+
+		if (!around::next(StratBoxOf(r.pThing), { pBot->v.origin.x, pBot->v.origin.y }, { vGoal.x, vGoal.y }, r.iShut, out, r.iCorner))
+		{
+			r.iCorner = -1;
+			return false;
+		}
+		vOut = Vector(out.x, out.y, pBot->v.origin.z);
+		return true;
+	}
+
+	// The bot does not get on: true when that is at a building or a vehicle, which no jump helps against. The corner it makes for is shut then,
+	// for a while, and it tries the other way round.
+	bool StratStuckAt(edict_t* pBot)
+	{
+		const int iSelf = ENTINDEX(pBot);
+
+		if (iSelf < 1 || iSelf > MAX_PLAYERS)
+			return false;
+
+		RoundState& r = g_StratRound[iSelf];
+
+		if (r.pThing == nullptr || r.fUntil <= gpGlobals->time || r.fUntil > gpGlobals->time + 3.0f || !StratRoundThing(pBot, r.pThing) ||
+			around::gap(StratBoxOf(r.pThing), { pBot->v.origin.x, pBot->v.origin.y }) > around::WIDE + 24.0f)
+			return false;
+		if (r.iCorner >= 0)
+		{
+			r.iShut |= 1u << r.iCorner;
+			r.fShut = gpGlobals->time + 8.0f;
+		}
+		return true;
+	}
+
 	// A building's kind and state as st_build publishes them; the command truck from M3 is a vehicle: BK_TRUCK, finished or a wreck.
 	void StratKindState(const edict_t* pEnt, int& iKind, int& iState)
 	{
@@ -748,6 +865,76 @@ namespace
 	bool StratVehicleIsEnemy(const edict_t* pEnt, const int iSide)
 	{
 		return objplan::vehIsEnemy(iSide, static_cast<int>(pEnt->v.team), pEnt->v.iuser3 != 0, pEnt->v.takedamage != DAMAGE_NO);
+	}
+
+	// CHANGE 61: mp.dll's H9_ExposedAt, looked up once: which of the people in a vehicle's open seats, or at a tower's gun, can be hit from vEye,
+	// and where (his seat + 1, a tower's man 1, 0 nobody). It knows each seat's shield, rim and door. nullptr: an older mp.dll.
+	typedef int (*EXPOSEDAT_FN)(const edict_t* pEnt, const float* pEye, const edict_t* pSelf, float* pAt);
+
+	EXPOSEDAT_FN GameExposedAt()
+	{
+		static bool bLooked = false;
+		static EXPOSEDAT_FN pFn = nullptr;
+
+		if (bLooked || gpGamedllFuncs == nullptr || gpGamedllFuncs->dllapi_table == nullptr)
+			return pFn;
+
+		bLooked = true;
+		void* pInGame = reinterpret_cast<void*>(gpGamedllFuncs->dllapi_table->pfnSpawn);
+#ifdef _WIN32
+		MEMORY_BASIC_INFORMATION mem;
+
+		if (pInGame != nullptr && VirtualQuery(pInGame, &mem, sizeof mem))
+			pFn = reinterpret_cast<EXPOSEDAT_FN>(GetProcAddress(static_cast<HMODULE>(mem.AllocationBase), "H9_ExposedAt"));
+#else
+		Dl_info info;
+
+		if (pInGame != nullptr && dladdr(pInGame, &info))
+			if (void* pLib = dlopen(info.dli_fname, RTLD_NOW))
+				pFn = reinterpret_cast<EXPOSEDAT_FN>(dlsym(pLib, "H9_ExposedAt"));
+#endif
+		return pFn;
+	}
+
+	// CHANGE 60, 61: somebody of this vehicle or tower who is not behind steel, where to aim at him from vEye. Bullets do next to nothing to a tank
+	// or a tower; to him they do all they do to a man. Drivers and passengers of a buggy, hatch and door gunners, the man at a tower's gun.
+	bool StratGunnerAt(edict_t* pEnt, const Vector& vEye, edict_t* pSelf, Vector& vAt)
+	{
+		if (pEnt == nullptr || pEnt->free)
+			return false;
+
+		const bool bVehicle = StratIsVehicle(pEnt);
+
+		if (!bVehicle && std::strcmp(STRING(pEnt->v.classname), "turret") != 0)
+			return false;
+
+		if (const EXPOSEDAT_FN pFn = GameExposedAt())
+		{
+			float flAt[3] = {0.0f, 0.0f, 0.0f};
+			const float flEye[3] = {vEye.x, vEye.y, vEye.z};
+
+			if (pFn(pEnt, flEye, pSelf, flAt) <= 0)
+				return false;
+
+			vAt = Vector(flAt[0], flAt[1], flAt[2]);
+			return true;
+		}
+
+		// an older mp.dll: the first of them, in pev->movedir (0 0 0: nobody)
+		if (!bVehicle || pEnt->v.iuser3 != 0 || pEnt->v.movedir == Vector(0, 0, 0))
+			return false;
+
+		vAt = pEnt->v.movedir;
+
+		// not one from before the vehicle stood here
+		if (vAt.x < pEnt->v.absmin.x - 64.0f || vAt.x > pEnt->v.absmax.x + 64.0f || vAt.y < pEnt->v.absmin.y - 64.0f || vAt.y > pEnt->v.absmax.y + 64.0f)
+			return false;
+
+		TraceResult tr;
+
+		UTIL_TraceLine(vEye, vAt, dont_ignore_monsters, dont_ignore_glass, pSelf, &tr);
+
+		return tr.flFraction >= 0.98f || tr.pHit == pEnt || (tr.vecEndPos - vAt).Length() < 24.0f;
 	}
 
 	// Whether a building of Strategy is an enemy of a side: the other side's, a frame, finished or being razed, not a wreck; a
@@ -4795,6 +4982,17 @@ hand::Read CBot::HandRead() const
 		r.reloading = cd.vuser4.z != 0.0f;
 	}
 	return r;
+}
+
+// The reload key, only for what it loads. rcbot calls bare hands 36, which in TS is the Contender, a gun with a clip: a bot with nothing in its hands
+// believed in an empty gun, asked for a reload on every way to cover, and walked about in the block of the fists (CHANGE 57).
+bool CBot::Reload() const
+{
+	if (gBotGlobals.IsMod(MOD_TS) && !hand::reloads(HandRead()))
+		return false;
+
+	pev->button |= IN_RELOAD;
+	return true;
 }
 
 // An empty gun in the hand is dropped, or with rcbot_kit_only put by for another of the kit (CHANGE 45, bot_hand.h).
@@ -11306,6 +11504,7 @@ Vector CBot::GetAimVector(const edict_t* pBotEnemy)
 {
 	Vector vEnemyOrigin;
 	bool bMechRocket = false;
+	bool bExposed = false;   // it aims at somebody in a vehicle or at a tower's gun (CHANGE 61)
 
 	if (/*gBotGlobals.IsMod(MOD_SVENCOOP) &&*/ gBotGlobals.IsMod(MOD_GEARBOX) && pBotEnemy->v.flags & FL_MONSTER)
 	{
@@ -11339,6 +11538,15 @@ Vector CBot::GetAimVector(const edict_t* pBotEnemy)
 	else
 	{
 		vEnemyOrigin = EntityOrigin(pBotEnemy);
+
+		// Strategy (CHANGE 60, 61): with anything but a rocket, whoever of the vehicle's or the tower's people is not behind steel
+		Vector vGunner;
+
+		if (gBotGlobals.IsMod(MOD_TS) && StratOn() && !MechAimsRocket(pBotEnemy) && StratGunnerAt(const_cast<edict_t*>(pBotEnemy), GetGunPosition(), m_pEdict, vGunner))
+		{
+			vEnemyOrigin = vGunner;
+			bExposed = true;
+		}
 	}
 
 	switch (gBotGlobals.m_iCurrentMod)
@@ -11428,7 +11636,8 @@ Vector CBot::GetAimVector(const edict_t* pBotEnemy)
 				fSpeed = 0.1f;
 		}
 
-		const Vector vEnemyFactors = pBotEnemy->v.size / 2 + pBotEnemy->v.velocity;
+		// how far it may miss by goes with the size of what it aims at: a man's, not the whole vehicle's (CHANGE 61)
+		const Vector vEnemyFactors = (bExposed ? Vector(32.0f, 32.0f, 72.0f) : pBotEnemy->v.size) / 2 + pBotEnemy->v.velocity;
 
 		// snipers better aim,
 		//if (gBotGlobals.IsMod(MOD_TFC) && pev->playerclass == TFC_CLASS_SNIPER)
@@ -12958,7 +13167,14 @@ void CBot::WorkMoveDirection()
 	}
 	else
 	{
-		fAngle = UTIL_YawAngleBetweenOrigin(pev, m_vMoveToVector);
+		Vector vRound;
+
+		// Strategy (CHANGE 58): round a building or a standing vehicle in the way
+		if (gBotGlobals.IsMod(MOD_TS) && iCurrentClimbState == BOT_CLIMB_NONE && StratOn() &&
+			StratRound(m_pEdict, m_vMoveToVector, m_pBlockingDoor, vRound))
+			fAngle = UTIL_YawAngleBetweenOrigin(pev, vRound);
+		else
+			fAngle = UTIL_YawAngleBetweenOrigin(pev, m_vMoveToVector);
 	}
 
 	if (pev->waterlevel > 0)
@@ -13686,6 +13902,8 @@ edict_t* CBot::FindEnemy()
 		const bool bRocket = bStrat && RocketReady();   // a loaded launcher: vehicles first (CHANGE 38)
 		edict_t* pVehicle = nullptr;
 		float fVehicle = 0.0f;
+		edict_t* pGunner = nullptr;   // the nearest vehicle with somebody who can be shot: before any building (CHANGE 60)
+		float fGunner = 0.0f;
 
 		while ((pEntity = m_pVisibles->nextVisible()) != nullptr)//!tempStack.IsEmpty() )
 		{
@@ -13707,6 +13925,14 @@ edict_t* CBot::FindEnemy()
 					{
 						pVehicle = pEntity;
 						fVehicle = fDistance;
+					}
+
+					Vector vAt;
+
+					if (StratIsVehicle(pEntity) && (pGunner == nullptr || fDistance < fGunner) && StratGunnerAt(pEntity, GetGunPosition(), m_pEdict, vAt))
+					{
+						pGunner = pEntity;
+						fGunner = fDistance;
 					}
 				}
 
@@ -13833,6 +14059,9 @@ edict_t* CBot::FindEnemy()
 			m_pEnemy = pVehicle;
 			m_pEnemyRep = nullptr;
 		}
+
+		if (m_pEnemy == nullptr && pGunner != nullptr)
+			m_pEnemy = pGunner;
 
 		if (m_pEnemy == nullptr && pBuilding != nullptr)
 			m_pEnemy = pBuilding;
@@ -18234,8 +18463,11 @@ void CBot::DoTasks()
 					m_fSearchEnemyTime = gpGlobals->time + 0.5f;
 				}
 
-				if (RANDOM_LONG(0, 100) > 0)
-					Reload();
+				if (RANDOM_LONG(0, 100) > 0 && !Reload())
+				{
+					bTaskFailed = true;   // bare hands or a blade: nothing to load (CHANGE 57)
+					break;
+				}
 
 				if (m_CurrentTask->TaskInt() == 0)
 				{
@@ -22517,8 +22749,8 @@ void CBot::CheckStuck()
 			{
 				UnSetLadderAngleAndMovement();
 			}
-			else // jump (maybe hit an obstacle)
-				JumpAndDuck();
+			else if (!gBotGlobals.IsMod(MOD_TS) || !StratOn() || !StratStuckAt(m_pEdict)) // jump (maybe hit an obstacle)
+				JumpAndDuck();   // CHANGE 58: never at a building or a vehicle in Strategy
 
 			if (IsSkulk())
 				pev->button |= IN_FORWARD; // try walking up a wall if possible.
@@ -22577,10 +22809,15 @@ void CBot::CheckStuck()
 	}
 	else if (m_fStuckTime + 1.0f < gpGlobals->time)
 	{
-		if (iCurrentClimbState == BOT_CLIMB_NONE)
-			JumpAndDuck();
+		if (iCurrentClimbState == BOT_CLIMB_NONE && gBotGlobals.IsMod(MOD_TS) && StratOn() && StratStuckAt(m_pEdict))
+			m_fStuckTime = gpGlobals->time;   // the other way round now (CHANGE 58)
+		else
+		{
+			if (iCurrentClimbState == BOT_CLIMB_NONE)
+				JumpAndDuck();
 
-		gotStuck();
+			gotStuck();
+		}
 	}
 	else
 	{

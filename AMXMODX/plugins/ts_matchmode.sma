@@ -84,7 +84,7 @@ stock Float:pev_f(ent, field)
 }
 
 #define PLUGIN  "TS Match Mode"
-#define VERSION "1.75"
+#define VERSION "1.76"
 #define AUTHOR  "tsm"
 
 // Player slots this plugin is built for: AMX Mod X's MAX_PLAYERS (amxconst.inc), which
@@ -250,6 +250,10 @@ new g_cv_tpad, g_cv_tpad_per, g_cv_tpad_cd, g_cv_tpad_hp, g_cv_tpad_resist;
 new const g_kit_view[KIT_KINDS][] = { "models/h9/v_sentrykit.mdl", "models/h9/v_teleporter.mdl" };   // weapons 50 and 53 of H9's reTS
 new const g_kit_cmd[KIT_KINDS][] = { "h9_sentrykit_set", "h9_teleporter_set" };
 new bool:g_kit_map;                   // a match map (no Strategy map) on a game library that has the two weapons
+new bool:g_kit_rp;                    // a roleplay or adventure map on such a library, with Apollo RP's ARP_H9Turrets: the kits are items there (FACTION TURRETS)
+new bool:g_kit_ready[KIT_KINDS][MAXPL]; // Apollo RP: he used the item, so its kit is among his weapons
+new bool:g_tpad_rp[TSM_TPAD_MAX];     // a faction's pad of Apollo RP
+new g_spot_floor;                     // what turret_spot and kit_pad_spot found under the spot: an entity, 0 the world
 new g_cv_kits;
 new g_kit_told[KIT_KINDS][MAXPL];     // the count the game library was last told; -1 none this life
 new Float:g_kit_at[KIT_KINDS][MAXPL]; // when
@@ -263,6 +267,7 @@ new g_kit_ghost_of[KIT_ENTS];         // by entity: whose ghost it is
 #define OWN_REPAIR         1
 #define OWN_PICKUP         2
 #define OWN_DESTROY        3
+#define OWN_SWITCH         4          // a faction's turret alone: off, it fires at nobody
 #define OWN_CONFIRM        4.0        // seconds in which Destroy, chosen again, is done
 #define OWN_REACH          60.0       // the menu goes away this much past the use key's reach
 new g_msg_ctx;
@@ -1484,6 +1489,7 @@ new g_cv_cloakopacity;
 new g_cv_nopowerups;
 new g_cv_botpowerups;   // tsm_bot_powerups: 0 keeps every bot off TS's powerups (rcbot reads it as well)
 new g_cv_briefbots;     // tsm_briefcase_bots: how many bots a ctb_ or ctf_ map gets, where the match mode stays out (0 none)
+new g_cv_rpweapons;     // tsm_rp_weapons: what TS's buy menu gives in Apollo RP's towns, a weaponrestriction (1 nothing, 0 everything)
 new g_cv_modelpost;
 new g_cv_icons, g_cv_iconhigh, g_cv_iconscale, g_cv_sudden;
 new g_cv_suddenxray;                                                       // sudden-death X-ray on/off
@@ -3389,16 +3395,26 @@ hold_cash(id)
  * why the per-frame hold is the actual guarantee and this only narrows the window.
  */
 /// TS's own weapon rules: server.cfg's weaponrestriction 1 (every weapon refused at the buy menu, which the match mode hands out by class
-/// instead) is H9's; the game as it ships has none, and its buy menu works.
+/// instead) is H9's; the game as it ships has none, and its buy menu works. In Apollo RP's towns that menu handed everybody any gun for nothing at
+/// each spawn: guns are bought there, or found, so tsm_rp_weapons (1, nothing, as on an adventure map) goes for it. What an item, a job or a bot is
+/// given is no purchase.
 shipped_weapons()
 {
-	server_cmd("weaponrestriction 0");
+	new rule = rp_town() ? clamp(get_pcvar_num(g_cv_rpweapons), 0, 5) : 0;
+	server_cmd("weaponrestriction %d", rule);
 	server_exec();
+	return rule;
+}
+
+/// A roleplay map on which Apollo RP runs (ARP_Core's arp_version)
+bool:rp_town()
+{
+	return g_map_rp && cvar_exists("arp_version");
 }
 
 /// An adventure map by its name: adv_ at the start. The msscript plugin plays its adventure there (weaponrestriction 1: fists, and the
 /// character's own gear), so the match mode leaves the weapon rules alone. rp_ and tsrp_ maps are not listed: Apollo RP's towns play on
-/// TS's own rules there, as before.
+/// TS's own rules, but for the guns of the buy menu (shipped_weapons).
 bool:adventure_map(const name[])
 {
 	return equali(name, "adv_", 4) != 0;
@@ -5079,7 +5095,7 @@ precache_hands()
 			continue;
 		}
 		// the Engineer's kits: on a match map alone (on a Strategy map st_tools has their copies)
-		if ((equal(g_hand_files[i], "h9/v_sentrykit.mdl") || equal(g_hand_files[i], "h9/v_teleporter.mdl")) && !g_kit_map)
+		if ((equal(g_hand_files[i], "h9/v_sentrykit.mdl") || equal(g_hand_files[i], "h9/v_teleporter.mdl")) && !g_kit_map && !g_kit_rp)
 		{
 			continue;
 		}
@@ -5736,11 +5752,12 @@ public plugin_precache()
 	set_cvar_num("mp_teamplay", teamplay ? 1 : 0);
 	// The Engineer's turret and pads as weapons: asked for here, before the world precaches the weapons (reTS h9_sentrykit.cpp).
 	g_kit_map = g_map_h9 && !equali(g_mapname, "h9_st_", 6) && cvar_exists("h9_matchkits");
+	g_kit_rp = !g_kit_map && (g_map_rp || adventure_map(g_mapname)) && cvar_exists("h9_matchkits") && is_plugin_loaded("ARP_H9Turrets.amxx", true) >= 0;
 	if (cvar_exists("h9_matchkits"))
 	{
-		set_cvar_num("h9_matchkits", g_kit_map ? 1 : 0);
+		set_cvar_num("h9_matchkits", (g_kit_map || g_kit_rp) ? 1 : 0);
 	}
-	if (g_kit_map)
+	if (g_kit_map || g_kit_rp)
 	{
 		g_msg_ctx = engfunc(EngFunc_RegUserMsg, "H9Ctx", -1);   // st_menu's too: the engine hands back the number it has
 	}
@@ -6748,6 +6765,7 @@ public plugin_init()
 	 */
 	register_cvar("tsm_bot_stockobjectives", "1");
 	g_cv_briefbots = register_cvar("tsm_briefcase_bots", "0");
+	g_cv_rpweapons = register_cvar("tsm_rp_weapons", "1");
 	g_cv_modelpost  = register_cvar("tsm_model_post",     "1");
 	g_cv_icons      = register_cvar("tsm_class_icons",    "1");
 	// Above the player's ORIGIN, which is already his hull centre (feet+36): 52 floats the
@@ -7719,7 +7737,7 @@ public plugin_init()
 	// Every sentry turret's sight and fire, ten times a second.
 	set_task(0.1, "task_turrets", TSM_TASK_TURRET, "", 0, "b");
 	// The Engineers' kits: what each has left, and the picture of what he would place.
-	if (g_kit_map)
+	if (g_kit_map || g_kit_rp)
 	{
 		for (new v = 0; v < MAXPL; v++)
 		{
@@ -7804,9 +7822,9 @@ public plugin_cfg()
 		}
 		else
 		{
-			shipped_weapons();
+			new rule = shipped_weapons();
 			set_task(3.0, "task_shipped_weapons", TSM_TASK_SHIPPED);
-			log_amx("[TSM] %s is not an H9 map: tsm_enabled 0, tsm_bots %d, and TS's own cash, powerups and weapon rules (weaponrestriction 0).", g_mapname, here_bots);
+			log_amx("[TSM] %s is not an H9 map: tsm_enabled 0, tsm_bots %d, and TS's own cash, powerups and weapon rules (weaponrestriction %d).", g_mapname, here_bots, rule);
 		}
 	}
 
@@ -15198,10 +15216,17 @@ public fw_takedamage(victim, inflictor, attacker, Float:damage, damagebits)
  * text does not blink between refreshes.
  *
  * Humans only -- a bot has no screen to put it on.
+ *
+ * On a Strategy map st_menu does it (its st_look), for soldiers and enemies too.
  */
+bool:strategy_looks()
+{
+	return equali(g_mapname, "h9_st_", 6) && cvar_exists("st_look") && get_cvar_num("st_look") != 0;
+}
+
 public task_hover_info()
 {
-	if (!get_pcvar_num(g_cv_hoverinfo) || g_state != ST_LIVE)
+	if (!get_pcvar_num(g_cv_hoverinfo) || g_state != ST_LIVE || strategy_looks())
 	{
 		return;
 	}
@@ -15348,7 +15373,11 @@ public task_look_sync()
 	{
 		flags |= 4;
 	}
-	if (g_state == ST_LIVE && get_pcvar_num(g_cv_hoverinfo) && get_pcvar_num(g_cv_hoverplaque))
+	if (strategy_looks())
+	{
+		flags |= 1 | 2;   // st_menu's plates name them
+	}
+	else if (g_state == ST_LIVE && get_pcvar_num(g_cv_hoverinfo) && get_pcvar_num(g_cv_hoverplaque))
 	{
 		flags |= 1;
 	}
@@ -18699,7 +18728,7 @@ turrets_clear(owner = 0)
 		{
 			if (g_turret_rp[t])
 			{
-				rp_call("H9Turret_Back", g_turret_owner[t], 0);   // a faction's turret goes back into its owner's inventory
+				rp_call("H9Turret_Back", g_turret_owner[t], KIT_TURRET);   // a faction's turret goes back into its owner's inventory
 			}
 			turret_remove(t);
 		}
@@ -19444,6 +19473,7 @@ turret_spot(id, Float:spot[3], &Float:yaw)
 		return 2;
 	}
 	get_tr2(0, TR_vecEndPos, spot);
+	g_spot_floor = max(get_tr2(0, TR_pHit), 0);
 
 	// Clear of walls and of anyone standing there: a standing body's hull at the spot.
 	new Float:hull[3];
@@ -19547,7 +19577,8 @@ turret_place(id, side, bool:rp)
 	engfunc(EngFunc_EmitAmbientSound, ent, spot, TSM_TURRET_DEPLOY, 1.0, ATTN_NORM, 0, PITCH_NORM);
 	if (rp)
 	{
-		client_print(id, print_chat, "[ARP] Turret set down (%.0f / %.0f). It fires at your faction's enemies; .pickup packs it up.", hp, full);
+		rp_call("H9Turret_Used", id, KIT_TURRET);
+		client_print(id, print_chat, "[ARP] Turret set down (%.0f / %.0f). It fires at your faction's enemies. E on it: pick it up, switch it off, or destroy it.", hp, full);
 		center_tell(id, "Turret set down: %.0f / %.0f.", hp, full);
 		return;
 	}
@@ -19558,12 +19589,16 @@ turret_place(id, side, bool:rp)
 }
 
 /*
- * FACTION TURRETS. Apollo RP's ARP_H9Turrets sells a turret at a faction's recruiter and stands it up with TSM_RpTurretPlace when its item is used: the same
+ * FACTION TURRETS. Apollo RP's ARP_H9Turrets sells a turret and transporter pads at a faction's recruiter. Using the item takes its kit in the hands (TSM_RpKit):
+ * the Engineer's own weapons, with the green or red picture and the click that places it (THE ENGINEER'S KITS IN HIS HANDS); it stays in the weapon bar until it is
+ * placed, he dies, or uses the item again with the kit in his hands. Where the game library has no kits, TSM_RpTurretPlace and TSM_RpPadPlace stand it up at once. It is the same
  * sentry turret, of side 1 (the Republic, blue) or 2 (the Insurrection, red), outside any match. It fires at whom ARP_H9Turrets names its side's enemies
  * (H9Turret_Foe: the other side, a faction at war, a player that side wants on sight) and at the monsters; its own side does not hurt it. It does not go
- * down with its owner. Its owner packs it up with .pickup (health kept, as an engineer's), or presses the use key on it for a menu: pack it up, or switch
- * it off and on (off, it fires at nobody). Setting it down uses its item; whenever it goes without being destroyed (packed up, its owner leaves, the turrets
- * are cleared) the item goes back into his inventory (H9Turret_Back). Destroyed, it is gone.
+ * down with its owner. Its owner has the use key on it for a menu (E ON HIS OWN TURRET OR PAD): pick it up (health kept, as an engineer's), switch it off and
+ * on (off, it fires at nobody), or destroy it; .pickup and, for a game without that window, a menu of text do the same. Setting it down uses its item
+ * (H9Turret_Used); whenever it goes without being destroyed (packed up, its owner leaves, the turrets are cleared) the item goes back into his inventory
+ * (H9Turret_Back). Destroyed, it is gone. A faction's pads (g_tpad_rp) are the same: two of one player's are a pair, they carry whoever is of their side and
+ * neither cuffed nor in jail (H9Turret_Ride), and they do not go down with their owner.
  */
 
 /// A public of ARP_H9Turrets, 0 when it does not run.
@@ -19602,12 +19637,12 @@ rp_side_now(id)
 	return is_user_connected(id) ? rp_call("H9Turret_Side", id, 0) : 0;
 }
 
-/// His own faction's turret that he looks at within his +USE's reach: its slot, -1 for none.
-rp_aimed(id)
+/// What he looks at within his +USE's reach: an entity, 0 the world or nothing.
+rp_look(id)
 {
 	if (!is_user_alive(id))
 	{
-		return -1;
+		return 0;
 	}
 	new Float:eye[3], Float:vo[3], Float:ang[3], Float:fwd[3], Float:dest[3];
 	pev(id, pev_origin, eye);
@@ -19622,12 +19657,14 @@ rp_aimed(id)
 		dest[k] = eye[k] + fwd[k] * range;
 	}
 	engfunc(EngFunc_TraceLine, eye, dest, 0, id, 0);
-	new t = turret_slot(get_tr2(0, TR_pHit));
-	if (t < 0 || !g_turret_rp[t] || g_turret_owner[t] != id)
-	{
-		return -1;
-	}
-	return t;
+	return max(get_tr2(0, TR_pHit), 0);
+}
+
+/// His own faction's turret that he looks at within his +USE's reach: its slot, -1 for none.
+rp_aimed(id)
+{
+	new t = turret_slot(rp_look(id));
+	return (t >= 0 && g_turret_rp[t] && g_turret_owner[t] == id) ? t : -1;
 }
 
 /// .pickup for a faction's turret: his own that he looks at within his +USE's reach. True when one was packed up.
@@ -19636,7 +19673,7 @@ bool:rp_pickup(id)
 	new t = rp_aimed(id);
 	if (t < 0)
 	{
-		return false;
+		return g_kit_rp && is_user_alive(id) && tpad_pickup(id);
 	}
 	rp_pack(id, t);
 	return true;
@@ -19653,25 +19690,36 @@ rp_pack(id, t)
 	engfunc(EngFunc_EmitAmbientSound, 0, org, TSM_TURRET_DEPLOY, 1.0, ATTN_NORM, 0, 92);
 	remove_task(TSM_TASK_TURRET + 1 + t);
 	turret_remove(t);
-	rp_call("H9Turret_Back", id, 0);
+	rp_call("H9Turret_Back", id, KIT_TURRET);
+	g_kit_ready[KIT_TURRET][id] = kits_rp();
 	client_print(id, print_chat, "[ARP] Turret packed up (%.0f / %.0f): it is back in your inventory.", g_turret_carry_hp[id], get_pcvar_float(g_cv_turret_hp));
 	center_tell(id, "Turret packed up: %.0f / %.0f.", g_turret_carry_hp[id], get_pcvar_float(g_cv_turret_hp));
 }
 
-/// The use key on his own faction's turret opens its menu (TSM_RP_MENU): pack it up, or switch it off and on.
+/// The use key on his own faction's turret or pad opens its menu: the context menu window, or for a game without it one of text (TSM_RP_MENU).
 rp_use(id)
 {
 	if (id < 1 || id > g_maxplayers || !(pev(id, pev_button) & IN_USE) || (pev(id, pev_oldbuttons) & IN_USE) || is_user_bot(id))
 	{
 		return;
 	}
-	new t = rp_aimed(id);
-	if (t < 0)
+	new ent = g_kit_rp ? own_find(id, rp_look(id)) : 0;
+	if (ent && own_use(id, ent))
 	{
 		return;
 	}
+	new t = ent ? turret_slot(ent) : rp_aimed(id), text[256];
+	if (t < 0)
+	{
+		if (ent)
+		{
+			g_rp_menu_t[id] = TSM_TURRET_MAX + tpad_slot(ent) + 1;
+			formatex(text, charsmax(text), "\yFaction transporter\w  (%.0f / %.0f)\n\n1. Pack it up\n\n0. Close", g_tpad_hp[tpad_slot(ent)], get_pcvar_float(g_cv_tpad_hp));
+			show_menu(id, (1 << 0) | (1 << 9), text, 15, TSM_RP_MENU);
+		}
+		return;
+	}
 	g_rp_menu_t[id] = t + 1;
-	new text[256];
 	formatex(text, charsmax(text), "\yFaction turret\w  (%.0f / %.0f)\n\n1. Pack it up\n2. %s\n\n0. Close",
 		g_turret_hp[t], get_pcvar_float(g_cv_turret_hp), g_turret_off[t] ? "Switch it on" : "Switch it off");
 	show_menu(id, (1 << 0) | (1 << 1) | (1 << 9), text, 15, TSM_RP_MENU);
@@ -19681,6 +19729,20 @@ public rp_menu_key(id, key)
 {
 	new t = g_rp_menu_t[id] - 1;
 	g_rp_menu_t[id] = 0;
+	if (t >= TSM_TURRET_MAX)
+	{
+		new k = t - TSM_TURRET_MAX, Float:me[3], Float:pad[3];
+		if (key == 0 && g_tpad[k] && pev_valid(g_tpad[k]) && g_tpad_rp[k] && g_tpad_owner[k] == id && is_user_alive(id))
+		{
+			pev(id, pev_origin, me);
+			pev(g_tpad[k], pev_origin, pad);
+			if (get_distance_f(me, pad) <= float(get_pcvar_num(g_cv_engrange)) + 96.0)
+			{
+				tpad_pack(id, k);
+			}
+		}
+		return PLUGIN_HANDLED;
+	}
 	if (t < 0 || !g_turret_rp[t] || g_turret_owner[t] != id || !g_turret[t] || !pev_valid(g_turret[t]) || !is_user_alive(id))
 	{
 		return PLUGIN_HANDLED;
@@ -19698,12 +19760,124 @@ public rp_menu_key(id, key)
 	}
 	else if (key == 1)
 	{
-		g_turret_off[t] = !g_turret_off[t];
-		g_turret_target[t] = 0;
-		engfunc(EngFunc_EmitAmbientSound, 0, b, TSM_TURRET_DEPLOY, 0.6, ATTN_NORM, 0, g_turret_off[t] ? 80 : 110);
-		center_tell(id, g_turret_off[t] ? "Turret switched off." : "Turret switched on.");
+		rp_switch(id, t);
 	}
 	return PLUGIN_HANDLED;
+}
+
+/// A faction's turret off, or on again.
+rp_switch(id, t)
+{
+	new Float:at[3];
+	pev(g_turret[t], pev_origin, at);
+	g_turret_off[t] = !g_turret_off[t];
+	g_turret_target[t] = 0;
+	engfunc(EngFunc_EmitAmbientSound, 0, at, TSM_TURRET_DEPLOY, 0.6, ATTN_NORM, 0, g_turret_off[t] ? 80 : 110);
+	center_tell(id, g_turret_off[t] ? "Turret switched off." : "Turret switched on.");
+}
+
+/// Whether the floor of the spot last looked at is one ARP_H9Turrets allows nothing on (a ship: it would fly away under it).
+bool:rp_floor_bad()
+{
+	return g_spot_floor > 0 && rp_call("H9Turret_NoFloor", g_spot_floor, 0) > 0;
+}
+
+/// Whether the kits are weapons for Apollo RP on this map.
+bool:kits_rp()
+{
+	return g_kit_rp && get_pcvar_num(g_cv_kits) && get_cvar_num("h9_matchkits");
+}
+
+/// How many of a kind he may set down, with its item used: as many as he has of it, one turret and two pads in the field at most.
+rp_left(id, kind)
+{
+	if (is_user_bot(id) || !is_user_alive(id))
+	{
+		return 0;
+	}
+	new side = rp_side_now(id), have = rp_call("H9Turret_Kits", id, kind);
+	if ((side != 1 && side != 2) || have < 1)
+	{
+		return 0;
+	}
+	if (kind == KIT_TURRET)
+	{
+		return (g_turret_ok && !TSM_RpTurretCount(id, 0)) ? 1 : 0;
+	}
+	return (g_tpad_ok && get_cvar_num("h9_teleporter")) ? max(0, min(have, 2 - tpad_count(id))) : 0;
+}
+
+/// ARP_H9Turrets (callfunc): he used the item of a kind (0 turret, 1 pad). 0: no kits on this map, stand it up as before; 1: it is in his hands; 2: it was
+/// there and is put away; 3: he may not have it now.
+public TSM_RpKit(id, kind)
+{
+	if (!kits_rp() || id < 1 || id > g_maxplayers || kind < 0 || kind >= KIT_KINDS || (kind == KIT_PAD && !get_cvar_num("h9_teleporter")))
+	{
+		return 0;
+	}
+	if (g_kit_ready[kind][id] && kit_held(id) == kind)
+	{
+		g_kit_ready[kind][id] = false;   // task_kits takes it away
+		return 2;
+	}
+	g_kit_ready[kind][id] = true;
+	new left = kit_left(id, kind);
+	if (left < 1)
+	{
+		return 3;
+	}
+	kit_tell(id, kind, left, "select");
+	return 1;
+}
+
+/// ARP_H9Turrets (callfunc): a pad of this side before him, where the kits are no weapons. 1 when it lies there.
+public TSM_RpPadPlace(id, side)
+{
+	new Float:spot[3];
+	if (!g_tpad_ok || !is_side(side) || id < 1 || id > g_maxplayers || !is_user_alive(id))
+	{
+		return 0;
+	}
+	if (kit_pad_spot(id, spot) != 0 || rp_floor_bad())
+	{
+		center_tell(id, "No room for a transporter there.");
+		return 0;
+	}
+	if (!tpad_stand(id, side, spot, false, true))
+	{
+		return 0;
+	}
+	tpad_told(id, true);
+	return 1;
+}
+
+/// ARP_H9Turrets (callfunc): how many pads this player has lying.
+public TSM_RpPadCount(id, unused)
+{
+	#pragma unused unused
+	return tpad_count(id);
+}
+
+/// ARP_Core (callfunc): whether his use key would open the menu of a turret or pad of his own.
+public TSM_RpOwnAt(id, unused)
+{
+	#pragma unused unused
+	if (!g_kit_rp || id < 1 || id > g_maxplayers || (!TSM_RpTurretCount(id, 0) && !tpad_count(id)))
+	{
+		return 0;
+	}
+	return own_find(id, rp_look(id)) ? 1 : 0;
+}
+
+/// ARP_H9Ctx (callfunc): its own menu comes up on this player's screen in place of ours.
+public TSM_OwnForget(id, unused)
+{
+	#pragma unused unused
+	if (id >= 1 && id <= g_maxplayers)
+	{
+		g_own_ent[id] = 0;
+	}
+	return 0;
 }
 
 /// ARP_H9Turrets (callfunc): a faction's turret of this side before the player. 1 when it stands.
@@ -19828,7 +20002,12 @@ tpad_slot(ent)
 /// A hit on a pad: only the other side's fire wounds it, its armour turns tsm_transporter_resist of each hit aside, and enough destroys it.
 tpad_damage(k, attacker, Float:damage)
 {
-	if (attacker < 1 || attacker > g_maxplayers || g_match_team[attacker] == g_tpad_side[k] || damage <= 0.0)
+	if (attacker < 1 || damage <= 0.0)
+	{
+		return;
+	}
+	if (g_tpad_rp[k] ? (attacker <= g_maxplayers ? rp_side_now(attacker) == g_tpad_side[k] : !turret_by_monster(attacker))
+		: (attacker > g_maxplayers || g_match_team[attacker] == g_tpad_side[k]))
 	{
 		return;
 	}
@@ -19844,7 +20023,7 @@ tpad_damage(k, attacker, Float:damage)
 	new owner = g_tpad_owner[k];
 	if (is_user_connected(owner) && !is_user_bot(owner))
 	{
-		client_print(owner, print_chat, "[TSM] Your transporter was destroyed.");
+		client_print(owner, print_chat, g_tpad_rp[k] ? "[ARP] Your transporter was destroyed." : "[TSM] Your transporter was destroyed.");
 	}
 	tpad_destroy(k);
 }
@@ -19926,6 +20105,7 @@ tpad_remove(k)
 	g_tpad[k] = 0;
 	g_tpad_owner[k] = 0;
 	g_tpad_side[k] = 0;
+	g_tpad_rp[k] = false;
 }
 
 /// A pad goes down with its engineer, like a turret: the explosion, and it is gone.
@@ -19960,6 +20140,10 @@ tpads_clear(owner = 0)
 	{
 		if (g_tpad[k] && (!owner || g_tpad_owner[k] == owner))
 		{
+			if (g_tpad_rp[k])
+			{
+				rp_call("H9Turret_Back", g_tpad_owner[k], KIT_PAD);
+			}
 			tpad_remove(k);
 		}
 		if (g_tpad[k])
@@ -20060,8 +20244,15 @@ cmd_transporter(id)
 }
 
 /// A pad of his stands: counted, and he is told how many.
-tpad_told(id)
+tpad_told(id, bool:rp = false)
 {
+	if (rp)
+	{
+		client_print(id, print_chat, tpad_count(id) >= 2 ? "[ARP] Transporter set down. The pair is live: your faction can step on either to reach the other. E on one: pick it up, or destroy it."
+			: "[ARP] Transporter set down. Set down a second one to link them. E on it: pick it up, or destroy it.");
+		center_tell(id, tpad_count(id) >= 2 ? "Transporter set: the pair is live." : "Transporter set (1 of 2).");
+		return;
+	}
 	new per = get_pcvar_num(g_cv_tpad_per);
 	g_tpad_placed[id]++;
 	if (tpad_count(id) >= 2)
@@ -20112,7 +20303,7 @@ tpad_blocked(id, const Float:spot[3], bool:lift)
 
 /// A pad of id's for a side with its middle at spot, on the floor: its entity, 0 when it cannot stand there (he is told why). lift: it goes
 /// under his own feet and he is put onto it (.transporter); else he may not stand in it either (Strategy's teleporter kit, laid ahead).
-tpad_stand(id, side, const Float:spot[3], bool:lift)
+tpad_stand(id, side, const Float:spot[3], bool:lift, bool:rp = false)
 {
 	new k = -1;
 	for (new j = 0; j < TSM_TPAD_MAX; j++)
@@ -20173,6 +20364,11 @@ tpad_stand(id, side, const Float:spot[3], bool:lift)
 	g_tpad[k] = ent;
 	g_tpad_owner[k] = id;
 	g_tpad_side[k] = side;
+	g_tpad_rp[k] = rp;
+	if (rp)
+	{
+		rp_call("H9Turret_Used", id, KIT_PAD);
+	}
 	g_tpad_arrow_to[k] = -1;
 	if (g_tpad_fx)
 	{
@@ -20226,6 +20422,22 @@ tpad_pickup(id)
 /// His pad k back into his hands: its place this round is free again.
 tpad_pack(id, k)
 {
+	if (g_tpad_rp[k])
+	{
+		new Float:org[3];
+		pev(g_tpad[k], pev_origin, org);
+		tpad_remove(k);
+		tpads_clear(-1);
+		if (g_tpad_place_snd)
+		{
+			engfunc(EngFunc_EmitAmbientSound, 0, org, TSM_TPAD_PLACE_SND, 1.0, ATTN_NORM, 0, 92);
+		}
+		rp_call("H9Turret_Back", id, KIT_PAD);
+		g_kit_ready[KIT_PAD][id] = kits_rp();
+		client_print(id, print_chat, "[ARP] Transporter packed up: it is back in your inventory.");
+		center_tell(id, "Transporter packed up.");
+		return;
+	}
 	tpad_remove(k);
 	if (g_tpad_placed[id] > 0)
 	{
@@ -20241,31 +20453,45 @@ tpad_pack(id, k)
  * E ON HIS OWN TURRET OR PAD (with the kits in his hands, tsm_kit_weapons 1): the context menu Roleplay and Strategy have, with Repair (a
  * damaged turret, as E alone did), Pick up and Destroy, which asks again. Only for whoever placed the thing; another Engineer of the side
  * still repairs a turret with the key itself, and a game without the window has .pickup and that repair. Every choice is checked again here.
+ * A faction's turret or pad of Apollo RP (rp_use) has it too: Pick up, Switch off or on (the turret), Destroy.
  */
 bool:own_is(id, ent)
 {
 	new t = turret_slot(ent);
 	if (t >= 0)
 	{
-		return g_turret_owner[t] == id && !g_turret_rp[t];
+		return g_turret_owner[t] == id;
 	}
 	new k = tpad_slot(ent);
 	return k >= 0 && g_tpad_owner[k] == id;
 }
 
-/// From perk_use, an Engineer's use key with hit under his crosshair (below 1: nothing, or the world). True when his menu came up.
-bool:own_use(id, hit)
+/// Whether a turret or pad is a faction's of Apollo RP.
+bool:own_rp(ent)
 {
-	if (!kits_on() || g_msg_ctx <= 0 || is_user_bot(id))
+	new t = turret_slot(ent);
+	if (t >= 0)
 	{
-		return false;
+		return g_turret_rp[t];
 	}
-	new v[8];
-	get_user_info(id, "_h9vgui", v, charsmax(v));
-	if (str_to_num(v) < 10)
+	new k = tpad_slot(ent);
+	return k >= 0 && g_tpad_rp[k];
+}
+
+/// Apollo RP's own context menu (ARP_H9Ctx): whether he wants such windows, and if so its menu is forgotten, since ours takes the place.
+bool:own_rp_free(id)
+{
+	if (callfunc_begin("H9Ctx_Yield", "ARP_H9Ctx.amxx") != 1)
 	{
-		return false;
+		return true;
 	}
+	callfunc_push_int(id);
+	return callfunc_end() > 0;
+}
+
+/// The turret or pad of his own that his use key means, with hit under his crosshair (below 1: nothing, or the world); 0 none.
+own_find(id, hit)
+{
 	new ent = own_is(id, hit) ? hit : 0;
 	if (!ent && hit < 1)
 	{
@@ -20290,7 +20516,24 @@ bool:own_use(id, hit)
 			}
 		}
 	}
-	if (!ent)
+	return ent;
+}
+
+/// From perk_use, an Engineer's use key, and from rp_use, with hit under his crosshair. True when his menu came up.
+bool:own_use(id, hit)
+{
+	if ((!kits_on() && !g_kit_rp) || g_msg_ctx <= 0 || is_user_bot(id))
+	{
+		return false;
+	}
+	new v[8];
+	get_user_info(id, "_h9vgui", v, charsmax(v));
+	if (str_to_num(v) < 10)
+	{
+		return false;
+	}
+	new ent = own_find(id, hit);
+	if (!ent || (g_kit_rp && !own_rp_free(id)))
 	{
 		return false;
 	}
@@ -20304,14 +20547,14 @@ bool:own_use(id, hit)
 /// What the menu says now, sent when it is new or has changed.
 own_send(id, bool:fresh)
 {
-	new ent = g_own_ent[id], t = turret_slot(ent), Float:now = get_gametime();
+	new ent = g_own_ent[id], t = turret_slot(ent), Float:now = get_gametime(), bool:rp = own_rp(ent);
 	new title[24], sub[40], label[OWN_ROWS][24], note[OWN_ROWS][34], flags[OWN_ROWS], act[OWN_ROWS], n = 0;
 	if (t >= 0)
 	{
 		new Float:full = get_pcvar_float(g_cv_turret_hp);
-		copy(title, charsmax(title), "Your turret");
+		copy(title, charsmax(title), rp ? "Faction turret" : "Your turret");
 		formatex(sub, charsmax(sub), "%.0f / %.0f", g_turret_hp[t], full);
-		if (g_turret_hp[t] < full)
+		if (g_turret_hp[t] < full && !rp)
 		{
 			new bool:ready = now >= g_turret_repair_at[t];
 			copy(label[n], charsmax(label[]), "Repair");
@@ -20329,15 +20572,22 @@ own_send(id, bool:fresh)
 	}
 	else
 	{
-		copy(title, charsmax(title), "Your transporter");
+		copy(title, charsmax(title), rp ? "Faction transporter" : "Your transporter");
 		formatex(sub, charsmax(sub), "%.0f / %.0f", g_tpad_hp[tpad_slot(ent)], get_pcvar_float(g_cv_tpad_hp));
 	}
 	copy(label[n], charsmax(label[]), "Pick up");
-	copy(note[n], charsmax(note[]), "back into your hands");
+	copy(note[n], charsmax(note[]), rp ? "back into your inventory" : "back into your hands");
 	flags[n] = 1;
 	act[n++] = OWN_PICKUP;
+	if (rp && t >= 0)
+	{
+		copy(label[n], charsmax(label[]), g_turret_off[t] ? "Switch on" : "Switch off");
+		copy(note[n], charsmax(note[]), g_turret_off[t] ? "it is off now" : "it fires at nobody");
+		flags[n] = 1;
+		act[n++] = OWN_SWITCH;
+	}
 	copy(label[n], charsmax(label[]), "Destroy");
-	copy(note[n], charsmax(note[]), now < g_own_sure[id] ? "again to confirm" : "gone for this round");
+	copy(note[n], charsmax(note[]), now < g_own_sure[id] ? "again to confirm" : rp ? "gone for good" : "gone for this round");
 	flags[n] = 1 | 4;   // it can be chosen, drawn red
 	act[n++] = OWN_DESTROY;
 
@@ -20423,7 +20673,7 @@ bool:own_ok(id)
 		own_close(id, 4);
 		return false;
 	}
-	if (!kits_on() || g_state != ST_LIVE || !is_engineer(id))
+	if (!own_rp(ent) && (!kits_on() || g_state != ST_LIVE || !is_engineer(id)))
 	{
 		own_close(id, 0);
 		return false;
@@ -20483,13 +20733,25 @@ public cmd_own_ctx(id)
 		case OWN_PICKUP:
 		{
 			own_close(id, 3);
-			if (t >= 0)
+			if (t >= 0 && g_turret_rp[t])
+			{
+				rp_pack(id, t);
+			}
+			else if (t >= 0)
 			{
 				turret_pack(id, t);
 			}
 			else
 			{
 				tpad_pack(id, k);
+			}
+		}
+		case OWN_SWITCH:
+		{
+			if (t >= 0 && g_turret_rp[t])
+			{
+				rp_switch(id, t);
+				own_send(id, false);
 			}
 		}
 		case OWN_DESTROY:
@@ -20535,6 +20797,15 @@ bool:kits_on()
 /// How many of a kind he may place now; 0 for whoever is no Engineer in a live round.
 kit_left(id, kind)
 {
+	if (kit_rp(id, kind))
+	{
+		new n = rp_left(id, kind);
+		if (n < 1)
+		{
+			g_kit_ready[kind][id] = false;
+		}
+		return n;
+	}
 	if (!kits_on() || g_state != ST_LIVE || is_user_bot(id) || !is_engineer(id) || !is_side(g_match_team[id]))
 	{
 		return 0;
@@ -20548,6 +20819,12 @@ kit_left(id, kind)
 		return 0;
 	}
 	return max(0, get_pcvar_num(g_cv_tpad_per) - max(g_tpad_placed[id], tpad_count(id)));
+}
+
+/// Whether his kit of a kind is a faction's (Apollo RP: he used its item).
+bool:kit_rp(id, kind)
+{
+	return g_kit_ready[kind][id] && kits_rp();
 }
 
 /// The kind he has in his hands, by his view model; -1 none.
@@ -20620,6 +20897,7 @@ kit_pad_spot(id, Float:spot[3])
 	}
 	get_tr2(0, TR_vecPlaneNormal, normal);
 	get_tr2(0, TR_vecEndPos, spot);
+	g_spot_floor = max(get_tr2(0, TR_pHit), 0);
 	if (normal[2] < 0.7)
 	{
 		return 2;
@@ -20643,14 +20921,28 @@ kit_pad_spot(id, Float:spot[3])
 /// He places what he holds. The hands lower it and his weapon before comes back; refused, he is told why and keeps it.
 bool:kit_lay(id, kind)
 {
-	new left = kit_left(id, kind);
+	new bool:rp = kit_rp(id, kind), left = kit_left(id, kind);
 	if (left <= 0 || get_gametime() < g_kit_hold[id])
 	{
 		return false;
 	}
+	new side = rp ? rp_side_now(id) : g_match_team[id];
 	if (kind == KIT_TURRET)
 	{
-		turret_try(id);
+		if (rp)
+		{
+			new Float:at[3], Float:yaw;
+			if (turret_spot(id, at, yaw) == 0 && rp_floor_bad())
+			{
+				center_tell(id, "A turret can't stand on a ship.");
+				return false;
+			}
+			turret_place(id, side, true);
+		}
+		else
+		{
+			turret_try(id);
+		}
 	}
 	else
 	{
@@ -20668,11 +20960,16 @@ bool:kit_lay(id, kind)
 				return false;
 			}
 		}
-		if (!tpad_stand(id, g_match_team[id], spot, false))
+		if (rp && rp_floor_bad())
+		{
+			center_tell(id, "A transporter can't stand on a ship.");
+			return false;
+		}
+		if (!tpad_stand(id, side, spot, false, rp))
 		{
 			return false;
 		}
-		tpad_told(id);
+		tpad_told(id, rp);
 	}
 	new now_left = kit_left(id, kind);
 	if (now_left >= left)
@@ -20718,7 +21015,7 @@ kit_ghost_off(id)
 /// The picture of what he holds, where it would stand.
 kit_ghost_move(id, kind)
 {
-	new side = g_match_team[id];
+	new bool:rp = kit_rp(id, kind), side = rp ? rp_side_now(id) : g_match_team[id];
 	if (g_kit_ghost[id] && (g_kit_kind[id] != kind || !pev_valid(g_kit_ghost[id])))
 	{
 		kit_ghost_off(id);
@@ -20760,12 +21057,12 @@ kit_ghost_move(id, kind)
 	new Float:spot[3], Float:ang[3], Float:yaw, bool:ok;
 	if (kind == KIT_TURRET)
 	{
-		ok = (turret_spot(id, spot, yaw) == 0) && turret_count(side) < get_pcvar_num(g_cv_turret_per_team);
+		ok = (turret_spot(id, spot, yaw) == 0) && (rp ? !rp_floor_bad() : turret_count(side) < get_pcvar_num(g_cv_turret_per_team));
 		ang[1] = yaw;
 	}
 	else
 	{
-		ok = (kit_pad_spot(id, spot) == 0) && tpad_blocked(id, spot, false) == 0;
+		ok = (kit_pad_spot(id, spot) == 0) && tpad_blocked(id, spot, false) == 0 && (!rp || !rp_floor_bad());
 	}
 	set_pev(ent, pev_angles, ang);
 	engfunc(EngFunc_SetOrigin, ent, spot);
@@ -20786,6 +21083,8 @@ public task_kits()
 		{
 			g_kit_told[KIT_TURRET][id] = -1;
 			g_kit_told[KIT_PAD][id] = -1;
+			g_kit_ready[KIT_TURRET][id] = false;
+			g_kit_ready[KIT_PAD][id] = false;
 			own_close(id, 4);
 			if (g_kit_ghost[id])
 			{
@@ -20840,7 +21139,11 @@ public task_tpad_tick()
 			continue;
 		}
 		new owner = g_tpad_owner[k];
-		if (owner && is_user_connected(owner) && !is_user_alive(owner))
+		if (g_tpad_rp[k])
+		{
+			rp_refresh(now);
+		}
+		else if (owner && is_user_connected(owner) && !is_user_alive(owner))
 		{
 			if (!is_user_bot(owner))
 			{
@@ -20884,7 +21187,7 @@ public task_tpad_tick()
 		pev(g_tpad[q], pev_origin, dest);
 		for (new p = 1; p <= g_maxplayers; p++)
 		{
-			if (!is_user_alive(p) || g_match_team[p] != g_tpad_side[k] || now < g_tpad_cd[p])
+			if (!is_user_alive(p) || (g_tpad_rp[k] ? g_rp_side[p] : g_match_team[p]) != g_tpad_side[k] || now < g_tpad_cd[p])
 			{
 				continue;
 			}
@@ -20892,6 +21195,10 @@ public task_tpad_tick()
 			pev(p, pev_origin, at);
 			// feet on the pad: its square, and up to a body's height above it
 			if (floatabs(at[0] - pad[0]) > 30.0 || floatabs(at[1] - pad[1]) > 30.0 || at[2] - pad[2] < 36.0 || at[2] - pad[2] > 70.0)
+			{
+				continue;
+			}
+			if (g_tpad_rp[k] && !rp_call("H9Turret_Ride", p, 0))
 			{
 				continue;
 			}
@@ -24835,6 +25142,10 @@ public fw_prethink(id)
 	// Before the match mode's own gate: TS's capture game runs on a map the match mode stays out of.
 	handoff_use(id);
 	rp_use(id);
+	if (g_kit_rp && id >= 1 && id <= g_maxplayers)
+	{
+		kit_click(id);
+	}
 
 	if (g_assist_sync[id])
 	{
@@ -31764,6 +32075,12 @@ public cmd_music(id, level, cid)
 		// Switching back on rejoins the track the queue is on, at its running volume.
 		music_play(g_music_cur, id);
 	}
+	else if (callfunc_begin("music_back", "h9_radio.amxx") == 1)
+	{
+		// h9_radio plays the rotation (h9_radio_ambient 1)
+		callfunc_push_int(id);
+		callfunc_end();
+	}
 	return PLUGIN_HANDLED;
 }
 
@@ -32218,6 +32535,8 @@ player_left(id)
 	g_wait_sig[id] = 0;
 	g_spec_sig[id] = 0;
 	turrets_clear(id);
+	g_kit_ready[KIT_TURRET][id] = false;
+	g_kit_ready[KIT_PAD][id] = false;
 	spawn_protect_end(id);
 	g_turret_used[id] = false;
 	g_turret_carry[id] = false;

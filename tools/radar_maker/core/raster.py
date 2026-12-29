@@ -114,12 +114,46 @@ def play_bounds(surfaces, keep_all=False, margin=None, keep_share=0.04):
 KMAX = 8          # floors kept a cell (the highest ones)
 
 
-def reach_floors(surfaces, hull, entities, box):
+START = re.compile(r"^info_player_|^info_ts_|.*spawn", re.I)
+START_TOO = re.compile(r"^info_player_|^info_ts_|.*spawn|^info_ms_|^info_teleport_destination$|^info_h9_dock$|^(weapon|item|ammo|monster)_|^hostage_", re.I)
+
+
+def _standing(hull, x, y, z, g):
+    """Where a player stands: the hull's middle 36 above the feet, or 18 or 36 more (a stair's next steps are under the 32-unit box, which
+    stands on the highest of them), more on a slope (the box's corner stands on the higher side)."""
+    h = z.astype(np.float64) + 37 + 23 * g
+    ok = np.zeros(len(z), bool)
+    todo = np.nonzero(g <= 1.2)[0]
+    for lift in (0, 18, 36):
+        if not len(todo):
+            break
+        free = hull(x[todo], y[todo], h[todo] + lift) != -2
+        ok[todo[free]] = True
+        todo = todo[~free]
+    return ok
+
+
+def _floors_in(Z, OK, box, x0, y0, cell, gw, gh):
+    """The floors (layer * cells + cell) a player can stand on inside a box (x, y, z low, x, y, z high)."""
+    i0, i1 = max(0, int((box[0] - x0) // cell)), min(gw - 1, int((box[3] - x0) // cell))
+    j0, j1 = max(0, int((box[1] - y0) // cell)), min(gh - 1, int((box[4] - y0) // cell))
+    if i0 > i1 or j0 > j1:
+        return np.zeros(0, np.int64)
+    cc = (np.arange(j0, j1 + 1)[:, None] * gw + np.arange(i0, i1 + 1)[None, :]).ravel()
+    z = Z[:, cc]
+    k, i = np.nonzero(OK[:, cc] & (z >= box[2]) & (z <= box[5]))
+    return k * Z.shape[1] + cc[i]
+
+
+def reach_floors(surfaces, hull, entities, box, every=False, ways=()):
     """Where players can stand, floor by floor (a compiled map): every surface that faces up, on a grid of cells 16 to 40 units wide,
     tried with the standing player's hull (headroom, walls, clip brushes; the hull is 32 wide, so a wall shuts the cells beside it),
     then joined to a neighbouring cell's floor no more than a jump (48) higher or lower, and flooded from the spawn points, with drops
     (a floor any height lower) taken one way. None when it cannot be told (no hull, no spawn point, too little reached).
-    {x0, y0, cell, gw, gh, K, Z (K, cells) highest first, REACH, top (each cell's highest surface), count, box}."""
+    {x0, y0, cell, gw, gh, K, Z (K, cells) highest first, REACH, top (each cell's highest surface), count, box}.
+    every: beams, pipes and roofs nobody can stand on do not count among a cell's floors, which may be 16 then (core/levels.py), the ladders,
+    lifts and teleports in ways join what they lead to, any entity a map maker puts where players go is a start too, and "near" is the pairs
+    of floors one can walk between."""
     if hull is None:
         return None
     bx0, by0, bx1, by1 = box
@@ -154,22 +188,14 @@ def reach_floors(surfaces, hull, entities, box):
     first[1:] = c[1:] != c[:-1]
     start = np.maximum.accumulate(np.where(first, np.arange(len(c)), 0))
     rank = np.arange(len(c)) - start
-    K = int(min(KMAX, rank.max() + 1))
+    if every:
+        stand = _standing(hull, x0 + (c % gw + 0.5) * cell, y0 + (c // gw + 0.5) * cell, z, g) | first
+        c, z, g, first = c[stand], z[stand], g[stand], first[stand]
+        rank = np.arange(len(c)) - np.maximum.accumulate(np.where(first, np.arange(len(c)), 0))
+    K = int(min(2 * KMAX if every else KMAX, rank.max() + 1))
     keep = rank < K
     c, z, g, rank = c[keep], z[keep], g[keep], rank[keep]
-    # standing room: the hull's middle 36 above the feet, or 18 or 36 more (a stair's next steps are under the 32-unit box, which
-    # stands on the highest of them), more on a slope (the box's corner stands on the higher side)
-    x = x0 + (c % gw + 0.5) * cell
-    y = y0 + (c // gw + 0.5) * cell
-    h = z.astype(np.float64) + 37 + 23 * g
-    ok = np.zeros(len(c), bool)
-    todo = np.nonzero(g <= 1.2)[0]
-    for lift in (0, 18, 36):
-        if not len(todo):
-            break
-        free = hull(x[todo], y[todo], h[todo] + lift) != -2
-        ok[todo[free]] = True
-        todo = todo[~free]
+    ok = _standing(hull, x0 + (c % gw + 0.5) * cell, y0 + (c // gw + 0.5) * cell, z, g)
     Z = np.full((K, NC), np.nan, np.float32)
     OK = np.zeros((K, NC), bool)
     Z[rank, c] = z
@@ -220,7 +246,7 @@ def reach_floors(surfaces, hull, entities, box):
     reached_root = np.zeros(K * NC, bool)
     seeds = 0
     for e in entities:
-        if not re.match(r"^info_player_|^info_ts_|.*spawn", str(e.get("classname", "")), re.I) or "origin" not in e:
+        if not (START_TOO if every else START).match(str(e.get("classname", ""))) or "origin" not in e:
             continue
         try:
             ex, ey, ez0 = (float(t) for t in str(e["origin"]).split()[:3])
@@ -246,13 +272,23 @@ def reach_floors(surfaces, hull, entities, box):
             seeds += 1
     if not seeds:
         return None
-    if dh:
-        hi, lo = parent[np.concatenate(dh)], parent[np.concatenate(dl)]
+    joined = [[_floors_in(Z, OK, b, x0, y0, cell, gw, gh) for b in w["boxes"]] for w in ways] if every else []
+    joined = [([parent[f] for f in fs], w.get("one_way")) for fs, w in zip(joined, ways)]
+    hi, lo = (parent[np.concatenate(dh)], parent[np.concatenate(dl)]) if dh else (np.zeros(0, np.int64), np.zeros(0, np.int64))
+    for _ in range(200):
         for _ in range(200):
             new = reached_root[hi] & ~reached_root[lo]
             if not new.any():
                 break
             reached_root[lo[new]] = True
+        more = False
+        for fs, one_way in joined:
+            if any(reached_root[f].any() for f in (fs[:1] if one_way else fs)):
+                for f in fs:
+                    more |= bool((~reached_root[f]).any())
+                    reached_root[f] = True
+        if not more:
+            break
     REACH = (reached_root[parent] & OK.ravel()).reshape(K, NC)
     count = int(REACH.sum())
     if count < 16:
@@ -261,7 +297,7 @@ def reach_floors(surfaces, hull, entities, box):
     ri, rj = rc % gw, rc // gw
     rbox = [x0 + (ri.min() - 1) * cell, y0 + (rj.min() - 1) * cell, x0 + (ri.max() + 2) * cell, y0 + (rj.max() + 2) * cell]
     return {"x0": x0, "y0": y0, "cell": cell, "gw": gw, "gh": gh, "K": K, "Z": Z, "REACH": REACH, "top": Z[0].copy(), "count": count,
-            "box": [round(v) for v in rbox]}
+            "box": [round(v) for v in rbox], "near": (np.concatenate(us), np.concatenate(vs)) if every and us else None}
 
 
 class Storeys:
@@ -304,18 +340,22 @@ class Storeys:
         gw, gh = R["gw"], R["gh"]
         A, RF = a.reshape(gh, gw), roofed.reshape(gh, gw)
         # into the walls beside a roofed floor (a room's walls, a building's own), not beside open ground: a wall in the open keeps its top
-        for _ in range(2):
-            best = np.full((gh, gw), -np.inf, np.float32)
-            for dj in (-1, 0, 1):
-                for di in (-1, 0, 1):
-                    if not dj and not di:
-                        continue
-                    sa = shift(np.where(RF, A, -np.inf).astype(np.float32), dj, di, -np.inf)
-                    best = np.maximum(best, sa)
-            fill = np.isnan(A) & np.isfinite(best)
-            A = np.where(fill, best, A)
-            RF = RF | fill
+        A, RF = grow_heights(A, RF, 2)
         return {"x0": R["x0"], "y0": R["y0"], "cell": R["cell"], "gw": gw, "gh": gh, "cut": A.ravel().astype(np.float32)}
+
+
+def grow_heights(A, mask, times):
+    """The heights A (NaN where there is none) carried from the cells of mask into the empty ones beside them: (A, mask) grown."""
+    for _ in range(times):
+        best = np.full(A.shape, -np.inf, np.float32)
+        for dj in (-1, 0, 1):
+            for di in (-1, 0, 1):
+                if dj or di:
+                    best = np.maximum(best, shift(np.where(mask, A, -np.inf).astype(np.float32), dj, di, -np.inf))
+        fill = np.isnan(A) & np.isfinite(best)
+        A = np.where(fill, best, A)
+        mask = mask | fill
+    return A, mask
 
 
 def shift(a, dy, dx, fill):
@@ -488,7 +528,7 @@ def render(surfaces, textures, light, view, size=1024, ss=2, style="terrain", us
     tpx_s = np.where(hasz, np.where(wtop | (fl < 0), -2, STEX[np.maximum(fl, 0)]), -1)   # the texture under each sample; -2 water
     ovs = np.zeros(N * N, bool)
     rcol = np.zeros((N * N, 3), np.float32)
-    if C is not None:
+    if C is not None and C.get("veil", True):
         ovs = hasz & (fl >= 0) & (ft >= 0) & (zTop.ravel() > np.nan_to_num(zS, nan=np.inf) + 40)   # a roof over this floor
         rcol[ovs] = AVG[STEX[ft[ovs]]]
     # into the picture's pixels
@@ -579,7 +619,7 @@ def render(surfaces, textures, light, view, size=1024, ss=2, style="terrain", us
     gain = min(2.2, max(0.9, 205 / max(1.0, l90)))
     rgb = np.clip(lin * gain, 0, 255) * cover[..., None] + DARK * (1 - cover[..., None])
     stats = {"heights": [round(q(0)), round(q(1))], "contour": interval, "gain": round(gain, 2), "units_per_pixel": round(px, 2)}
-    return {"rgb": np.round(rgb).astype(np.uint8), "cover": cover, "stats": stats}
+    return {"rgb": np.round(rgb).astype(np.uint8), "cover": cover, "stats": stats, "z": zf}
 
 
 def _texel(tx, s, t, X, Y, Z, mip):

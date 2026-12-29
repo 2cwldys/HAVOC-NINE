@@ -1,8 +1,9 @@
 """A map made into its overview, and the files the game loads.
 
     result = build(map_path, Options(...), log)     read, work out the square and the storeys, draw: nothing is written
-    files = save(result, out_dir)                  <map>.spr, <map>.txt, <map>_overview.png (and _level<k>.png with floors)
-    install(files, game)                           the .spr and .txt into <game>\\gfx\\overviews
+    files = save(result, out_dir)                  <map>.spr, <map>.txt, <map>_overview.png
+                                                   with floors also <map>_l<k>.spr and _level<k>.png a level, and <map>.lvl
+    install(files, game)                           the .spr, .txt and .lvl into <game>\\gfx\\overviews
 
 The .txt (client.dll h9_strategy_calc.h OverviewEdge, OverviewCentre): "edge <units>" and, when the square is not round the world's
 origin, "centre <x> <y>".
@@ -20,7 +21,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from core import bspfile, raster
+from core import bspfile, levels, raster
 
 HERE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 PROGRAM = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent.parent
@@ -33,7 +34,7 @@ class Options:
     style: str = "terrain"           # terrain | tactical
     view: str = "auto"               # auto (the cutaway when it can) | cutaway | roofs
     level: int | None = None         # a storey for the sprite instead of the cutaway (0 the lowest)
-    floors: bool = False             # one picture per storey too
+    floors: bool = False             # one picture per level too (core/levels.py), and the file that tells the game which level is where
     edge: float | None = None
     centre: tuple | None = None
     margin: float | None = None
@@ -56,6 +57,35 @@ def fade_edges(rgb):
     d = np.minimum.outer(np.minimum(i, W - 1 - i), np.minimum(i, W - 1 - i)) + 0.5
     a = raster._smooth(d, 0, band * 1.4)[..., None]
     return np.round(rgb * a + raster.DARK * (1 - a)).astype(np.uint8)
+
+
+DEEP = 640           # what lies this far under a level is not seen from it
+
+
+def level_picture(pic, cut, view, dim=0.4):
+    """A level's picture: its own rooms and ways as bright as a radar needs them (a sewer has hardly any light of its own), what lies close
+    under it dim, what is deeper the radar's dark."""
+    rgb = pic["rgb"].astype(np.float32)
+    W = rgb.shape[0]
+    p = 2 * view["edge"] / W
+    i = np.floor((view["cx"] - view["edge"] + (np.arange(W) + 0.5) * p - cut["x0"]) / cut["cell"]).astype(np.int64)
+    j = np.floor((view["cy"] + view["edge"] - (np.arange(W) + 0.5) * p - cut["y0"]) / cut["cell"]).astype(np.int64)
+    oi, oj = (i >= 0) & (i < cut["gw"]), (j >= 0) & (j < cut["gh"])
+    own, base = np.zeros((W, W), np.float32), np.full((W, W), -np.inf, np.float32)
+    own[np.ix_(oj, oi)] = cut["own"][np.ix_(j[oj], i[oi])]
+    base[np.ix_(oj, oi)] = cut["base"][np.ix_(j[oj], i[oi])]
+    lum = rgb @ np.array([0.3, 0.59, 0.11], np.float32)
+    mine = (own > 0) & ~np.isnan(pic["z"])
+    lit = lum[mine]
+    gain = min(2.5, max(0.8, 200 / max(1.0, float(np.quantile(lit, 0.9))))) if len(lit) else 1.0
+    up = np.clip(lum * gain, 1, 255)
+    want = 34 + (255 - 34) * (up / 255) ** 0.8                 # the darkest floor still shows against the radar's back
+    bright = np.where(mine[..., None], np.clip(rgb * gain * (want / up)[..., None] + (want - up)[..., None] * 0.25, 0, 255), rgb)
+    back = (rgb.mean(axis=2, keepdims=True) * 0.6 + rgb * 0.4) * dim + raster.DARK * (1 - dim)
+    void = raster.blur3((np.nan_to_num(pic["z"], nan=-1e9) < base - DEEP).astype(np.float32))[..., None]
+    back = back * (1 - void) + raster.DARK * void
+    a = raster.blur3(raster.blur3(own))[..., None]
+    return np.round(bright * a + back * (1 - a)).clip(0, 255).astype(np.uint8)
 
 
 def encode_sprite(img: Image.Image) -> bytes:
@@ -135,7 +165,12 @@ def build(path, opt: Options, log=print) -> dict:
         textures[n] = bspfile.prep_texture(n, t)
     log("  textures: %d of %d found%s" % (len(names) - by_name, len(names), ", %d coloured by name" % by_name if by_name else ""))
     auto = raster.play_bounds(up, opt.all_parts, opt.margin)
-    R = raster.reach_floors(up, src["hull"], src["entities"], auto["box"])
+    whole = auto["box"]
+    R = raster.reach_floors(up, src["hull"], src["entities"], whole)
+    L = levels.find(src, whole, log) if opt.floors else None
+    if R and L is not None:                          # with the ladders and lifts players reach more
+        a, b = R["box"], L.R["box"]
+        R["box"] = [min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])]
     if R and not opt.all_parts:
         a0, b0, a1, b1 = auto["box"]
         rb = R["box"]
@@ -175,16 +210,18 @@ def build(path, opt: Options, log=print) -> dict:
     cut = S.cut(level) if S is not None and opt.view != "roofs" else None
     pic = raster.render(src["surfaces"], textures, src["light"], view, cut=cut, **kw)
     image = Image.fromarray(fade_edges(pic["rgb"]))
-    levels = []
+    pics = []
     if opt.floors:
-        if S is None:
-            log("  floors: no storeys to tell (see above)")
-        elif S.levels < 2:
-            log("  floors: players reach one storey only: the overview is the whole of it")
+        if L is None:
+            log("  floors: no levels to tell (no player hull or spawn point to go by)")
         else:
-            for k in range(min(S.levels, 8)):
-                levels.append(Image.fromarray(fade_edges(raster.render(src["surfaces"], textures, src["light"], view, cut=S.cut(k), **kw)["rgb"])))
-            log("  floors: %d storeys, level0 the lowest" % len(levels))
+            if L.count < 2:
+                log("  floors: nothing here lies over anything: one level")
+            for k in range(L.count):
+                cut = L.cut(k)
+                one = raster.render(src["surfaces"], textures, src["light"], view, cut=cut, **kw)
+                pics.append(Image.fromarray(fade_edges(level_picture(one, cut, view))))
+            log("  floors: %d levels, level 0 the lowest" % len(pics))
     st = pic["stats"]
     log("  %d px, %s units a pixel; heights %d..%d, contours every %d%s; %.1f s" % (
         opt.size, st["units_per_pixel"], st["heights"][0], st["heights"][1], st["contour"],
@@ -192,7 +229,8 @@ def build(path, opt: Options, log=print) -> dict:
     if view["cx"] or view["cy"]:
         notes.append('the square is not round the world\'s origin: the .txt\'s "centre" line needs a client.dll from December 2026 or '
                      "later (centre origin for older ones)")
-    return {"name": name, "source": path, "view": view, "image": image, "levels": levels, "stats": st, "notes": notes}
+    return {"name": name, "source": path, "view": view, "image": image, "levels": pics, "stats": st, "notes": notes,
+            "lvl": levels.encode(L, view) if pics else None, "L": L, "src": src}
 
 
 def save(result, out_dir=None, log=print) -> dict:
@@ -200,7 +238,7 @@ def save(result, out_dir=None, log=print) -> dict:
     out = Path(out_dir) if out_dir else result["source"].resolve().parent
     out.mkdir(parents=True, exist_ok=True)
     name = result["name"]
-    files = {"spr": out / (name + ".spr"), "txt": out / (name + ".txt"), "png": out / (name + "_overview.png"), "levels": []}
+    files = {"spr": out / (name + ".spr"), "txt": out / (name + ".txt"), "png": out / (name + "_overview.png"), "levels": [], "game": []}
     files["spr"].write_bytes(encode_sprite(result["image"]))
     files["txt"].write_text(overview_text(name, result["source"].name, result["view"]), "latin1", newline="\n")
     result["image"].save(files["png"])
@@ -208,8 +246,16 @@ def save(result, out_dir=None, log=print) -> dict:
         p = out / ("%s_level%d.png" % (name, k))
         im.save(p)
         files["levels"].append(p)
+        q = out / ("%s_l%d.spr" % (name, k))
+        q.write_bytes(encode_sprite(im))
+        files["game"].append(q)
+    if result.get("lvl"):
+        q = out / (name + ".lvl")
+        q.write_bytes(result["lvl"])
+        files["game"].append(q)
+    files["game"] = [files["spr"], files["txt"]] + files["game"]
     log("  wrote %s\n        %s\n        %s%s" % (files["spr"], files["txt"], files["png"],
-                                                 "".join("\n        %s" % p for p in files["levels"])))
+                                                 "".join("\n        %s" % p for p in files["levels"] + files["game"][2:])))
     for n in result["notes"]:
         log("  note: " + n)
     return files
@@ -231,9 +277,14 @@ def install(files, game, log=print) -> Path:
         raise FileNotFoundError("no game folder %s" % game)
     dest = game / "gfx" / "overviews"
     dest.mkdir(parents=True, exist_ok=True)
-    for k in ("spr", "txt"):
-        to = dest / files[k].name
-        if to.resolve() != files[k].resolve():
-            shutil.copyfile(files[k], to)
+    stem = files["txt"].stem
+    new = {f.name for f in files["game"]}
+    for old in [dest / (stem + ".lvl")] + [dest / ("%s_l%d.spr" % (stem, k)) for k in range(levels.MOST)]:
+        if old.is_file() and old.name not in new and old.resolve() not in [f.resolve() for f in files["game"]]:
+            old.unlink()                             # a level of the picture before this one: it would no longer fit
+    for f in files["game"]:
+        to = dest / f.name
+        if to.resolve() != f.resolve():
+            shutil.copyfile(f, to)
     log("  installed into %s" % dest)
     return dest

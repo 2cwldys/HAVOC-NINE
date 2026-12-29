@@ -496,7 +496,7 @@ repeatdelay FREQ_IDLE
 }
 
 { game_struck
-	playsound 0 8 SOUND_STRUCK1 SOUND_STRUCK2 SOUND_STRUCK1 SOUND_STRUCK2 SOUND_PAIN1 SOUND_PAIN2
+	playrandomsound 0 8 SOUND_STRUCK1 SOUND_STRUCK2 SOUND_STRUCK1 SOUND_STRUCK2 SOUND_PAIN1 SOUND_PAIN2
 
 	if ( game.time > HURT_RESET )
 	{
@@ -560,12 +560,12 @@ repeatdelay FREQ_IDLE
 //model events
 { walk_step
 	if !CLOAKED
-	playsound 0 4 SOUND_STEP1 SOUND_STEP2
+	playrandomsound 0 4 SOUND_STEP1 SOUND_STEP2
 }
 
 { run_step
-	if ( CLOAKED ) playsound 0 2 SOUND_STEP1 SOUND_STEP2
-	if ( !CLOAKED ) playsound 0 10 SOUND_STEP1 SOUND_STEP2
+	if ( CLOAKED ) playrandomsound 0 2 SOUND_STEP1 SOUND_STEP2
+	if ( !CLOAKED ) playrandomsound 0 10 SOUND_STEP1 SOUND_STEP2
 }
 
 { attack_strike

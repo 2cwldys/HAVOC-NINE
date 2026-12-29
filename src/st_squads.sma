@@ -33,8 +33,10 @@
  */
 
 #include <amxmodx>
+#include <amxmisc>
 #include <fakemeta>
 #include <st_api>
+#include <st_dev>
 #include <st_sphere>   // the walk over the entities near a point: never a loop on the engine's own search
 #include <st_side>
 #include <st_menu>
@@ -838,7 +840,7 @@ public cmd_status(id)
 
 public cmd_admin_squad(id, level, cid)
 {
-	if (!(get_user_flags(id) & level) || !g_have_core || !st_active())
+	if (!g_have_core || !st_active() || !St_DevAccess(id, level, cid, 2))
 	{
 		return PLUGIN_HANDLED;
 	}

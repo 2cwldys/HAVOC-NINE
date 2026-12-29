@@ -19,20 +19,27 @@
 //                   the ships hears it in its renews ("off"), and a save that still names it is written without it. Both are kept
 //                   in the grave: a restore puts them back, on the ships no server has (arpships.js back).
 //   its faction     goes to whoever stands highest, and ends without members (arpfactions.js, heirs)
+//   its name        nobody may give to a new character, on any account (arp_dead_names; letter case and spaces do not matter),
+//                   until a site admin releases it, resets the list or brings the character back. A server with
+//                   h9_ck_reusename 1 says reuse: true in arp/create, and mayReuse decides whether that counts there.
 //   its homes       are in each server's own database. A server asks which of the owners it knows are dead:
 //
 //   POST /api/presence/arp/graves                     { members: ["c12"] } -> { dead: ["c12"] }
 // and for H9's site admins on the site:
 //   GET  /api/presence/arp/admin/graves?q=<text>      the dead, the latest first, by name or account
 //   POST /api/presence/arp/admin/graves/:id/restore   bring one back, with the ships nobody has claimed
+//   GET  /api/presence/arp/admin/dead-names?q=<text>  the names nobody may take, the latest first
+//   POST /api/presence/arp/admin/dead-names/release   { name }: anybody may take it again
+//   POST /api/presence/arp/admin/dead-names/reset     { confirm: "RESET" }: all of them
 
 import { SLOT_LIMIT } from "./arpsettings.js";
 
 const MEMBER = /^c[1-9]\d{0,14}$/;
 const MOST = 500;
+const nameKey = (name) => name.trim().replace(/\s+/g, " ").toLowerCase();
 
 export function createArpDeaths(c) {
-  const { db, router, tx, HttpError, s, q, now, iso, record, siteAdmin, audit, serverCall, serverName, factions, spared, ships } = c;
+  const { db, router, tx, HttpError, s, q, now, iso, record, siteAdmin, audit, serverCall, serverName, factions, spared, ships, mayReuse } = c;
   const d = {
     add: db.prepare("INSERT INTO arp_graves (character_id, account_id, name, server, at, kept) VALUES (?, ?, ?, ?, ?, ?)"),
     dead: db.prepare("SELECT 1 FROM arp_graves WHERE character_id = ? AND restored_at IS NULL"),
@@ -53,6 +60,14 @@ export function createArpDeaths(c) {
     cargo: db.prepare("DELETE FROM arp_ship_cargo WHERE ship_id = ?"),
     cargoNum: db.prepare("SELECT COALESCE(SUM(num), 0) AS n FROM arp_ship_cargo WHERE ship_id = ?"),
     guests: db.prepare("DELETE FROM arp_ship_guests WHERE ship_id = ?"),
+    nameAdd: db.prepare("INSERT OR REPLACE INTO arp_dead_names (key, name, grave_id, account_id, at) VALUES (?, ?, ?, ?, ?)"),
+    nameGet: db.prepare("SELECT * FROM arp_dead_names WHERE key = ?"),
+    nameBack: db.prepare("DELETE FROM arp_dead_names WHERE grave_id = ?"),
+    nameDel: db.prepare("DELETE FROM arp_dead_names WHERE key = ?"),
+    nameNum: db.prepare("SELECT count(*) AS n FROM arp_dead_names"),
+    nameFind: db.prepare(`SELECT n.*, a.username FROM arp_dead_names n LEFT JOIN accounts a ON a.id = n.account_id
+      WHERE n.name LIKE ? ESCAPE '\\' OR a.username LIKE ? ESCAPE '\\' ORDER BY n.at DESC, n.key LIMIT 200`),
+    nameReset: db.prepare("DELETE FROM arp_dead_names"),
   };
 
   // Inside the commit's transaction, after the character's last save. What its faction needs is done by heirs() after it.
@@ -63,10 +78,17 @@ export function createArpDeaths(c) {
       containers: q.containersOf.all(id).map((k) => ({ kind: k.kind, label: k.label, items: Object.fromEntries(q.items.all(k.id).map((r) => [r.item, r.num])) })),
       crew: off.crew, owed: off.owed };
     const owned = d.ships.all("c" + id);
-    d.add.run(id, ch.account_id, ch.name, server, t, JSON.stringify(kept));
+    const grave = Number(d.add.run(id, ch.account_id, ch.name, server, t, JSON.stringify(kept)).lastInsertRowid);
+    d.nameAdd.run(nameKey(ch.name), ch.name, grave, ch.account_id, t);
     d.claimable.run(t + s.ckClaimHours * 3600, "c" + id);
     record(account, ch, server, "death", { slot: ch.slot, name: ch.name, money: ch.money, bank: ch.bank, ...(owned.length ? { ships: owned.map((x) => x.id) } : {}), ...(off.crew.length ? { crew: off.crew.map((x) => x[0]) } : {}) });
     q.remove.run(id);
+  }
+
+  // A new character's name: not one of the dead, unless the server lets names be used again and may
+  function named(name, server, reuse) {
+    if ((reuse === true && mayReuse(server)) || !d.nameGet.get(nameKey(name))) return;
+    throw new HttpError(409, "dead_name", "A character of that name has died for good, and nobody can take the name again. Choose another one.");
   }
 
   // Whether this save is the last one of a character that has died for good
@@ -137,11 +159,36 @@ export function createArpDeaths(c) {
       ({ slot, missed } = rise({ id: g.character_id, account: g.account_id, name: g.name, server: g.server, kept: JSON.parse(g.kept) }, t));
       d.claimable.run(null, "c" + g.character_id);
       d.restored.run(t, g.id);
+      d.nameBack.run(g.id);
       record({ id: g.account_id }, { id: g.character_id }, null, "admin_edit", { by: rc.account.username, what: "restore", name: g.name, slot, ...(missed.length ? { missed } : {}) });
     });
     if (audit) audit.record({ actor: rc.account, action: "arp.character.restore", target: null, targetName: g.name, subject: "central ARP character " + g.character_id, detail: "slot " + slot });
     rc.json(200, { ok: true, character: g.character_id, slot, ...(missed.length ? { notCrew: missed } : {}) });
   }));
 
-  return { bury, died, renew, sweep, rise, heirs: () => factions.heirs() };
+  // ---- the names nobody may take ----------------------------------------------------------------------------------------
+
+  router.get("/api/presence/arp/admin/dead-names", siteAdmin(async (req, res, rc) => {
+    const like = "%" + String(rc.query.get("q") || "").trim().slice(0, 64).replace(/[\\%_]/g, (x) => "\\" + x) + "%";
+    rc.json(200, { ok: true, total: d.nameNum.get().n, names: d.nameFind.all(like, like).map((n) => ({ name: n.name, account: n.username || null, at: iso(n.at) })) });
+  }));
+
+  router.post("/api/presence/arp/admin/dead-names/release", siteAdmin(async (req, res, rc) => {
+    const body = await rc.body();
+    const n = d.nameGet.get(nameKey(String(body.name || "")));
+    if (!n) throw new HttpError(404, "not_found", "That name is not on the list.");
+    d.nameDel.run(n.key);
+    if (audit) audit.record({ actor: rc.account, action: "arp.deadname.release", target: null, targetName: n.name, subject: "central ARP", detail: "the name can be taken again" });
+    rc.json(200, { ok: true, name: n.name });
+  }));
+
+  router.post("/api/presence/arp/admin/dead-names/reset", siteAdmin(async (req, res, rc) => {
+    const body = await rc.body();
+    if (body.confirm !== "RESET") throw new HttpError(400, "confirm", "confirm: RESET");
+    const n = Number(d.nameReset.run().changes);
+    if (audit) audit.record({ actor: rc.account, action: "arp.deadname.reset", target: null, targetName: null, subject: "central ARP", detail: n + " names can be taken again" });
+    rc.json(200, { ok: true, released: n });
+  }));
+
+  return { named, bury, died, renew, sweep, rise, heirs: () => factions.heirs() };
 }

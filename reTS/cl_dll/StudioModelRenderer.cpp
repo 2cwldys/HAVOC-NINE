@@ -102,7 +102,7 @@ struct H9CorpseNote
 	float at;
 	int player; // the player whose body drew by it first (0 until then): the note is not another player's
 };
-static H9CorpseNote s_corpseNotes[16];
+static H9CorpseNote s_corpseNotes[64];
 // A note stays as long as a body of roleplay may lie (it carries what its player had, minutes): it is not used up by the first draw, because
 // the look kept for the body is built again whenever the body's draw key moves, and by then its slot may be nobody's
 const float CORPSE_NOTE_SECONDS = 1800.0f;
@@ -147,6 +147,10 @@ static int MsgFunc_H9Corpse(const char* pszName, int iSize, void* pbuf)
 			use = &c;
 	}
 	*use = n;
+	// the body may have been drawn already, by its slot's look then: it is looked up again, with the note
+	for (H9BodyLook& b : s_bodyLooks)
+		if (b.entity == n.entity)
+			memset(&b, 0, sizeof(b));
 	return 1;
 }
 
@@ -157,6 +161,30 @@ void H9Corpse_Init()
 	gEngfuncs.pfnHookUserMsg("H9Corpse", MsgFunc_H9Corpse);
 }
 static H9BodyLook* s_bodyLook; // the body that is being drawn
+
+// The look each player slot was last drawn with. Once its player has left, his userinfo is empty here, and the engine draws models/player.mdl for it (the man of the
+// Black Mesa suit): his body, and he himself in the frames until the server's next word, keep this look instead
+struct H9SlotLook
+{
+	model_t* model;
+	int top, bottom;
+};
+static H9SlotLook s_slotLooks[MAX_PLAYERS_HUD + 1];
+
+static model_t* H9SlotModel(int index)
+{
+	const player_info_t* info = IEngineStudio.PlayerInfo(index);
+	if (index < 0 || index > MAX_PLAYERS_HUD || info == NULL)
+		return IEngineStudio.SetupPlayerModel(index);
+	H9SlotLook& slot = s_slotLooks[index];
+	if (info->model[0] == 0 && info->name[0] == 0 && slot.model != NULL)
+		return slot.model;
+	model_t* model = IEngineStudio.SetupPlayerModel(index);
+	slot.model = info->model[0] != 0 ? model : NULL;
+	slot.top = info->topcolor;
+	slot.bottom = info->bottomcolor;
+	return model;
+}
 
 static H9BodyLook* H9BodyLook_Find(const cl_entity_t* ent, int player, float now)
 {
@@ -220,6 +248,8 @@ void H9BodyLook_Clear()
 	if (H9VidInit_Resize())
 		return;
 	memset(s_bodyLooks, 0, sizeof(s_bodyLooks));
+	memset(s_slotLooks, 0, sizeof(s_slotLooks));
+	memset(s_corpseNotes, 0, sizeof(s_corpseNotes));
 	s_bodyLook = NULL;
 }
 
@@ -1952,7 +1982,7 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 	if (s_bodyLook != NULL && s_bodyLook->model != NULL)
 		m_pRenderModel = s_bodyLook->model;
 	else
-		m_pRenderModel = IEngineStudio.SetupPlayerModel(m_nPlayerIndex);
+		m_pRenderModel = H9SlotModel(m_nPlayerIndex); // H9: one who has left keeps his look
 
 
 	if (m_pRenderModel == NULL)
@@ -1960,10 +1990,10 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 
 	if (s_bodyLook != NULL && s_bodyLook->model == NULL)
 	{
-		const player_info_t* info = IEngineStudio.PlayerInfo(m_nPlayerIndex);
+		const H9SlotLook& slot = s_slotLooks[m_nPlayerIndex];
 		s_bodyLook->model = m_pRenderModel;
-		s_bodyLook->top = info->topcolor;
-		s_bodyLook->bottom = info->bottomcolor;
+		s_bodyLook->top = slot.top;
+		s_bodyLook->bottom = slot.bottom;
 	}
 
 	m_pStudioHeader = (studiohdr_t*)IEngineStudio.Mod_Extradata(m_pRenderModel);

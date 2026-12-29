@@ -4414,12 +4414,13 @@ crew_pick(side, const Float:at[3], bool:gunner, Float:now)
 		{
 			continue;   // it was sent to a wheel a moment ago and did not get there: another one goes
 		}
-		if ((role == SA_R_OP || role == SA_R_FLANK) && g_op[side] >= ST_AIO_SPLIT && g_rop[e] == g_oser[side])
-		{
-			continue;   // in the fight
-		}
 		new Float:o[3];
 		pev(e, pev_origin, o);
+		if ((role == SA_R_OP || role == SA_R_FLANK) && g_op[side] >= ST_AIO_SPLIT && g_rop[e] == g_oser[side]
+			&& (oldplan(side) || flat(o, at) > 3000.0 || flat(o, g_oat[side]) < 6000.0))
+		{
+			continue;   // in the fight; one who has only just set out may turn round, and drives there
+		}
 		new Float:d = flat(o, at) + (bot && !gunner ? 1500.0 : 0.0);   // a bot at the gun is worth more than at the wheel
 		if (d < 7000.0 && (!best || d < bd))
 		{
@@ -5438,7 +5439,7 @@ vehicle_orders(side, Float:now)
 			copy(bname, charsmax(bname), name);
 		}
 	}
-	new money = purse(side, bs + 60);
+	new money = purse(side, bs + 60 + (!oldplan(side) && g_vn[side] < 1 ? 250 : 0));   // the first vehicle before one more tower
 	if (!best || money < bcost)
 	{
 		return;
@@ -8772,11 +8773,11 @@ bool:drive_one(side, e, i, Float:now, const Float:home[3])
 		pev(veh, pev_origin, at);
 		return order_to(e, ST_ORDER_HOLD, at) == ST_ORDER_GIVEN;   // it stands while its gunner mends a track
 	}
-	if (!(crew & 2) && gunner && now - g_rat[gunner] < 45.0)
+	if (!(crew & 2) && gunner && now - g_rat[gunner] < (oldplan(side) ? 45.0 : 25.0))
 	{
 		return false;   // it waits for its gunner
 	}
-	if (!(crew & 2) && type != ST_VEH_ARTY && now - g_vsince[h] < 75.0 && pev_valid(veh))
+	if (!(crew & 2) && type != ST_VEH_ARTY && now - g_vsince[h] < (oldplan(side) ? 75.0 : 20.0) && pev_valid(veh))   // with nobody at it the vehicle lays its gun itself
 	{
 		pev(veh, pev_origin, at);
 		if (flat(at, home) < SA_HOME)
@@ -8812,6 +8813,18 @@ bool:drive_one(side, e, i, Float:now, const Float:home[3])
 		{
 			at = g_tat[side];
 			return send(e, ST_ORDER_ATTACKMOVE, at, 0, f, 500.0);
+		}
+		if (!oldplan(side) && g_front[side] && type != ST_VEH_SUPPLY)
+		{
+			// no attack it could join: to the side's foremost zone, to fight what comes there, and the next attack takes it along from there. It
+			// stood at the factory until then, for minutes
+			new zn[4], Float:front[3], Float:zr, Float:zh, zb, zs;
+			if (st_zone_info(g_front[side], zn, charsmax(zn), front, zr, zh, zb, zs))
+			{
+				front[0] += float((i % 3) - 1) * 380.0;
+				front[1] += float((i % 5) - 2) * 330.0;
+				return flat(front, at) > 1300.0 && send(e, ST_ORDER_ATTACKMOVE, front, 0, f, 900.0);
+			}
 		}
 		return !oldplan(side) && vehicle_pilot(veh) != ST_PILOT_DRIVE && veh_parks(side, e, h, at, home, now);
 	}

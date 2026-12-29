@@ -23,6 +23,7 @@
 #include "VGUI_TextImage.h"
 #include "vgui_loadtga.h"
 #include "vgui_helpers.h"
+#include "h9_known.h"
 #include "VGUI_MouseCode.h"
 
 
@@ -448,7 +449,7 @@ void CVoiceStatus::UpdateSpeakerStatus(int entindex, bool bTalking)
 						gEngfuncs.pfnGetPlayerInfo(entindex, &info);
 
 						char paddedName[512];
-						snprintf(paddedName, sizeof(paddedName), "%s   ", info.name);
+						snprintf(paddedName, sizeof(paddedName), "%s   ", H9Known_Name(entindex, info.name)); // H9: a stranger's voice has no name
 
 						int color[3];
 						m_pHelper->GetPlayerTextColor(entindex, color);

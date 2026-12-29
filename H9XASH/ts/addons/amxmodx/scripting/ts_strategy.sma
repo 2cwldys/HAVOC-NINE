@@ -122,6 +122,8 @@
 #define ST_CORE
 #include <st_api>
 #include <st_side>
+#include <h9_presence>   // whose havoc9.org account is an admin's (st_dev_access)
+#include <st_dev>
 #include <st_home>   // who is sent to his own side's base, and when
 #include <st_menu>   // the Strategy window's Team tab (st_menu.amxx, docs\STRATEGY.txt 15.8)
 #include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
@@ -343,7 +345,7 @@ new g_mark_order[ST_SIDES + 1][ST_MARK_SLOTS];
 new g_mark_by[ST_SIDES + 1][ST_MARK_SLOTS];
 new g_mark_count;
 new g_fw_mark_placed = -1, g_fw_mark_removed = -1;
-new g_cv_mark_life, g_cv_mark_merge;
+new g_cv_mark_life, g_cv_mark_merge, g_cv_dev_h9;
 
 new g_hud_sync;
 new g_vote_menu[ST_SLOTS];
@@ -363,6 +365,7 @@ public plugin_natives()
 
 	register_native("st_active",            "nat_active");
 	register_native("st_side",              "nat_side");
+	register_native("st_dev_access",        "nat_dev_access");
 	register_native("st_play_time",         "nat_play_time");
 	register_native("st_is_bot",            "nat_is_bot");
 	register_native("st_phase",             "nat_phase");
@@ -440,6 +443,10 @@ public native_filter(const name[], index, trap)
 	if (!trap || equal(name, "st_menu_", 8) || equal(name, "st_vehicle_seat") || equal(name, "st_in_command_view"))
 	{
 		return PLUGIN_HANDLED;   // st_menu missing: the vote and mutiny menus stand (every call is behind st_menu_live); the other two: nobody sits or looks down
+	}
+	if (equal(name, "h9p_", 4))
+	{
+		return PLUGIN_HANDLED;   // no h9_presence: nobody's account is known here, so nobody is havoc9.org's admin
 	}
 	if (equal(name, "tsm_", 4))
 	{
@@ -619,6 +626,7 @@ public plugin_init()
 	register_clcmd("say_team .spawn",     "cmd_spawn");
 	register_clcmd("st_spawn",            "cmd_spawn", 0, "[n] - where you respawn: a menu, or spawn point n (0 automatic)");
 
+	g_cv_dev_h9 = register_cvar("st_dev_h9admin", "1", FCVAR_PROTECTED);   // 1: the test commands are for havoc9.org's admins alone (st_dev.inc)
 	register_concmd("amx_st_status",    "cmd_status",   ADMIN_CFG, " - the Strategy mode's whole state");
 	register_concmd("amx_st_commander", "cmd_set_cmdr", ADMIN_CFG, " <player|0|ai> [1|2] - make a player the commander of the player's side (0 and a side: empty that chair; ai and a side: the AI commander)");
 	register_concmd("amx_st_credits",   "cmd_credits",  ADMIN_CFG, " <1|2> <amount> - add credits to a side's pool (negative takes away)");
@@ -5669,7 +5677,7 @@ public cmd_status(id, level, cid)
 /// amx_st_commander <player> (his side), or amx_st_commander 0 <side> to empty that chair.
 public cmd_set_cmdr(id, level, cid)
 {
-	if (!cmd_access(id, level, cid, 2))
+	if (!St_DevAccess(id, level, cid, 2))
 	{
 		return PLUGIN_HANDLED;
 	}
@@ -5745,7 +5753,7 @@ bool:admin_set_commander(side, who)
 
 public cmd_credits(id, level, cid)
 {
-	if (!cmd_access(id, level, cid, 3))
+	if (!St_DevAccess(id, level, cid, 3))
 	{
 		return PLUGIN_HANDLED;
 	}
@@ -5764,7 +5772,7 @@ public cmd_credits(id, level, cid)
 
 public cmd_end(id, level, cid)
 {
-	if (!cmd_access(id, level, cid, 2))
+	if (!St_DevAccess(id, level, cid, 2))
 	{
 		return PLUGIN_HANDLED;
 	}
@@ -5783,7 +5791,7 @@ public cmd_end(id, level, cid)
 /// amx_st_start: the lobby is cut short and the match begins now, whatever st_lobby_time and st_lobby_min_side say (a bot test too).
 public cmd_start(id, level, cid)
 {
-	if (!cmd_access(id, level, cid, 1))
+	if (!St_DevAccess(id, level, cid, 1))
 	{
 		return PLUGIN_HANDLED;
 	}
@@ -5817,6 +5825,21 @@ public nat_side(plugin, params)
 {
 	new id = get_param(1);
 	return g_active ? side_of(id) : 0;
+}
+
+/// st_dev_access(id): 1 he may use the test commands, 0 not, 2 the server's own admins may (st_dev.inc).
+public nat_dev_access(plugin, params)
+{
+	new id = get_param(1);
+	if (!get_pcvar_num(g_cv_dev_h9))
+	{
+		return 2;
+	}
+	if (id < 1)
+	{
+		return 1;   // the server's console, and rcon
+	}
+	return (id <= MaxClients && is_user_connected(id) && h9p_has_role(id, "h9_admin")) ? 1 : 0;
 }
 
 public nat_play_time(plugin, params)

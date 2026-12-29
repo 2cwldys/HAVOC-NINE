@@ -1,0 +1,3 @@
+// adv_space_safeasteroid's overview for the Strategy radar and map (tools/radar_maker, from adv_space_safeasteroid.bsp)
+edge 4261
+centre 8 -1120

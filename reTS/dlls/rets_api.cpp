@@ -277,6 +277,13 @@ static int Spectate(edict_t *pEdict)
 	CBasePlayer *pPlayer = RetsPlayer(pEdict);
 	if (!pPlayer || pPlayer->pev->iuser1 != 0)
 		return 0;
+	// H9: a dead player leaves his body as the end of the death camera would (PlayerDeathThink): going to spectate from there skipped it
+	if (!pPlayer->IsAlive() && pPlayer->pev->deadflag != DEAD_NO)
+	{
+		extern CBaseEntity *TSCreateDeadCorpse(CBasePlayer *pPlayer, float lifetime);
+		extern float TSCorpseLife();
+		TSCreateDeadCorpse(pPlayer, TSCorpseLife());
+	}
 	pPlayer->TSEnterSpectate(true);
 	return 1;
 }

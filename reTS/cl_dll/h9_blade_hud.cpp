@@ -177,7 +177,7 @@ private:
 			s_own.at = now;
 			m.dir = s_state.dir;
 			m.guard = s_state.phase == PHASE_GUARD;
-			m.charge = s_state.phase == PHASE_CHARGE ? (s_state.t < n.quick || n.full <= 0.0f ? 0.0f : s_state.t / n.full) : s_state.charge * 0.01f;
+			m.charge = s_state.phase == PHASE_CHARGE ? ChargeAt(s_state.t, n) : s_state.charge * 0.01f;
 		}
 		Age(s_own, now);
 		m.rest = 0.45f;
@@ -267,7 +267,9 @@ private:
 		if (blow != 0)
 		{
 			const Seen& s = s_seen[blow];
-			const bool covered = s_state.phase == PHASE_GUARD && GuardStops(s_state.dir, Mirror(s.mark.dir));
+			Numbers n;
+			ReadKey(gEngfuncs.PhysInfo_ValueForKey(H9BLADE_KEY), n);
+			const bool covered = s_state.phase == PHASE_GUARD && GuardStops(s_state.dir, Mirror(s.mark.dir), n.either);
 			cmdui::Ui& ui = H9CmdUi_Frame();
 			DrawIncoming(ui, ScreenWidth * 0.5f, ScreenHeight * 0.5f, ui.S(118), s.mark.dir, s.mark.alpha, 1.0f - soonest / kReach, covered);
 		}
@@ -624,6 +626,16 @@ bool H9Blade_Dueling()
 {
 	const char* rests = gEngfuncs.PhysInfo_ValueForKey(H9BLADE_REST_KEY);
 	return rests != nullptr && rests[0] == '0';
+}
+
+extern Vector g_tspLocalSimVel; // view.cpp
+
+float H9Blade_Refill()
+{
+	Numbers n;
+	if (!Fights(g_iTSActiveWeapon) || !On() || !ReadKey(gEngfuncs.PhysInfo_ValueForKey(H9BLADE_KEY), n))
+		return 1.0f;
+	return Refill(n, g_tspLocalSimVel.Length2D(), gEngfuncs.GetClientMaxspeed());
 }
 
 bool H9Blade_Rests()

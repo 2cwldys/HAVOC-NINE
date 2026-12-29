@@ -6,7 +6,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { DatabaseSync } from "node:sqlite";
 import { startApp, request, signup } from "./helpers.js";
-import { TERMS_VERSION } from "../lib/terms.js";
+import { TERMS_VERSION, termsText } from "../lib/terms.js";
 import { CORE_MIGRATIONS } from "../lib/db.js";
 
 const SITE = path.join(import.meta.dirname, "..", "..", "havoc9.org");
@@ -82,6 +82,32 @@ describe("the terms of service on the pages", () => {
     assert.deepEqual(copies.map((f) => f.replace(/\\/g, "/")), ["terms/index.html"]);
   });
 
+  test("GET /api/terms gives the page's article, to anybody; the pages ask for that, not for a page behind Cloudflare's human check", async () => {
+    const t = await startApp();
+    try {
+      const r = await request(t.base, "GET", "/api/terms", { origin: null });
+      assert.equal(r.status, 200);
+      assert.equal(r.json.version, TERMS_VERSION);
+      assert.ok(read("terms/index.html").includes(r.json.html));
+      assert.ok(r.json.html.startsWith('<article class="legal" id="terms"') && r.json.html.endsWith("</article>"));
+    } finally {
+      await t.close();
+    }
+    const dir = fs.mkdtempSync(path.join(t.dir, "..", "h9terms-"));
+    try {
+      assert.equal(termsText([dir]), null);
+      fs.mkdirSync(path.join(dir, "terms"));
+      fs.writeFileSync(path.join(dir, "terms", "index.html"), read("terms/index.html").replace('data-version="' + TERMS_VERSION + '"', 'data-version="' + (TERMS_VERSION + 1) + '"'));
+      assert.equal(termsText([dir, SITE]), null); // the site is ahead of the service: not a text that nobody can say yes to
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+    for (const f of ["mods/mods.js", "account/forms.js"]) {
+      assert.match(read(f), /api\/terms"/, f);
+      assert.doesNotMatch(read(f), /fetch\([^)]*terms\/index|patient\([^)]*terms\/index/, f);
+    }
+  });
+
   test("every footer that links to the privacy page links to the terms", () => {
     const pages = fs.readdirSync(SITE, { recursive: true }).map(String).filter((f) => f.endsWith(".html")).filter((f) => /<p class="footer-copy"><a href="[./]*privacy\/index\.html">/.test(read(f)));
     assert.ok(pages.length >= 20, String(pages.length));
@@ -119,7 +145,7 @@ describe("the terms of service on the pages", () => {
     const document = { currentScript: { src: "https://havoc9.org/account/forms.js" }, getElementById: (id) => ids[id] || null, querySelectorAll: () => [], importNode: (n) => n, createElement: () => ({}) };
     const fetch = async (url, o) => {
       calls.push({ url: String(url), method: (o && o.method) || "GET", body: o && o.body ? JSON.parse(o.body) : null });
-      if (/terms/.test(url)) return { ok: w.terms, text: async () => "" };
+      if (/terms/.test(url)) return { ok: w.terms && String(url) === "https://havoc9.org/api/terms", json: async () => ({ version: TERMS_VERSION, html: "" }) };
       return { status: answer.status, json: async () => answer.data };
     };
     vm.runInNewContext(read("account/forms.js"), { document, window, history, location: w.location, fetch, URL, URLSearchParams, console, DOMParser: class { parseFromString() { return { getElementById: () => text }; } } });

@@ -20,12 +20,6 @@ setlocal enabledelayedexpansion
 cd /d "%~dp0"
 set "HERE=%~dp0"
 
-REM ---- a new install's settings ------------------------------------------------------
-REM With no ts\config.cfg yet, the game starts from TS's stock binds and settings in
-REM ts\config.stock.cfg. A config.cfg that exists is the player's own (it holds their id)
-REM and is never replaced.
-if not exist "ts\config.cfg" if exist "ts\config.stock.cfg" copy /y "ts\config.stock.cfg" "ts\config.cfg" >nul
-
 REM ---- server lists and the optional Steam broker ----------------------------------
 REM networking.ini says which HTTP server lists the Internet tab reads, and whether the
 REM Steam broker starts with the game. h9_networking.ps1 writes ts\xashcomm.lst and
@@ -84,7 +78,7 @@ if %COUNT% GTR 0 (
 )
 
 REM Xash has no "mp3 on"; "mp3 loop" alone starts the track. The volume is the
-REM player's own MP3Volume (ts\userconfig.cfg sets it), so nothing here sets it.
+REM player's own MP3Volume (ts\config.cfg keeps it), so nothing here sets it.
 (
     echo mp3 loop sound/music/!CHOSEN!
 ) > "%RESOLVED%"

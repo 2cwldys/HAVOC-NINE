@@ -434,7 +434,8 @@
      any plays again, never one twice in a row, and keeps its place from map to
      map; an admin's tsm_music_skip moves it on for everyone. A roleplay
      map plays the queue too (tsm_music_rp), and tsm_music 0 mutes it there as
-     anywhere else.
+     anywhere else. Your MP3Volume stays as you set it. A station you tune
+     yourself with .radio still plays with tsm_music 0.
 
  .rtv
      Rock the vote: you want a new map. Once 60% of the people on the server
@@ -1202,6 +1203,12 @@
      character's save. Takes effect at once
      (msscript\src\plugin\charwindow.cpp).
 
+ msscript_kit_guns <0|1>   (cvar, default 0)
+     Server cvar: 1, a new character starts with the guns of its kit too (a
+     Beretta and an M3 shotgun). 0: with no gun, only the Combat Knife: in the
+     inventory in a city, in the hand on an adventure map. Characters that
+     exist already keep what they have (msscript\src\plugin\equip.cpp).
+
  msscript_leavetime <seconds>   (cvar, default 30)
      Server cvar: how long a player stands still in the world before his
      character is saved and left, when he leaves it or picks another one in
@@ -1408,12 +1415,19 @@
 
  msscript_soundreach <number>   (cvar, default 1)
      Server cvar: how far monsters are heard, times the plugin's own distances
-     (an idle noise 450 units, a step 400, a cry 800). 0: as far as their
-     scripts say.
+     (an idle noise 450 units, a step 250, a big monster's step 400, a cry
+     800). 0: as far as their scripts say.
+
+ msscript_stepreach <number>   (cvar, default 1)
+     Server cvar: how far monsters' steps alone are heard, times 250 units, and
+     400 for the big ones (Brute, Huge, Lobber, Great Shambler, the boss mech);
+     msscript_soundreach counts as well. 0: no steps are heard at all
+     (msscript\src\host\sounds.cpp).
 
  msscript_soundwalls <0 to 1>   (cvar, default 0.35)
      Server cvar: the part of that way a monster's sound goes through a wall, a
      floor or a shut door, for each player by himself. Round a corner it is 0.7.
+     A noise that goes on (a breath, wings) is held to it too.
      0: nothing is heard through walls. 1: walls stop nothing.
 
  msscript_mutants <0 to 16>   (cvar, default 3)
@@ -2936,7 +2950,7 @@
    arp_h9_plaque  (cvar, default 1; configs\arp\arp.cfg)
        1: what a player looks at says what it is. A property door: the establishment, OWNER (the owner and his job, STATE PROPERTY, or FOR SALE with the price), AFFILIATION (from
        the property's access letters: a or g Ministry of Defense, b Medical Division, i Insurgency, none Civilian, or Proletarian while arp_teamplay runs), STATUS (sealed or open) and, for a locked property the player may not use,
-       RESTRICTED and who may. An NPC: its name and ROLE. A player: his name, job and affiliation (Middle Sea Republic for a job with the police letter, the medical letter or g, Insurgency for a letter of
+       RESTRICTED and who may. An NPC: its name and ROLE. A player: his name, job and affiliation (a stranger's only in his own faction's uniform, arp_h9_greet; Middle Sea Republic for a job with the police letter, the medical letter or g, Insurgency for a letter of
        arp_h9_insurgent_access, Administration for the admin letter alone, else Civilian, or Proletarian while arp_teamplay runs). A game that draws the HUD as panels with arp_hud4_type 2 gets a PLAQUE (a plate in
        the notice's place; include\ApolloRP_HUD.inc, HUDK_PLAQUE to HUDK_PLAQUE_HINT, 10 to 16); every other game gets the text it always had with an "Affiliation:" line.
        0: stock ARP's text, no affiliation line and no plaque. The properties of H9's maps are in docs\ARP_CONTENT.txt, 9; the plaque is docs\APOLLO_RP.txt, 2.
@@ -3122,6 +3136,10 @@
        H9's site admins can bar an account from the Republic or the Insurrection on every such server (docs\ARP_CENTRAL.txt, Faction bars). There is no command for it in the game.
    arp_h9_central_debug  (cvar, default 0)
        1: says in the server's console what the plugin asks the central database and what comes back.
+   arp_h9_central_local  (cvar, default 1; configs\arp\arp.cfg)
+       What a server does while it cannot reach havoc9.org. 1: after a wait its players go on with characters of its own database, as a game at home needs. 0: never; who
+       comes waits at the character screen until havoc9.org answers, and who is in play keeps his character. The official server has 0. Either way nobody without a linked
+       havoc9.org account plays on a map that uses the central database (docs\ARP_CENTRAL.txt, 3).
    arp_h9_central_status  (the server's console)
        Whether the central database is in use, and how many characters are loaded. It also says when the map isn't on the central list, and the checksum of the map's file.
    arp_h9_charname
@@ -3135,6 +3153,17 @@
        in the log.
    arp_h9_opendoor  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        1: arp_opendoor works, and tsm_opendoor says so and does nothing on these maps. 0: only tsm_opendoor, as in the match modes.
+   arp_bring <player>, arp_goto <player>, arp_sendback <player>  (console, or /bring, /goto, /sendback in chat; the same admins)
+       Brings a player to a free place beside the admin, takes the admin to one beside the player, or sends the player (or the admin himself) back to where he was before
+       that. Nobody is put into a wall or a person: with no free place near nobody is moved. Not for the dead, at the character screen, on the way aboard a ship, or on a map
+       that only ships reach. Every use is in the log. ARP_H9Admin.
+   arp_hold <player> [reason], arp_release <player>  (console, or /hold, /release in chat; the same admins)
+       The player stands still in a blue glow until he is let go: he can look around and talk, and nothing else, and nothing hurts him. A banner tells him, with the reason.
+       It holds when he leaves and comes back, and over a map change. An admin is not held by another.
+   arp_h9_admin_tools  (cvar, plugin default 1; configs\arp\arp.cfg ships "1")
+       0: none of the five commands above, and whoever is held is let go.
+   arp_h9_admin_hold_max  (cvar, plugin default 30; configs\arp\arp.cfg ships "30")
+       The minutes a hold lasts at most. 0: until an admin lets him go.
    arp_central_skill <player> <skill or all> <0-100>  (console; a central admin in the game)
        Sets a skill of a player's adventure character: sidearms, primaries, specials, heavy, energy, swordsmanship, smallarms, bluntarms, axehandling, othermelee,
        martialarts or crafting (the skill of the crafting benches, docs\ARP_CRAFTING.txt); the start of a name is enough. Saved with the character, no
@@ -3479,6 +3508,9 @@
    arp_h9_ooc_cooldown  (cvar, plugin default 0; configs\arp\arp.cfg ships "5")
        The seconds between two OOC messages of one player (ARP_TalkArea: /ooc, and plain chat while arp_ooc sends it there). One sent
        sooner is not sent, and he sees a notice with the seconds left. 0: no wait.
+   arp_ooc_username  (cvar, plugin default 1; configs\arp\arp.cfg ships "1")
+       1: out of character chat (/ooc, team chat, //) says who is behind the character, "Character (username)": the name of his havoc9.org account, or without one the name
+       he joined with; nothing when that is the character's own. Talk in character, the radio and phones never say it. 0: the character's name alone. ARP_TalkArea.
    arp_h9_central_unsafe_notice  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        When the last session of the character a player brings into play ended unsafely (his game crashed or timed out, he quit or joined another server without waiting
        out the logout countdown, or his server went on without him and never let the character go), he is told once: an orange banner for 12 seconds after the
@@ -3493,12 +3525,32 @@
    arp_h9_ck_notice  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        With permanent death on: everybody in the server reads for 6 seconds, in red at the top of the screen, whose character is dead for good and who or what killed it (a player
        and the weapon, a monster, a fall, drowning, a door, a lift, a laser, an explosion), and hears a short sound. 0: nobody is told. The sound needs a map change after a 0.
+   arp_h9_radio  (cvar, plugin default 0; configs\arp\arp.cfg ships "1"; read when the items are registered, so a change needs a map change)
+       The Radio (ARP_H9Radio; docs\ARP_RADIO.txt), an item of the hive's and New Byzantium's tech counters. Whoever carries one and has it on hears everybody on the same
+       channel, wherever he is on the map: on a plate at the left of the screen, and by text to speech. 0: no such item.
+   arp_h9_radio_msr, arp_h9_radio_ins  (cvars, defaults "417.5" and "233.1")
+       The encrypted channels of the Republic and the Insurrection, 100.0 to 999.9: only members tune, hear and speak on them. "": that side has none. Live.
+   arp_h9_radar  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       The radar at the top left of the screen on roleplay and adventure maps (ARP_H9Radar; docs\ARP_RADAR.txt). 0: nobody has one. Live.
+   arp_h9_radar_mates, arp_h9_radar_monsters, arp_h9_radar_known, arp_h9_radar_strangers  (cvars, 1)
+       Whom it shows, each 1 or 0: a player's squad and faction with its soldiers, anywhere on the map; monsters and mutants; people he has greeted; strangers
+       and enemies, only with nothing in between. Live.
+   arp_h9_radar_monsters_range, arp_h9_radar_known_range, arp_h9_radar_strangers_range  (cvars, 1500, 1200 and 800)
+       How far away, in units (40 are about a metre). Live.
+   arp_radio <words>  (console command; a player)
+       Speaks on the radio, as /r <words>. For a key: bind x "messagemode arp_radio".
+   arp_radio_freq <100.0 to 999.9>  (console command; a player)
+       Tunes the radio, as /freq <channel>. The radio's menu asks for it in the chat line.
+   h9_ck_reusename  (cvar, plugin default 0; configs\arp\arp.cfg ships "0")
+       The name of a central character that died for good. 0: nobody can give it to a new character, on any account; letter case and spaces make no difference. A site admin
+       releases one name or all of them at havoc9.org (Admin panel, CK names), and a character that is brought back frees its name. 1: it can be used again, for tests:
+       havoc9.org takes that from a dedicated server or a site admin's own game, never from another player's. Live.
    arp_h9_cloning  (cvar, plugin default 0; configs\arp\arp.cfg ships "1"; read from the file when the items are registered, so a change needs a map change)
        Cloning Insurance (ARP_Items, ARP_NPCs, ARP_H9Central; docs\ARP_CENTRAL.txt). The item exists, and the salesmen whose npcs.ini block lists it sell it (on h9_tsrp_hive the
        Medical Division Cloning Officer outside the Midgar Lab). With permanent death on, a character that dies holding one is not buried: the death uses it up and he comes
        back as from any death. One to a character; inventory.ini marks it bound: it cannot be dropped, given, exchanged, sold, stored, taken from a container or picked up.
        0: no such item.
-   arp_h9_cloning_price  (cvar, default 250000; configs\arp\arp.cfg)
+   arp_h9_cloning_price  (cvar, default 75000; configs\arp\arp.cfg)
        What Cloning Insurance costs at every salesman who sells it, in credits. The number of his npcs.ini sell line is not used, and the market does not move it. Live.
    arp_h9_implant_price  (cvar, default 5000; configs\arp\arp.cfg)
        What a doctor asks for each implant he installs in his window. He is paid when it is done; looking and taking one out cost nothing. The doctor is one whose npcs.ini block has the line  implants "1"  (on h9_tsrp_hive the Medical Division Cloning Officer). ARP_NPCs.
@@ -3654,14 +3706,19 @@
        Every kind of shielding the map knows, and who has one on.
    arp_h9_shield_ev  (the server's console)
        The game library tells the plugin of hits with it. Not for people.
- ITS FACTION TURRETS.
+ ITS FACTION TURRETS AND TRANSPORTERS.
    arp_h9_turrets  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
-       Faction turrets (ARP_H9Turrets). 1: the recruiters of the Republic and the Insurrection sell their members the item Faction Turret. Using it sets down a sentry turret
+       Faction turrets (ARP_H9Turrets). 1: the recruiters of the Republic and the Insurrection sell their members the items Faction Turret and Faction Transporter. Using one takes
+       it in the hands (the Combat Engineer's two weapons, tsm_kit_weapons 1): its picture lies ahead, green where it may stand, a click sets it down, using the item again puts it away.
+       With tsm_kit_weapons 0 the item sets it down at once. The turret is a sentry turret
        (ts_matchmode's, blue or red) that fires at the other side, a side at war with its own, a player its side wants on sight (whatever his team) and the monsters; its own side
-       does not hurt it. .pickup packs it up while you look at it, health kept; the use key (E) on it opens a menu: pack it up, or switch it off and on. Setting it down uses the item and packing it up gives it
-       back; one stands at a time. When he leaves, at a map change or when the turrets are cleared, it goes back into his inventory; destroyed, it is gone. 0: stock ARP. The item is registered when a map starts.
+       does not hurt it. The use key (E) on it opens the context menu: Pick up (health kept), Switch off or on, Destroy (asks once more); .pickup packs it up while you look at it. A transporter is one pad: two of
+       one player's are a pair, and whoever of his side steps on one comes out on the other, nobody who is cuffed or in jail; its menu has Pick up and Destroy. Neither goes down with its
+       owner, and neither may stand on a ship. Setting it down uses the item and packing it up gives it back; one turret and two pads stand at a time. When he leaves, at a map change or when the turrets are cleared, it goes back into his inventory; destroyed, it is gone. 0: stock ARP. The item is registered when a map starts.
    arp_h9_turret_price  (cvar, default 10000; configs\arp\arp.cfg)
        The price of a faction turret at the recruiters.
+   arp_h9_turret_pad_price  (cvar, default 5000; configs\arp\arp.cfg)
+       The price of one faction transporter pad at the recruiters (a pair is two). Below 0: not sold.
  ITS FACTION GUARDS AND HUNTERS (ARP_H9Guards and msscript's soldiers; docs\ARP_GUARDS.txt).
    arp_h9_guards  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        1: msscript's faction soldiers guard the recruiting offices and the posts of the map's guards.ini, for the side that holds the place (a siege flip changes it),
@@ -3719,6 +3776,15 @@
        choice can be double-clicked; the number keys work as ever, and walking too. It holds while he stays in reach of the NPC. 0: the
        menus are keys-only for everyone. The player's own cl_h9_npc_cursor 0 keeps them keys-only for him. ARP_Core (NpcUse,
        ARP_H9AtSalesman), include\ApolloRP_VGui.inc; docs\H9_VGUI.txt 4d.
+   arp_menu_cursor  (cvar, plugin default 1; configs\arp\arp.cfg ships "1")
+       1: the menus a player asks for himself bring the cursor up as well: the key M's, those chosen in it, and the Adventure Gate's. One that comes by itself never
+       does. 0: they are for the number keys. The player's own cl_h9_npc_cursor 0 or cl_h9_vgui_mouse 0 holds here too. ARP_Core (ARP_H9MenuMouse, ARP_H9MenuAsked).
+   arp_h9_usehint  (cvar, plugin default 1; configs\arp\arp.cfg ships "1")
+       1: a player's game shows beside the crosshair what the use key does with the door, terminal, salesman, ATM, body or person he looks at ("Press E to use", his own key;
+       "Locked"). Nothing where the key does nothing. 0: only the server's own texts say it. The map's own buttons: h9_usehint. ARP_Core (H9_UseHint).
+   arp_h9_starter_items  (cvar, plugin default "Flashlight"; configs\arp\arp.cfg ships "Flashlight")
+       What a new character has in the bag, one of each, names split by ";"; "": nothing. Once for each character: a central one gets it on the first server it plays on.
+       Characters that are there already get nothing. ARP_Core (H9_StarterGive), ARP_H9Central, ARP_H9Chars.
    arp_h9_civilians  (cvar, plugin default 0; configs\arp\arp.cfg ships "12")
        Citizens on foot (msscript's civilians.cpp, scripts\h9\civilian.script): this many walk the map's roam spots (the Proletarian
        roambots' configs\tsrp_roamspots_<map>.cfg) in the Proletarians' models, stop now and then, stop to talk when two meet, and run
@@ -4014,7 +4080,7 @@
    arp_h9_stuck_combat  (cvar, default 15; configs\arp\arp.cfg)
        /stuck is refused this many seconds after he was hurt by somebody or attacked (a player, a bot or a monster; falls and hunger do not count).
    arp_h9_stuck_cooldown  (cvar, default 300; configs\arp\arp.cfg)
-       The seconds after it took him away before /stuck works for him again, kept over a reconnect. A try that was called off or found no free place does not count.
+       The seconds after it took a player away before /stuck works for that player again, kept over a reconnect; nobody waits for another player's use. A try that was called off or found no free place does not count.
    arp_h9_stuck_spots  (the server's console)
        The places of this map, from stuck.ini and the spawn points, and whether each is free now.
  ITS AFK ROOM (docs\ARP_AFK.txt).
@@ -4341,6 +4407,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
        Heal in that menu: 1 lets a player offer to treat the one he looks at, who accepts or declines. Somebody with a medical job (arp_medical_access: the doctors and the
        enforcers of the Medical Division) needs no item. Everybody else uses up a First Aid Kit, which gives 15 percent and is of no use to somebody below half of his health;
        without one the entry is grey. 0: the entry is not listed. The plugin's own default is 0.
+   arp_h9_greet  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       Strangers (ARP_H9Greet; docs\ARP_GREET.txt). 1: a character is a "Stranger" to everybody he has not met: no name, job or level in the window of who is looked at, no name in the
+       talk around him, the menus, an exchange, a search, a voice label. The menu of the use key on him has Greet; he is asked, and when he greets back both know each other from
+       then on, on every server when the character is a central one. Members of one faction know each other without it. 0: every name is known, as in stock ARP. Live.
    arp_h9_heal_medic  (cvar, default 100; configs\arp\arp.cfg)
        How much of the full health a medic gives back at a time, in percent.
    arp_h9_guns  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
@@ -4560,6 +4630,16 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
        ARP_H9Wanted. 1: on an adventure map (adv_, a mining map too, free for all or not) the Republic is the law for the Proletarians, as a town's holder is in the hive: who kills
        a Proletarian bot, or a Proletarian player whom nobody wants (arp_h9_wanted_civil_people), and is not of the Republic has arp_h9_wanted_civil with the Republic, a faction at
        war with it too. A member of the Republic gets no stars (arp_h9_adventure_prole_kills minds him); one of the Insurrection gets both. 0: no stars for it there. Live.
+   arp_h9_selfdefence  (cvar, default 1; configs\arp\arp.cfg)
+       ARP_H9Wanted. 1: who kills a Proletarian (a bot or a player) that struck him first, or a bot that went for him because he shoved it (tsrp_roambots_shove), loses no reputation,
+       has no unlawful kill and gets no stars for it. The first blow decides, a shove is none. 0: such a kill counts as any other. Live.
+   arp_h9_accident  (cvar, default 1; configs\arp\arp.cfg)
+       ARP_H9Wanted, msscript. 1: a player's first light blow at a bot, a citizen, a trader or a guard who is no enemy of his does nothing: no harm, no fight, no
+       bounty, and he is told. His next one at the same within a minute counts, and all after it. An explosion counts at once. 0: every blow counts. Live.
+   arp_h9_accident_most  (cvar, default 60; configs\arp\arp.cfg)
+       More damage than this at once is no accident: it counts at the first blow. Live.
+   arp_h9_accident_told <player> <npc entity>  (the server's console)
+       msscript's word that a player's stray blow at one of its people did nothing, so that he is told. Not for people.
    /rank  (chat)
        Your rank, your reputation with your side and what the next rank needs.
    arp_h9_pay_percent  (cvar, plugin default 100; configs\arp\arp.cfg ships 100)
@@ -4735,9 +4815,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
        ins_ and XCCPsgts models; proletarian, proletarian_healthy, proletarian_dirty, prole_fem, prole_bfem for the Proletarians. Any model in a player's faction's list is
        his to wear; only one outside it is replaced. A name that is not installed is left out (the log says so once). Read live.
        The MSR list holds every reputengu variant installed: RepuTengu and its _dust, _soot, _mud, _blooded, _soot_blood, _smashed and _stripped skins in either
-       letter case (a name that differs from an earlier one only by case counts once), and RepuTenguCH, G, MR, O, P, R, W, W2 and Y.
+       letter case (a name that differs from an earlier one only by case counts once), and RepuTenguCH, G, MR, O, R, W, W2 and Y. RepuTenguP is the Lord Commander's (uniforms.ini).
    arp_h9_uniforms  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
-       1: ARP_Uniforms' items (configs\arp\uniforms.ini: MSR Uniform, Insurgent Uniform, Smuggler's MSR Uniform, Smuggler's Insurgent Uniform) can be worn. Using one
+       1: ARP_Uniforms' items (configs\arp\uniforms.ini: MSR Uniform, Lord Commander's Uniform, Insurgent Uniform, Smuggler's MSR Uniform, Smuggler's Insurgent Uniform) can be worn. Using one
        opens a picker of its models by base and variant; the model is put on through ARP_ForceModel, which keeps it while worn, and the model the player had comes back
        when he takes it off (the item again, arp_uniform_off, say /takeoff) or the item leaves him. Only while arp_h9_forcemodel is 1 and team play runs,
        and only for the uniform's faction (his team field). Kept with the character (table arp_h9_uniforms; ARP_H9Central's data) and put on
@@ -4750,7 +4830,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
        model on, for a member of any faction, as a uniform that comes off like the others. It is no disguise. A model that is not installed, or that is in arp_h9_models_msr,
        _ins or _pro or in arp_h9_uniforms_custom_block, is refused. Needs arp_h9_uniforms 1 and the force's rule. 0: the item says so and does nothing; a worn one comes off
        within a second. Read live. docs\ARP_UNIFORMS.txt.
-   arp_h9_uniforms_custom_block  (cvar, plugin default ""; configs\arp\arp.cfg ships "")
+   arp_h9_uniforms_custom_block  (cvar, plugin default ""; configs\arp\arp.cfg ships RepuTenguP and its seven variants, the Lord Commander's)
        More models custom clothing may not put on: names (folders of models\player) split by ";". Empty: only the factions' lists are refused. Read live.
    arp_h9_clothes  (console command, used by the chat line the item opens; a player)
        The model's name, as typed after using Custom Clothing. Not for typing by hand: it does nothing unless the item asked for it.
@@ -4827,6 +4907,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      12; 0: it is there at once). Without a ship, the first of the map's
      list. Refused when the bay is taken, somebody stands where the ship
      would be, or the ship is larger than the bay's size key.
+     Whoever gets in its way while it comes down is put beside the pad.
+
+ h9_ship_down [bay]
+     A ship that is still coming down stands on its pad at once.
 
  h9_ship_launch [bay] [seconds]
      The ship in the bay takes off and is gone; 0 seconds removes it at once.
@@ -5068,7 +5152,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  named for TS's capture game (ctb_ or ctf_ at the start, _ctb_ or _ctf_ anywhere:
  ctb_deadheat) play as the game ships: tsm_enabled 0, tsm_bots 0 (a ctb_ or ctf_
  map: tsm_briefcase_bots), TS's own cash, powerups and weapon
- rules (weaponrestriction 0: the buy menu works), and the
+ rules (weaponrestriction 0: the buy menu works; on a roleplay map with
+ Apollo RP tsm_rp_weapons: it gives nothing), and the
  plugin picks deathmatch or teamplay rules for them before the world spawns. A
  tsm_enabled or mp_teamplay line in the map's own ts\mapconfigs\<map>.cfg
  decides in place of the name. The full list, and how to set up a map for each
@@ -5407,6 +5492,12 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      .mutiny, .vote); an entity without private data at every building
      (st_sphere.inc); enemy bots in front of every finished MG tower; the AI
      leaves both chairs (st_ai_commander 0 first, or it comes back).
+ WHO MAY: amx_st_vehicle, amx_st_walker, amx_st_credits, amx_st_research,
+     amx_st_squad, amx_st_commander, amx_st_start, amx_st_end, and "clear" of
+     amx_st_mines and "side" of amx_st_duty are for havoc9.org's own admins
+     alone, by the account their game proved to the server, and for the
+     server's console (and rcon). A server's own admins (users.ini) and
+     whoever hosts a game from the menu may not, unless st_dev_h9admin is 0.
  amx_st_credits <1|2> <amount>   (admin)
      Add credits to a side's pool (negative takes away), to test.
  amx_st_end <0|1|2>              (admin)
@@ -5744,7 +5835,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
 
  amx_st_vehicle <tank|apc|truck|buggy|arty|heli|walker|gunship|supply> [<side 0-2>]   (admin, ADMIN_CFG)
      A vehicle where you aim, facing your way; side: yours unless given
-     (0 neutral: anyone may climb in). Only on a Strategy map.
+     (0 neutral: anyone may climb in; it is the side's whose crew is in it
+     or called to it, and nobody's again a minute after they left). Only on
+     a Strategy map.
  amx_st_vehicle remove           (admin, ADMIN_CFG)
      Take away the vehicle you aim at (its crew put out first).
  amx_st_vehicle list             (admin, ADMIN_CFG)
@@ -6122,6 +6215,17 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  the game again. With neither in the folder
                                  it starts nothing and the menu says so in
                                  red for a few seconds
+ h9_hdoffer yes|never|shown|show the main menu's question about the HD
+                                 textures, asked once at a start by a linked
+                                 game that has none. yes: installs them and
+                                 sets host_allow_materials 1; never: Don't
+                                 show again, needs_hd.ini in the game folder;
+                                 shown: not again in this run (the menu runs
+                                 it); show: asks now, also when they are
+                                 installed (docs\HD_TEXTURES.txt)
+ _h9hd                           1 the menu is to ask, 2 h9_hdoffer show
+                                 asked for it, 0 not. Set by the engine,
+                                 read-only
  _h9upd, _h9upd_build, _h9upd_have, _h9upd_msg, _h9upd_msgn
                                  the update check for the main menu: empty
                                  not asked, 0 up to date, 1 an update is out,
@@ -6276,6 +6380,13 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  h9_restore                      bring back the ARP window minimized last;
                                  unbound, Options, Controls lists it as
                                  "Restore the last minimized ARP window"
+ h9_minimize_all                 every ARP window on the screen goes to its
+                                 tab and every HUD panel to its title row;
+                                 ARP's /menu, HUD options, 1. Unbound,
+                                 Options, Controls lists it
+ h9_restore_all                  all of them come back; ARP's /menu, HUD
+                                 options, 2. Unbound, Options, Controls lists
+                                 it
  cl_h9_avatars 0|1               players' havoc9.org pictures on the
                                  scoreboard (1); 0, the silhouette for all
  h9_profile <slot>               open the havoc9.org profile of the player in
@@ -6701,21 +6812,21 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  or not
  h9_hud_reopen                   every ARP HUD panel closed by its "X" comes
                                  back; prints how many. ARP's /menu, HUD
-                                 options, 1 runs it. H9's client.dll
+                                 options, 2 runs it. H9's client.dll
                                  (docs\H9_VGUI.txt, 10)
  h9_hud_scale up|down|reset      every H9 panel a tenth bigger or smaller
                                  (cl_h9_vgui_scale, held within 0.5 to 2.0),
                                  or back to 1.0; prints the new value. ARP's
-                                 /menu, HUD options, 2 to 4 run it. H9's
+                                 /menu, HUD options, 4 to 6 run it. H9's
                                  client.dll
  h9_text_scale up|down|reset     the text a tenth bigger or smaller
                                  (cl_h9_fontscale, held within 0.5 to 3.0), or
                                  back to 0 (automatic); prints the new value.
-                                 ARP's /menu, HUD options, 6 to 8 run it. H9's
+                                 ARP's /menu, HUD options, Text size. H9's
                                  client.dll
  h9_hud_toggle                   cl_h9_arphud 1 to 0 (the server's text HUD)
                                  and back; a server cannot set a client's cl_
-                                 cvar, so ARP's /menu, HUD options, 5 runs
+                                 cvar, so ARP's /menu, HUD options, 7 runs
                                  this. H9's client.dll
  _h9arphud                       1 while this game draws Apollo RP's HUD as
                                  panels (cl_h9_arphud 1 and cl_h9_vgui 1), else
@@ -7109,6 +7220,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  h9_upscale_sharp 0 to 1         how strongly h9_upscale sharpens (0.84): 0
                                  none, 1 the strongest; 0.84 is AMD's own
                                  recommended value. Live; saved in opengl.cfg
+ h9_chatmax <bytes>              how much the chat line takes: the game sets it
+                                 while the line is open to what is sent, so
+                                 nobody types more than arrives. 0: as many as
+                                 fit in it (255). Not saved. H9's engine
  h9_chatraise <pixels>           how far the chat line (the say: line, opened
                                  with the chat key) is raised, clear of the
                                  team box and the health box in the lower
@@ -7129,11 +7244,36 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  px at 1080); TS's own notices stand beneath
                                  the panels at the top (0)
  cl_h9_vgui_mouse 0|1            while the cursor is up (M, I, an ARP salesman's
-                                 menu), a double-click on a menu's choice or a
+                                 menu), a click on a menu's choice or a
                                  panel's button picks it as its number key
-                                 would; one click only marks it (1). 0: only
-                                 the title boxes take clicks, and no menu
-                                 brings the cursor up. Saved. H9's client.dll
+                                 would (1). 0: only the title boxes take
+                                 clicks, and no menu brings the cursor up.
+                                 Saved. H9's client.dll
+ cl_h9_menu_doubleclick 0|1      1: a click there only marks the choice, and a
+                                 second one picks it; 0: one click picks (0).
+                                 Saved. H9's client.dll
+ h9_mouse                        frees the mouse, to click the boxes of the
+                                 windows and HUD panels, and gives it back to
+                                 the game the next time. N does it in Roleplay
+                                 and Adventure while N is bound to nothing;
+                                 Options, Controls lists it as "Free the
+                                 mouse". H9's client.dll
+ h9_arp_radar 0|1             the radar of Roleplay and Adventure at the top
+                                 left, where the server has one (1). The mouse
+                                 moves it as it does H9's other windows.
+                                 Saved. H9's client.dll
+ h9_arp_radar_size <12-40>    its size, in percent of the screen's height
+                                 (20). Saved. H9's client.dll
+ h9_arp_radar_range <300-8000> the units from its middle to its rim (1500).
+                                 Saved. H9's client.dll
+ h9_arp_radar_rotate 0|1      1: it turns with you, ahead is up (1); 0: north
+                                 is up. Saved. H9's client.dll
+ h9_arp_radar_toggle             switches that radar off and on: M, HUD options,
+                                 Radar on/off. H9's client.dll
+ cl_h9_usehint 0|1               beside the crosshair stands what your use key
+                                 does with what you look at, "Press E to use"
+                                 (1); 0: only the server's own texts say it.
+                                 Saved. H9's client.dll
  cl_h9_npc_cursor 0|1            a menu that asks for the mouse (an ARP
                                  salesman's, arp_npc_cursor) brings the cursor
                                  up while it is open (1); 0 keeps it keys-only.
@@ -7613,6 +7753,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       st_tool_weapon says. Left click held builds
                                       up or repairs a building of your side,
                                       right click whacks with it
+ h9_bot_torch              1          1: Strategy's bots build and repair with the
+                                      Sapper's Torch in their hands, and take the
+                                      weapon they held back when they are done or
+                                      an enemy comes; 0: with whatever they hold
  h9_buildkit               1          the same for Strategy's construction kit
                                       (weapon 48): h9_st_ maps only; st_loadout
                                       gives it to the commander and the Combat
@@ -7642,7 +7786,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  h9_matchkits              0          set by ts_matchmode as a map of the match
                                       mode loads (not one for you to set): its
                                       Engineers hold the turret and the pads as
-                                      weapons 50 and 53 there. 0 again when their
+                                      weapons 50 and 53 there; on a roleplay or
+                                      adventure map with ARP_H9Turrets the faction
+                                      turret and transporter are. 0 again when their
                                       models are not on the server
  h9_mechrocket             1          present and 1 when the game library has the
                                       Mech rocket launcher (weapon 41), so a
@@ -8178,8 +8324,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       side it belongs to, and they attack it
  tsm_kit_weapons           1          the Engineer's turret and transporter
                                       pads are weapons in his hands, placed
-                                      with a click; 0: by .turret and
-                                      .transporter alone
+                                      with a click, and so are Apollo RP's
+                                      faction turret and transporter; 0: by .turret
+                                      and .transporter (an item's use) alone
  tsm_turret_per_team       2          standing at once per side
  tsm_turret_hp             400        its health
  tsm_turret_resist         0.5        share of each hit its armour turns aside
@@ -8377,6 +8524,12 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       they only fight [cfg: line commented out]
  tsm_briefcase_bots        0          how many bots a ctb_ or ctf_ map gets (the match
                                       mode stays out there); 0 none [cfg 0]
+ tsm_rp_weapons            1          what TS's buy menu gives, unpaid at each spawn,
+                                      on a roleplay map while Apollo RP runs: 1
+                                      nothing, 2 blades, 3 pistols too, 4 rifles too
+                                      (2 and up let the heaviest weapons through), 0
+                                      every weapon. Shops, items, jobs and bots do not
+                                      go through it [cfg 1]
  tsm_handoff               1          1: a player's use key on a bot of his own side that
                                       carries the uplink, a flag or TS's briefcase makes
                                       it let go (a bot cannot type dropflag); 0: a bot
@@ -8769,6 +8922,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       map, whatever tsm_block_buy says
  st_loadout_open_death     1          1: the window opens after a death
  st_loadout_open_spawn     1          1: the window opens at a spawn
+ st_loadout_open_join      1          1: the window opens on its Loadout tab
+                                      as a player joins a side
  st_loadout_spawn_window   5          seconds after a spawn in which a changed
                                       kit goes on at once
  st_loadout_armory_range   256        units from an Armory to change the kit at
@@ -8982,7 +9137,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_tower_spread           2.0        a round's cone, degrees (half angle)
  st_tower_vehicles         1          1: it shoots manned enemy buggies,
                                       trucks and helicopters
- st_tower_armour           0          1: tanks and other armour too
+ st_tower_armour           1          1: tanks and other armour too, when no man
+                                      is in reach (its rounds do a tenth to them,
+                                      but hit whoever stands in a hatch)
  st_tower_trail_every      2          draw one round in this many
  st_aa_tower_max           2          Anti-Air Towers a side
  st_aa_tower_reload        8          seconds between their missiles
@@ -9148,6 +9305,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_menu_tap               0.3        a press of E shorter than this is a tap
                                       (on a building, a frame or a node; on a
                                       teammate or a unit any press opens it)
+ st_look                   1          Strategy: a plate about whoever the
+                                      crosshair is on (one of your side: health
+                                      and more; an enemy: name, class, side)
+ st_look_enemy_range       1200       units from which an enemy's plate comes
+                                      up; 0: never
  st_menu_rate              12         menu commands a player's game may send
                                       a second
  st_map_pings              4          pings a player may make on the Strategy
@@ -9210,6 +9372,12 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
 
  st_vehicles               1          0: the plugins spawn and track no
                                       vehicle
+ st_dev_h9admin            1          1: the test commands (amx_st_vehicle,
+                                      amx_st_credits ...) are for havoc9.org's
+                                      own admins and the server's console alone;
+                                      0: for the server's own admins (users.ini)
+                                      and the host. Protected: amx_cvar changes
+                                      it only for one with the rcon right
  st_veh_steal              0          1: the enemy may climb into a side's
                                       vehicles (8.2)
  st_gunship                1          0: no gunship is made (8.16)
@@ -9833,7 +10001,9 @@ st_side4_picture          ""         the same, side 4
  h9_radio_ambient          1          1: the plugin drives the ambient rotation
                                       (needs h9_radio 1). 0: ts_matchmode does
  h9_radio_default          (empty)    the station tuned for a joining player
- h9_radio_volume           0.8        MP3volume set on the client
+ h9_radio_volume           0          0: a player's own MP3Volume is left alone.
+                                      Above 0 (to 1.0): every track sets his
+                                      MP3Volume to this
 
  ATTACHMENTS  (h9_attachments.amxx)
  h9_attachments            1          1: /attachment changes the attachments of
@@ -10062,6 +10232,9 @@ st_side4_picture          ""         the same, side 4
  tsrp_roambots_shove       0          1: a bot you shove attacks you, unless it
                                       is of your own faction; two Proletarians
                                       count as strangers; 0: never [cfg 1]
+ tsrp_roambots_shoves      2          so many shoves of the same player within a
+                                      minute until it attacks him; those before
+                                      only push it. 1: the first one [cfg 2]
  tsrp_roambots_halt        0          percent chance, in each second, that a bot
                                       of the Republic near you stops you and
                                       searches you; 0: no searches. It needs
@@ -10140,7 +10313,8 @@ st_side4_picture          ""         the same, side 4
  fc_enabled                1          float chat on: typing bubbles and words over
                                       heads; 0 off for everyone
  fc_range                  1100       how far away a talker's words still show: a line
-                                      is hidden past it, whatever is left of its hold
+                                      is hidden past it, whatever is left of its hold;
+                                      a shout (Apollo RP's /shout) twice as far
  fc_hold                   5.0        seconds a line stays over a head, and 0.04
                                       more for each character of it
  fc_rise                   24.0       how far above the eyes the bubble sits
@@ -10153,7 +10327,7 @@ st_side4_picture          ""         the same, side 4
  fc_scale                  0.20       the bubble's size
  fc_red, fc_green,         150, 215,  the hudmessage words' colour (a client
  fc_blue                   255        that draws the words itself uses the H9
-                                      panels' colours)
+                                      panels' colours); a shout is yellow everywhere
  fc_y_tweak                1.0        the hudmessage words' height on a screen
                                       that is not 4:3
  fc_self                   0          1: every player is sent his own words
@@ -10175,6 +10349,10 @@ st_side4_picture          ""         the same, side 4
                                       is drawn over the speaker's head in RED, as
                                       well as shown in chat by ARP, for a game
                                       that draws the words (h9_floatchat_bubble 1)
+                                      There a line that starts with // (local, out
+                                      of character) stands over the head with
+                                      (LOOC) above it, for who is in talking
+                                      range; no voice says it
  h9_floatchat_hud          1          0: a client that cannot draw the words
                                       itself is sent none
  h9_floatchat_typing       1          0: the typing bubble sprite is never shown
@@ -10388,7 +10566,8 @@ st_side4_picture          ""         the same, side 4
      For looking for faults: each step of the radio's connection in the console; what the welcome page does, in h9_motd_debug.log.
 
  msscript_soundlog <0|1>   (cvar, default 0)
-     For looking for faults: every sound a monster's script starts or stops, in the server's console.
+     For looking for faults: every sound a monster's script starts or stops, in the server's console, with how far it
+     carries, and each player who gets it with his distance.
 
  On the driver's side (H9's client.dll; the default is in brackets):
 
@@ -10490,35 +10669,63 @@ st_side4_picture          ""         the same, side 4
                                       other clash and neither is hurt
  h9_blade_quick            0.2        held no longer than this it is a quick
                                       cut
- h9_blade_quick_damage     0.3        times the katana's damage a quick cut does; it
+ h9_blade_quick_damage     0.15       times the katana's damage a quick cut does; it
                                       grows from there with the time held
  h9_blade_full             0.6        seconds the key is held for the hardest
                                       cut
+ h9_blade_tire             1.5        seconds a cut can be held at its hardest. After
+                                      that it gets weaker, a second later it is a
+                                      quick cut, and it costs h9_blade_cost_tire.
+                                      0: it can be held for ever
  h9_blade_charge           1.6        times the katana's damage that one does
  h9_blade_arc              120        degrees in front of him a guard covers
  h9_blade_perfect          0.2        a guard raised no longer ago than this
                                       blocks for h9_blade_cost_perfect
+ h9_blade_mirror           0          1: in the Duel mode the opposite guard blocks
+                                      too, and is a perfect block when it is just
+                                      in time: a cut from above or below is stopped
+                                      up or down, one from a side left or right.
+                                      0: only the side the cut comes from. Works
+                                      at once
  h9_blade_cost_quick       8          stamina (of 100) a quick cut costs
  h9_blade_cost_charged     15         stamina a held cut costs
  h9_blade_cost_guard       3          stamina raising the guard costs
  h9_blade_cost_hold        5          holding it, for each second
- h9_blade_cost_feint       12         turning a raised cut into a guard
- h9_blade_cost_block       8          blocking a quick cut or a knife
- h9_blade_cost_block_charged  14      blocking a held cut
- h9_blade_cost_perfect     -8         blocking just in time; below 0 it gives stamina
+ h9_blade_cost_tire        15         holding a cut too long (h9_blade_tire), for each
+                                      second
+ h9_blade_cost_feint       20         turning a raised cut into a guard
+ h9_blade_cost_block       4          blocking a quick cut or a knife
+ h9_blade_cost_block_charged  7       blocking a held cut
+ h9_blade_cost_perfect     -25        blocking just in time; below 0 it gives stamina
                                       back
+ h9_blade_kill             100        stamina a kill gives back in the Duel mode, at
+                                      most up to full. 0: none
  h9_blade_cost_blocked     33         to him whose cut was blocked, instead of
                                       the cut's own price
- h9_blade_cost_clash       10         to each of two whose cuts met, instead of
+ h9_blade_cost_clash       0          to each of two whose cuts met, instead of
                                       the cut's own price
  h9_blade_cost_auto        1.5        times the price of a block whose side the
                                       player's game picked (cl_h9_blade_block 3)
  h9_blade_rest             0.6        seconds after a cut before the stamina
                                       refills (15 a second, TS's own)
+ h9_blade_walk             1          stamina comes back faster to whoever walks,
+                                      stands or crouches, and not at all to
+                                      whoever runs or jumps: 1 in the Duel mode,
+                                      2 in every mode, 0 never
+ h9_blade_refill_walk      2          times the 15 a second while he walks
+ h9_blade_refill_run       0          and while he runs
  h9_blade_kick_wait        3          seconds from one jump kick that hits to the
                                       next, with a katana or a knife in the hands
                                       and h9_blade 1. 0: The Specialists' own 0.7.
                                       Kicks with bare hands and jumps are as ever
+ h9_story_jumpkick         0          0: on a roleplay or adventure map a jump
+                                      alone kicks no player, bot or NPC, and
+                                      neither does a back flip (jump twice,
+                                      standing); with an attack button held as
+                                      well it does. 1: The Specialists' own:
+                                      whoever holds jump with a weapon in his
+                                      hands kicks who is in front of him, as on
+                                      every other map
  h9_blade_bot_parry        50         percent of the blades raised at a bot
                                       that it guards against on the right side,
                                       when it guards
@@ -10544,6 +10751,10 @@ st_side4_picture          ""         the same, side 4
 
  h9_healfx                 1          the light and the crosses about a player who is
                                       being healed; 0: none
+ h9_bot_work <bot> <entity>           a plugin says it as a stroke of this bot's
+                                      work on the building, vehicle or sentry
+                                      counted: it is shown at it with the torch
+                                      (h9_bot_torch)
  h9_heal_npc <entity>                 a plugin says it as a player heals this NPC: it
                                       has the light too. Not typed
 
@@ -10573,9 +10784,9 @@ st_side4_picture          ""         the same, side 4
  group room with all who chose it. There anybody may fight anybody with katana or fists, and nothing of
  it counts; the bots walk about and strike only at who has struck them. A katana that is dropped or
  knocked away stays gone until the next duel or respawn.
- 29 duels at once, on up to 128 slots; a 30th pair is told to wait. A duel is fought in its square:
- who leaves it brings both back to their marks ("Stay in the battle"), their health as it is. A
- hot spring heals nobody who is in a duel, and the use key does not shove here (h9_shovemod).
+ 29 duels at once, on up to 128 slots; a 30th pair is told to wait. Duellists may go anywhere on the
+ map; with duel_bounds 1 a duel is fought in its square, and who leaves it brings both back to their
+ marks ("Stay in the battle"), their health as it is. A hot spring heals nobody who is in a duel, and the use key does not shove here (h9_shovemod).
 
  The scoreboard counts duels won and lost. Between two proven players a duel counts for the career
  too (docs\H9_COMPETITIVE.txt, 8a). Bots wear the player models of The Specialists 3.0 itself; a player
@@ -10589,6 +10800,9 @@ st_side4_picture          ""         the same, side 4
                                       somebody plays
  duel_countdown            10         seconds from the yes to the fight
  duel_limit                180        seconds after which a duel is a draw, 0 never
+ duel_bounds               0          1: a duel has bounds, the map's square: who
+                                      leaves it brings both back to their marks.
+                                      0: duellists may go anywhere. Works at once
  duel_bot_scores           0          1: a duel with a bot in it counts on the
                                       scoreboard too. 0: only duels between two
                                       players do, and bots stay at 0 won, 0 lost
@@ -10614,6 +10828,17 @@ st_side4_picture          ""         the same, side 4
                                       a Duel map. Bots never do there, nor anywhere
                                       with nopowerup 1. The specialist duel has its
                                       kung fu either way
+
+ The katana's stamina and guards have cvars of their own, h9_blade_*, in the list of the katana above. These
+ are the ones that a Duel server may want to change; each works at once:
+   h9_blade_mirror 0         1: a guard on the opposite side blocks as well
+   h9_blade_kill 100         the stamina that a won fight gives back
+   h9_blade_walk 1           walking brings stamina back faster, running none:
+                             h9_blade_refill_walk 2, h9_blade_refill_run 0
+   h9_blade_tire 1.5         seconds until a raised cut gets weaker and costs
+                             stamina, h9_blade_cost_tire 15 a second
+   h9_blade_cost_feint 20, h9_blade_cost_block 4, h9_blade_cost_block_charged 7,
+   h9_blade_cost_perfect -25, h9_blade_cost_clash 0, h9_blade_quick_damage 0.15
 
 
  GORE  (the game library; server.cfg or the server console)
@@ -10680,6 +10905,11 @@ st_side4_picture          ""         the same, side 4
                                       thirds; at least 1. mp.dll
  h9_corpse                 15         the same on every other map (TS's own
                                       was 10); at least 1. mp.dll
+ h9_usehint                1          1: the games are told what the use key
+                                      does with a map's own doors and buttons,
+                                      chargers, mounted guns and weapons on the
+                                      ground ("Press E to use"). 0: they are
+                                      not. mp.dll
  h9_ragdoll                1          1: the players' games may show the bodies as
                                       ragdolls (their cl_h9_ragdoll). 0: none on
                                       this server; bodies already falling stop
@@ -10751,8 +10981,10 @@ st_side4_picture          ""         the same, side 4
  For the host, to try it out (the server's console, his own console in a game he
  hosts, or rcon; players and admins cannot use them):
  h9_weather_info           (command)  the place, the season and the weather now
- h9_weather_set <kind|auto> [minutes] (command) this weather for so long; auto ends
-                                      it. The kinds are those of h9_weather_force
+ h9_weather_set <kind|auto> [minutes] (command) sets the weather by hand, for so many
+                                      minutes (none given: until the map ends): clear,
+                                      overcast, fog, drizzle, rain, storm, lightsnow,
+                                      snow, blizzard, sandstorm, acidrain; auto ends it
  h9_weather_map <name|auto> [lock]    (command) the weather a map's script asks for,
                                       for about 20 minutes, with lock for good
  h9_weather_debug          0          1: every change goes to the log

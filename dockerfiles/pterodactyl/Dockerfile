@@ -17,7 +17,7 @@
 # and not Debian 11. See ../Dockerfile for the full explanation.
 FROM debian:bookworm-slim
 
-ARG H9_BUILD=1.75e
+ARG H9_BUILD=1.76
 LABEL org.opencontainers.image.title="HAVOC 9 dedicated server (Pterodactyl)" \
       org.opencontainers.image.version="${H9_BUILD}" \
       org.opencontainers.image.source="https://github.com/2cwldys/HAVOC-NINE"

@@ -22,6 +22,8 @@
 #include <string.h>
 #include <stdio.h>
 
+extern bool g_iVisibleMouse; // inputw32.cpp: the cursor is up
+
 namespace
 {
 inline int H9Min(int a, int b) { return a < b ? a : b; }
@@ -1048,6 +1050,7 @@ void CH9MenuPanel::DrawV2(cmdui::Ui& ui)
 	getPos(px, py);
 	getSize(wide, tall);
 	h9panel::Painter p(ui);
+	p.live = g_iVisibleMouse;
 	const bool roll = RollBox(x0, y0, x1, y1);
 	p.Menu(m_Def, m_Fit, px, py, wide, tall, m_iRowHot, m_iRowMarked, m_bRolled, roll ? px + x0 : px + wide - m_Fit.padX);
 	if (roll)
@@ -1487,6 +1490,7 @@ void CH9ServerPanel::DrawV2(cmdui::Ui& ui)
 
 void CH9Surface::DrawTitleBoxesV2(h9panel::Painter& p)
 {
+	p.live = g_iVisibleMouse;
 	int px, py, x0, y0, x1, y1;
 	getPos(px, py);
 	for (int b = TB_CLOSE; b <= TB_ROLL; b <<= 1)

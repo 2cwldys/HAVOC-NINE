@@ -16,6 +16,7 @@ Windows you open
   tools\weaponmodel_gui     the three models of a weapon (v_, p_, w_) from any weapon mesh, placed into the hands by
                             hand                                              README.txt, CLI.txt; docs\ADDING_A_WEAPON.txt
   tools\model_generator     a player model from a front and a back picture    README.txt, CLI.txt; docs\MODEL_GENERATOR.txt
+  tools\cvar_agent          ask about a cvar in plain words, and change it     README.txt; AGENTS.md (MCP)
   tools\bmp_generator       a model's textures from pictures of a character   README.txt, CLI.txt; docs\CHARACTER_FROM_PICTURES.txt
   tools\upscaler_gui        larger textures from pictures, maps and WADs      README.txt, CLI.txt; docs\HD_TEXTURES.txt
   tools\radar_maker         a map's overview for the Strategy radar, minimap and MAP tab (gfx\overviews\<map>.spr and

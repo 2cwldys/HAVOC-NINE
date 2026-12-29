@@ -174,7 +174,7 @@ void CHudTSAmmo::Think()
 		extern float g_flClientSlow; // ts_powerup_hud.cpp — the eased local slow factor
 		float dt = (float)gHUD.m_flTimeDelta * (g_flClientSlow < 0.01f ? 0.01f : g_flClientSlow);
 		if (m_flMeleeBar >= -0.001f)
-			dt *= 15.0f;
+			dt *= 15.0f * H9Blade_Refill();
 		m_flMeleeBar += dt;
 		if (m_flMeleeBar > 100.0f)
 			m_flMeleeBar = 100.0f;

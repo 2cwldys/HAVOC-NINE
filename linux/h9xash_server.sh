@@ -116,9 +116,15 @@ if [ -f p2p.ini ]; then
 	fi
 fi
 
+# The engine starts the first +map of its command line and ignores the others: a +map given to this script replaces the default.
+map_args=(+map h9_te_neuropolis)
+for a in "$@"; do
+	case ${a,,} in +map) map_args=() ;; esac
+done
+
 # 128 slots are built in; 64 is the default (docs/PLAYER_LIMIT_128.txt)
 server_args=(-game ts -console -log -num_edicts 4096 "${port_args[@]}" +ip 0.0.0.0 \
-	+mp_teamplay 1 +sv_lan 0 +maxplayers 64 +map h9_te_neuropolis +hostname "HAVOC 9 TEAM ELIMINATION" "$@")
+	+mp_teamplay 1 +sv_lan 0 +maxplayers 64 "${map_args[@]}" +hostname "HAVOC 9 TEAM ELIMINATION" "$@")
 
 if [ "$p2p_ours" = 1 ]; then
 	# not exec: the helper this run started is stopped when the server ends; a signal for this script goes on to the server

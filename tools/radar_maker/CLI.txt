@@ -5,6 +5,8 @@ The window's work without the window: the same code (core\overview.py), the same
 
     h9radar make <map.bsp | map.map> [more maps] [options]
     h9radar <maps> [options]                   the same (h9radar.exe, the console program, only)
+    h9radar describe <map> [--json] [--at x,y,z] [--places <file>]
+                                               the map in words: below
     h9radar --check                            what it found (numpy, Pillow, tkinter, the game folder), then exit
     h9radar --selftest                         make, draw and check two small maps and a .map, then exit (0 = passed)
 
@@ -25,8 +27,9 @@ OPTIONS
     --interiors           the cutaway (the default for a .bsp): the highest floor players reach under a roof, walls as dark lines,
                           roofs as a light veil with their edges
     --roofs               the map as from the sky
-    --floors              also <map>_level0.png, _level1.png ...: one picture per storey players reach (0 the lowest)
-    --level <n>           the sprite shows storey n instead of the cutaway
+    --floors              also one picture per level, 0 the lowest, at most 8: <map>_l0.spr, _l1.spr ... with <map>.lvl for the
+                          game, <map>_level0.png, _level1.png ... to look at
+    --level <n>           the sprite shows level n instead of the cutaway
     --edge <units>        half the square's side (default: the map's extent and a margin)
     --centre <x,y>        the square's middle (default: the map's middle); --centre origin is 0,0, which a client older than the
                           centre line needs (README.txt, section 6)
@@ -38,8 +41,19 @@ OPTIONS
     --wad <file|folder>   more WADs to take textures from (may be repeated)
     --name <name>         the files' name (one map only)
 
+DESCRIBE
+    h9radar describe <map.bsp>    prints the map's size, its levels with their heights, which level lies over which and by how much,
+                                  how one gets from one to another (ladders, lifts, teleports, stairs), and the named places of the
+                                  map's entities on their level. For an Apollo RP map the zones, shops, gates and docks of
+                                  configs\arp\maps\<map> are found by themselves and named too.
+    --at <x,y,z>                  only this spot: its level, every floor over and under it, and the places nearest to it
+    --places <file>               more places: an .ini or a list of "name x y z" lines
+    --json                        the same as data, for a program
+    AGENTS.md explains how to work with it. A large map takes about 20 seconds.
+
 EXAMPLES
     h9radar make C:\game\ts\maps\ts_metro.bsp
     h9radar make H9XASH\ts\maps\h9_st_mymap.bsp --install
     h9radar make mymap.map --style tactical --size 2048 --out C:\temp\radar
+    h9radar describe H9XASH\ts\maps\h9_tsrp_hive.bsp --at -795,1900,-259
     h9radar make mymap.bsp --floors --level 1

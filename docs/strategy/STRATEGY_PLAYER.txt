@@ -61,7 +61,7 @@ Class caps per side apply (for example Engineer 6, Marksman 3, Heavy 4, Recon 4)
 
 A changed kit takes effect at your next spawn, at once while you stand at an Armory (or in your base in the lobby), and at a
 Barracks only in the first 5 seconds after you spawn there. A class picked before the match is in play (lobby, vote,
-countdown) goes on at once; later, at an Armory or at your next spawn. .class opens the Loadout tab; the match mode's own
+countdown) goes on at once; later, at an Armory or at your next spawn. The Loadout tab opens as you join a side, and with .class; the match mode's own
 class menu never shows on a Strategy map. You always have a class: your last one where your side has room, else Assault.
 .ready does nothing here: the lobby starts the match when its time is up.
 The full kit tables are STRATEGY.txt section 10.
@@ -216,7 +216,7 @@ The enemy can never enter your side's vehicles. The full table is STRATEGY_VEHIC
    at what it sees: the gunner's own aim or the side's marks. Shells arrive 3 to 6 seconds later with a whistle 1.5 seconds
    before impact.
  * THE DEPOT. A vehicle parked on a Repair and Refit Depot is repaired (50 hp a second, free) and rearmed.
- * OPEN SEATS. The buggy's two seats are open: a rider can be shot. Riders in closed seats cannot.
+ * OPEN SEATS. The buggy's three seats are open: a rider can be shot. Riders in closed seats cannot.
  * DESTROYED. A vehicle at 0 health explodes (200 damage within 300 units) and, by default, everyone aboard dies. The wreck
    stays 60 seconds.
  * MECH WALKER. Tap E on one to climb in; your own kit is put away and returned when you climb out. Built at the factory.

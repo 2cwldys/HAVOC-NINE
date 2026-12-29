@@ -38,6 +38,7 @@
 #include <st_vff>
 #include <st_menu>
 #include <st_side>
+#include <st_botwork>   // a bot at work holds the torch
 #include <st_smoke>
 #include <h9_wear>
 
@@ -1289,6 +1290,7 @@ public nat_torch(plugin, params)
 	}
 	g_hp[t] = floatmin(g_hp[t] + get_pcvar_float(g_cv_torch) * 0.2, full);
 	set_pev(g_ent[t], pev_health, g_hp[t]);
+	St_BotWork(id, g_ent[t]);
 	if (!is_user_bot(id))
 	{
 		st_notify_progress(id, ST_LIVE_BUILD, ST_NK_BUILDING, ST_NL_INFO, floatround(g_hp[t] * 1000.0 / full), 0.5, "Repairing the sentry  %.0f / %.0f", g_hp[t], full);

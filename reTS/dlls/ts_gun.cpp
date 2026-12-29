@@ -728,13 +728,14 @@ void CTSGun::HolsterWeapon()
 // current weapon (HolsterWeapon — resets to bare hands), set the new active type, then deploy.
 // Switching therefore cancels a reload and re-plays the draw animation/delay. Type 0 (kung-fu)
 // is always selectable; any other type must be owned (the .so gates on items[type].owned).
+static bool s_torchForBot = false; // H9: while TorchForBot selects it
 void CTSGun::SelectWeapon(int type)
 {
 	if (type < 0 || type >= TSW_COUNT || type == m_weaponType)
 		return;
 	if (type != TSW_MELEE && !m_items[type].owned)
 		return;
-	if (TS_IsHeldTool(type) && NoToolInHand())
+	if (TS_IsHeldTool(type) && NoToolInHand() && !s_torchForBot)
 		return;
 
 	const int outgoing = m_weaponType;
@@ -773,10 +774,18 @@ void CTSGun::GetBetterWeapon(int exclude)
 }
 
 // H9: a bot builds, repairs and heals through the plugins with whatever it holds, so Strategy's tools (TS_IsStrategyTool) never come into
-// its hands: with one there it would stand in a fight without a gun.
+// its hands: with one there it would stand in a fight without a gun. But for the torch while it works, which goes away at the first sign
+// of a fight (h9_bottorch.cpp, TorchForBot).
 bool CTSGun::NoToolInHand()
 {
 	return m_pPlayer && (m_pPlayer->pev->flags & FL_FAKECLIENT) != 0;
+}
+
+void CTSGun::TorchForBot()
+{
+	s_torchForBot = true;
+	SelectWeapon(TSW_SAPPERSTORCH);
+	s_torchForBot = false;
 }
 
 // @ Precache__6CTSGun — faithful precaches 11 event scripts. Models for the whole
@@ -3573,6 +3582,24 @@ void TSLastInv(CBasePlayer *pPlayer)
 	pGun->SelectWeapon(pGun->m_lastType);
 }
 
+// H9: a vehicle puts his weapon away (Holster leaves him bare hands) and gives it back: what he holds, and that weapon drawn again. One he picked
+// meanwhile stays, and so does his last weapon (lastinv).
+int TSHeldType(CBasePlayer *pPlayer)
+{
+	CTSGun *pGun = GetPlayerTSGun(pPlayer);
+	return pGun ? pGun->m_weaponType : TSW_MELEE;
+}
+
+void TSDrawAgain(CBasePlayer *pPlayer, int type)
+{
+	CTSGun *pGun = GetPlayerTSGun(pPlayer);
+	if (!pGun || type <= TSW_MELEE || type >= TSW_COUNT || pGun->m_weaponType != TSW_MELEE || !pGun->IsOwned(type))
+		return;
+	const int last = pGun->m_lastType;
+	pGun->SelectWeapon(type);
+	pGun->m_lastType = last;
+}
+
 // Infinite-clip powerup hook (PlayerAddPowerUp) — multiply the held weapon's reserve.
 bool TSMultiplyClips(CBasePlayer *pPlayer)
 {
@@ -3666,6 +3693,8 @@ void CTSGun::StrategyToolUse()
 		return;
 	if (!torch && !(m_pPlayer->m_afButtonPressed & IN_ATTACK))
 		return; // the kit: once a press
+	if (torch)
+		m_pPlayer->m_TSAnim.Animate(m_pPlayer, TSA_FIRE); // the others see him aim and work, as with a gun that fires; his own view: ev_ts.cpp
 	UTIL_MakeVectors(m_pPlayer->pev->v_angle + m_pPlayer->pev->punchangle);
 	const Vector src = m_pPlayer->GetGunPosition();
 	Vector at = src;

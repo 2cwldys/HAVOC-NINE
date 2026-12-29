@@ -87,6 +87,16 @@ REPUBLIC is the law for the Proletarians, as a town's holder is in the hive. Two
    arp_h9_adventure_prole_kills    a member of the Republic or the Insurrection who kills a Proletarian player whom no side wants has killed
                                    an innocent: reputation, a strike and in the end his rank, as arp_h9_ranks_prole_kills, _innocent and
                                    _strikes say (docs\ARP_FACTIONS.txt, 1b), whatever arp_h9_mining_ffa_ranks says.
+SELF-DEFENCE (arp_h9_selfdefence 1). Who kills a Proletarian, bot or player, that struck him first has killed no innocent: no reputation
+lost, no unlawful kill, no stars, in a town and on an adventure map alike. So it is with a roaming bot that attacks him because he shoved
+it (SHOVING, below), from the shove on, though he had the first blow of the fight. A shove is no blow. Hitting somebody until he hits back is
+no defence. It lasts for the life of both. msscript's citizens and salesmen never fight, they run, so killing one costs as before.
+
+ACCIDENTS (arp_h9_accident 1). Your first light blow at somebody peaceful does nothing: a roaming bot, a citizen, a trader, a guard who is no enemy
+of yours and does not fight you. No harm, no fight, no bounty, and the chat tells you. Your next one at the same within a minute is meant and counts,
+and so does every one after it, until half a minute without any. What lands with the first (a shotgun's pellets) is part of it. An explosion
+and more than arp_h9_accident_most (60) damage at once count at once, and so does a thing thrown at a bot. Other players and enemies have nothing of this.
+
 So a Republic killer loses rank and gets no stars, an Insurrection killer gets both, and anyone else gets the stars alone. Neither rule is a
 town's: nothing of it waits for a siege, a town or its holder.
 
@@ -107,7 +117,8 @@ town's: nothing of it waits for a siege, a town or its holder.
    high ends at once.
  * At five stars with the Republic or the Insurrection its soldiers hunt you (arp_h9_hunters): they appear near you, out of sight, run to
    you and fight until you are dead. You are told once. They come in waves: kill the whole wave and you are told, the soldiers that came
-   for it leave, and the next wave comes arp_h9_hunters_again seconds later. It ends when
+   for it leave, and the next wave comes arp_h9_hunters_again seconds later. A wave that finds no place out of sight to appear is
+   tried again ten seconds later; it does not count as beaten. A dead soldier leaves his body behind. It ends when
    you die, are cuffed or jailed, put on a disguise, or have fewer than five stars.
  * A disguise hides you from all of this.
  * While you are cuffed or in jail no bot attacks you, and the faction that holds you, or has a bounty on you, cannot hurt you (it can on a
@@ -154,8 +165,10 @@ there. In a town a player-made faction holds no soldier stops anybody.
    does not help, and what else he may not have goes too. Nothing is fined twice.
  * What a patrol says is in the chat at once. With h9_tts_npcs 1 (h9_tts.cfg) it is spoken too, a line after the other; one that is out of
    date by then is not.
- * SHOVING (tsrp_roambots_shove). A bot you shove attacks you until one of you dies, when you are of another side than it, or when you are
-   both Proletarians. A bot of your own faction is only pushed.
+ * SHOVING (tsrp_roambots_shove). One shove only pushes a bot. A bot you shove again within a minute (tsrp_roambots_shoves 2) attacks you until one of you dies, when you are of another side than it, or when you are
+   both Proletarians. A bot of your own faction is only pushed. Killing a Proletarian one that fights you for it costs no reputation and no
+   stars (SELF-DEFENCE, section 1). Jumping about near a bot starts no fight: a jump kicks people only with an attack button held
+   (h9_story_jumpkick 0).
  * FOLLOW (arp_h9_follow). Say .follow (or .squad) and the living soldiers of your faction, the Republic or the Insurrection, go with you
    until you say .unfollow (or .dismiss), one of you dies, or you are not of that faction any more. Those who go with somebody else stay
    with him, and you are told how many. They stop and search nobody meanwhile. A faction that attacks you on sight does not follow you.
@@ -222,6 +235,7 @@ In configs\arp\arp.cfg:
    arp_h9_mining_ffa 0          1: the maps of configs\arp\mining_maps.ini are free for all (section 1, MINING MAPS); arp.cfg has 1
    arp_h9_mining_ffa_teamkill 1 1: within one side a blow or a kill keeps its rules there; 0: free too
    arp_h9_mining_ffa_ranks "msr"   the sides whose members still pay for innocents there: msr, ins, f, space between; "" none
+   arp_h9_selfdefence 1         1: killing a Proletarian that struck first, or that fights for a shove, costs nothing (section 1); 0: as any other
    arp_h9_adventure_prole_kills 0  1: a Proletarian player killed on an adventure map by the Republic or the Insurrection is an innocent
                                 (section 1); arp.cfg has 1
    arp_h9_adventure_prole_stars 0  1: on an adventure map the Republic puts arp_h9_wanted_civil on whoever else kills a Proletarian
