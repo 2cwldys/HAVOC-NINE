@@ -313,7 +313,7 @@ new g_paid[ST_SIDES + 1][SA_COSTS], g_paidrich[ST_SIDES + 1][SA_COSTS], g_paidmi
 new Float:g_hplace[SA_ENTS][2], Float:g_hlast[SA_ENTS], g_htimes[SA_ENTS];   // where it hung last, when, and how often there
 new Float:g_hsince[SA_ENTS], bool:g_hsaid[SA_ENTS], g_hangs[ST_SIDES + 1];   // since when a unit has not got on, and how many did not for 20 s
 // vehicles
-new Float:g_vman[ST_VEH_MAX + 1], Float:g_vfrom[ST_VEH_MAX + 1][3], bool:g_vaway[ST_VEH_MAX + 1], g_vwhy[ST_VEH_MAX + 1][5], g_vtold[ST_VEH_MAX + 1];   // standing at the base with a driver: since when, where, gone; the times it waited and for what (veh_stand)
+new Float:g_vman[ST_VEH_MAX + 1], Float:g_vfrom[ST_VEH_MAX + 1][3], bool:g_vaway[ST_VEH_MAX + 1], g_vtold[ST_VEH_MAX + 1];   // standing at the base with a driver: since when, where, gone, lines told (veh_stand)
 new Float:g_vsince[ST_VEH_MAX + 1], g_vent[ST_VEH_MAX + 1], bool:g_vrep[ST_VEH_MAX + 1], Float:g_vheld[ST_VEH_MAX + 1];
 new g_vn[ST_SIDES + 1], g_vforce[ST_SIDES + 1];
 new Float:g_vnext[ST_SIDES + 1];
@@ -5176,9 +5176,9 @@ vehicle_job(side, Float:now)
 			continue;   // else a player's to use
 		}
 		new bool:human, drv = driver_of(side, ent, human);
-		if (human)
+		if (human && (!drv || (drv <= g_maxplayers && st_seat_busy(drv))))
 		{
-			continue;   // a person's: never touched
+			continue;   // a person's, at its wheel or with a crew he called: never touched. Where he only rides, its driver goes on with his job
 		}
 		if (type == ST_VEH_SUPPLY && get_cvar_num("st_supply_ai"))
 		{
@@ -5630,7 +5630,6 @@ veh_stand(side, h, ent, type, drv, const Float:at[3], Float:now)
 		g_vman[h] = drv ? now : 0.0;
 		g_vfrom[h] = at;
 		g_vtold[h] = 0;
-		arrayset(g_vwhy[h], 0, sizeof g_vwhy[]);
 		if (flat(at, g_hpos[side]) > SA_HOME)
 		{
 			g_vaway[h] = true;
@@ -5662,8 +5661,8 @@ veh_stand(side, h, ent, type, drv, const Float:at[3], Float:now)
 			}
 		}
 	}
-	ailog(side, "vehicle %d (type %d) %s the base %d s after its driver got in: order %d, pilot %d, seats %d, soldiers %d; waited for a gunner %d, riders %d;%s", ent, type, off ? "left" : "STANDS at", stood, order, vehicle_pilot(ent),
-		pev(ent, pev_iuser2), st_riders(ent), g_vwhy[h][1], g_vwhy[h][3], line);
+	ailog(side, "vehicle %d (type %d) %s the base %d s after its driver got in: order %d, pilot %d, seats %d, soldiers %d;%s", ent, type, off ? "left" : "STANDS at", stood, order, vehicle_pilot(ent),
+		pev(ent, pev_iuser2), st_riders(ent), line);
 	g_vaway[h] = off;
 	g_vtold[h]++;
 }
@@ -9480,7 +9479,7 @@ bool:attack_with(side, e, i, f)
 bool:drive_one(side, e, i, Float:now, const Float:home[3])
 {
 	new veh = g_rarg[e], h = pev_valid(veh) ? st_vehicle_of(veh) : 0, bool:human;
-	if (!h || driver_of(side, veh, human) != e || human)
+	if (!h || driver_of(side, veh, human) != e)
 	{
 		// still on the way to it; walked out of a corner meanwhile it is told again
 		new s, order, Float:pt[3], groups;
@@ -9523,11 +9522,30 @@ bool:drive_one(side, e, i, Float:now, const Float:home[3])
 		return order_to(e, ST_ORDER_HOLD, at) == ST_ORDER_GIVEN;   // it stands while its gunner mends a track
 	}
 	pev(veh, pev_origin, at);
-	new riders = type == ST_VEH_APC ? riders_coming(side, veh, now) : 0;
-	if (StAp_VehWaits(flat(at, home) < SA_HOME, g_vman[h] > 0.0 ? floatround(now - g_vman[h]) : 0, (crew & 2) != 0 || st_gun_man(veh) > 0, gunner ? floatround(now - g_rat[gunner]) : -1, riders))
+	new bool:goes = StAp_VehGoes(flat(at, home) < SA_HOME, g_vman[h] > 0.0 ? floatround(now - g_vman[h]) : 0);   // whoever is still on his way to it
+	if (goes || st_gun_man(veh) > 0)
 	{
-		g_vwhy[h][riders > 0 ? 3 : 1]++;
-		return false;   // its gunner or men to ride are on their way: not for long
+		crew |= 2;   // no wait for a gunner: it has stood long enough, or a soldier has the gun (he takes no seat)
+	}
+	if (!(crew & 2) && gunner && now - g_rat[gunner] < (oldplan(side) ? 45.0 : 25.0))
+	{
+		return false;   // it waits for its gunner
+	}
+	if (!(crew & 2) && type != ST_VEH_ARTY && now - g_vsince[h] < (oldplan(side) ? 75.0 : 20.0) && pev_valid(veh))   // with nobody at it the vehicle lays its gun itself
+	{
+		pev(veh, pev_origin, at);
+		if (flat(at, home) < SA_HOME)
+		{
+			return false;   // new and still at the base: the next wave brings a bot for the gun
+		}
+	}
+	if (type == ST_VEH_APC && !goes && riders_coming(side, veh, now) > 0)
+	{
+		pev(veh, pev_origin, at);
+		if (flat(at, home) < SA_HOME)
+		{
+			return false;   // men are climbing in
+		}
 	}
 	if (in_second(side, e))
 	{

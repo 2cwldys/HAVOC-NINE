@@ -452,7 +452,8 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     FOOT: at most one bot of five (two at the least) sits at the wheel or the gun of a ground vehicle; soldiers drive the others, or they wait.
     Who only rides gets out 2800 units before the target, or as soon as an enemy is near. An APC stops there too in an attack on a zone: it
     carries men, its gun does not go in with them. A vehicle at the base goes 12 seconds after its driver got in, with whoever is in; whoever
-    was on his way to it goes on foot, and so does a man it does not let in within three seconds. One that should drive and stands has its own
+    was on his way to it goes on foot, and so does a man it does not let in within three seconds. With a person in one of its other seats an
+    AI driver goes on with his job; the AI leaves alone a vehicle a person drives and a crew he called. One that should drive and stands has its own
     men beside it step aside. A PERSON UNDER FIRE comes before every other call for help: one enemy within 1500 units of him
     is enough when he is alone, up to five free men within 3500 go to him, and in every phase up to four are kept for it.
     WHERE GUARDS STAND (st_ai_posts 1; compiled and its rules tested, not tried in a game): for each manned guard post (a held zone, a far barracks,

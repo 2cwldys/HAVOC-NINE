@@ -410,11 +410,8 @@ test("one of five of the bots sits at a wheel or a gun; who only rides gets out 
   assert.deepEqual([[2800, 0], [2801, 0], [9000, 1]].map(([a, f]) => !!R.StAp_RiderOut(a, f)), [true, false, true]);
 });
 
-test("a vehicle at the base goes twelve seconds after its driver got in, and waits for no gunner when its gun is manned", () => {
-  const w = (base, stood, manned, coming, riders) => !!R.StAp_VehWaits(base, stood, manned, coming, riders);
-  assert.deepEqual([w(true, 0, false, 3, 0), w(true, 11, false, 40, 0), w(true, 12, false, 3, 2)], [true, true, false]);
-  assert.deepEqual([w(true, 0, true, 3, 0), w(true, 0, true, -1, 1), w(true, 0, false, -1, 0)], [false, true, false]);
-  assert.deepEqual([w(false, 0, false, 5, 3), w(false, 0, false, 12, 0), w(false, 0, true, 5, 0)], [true, false, false]);
+test("a vehicle at the base goes twelve seconds after its driver got in, whoever is still on his way to it", () => {
+  assert.deepEqual([[true, 0], [true, 11], [true, 12], [false, 60]].map(([b, s]) => !!R.StAp_VehGoes(b, s)), [false, false, true, false]);
 });
 
 test("a rescue wave: more enemies than its own people there, three who wait, a spawn point near enough", () => {
