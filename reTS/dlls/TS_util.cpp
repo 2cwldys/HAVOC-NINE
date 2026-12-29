@@ -112,6 +112,8 @@ void TSPrecache(void)
 			PRECACHE_SOUND((char *)wi->pszFireSound);
 		if (wi->pszAltSound && wi->pszAltSound[0])
 			PRECACHE_SOUND((char *)wi->pszAltSound);
+		if (i == TSW_BREAKER)
+			PRECACHE_SOUND("h9/breaker/insert.wav"); // each shell going in (EV_TSReload, phase 9)
 	}
 
 	// 3. the post-loop fixed set

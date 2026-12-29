@@ -20,12 +20,15 @@ function carried(keys, f, centre) {
 
 /**
  * gunDef: { pivot: the point the gun turns about, mag: { bone, centre, axis (unit, up into the well) }, bolt: { bone, axis },
- *   trigger: { bone, pivot }, holds: { name: { on, m (the hand's matrix at rest) } }, grips: { name: fingers } }
+ *   trigger: { bone, pivot }, parts: { name: { bone, pivot, on } } any other moving part (a hammer, a cover, a pump, a belt's rounds),
+ *   each a carrier too: a hold may ride on it by its name, holds: { name: { on, m (the hand's matrix at rest) } }, grips: { name: fingers } }
  * clip: { name, frames, fps, loops, stance: [x,y,z] or its keys (the whole view moved: gun, hands and the "eye" carrier),
  *   base: keys as the gun's, added to them (how the gun sits when nothing happens), sway(f): the same, a function,
  *   gun: [[f, [x,y,z, pitch,yaw,roll]]], rings: [{ f: curves.ring(...), by: [x,y,z,pitch,yaw,roll] }],
  *   mag: [[f, { on, slide, by: [x,y,z], turn: [pitch,yaw,roll] }]],
- *   left: [[f, { hold, by: [x,y,z], turn: [x,y,z] own degrees }]], fingers: [[f, grip]], trigger: [[f, 0..1]], bolt: [[f, units]] }
+ *   right: as left, with holds of the right hand ("grip" is its own place on the gun), rightFingers: [[f, grip]] (no key: the donor's),
+ *   left: [[f, { hold, by: [x,y,z], turn: [x,y,z] own degrees }]], fingers: [[f, grip]], trigger: [[f, 0..1]], bolt: [[f, units]],
+ *   parts: { name: [[f, { on, by: [x,y,z], turn: [pitch,yaw,roll] }]] } (about the part's pivot, riding on "gun" if nothing is said) }
  */
 export function play(rig, gunDef, clip) {
   const gunKeys = clampedKeys(clip.gun ?? [[0, [0, 0, 0, 0, 0, 0]]]);
@@ -35,6 +38,7 @@ export function play(rig, gunDef, clip) {
   const trigKeys = clampedKeys(clip.trigger ?? [[0, 0]]);
   const grips = {};
   const gripOf = (n) => (grips[n] ??= fingersOf(rig, "L", gunDef.grips[n]));
+  const rightGrip = (n) => fingersOf(rig, "R", n ? gunDef.grips[n] : null);
   const fingerKeys = clip.fingers ?? [[0, "guard"]];
   const { mag, holds } = gunDef;
   const frames = [], facts = [];
@@ -52,18 +56,27 @@ export function play(rig, gunDef, clip) {
       magNow = carried((clip.mag ?? [[0, {}]]).map(([kf, k]) => [kf, key(k)]), f, mag.centre);
       carriers.mag = magNow;
     }
+    for (const [name, p] of Object.entries(gunDef.parts ?? {})) {
+      const key = (k) => mul34(carriers[k.on ?? p.on ?? "gun"], mul34(move(k.by ?? [0, 0, 0]), turnAbout(k.turn ?? [0, 0, 0], p.pivot)));
+      carriers[name] = carried((clip.parts?.[name] ?? [[0, {}]]).map(([kf, k]) => [kf, key(k)]), f, p.pivot);
+    }
     const handKey = (k) => {
-      const h = holds[k.hold];
+      const h = k.hold === "grip" ? { on: "gun", m: rig.arms.R.restHand } : holds[k.hold];
       return mul34(mul34(carriers[h.on], move(k.by ?? [0, 0, 0])), mul34(h.m, ownTurn(k.turn ?? [0, 0, 0])));
     };
     // the hand's palm, not its wrist, is what is eased: a hand turns about what it holds
     const left = carried((clip.left ?? [[0, { hold: "guard" }]]).map(([kf, k]) => [kf, handKey(k)]), f, [0, -2.6, -0.4]);
-    let i = 0;
-    while (i < fingerKeys.length - 1 && fingerKeys[i + 1][0] <= f) i++;
-    const [f0, g0] = fingerKeys[i], next = fingerKeys[i + 1];
-    let fingers = gripOf(g0);
-    if (next) { const u = Math.max(0, (f - f0) / (next[0] - f0)); fingers = mixFingers(fingers, gripOf(next[1]), u * u * (3 - 2 * u)); }
-    const right = fingersOf(rig, "R", null);
+    const rightHand = clip.right ? carried(clip.right.map(([kf, k]) => [kf, handKey(k)]), f, [0, -2.6, -0.4]) : null;
+    const gripAt = (keys, of) => {
+      let i = 0;
+      while (i < keys.length - 1 && keys[i + 1][0] <= f) i++;
+      const [f0, g0] = keys[i], next = keys[i + 1];
+      if (!next) return of(g0);
+      const u = Math.max(0, (f - f0) / (next[0] - f0));
+      return mixFingers(of(g0), of(next[1]), u * u * (3 - 2 * u));
+    };
+    const fingers = gripAt(fingerKeys, gripOf);
+    const right = gripAt(clip.rightFingers ?? [[0, null]], rightGrip);
     const pull = trigKeys(f);
     if (pull) {
       const [, a, b] = rig.arms.R.fingers[1];
@@ -73,9 +86,10 @@ export function play(rig, gunDef, clip) {
     }
     const parts = {};
     if (mag) parts[mag.bone] = mul34(inverse34(gun), magNow);
+    for (const [name, p] of Object.entries(gunDef.parts ?? {})) parts[p.bone] = mul34(inverse34(gun), carriers[name]);
     if (gunDef.bolt) parts[gunDef.bolt.bone] = move(gunDef.bolt.axis.map((v) => v * boltKeys(f)));
     if (gunDef.trigger) parts[gunDef.trigger.bone] = turnAbout([-14 * pull, 0, 0], gunDef.trigger.pivot);
-    const made = frameOf(rig, { gun, left, parts, fingers: { ...right, ...fingers } });
+    const made = frameOf(rig, { gun, left, right: rightHand, parts, fingers: { ...right, ...fingers } });
     frames.push(made.values);
     facts.push({ ...made.said, gun, mag: magNow, left });
   }
