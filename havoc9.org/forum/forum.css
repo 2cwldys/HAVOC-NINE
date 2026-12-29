@@ -858,6 +858,11 @@ a.forum-author-name:hover {
   vertical-align: top;
 }
 
+.panel-table .forum-act { white-space: nowrap; }
+
+/* an abbreviation: not "Ck names" */
+.panel-tabs button[data-tab="cknames"] { text-transform: none; }
+
 .panel-table th {
   color: var(--text-muted);
   font-size: 0.7rem;
