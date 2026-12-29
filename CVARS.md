@@ -552,7 +552,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `st_move_crawl` | `60` | units a second, lying | server library |
 | `st_move_crouch` | `0.75` | times an army gun's cone and kick, crouched and still | server library |
 | `st_move_pause` | `1.2` | seconds from getting up until he can lie down again | server library |
-| `st_move_prone` | `0.55` | (no description yet) | server library |
+| `st_move_prone` | `0.55` | times an army gun's cone and kick, lying and still | server library |
 | `st_move_rest` | `8` | seconds until all of it is back | server library |
 | `st_move_run` | `260` | units a second, class speed 1.00 | server library |
 | `st_move_sprint` | `365` | the same, sprinting | server library |
@@ -560,6 +560,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `st_parachute` | `1` | 0: no parachutes (docs\STRATEGY.txt 8.24) | server library |
 | `st_parachute_height` | `400` | units under the feet it needs to open | server library |
 | `st_parachute_speed` | `200` | units a second one falls under it | server library |
+| `st_reach` | `1` | Strategy: 1: sniper rifles' rounds carry 32768 units, rifles' and machine guns' 16384; 0: TS's 8192 (docs\STRATEGY.txt 10.2m) | server library |
 | `st_slowmotion` | `0` | 1: a kill on a Strategy map gives TS's slow motion, blur and streak powers, as in the other modes; 0: the battle runs at one speed | server library |
 | `st_tank_blast` | `1` | how strongly a Strategy tank's or artillery piece's shot lifts what lies on the ground under its muzzle (snow, puddles, sand, dust), drawn by each player's game: 1 as built, up to 2.5, 0 off (then st_vfx_ground's clouds) (docs\STRATEGY.txt 8.12) | server library |
 | `st_tower_man_hp` | `100` | health of the soldier at a tower's gun | server library |

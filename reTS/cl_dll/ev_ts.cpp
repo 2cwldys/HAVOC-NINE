@@ -57,6 +57,8 @@
 #include "h9_farfire.h"
 #include "h9_aimview.h" // H9 Strategy: how far a gun is aimed
 #include "../common/h9_aim.h"
+#include "../common/h9_reach.h"
+#include "h9_strategy_hud.h" // H9Strategy_OnMap
 #include "../common/h9_gunflash.h"
 #include <string.h>
 #include <math.h>
@@ -620,7 +622,7 @@ static int TS_SmartBend(int idx, const Vector& src, const Vector& dir, float tra
 //    path, by the damage (x 8 for caliber 3), swirling for calibers 5, 8 and 13;
 //  - each pellet k = 1..pellets turns the aim by a seeded angle (seed + k, -pi..pi) and radius
 //    1 - u^3 (u seeded seed + k + 1, 0..the caliber's flMult) in the right/up plane scaled by the
-//    spread, and goes the caliber's iMaxTravel. With realbullet on or this client slowed it is handed
+//    spread, and goes the caliber's iMaxTravel (H9: farther on a Strategy map, common/h9_reach.h, as do the 4096s). With realbullet on or this client slowed it is handed
 //    to the client bullet simulation; else it is traced (PM_STUDIO_BOX, the shooter not solid) and a
 //    hit lays its impact and decal and leaves range multiplier x damage x the caliber's flFactor2;
 //  - if that is over 5 (and the mode is not 1, and nothing was handed on), the last pellet goes on up
@@ -635,11 +637,13 @@ static void TS_FireCore(int idx, const Vector& fwd, const Vector& right, const V
 	event_api_t* ev = gEngfuncs.pEventAPI;
 	const bool real = TSBullets_RealBullet();
 	const s_ammo_info* ai = get_ammo_info(caliber);
+	const bool far_ = H9Strategy_OnMap(); // H9: a rifle's round goes on past TS's 8192 there, as on the server (common/h9_reach.h)
+	const float travel = h9reach::Of(caliber, (float)ai->iMaxTravel, far_);
 	pmtrace_t tr;
 
 	if (mode == 2)
 	{
-		Vector end = src + dir * 4096.0f;
+		Vector end = src + dir * h9reach::Through(caliber, far_);
 		ev->EV_SetUpPlayerPrediction(0, 1);
 		ev->EV_PushPMStates();
 		ev->EV_SetSolidPlayers(idx - 1);
@@ -651,7 +655,7 @@ static void TS_FireCore(int idx, const Vector& fwd, const Vector& right, const V
 		return;
 	}
 
-	Vector end = src + dir * 4096.0f;
+	Vector end = src + dir * h9reach::Through(caliber, far_);
 	ev->EV_PlayerTrace((float*)&src, end, PM_STUDIO_BOX, -1, &tr);
 	const Vector hit = tr.endpos;
 	const Vector mid = (src + hit) * 0.5f;
@@ -702,7 +706,7 @@ static void TS_FireCore(int idx, const Vector& fwd, const Vector& right, const V
 		const float y = r * sinf(ang);
 		for (int i = 0; i < 3; i++)
 			s_vecCoreDir[i] = x * right[i] * spreadX + y * up[i] * spreadY + dir[i];
-		end = src + s_vecCoreDir * (float)ai->iMaxTravel;
+		end = src + s_vecCoreDir * travel;
 		if (real)
 		{
 			// H9: the local player's own smart round that would miss homes on a lock (the server's FireBullet does the same)
@@ -719,7 +723,7 @@ static void TS_FireCore(int idx, const Vector& fwd, const Vector& right, const V
 				unit = unit.Normalize();
 				Vector smartHit;
 				if (TS_SmartMiss(straight))
-					homing = TS_SmartBend(idx, src, unit, (float)ai->iMaxTravel, smartHit);
+					homing = TS_SmartBend(idx, src, unit, travel, smartHit);
 				ev->EV_PopPMStates();
 				if (homing)
 					TSSmart_NoteOwnBend();
@@ -738,7 +742,7 @@ static void TS_FireCore(int idx, const Vector& fwd, const Vector& right, const V
 		if (mode != 2 && TS_IsSmartWeapon(s_iCoreWeapon) && TS_SmartMiss(tr))
 		{
 			Vector smartHit;
-			if (TS_SmartBend(idx, src, s_vecCoreDir, (float)ai->iMaxTravel, smartHit))
+			if (TS_SmartBend(idx, src, s_vecCoreDir, travel, smartHit))
 			{
 				TSSmart_Curve(src, s_vecCoreDir, smartHit);
 				TSSmart_NoteOwnBend();

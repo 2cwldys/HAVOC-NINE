@@ -2817,6 +2817,22 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * TS's cover rule stays: what stands in the way, a man too, takes its thickness in units off the damage. Not explained: one bot took 51 of a
     frag's 110 in an earlier run, which is neither the whole nor the half; nothing of that hit was logged. Test: leghit_test.
 
+10.2m How far a round goes (mp.dll TS_combat.cpp, ts_bullet.cpp; client.dll ev_ts.cpp; common\h9_reach.h; st_reach)
+  * TS ends every round after 8192 units, and after 4096 past a thing it went through. On a map 61000 wide a man seen in the scope beyond that
+    could not be hit, and nothing said so. On h9_st_ maps, by caliber: .50 BMG (the two marksman's rifles, the Barrett) 32768; the rifles' and
+    machine guns' calibers 16384; the rest TS's 8192. Past a thing it goes as far again. Bots' rounds too. st_reach 0: TS's, on the server;
+    the client still draws the longer flight.
+  * Rounds at a soldier standing still, person standing and scoped (the Halcyon aimed), in the real client: hits / rounds, and the mean
+    distance from the point aimed at:
+
+                    9000 units, st_reach 0     9000, st_reach 1     6000, st_reach 1
+      Meridian      0 / 5, all end at 8192     5 / 5  (3.4)         5 / 5  (2.2)
+      Vulture       0 / 5, all end at 8192     3 / 5  (5.5)         -
+      Halcyon       0 / 16, all end at 8192    not measured         not measured
+
+  * The damage far away is the ammunition's own falloff, as it was: a .50 does half at 8000.
+  * Not changed: the vehicles' machine guns end at 8192 (h9_vehicle.cpp). Other maps: 8192 (measured on ts_awaken). Test: reach_test.
+
 10.3 New gadgets
   * TARGET DESIGNATOR (Marksman, Recon): it replaces the zoom key's second use. Holding attack2 for 1
     second (not while it aims a gun, 10.2f: then st_designate, F3 while F3 has no bind and the command no key) on a point within 8000 puts a MARK there for 30 seconds. The mark shows as a dot for the
@@ -4743,6 +4759,7 @@ countdown.
   st_move_pause                1.2    seconds from getting up until he can lie down again             live
   st_move_crouch               0.75   times an army gun's cone, kick and growth, crouched and still   live
   st_move_prone                0.55   the same, lying                                                 live
+  st_reach                     1      sniper rifles carry 32768 units, rifles 16384; 0: TS's 8192 (10.2m)             live
   st_hitmark                   1      a person's hits on the enemy are told to his game (10.2c)       live
   st_callouts                  1      the side's voice tells its persons what matters (15.12)         live
   st_zone_spawns               1      1: an AI commander's bots may come back at a held zone (3.8);      live

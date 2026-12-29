@@ -10053,6 +10053,10 @@ st_side4_picture          ""         the same, side 4
                                       their cone; 0: attack2 is TS's
  st_aim_bots               1          the share of that wider cone a running bot
                                       has (it never aims); 0: none
+ st_reach                  1          Strategy: 1: sniper rifles' rounds carry
+                                      32768 units, rifles' and machine guns'
+                                      16384; 0: TS's 8192 (docs\STRATEGY.txt
+                                      10.2m)
 
  THE INFANTRY'S MOVEMENT  (mp.dll; configs\ts_strategy.cfg;
  docs\STRATEGY.txt 10.6)
@@ -10070,7 +10074,8 @@ st_side4_picture          ""         the same, side 4
                                       down again
  st_move_crouch            0.75       times an army gun's cone and kick,
                                       crouched and still
- st_move_prone             0.55       the same, lying
+ st_move_prone             0.55       times an army gun's cone and kick,
+                                      lying and still
 
  THE VEHICLES' SHOT EFFECTS  (st_vfx.amxx; configs\ts_strategy.cfg;
  docs\STRATEGY.txt 8.12)
