@@ -16,7 +16,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from core import bspfile, overview, raster  # noqa: E402
+from core import bspfile, describe, levels, overview, raster  # noqa: E402
 from core.selftest import bluish, box_brush, make_bsp, pixel, reddish  # noqa: E402
 
 QUIET = lambda *a: None  # noqa: E731
@@ -204,6 +204,128 @@ class Interiors(unittest.TestCase):
         self.assertTrue(reddish(px(S.cut(0), 512, 512)), "storey 0: the ground floor")
         self.assertTrue(blue(px(None, 512, 512)), "roofs: the roof")
         self.assertTrue(reddish(px(S.cut(-1), 100, 900)), "open ground is the same")
+
+
+def stacked():
+    """A small city over another: a street (0) with a hill at its east end (up to 480, in one piece with it), a cellar (-400) under its
+    middle reached by a ramp in the west, a tower room (600) over it reached by a ladder alone, and a far platform (2000) by a teleport."""
+    solids, surf = [], []
+
+    def slab(x0, y0, x1, y1, top, tex, thick=16):
+        surf.append({"pts": np.array([[x0, y0, top], [x1, y0, top], [x1, y1, top], [x0, y1, top]], float), "n": np.array([0, 0, 1.0]),
+                     "d": float(top), "tex": tex, "kind": "solid", "s": np.array([1.0, 0, 0, 0]), "t": np.array([0, -1.0, 0, 0]), "light": None})
+        solids.append((x0, y0, top - thick, x1, y1, top))
+    slab(256, 0, 2048, 1024, 0, "street")
+    for k in range(30):                                                     # the hill: 30 steps of 16, wide as the street
+        slab(2048 + k * 32, 0, 2080 + k * 32, 1024, 16 + k * 16, "street")
+    slab(512, 256, 1536, 768, -400, "cellar")
+    for k in range(25):                                                     # the ramp down, narrow, west of the street
+        slab(-544 + k * 32, 0, -512 + k * 32, 128, -k * 16, "ramp")
+    slab(-576, 0, -544, 1024, 0, "street")                                  # from the street's west side round to the ramp's top
+    slab(-576, 896, 256, 1024, 0, "street")
+    slab(256, 0, 288, 512, -400, "ramp")
+    slab(256, 384, 544, 512, -400, "ramp")
+    slab(768, 256, 1280, 768, 600, "tower")
+    slab(4000, 0, 4400, 400, 2000, "far")
+    S = np.array(solids, float)
+
+    def hull(x, y, z):
+        out = np.full(len(np.asarray(x)), -1)
+        for i in range(0, len(out), 20000):
+            a, b, c = (np.asarray(v, float)[i:i + 20000, None] for v in (x, y, z))
+            ins = ((a > S[:, 0] - 16) & (a < S[:, 3] + 16) & (b > S[:, 1] - 16) & (b < S[:, 4] + 16) & (c > S[:, 2] - 36) & (c < S[:, 5] + 36)).any(axis=1)
+            out[i:i + 20000] = np.where(ins, -2, -1)
+        return out
+    ents = [{"classname": "worldspawn", "message": "Two cities"}, {"classname": "info_player_deathmatch", "origin": "600 900 36"},
+            {"classname": "func_ladder", "model": "*1"}, {"classname": "trigger_teleport", "model": "*2", "target": "far"},
+            {"classname": "info_teleport_destination", "targetname": "far", "origin": "4200 200 2036"}]
+    boxes = {2: ([1290, 400, 0], [1300, 440, 600]), 3: ([1800, 100, 0], [1864, 164, 96])}
+    return {"surfaces": surf, "hull": hull, "entities": ents, "boxes": boxes, "embedded": {}, "wads": "", "light": np.zeros(0, np.uint8)}
+
+
+class Floors(unittest.TestCase):
+    """Levels: what lies over what is apart, what one walks over in one piece is not torn (core/levels.py)."""
+    BOX = [-576, 0, 4400, 1024]
+
+    @classmethod
+    def setUpClass(cls):
+        cls.src = stacked()
+        cls.L = levels.find(cls.src, cls.BOX, QUIET)
+
+    def test_levels(self):
+        L = self.L
+        street = L.at(600, 900, 0)
+        self.assertEqual(L.at(1000, 100, 0), street)
+        self.assertEqual(L.at(2048 + 29 * 32 + 8, 500, 480), street, "the hill belongs to its street")
+        cellar, tower, far = L.at(1000, 500, -400), L.at(1000, 500, 600), L.at(4200, 200, 2000)
+        self.assertEqual(sorted({cellar, street, tower, far}), [cellar, street, tower, far], "the lowest is 0")
+        self.assertEqual(L.count, 4)
+        self.assertEqual(L.at(1000, 500, 30), street, "a jump is still the street")
+        self.assertEqual(L.at(1000, 500, 300), street, "falling past the tower")
+        self.assertEqual(L.at(-100, 500, 0), -1, "nobody stands there")
+        key = L.level * L.NC + L.cell
+        self.assertEqual(len(np.unique(key)), len(key), "one floor a cell and level")
+
+    def test_unreached_without_the_ladder(self):
+        src = {**self.src, "boxes": {}}
+        L = levels.find(src, self.BOX, QUIET)
+        self.assertNotIn(600, L.lo.round().tolist())
+        self.assertIn(600, self.L.lo.round().tolist())
+
+    def test_file(self):
+        view = {"cx": 1912, "cy": 512, "edge": 2700}
+        buf = levels.encode(self.L, view)
+        D = levels.decode(buf)
+        self.assertEqual((D["levels"], D["grid"]), (4, levels.GRID))
+        for x, y, z in ((600, 900, 0), (1000, 500, -400), (1000, 500, 0), (1000, 500, 600), (4200, 200, 2000), (2900, 500, 416)):
+            self.assertEqual(levels.level_at(D, view, x, y, z), self.L.at(x, y, z), (x, y, z))
+        self.assertEqual(levels.level_at(D, view, 1912, -2000, 0), -1)
+        with self.assertRaises(ValueError):
+            levels.decode(buf[:-1])
+
+    def test_pictures(self):
+        names = {"street": (200, 40, 40), "cellar": (40, 60, 220), "ramp": (128, 128, 128), "tower": (40, 200, 40), "far": (128, 128, 128)}
+        tex = {n: {"avg": np.array(c, float), "mips": None, "alpha": False} for n, c in names.items()}
+        view = {"cx": 1912, "cy": 512, "edge": 2700}
+
+        def draw(k):
+            cut = self.L.cut(k)
+            pic = raster.render(self.src["surfaces"], tex, None, view, size=128, shadows=False, cut=cut)
+            return lambda x, y: pixel(overview.level_picture(pic, cut, view), *overview.overview_uv(x, y, view))
+        L = self.L
+        cellar, street, tower = draw(L.at(1000, 500, -400)), draw(L.at(600, 900, 0)), draw(L.at(1000, 500, 600))
+        self.assertTrue(bluish(cellar(1000, 500)), "under the street: the cellar, not the street over it")
+        self.assertTrue(reddish(street(1000, 500)), "the street, neither the tower nor the cellar")
+        c = tower(1000, 500)
+        self.assertTrue(c[1] > c[0] * 1.4 and c[1] > c[2] * 1.4, "the tower's room")
+        self.assertLess(tower(1700, 500).sum(), street(1700, 500).sum() * 0.6, "the street beside the tower is dim")
+        self.assertLess(np.abs(draw(L.at(4200, 200, 2000))(1700, 500) - raster.DARK).max(), 12, "2000 under it: not seen")
+
+
+class Words(unittest.TestCase):
+    def test_describe(self):
+        was = bspfile.read_map_file
+        bspfile.read_map_file = lambda path, log=print: stacked()
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                ini = Path(td) / "npcs.ini"
+                ini.write_text('type shop\nname Cellar Bar\norigin 1000 500 -364\n[END]\n[Gate]\nname = The Gate\norigin = 600 900 36\n'
+                               'post 1000 500 636 90 side neutral name "Tower Guard"\n"Downtown"\n{\n"boundaries1" "-9000 -9000 -100"\n"boundaries2" "9000 9000 500"\n}\n')
+                f = describe.facts(Path(td) / "two.bsp", [ini])
+        finally:
+            bspfile.read_map_file = was
+        self.assertEqual((f["title"], len(f["levels"])), ("Two cities", 4))
+        at = {p["name"]: p["level"] for p in f["places"]}
+        self.assertEqual((at["Cellar Bar"], at["The Gate"], at["Tower Guard"]), (0, 1, 2))
+        self.assertEqual(f["zones"][0]["levels"], [1])
+        kinds = {(w["kind"], w["from"], w["to"]) for w in f["ways"]}
+        self.assertIn(("walk", 0, 1), kinds)
+        self.assertIn(("ladder", 1, 2), kinds)
+        self.assertIn(("teleport", 1, 3), kinds)
+        self.assertTrue(any(v["level"] == 1 and v["over"] == 0 and v["gap"] == 400 for v in f["over"]))
+        spot = describe.at(f, 1000, 500, -364)
+        self.assertEqual((spot["level"], [v["z"] for v in spot["floors"]], spot["near"][0]["name"]), (0, [600, 0, -400], "Cellar Bar"))
+        self.assertIn("LEVELS", describe.text(f))
 
 
 class Selftest(unittest.TestCase):
