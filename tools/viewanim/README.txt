@@ -16,6 +16,7 @@ THE FILES
   clip.mjs      play(rig, gunDef, clip) -> frames; judge(clip, facts) -> its measures as lines (wrist, twist, reach, a lone jump)
   apply.mjs     applyClips(file, { gun, gunDef, clips }): used by a gun's build/models.mjs after buildGun
   sheet.mjs     contact sheets by the game's eye, close-ups from the side (--orbit), frames for a film (--film)
+  shapes.mjs    lay (a hand on a place), rocked (a magazine about its lip), breath (an idle), seenAt (a direction as the eye sees it)
   cut.mjs       the frames in which the near plane cuts the gun open, and by how much (--gun <its bone>; look at 16:9 and 4:3)
   soundkit.py   struck bodies, scrapes, a slap, recordings laid in, loudness and brightness (needs pysdt, numpy, ffmpeg)
 
@@ -51,6 +52,10 @@ WHAT WAS LEARNT ON THE HALCYON (it holds for all)
     right for both.
   - Give each contact a ring (the gun answers the hand): the pull, the lip, the seat, the slap. Without them the hands look like ghosts.
   - While the hand is off the screen the gun must live: let it sink and turn, then come up to meet the new magazine.
+
+  - A stance's change and a lift at once swing the stock through the near plane. Down to the hip first, then up; lift, then back (cut.mjs).
+  - A hand that comes back from the far side of a half turn flips the forearm over in one frame (judge says so): give a key between,
+    turned the way it should go.
 
 SHARED, AND PER GUN
   Shared (nothing to do): this folder; the arms' bones are the same names in ripsaw, kestrel, monsoon, mauler, meridian, vulture, warden and

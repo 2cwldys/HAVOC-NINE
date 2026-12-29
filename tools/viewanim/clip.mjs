@@ -94,6 +94,10 @@ export function judge(clip, facts, { bend = 62, twist = 100, short = 0.6 } = {})
   worst("left hand out of reach, units", (x) => x.L.short, short);
   worst("right wrist bend, degrees", (x) => x.R.bend, bend);
   worst("right hand out of reach, units", (x) => x.R.short, 6);
+  // the forearm flipped over: a hand's turn taken past half a turn comes out on the other side (give a key between, turned the way it should go)
+  let flip = 0, flipAt = 0;
+  for (let f = 1; f < facts.length; f++) { const d = Math.abs(facts[f].L.twist - facts[f - 1].L.twist); if (d > flip) { flip = d; flipAt = f; } }
+  out.push(`${flip > 60 ? "WARN" : "ok  "} ${clip.name}: left forearm's fastest turn ${flip.toFixed(0)} degrees in one frame, at ${flipAt} (limit 60)`);
   // a pop: a step far longer than the ones on both sides of it
   let pop = 0, popAt = 0;
   for (let f = 2; f < facts.length - 1; f++) {
