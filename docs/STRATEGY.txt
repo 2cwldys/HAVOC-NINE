@@ -439,7 +439,7 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     is needed for (the lines above; with none of these, the enemy's base) than the spawn point he would have got. The barracks rule stays whole: his
     side needs a ready barracks, it pays, and that barracks gives its supplies. The zone must have been the side's for 20 seconds, nobody may be
     taking it and no living enemy may stand within 2000 units of it (St_ZoneSpawn); bases do not count. One bot of four comes back at the base while
-    a vehicle there waits for a crew. People come back where they did.
+    a vehicle there waits for a crew. People come back where they picked, a held zone too (11.3).
     THE FIGHT IS KEPT UP (st_ai_tempo 1). An attack whose men have fallen is called off only when more enemies stand there than its men there and
     on their way together. While nothing threatens the base one of four of the reserve waits there and the others stand at the front, not half and
     half. Nobody gathers for a neutral zone where at most two enemies were seen: the men go straight to it. THE VANGUARD: while the attack is on a
@@ -2957,6 +2957,10 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
                                             st_apc_wave (6) players a wave. It cannot deploy within
                                             st_apc_gap (1000) of another deployed APC of the same side,
                                             nor within 800 of an enemy building.
+  A held zone              the whole side   as built, st_zone_spawns_people 1: not a base, the side's for 20 s,
+                                            nobody taking it and no enemy within 2000 (St_ZoneSpawnWhy, the
+                                            rule the AI-led bots have, 3.8); only while a ready barracks of
+                                            the side has supplies.
 
 11.3 Choosing where (SETTLED: the player picks before respawning)
   * At death, the SPAWN AND LOADOUT SCREEN opens. This is one H9 VGUI window: the kit on one side (10.1),
@@ -2972,6 +2976,12 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * A player who does nothing respawns at the default on the next wave.
   * If the chosen spawn closes before the wave, the player goes to the open spawn nearest to it, and is
     told.
+  * A HELD ZONE, as built (ts_strategy.sma, st_loadout.sma): the respawn cards and the Spawn tab list the side's zones too (the tab the five
+    nearest the front; the cards what fits in eight, at least three), greyed while shut with the reason: being taken, enemy near, held under
+    20 s. It is never the default. The nearest ready barracks with supplies pays, in credits and supplies, and the wave is the same. A pick
+    that shuts STAYS picked: he is told once, comes back at the open spawn point nearest it, and at the zone again once it is open. What
+    counts is the moment he comes in; if the zone is shut or full then, he stands at the barracks that paid and is told. The core knows a
+    zone by the handle ST_SPAWN_ZONES (100) + its number (.spawn 103). st_zone_spawns_people 0: bots only; st_zone_spawns 0: nobody.
 
 11.3b The commander's forced respawn wave (st_forcewave.amxx; the owner, 2026-12-21)
   * .forcewave: the commander brings everybody of his side who is waiting back at once, at the side's spawn points
@@ -4646,8 +4656,9 @@ countdown.
   st_aim_bots                  1      the share of a running person's wider cone a running bot has (10.2f)            live
   st_hitmark                   1      a person's hits on the enemy are told to his game (10.2c)       live
   st_callouts                  1      the side's voice tells its persons what matters (15.12)         live
-  st_zone_spawns               1      1: an AI commander's bots may come back at a held zone (3.8);      bots only
+  st_zone_spawns               1      1: an AI commander's bots may come back at a held zone (3.8);      live
                                       0: only at spawn points
+  st_zone_spawns_people        1      1: people may pick such a zone too (11.3); needs st_zone_spawns 1     live
   st_ticket_tick               1      each ticket lost while few are left is heard (10.2i)            live
   st_respawn_wave              25     seconds between waves                                           live
   st_forcewave                 1      the commander's forced wave (11.3b); 0 off                      live
