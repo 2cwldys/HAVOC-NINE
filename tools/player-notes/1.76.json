@@ -267,6 +267,11 @@
    "id": 53,
    "section": "Fixes",
    "text": "Guards and the Proletarian Miner hold their weapons again after they come back, and fallen soldiers keep their own look."
+  },
+  {
+   "id": 54,
+   "section": "Fixes",
+   "text": "A server started with a +map of your own starts on that map, on Windows, Linux and in Docker. It always started on Neuropolis before."
   }
  ],
  "commits": {
