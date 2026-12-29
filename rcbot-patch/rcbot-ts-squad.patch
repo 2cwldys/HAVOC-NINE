@@ -1,0 +1,135 @@
+diff --git a/dlls/bot.cpp b/dlls/bot.cpp
+--- a/dlls/bot.cpp
++++ b/dlls/bot.cpp
+@@ -1201,6 +1201,20 @@
+ 			return nullptr;
+ 
+ 		return StratBuildingIsEnemy(pEnt, o.side, true) ? pEnt : nullptr;
++	}
++
++	// Whom the player it follows shoots at (CHANGE 65): its own first target once it sees him; nullptr for nobody
++	const edict_t* CmdHelp(const int iIndex)
++	{
++		const objplan::Order* pCmd = CmdOf(iIndex);
++		const int iFoe = pCmd != nullptr ? objplan::orderHelps(*pCmd) : 0;
++
++		if (iFoe < 1 || iFoe >= gpGlobals->maxEntities)
++			return nullptr;
++
++		const edict_t* pFoe = INDEXENT(iFoe);
++
++		return pFoe != nullptr && !pFoe->free ? pFoe : nullptr;
+ 	}
+ 
+ 	// Whether a bot on its way under a move order looks for no fight: until it is there, or hurt lately
+@@ -8327,11 +8341,21 @@
+ 			}
+ 			else
+ 			{
+-				vMark = pLeader->v.origin;
+ 				bTrack = true;
+ 				bStay = true;
+-				fStayNear = objplan::ORDER_FOLLOW_NEAR;
+-				fStayFar = objplan::ORDER_FOLLOW_FAR;
++
++				// its own place about him, which the plugin moves as he goes (CHANGE 65); vMark is that point already
++				if (objplan::orderHasSpot(c))
++				{
++					fStayNear = objplan::ORDER_SPOT_NEAR;
++					fStayFar = objplan::ORDER_SPOT_FAR;
++				}
++				else
++				{
++					vMark = pLeader->v.origin;
++					fStayNear = objplan::ORDER_FOLLOW_NEAR;
++					fStayFar = objplan::ORDER_FOLLOW_FAR;
++				}
+ 			}
+ 		}
+ 	}
+@@ -13977,6 +14001,7 @@
+ 		edict_t* pVehicle = nullptr;
+ 		float fVehicle = 0.0f;
+ 		const edict_t* pOrdered = bStrat ? StratAttackTarget(ENTINDEX(m_pEdict)) : nullptr;
++		const edict_t* pHelp = bStrat ? CmdHelp(ENTINDEX(m_pEdict)) : nullptr;   // whom its leader shoots at (CHANGE 65)
+ 		edict_t* pGunner = nullptr;   // the nearest vehicle with somebody who can be shot: before any building (CHANGE 60)
+ 		float fGunner = 0.0f;
+ 
+@@ -13992,7 +14017,7 @@
+ 
+ 					// with a gun: a building it was sent for, one that shoots, a vehicle; another only near by (CHANGE 63)
+ 					if (fight::worthRounds(fDistance, bRocket) && (bRocket || fDistance <= fight::BUILDING_NEAR || StratIsVehicle(pEntity) ||
+-						pEntity == pOrdered) && (pBuilding == nullptr || fDistance < fBuilding))
++						pEntity == pOrdered || pEntity == pHelp) && (pBuilding == nullptr || fDistance < fBuilding))
+ 					{
+ 						pBuilding = pEntity;
+ 						fBuilding = fDistance;
+@@ -14016,7 +14041,7 @@
+ 				continue;
+ 			}
+ 
+-			if (pEntity == pOldEnemy)
++			if (pEntity == pOldEnemy && pEntity != pHelp)
+ 				continue;
+ 
+ 			// a man or a soldier farther off than the gun in its hand fights (bot_fight.h)
+@@ -14121,6 +14146,16 @@
+ 					break;
+ 				}
+ 
++				// whom its leader shoots at comes before anybody else (CHANGE 65)
++				if (pEntity == pHelp)
++				{
++					m_pEnemy = pEntity;
++					m_pEnemyRep = pRep;
++					fBestFitness = -1.0f;
++					iBestPriority = 100000;
++					continue;
++				}
++
+ 				if (iPriority >= iBestPriority && (!m_pEnemy || fFitness < fBestFitness))
+ 				{
+ 					m_pEnemy = pEntity;
+diff --git a/dlls/bot_objective.h b/dlls/bot_objective.h
+--- a/dlls/bot_objective.h
++++ b/dlls/bot_objective.h
+@@ -1040,6 +1040,10 @@
+ 	constexpr float ORDER_FOLLOW_NEAR = 300.0f; // a follower stays within this of its player (STRATEGY.txt 14.3: 150 to 300 behind)
+ 	constexpr float ORDER_FOLLOW_FAR = 450.0f;  // and walks after him when he is farther
+ 
++	// a follower with a place of its own (fuser1 set; CHANGE 65): the order's point is that place, and it stands on it rather than anywhere near
++	constexpr float ORDER_SPOT_NEAR = 48.0f;
++	constexpr float ORDER_SPOT_FAR = 100.0f;
++
+ 	struct Order
+ 	{
+ 		int slot = 0;             // the bot's edict index (iuser1)
+@@ -1048,8 +1052,8 @@
+ 		int serial = 0;           // iuser4
+ 		int side = 0;             // team
+ 		float x = 0.0f, y = 0.0f, z = 0.0f;   // origin: the point
+-		float radius = 0.0f;      // fuser1: a zone's radius (capture, attack-move to a zone); 0 a point
+-		float leash = 0.0f;       // fuser2: how far from the point it chases (defend); 0 the kind's own
++		float radius = 0.0f;      // fuser1: a zone's radius (capture, attack-move to a zone); 0 a point. follow: not 0, the point is its own place
++		float leash = 0.0f;       // fuser2: how far from the point it chases (defend); 0 the kind's own. follow: the edict index of whom its leader shoots at
+ 	};
+ 
+ 	// Whether a bot plays an order of this kind: board, unload and build wait for Strategy's M3, release is no order.
+@@ -1076,6 +1080,17 @@
+ 		}
+ 
+ 		return best;
++	}
++
++	// Whether a follower has a place of its own, and whom its leader shoots at (an edict index, 0 nobody) (CHANGE 65)
++	inline bool orderHasSpot(const Order& o)
++	{
++		return o.kind == O_FOLLOW && o.radius > 0.0f;
++	}
++
++	inline int orderHelps(const Order& o)
++	{
++		return o.kind == O_FOLLOW && o.leash >= 1.0f ? static_cast<int>(o.leash + 0.5f) : 0;
+ 	}
+ 
+ 	// How a bot plays its order.

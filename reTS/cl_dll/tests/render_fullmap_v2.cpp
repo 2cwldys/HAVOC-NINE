@@ -69,6 +69,12 @@ static void Fill(h9st::Model& m, Names& names, int crowd)
 	for (int k = 0; k < crowd; k++)
 		unit(20 + k, k % 9 == 0 ? h9st::UNIT_VEHICLE : h9st::UNIT_MATE, 1, 0, at[k % 5][0] + Rand() * 3500, at[k % 5][1] + Rand() * 3500);
 	m.marks[m.nMarks++] = {1, h9st::MARK_ATTACK, 6500, -1500, 0};
+	// his squad: three men near C and its leader's order
+	unit(30, h9st::UNIT_MATE, 1, 0, 600, -9300);
+	unit(31, h9st::UNIT_COMMANDER, 1, 0, -900, -9900);
+	h9st::Squad s;
+	s.mates.Add(2), s.mates.Add(30), s.mates.Add(31), s.leader = 2, s.order = 2, s.x = 4300, s.y = -10800;
+	h9st::PutSquad(m, s, 0);
 }
 
 int main(int argc, char** argv)

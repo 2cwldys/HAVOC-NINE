@@ -86,8 +86,9 @@ with this install -- with additive changes:
  31. Round a building, not at it: in Strategy a bot walks round a building or a parked vehicle in its way and never jumps at one (see CHANGE 58)
  32. min_bots -1 and max_bots -1 leave the bots to the plugin, also after a map change; max_bots -1 kicks nobody as a player joins (see CHANGE 59)
  33. Strategy: bots walk round buildings, stand to fire at the body they see, and burst by the army guns' spread (see CHANGE 63)
- 34. Strategy with the infantry's own movement (st_move 1): no stunts; a sprint on the way, a crouch to fire, lying down at a post (see CHANGE 66)
- 35. Strategy: a vehicle that moves is not walked round as a parked one, and no bot jumps at a building on its way round it (see CHANGE 64)
+ 34. Strategy: a bot of a player's squad stands at a place of its own about him and shoots first at whom he shoots at (see CHANGE 65)
+ 35. Strategy with the infantry's own movement (st_move 1): no stunts; a sprint on the way, a crouch to fire, lying down at a post (see CHANGE 66)
+ 36. Strategy: a vehicle that moves is not walked round as a parked one, and no bot jumps at a building on its way round it (see CHANGE 64)
 
 Win32, MetaMod Release, MSVC v145.
 
@@ -1897,6 +1898,25 @@ How far a bot misses goes with the size of what it aims at, and that was the who
 With an mp.dll from before it, CHANGE 60 stays as it was.
 
 ===============================================================================
+CHANGE 65: STRATEGY -- WITH THE LEADER OF ITS SQUAD (rcbot-ts-squad.patch)
+===============================================================================
+
+    objplan::orderHasSpot, orderHelps, ORDER_SPOT_NEAR, ORDER_SPOT_FAR (bot_objective.h); CmdHelp, CBot::ObjRunTask, CBot::FindEnemy (bot.cpp)
+
+A follow order (CHANGE 30) let a bot stand anywhere within 300 units of its player: before his gun, or two in one doorway. The plugin (st_party.sma) now
+may give each follower a place: fuser1 of its st_order entity not 0, the entity's origin that place, moved as the player goes. The bot walks to it and
+stands within 48 units of it (100 before it walks again). fuser2 is the edict index of whom the player shoots at: a bot that sees him takes him before
+any other enemy. Both 0: as before. The shipped DLL is without it.
+Later, in src\ alone and not in the .patch: one with a place of its own goes after an enemy it lost sight of no farther than 700 from that place
+(ORDER_SPOT_LEASH; a follow order had no leash, so a follower ran after anybody); in a fight it steps away from another of its squad, or the player,
+nearer than 120 until there are 160 between them, still firing (bot_fight.h Apart, CBot::ApartMove, rcbot_st_apart 1); rcbot_st_follow_log writes what
+one far from its player is doing. A path is given up when it no longer leads to the player, or belongs to the order before (objplan::followPathStale,
+ObjUpkeep): paths were walked to their end first, so a follower passed his player at 230 units and ran on 4300 to where he had been.
+A path no order of its own asked for is cut too (CBot::FollowUpkeep), and one that led it 600 farther from its place by its own steps
+(objplan::Away): it walks straight then, looking for drops, and where that gets nowhere asks again. The next path may lead 1800 away, the third as far
+as it likes, so it cannot drop and ask for ever round a building. rcbot_st_follow_log writes the path's own goal and each cut.
+
+===============================================================================
 CHANGE 64: STRATEGY -- A VEHICLE'S SPEED, AND NO JUMP ON THE WAY ROUND (rcbot-ts-ways.patch)
 ===============================================================================
 
@@ -1975,9 +1995,10 @@ REBUILDING
     git apply rcbot-ts-exposed.patch
     git apply rcbot-ts-armyguns.patch
     git apply rcbot-ts-ways.patch
+    git apply rcbot-ts-squad.patch          (CHANGE 65's first part; not in the shipped DLL; made before CHANGE 64)
     MSBuild dlls\HPB_bot.vcxproj /t:Rebuild /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The fifty-four together give, file for file, the source in src\ but for CHANGE 66;
+In this order. The fifty-four without rcbot-ts-squad.patch give, file for file, the source in src\ but for CHANGES 65 and 66;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
 apply those to the working tree, without --index (all fifty-four applied to the working

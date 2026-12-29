@@ -483,14 +483,17 @@ void DrawMarkers(Painter& pt, const float* eye, float now, bool topDown)
 // the same size at any distance, with the distance from the player under each.
 void DrawMarks(Painter& pt, const float* body)
 {
+	static Model with; // the squad's order among them
+	with = s_m;
+	PutSquad(with, H9StSquad_Get(), gEngfuncs.GetClientTime());
 	float screen[3], goal[3];
 	const bool simple = H9StGoal_Simple(), marked = H9StGoal_Get().Place() && H9StGoal_Dist(goal) >= 0.0f;
-	for (int i = 0; i < s_m.nMarks; i++)
+	for (int i = 0; i < with.nMarks; i++)
 	{
-		const Mark& k = s_m.marks[i];
-		if (simple && k.id >= ORDER_IDS)
+		const Mark& k = with.marks[i];
+		if (simple && k.id >= ORDER_IDS && k.id != SQUAD_MARK_ID)
 			continue; // where the AI units go
-		if (marked && !H9Commander_IsUp() && fabsf(k.x - goal[0]) < 300.0f && fabsf(k.y - goal[1]) < 300.0f)
+		if (marked && k.id != SQUAD_MARK_ID && !H9Commander_IsUp() && fabsf(k.x - goal[0]) < 300.0f && fabsf(k.y - goal[1]) < 300.0f)
 			continue; // his goal's own marker stands there
 		float at[3] = {k.x, k.y, k.z + h9cmd::MARK_LIFT};
 		if (0 != gEngfuncs.pTriAPI->WorldToScreen(at, screen))
@@ -584,6 +587,7 @@ public:
 			live = s_m;
 			LiveUnits(live);
 			GoalOnRadar(live);
+			PutSquad(live, H9StSquad_Get(), now);
 			s_box = PlaceRadar(ScreenWidth, ScreenHeight, SizePercent(Value(s_cvSize, RADAR_SIZE_DEFAULT)));
 			View v;
 			v.ox = local->origin[0];
@@ -833,6 +837,7 @@ bool H9Strategy_OverviewQuad(float x, float y, float w, float h, float u0, float
 void H9Strategy_Live(h9st::Model& m)
 {
 	LiveUnits(m);
+	PutSquad(m, H9StSquad_Get(), gEngfuncs.GetClientTime());
 }
 
 // Down from the world's top (the server checks it again).

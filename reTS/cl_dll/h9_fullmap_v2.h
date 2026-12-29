@@ -515,6 +515,8 @@ struct Painter
 					ui.Circle(x, y, dot, c, a);
 					break;
 				}
+				if (h9st::OfSquad(m, u) && !(sc.me && u.player == sc.self))
+					h9st::v2::Chevron(ui, x, y - dot - ui.S(tab ? 5.0f : 8.0f), ui.S(tab ? 5.0f : 8.0f), a);
 			}
 		}
 		Supplies(sc, tab, z);
@@ -526,10 +528,10 @@ struct Painter
 				continue;
 			const cmdui::Rgb c = h9st::v2::MarkCol(mk.kind);
 			const float r = ui.S(30 * z);
-			static const char* const word[] = {"", "ATTACK", "MOVE", "DEFEND", "YOUR ORDER", "RALLY"};
+			static const char* const word[] = {"", "ATTACK", "MOVE", "DEFEND", "YOUR ORDER", "RALLY", "SQUAD: ATTACK", "SQUAD: DEFEND", "SQUAD: GO"};
 			ui.Arc(x, y, r, 0, 360, fmaxf(1.5f, ui.S(2)), c, 255);
 			if (!tab)
-				ui.Text(x, y - r - ui.S(12), word[mk.kind >= 1 && mk.kind <= 5 ? mk.kind : 2], cmdui::F_DISPLAY, 13, c, 255, cmdui::AL_CENTRE, 1.5f, true);
+				ui.Text(x, y - r - ui.S(12), word[mk.kind >= 1 && mk.kind <= h9st::MARK_SQUAD_MOVE ? mk.kind : 2], cmdui::F_DISPLAY, 13, c, 255, cmdui::AL_CENTRE, 1.5f, true);
 			ui.Icon(h9st::v2::MarkIcon(mk.kind), x + r * 0.55f, y - r * 1.15f, ui.S(18 * z), c);
 		}
 		if (sc.fx)
@@ -845,7 +847,7 @@ struct Painter
 			case h9st::UNIT_TRUCK: title("Command Truck"); whose(u.side); add("The headquarters."); break;
 			case h9st::UNIT_COMMANDER: name(u.player, "Commander"); add(u.side == m.side ? "Your commander." : "Commander."); break;
 			case h9st::UNIT_AI: title("AI soldier"); whose(u.side); break;
-			default: name(u.player, "Soldier"); add(m.side ? "On your side." : h9st::SideName(m, u.side)); break;
+			default: name(u.player, "Soldier"); add(h9st::OfSquad(m, u) ? "In your squad." : m.side ? "On your side." : h9st::SideName(m, u.side)); break;
 			}
 		}
 		if (sc.sup)
@@ -878,10 +880,10 @@ struct Painter
 		for (int i = 0; i < m.nMarks; i++)
 			if (hit(m.marks[i].x, m.marks[i].y, 26))
 			{
-				static const char* const word[] = {"Mark", "Attack here", "Move here", "Defend here", "Your order", "Rally point"};
+				static const char* const word[] = {"Mark", "Attack here", "Move here", "Defend here", "Your order", "Rally point", "Squad: attack here", "Squad: defend here", "Squad: go here"};
 				const int k = m.marks[i].kind;
-				title(word[k >= 1 && k <= 5 ? k : 0]);
-				add(k == h9st::MARK_ORDER ? "Where your commander sends you." : "Your commander's mark.");
+				title(word[k >= 1 && k <= h9st::MARK_SQUAD_MOVE ? k : 0]);
+				add(h9st::MarkOfSquad(k) ? "Your squad leader's order." : k == h9st::MARK_ORDER ? "Where your commander sends you." : "Your commander's mark.");
 			}
 		if (sc.fx)
 		{

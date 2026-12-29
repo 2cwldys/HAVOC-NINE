@@ -123,6 +123,8 @@ cvar_t bot_st_aim_cvar = { "rcbot_st_aim", "1", 0 }; // CHANGE 62
 cvar_t bot_st_detour_cvar = { "rcbot_st_detour", "1", 0 }; // CHANGE 63
 cvar_t bot_st_aimerr_cvar = { "rcbot_st_aim_error", "0.5", 0 }; // CHANGE 63: degrees
 cvar_t bot_st_halt_cvar = { "rcbot_st_halt", "1", 0 }; // CHANGE 63
+cvar_t bot_st_apart_cvar = { "rcbot_st_apart", "1", 0 }; // CHANGE 65: the men of a squad keep apart in a fight
+cvar_t bot_st_followlog_cvar = { "rcbot_st_follow_log", "0", 0 }; // seconds between two lines about a follower far from his player
 cvar_t bot_st_march_cvar = { "rcbot_st_march", "1", 0 }; // CHANGE 66: a bot sprints, crouches to fire and lies down with st_move 1
 
 std::FILE* fpMapConfig = nullptr;

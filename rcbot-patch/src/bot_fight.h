@@ -250,6 +250,40 @@ namespace fight
 		}
 	};
 
+	// ---- room between the men of a squad (rcbot_st_apart, CHANGE 65) ----
+	// In a fight every one of them went for the same man and stood where he saw him first: one grenade had them all.
+	constexpr float APART = 120.0f;          // nearer to one of his squad than this he steps away, his gun on his enemy
+	constexpr float APART_TO = 160.0f;       // until there is so much between them
+	constexpr float APART_STEP = 48.0f;      // free ground he needs that way
+
+	struct Apart
+	{
+		float next = 0.0f, yaw = 0.0f;
+		bool goes = false;
+
+		// The way straight from the nearest of them (mates: x and y of each); false when there is room enough.
+		bool step(const float (*mates)[2], const int n, const float x, const float y, const int slot)
+		{
+			float best = goes ? APART_TO : APART;
+			bool found = false;
+
+			for (int i = 0; i < n; i++)
+			{
+				const float dx = x - mates[i][0], dy = y - mates[i][1], d = std::sqrt(dx * dx + dy * dy);
+
+				if (d >= best)
+					continue;
+
+				best = d;
+				found = true;
+				yaw = d < 1.0f ? static_cast<float>(slot * 47 % 360) : std::atan2(dy, dx) * 57.29578f;
+			}
+
+			goes = found;
+			return found;
+		}
+	};
+
 	// ---- how far a gun fights ----
 	// On Strategy's wide maps a bot saw a man 4000 units off, stopped and fired at him with whatever it held. From farther than this it goes on with its
 	// order and takes him for a target when it is nearer; a sniper's rifle reaches as far as the bot sees.
@@ -317,6 +351,7 @@ namespace fight
 		float health = 0.0f;
 		Halt halt;                            // CHANGE 63
 		float halted = 0.0f;                  // its health when it last looked whether to stand
+		Apart apart;
 	};
 }
 #endif

@@ -16,11 +16,22 @@ namespace v2
 {
 inline cmdui::Rgb MarkCol(int kind)
 {
-	return kind == MARK_ATTACK ? cmdui::BAD : (kind == MARK_MOVE ? cmdui::GOOD : (kind == MARK_DEFEND ? cmdui::SIDE1 : (kind == MARK_ORDER ? cmdui::ORANGE : cmdui::TEXT)));
+	return MarkOfSquad(kind) ? cmdui::PURPLE : kind == MARK_ATTACK ? cmdui::BAD : (kind == MARK_MOVE ? cmdui::GOOD : (kind == MARK_DEFEND ? cmdui::SIDE1 : (kind == MARK_ORDER ? cmdui::ORANGE : cmdui::TEXT)));
 }
 inline const char* MarkIcon(int kind)
 {
-	return kind == MARK_ATTACK ? "attack" : (kind == MARK_MOVE ? "move" : (kind == MARK_DEFEND ? "defend" : (kind == MARK_ORDER ? "mark" : "radio")));
+	return kind == MARK_ATTACK || kind == MARK_SQUAD_ATTACK ? "attack" : (kind == MARK_MOVE || kind == MARK_SQUAD_MOVE ? "move" : (kind == MARK_DEFEND || kind == MARK_SQUAD_DEFEND ? "defend" : (kind == MARK_ORDER ? "mark" : "radio")));
+}
+// The squad's sign over a man, a mark or a dot: a chevron; r: half its width.
+inline void Chevron(cmdui::Ui& ui, float cx, float cy, float r, int a)
+{
+	const float w = fmaxf(2.0f, r * 0.34f);
+	for (int pass = 0; pass < 2; pass++)
+	{
+		const cmdui::Rgb c = pass ? cmdui::PURPLE : cmdui::BG;
+		const cmdui::Pt p[3] = {{cx - r, cy + r * 0.45f}, {cx, cy - r * 0.45f}, {cx + r, cy + r * 0.45f}};
+		ui.Stroke(p, 3, pass ? w : w + fmaxf(2.0f, ui.S(2.5f)), c, a);
+	}
 }
 // 39.37 units a metre
 inline void Metres(char* out, size_t cap, float units)
@@ -105,6 +116,8 @@ struct MarkerPainter
 		const cmdui::Rgb c = MarkCol(kind);
 		Diamond(cx, cy, r, c, 255, fmaxf(1.5f, ui.S(2)));
 		ui.Icon(MarkIcon(kind), cx - r * 0.55f, cy - r * 0.55f, r * 1.1f, c, 255, 1.8f);
+		if (MarkOfSquad(kind))
+			Chevron(ui, cx, cy - r - ui.S(9), ui.S(9), 255);
 		if (dist >= 0)
 		{
 			char t[16];

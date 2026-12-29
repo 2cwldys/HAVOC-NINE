@@ -110,6 +110,18 @@ extern "C" int run()
 			is(fight::opened(g, fight::rounds(g, 2000.0f)) > 0.0f && fight::opened(g, 40) <= fight::SPREAD_MOST, "it opens, and not for ever");
 	}
 	is(std::fabs(3.5f + fight::opened(*fight::gunOf(54), 4) * 1000.0f) < 45.0f && fight::rounds(*fight::gunOf(54), 1000.0f) <= 5, "the Halcyon at 1000");
+	{
+		// room between the men of a squad
+		fight::Apart a;
+		const float near_[][2] = { { 0.0f, 0.0f }, { 100.0f, 0.0f } };
+		is(!a.step(near_, 0, 0.0f, 0.0f, 1), "alone");
+		is(!a.step(near_, 1, 130.0f, 0.0f, 1), "room enough");
+		is(a.step(near_, 1, 0.0f, 100.0f, 1) && std::fabs(a.yaw - 90.0f) < 0.1f, "straight away from him");
+		is(a.step(near_, 1, 0.0f, 150.0f, 1) && !a.step(near_, 1, 0.0f, 161.0f, 1) && !a.step(near_, 1, 0.0f, 150.0f, 1), "until there is a little more");
+		is(a.step(near_, 2, 60.0f, 0.0f, 1) && std::fabs(std::fabs(a.yaw) - 180.0f) < 0.1f, "from the nearest of two");
+		fight::Apart b, c;
+		is(b.step(near_, 1, 0.0f, 0.0f, 2) && c.step(near_, 1, 0.0f, 0.0f, 3) && b.yaw != c.yaw, "two on one spot part");
+	}
 	std::printf("%d checks, %d failed\n", n, bad);
 	return bad;
 }
