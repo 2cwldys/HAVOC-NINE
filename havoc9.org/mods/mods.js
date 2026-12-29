@@ -17,10 +17,11 @@
 
   // The terms: the article of the terms page, the one copy of them, asked for when it is first shown. null: it did not come, and then
   // nobody is asked to say yes. The yes names the version of the text that was shown.
+  // From /api/terms: Cloudflare's human check stands before the page itself, and the game's window cannot pass it.
   async function terms() {
     try {
-      const url = new URL("../terms/index.html", location.href), r = await fetch(url, { cache: "no-cache" });
-      const text = r.ok ? new DOMParser().parseFromString(await r.text(), "text/html").getElementById("terms") : null;
+      const r = await game.patient(new URL("../api/terms", location.href), { cache: "no-cache" });
+      const text = r.ok ? new DOMParser().parseFromString((await r.json()).html, "text/html").getElementById("terms") : null;
       if (!text) return null;
       const form = text.querySelector("#termsForm");
       if (form) form.replaceChildren(el("a", { href: "./?v=claim" }, form.textContent));
@@ -31,7 +32,7 @@
       return null;
     }
   }
-  const NO_TERMS = "The terms could not be loaded. Load this page again in a moment.";
+  const NO_TERMS = "The terms could not be loaded.";
 
   // ---- small things ----
 
@@ -51,7 +52,7 @@
   async function call(method, path, body) {
     let r;
     try {
-      r = await fetch("/api/mods/" + path, {
+      r = await (method === "GET" ? game.patient : fetch)("/api/mods/" + path, {
         method, credentials: "same-origin", cache: "no-store",
         headers: { Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }) }, body: body === undefined ? undefined : JSON.stringify(body),
       });
@@ -69,6 +70,9 @@
   const link = (text, href, cls) => el("a", { href, class: cls }, text);
   const show = (...kids) => { $("modsStatus").hidden = true; root.replaceChildren(...kids.flat().filter(Boolean)); };
   const stop = (message) => { root.replaceChildren(); $("modsStatus").hidden = false; $("modsStatus").textContent = message; };
+  // the game's window has no key to load a page again
+  const reload = () => btn("Try again", () => location.replace(location.pathname + location.search));
+  const lost = (r) => { stop(r.data.message); if (!r.status || r.status >= 500) root.append(el("div", { class: "mods-do" }, reload())); };
   const title = (t) => { $("modsTitle").textContent = t; document.title = t + " \u00b7 HAVOC 9"; };
   let ids = 0;
   /** A label over its input, with a hint under it. */
@@ -89,17 +93,20 @@
     return r;
   }
 
+  // by the numbers: the letter of a patch (1.75b) is not one
   const older = (a, b) => {
-    const x = a.split(".").map(Number), y = b.split(".").map(Number);
+    const x = a.split(".").map(parseFloat), y = b.split(".").map(parseFloat);
     for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0);
     return false;
   };
-  /** What to say about a mod and the player's version: { text, good } or null. */
+  const letter = (v) => (/[a-z]$/.exec(v) || [""])[0];
+  /** What to say about a mod and the player's version: { text, good } or null. The rule is h9web/modules/mods/rules.js', fits. */
   function fit(m, version) {
     if (!version) return null;
     if (!m.madeFor) return { text: "Its author does not say which version it is for", good: false };
-    if (older(version, m.madeFor)) return { text: "Needs version " + m.madeFor + " of the game", good: false };
-    if (version === m.madeFor || (m.worksTo && !older(m.worksTo, version))) return { text: "Fits version " + version, good: true };
+    const same = !older(version, m.madeFor) && !older(m.madeFor, version);
+    if (older(version, m.madeFor) || (same && letter(version) && letter(version) < letter(m.madeFor))) return { text: "Needs version " + m.madeFor + " of the game", good: false };
+    if (same || (m.worksTo && !older(m.worksTo, version))) return { text: "Fits version " + version, good: true };
     return { text: "Not tried with " + version + " yet", good: false };
   }
   const fitLine = (f) => el("span", { class: "mods-fit" + (f.good ? "" : " is-not") }, f.text);
@@ -116,7 +123,7 @@
       return show(el("div", { class: "mods-gate" }, what, el("p", null, "To see the list you need a havoc9.org account, and you say yes once to the terms below."), el("div", { class: "mods-do" },
         link("Sign in", "../account/login/" + next, "btn btn-primary"), link("Create an account", "../account/signup/" + next, "btn btn-ghost")), text || el("p", null, NO_TERMS)));
     }
-    if (!text) return show(what, el("p", { class: "forum-error", role: "alert" }, NO_TERMS));
+    if (!text) return show(what, el("p", { class: "forum-error", role: "alert" }, NO_TERMS), el("div", { class: "mods-do" }, reload()));
     const out = el("p", { class: "forum-error", role: "alert" });
     const yes = btn("Yes, I agree", async () => {
       const r = await run(yes, out, () => call("POST", "terms", { version: Number(text.dataset.version) }));
@@ -145,7 +152,7 @@
       span.hidden = !popular;
       const mine = ++turn, r = await call("GET", "list?" + p);
       if (mine !== turn) return;
-      if (!r.ok) { count.textContent = r.data.message; grid.replaceChildren(); return; }
+      if (!r.ok) { count.textContent = r.data.message; grid.replaceChildren(); pages.replaceChildren(btn("Try again", load)); return; }
       const d = r.data;
       if (type.options.length === 1) { // the first answer brings the types, and with them what the address asked for
         for (const [v, t] of Object.entries(d.types)) type.append(el("option", { value: v }, t));
@@ -187,7 +194,7 @@
 
   async function one(id) {
     const r = await call("GET", "mod/" + id);
-    if (!r.ok) return stop(r.data.message);
+    if (!r.ok) return lost(r);
     const m = r.data, v = m.release;
     title(m.title);
     const big = el("img", { class: "mods-big", alt: "Picture 1 of " + m.title, src: m.pictures[0] && m.pictures[0].large });
@@ -289,7 +296,7 @@
     after.parentNode.querySelector(".mods-ask")?.remove();
     const found = el("div"), notes = el("textarea", { class: "forum-textarea", maxlength: "4000" }), own = yesBox(), out = el("p", { class: "forum-error", role: "alert" });
     notes.style.minHeight = "5rem";
-    const forGame = (v) => el("input", { class: "forum-input", maxlength: "11", placeholder: "1.75", value: v || "" }), madeFor = forGame(m.madeFor), worksTo = forGame(m.worksTo);
+    const forGame = (v) => el("input", { class: "forum-input", maxlength: "12", placeholder: "1.75", value: v || "" }), madeFor = forGame(m.madeFor), worksTo = forGame(m.worksTo);
     const go = btn("Send it out", async () => {
       const r = await run(go, out, () => call("POST", "mod/" + m.id + "/release", { owns: own.i.checked, notes: notes.value, madeFor: madeFor.value, worksTo: worksTo.value }));
       if (r.ok) box.replaceChildren(el("p", { class: "forum-done", role: "status" }, r.data.state === "out" ? "Version " + r.data.label + " is out." : "We look at version " + r.data.label + " first, because its key or name is new to us. Players keep the one they have until then."), btn("Done", () => location.reload()));
@@ -304,7 +311,7 @@
     const box = el("div", { class: "mods-ask" }, el("p", null, "Publish in DeltaPatcher, upload the folder to the same address, then send it out here. Signed with your key, it goes out as soon as the automatic checks pass."),
       el("p", { class: "mods-hint" }, "An update has a new version number. A shadow patch has new files under the same number. To go back, publish the older files again in DeltaPatcher."),
       el("p", { class: "mods-text" }, m.store), el("div", null, look), found, field("What is new", notes, "Players read this. Leave it empty for a quiet patch."),
-      el("div", { class: "mods-two" }, field("Made for HAVOC 9 version", madeFor, "The game version you made this release with."), field("Works up to", worksTo, "The newest one you tried it with, if it is another.")), own.label, el("div", { class: "mods-do" }, go, btn("Cancel", () => box.remove())), out);
+      el("div", { class: "mods-two" }, field("Made for HAVOC 9 version", madeFor, "The game version you made this release with. 1.75 is every patch of it, 1.75b that patch and later ones."), field("Works up to", worksTo, "The newest one you tried it with, if it is another.")), own.label, el("div", { class: "mods-do" }, go, btn("Cancel", () => box.remove())), out);
     after.after(box);
   }
 
@@ -378,7 +385,7 @@
     const store = input(300, m && m.store, { id: "mods-store", type: "url", placeholder: "https://mods.example.net/night-market/", required: true });
     const name = input(60, m && m.title, { required: true }), type = select({ "": "Choose", ...d.types }, m ? m.type : ""), shelf = select(d.shelves, m ? m.shelf : "finished"), summary = input(200, m && m.summary, { required: true });
     const about = area(6000, m && m.description, 9), credits = area(3000, m && m.credits, 5), page = input(300, m && m.page, { type: "url", placeholder: "https://" });
-    const madeFor = input(11, m ? m.madeFor : d.game, { placeholder: "1.75" }), worksTo = input(11, m && m.worksTo, { placeholder: "1.75" });
+    const madeFor = input(12, m ? m.madeFor : d.game, { placeholder: "1.75" }), worksTo = input(12, m && m.worksTo, { placeholder: "1.75" });
     const notes = area(4000, "", 5), pics = picturePicker(m ? m.pictures : []), own = yesBox(), found = el("div"), out = el("p", { class: "forum-error", role: "alert" });
     const look = btn("Look at it", async () => {
       found.replaceChildren(el("p", { role: "status" }, "Looking at your release\u2026"));
@@ -472,7 +479,8 @@
   (async () => {
     const [found, r] = await Promise.all([game.start(() => redraw()), call("GET", "terms")]);
     inGame = found;
-    if (!r.ok) return stop(r.data.message);
+    if (inGame) document.body.classList.add("in-game");
+    if (!r.ok) return lost(r);
     me = r.data;
     if (inGame || (me.account && me.account.game)) document.body.classList.add("in-game");
     if (inGame && me.agreed) game.agreed(me.version); // the game notes it in terms_seen.ini; here only the account's stored Yes counts

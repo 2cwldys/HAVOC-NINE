@@ -29,6 +29,9 @@
 #include "Global.h"
 #include "MSCentral.h"
 #ifdef MSSCRIPT
+#include "../host/msscript_sounds.h" // SoundNumber
+#endif
+#ifdef MSSCRIPT
 #include "../monsters/storybook.h" // msscript: the character's quest data
 #endif
 #ifdef MSSCRIPT
@@ -4542,7 +4545,14 @@ bool CScript::ScriptCmd_PlaySound(SCRIPT_EVENT &Event, scriptcmd_t &Cmd, msstrin
 			float sAttn = ATTN_NORM;
 			float sPitch = PITCH_NORM;
 
+#ifdef MSSCRIPT // msscript: "playsound 0 10 a.wav b.wav" (Classic's stealth mutant): the second file was read as attenuation 0, heard on the whole map. One of them plays
+			bool Several = !Cmd.Name().contains("random") && (signed)Params.size() > NextParm + 1 && !SoundNumber(Params[NextParm + 1]);
+			if (Several)
+				pszSound = Params[NextParm + RANDOM_LONG(0, (signed)Params.size() - NextParm - 1)];
+			if (!Several && !Cmd.Name().contains("random"))
+#else
 			if (!Cmd.Name().contains("random"))
+#endif
 			{
 				if (Params.size() > 3)
 				{

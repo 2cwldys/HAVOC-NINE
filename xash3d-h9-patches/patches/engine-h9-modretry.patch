@@ -1,0 +1,227 @@
+diff --git a/engine/client/cl_h9browse.c b/engine/client/cl_h9browse.c
+--- a/engine/client/cl_h9browse.c
++++ b/engine/client/cl_h9browse.c
+@@ -54,6 +54,8 @@ typedef struct
+ 	int  id, version; // 0: not named
+ } h9b_message_t;
+ 
++const char *H9_Version( void ); // common/h9_release.c: the release with its patch's letter
++
+ static CVAR_DEFINE( h9b_cv_state, "_h9browse", "0", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the mods page in Browse Content: 0 closed, 1 loading, 2 there, 3 failed, 4 not open yet, 5 not linked (set by the engine, cl_h9browse.c)" );
+ static CVAR_DEFINE( h9b_cv_text, "_h9browse_text", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: why the mods page cannot be shown (set by the engine)" );
+ static CVAR_DEFINE( h9b_cv_ask, "_h9browse_ask", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: what the mods page asks the player for: remove <number>; h9_browse yes or no answers (set by the engine)" );
+@@ -64,6 +66,8 @@ static struct
+ 	h9b_state_t   state;
+ 	int           ask_no;    // counts the tickets asked for: an answer to an older one is none
+ 	qboolean      ticketing;
++	int           tries;     // that the site did not answer
++	double        retry;     // when it is asked again, 0: not waiting
+ 	char          queue[H9B_QUEUE][H9B_MESSAGE + 1];
+ 	int           queued;
+ 	char          open[512]; // an address for the player's own browser
+@@ -98,6 +102,7 @@ static void H9B_Close( void )
+ {
+ 	h9b.ask_no++;
+ 	h9b.ticketing = false;
++	h9b.retry = 0;
+ 	h9b.queued = 0;
+ 	h9b.open[0] = 0;
+ 	h9b.hello = false;
+@@ -136,6 +141,12 @@ static void H9B_Ticket( const char *url, qboolean success, const byte *data, siz
+ 	}
+ 	if( !success || !data || size >= sizeof( body ))
+ 	{
++		// no answer, or half of one: asked again before the player hears of it
++		if( !success && !refused[0] && ( status < 400 || status >= 500 ) && h9b.tries < 2 )
++		{
++			h9b.retry = host.realtime + ( h9b.tries++ ? 5.0 : 2.0 );
++			return;
++		}
+ 		H9B_State( H9B_FAILED, refused[0] ? refused : status == 403 ? "This account is suspended." : status == 429 ? "Too many tries. Wait a few minutes." : "havoc9.org did not answer." );
+ 		return;
+ 	}
+@@ -159,12 +170,10 @@ static void H9B_Ticket( const char *url, qboolean success, const byte *data, siz
+ 	memset( body, 0, sizeof( body ));
+ }
+ 
+-static void H9B_Open( void )
++static void H9B_Ask( void )
+ {
+-	if( h9b.state == H9B_LOADING || h9b.state == H9B_THERE )
+-		return;
+-	H9B_Close();
+-	H9B_State( H9B_LOADING, "" );
++	h9b.retry = 0;
++	h9b.ask_no++;
+ 	h9b.ticketing = true;
+ 	if( !CL_H9Link_Post( "/api/mods/ticket", "{}", H9B_Ticket, (void *)(intptr_t)h9b.ask_no ))
+ 	{
+@@ -173,6 +182,16 @@ static void H9B_Open( void )
+ 	}
+ }
+ 
++static void H9B_Open( void )
++{
++	if( h9b.state == H9B_LOADING || h9b.state == H9B_THERE )
++		return;
++	H9B_Close();
++	H9B_State( H9B_LOADING, "" );
++	h9b.tries = 0;
++	H9B_Ask();
++}
++
+ /*
+ ==============================================================================
+ 
+@@ -271,11 +290,10 @@ void CL_H9Browse_Report( qboolean message, qboolean clicked, const char *text )
+ static void H9B_Tell( void )
+ {
+ 	static char text[65536];
+-	convar_t    *have = Cvar_FindVar( "_h9upd_have" );
+ 
+ 	if( !h9b.hello )
+ 		return;
+-	H9Mods_PageState( text, sizeof( text ), have ? have->string : "", CL_H9ModGet_Job( &h9b.job ));
++	H9Mods_PageState( text, sizeof( text ), H9_Version(), CL_H9ModGet_Job( &h9b.job ));
+ 	h9b.changes = H9Mods_Changes();
+ 	h9b.next_tell = host.realtime + 1.0;
+ 	CL_Motd_BrowseAnswer( text );
+@@ -353,6 +371,12 @@ void CL_H9Browse_Frame( void )
+ 		H9B_Close(); // the menu is gone
+ 		return;
+ 	}
++	if( h9b.retry )
++	{
++		if( host.realtime >= h9b.retry )
++			H9B_Ask();
++		return;
++	}
+ 	if( h9b.ticketing || h9b.state > H9B_THERE )
+ 		return;
+ 
+diff --git a/engine/client/cl_h9modget.c b/engine/client/cl_h9modget.c
+--- a/engine/client/cl_h9modget.c
++++ b/engine/client/cl_h9modget.c
+@@ -50,6 +50,7 @@ question, unless the site offers an older release than one that was here.
+ #define H9G_FIRST     10.0
+ #define H9G_EVERY     3600.0
+ #define H9G_IDS       100    // in one question to the site
++#define H9G_TRIES     2      // more, when the site did not answer: after 2 seconds and after 5
+ 
+ typedef enum
+ {
+@@ -71,6 +72,8 @@ static struct
+ 	qboolean   quiet;     // it updates by itself: no question, and a failure is a line in the console
+ 	qboolean   stopping;
+ 	int        ask_no;    // counts the questions to the site: an answer to an older one is none
++	int        tries;     // that the site did not answer this one
++	double     retry;     // when it is asked again, 0: it is being asked
+ 	HANDLE     proc;      // the updater
+ 	double     from, look;
+ 	int        changes;   // for the mods page
+@@ -216,6 +219,8 @@ ONE MOD
+ 
+ ==============================================================================
+ */
++static qboolean H9Get_Ask( void );
++
+ static void H9Get_Package( const char *url, qboolean success, const byte *data, size_t size, void *userdata )
+ {
+ 	const int  status = HTTP_MemoryStatus();
+@@ -227,6 +232,12 @@ static void H9Get_Package( const char *url, qboolean success, const byte *data,
+ 		return;
+ 	if( !success || !data || !size )
+ 	{
++		// no answer, or half of one: asked again before the player hears of it
++		if( !refused[0] && ( status < 400 || ( status >= 500 && status != 503 )) && get.tries < H9G_TRIES )
++		{
++			get.retry = host.realtime + ( get.tries++ ? 5.0 : 2.0 );
++			return;
++		}
+ 		H9Get_Fail( refused[0] ? refused : status == 401 ? "havoc9.org does not know this game's link." :
+ 			status == 403 ? "havoc9.org needs a Yes to its terms first, on the mods page." : status == 404 ? "This mod is not in the list any more." :
+ 			status == 429 ? "Too many tries. Wait a few minutes." : status == 503 ? "The mods list is closed at the moment." : "havoc9.org did not answer." );
+@@ -244,6 +255,13 @@ static void H9Get_Package( const char *url, qboolean success, const byte *data,
+ 	else get.step = GET_CHECK;
+ }
+ 
++static qboolean H9Get_Ask( void )
++{
++	get.retry = 0;
++	get.ask_no++;
++	return CL_H9Link_Post( va( "/api/mods/package/%d/%d", get.id, get.version ), "{}", H9Get_Package, (void *)(intptr_t)get.ask_no );
++}
++
+ static qboolean H9Get_Begin( int id, int version, qboolean quiet )
+ {
+ 	const int have = H9Mods_Version( id );
+@@ -258,13 +276,13 @@ static qboolean H9Get_Begin( int id, int version, qboolean quiet )
+ 	get.update = have != 0;
+ 	get.quiet = quiet;
+ 	get.stopping = false;
+-	get.ask_no++;
++	get.tries = 0;
+ 	memset( &get.job, 0, sizeof( get.job ));
+ 	get.job.id = id;
+ 	get.job.version = version;
+ 	get.job.state = "busy";
+ 	get.step = GET_PACKAGE;
+-	if( !CL_H9Link_Post( va( "/api/mods/package/%d/%d", id, version ), "{}", H9Get_Package, (void *)(intptr_t)get.ask_no ))
++	if( !H9Get_Ask( ))
+ 		H9Get_Fail( "This game is not linked to a havoc9.org account." );
+ 	else H9Get_Tell();
+ 	return true;
+@@ -510,6 +528,8 @@ void CL_H9ModGet_Frame( void )
+ {
+ 	int id, version;
+ 
++	if( get.step == GET_PACKAGE && get.retry && host.realtime >= get.retry && !H9Get_Ask( ))
++		H9Get_Fail( "This game is not linked to a havoc9.org account." );
+ 	if( get.step == GET_FETCH && get.quiet && !get.stopping && cls.state != ca_disconnected )
+ 	{
+ 		// nobody asked for it, and a game may need the line: it goes on from there another time
+diff --git a/engine/common/h9_release.c b/engine/common/h9_release.c
+--- a/engine/common/h9_release.c
++++ b/engine/common/h9_release.c
+@@ -56,3 +56,41 @@ const char *H9_Release( void )
+ 
+ 	return release;
+ }
++
++/*
++=================
++H9_Version
++
++The release with the letter of the patch this folder has since, "1.75b": the first word of
++h9_patch.txt, when it is this release and one small letter. Else the release alone. To show and
++to compare what is made for the game: who may join whom goes by H9_Release.
++=================
++*/
++const char *H9_Version( void )
++{
++	static char	version[33];
++	static qboolean	read;
++
++	if( !read )
++	{
++		const char	*release = H9_Release();
++		const size_t	n = Q_strlen( release );
++		fs_offset_t	len = 0;
++		byte		*buf = n ? FS_LoadFile( "h9_patch.txt", &len, false ) : NULL;
++
++		read = true;
++		Q_strncpy( version, release, sizeof( version ));
++
++		if( buf )
++		{
++			if( len > (fs_offset_t)n && !memcmp( buf, release, n ) && buf[n] >= 'a' && buf[n] <= 'z' && ( len == (fs_offset_t)n + 1 || buf[n + 1] <= ' ' ))
++			{
++				version[n] = buf[n];
++				version[n + 1] = '\0';
++			}
++			Mem_Free( buf );
++		}
++	}
++
++	return version;
++}

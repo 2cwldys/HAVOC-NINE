@@ -294,6 +294,7 @@ def test_life(g):
     s = g.go('check', dict(pack, madeFor='1.75', worksTo='1.80', by='Tank'), 3)
     check(s == dict(want, game='1.75 to 1.80'), 'which HAVOC 9 it is for', s)
     check('game' not in g.go('check', dict(pack, madeFor='1.75\nstep done', by=7), 3), 'only a version is taken for one')
+    check(g.go('check', dict(pack, madeFor='1.75b', worksTo='1.80a'), 3).get('game') == '1.75b to 1.80a', 'a patch has a letter')
     s = g.go('install', dict(pack, madeFor='1.75', by='Tank'), 3)
     check(g.read('ts_mods/17/3.txt').endswith(b'game 1.75\n'), 'noted with the release', g.read('ts_mods/17/3.txt'))
     check(s['step'] == 'done' and g.tree('ts_mods/17/3') == ONE, 'installed, file for file', s)

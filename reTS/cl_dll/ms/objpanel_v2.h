@@ -171,7 +171,8 @@ inline void Count(Ui& ui, HudKit& kit, const ORow& r, float k, float x0, float x
 	ui.Text(x1, mid, r.text, F_MONO, 19 * k, TEXT, 255, AL_RIGHT, 0, true, true);
 }
 
-inline void Paint(Ui& ui, const Look& l, float x, float y, bool rollHot, bool closeHot)
+// live: a cursor is up, so the title row's boxes can be clicked; without one they are dim
+inline void Paint(Ui& ui, const Look& l, float x, float y, bool rollHot, bool closeHot, bool live = true)
 {
 	HudKit kit(ui);
 	kit.k = l.k;
@@ -191,8 +192,12 @@ inline void Paint(Ui& ui, const Look& l, float x, float y, bool rollHot, bool cl
 	}
 	if (l.boxes)
 	{
+		const float was = ui.Faded();
+		if (!live)
+			ui.Fade(was * 0.35f);
 		kit.TitleBtn(x + l.roll.x0, y + l.roll.y0, (float)(l.roll.x1 - l.roll.x0), (float)(l.roll.y1 - l.roll.y0), l.rolled ? HudKit::TB_UNROLL : HudKit::TB_ROLL, rollHot);
 		kit.TitleBtn(x + l.close.x0, y + l.close.y0, (float)(l.close.x1 - l.close.x0), (float)(l.close.y1 - l.close.y0), HudKit::TB_CLOSE, closeHot);
+		ui.Fade(was);
 	}
 	if (l.rolled)
 		return;

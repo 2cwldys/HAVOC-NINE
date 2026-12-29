@@ -41,6 +41,8 @@
 #define ST_SPAWN_BARRACKS 1    // a standing, finished barracks: a side respawns only while it has one
 #define ST_SPAWN_RADIO    2    // a respawn radio (the Officer's forward spawn): usable only while a barracks stands
 #define ST_SPAWN_APC      3    // an APC (M3): usable only while a barracks stands
+#define ST_SPAWN_ZONE     4    // a zone the side holds (st_zone_spawns_people): its handle is ST_SPAWN_ZONES + the zone's; usable while it is quiet
+#define ST_SPAWN_ZONES    100  // past every handle of st_spawn_add's (ST_MAX_SPAWNS), and with 32 zones still a byte
 
 // Why a mutiny may not start (St_MutinyMayStart).
 #define ST_MUTINY_OK      0
@@ -399,7 +401,31 @@ stock bool:St_SpawnUsable(kind, bool:ready, barracks_ready)
 /// that is fought over is not refilled at its flag: those who come back walk to it from the one behind.
 stock bool:St_ZoneSpawn(bool:own, bool:base, held, bool:taken, foe_dist)
 {
-	return own && !base && held >= ST_ZSP_HELD && !taken && (foe_dist < 0 || foe_dist >= ST_ZSP_FOE);
+	return St_ZoneSpawnWhy(own, base, held, taken, foe_dist) == ST_ZSW_OPEN;
+}
+
+#define ST_ZSW_OPEN   0        // men come back there now
+#define ST_ZSW_NOT    1        // never: another's, or a base
+#define ST_ZSW_TAKEN  2        // somebody is taking it
+#define ST_ZSW_FOE    3        // an enemy is near
+#define ST_ZSW_FRESH  4        // held too short a time
+
+/// Why men do not come back at a zone, for the cards and the Spawn tab: ST_ZSW_*. What is most pressing comes first.
+stock St_ZoneSpawnWhy(bool:own, bool:base, held, bool:taken, foe_dist)
+{
+	if (!own || base)
+	{
+		return ST_ZSW_NOT;
+	}
+	if (taken)
+	{
+		return ST_ZSW_TAKEN;
+	}
+	if (foe_dist >= 0 && foe_dist < ST_ZSP_FOE)
+	{
+		return ST_ZSW_FOE;
+	}
+	return held < ST_ZSP_HELD ? ST_ZSW_FRESH : ST_ZSW_OPEN;
 }
 
 /*

@@ -79,6 +79,7 @@ SKIP_NAMES = ['console_history.txt', 'history_servers.lst', 'favorite_servers.ls
               'tsstats.dat', 'vault.ini', 'bot_playerids.ini',
               'ts_advertise.cfg', 'ts_advertise_local.cfg', 'h9_presence.cfg',
               'listip.cfg', 'banned.cfg', 'mail.env', 'accounts.json', 'networking.ini', 'terms_seen.ini',
+              'updater.ini', 'needs_hd.ini',
               'thumbs.db', 'desktop.ini', '.ds_store',
               '.gitattributes', 'system.reg', 'user.reg', 'userdef.reg', '.update-timestamp',
               # Legacy Roleplay: H9_RpMode.amxx's plugin list and the server owner's own files in configs\arp-legacy
@@ -996,8 +997,8 @@ class WebSource(Source):
 
 
 # Files a new install starts from, copied only when the install has none: the player edits them
-# afterwards, so they are never owned, replaced or removed. (h9xash.bat makes ts\config.cfg from
-# ts\config.stock.cfg itself.)
+# afterwards, so they are never owned, replaced or removed. (ts\config.cfg is not among
+# them: the engine runs ts\config.stock.cfg while there is none.)
 SEEDS = ['networking.ini', 'terms_seen.ini', 'ts\\tempdecal.wad']
 
 

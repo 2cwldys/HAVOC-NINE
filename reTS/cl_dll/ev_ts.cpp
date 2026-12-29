@@ -304,7 +304,8 @@ static void EV_TSMuzzleFlare(int idx, int weaponType, int side, bool silenced)
 	}
 	else
 	{
-		const float* att0 = TS_PlayerGunAtt(idx, att); // the renderer-fed anchor cache, never cl_entity.attachment
+		const float* own = ArmyFx(weaponType) ? H9_PlayerMuzzle(idx) : nullptr; // H9 Strategy: the muzzle of the gun he holds, long or short
+		const float* att0 = own ? own : TS_PlayerGunAtt(idx, att); // the renderer-fed anchor cache, never cl_entity.attachment
 		pos[0] = att0[0]; pos[1] = att0[1]; pos[2] = att0[2];
 	}
 	// H9 Strategy's own guns: a flash of a set size on the screen, two or three frames long, each a picture and a turn of its own; another man's larger still, to
@@ -328,30 +329,33 @@ static void EV_TSMuzzleFlare(int idx, int weaponType, int side, bool silenced)
 }
 
 // H9 Strategy: an AI soldier (msscript) is no player and has no fire event: the gun that follows him counts his rounds in its last controller
-// (guards.cpp Cmd_Round), which no p_ model has a use for. Every entity passes the first of these each frame, drawn or not; the second comes
-// from the renderer with the gun's muzzle just worked out.
-static struct { int model, rounds; float until; } s_npcGun[2048];
-void TS_NpcGunSeen(const cl_entity_t* gun)
+// (guards.cpp Cmd_Round), which no p_ model has a use for. The renderer notes where the muzzle was as it draws the gun (TS_NpcGunDrawn); every
+// entity passes TS_NpcGunSeen each frame before the temporary ones are stepped, so the flash is on the screen in that same frame. Put there by
+// the renderer, it waited for the next frame, and at 40 frames a second or fewer its 0.025 s were over before it was ever drawn.
+static struct { int model, rounds; float at; float muzzle[3]; } s_npcGun[2048];
+void TS_NpcGunDrawn(int gun, const float* muzzle)
 {
-	if (gun->index <= 0 || gun->index >= 2048 || gun->curstate.movetype != MOVETYPE_FOLLOW)
+	if (gun <= 0 || gun >= 2048)
 		return;
-	auto& g = s_npcGun[gun->index];
-	const float now = gEngfuncs.GetClientTime();
-	const int rounds = gun->curstate.controller[3];
-	if (g.model != gun->curstate.modelindex)
-		g.model = gun->curstate.modelindex, g.until = 0; // the first sight of it
-	else if (g.rounds != rounds)
-		g.until = now + 0.05f;
-	else if (g.until > now + 1)
-		g.until = 0; // another map's clock
-	g.rounds = rounds;
+	s_npcGun[gun].at = gEngfuncs.GetClientTime();
+	VectorCopy(muzzle, s_npcGun[gun].muzzle);
 }
 
-void TS_NpcGunFlash(const cl_entity_t* gun, const char* model)
+bool TS_IsArmyGunModel(const model_t* m)
 {
-	if (gun->index <= 0 || gun->index >= 2048 || s_npcGun[gun->index].until < gEngfuncs.GetClientTime() || !model)
-		return;
-	s_npcGun[gun->index].until = 0;
+	if (!m || 0 != strncmp(m->name, "models/h9/p_", 12))
+		return false;
+	for (int t = TSW_HALCYON; t < TSW_COUNT; t++)
+	{
+		const char* name = TS_IsArmyGun(t) ? get_weapon_info((tsweapon_t)t)->pszPlayerModel : nullptr;
+		if (name && 0 == strcmp(name, m->name))
+			return true;
+	}
+	return false;
+}
+
+static void TS_NpcGunFlash(const char* model, float* muzzle)
+{
 	for (int t = TSW_HALCYON; t < TSW_COUNT; t++)
 	{
 		const s_weapon_info* wi = get_weapon_info((tsweapon_t)t);
@@ -361,15 +365,26 @@ void TS_NpcGunFlash(const cl_entity_t* gun, const char* model)
 		if (spr <= 0)
 			return;
 		const bool big = TS_IsHeavyMG(t) || TS_IsHeavySniper(t) || wi->iPellets > 1;
-		float pos[3];
-		VectorCopy(gun->attachment[0], pos);
-		if (struct tempent_s* flare = gEngfuncs.pEfxAPI->R_TempSprite(pos, vec3_origin, big ? 1.19f : 0.91f, spr, kRenderTransAdd, kRenderFxNoDissipation, 1.0f, 0.025f, 0))
+		if (struct tempent_s* flare = gEngfuncs.pEfxAPI->R_TempSprite(muzzle, vec3_origin, big ? 1.19f : 0.91f, spr, kRenderTransAdd, kRenderFxNoDissipation, 1.0f, 0.025f, 0))
 		{
 			flare->entity.curstate.frame = (float)gEngfuncs.pfnRandomLong(0, 3);
 			flare->entity.angles[2] = gEngfuncs.pfnRandomFloat(0.0f, 360.0f);
 		}
 		return;
 	}
+}
+
+void TS_NpcGunSeen(const cl_entity_t* gun)
+{
+	if (gun->index <= 0 || gun->index >= 2048 || gun->curstate.movetype != MOVETYPE_FOLLOW)
+		return;
+	auto& g = s_npcGun[gun->index];
+	const int rounds = gun->curstate.controller[3];
+	if (g.model != gun->curstate.modelindex)
+		g.model = gun->curstate.modelindex, g.at = -1; // the first sight of it
+	else if (g.rounds != rounds && gun->model && g.at >= 0 && fabs(gEngfuncs.GetClientTime() - g.at) < 0.25f) // drawn just now: its muzzle is known
+		TS_NpcGunFlash(gun->model->name, g.muzzle);
+	g.rounds = rounds;
 }
 
 // Where the firing gun's muzzle is: the viewmodel's attachment for the local player in first person, else the
@@ -389,7 +404,8 @@ static bool TS_MuzzlePos(int idx, int weaponType, int side, float* pos)
 	}
 	else
 	{
-		const float* a = TS_PlayerGunAtt(idx, att);
+		const float* own = ArmyFx(weaponType) ? H9_PlayerMuzzle(idx) : nullptr;
+		const float* a = own ? own : TS_PlayerGunAtt(idx, att);
 		pos[0] = a[0];
 		pos[1] = a[1];
 		pos[2] = a[2];
@@ -1242,6 +1258,11 @@ void EV_H9StWork(event_args_t* args)
 	if (args->iparam2 != TS_STWORK_TORCH)
 		return;
 
+	if (EV_IsLocal(idx)) // his own torch works in his hands as a gun that fires (the others see it on his body, StrategyToolUse)
+	{
+		const cl_entity_t* vm = gEngfuncs.GetViewModel();
+		TS_EvWeaponAnim(3 + gEngfuncs.pfnRandomLong(0, 2), vm ? vm->curstate.body : 0); // "shoot1" to "shoot3" of its donor, the UMP
+	}
 	gEngfuncs.pEventAPI->EV_PlaySound(idx, args->origin, CHAN_WEAPON, "h9/sapperstorch/work.wav", 0.65f, ATTN_NORM, 0,
 		PITCH_NORM + gEngfuncs.pfnRandomLong(-6, 6));
 	if (TS_MuzzlePos(idx, TSW_SAPPERSTORCH, 0, tip))

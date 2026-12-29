@@ -57,8 +57,14 @@ stock h9_uinfo_index(const key[])
 }
 
 // get_user_info for a one-flag key: the field of _h9f when the player's game sends it, else the key. Returns the length.
+// A number that is no player of this server (a loop to MAX_PLAYERS on one with fewer slots) has none: get_user_info would end the caller.
 stock h9_uinfo_get(id, const key[], out[], len)
 {
+	if (id < 1 || id > get_maxplayers())
+	{
+		out[0] = 0;
+		return 0;
+	}
 	new idx = h9_uinfo_index(key);
 	if (idx >= 0)
 	{

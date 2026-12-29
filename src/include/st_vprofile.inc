@@ -9,7 +9,7 @@
 #define _st_vprofile_included
 
 #define VP_TYPES    6
-#define VP_POINTS   79
+#define VP_POINTS   81
 
 #define VP_MUZZLE   0
 #define VP_EYE      1
@@ -27,12 +27,12 @@ new const Float:g_vp_wid[VP_TYPES + 1] = { 0.0, 170.0, 150.0, 126.0, 108.0, 130.
 new const Float:g_vp_hgt[VP_TYPES + 1] = { 0.0, 100.0, 108.0, 118.0, 80.0, 125.0, 150.0 };
 
 // the points: the type of each, its kind, its place and its name for the log
-new const g_vp_type[VP_POINTS] = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6 };
-new const g_vp_kind[VP_POINTS] = { VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_MUZZLE, VP_MUZZLE, VP_MUZZLE, VP_PIVOT, VP_PIVOT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_MUZZLE, VP_PIVOT, VP_PIVOT, VP_EXIT, VP_EXIT, VP_EXIT, VP_EXIT, VP_EXIT, VP_EXIT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_MUZZLE, VP_PIVOT, VP_PIVOT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_MUZZLE, VP_PIVOT, VP_PIVOT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_MUZZLE, VP_PIVOT, VP_PIVOT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_MUZZLE, VP_MUZZLE, VP_PIVOT, VP_PIVOT };
+new const g_vp_type[VP_POINTS] = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6 };
+new const g_vp_kind[VP_POINTS] = { VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_MUZZLE, VP_MUZZLE, VP_MUZZLE, VP_PIVOT, VP_PIVOT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_MUZZLE, VP_PIVOT, VP_PIVOT, VP_EXIT, VP_EXIT, VP_EXIT, VP_EXIT, VP_EXIT, VP_EXIT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_MUZZLE, VP_PIVOT, VP_PIVOT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_MUZZLE, VP_PIVOT, VP_PIVOT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_MUZZLE, VP_PIVOT, VP_PIVOT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_EYE, VP_SEAT, VP_MUZZLE, VP_MUZZLE, VP_PIVOT, VP_PIVOT };
 new const Float:g_vp_at[VP_POINTS][3] = {
 	{ 112.0, 22.0, 62.0 },
 	{ 88.0, 22.0, 30.0 },
-	{ -3.0, -24.0, 98.5 },
+	{ 24.0, -24.0, 106.0 },
 	{ -22.0, -24.0, 48.0 },
 	{ -58.5, 25.0, 123.05 },
 	{ -37.0, 25.0, 48.0 },
@@ -72,7 +72,7 @@ new const Float:g_vp_at[VP_POINTS][3] = {
 	{ 64.0, 0.0, 80.0 },
 	{ 98.0, -26.0, 100.0 },
 	{ 70.0, -26.0, 60.0 },
-	{ 20.0, -30.0, 88.0 },
+	{ 20.0, -30.0, 132.0 },
 	{ 20.0, -30.0, 52.0 },
 	{ 98.0, 0.0, 102.0 },
 	{ 52.0, 0.0, 60.0 },
@@ -83,10 +83,12 @@ new const Float:g_vp_at[VP_POINTS][3] = {
 	{ 5.0, 16.0, 24.0 },
 	{ -46.5, 0.0, 95.7 },
 	{ -44.0, 0.0, 30.0 },
+	{ 9.5, -16.0, 59.0 },
+	{ 5.0, -16.0, 24.0 },
 	{ 8.0, 0.0, 85.4 },
 	{ -35.0, 0.0, 64.0 },
 	{ -25.0, 0.0, 85.0 },
-	{ 112.0, 24.0, 108.0 },
+	{ 128.0, 24.0, 114.0 },
 	{ 98.0, 24.0, 58.0 },
 	{ -54.0, 25.0, 150.5 },
 	{ -54.0, 24.0, 92.0 },
@@ -164,6 +166,8 @@ new const g_vp_name[VP_POINTS][24] = {
 	"Driver seat",
 	"Gunner eye",
 	"Gunner seat",
+	"Passenger eye",
+	"Passenger seat",
 	"Buggy MG muzzle",
 	"turret pivot",
 	"gun pivot",

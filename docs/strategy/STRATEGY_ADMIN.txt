@@ -146,7 +146,7 @@ BUILDING
 
 TOWERS AND GUNS (STRATEGY_BUILDINGS.txt)
   MG Tower: st_tower_damage 16, st_tower_rate 8, st_tower_range 1500, st_tower_spread 2.0, st_tower_aim_time 0.5, st_tower_turn 120,
-  st_tower_vehicles 1 (buggies, trucks, helicopters too), st_tower_armour 0, st_tower_man 1 (a player may take the gun)
+  st_tower_vehicles 1 (buggies, trucks, helicopters too), st_tower_armour 1, st_tower_man 1 (a player may take the gun)
   Anti-Tank Gun: st_atgun 1, st_atgun_max 4, st_atgun_damage 850, st_atgun_reload 5, st_atgun_range 3000, st_atgun_spread 0.3,
   st_atgun_splash 60, st_atgun_radius 120, st_atgun_turn 40, st_atgun_aim_time 1.0, st_atgun_man 2. Not tried in a game
   Anti-Air Tower: st_aa_tower_max 2, st_aa_tower_reload 8
@@ -204,7 +204,7 @@ INFANTRY AND SPAWNING
   st_class_limits "0,6,3,4,4,4,0,4", st_start_barracks 1, st_base_respawn 1, st_radio_* (the Officer's radio), st_apc_wave 6,
   st_apc_gap 1000, st_demo_fuse 8, st_demo_damage 600, st_medpack_* (heal 40, channel 1.5, charges 4, cooldown 4 ...)
   kits (st_loadout.amxx): st_loadout_block_buy 1 (TS's buy menu refused on a Strategy map), st_loadout_open_death 1 and
-  st_loadout_open_spawn 1 (the window opens after a death, at a spawn), st_loadout_spawn_window 5 (seconds after a spawn in which a
+  st_loadout_open_spawn 1 (the window opens after a death, at a spawn), st_loadout_open_join 1 (as a player joins a side), st_loadout_spawn_window 5 (seconds after a spawn in which a
   changed kit goes on at once), st_loadout_armory_range 256, st_loadout_days 120 (days a player's kits are kept; 0 for ever)
   mines (st_mines.amxx): st_tech_mines 1, st_mine_cost 60, st_mine_time 2.5, st_mine_max 10 a side, st_mine_damage 400,
   st_mine_see 300
@@ -234,8 +234,9 @@ BOT DUTIES AND GADGETS (duties, designator, satchel and launcher on, the rest of
   st_satchel 1, st_rocket_light 1   the satchel charge and the light rocket launcher at the Armory (STRATEGY.txt 8.23)
     satchel: st_satchel_cost 150, st_satchel_kit 1 (a Combat Engineer spawns with), st_satchel_carry 2, st_satchel_max 12 (out at
     once, a side), st_satchel_fuse 12, st_satchel_damage 700 (a vehicle), st_satchel_building 400, st_satchel_remove 3 (seconds)
-    launcher: st_rocket_light_cost 100, st_rocket_light_refill 40, st_rocket_light_kit 1 (a Heavy spawns with one),
-    st_rocket_light_spare 2, st_rocket_light_damage 400, st_rocket_light_reload 8
+    launcher: st_rocket_light_cost 100, st_rocket_light_refill 40, st_rocket_light_kit 1 (a Heavy spawns with one, with
+    st_rocket_light_kit_spare 2),
+    st_rocket_light_spare 2, st_rocket_light_damage 500, st_rocket_light_tank 400, st_rocket_light_reload 8
   rcbot_st_rockets 1: bots use the rocket launcher
   rcbot_st_frags (0): bots use frags; rcbot_st_wptfree, rcbot_st_detour (1): they leave out waypoints under a building and walk round it; rcbot_st_air 1: bots
   in a helicopter's gun seats fire
@@ -269,6 +270,11 @@ it "destroy the truck and every building".
 ADMIN COMMANDS
 --------------
 
+Who may use them: amx_st_vehicle, amx_st_walker, amx_st_credits, amx_st_research, amx_st_squad, amx_st_commander, amx_st_start and
+amx_st_end are for havoc9.org's own admins, by the account their game proved to the server, and for the server's console and rcon. A server
+that wants them for its own admins (users.ini) and its host sets st_dev_h9admin 0 in ts_strategy.cfg. The commands that only tell something
+stay with the server's own admins.
+
 Strategy status and control
   amx_st_status                          the whole state: phase, commanders, credits, zones, buildings, truck, votes (ADMIN_CFG)
   amx_st_commander <player> | 0 <1|2>    make a player commander, or empty a side's chair (the AI leaves it
@@ -290,7 +296,8 @@ Strategy status and control
   amx_st_start                           cut the lobby short: the match begins now (ADMIN_CFG)
 
 Vehicles
-  amx_st_vehicle <tank|apc|truck|buggy|arty|heli|walker> [side 0-2]   a vehicle at your aim (side 0: anyone may enter)
+  amx_st_vehicle <tank|apc|truck|buggy|arty|heli|walker> [side 0-2]   a vehicle at your aim (side 0: anyone may enter;
+                                         it is its crew's side's while it has one, and a minute longer)
                                          (also gunship and supply)
   amx_st_vehicle remove | list           remove the one you aim at; list the table
   amx_st_walker [side] | list            a Mech walker at your aim

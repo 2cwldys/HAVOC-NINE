@@ -3651,7 +3651,108 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    BUILT 2026-12-28 (4755968 bytes): client.dll SHA256
    CE40D7D9DE76F495D3BA3CBBB0888DE7179D79FCC1B4ADB795A0DCF091C3E011.
 
-394. Strategy's own guns, and the side's forearm guard (2026-12-28; branch strategy-rustwater; with mp.dll item 181; built from the sources of
+394. What the testers asked of the HUD, the mouse and the menus (2026-12-28; branch tester-fixes; with mp.dll item 181; built from the sources of
+   item 393)
+   "Press E to use" (h9_usehint.cpp, h9_usehint_calc.h, h9_usehint_v2.h; cl_h9_usehint 1): a short line beside the crosshair says what the use
+   key does with what the player looks at, with the key he has. It comes from the server's message H9Use (a map's own doors, buttons, chargers,
+   weapons: mp.dll) and from the lines Apollo RP's HUD sends (doors, ATMs, salesmen), which are taken out of the plaque then.
+   The mouse freed (h9_freemouse.cpp): h9_mouse, and N in Roleplay and Adventure while N is bound to nothing, brings the cursor up to click the
+   "_", "^" and "X" of the windows and panels, and takes it away again; Esc, death, an intermission and a new map end it. Without a cursor those
+   boxes are dim. The tabs of minimized windows name the key. Options, Controls: "Free the mouse"; the key list has it and "Minimize a window".
+   One click picks a menu's row or a panel's button (h9_vgui_mouse.h ClickOnce), never in the first 0.25 s after the menu came up.
+   cl_h9_menu_doubleclick 1: two clicks, as before.
+   h9_minimize_all and h9_restore_all (h9_minimize.cpp): every window on the screen to its tab and every HUD panel to its title row, and back.
+   The say: line takes no more than is sent (saytext.cpp H9SayText_LimitTyping, the engine's h9_chatmax).
+   The credit sign in the panels' texts stood behind a stray letter: a two-byte character of UTF-8 is turned into the fonts' one byte
+   (h9_matchtext_v2.h Clean).
+   A body keeps its look when its player has left (StudioModelRenderer.cpp H9SlotModel): the engine draws models/player.mdl for a slot nobody has, so
+   the soldiers of a five-star hunt turned into that figure as they left. A note on a body's look that comes after the body was first drawn counts too.
+   A gate that opens while cl_h9_gatetravel is 0 says so on the screen, not in the console alone.
+   BUILT 2026-12-28 (4777472 bytes): client.dll SHA256
+   8C9FD8586CD32340475F5770FA331B3C23D9946D8A1E9E8E0CDFB4B553A76957.
+
+395. A shout is yellow (2026-12-28; branch tester-fixes; with ts_floatchat.amxx and mp.dll item 182; built from the sources of item 394)
+   h9_chatbubble.cpp, h9_chatbubble_v2.h: bit 2 of H9Say's flags says the line was shouted (Apollo RP's /shout, /s): the server sends it as
+   "!! WORDS !!" and it is drawn in yellow, with the new look and the old. An older client draws it as any other line.
+   BUILT 2026-12-28 (4777472 bytes): client.dll SHA256
+   7A32D69F1E5327A9FBB141ABDD3027B9969C97D2940616795E4AFB941F293189.
+
+396. Who somebody is, only when you have greeted (2026-12-28; branch tester-fixes; with ARP_H9Greet.amxx; built from the sources of item 395)
+   h9_known.cpp, h9_known.h: whom this player knows, from the server. A stranger's line over the voice list (voice_status.cpp), the heading of
+   his chat bubble (h9_chatbubble.cpp) and the people named as near (h9_arpinv.cpp) no longer give his name away. Other modes: as before.
+   Local out-of-character talk (//) floats over the head too, with "(LOOC)" over the words: bit 3 of H9Say's flags.
+397. The radio's plates (2026-12-28; branch tester-fixes; with ARP_H9Radio.amxx and h9_tts.amxx; built from the sources of item 396)
+   h9_radiomsg.cpp, h9_radiomsg_v2.h: the server's message H9Radio puts a plate at the left of the screen: channel and speaker over the words, the
+   words in green, a padlock for an encrypted channel. Five at most, each fades out; the stack moves like the other windows ("radio").
+   _h9arpvgui is 2 while the new panels are on: the server sends the plates to those games and a chat line to the others.
+   h9_usehint_v2.h: the padlock of "Locked" is drawn with straight edges (it looked like a folder).
+   Drawn with tests\render_radiomsg_v2.cpp at 1920x1080 and 800x600. Not seen in a running game yet.
+   BUILT 2026-12-28 (4784640 bytes): client.dll SHA256
+   A625582578485C2C8C66120D19F2BB10AAD87DE93AD8A72947A6D42CED148C74.
+
+398. The radar of roleplay and adventure (2026-12-28; docs\ARP_RADAR.txt).
+   h9_arpradar.cpp, h9_arpradar_calc.h, h9_arpradar_v2.h: at the top left the map round the player by the level he is on, and whom the server lets him
+   see (the user message H9Radar, ARP_H9Radar.amxx). gfx\overviews\<map>.lvl says which level a spot belongs to, <map>_l<n>.spr is its picture; the
+   level changes a third of a second after he has come to another, and fades. A map with one picture shows that, one without a dark disc.
+   h9_arp_radar 1, h9_arp_radar_size 20, h9_arp_radar_range 1500, h9_arp_radar_rotate 1, h9_arp_radar_toggle.
+   It is the window "radar" of h9_windows.cpp: the mouse moves it. While it is in its corner the weapon bar stands right of it (BarShift, ts_weaponbar.cpp
+   and h9_windows.cpp) and the status panel under it (h9_arphud.cpp).
+   _h9arpvgui is 3 while the new panels are on: the server tells only those games. Strategy's radar is as it was.
+   The rules and the look: tests\render_arpradar_v2.cpp, at 1920x1080 and 800x600.
+   With this build, 399.
+
+399. The new font everywhere, the torch in use, the buggy's third seat (2026-12-28).
+   h9_cmdui.cpp: a map had room for 48 sizes of letters; a size asked for after that was drawn with the old HUD font until the map changed (the small
+   number of the ammunition in Strategy). There is room for 96 now, one that has not been used for 2 seconds makes room, and when all are in use the
+   nearest size of the same face is scaled. tests\render_cmdui.cpp <fonts> many.
+   ev_ts.cpp EV_H9StWork: the Sapper's Torch plays its working movement in the hands at each stroke (it was held still).
+   h9_vehcrew_calc.h: the buggy's passenger sits beside the driver.
+   h9_blade_hud.cpp, ts_ammo.cpp: in Duel mode the stamina bar comes back faster at a walk and not at a run, by the factors the server sends in the
+   physics key h9bl (common/h9_blade.h).
+   BUILT 2026-12-28 (4803072 bytes): client.dll SHA256
+   FEE23AA33D55BB32A60670F510235CA18B2BCCE600B52EC18D9B69613EDE65D1.
+
+400. The mirrored block of the Duel mode (2026-12-28; branch tester-fixes; with mp.dll item 184)
+   h9_blade_hud.cpp: with h9_blade_mirror 1 on the server (the last number of the physics key h9bl, common/h9_blade.h) the arrow around the
+   crosshair turns green for the opposite guard too.
+   BUILT 2026-12-28 (4803072 bytes): client.dll SHA256
+   AB7B56E44D074D75A942CB9EBA7C40E3BB80F2CB794A9C50CF6A3E62D650ED7B.
+
+401. The words over a head have their box in every mode, and a cut held too long (2026-12-28; branch tester-fixes; with mp.dll item 185)
+   h9_chatbubble.cpp: where the panels have the new look (CH9Surface::V2: the match modes, the Duel mode and Strategy as well as Roleplay and
+   Adventure) the box over a speaker's head is drawn in it. Before, only Roleplay and Adventure drew it, and elsewhere the old box was left out
+   and the bare words were shown.
+   h9_blade_hud.cpp, common/h9_blade.h ChargeAt: the arrow of the player's own cut fades as a cut held too long loses its charge.
+   BUILT 2026-12-28 (4803072 bytes): client.dll SHA256
+   9F8BD97306FB87EE78062BD2D8E374E2756A39A9C6159244ED0475AFB44D314F.
+
+402. The charge of a short hold (2026-12-28; branch tester-fixes; with mp.dll item 186)
+   common/h9_blade.h ChargeAt: the charge begins at nothing when the cut is no quick one any more, and is full at h9_blade_full. Before, it
+   began at a third. The arrow of the player's own cut shows it.
+   BUILT 2026-12-28 (4803072 bytes): client.dll SHA256
+   CA182ACDAB3EBA4206FF5F9F98EDB1CCB751BBF5D15C718E9A90BE84CF43D38A.
+
+403. The inventory with a tiered item no longer ends the game; the helicopter's flight as mp.dll's (2026-12-29; branch tester-fixes; with mp.dll items 189, 191)
+   No source was wrong: h9_arpinv.obj had been compiled before h9_cmdui.h got a new function, and called LoadFile where the source says Exact
+   ("crash in xash.dll" under vgui's paintTraverse, on opening the inventory). MSBuild does not see which headers a file reads when the tree lies
+   under AppData or Temp. Now one number over all headers is in every compile line, so a changed header compiles everything again, and the linker
+   refuses objects of two numbers (reTS/CMakeLists.txt, common/h9_same_headers.h). Tried: a header changed, and an old object put in (LNK2038).
+   tests\arpinv_names_test.cpp (new): the inventory's harness for broken names, 27.6 million checks in every window and both looks.
+   h9_heli_move.h: as mp.dll item 189, for the pilot's own prediction.
+   BUILT 2026-12-29 (4803584 bytes): client.dll SHA256
+   5CF9B9742E514453434C64B547117D497AD8A4CB9F0AE2FC254F897F41E195E3.
+
+404. "COMMAND TRUCK" over a side's command truck (2026-12-29; branch tester-fixes)
+   The plate over it, and the line under the crosshair, said "Truck" (h9_vehicle_view.cpp, H9Veh_TitleOf). The supply truck is a type of its own.
+   BUILT 2026-12-29 (4803584 bytes): client.dll SHA256
+   9ECE71EDDDA31F5C1FA606F6B687D5540C69F9EA202D4FF63B2A8D1E8CE177D4.
+
+405. Built for 1.76 (2026-12-29)
+   Nothing new in it: the version details say 1.76.
+   BUILT 2026-12-29 (4803584 bytes): client.dll SHA256
+   465D81957EDF44F3FADFCFC14934305883447FA372909F0604E3BCBFD3A6DED8.
+
+406. Strategy's own guns, and the side's forearm guard (2026-12-28; branch strategy-rustwater; with mp.dll item 194; built from the sources of
    item 393)
    ev_ts.cpp, view.cpp, ts_buymenu, ts_weaponbar, h9_sthud: weapons 54 to 63, the kick given back, a bar of 24 rows. h9_ownweapons.cpp: their v_
    models by size and hash.
@@ -3660,3 +3761,20 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    handsgen_test 320 checks, 0 failed, the ten new view models among them. Not seen in a running game yet.
    BUILT 2026-12-28 (4771840 bytes): client.dll SHA256
    86CC353D78A4E2137A7FCD6F65A664FDF8F6BB74AC7346F6FCBB62C04F614E5D.
+
+407. Strategy, a mode of its own (2026-12-29; branch strategy-rustwater; with mp.dll item 195; built from the sources of item 406)
+   h9_sthud*, h9_stnote*, h9_stradar*: the goal and its marker, hint cards, tickets, one-draw radar, the match's summary, a plain soldier's screen
+   (cl_h9_st_simple). Hit markers, far gunfire, the mix of loud sounds (cl_h9_st_mix), the radio's voice.
+   The army guns: own muzzle flash, tracers, aimed places, movement in the hands (cl_h9_st_gunsway), pictures in the kill feed.
+   StudioModelRenderer.cpp, h9_bonenames.h (new): a gun sits in the hand of a body whose bones have English names; the flash of another man's or an AI
+   soldier's army gun is at the end of that gun. common\h9_farspot.h (new): effects past 4096 units are drawn where they are (mp.dll item 195).
+   Blasts on Strategy's maps no longer leave a white glare (docs\STRATEGY.txt 10.2).
+   BUILT 2026-12-29 (4860928 bytes): client.dll SHA256
+   58110BB0D23484287F3C6CBF90594CB9FD3D9F7CA254EE104D392E95E8FEBE4B.
+
+408. Strategy, together with 1.76; branch strategy-rustwater (with mp.dll item 196)
+   The sources of items 394 to 407 as one. Items 406 and 407 were built before main's 394 to 405 came in.
+   h9_respawn_v2.h: cards for the zones the side holds, with the reason on those that are shut.
+   h9_cmdui.cpp: of the two answers to more than 48 font pictures main's is kept (96, and the one unused longest makes room).
+   BUILT 2026-12-29 (4898816 bytes): client.dll SHA256
+   EE1C1538704A37F47F4B3DD624EED8C3713EE958F5E3C8B5ACA24A94C3BDB1B9.

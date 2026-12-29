@@ -24,7 +24,7 @@ namespace fight
 		int type;
 		float kick;   // degrees a shot throws the view up: 0.85 of flViewKick, both barrels of an akimbo
 		float rate;   // seconds between two shots
-		float cone = 0.0f, grow = 0.0f;   // (CHANGE 58) an army gun's spread and how much of flRecoil a shot adds to it
+		float cone = 0.0f, grow = 0.0f;   // (CHANGE 63) an army gun's spread and how much of flRecoil a shot adds to it
 	};
 
 	// The automatics that kick enough for it, by the game's ids (reTS, ts_weapon_info.cpp: Sparta(), flFireRate). Not here: the Skorpion and the smart
@@ -68,7 +68,7 @@ namespace fight
 		return std::min(std::max(static_cast<int>(BURST_KICK / g.kick), BURST_LEAST), BURST_MOST);
 	}
 
-	// SPREAD (CHANGE 58). The army guns open up in a burst (mp.dll, CTSGun::ScaleSpread): a shot adds twice the gun's growth, a tenth a second goes.
+	// SPREAD (CHANGE 63). The army guns open up in a burst (mp.dll, CTSGun::ScaleSpread): a shot adds twice the gun's growth, a tenth a second goes.
 	constexpr float SPREAD_FALLS = 0.1f, SPREAD_MOST = 0.1f;
 	constexpr float SPREAD_ROOM = 16.0f;     // units: a man's width; a burst ends when its rounds go wider than that
 	constexpr float SPREAD_TIMES = 1.6f;     // or, where its first round goes about as wide already, than so many times that one
@@ -171,7 +171,7 @@ namespace fight
 	// A bot pulled the trigger as soon as it had an enemy, its view still on the way to him. Measured in matches on h9_st_rustwater: half of the rounds
 	// left 1.5 to 11 degrees beside a man who takes up one, and beside a running player always behind him (8 degrees in the middle), because the view
 	// went a share of the way every frame, a twelfth, however long the frame was.
-	constexpr float SETTLE_SPARE = 3.0f;     // units beside him that still count as on him (CHANGE 58: 10 let every second round go past him)
+	constexpr float SETTLE_SPARE = 3.0f;     // units beside him that still count as on him (CHANGE 63: 10 let every second round go past him)
 	constexpr float SETTLE_LEAST = 0.4f, SETTLE_WIDEST = 14.0f;   // degrees
 	constexpr float FRAME_WAS = 0.01f;       // the frame the share a frame was made for
 	constexpr float LEAD_MOST = 0.2f;
@@ -201,7 +201,7 @@ namespace fight
 		return std::min(std::max(divisor - 1.0f, 0.0f) * FRAME_WAS, LEAD_MOST);
 	}
 
-	// ---- deliberate fire (CHANGE 58) ----
+	// ---- deliberate fire (CHANGE 63) ----
 	// Three rounds in four at soldiers behind sandbags went into the sandbags: seen by his head alone he was aimed at in the middle. And bots fired at
 	// 1000 units and more while they ran, their view always behind their own steps.
 	constexpr float HEAD_HALF = 5.0f;        // half as wide as what shows of a man over his cover
@@ -315,7 +315,7 @@ namespace fight
 		float turnTo = 0.0f;                  // it looks where it was hit from until then
 		float from[3] = {};
 		float health = 0.0f;
-		Halt halt;                            // CHANGE 58
+		Halt halt;                            // CHANGE 63
 		float halted = 0.0f;                  // its health when it last looked whether to stand
 	};
 }

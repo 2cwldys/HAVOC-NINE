@@ -221,6 +221,7 @@ void MSHost_Frame()
 		return;
 	MSGlobals::SharedThink();
 	MSHost_CharactersThink();
+	MSHost_SoundsThink();
 	if (gpGlobals->time > CSoundEnt::m_gSoundEnt.m_TimeLastThink + 0.3f)
 		CSoundEnt::m_gSoundEnt.Think();
 }

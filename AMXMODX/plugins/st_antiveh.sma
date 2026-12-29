@@ -170,7 +170,9 @@ public plugin_init()
 	g_cv_rocket_cost = register_cvar("st_rocket_light_cost", "100");
 	g_cv_rocket_refill = register_cvar("st_rocket_light_refill", "40");   // the price of filling one he has
 	register_cvar("st_rocket_light_spare", "2");                // mp.dll reads these three by name
-	register_cvar("st_rocket_light_damage", "400");
+	register_cvar("st_rocket_light_damage", "500");
+	register_cvar("st_rocket_light_tank", "400");
+	register_cvar("st_rocket_light_kit_spare", "2");
 	register_cvar("st_rocket_light_reload", "8");
 	g_cv_kit = register_cvar("st_satchel_kit", "1");            // satchels a Combat Engineer spawns with (0 none)
 	g_cv_rocket_kit = register_cvar("st_rocket_light_kit", "1");   // 1: a Heavy spawns with a launcher
@@ -596,7 +598,7 @@ kit(id)
 		{
 			g_kit_rl[id] = true;
 		}
-		else if (give_light(id, 1))
+		else if (give_light(id, get_cvar_num("st_rocket_light_kit_spare")))
 		{
 			g_light_kit[id] = true;
 			g_kit_rl[id] = true;

@@ -66,6 +66,8 @@ void LinkUserMessages()
 	gmsgHealth = REG_USER_MSG("Health", 1); // original TS wire size = 1 byte (health byte-capped)
 	gmsgDamage = REG_USER_MSG("Damage", 12);
 	gmsgBattery = REG_USER_MSG("Battery", 2);
+	void H9UseHint_Link(); // h9_usehint.cpp: H9Use
+	H9UseHint_Link();
 	gmsgTrain = REG_USER_MSG("Train", 1);
 	//gmsgHudText = REG_USER_MSG( "HudTextPro", -1 );
 	gmsgHudText = REG_USER_MSG("HudText", -1); // we don't use the message but 3rd party addons may!
@@ -121,7 +123,7 @@ void LinkUserMessages()
 	gmsgTSMotionBlur = REG_USER_MSG("TSMBlur", 2);                              // 58
 	gmsgTSMessage = REG_USER_MSG("TSMessage", -1);                              // 59
 	gmsgTSSlowAmt = REG_USER_MSG("TSSlowMo", 2);                                // 60
-	gmsgTSTakeDamage = REG_USER_MSG("PTakeDam", 13);                            // 61 (the stock Damage message above stays registered-but-never-sent)
+	gmsgTSTakeDamage = REG_USER_MSG("PTakeDam", -1);                            // 61 (the stock Damage message above stays registered-but-never-sent)
 	gmsgTSCreateDebris = REG_USER_MSG("TSFrags", -1);                           // 62 (the wire name IS "TSFrags", not "TSCreateDebris")
 	gmsgTSPlayerInfo = REG_USER_MSG("PlInfo", 3);                               // 63
 	gmsgTSParticleSystem = REG_USER_MSG("TSPSys", -1);                          // 64

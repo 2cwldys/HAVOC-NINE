@@ -302,7 +302,7 @@ def parse_uniforms(S):
             pos = s.find("]")
             if pos < 2 or len(out) >= UNI_MAX:
                 continue
-            state["cur"] = dict(name=s[1:pos].strip()[:32], description="", faction=None, anyone=0, custom=0, space=0, models="", male="", female="")
+            state["cur"] = dict(name=s[1:pos].strip()[:32], description="", faction=None, anyone=0, custom=0, space=0, job="", models="", male="", female="")
             continue
         c = state["cur"]
         if c is None:
@@ -321,7 +321,7 @@ def parse_uniforms(S):
             c["custom"] = 1 if str_to_num(value) else 0
         elif key == "space":
             c["space"] = 1 if str_to_num(value) else 0
-        elif key in ("models", "male", "female"):
+        elif key in ("models", "male", "female", "job"):
             c[key] = value
     close()
     return out
@@ -883,6 +883,7 @@ BANK_MENU = [("ATM Card", 10), ("Debit Card", 100)]
 # what a recruiter's menu sells to the members of its faction (ARP_NPCs, RecruiterMenu: the writ, the turret, the green shielding, the side's mech): (item, plugin that has the price,
 # the cvar of the price, the role that sells it: None for every recruiter)
 RECRUIT_SALE = (("Writ of Cassus Belli", "ARP_Siege", "arp_h9_siege_writ_cost", None), ("Faction Turret", "ARP_H9Turrets", "arp_h9_turret_price", None),
+                ("Faction Transporter", "ARP_H9Turrets", "arp_h9_turret_pad_price", None),
                 ("Combat Shielding (Green)", "ARP_H9Shielding", "arp_h9_shielding_price", None),
                 ("Mech (Republic)", "ARP_H9Mech", "arp_h9_mech_price", "MSR Recruiting Office"), ("Mech (Insurrection)", "ARP_H9Mech", "arp_h9_mech_price", "Insurrection Recruiting Office"))
 
@@ -1069,8 +1070,8 @@ def func_text(src, name):
 
 # What the "what it does" lines rest on: (plugin, function, [regular expressions the function's text must hold]). gen_items.py --facts runs them; one that fails says the line needs a second look.
 FACTS = [
-    ("ARP_HungerMod", "_Food", [r"CurArray\[2\] = 5 Msg = \"drinking\"", r"You don't feel like %s this right now", r"ARP_SetUserSpeed\(id,Speed_Mul,0\.5\)", r"set_task\(1\.0,\"Eat\"",
-                                r"\(ItemId == g_Water \|\| ARP_GetUserHunger\(id\) < CurArray\[2\]\) && !\(get_pcvar_num\(p_ThirstEnabled\) && g_Thirst\[id\] > 0 && \(ItemId == g_Soda \|\| ItemId == g_Milk \|\| ItemId == g_Water\)\)",
+    ("ARP_HungerMod", "_Food", [r"CurArray\[2\] = 5 Msg = \"drinking\"", r"You are not %s\.", r"ARP_SetUserSpeed\(id,Speed_Mul,0\.5\)", r"set_task\(1\.0,\"Eat\"",
+                                r"\(ItemId == g_Water \|\| ARP_GetUserHunger\(id\) < 1\) && !\(get_pcvar_num\(p_ThirstEnabled\) && g_Thirst\[id\] > 0 && \(ItemId == g_Soda \|\| ItemId == g_Milk \|\| ItemId == g_Water\)\)",
                                 ]),
     ("ARP_HungerMod", "Eat", [r"Food > 5 && Hunger > 0", r"Food -= 5", r"ARP_SetUserHunger\(id,Hunger - 5\)", r"g_Thirst\[id\] = max\(g_Thirst\[id\] - 35,0\)", r"g_Thirst\[id\] = max\(g_Thirst\[id\] - 30,0\)", r"g_Thirst\[id\] = max\(g_Thirst\[id\] - 40,0\)"]),
     ("ARP_Items", "_License", [r"ItemId == g_Restricted \? \"restricted\" : \"non-restricted\""]),
@@ -1146,10 +1147,13 @@ FACTS = [
     ("ARP_H9Shielding", "item_for", [r"formatex\(key,32,\"%s%d\",g_Prefix\[colour\],points\)"]),
     ("ARP_H9Shielding", "H9Shield_Buy", [r"Combat shielding is for members\. Join first", r"cost - cash > max\(bank,0\)", r"ARP_SetUserItemNum\(id,item,ARP_GetUserItemNum\(id,item\) \+ 1\)"]),
     ("ARP_H9Turrets", "Turret", [r"side != ARP_H9_TEAM_MSR && side != ARP_H9_TEAM_INSURRECTION", r"Join one first", r"standing >= 1", r"You have a turret in the field already",
-                                 r"tsm_call\(\"TSM_RpTurretPlace\",id,side\) == 1\) ARP_SetUserItemNum\(id,item,max\(ARP_GetUserItemNum\(id,item\) - 1,0\)\)"]),
-    ("ARP_H9Turrets", "EventSave", [r"ARP_SetUserItemNum\(id,g_Item,ARP_GetUserItemNum\(id,g_Item\) \+ 1\)"]),
+                                 r"in_hands\(id,TURRET\)", r"tsm_call\(\"TSM_RpTurretPlace\",id,side\)"]),
+    ("ARP_H9Turrets", "Pad", [r"Join one first", r"standing >= 2", r"in_hands\(id,PAD\)", r"tsm_call\(\"TSM_RpPadPlace\",id,side\)"]),
+    ("ARP_H9Turrets", "H9Turret_Used", [r"ARP_SetUserItemNum\(id,g_Item\[kind\],max\(ARP_GetUserItemNum\(id,g_Item\[kind\]\) - 1,0\)\)"]),
+    ("ARP_H9Turrets", "H9Turret_Ride", [r"restrained\(id\)"]),
+    ("ARP_H9Turrets", "EventSave", [r"ARP_SetUserItemNum\(id,g_Item\[kind\],ARP_GetUserItemNum\(id,g_Item\[kind\]\) \+ standing\)"]),
     ("ARP_H9Turrets", "H9Turret_Foe", [r"his != side && \(his == ARP_H9_TEAM_MSR \|\| his == ARP_H9_TEAM_INSURRECTION\)", r"ARP_H9_Relation\(side,his\) == H9_REL_WAR", r"wanted_by\(id,side\) > 0"]),
-    ("ARP_H9Turrets", "H9Turret_Buy", [r"Faction turrets are for members\. Join first", r"cost - cash > max\(bank,0\)"]),
+    ("ARP_H9Turrets", "buy", [r"Faction turrets are for members\. Join first", r"cost - cash > max\(bank,0\)"]),
     ("ARP_H9Cloak", "Cloak", [r"end\(id,\"Your cloak is off\.\"\)", r"The cloaking device does not work here", r"Your cloaking device is recharging", r"You are cloaked\. Dealing or taking damage ends it"]),
     ("ARP_H9Cloak", "look", [r"floatclamp\(get_pcvar_float\(p_Opacity\),1\.0,255\.0\)"]),
     ("ARP_H9Cloak", "Tick", [r"now - g_From\[id\] >= time", r"Your cloak has run out"]),
@@ -1162,7 +1166,7 @@ FACTS = [
     ("ARP_H9Ships", "tank_takes", [r"get_pcvar_num\(p_FuelUnit\)"]),
     ("ARP_H9Ships", "_Scrap", [r"Metal and parts of a ship that is no more"]),
     ("ARP_Inventory", "GearRepair", [r"msscript_gear_repair %d %d", r"clamp\(get_pcvar_num\(p_GearRepair\),1,15\)", r"text\[0\] != '0'\) ARP_SetUserItemNum\(id,item,ARP_GetUserItemNum\(id,item\) \+ 1\)"]),
-    ("ARP_NPCs", "AtmHandle", [r"ARP_FindItemId\(\"ATM Card\",Results,1\)", r"You don't have an ATM card"]),
+    ("ARP_NPCs", "AtmHandle", [r"ARP_FindItemId\(\"ATM Card\",Results,1\)", r"The ATM needs an ATM Card"]),
     ("ARP_NPCs", "CmdSay", [r"ARP_FindItemId\(\"Debit Card\",ItemIds,1\)", r"Mode == 1 && ARP_ValidItemId\(ItemIds\[0\]\) && ARP_GetUserItemNum\(id,ItemIds\[0\]\)"]),
     ("ARP_Items", "_Cloning", [r"you come back as from any death, and the policy is used up"]),
     ("ARP_NPCs", "mkt_price", [r"Item == g_CloneItem && Normal > 0\) return max\(1,get_pcvar_num\(p_ClonePrice\)\)", r"Item == g_PickItem && Normal > 0\) return max\(1,get_cvar_num\(\"arp_h9_elockpick_price\"\)\)"]),
@@ -1293,6 +1297,8 @@ DOES = {
     "Motorola RAZR": "Opens the phone menu: Status (On, Invisible, Off), Ring (Ring, Vibrate, Silent) and Place Call, a phonebook of the other living players who carry one of the three phones; the other answers or ignores. The three phones are the same.",
     "Sony Ericsson": "The same as the Motorola RAZR.",
     "Nokia 6820": "The same as the Motorola RAZR.",
+    "Radio": "Opens the radio's menu: on and off, the channel (100.0 to 999.9), the encrypted channel of the user's faction (the Republic's arp_h9_radio_msr, the Insurrection's arp_h9_radio_ins), speak. "
+             "/r <words> speaks to everybody on the map who carries one on the same channel (docs\\ARP_RADIO.txt).",
     "Phone Subscription": "Cannot be used (\"Use a phone, instead\"). Nothing in any plugin reads it: calls need no subscription. (ARP_NPCs names Subscription only in the market's list of fixed prices, arp_h9_market_fixed.)",
     "Phone Prepaid Card": "Cannot be used (\"Use a phone, instead\"). Nothing in any plugin reads it: calls need no card. (ARP_Inventory's bot loot, arp_h9_botloot_items, may carry one.)",
     "Bug": "Bugs the living player in view within 100 units: the user then reads what that player says ([BUG] lines in chat) until a Bug Scanner clears it, the bugged player dies, or either of them leaves. Used up even when nobody is in view.",
@@ -1301,8 +1307,12 @@ DOES = {
     "Ship Scrap": "Only says \"Metal and parts of a ship that is no more.\" Made by scuttling a ship (arp_h9_ships_scuttle); the Scrap Dealer buys it.",
     "Smuggler's Transponder": "Only says \"Have the Dock Master of a spaceport install it in a ship that is docked there.\" The Dock Master's port menu fits it (once to a ship, one used up): nobody but the "
                               "ship's crew is then told of its landings and departures. Highly illegal.",
-    "Faction Turret": "Sets down a sentry turret of the user's faction (the Republic or the Insurrection: \"Join one first\" otherwise) and uses the item up; one turret in the field at a time. The use key on "
-                      "it, or .pickup, packs it up again: a turret in the field is saved as its item when the player is saved. It fires at the faction's enemies and at anyone wanted by the faction. Not on a ship's deck: \"A turret can't stand on a ship.\"",
+    "Faction Transporter": "Takes the transporter pad in the hands, as the Faction Turret's item does its turret: a click sets it down for the user's faction (the Republic or the Insurrection) and uses the "
+                           "item up. Two pads of one player are a pair: whoever of the faction steps on one comes out on the other (nobody who is cuffed or in jail). Two in the field at a time. The use key on one opens its menu: "
+                           "pick it up, destroy it; .pickup too. A pad in the field is saved as its item. Not on a ship's deck.",
+    "Faction Turret": "Takes the sentry turret in the hands, for the user's faction (the Republic or the Insurrection: \"Join one first\" otherwise): its picture lies ahead, green where it may stand, and a click sets it "
+                      "down there and uses the item up; using the item again puts it away. One turret in the field at a time. The use key on "
+                      "it opens its menu: pick it up, switch it off or on, destroy it; .pickup packs it up too: a turret in the field is saved as its item when the player is saved. It fires at the faction's enemies and at anyone wanted by the faction. Not on a ship's deck: \"A turret can't stand on a ship.\"",
     "Repair Kit": "Mends the weapon in the user's hands, or what he wears, by arp_h9_gear_repair steps (5, at most 15): msscript does it. A kit that mended nothing is put back; any other is used up.",
     "Bug Scanner": "Scans the player in view within 100 units, or the user, for 5 seconds, then finds and removes every bug on him and tells both. Not used up.",
     "Abyss Ichor": "Only says what it is: very rare, from the asteroid's great beasts (msscript's abyss_ichor), and that a Medical Bench makes Clarity Serum of it (crafting_medical.ini).",
@@ -1450,7 +1460,7 @@ def describe(cat, S):
                                 "moving at half speed meanwhile." % f["thirst"])
             continue
         extra = (" It also takes %d off thirst (arp_thirst_enabled 1)." % f["thirst"]) if f["thirst"] else ""
-        refuse = "Refused, item kept, while hunger is under %d%s." % (f["hunger"], " and thirst is 0" if f["drink"] else "")
+        refuse = "Refused, item kept, while hunger is 0%s." % (" and thirst is 0" if f["drink"] else "")
         by[name]["does"] = "%s it: takes %d off hunger at 5 a second, moving at half speed meanwhile.%s %s" % (verb, f["hunger"], extra, refuse)
     for name, n in alc.items():
         by[name]["does"] = "Drinks it: adds %d blood alcohol (a HUD line), which falls 1 every 4 seconds. Above 70 the user stumbles about with a yellow glow; above 100 the screen fades to black." % n
@@ -1518,8 +1528,8 @@ def describe(cat, S):
             it["does"] = "Asks for a model's name (a folder of models\\player) and puts that model on, whatever the wearer's faction; used again, takes it off or asks for another. A model that is not installed, or that is in a faction's list, is refused. It is no disguise."
         elif un:
             who = {"msr": "the Middle Sea Republic", "ins": "the Insurrection", "pro": "the Proletarians"}.get(un["faction"].lower(), un["faction"])
-            it["does"] = "Opens a picker of the models of %s, then of the variants of the one picked, and puts it on; used again, takes it off. " % who
-            it["does"] += "Any faction may wear it while arp_h9_uniforms_disguise is 1." if un["anyone"] else "Its members only."
+            it["does"] = "Opens a picker of the models of %s, then of the variants of the one picked, and puts it on; used again, takes it off. " % (un["job"] and "its own list (uniforms.ini)" or who)
+            it["does"] += "Any faction may wear it while arp_h9_uniforms_disguise is 1." if un["anyone"] else ("The %s only." % un["job"] if un.get("job") else "Its members only.")
     for it in items:
         if "does" not in it:
             raise GenError("no 'what it does' line for %s" % it["name"])
@@ -1636,7 +1646,7 @@ PLUGIN_TITLE = {
     "ARP_H9Ships": "ship fuel, the smuggler's transponder, ship scrap",
     "ARP_H9Trash": "scrap from the trash cans",
     "ARP_H9Shielding": "combat shielding",
-    "ARP_H9Turrets": "the faction turret",
+    "ARP_H9Turrets": "the faction turret, the faction transporter",
     "ARP_H9Cloak": "the cloaking device, the scanning device",
     "ARP_Inventory": "the Repair Kit",
     "ARP_H9Mech": "mechs",
@@ -1645,6 +1655,7 @@ PLUGIN_TITLE = {
     "ARP_H9Stalls": "the market stall",
     "ARP_H9Mining": "crystals, Spice, Clarity Serum, Abyss Ichor, the ore",
     "ARP_H9Carry": "the backpacks",
+    "ARP_H9Radio": "the Radio",
 }
 
 

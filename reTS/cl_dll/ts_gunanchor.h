@@ -14,3 +14,4 @@ extern float g_tsPlayerGunAttTime[MAX_PLAYERS_HUD];   // client time of the last
 // The anchor for player idx, attachment n — falls back to the entity origin when the player
 // has not been drawn yet this session.
 const float* TS_PlayerGunAtt(int idx, int n);
+const float* H9_PlayerMuzzle(int idx); // H9 Strategy: the muzzle of the army gun in his hands as last drawn, nullptr for any other weapon

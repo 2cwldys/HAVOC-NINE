@@ -3,8 +3,11 @@
 
 import { describe, test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { request, signup } from "./helpers.js";
-import { app, call as signed, report, player, pidOf, clientIdFor, A, B, DEV1 } from "./arp-helpers.js";
+import { CORE_ROOMY } from "./arp-helpers.js";
+import { request, signup, startApp } from "./helpers.js";
+import { migrate } from "../lib/db.js";
+import { MIGRATIONS } from "../modules/presence/migrations.js";
+import { app, call as signed, report, player, pidOf, clientIdFor, listen, A, B, DEV1 } from "./arp-helpers.js";
 
 const NAMES = ["Neo", "Trinity", "Smith"];
 const DEVS = [DEV1, "22".repeat(16), "33".repeat(16)];
@@ -244,5 +247,80 @@ describe("permanent death", () => {
     assert.deepEqual(crew(held.id), []);
     assert.deepEqual(crew(free.id), [member, "c" + who.Trinity.ch.id].sort());
     assert.equal(row("SELECT amount FROM arp_owed WHERE member = ?", member).amount, 75);
+  });
+
+  test("a dead character's name is nobody's, until an admin frees it", async () => {
+    assert.equal((await set({ ck: 1 })).status, 200);
+    const make = (who, server, slot, name, more = {}) => call("arp/create", server, { id: id(who, server), slot, name, ...more });
+    const names = async (q = "") => (await request(t.base, "GET", "/api/presence/arp/admin/dead-names?q=" + q, { cookie: admin })).json;
+    const post = (what, body, cookie = admin) => request(t.base, "POST", "/api/presence/arp/admin/dead-names/" + what, { cookie, body });
+    const die = async (who, slot) => {
+      const r = await claim(who, A, slot);
+      assert.equal(r.status, 200, r.text);
+      const c = await commit(A, [save(who, 0, 0, {}, { dead: "c" + r.json.character.id, release: true })]);
+      assert.equal(c.json.saves[0].dead, true, c.text);
+    };
+    await post("reset", { confirm: "RESET" });
+    assert.equal((await make("Smith", A, 3, "John  Doe")).status, 200);
+    await die("Smith", 3);
+    assert.deepEqual((await names()).names.map((n) => [n.name, n.account]), [["John Doe", "Smith"]]);
+    // for whoever asks, in any letter case and with any spaces
+    for (const [who, name] of [["Smith", "John  Doe"], ["Trinity", "john doe"], ["Trinity", " JOHN   DOE "]]) {
+      const r = await make(who, A, 3, name);
+      assert.equal(r.status, 409, r.text);
+      assert.equal(r.json.error, "dead_name");
+    }
+    assert.equal((await make("Trinity", A, 3, "John Do")).status, 200);
+    // h9_ck_reusename 1: a dedicated server may; a player's own game may not, an admin's may
+    const own = "203.0.113.40:27015";
+    listen(t, own, "Neo");
+    await report(t, own, [player(t, "Smith", own, 3, DEVS[2])]);
+    const no = await make("Smith", own, 3, "John Doe", { reuse: true });
+    assert.equal(no.json.error, "dead_name", no.text);
+    t.app.db.prepare("UPDATE presence_enrolled SET owner_id = ? WHERE server = ?").run(t.app.accounts.getByUsername("Oracle").id, own);
+    const ok = await make("Smith", own, 3, "John Doe", { reuse: true });
+    assert.equal(ok.status, 200, ok.text);
+    await report(t, own, []);
+    await here();
+    await die("Smith", 3);
+    assert.equal((await make("Smith", A, 3, "John Doe", { reuse: true })).status, 200);
+    await die("Smith", 3);
+    // brought back: the name is his again and off the list
+    let g = (await request(t.base, "GET", "/api/presence/arp/admin/graves?q=john", { cookie: admin })).json.graves[0];
+    assert.equal((await request(t.base, "POST", "/api/presence/arp/admin/graves/" + g.id + "/restore", { cookie: admin, body: {} })).status, 200);
+    assert.equal((await names("john")).names.length, 0);
+    // released, and the whole list
+    await die("Smith", 3);
+    assert.equal((await post("release", { name: "john doe" }, await signup(t.base, "Cypher"))).status, 403);
+    assert.equal((await post("release", { name: "john doe" })).status, 200);
+    assert.equal((await post("release", { name: "john doe" })).status, 404);
+    assert.equal((await make("Smith", A, 3, "John Doe")).status, 200);
+    await die("Smith", 3);
+    assert.equal((await post("reset", {})).status, 400);
+    assert.equal((await post("reset", { confirm: "RESET" })).json.released, 1);
+    assert.equal((await names()).total, 0);
+    assert.equal((await make("Smith", A, 3, "John Doe")).status, 200);
+  });
+});
+
+describe("migration 49: the names of the graves there are", () => {
+  test("the latest grave of a name keeps it, and one whose character is back does not", async () => {
+    const t = await startApp({ limits: CORE_ROOMY });
+    try {
+      const db = t.app.db;
+      migrate(db, "presence", MIGRATIONS.filter((x) => x.version <= 48), {});
+      await signup(t.base, "olda");
+      const id = t.app.accounts.getByUsername("olda").id;
+      const bury = db.prepare("INSERT INTO arp_graves (character_id, account_id, name, server, at, kept, restored_at) VALUES (?, ?, ?, NULL, ?, '{}', ?)");
+      bury.run(1, id, "Max Payne", 10, null);
+      bury.run(2, id, "MAX  payne", 20, null);
+      bury.run(3, id, "Mona Sax", 30, 40);
+      migrate(db, "presence", MIGRATIONS, {});
+      assert.deepEqual(db.prepare("SELECT key, name, grave_id, at FROM arp_dead_names").all().map((r) => ({ ...r })), [{ key: "max payne", name: "MAX  payne", grave_id: 2, at: 20 }]);
+      db.prepare("DELETE FROM accounts WHERE id = ?").run(id);
+      assert.equal(db.prepare("SELECT account_id FROM arp_dead_names").get().account_id, null);
+    } finally {
+      await t.close();
+    }
   });
 });

@@ -1,0 +1,3 @@
+// adv_signal_test's overview for the Strategy radar and map (tools/radar_maker, from adv_signal_test.bsp)
+edge 1174
+centre 264 64

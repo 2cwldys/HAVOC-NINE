@@ -9,6 +9,7 @@
 // name (H9ArpInv_VidInit): the elements that register through AddHudElem are not members of CHud, and its VidInit does not walk the list.
 
 #include "hud.h"
+#include "h9_known.h"
 #include "cl_util.h"
 #include "ts_hud.h"
 #include "cl_entity.h"
@@ -493,7 +494,7 @@ int NearPlayers(Near* out, int max)
 		if (d.Length() > NEAR_RANGE)
 			continue;
 		out[n].index = i;
-		strncpy(out[n].name, g_PlayerInfoList[i].name, NAME_LEN - 1);
+		strncpy(out[n].name, H9Known_Name(i, g_PlayerInfoList[i].name), NAME_LEN - 1);
 		out[n].name[NAME_LEN - 1] = 0;
 		n++;
 	}

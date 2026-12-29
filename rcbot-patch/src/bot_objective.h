@@ -103,7 +103,7 @@ namespace objplan
 
 	inline int vehSeats(const int type)
 	{
-		return type == VT_TANK ? 3 : (type == VT_APC ? 8 : (type == VT_TRUCK ? 4 : (type == VT_BUGGY || type == VT_ARTY ? 2 : 0)));
+		return type == VT_TANK ? 3 : (type == VT_APC ? 8 : (type == VT_TRUCK ? 4 : (type == VT_BUGGY ? 3 : (type == VT_ARTY ? 2 : 0))));
 	}
 
 	// A seat's role, seats from 1 (include\st_factory.inc St_VehSeatRole): 1 drives, 2 the gunner, the tank's 3 its commander's gun.

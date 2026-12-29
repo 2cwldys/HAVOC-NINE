@@ -132,6 +132,23 @@ static void TestDamage()
 	Expect(HitFacing(Make(0.2f, 0, 1), false) == FACE_FRONT, "a bullet from high ahead is not splash: by its yaw");
 	Expect(HitFacing(Make(0, 0, 1), false) == FACE_REAR && HitFacing(Make(0, 0, -1), true) == FACE_REAR, "straight up or down: the rear");
 
+	{	// 8.23: light rockets an armoured carrier and a tank take, by the side they come from (nothing else hurting it)
+		const auto hits = [](int type, int facing, float damage) {
+			Health v;
+			HealthInit(v, TypeOf(type).hull, TypeOf(type).plates, TypeOf(type).plateArmour);
+			int n = 0;
+			while (v.hull > 0 && n < 99)
+			{
+				ApplyHit(v, facing, damage);
+				n++;
+			}
+			return n;
+		};
+		Expect(hits(TYPE_APC, FACE_REAR, 500) == 3 && hits(TYPE_APC, FACE_LEFT, 500) == 3 && hits(TYPE_APC, FACE_RIGHT, 500) == 3 && hits(TYPE_APC, FACE_FRONT, 500) == 4,
+			"light rockets of 500: a carrier dies to 3 from the rear or a side, 4 from the front");
+		Expect(hits(TYPE_TANK, FACE_REAR, 400) == 6 && hits(TYPE_TANK, FACE_LEFT, 400) == 7 && hits(TYPE_TANK, FACE_FRONT, 400) == 7, "a tank takes 400 of each: 6, 7 and 7 as before");
+	}
+
 	// armour first, then the hull
 	Health h;
 	const Type& tank = TypeOf(TYPE_TANK);
@@ -488,11 +505,15 @@ static void TestGround()
 // The buggy (M3, third pass): its row, its speed, its open seats and the crew the model shows.
 static void TestBuggy()
 {
+	int w0[2];
 	const Type& b = TypeOf(TYPE_BUGGY);
 	Expect(TypeByClassname("h9_veh_buggy") == TYPE_BUGGY && TypeByName("Buggy") == TYPE_BUGGY, "h9_veh_buggy and \"buggy\" are the buggy");
-	Expect(b.drive == DRIVE_WHEELED && b.nSeats == 2 && b.seats[0].role == ROLE_DRIVER && b.seats[1].role == ROLE_GUNNER && b.seats[1].turret,
+	Expect(b.drive == DRIVE_WHEELED && b.nSeats == 3 && b.seats[0].role == ROLE_DRIVER && b.seats[1].role == ROLE_GUNNER && b.seats[1].turret,
 		"the buggy: a driver, and a gunner who lays its MG");
-	Expect(b.seats[0].open && b.seats[1].open, "both its seats are open (8.1)");
+	Expect(b.seats[2].role == ROLE_PASSENGER && !b.seats[2].turret && KeySeats(b) == 3 && Near(b.seats[2].sit.y, -b.seats[0].sit.y, 0.01f), "and a passenger beside the driver");
+	SeatWeapons(b, 0b111, 2, w0);
+	Expect(w0[0] < 0 && w0[1] < 0, "who fires nothing");
+	Expect(b.seats[0].open && b.seats[1].open && b.seats[2].open, "its seats are open (8.1)");
 	Expect(Near(b.bulletScale, 0.5f, 0.001f), "bullets do half to it (st_vdmg_bullet_light, 8.1)");
 	Expect(Near(TypeTop(b), 975, 1), "the stock buggy: 900 x (1.25 - 0.5 x 1/3) = 975, the fastest");
 	Expect(TypeTop(b) > TypeTop(TypeOf(TYPE_APC)) && b.mass < TypeOf(TYPE_TRUCK).mass, "faster than the APC, lighter than the truck");
@@ -507,7 +528,7 @@ static void TestBuggy()
 	Expect(w[0] == 0 && b.weapons[0].kind == WPN_MG, "its gunner fires the MG");
 	SeatWeapons(b, 0b01, 0, w);
 	Expect(w[0] < 0, "nor does the driver alone (no driverTurret)");
-	Expect(CrewBody(b, 0) == 0 && CrewBody(b, 0b01) == 1 && CrewBody(b, 0b10) == 2 && CrewBody(b, 0b11) == 3, "the crew shown: driver + 2 x gunner");
+	Expect(CrewBody(b, 0) == 0 && CrewBody(b, 0b01) == 1 && CrewBody(b, 0b10) == 2 && CrewBody(b, 0b11) == 3 && CrewBody(b, 0b100) == 0, "the crew shown: driver + 2 x gunner");
 	Expect(CrewBody(TypeOf(TYPE_APC), 0xff) == 0, "a closed vehicle shows no crew");
 	// a round into the open seats: the driver's head and body, a near miss, the bonnet
 	const V3 sit = b.seats[0].sit, eye = b.seats[0].eye;
@@ -1066,10 +1087,34 @@ static void TestRiders()
 	// the doors
 	Expect(!Struck(TYPE_GUNSHIP, 2, Make(900, 10, 60), Make(-900, 10, 60)), "the gunship's door gunner: not through the nose");
 	Expect(Struck(TYPE_BUGGY, 0, Make(800, 16, 50), Make(-800, 16, 50)), "the buggy's driver from ahead");
+	Expect(Struck(TYPE_BUGGY, 2, Make(800, -16, 50), Make(-800, -16, 50)) && !Struck(TYPE_BUGGY, 2, Make(800, 16, 50), Make(-800, 16, 50)), "and its passenger beside him");
 	for (int type = 1; type <= TYPE_GUNSHIP; type++)
 		for (int s = 0; HasRow(type) && s < TypeOf(type).nSeats; s++)
 			if (TypeOf(type).seats[s].open)
 				Expect(ExposedOf(type, s) != nullptr, "every open seat has what shows of its rider");
+}
+
+// The tank's gunner sees over his own turret: its roof (st_tank.mdl: to x 33.6 ahead, z 95) does not stand before his crosshair at any angle the gun
+// reaches, nor with the hull 15 degrees nose up or down.
+static void TestGunnerSees()
+{
+	// the Anti-Tank Gun's eye is before its sight's lens (export-weapons/strategy/buildings/atgun/shape.mjs: 12.1 ahead, 53.6 up, 2.3 round) however
+	// the gun is laid, and over the shield's lower wings
+	const TowerGun& at = *TowerGunOf(TOWER_AT);
+	for (float p = at.down; p <= at.up; p += 1)
+	{
+		float ahead, left, up;
+		TowerEye(at, p, ahead, left, up);
+		const float s = sinf(p * RAD), c = cosf(p * RAD), x = 12.1f - at.pin[0], z = 53.6f - at.pin[1] - 2.3f;
+		Expect(ahead > at.pin[0] + x * c - z * s + 2 && up > 51, "the Anti-Tank Gun's gunner looks from before its sight");
+	}
+	const Type& t = TypeOf(TYPE_TANK);
+	for (int yaw = -180; yaw < 180; yaw += 30)
+	{
+		const V3 eye = TurnYaw(SeatEye(t, 1, (float)yaw, 0), t.turretPivot, (float)-yaw);
+		for (float down = 0; down <= -t.gunMin + 15; down += 1)
+			Expect(eye.z - Max(33.6f - eye.x, 0) * tanf(down * RAD) > 95 + 4, "the tank's gunner looks over the turret's roof"); // (4: the near plane)
+	}
 }
 
 // The gun goes to the point under the crosshair, from the seat and from the camera behind, on level ground and on slopes: how far the gun's line
@@ -1228,6 +1273,7 @@ static void TestSides()
 
 int main()
 {
+	TestGunnerSees();
 	TestSides();
 	TestAim();
 	TestBore();

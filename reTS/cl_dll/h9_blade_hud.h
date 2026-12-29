@@ -40,3 +40,4 @@ void H9Blade_Player(int player, const void* studiohdr, float (*bones)[3][4], flo
 bool H9Blade_Duel();              // the server plays the Duel mode (src/ts_duel.sma)
 bool H9Blade_Dueling();           // he fights a duel now (src/ts_duel.sma)
 bool H9Blade_Rests();             // his stamina does not refill now (ts_ammo.cpp)
+float H9Blade_Refill();            // times 15 a second that it does: less when he runs (the server's h9_blade_walk)

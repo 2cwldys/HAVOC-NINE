@@ -108,7 +108,7 @@ cvar_t bot_rockets_cvar = { "rcbot_st_rockets", "1", 0 };   // on by default sin
 // 1: a bot throws the frag grenades of its kit on a Strategy map, at men in a group or behind cover (CHANGE 39)
 cvar_t bot_frags_cvar = { "rcbot_st_frags", "0", 0 };       // 0 until a run has shown the new aim good
 // 1: waypoints that a building or a parked vehicle stands on are left out on a Strategy map (CHANGE 42)
-cvar_t bot_wptfree_cvar = { "rcbot_st_wptfree", "1", 0 };   // CHANGE 42; 1 since CHANGE 58
+cvar_t bot_wptfree_cvar = { "rcbot_st_wptfree", "1", 0 };   // CHANGE 42; 1 since CHANGE 63
 // 1: a bot in a helicopter's door, at a gunship's chin gun or in its pilot's seat fires that seat's gun; 0: it only rides (CHANGE 43)
 cvar_t bot_air_cvar = { "rcbot_st_air", "1", 0 };
 // 1: the gunners of Strategy's ground vehicles lead what moves and hold fire with their own side in the line; 0: as before (CHANGE 46)
@@ -119,10 +119,10 @@ cvar_t bot_cover_cvar = { "rcbot_st_cover", "1", 0 };
 cvar_t bot_sight_cvar = { "rcbot_st_sight", "1", 0 }; // CHANGE 52
 cvar_t bot_bursts_cvar = { "rcbot_bursts", "1", 0 }; // CHANGE 56
 cvar_t bot_dodge_cvar = { "rcbot_dodge_grenades", "1", 0 };
-cvar_t bot_st_aim_cvar = { "rcbot_st_aim", "1", 0 }; // CHANGE 57
-cvar_t bot_st_detour_cvar = { "rcbot_st_detour", "1", 0 }; // CHANGE 58
-cvar_t bot_st_aimerr_cvar = { "rcbot_st_aim_error", "0.5", 0 }; // CHANGE 58: degrees
-cvar_t bot_st_halt_cvar = { "rcbot_st_halt", "1", 0 }; // CHANGE 58
+cvar_t bot_st_aim_cvar = { "rcbot_st_aim", "1", 0 }; // CHANGE 62
+cvar_t bot_st_detour_cvar = { "rcbot_st_detour", "1", 0 }; // CHANGE 63
+cvar_t bot_st_aimerr_cvar = { "rcbot_st_aim_error", "0.5", 0 }; // CHANGE 63: degrees
+cvar_t bot_st_halt_cvar = { "rcbot_st_halt", "1", 0 }; // CHANGE 63
 
 std::FILE* fpMapConfig = nullptr;
 
@@ -489,7 +489,7 @@ int ClientConnect(edict_t* pEntity, const char* pszName, const char* pszAddress,
 
 		if (std::strcmp(pszAddress, "127.0.0.1") != 0) // not a bot connecting
 		{
-			if (gBotGlobals.m_iMinBots != -1)
+			if (gBotGlobals.m_iMinBots != -1 && gBotGlobals.m_iMaxBots != -1) // CHANGE 59: max_bots -1 is "no removing" here too
 			{
 				const int iNumPlayerCheck = UTIL_GetNumClients(true) + 1 + gBotGlobals.GetNumJoiningClients();
 

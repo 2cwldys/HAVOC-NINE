@@ -12,6 +12,7 @@
 #include <ApolloRP_H9Cfg>
 #include <ApolloRP_H9Teams>
 #include <ApolloRP_H9Wanted>
+#include <ApolloRP_H9Cover>
 
 #define ALCOHOL_MULTIPLE 10
 
@@ -56,8 +57,10 @@ new g_HitSound[] = "debris/bustmetal2.wav"
 new g_Model[] = "models/ceilinggibs.mdl"
 new g_ModelId
 
-// H9: told once this map what the flashlight key (F) does when nothing he holds has a light
+// H9: told once this map what the flashlight key does when nothing he holds has a light
 new bool:g_FlashHint[MAX_PLAYERS + 1]
+new Float:g_FlashNext[MAX_PLAYERS + 1] // not again while he takes it into his hands
+#define FLASH_TASK 46100
 
 new g_Cigarette
 new g_Cigar
@@ -110,7 +113,7 @@ public plugin_init()
 {	
 	arpvgui_init("arpitems")
 	register_impulse(201,"SprayAttempt")
-	// H9: the flashlight key (F, impulse 100) is the game's (mp.dll): the light of the gun or the flashlight in his hands. Only a hint here
+	// H9: the flashlight key (L, impulse 100) is the game's (mp.dll): the light of the gun or the flashlight in his hands. Here one from the bag is taken into them
 	register_impulse(100,"FlashlightKey")
 	
 	ARP_RegisterEvent("HUD_Render","EventHudRender")
@@ -205,7 +208,7 @@ public ARP_RegisterItems()
 	ARP_RegisterItem("Zippo Lighter","_Lighter","A large metal lighter with a wide flame.")
 	
 	// H9: a weapon of H9's reTS (46), held in the hands as a gun is (ARP_TS): used up as its item gives it, as the guns' items are. ARP_TS learns its id
-	g_FlashlightId = ARP_RegisterItem("Flashlight","_Flashlight","Tool; Non-Restricted; lights the way. F turns it on and off",1)
+	g_FlashlightId = ARP_RegisterItem("Flashlight","_Flashlight","Tool; Non-Restricted; lights the way. The flashlight key (L) takes it in hand and turns it on and off",1)
 	if(TsRuns() && callfunc_begin("H9_FlashlightItem","ARP_TS.amxx") == 1)
 	{
 		callfunc_push_int(g_FlashlightId)
@@ -424,12 +427,12 @@ public _Heal(id,ItemId)
 	emit_sound(id,CHAN_AUTO,g_HealSound,1.0,ATTN_NORM,0,PITCH_NORM)
 	
 	new Name[33]
-	get_user_name(id,Name,32)
+	h9_name_for(Index,id,Name,32)
 	
 	if(Index != id)
 		client_print(Index,print_chat,"[ARP] You have been healed by %s.",Name)
 	
-	get_user_name(Index,Name,32)
+	h9_name_for(id,Index,Name,32)
 	client_print(id,print_chat,"[ARP] You have healed %s.",Index == id ? "yourself" : Name)
 	
 	ARP_SetUserItemNum(id,ItemId,ARP_GetUserItemNum(id,ItemId) - 1)
@@ -772,20 +775,46 @@ public SprayAttempt(id)
 // map how to have one; the game's own hand light (mp_flashlight) is left to it
 public FlashlightKey(id)
 {
-	if(g_Mod != TS || !is_user_alive(id) || g_FlashHint[id])
+	if(g_Mod != TS || !is_user_alive(id))
 		return PLUGIN_CONTINUE
 
 	new Clip,Ammo,Mode,Attach,Weapon = ts_getuserwpn(id,Clip,Ammo,Mode,Attach)
 	if(Weapon == 46 || (Attach & 4))
 		return PLUGIN_CONTINUE
 
-	g_FlashHint[id] = true
-	if(g_FlashlightId && ARP_GetUserItemNum(id,g_FlashlightId))
-		client_print(id,print_chat,"[ARP] Use your Flashlight item to hold it; then F turns its light on and off.")
-	else
-		client_print(id,print_chat,"[ARP] F turns on the light of a flashlight in your hands, or of a gun's flashlight. Shops sell the Flashlight.")
+	// he has one in his bag: into his hands with it, and its light on
+	if(g_FlashlightId && ARP_GetUserItemNum(id,g_FlashlightId) > 0)
+	{
+		new Float:Now = get_gametime()
+		if(Now < g_FlashNext[id] && g_FlashNext[id] - Now <= 1.5)
+			return PLUGIN_HANDLED
+
+		g_FlashNext[id] = Now + 1.5
+		remove_task(id + FLASH_TASK)
+		if(ARP_ForceUseItem(id,g_FlashlightId))
+			set_task(0.4,"FlashlightOn",id + FLASH_TASK)
+		return PLUGIN_HANDLED
+	}
+
+	if(!g_FlashHint[id])
+	{
+		g_FlashHint[id] = true
+		client_print(id,print_chat,"[ARP] The flashlight key turns on the light of a flashlight, or of the gun in your hands. Shops sell the Flashlight.")
+	}
 
 	return PLUGIN_CONTINUE
+}
+
+// the flashlight is in his hands now: his own game presses the key once more, for its light
+public FlashlightOn(id)
+{
+	id -= FLASH_TASK
+	if(!is_user_alive(id))
+		return
+
+	new Clip,Ammo,Mode,Attach
+	if(ts_getuserwpn(id,Clip,Ammo,Mode,Attach) == 46)
+		client_cmd(id,"impulse 100")
 }
 
 public _Lighter(id,ItemId)
@@ -1399,9 +1428,9 @@ public _Tape(id,ItemId)
 	ARP_H9Gag(Index,1)
 	ARP_SetUserItemNum(id,ItemId,ARP_GetUserItemNum(id,ItemId) - 1)
 
-	get_user_name(Index,Name,32)
+	h9_name_for(id,Index,Name,32)
 	client_print(id,print_chat,"[ARP] You taped %s's mouth.",Name)
-	get_user_name(id,Name,32)
+	h9_name_for(Index,id,Name,32)
 	client_print(Index,print_chat,"[ARP] %s taped your mouth: you cannot talk.",Name)
 	H9_RestraintLog("taped the mouth of",id,Index)
 	h9_crime(id,Index,H9_CRIME_TIE)
@@ -1421,9 +1450,9 @@ H9_RemoveTape(id)
 	ARP_H9Gag(Index,0)
 
 	new Name[33]
-	get_user_name(Index,Name,32)
+	h9_name_for(id,Index,Name,32)
 	client_print(id,print_chat,"[ARP] You took the tape off %s's mouth.",Name)
-	get_user_name(id,Name,32)
+	h9_name_for(Index,id,Name,32)
 	client_print(Index,print_chat,"[ARP] %s took the tape off your mouth.",Name)
 	H9_RestraintLog("took the tape off",id,Index)
 }
@@ -1468,9 +1497,9 @@ public _Rope(id,ItemId)
 	g_RopedBy[Index] = id
 	g_RopeHeld[id] = Index
 
-	get_user_name(Index,Name,32)
+	h9_name_for(id,Index,Name,32)
 	client_print(id,print_chat,"[ARP] You tied %s with a rope.",Name)
-	get_user_name(id,Name,32)
+	h9_name_for(Index,id,Name,32)
 	client_print(Index,print_chat,"[ARP] %s tied you with a rope: you are pulled along behind him.",Name)
 	H9_RestraintLog("tied with a rope",id,Index)
 	h9_crime(id,Index,H9_CRIME_TIE)
@@ -1488,9 +1517,9 @@ H9_Untie(id)
 	}
 
 	new Name[33]
-	get_user_name(Index,Name,32)
+	h9_name_for(id,Index,Name,32)
 	client_print(id,print_chat,"[ARP] You freed %s from the rope.",Name)
-	get_user_name(id,Name,32)
+	h9_name_for(Index,id,Name,32)
 	client_print(Index,print_chat,"[ARP] %s freed you from the rope.",Name)
 	H9_RestraintLog("freed from a rope",id,Index)
 	H9_DropRope(Index)

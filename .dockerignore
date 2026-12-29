@@ -77,6 +77,7 @@ H9XASH/ts/materials
 **/xashcomm.lst
 **/networking.ini
 **/terms_seen.ini
+**/needs_hd.ini
 **/ts_mods
 **/*_resolved.cfg
 **/userid_resolved.cfg

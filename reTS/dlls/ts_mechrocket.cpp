@@ -507,6 +507,16 @@ void CMechRocket::RocketTouch(CBaseEntity *pOther)
 		return;
 	if (pOther && m_hSeek != 0 && pOther == (CBaseEntity *)m_hSeek)
 		m_hStruck = pOther;
+	// the light launcher's rocket: a vehicle it strikes takes it whole, not by the distance to its middle; a tank as before
+	// st_rocket_light_damage was raised: less, and by that distance
+	const int iKind = m_flDamage >= 0.0f ? H9Veh_Kind(pOther) : 0;
+	if (iKind == 1)
+		m_hStruck = pOther;
+	else if (iKind == 2)
+	{
+		const float flTank = StLight("st_rocket_light_tank", 400.0f);
+		m_flDamage = flTank < 0.0f ? 0.0f : flTank;
+	}
 	m_hTouched = pOther;
 
 	// the sky is not a target: a rocket that reaches it is gone, with no blast
@@ -594,7 +604,7 @@ void CMechRocket::Detonate()
 	WRITE_COORD(vecBlast.z);
 	WRITE_SHORT(s_iBoomSprite);
 	WRITE_BYTE(iScale); // scale, in tenths
-	WRITE_BYTE(15);     // frames a second
+	WRITE_BYTE(TS_StrategyToolsHere() ? 32 : 15); // frames a second; Strategy: over in half a second, a man behind it is seen again (docs/STRATEGY.txt 10.2k)
 	WRITE_BYTE(TE_EXPLFLAG_NOSOUND | TE_EXPLFLAG_NODLIGHTS | TE_EXPLFLAG_NOPARTICLES);
 	MESSAGE_END();
 
@@ -607,12 +617,12 @@ void CMechRocket::Detonate()
 	if (bSpare)
 		pOwner->pev->takedamage = DAMAGE_NO;
 
-	// an anti-air lock's rocket that reached its helicopter: that hit whole, and the splash spares it then
+	// an anti-air lock's rocket that reached its helicopter, or a light rocket its vehicle: that hit whole, and the splash spares it then
 	CBaseEntity *pStruck = m_hStruck;
 	float flStruck = DAMAGE_NO;
 	if (pStruck && pStruck->pev->takedamage != DAMAGE_NO)
 	{
-		pStruck->TakeDamage(pev, pevOwner, H9VehSeekDamage(), DMG_BLAST | DMG_NEVERGIB);
+		pStruck->TakeDamage(pev, pevOwner, m_flDamage >= 0.0f ? m_flDamage : H9VehSeekDamage(), DMG_BLAST | DMG_NEVERGIB);
 		flStruck = pStruck->pev->takedamage;
 		pStruck->pev->takedamage = DAMAGE_NO;
 	}
@@ -676,7 +686,7 @@ void TSMechRocketLaunch(CBasePlayer *pPlayer, const Vector &vecSrc, const Vector
 
 	CMechRocket *pRocket = CMechRocket::Create(pPlayer->pev, vecStart, vecDir);
 	if (pRocket && TSLightRocket_Has(pPlayer))
-		pRocket->Light(V_max(0.0f, StLight("st_rocket_light_damage", 400.0f)));
+		pRocket->Light(V_max(0.0f, StLight("st_rocket_light_damage", 500.0f)));
 	else if (pRocket)
 		pRocket->SeekAfter(H9VehSeekOf(pPlayer));
 

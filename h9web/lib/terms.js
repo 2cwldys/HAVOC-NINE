@@ -8,6 +8,11 @@
 // for it anywhere but there, and signs in and plays as before. An account made with bin/h9web-admin.js has said yes to nothing yet:
 // nobody can do that for somebody else.
 
+// The pages that show the text (the mods page, also in the game's window, and sign-up) get it from GET /api/terms: Cloudflare's human check stands
+// before /terms/, the game's window cannot pass it, and a pass in a browser is over after a while (docs/DEPLOY_CLOUDFLARE.txt, section 9).
+
+import fs from "node:fs";
+import path from "node:path";
 import { HttpError } from "./http.js";
 
 export const TERMS_VERSION = 1;
@@ -19,6 +24,29 @@ export function createTerms({ db }) {
     version: TERMS_VERSION,
     agreed: (accountId) => !!has.get(accountId, TERMS_VERSION),
     agree: (accountId, at = Math.floor(Date.now() / 1000)) => { add.run(accountId, TERMS_VERSION, at); },
+  });
+}
+
+/** The article of the terms page as it lies in the site's folder, { version, html }, or null: there is none, or it is of another version than this service asks for. */
+export function termsText(dirs) {
+  for (const dir of dirs) {
+    let page;
+    try { page = fs.readFileSync(path.join(dir, "terms", "index.html"), "utf8"); } catch (e) { continue; }
+    const from = page.indexOf('<article class="legal" id="terms" data-version="' + TERMS_VERSION + '">'), to = page.indexOf("</article>", from);
+    return from < 0 || to < 0 ? null : { version: TERMS_VERSION, html: page.slice(from, to + 10) };
+  }
+  return null;
+}
+
+// the site's folder beside this service: as vps/ lays it out, in a checkout, and on the Linux host
+const HOME = path.join(import.meta.dirname, "..", "..");
+const SITE_DIRS = [path.join(HOME, "site"), path.join(HOME, "havoc9.org"), "/var/www/havoc9.org"];
+
+export function registerTermsRoute(router, { dirs = SITE_DIRS } = {}) {
+  router.get("/api/terms", async (req, res, rc) => {
+    const text = termsText(dirs);
+    if (!text) throw new HttpError(503, "no_terms", "The terms are being updated. Try again in a minute.");
+    rc.json(200, text, { "Cache-Control": "no-cache" });
   });
 }
 

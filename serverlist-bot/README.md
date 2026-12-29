@@ -116,6 +116,21 @@ name) can ping anybody; the release post alone carries its own permission, for t
 It carries nothing but the build number, static text and a count: no addresses, no server names, no player names. The build is the string `build_file` held, and only after it matched
 `[0-9][A-Za-z0-9._-]{0,31}` -- the bot refuses anything else as "not a build number" and leaves both the bio and the announcement alone.
 
+## The ClamAV badge
+
+When the ClamAV run on GitHub (`.github/workflows/clamav.yml`) for the build's commit is done, the bot edits that same post and adds a shields.io badge under the text: green "ClamAV passed" or
+red "ClamAV failed", and "See the malware scan" under the link to the notes opens the page of that run. Nobody is pinged a second time.
+
+The commit comes with the delivery: `deploy-vps.ps1` sends it with the updater's files, and the host writes it to `downloads/.commit` ("1.75b" and the commit) just before `.build`. The bot asks GitHub
+about it every two minutes in the first hour and every ten minutes after that, for a day. The repository is public, so this needs no key. The run of a push to `main` counts and so does a pull request's; the
+newest of each, and a failed one outweighs one that passed. A failed run that is started again and passes turns the badge green.
+
+There is no badge while the run is not done, and none at all when the commit was not pushed within that day, or was pushed underneath a newer one: GitHub runs the check for the last commit of a push only.
+The run looks at the files that push or pull request changed, not at the finished packages. "failed" is a refused file, or a run that could not do its work.
+
+The post that waits is kept in `announced_scan.json` beside `serverlist.ini`, as a delivery restarts the bot. `scan_repo` in `serverlist.ini` names the repository; empty means no badge. Where
+`release_image` is set, that picture keeps its place and the badge is shown small beside the text.
+
 ## Announcing a release by hand
 
 `announce-release.cmd`, beside the bot, sends the same announcement on demand: for a release the bot did not post, because it was down or the setting came after the release. It

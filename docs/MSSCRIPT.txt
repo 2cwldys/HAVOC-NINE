@@ -376,6 +376,8 @@ MSHost_Strategy; docs\STRATEGY.txt) msscript gives ts_strategy.amxx what its AI 
    hides the soldier in a reTS vehicle while reTS drives it for it (h9_veh_aidriver): not seen, not solid, no damage, no fighting; it
    dies with a wreck (dies 1, the default) or is put out beside it; unload <x> <y> <z> [leash] puts it out at the point, holding it; any
    other order puts it out beside its vehicle first.
+   On its way it goes round buildings and parked vehicles by their corners, and one that stands inside of either is put out of it. A fight
+   on the way ends when the foe has been out of sight for 3 seconds, on a move also when it has not hurt the soldier for 6.
  * MONSTERS AT A POINT (plugin\place.cpp): msscript_monster_at <monster> <x> <y> <z> [tag] [leash] puts one of the map's loaded monsters on
    the floor under the point; msscript_monster_at_end <tag|*> sends a tag's off; the cvar msscript_monsters_alive counts the living ones
    by tag ("A:3;B:2"). Its body: noise1 ms_placed, iuser3 the tag's number. At most 48. They fight whom their race fights: both teams'
@@ -385,7 +387,8 @@ MSHost_Strategy; docs\STRATEGY.txt) msscript gives ts_strategy.amxx what its AI 
    most); the mutants' and the hunters' stay within 4,500. What the map's net must give an order: every point linked to the next by a
    straight walk (way and link lines; no length limit for a link, but a body must walk it straight: 4,000 or less along the roads is
    safe), a point within 384 units (and 72 up or down, with a straight walk) of where a soldier stands and of every point it is sent to
-   (zone middles, nodes, the bases), and at most 8 links on a point. A soldier off the net, or with no way, walks straight at its point.
+   (zone middles, nodes, the bases), and at most 8 links on a point. A soldier or a
+   point off the net takes the nearest point within 1,500 units; with no way at all the soldier walks straight at its point.
  * The cost, at 64 to 128 players: a soldier looks for its foes every 0.3 s at its own moment, at most 12 soldiers in a frame, and traces
    to at most 6 foes besides its own in a look (nearest first: the nearest visible, unless six nearer ones are hidden). The soldiers at
    war add no trace (the engine's look every half second takes them already). A new point's walks over 16,384 points take about 1 to 3 ms,

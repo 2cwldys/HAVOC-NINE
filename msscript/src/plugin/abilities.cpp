@@ -351,6 +351,17 @@ static void TSBoom(const Vector &At)
 	WRITE_COORD(0);
 	WRITE_COORD(0);
 	WRITE_BYTE(1);
+	// a coordinate holds 4096 units: farther out three bytes more say how many times that each is past it, as mp.dll's own message has them
+	int Past[3];
+	bool Far = false;
+	for (int i = 0; i < 3; i++)
+	{
+		const int Eighths = (int)(At[i] * 8), Kept = (Eighths & 32767) - (Eighths < 0 ? 32768 : 0);
+		Past[i] = (Eighths - Kept) / 32768;
+		Far = Far || Past[i];
+	}
+	for (int i = 0; i < 3 && Far; i++)
+		WRITE_CHAR(Past[i]);
 	MESSAGE_END();
 }
 
