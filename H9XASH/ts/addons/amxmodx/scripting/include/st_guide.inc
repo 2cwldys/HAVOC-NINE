@@ -36,6 +36,7 @@
 #define ST_GS_LAST       8    // nothing of these: the front, or what the enemy has left
 
 #define ST_GG_ROLE_NEAR  900  // so near a wounded man or a wreck goes before anything but the zone he is taking
+#define ST_GG_ROLE_KEEP  2200 // and the one he is at work on stays as near until he is this far from it
 #define ST_GG_THREAT_FAR 7000 // farther off it is for others
 #define ST_GG_CROWD      700  // each three of his side at a zone make it this much farther: they spread
 #define ST_GG_BASE       6000 // an enemy base's zone counts as so much farther: the field first
@@ -78,6 +79,18 @@ stock St_GoalCost(source, dist, more)
 		return dist + more;
 	}
 	return 50000 + dist + more;
+}
+
+/// The distance a wounded man, a wreck or a frame counts with: his own goal's as near as any while he is about it, so that two of them do not take turns.
+stock St_GoalWork(dist, bool:his)
+{
+	return his && dist <= ST_GG_ROLE_KEEP ? 0 : dist;
+}
+
+/// Whether a zone his side holds counts as threatened by the enemies seen at it: a few to begin with, one while it is his goal.
+stock bool:St_GoalThreat(foes, bool:his)
+{
+	return foes >= (his ? 1 : 3);
 }
 
 /// What a zone adds to its distance. base: the enemy's base zone; defended: neutral soldiers live in it; mates: others of his side there.

@@ -73,6 +73,17 @@ test("walking between two zones he never goes back and forth", () => {
   assert.ok(changes <= 13, `${changes} changes`); // each a real 1500 units
 });
 
+test("of two frames beside each other he keeps the one he builds", () => {
+  const his = cost(G.ST_GS_ROLE, G.St_GoalWork(1500, true)), other = cost(G.ST_GS_ROLE, G.St_GoalWork(300, false));
+  assert.equal(G.St_GoalChanges(true, his, other, 30, false), false);
+  assert.equal(G.St_GoalWork(G.ST_GG_ROLE_KEEP + 1, true), G.ST_GG_ROLE_KEEP + 1);
+});
+
+test("a held zone is threatened by three seen, and no longer once none is", () => {
+  assert.deepEqual([0, 1, 2, 3].map((n) => G.St_GoalThreat(n, false)), [false, false, false, true]);
+  assert.deepEqual([0, 1].map((n) => G.St_GoalThreat(n, true)), [false, true]);
+});
+
 test("a zone he can work at", () => {
   assert.equal(G.St_GoalLinked(0, 0), true);
   assert.equal(G.St_GoalLinked(6, 1), false);

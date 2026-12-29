@@ -252,12 +252,27 @@ add_fix(side, ent, left, bool:track, bool:crew)
 	}
 }
 
+/// Which zones each side holds. Each tick, not once a second with the rest: a zone just taken opens the next ones, and a stale answer names a wrong one.
+holders()
+{
+	arrayset(g_held, 0, sizeof(g_held));
+	new zones = min(st_zone_count(), ST_MAX_ZONES);
+	for (new z = 1; z <= zones; z++)
+	{
+		new owner = st_zone_owner(z);
+		if (St_IsSide(owner))
+		{
+			g_held[owner] |= 1 << (z - 1);
+		}
+	}
+}
+
 look(Float:now)
 {
 	new Float:o[3], Float:hp, Float:most;
 	for (new side = 1; side <= St_Sides(); side++)
 	{
-		g_foes[side] = g_fixes[side] = g_frames[side] = g_held[side] = 0;
+		g_foes[side] = g_fixes[side] = g_frames[side] = 0;
 		arrayset(g_mates[side], 0, ST_MAX_ZONES + 1);
 	}
 	new zones = min(st_zone_count(), ST_MAX_ZONES), Float:zo[ST_MAX_ZONES + 1][3], Float:zr[ST_MAX_ZONES + 1];
@@ -265,11 +280,6 @@ look(Float:now)
 	{
 		new name[4], Float:h, base, start;
 		st_zone_info(z, name, charsmax(name), zo[z], zr[z], h, base, start);
-		new owner = st_zone_owner(z);
-		if (St_IsSide(owner))
-		{
-			g_held[owner] |= 1 << (z - 1);
-		}
 	}
 	for (new p = 1; p <= g_maxplayers; p++)
 	{
@@ -583,7 +593,7 @@ zones_for(side, const Float:o[3], bool:air, bool:arty)
 		if (owner == side)
 		{
 			new foes = foes_near(side, at, radius + 500.0);
-			if (St_IsFoe(side, taker) || foes >= 3)
+			if (St_IsFoe(side, taker) || St_GoalThreat(foes, g_key[p_id] == GK_ZONE + z && g_kind[p_id] == ST_GOAL_DEFEND))
 			{
 				offer_zone(ST_GS_THREAT, side, z, d, St_IsFoe(side, taker) ? 0 : 2500, air, arty, "");
 			}
@@ -735,7 +745,7 @@ wounded_for(id, side, const Float:o[3])
 		}
 		get_user_name(p, name, charsmax(name));
 		formatex(title, charsmax(title), "Heal %s", name);
-		offer(ST_GS_ROLE, ST_GOAL_HEAL, GK_ENT + p, St_GoalCost(ST_GS_ROLE, min(worth, ST_GG_ROLE_NEAR - 1), 0), p, at, 0, title, "wounded");
+		offer(ST_GS_ROLE, ST_GOAL_HEAL, GK_ENT + p, St_GoalCost(ST_GS_ROLE, St_GoalWork(min(worth, ST_GG_ROLE_NEAR - 1), his), 0), p, at, 0, title, "wounded");
 	}
 }
 
@@ -759,7 +769,7 @@ damaged_for(id, side, const Float:o[3], bool:engineer)
 		}
 		thing_name(ent, name, charsmax(name));
 		formatex(title, charsmax(title), "Repair the %s", name);
-		new cost = (left < ST_DUTY_MEND_BELOW || g_fix_track[side][i] || his) ? St_GoalCost(ST_GS_ROLE, floatround(d), 0) : floatround(d);
+		new cost = (left < ST_DUTY_MEND_BELOW || g_fix_track[side][i] || his) ? St_GoalCost(ST_GS_ROLE, St_GoalWork(floatround(d), his), 0) : floatround(d);
 		offer(ST_GS_ROLE, ST_GOAL_REPAIR, GK_ENT + ent, cost, 0, at, 0, title, g_fix_track[side][i] ? "a track is off" : "damaged");
 	}
 	for (new i = 0; i < g_frames[side]; i++)
@@ -770,14 +780,14 @@ damaged_for(id, side, const Float:o[3], bool:engineer)
 			continue;
 		}
 		middle(ent, at);
-		new Float:d = flat(o, at);
-		if (d > (engineer ? 3000.0 : 800.0) || foes_near(side, at, GD_FOE_NEAR) >= ST_DUTY_MEND_FOES)
+		new Float:d = flat(o, at), bool:his = g_key[id] == GK_ENT + ent && g_kind[id] == ST_GOAL_BUILD;
+		if (d > (engineer ? 3000.0 : (his ? 1400.0 : 800.0)) || foes_near(side, at, GD_FOE_NEAR) >= ST_DUTY_MEND_FOES)
 		{
 			continue;
 		}
 		thing_name(ent, name, charsmax(name));
 		formatex(title, charsmax(title), "Build the %s", name);
-		offer(ST_GS_ROLE, ST_GOAL_BUILD, GK_ENT + ent, engineer ? St_GoalCost(ST_GS_ROLE, floatround(d), 0) : floatround(d), 0, at, 0, title, "hold the use key on the frame");
+		offer(ST_GS_ROLE, ST_GOAL_BUILD, GK_ENT + ent, engineer ? St_GoalCost(ST_GS_ROLE, St_GoalWork(floatround(d), his), 0) : St_GoalWork(floatround(d), his), 0, at, 0, title, "hold the use key on the frame");
 	}
 }
 
@@ -1231,6 +1241,7 @@ public tick()
 	}
 	new Float:now = get_gametime();
 	g_turn = (g_turn + 1) % 10;
+	holders();
 	if (g_turn == 0)
 	{
 		look(now);
