@@ -400,6 +400,12 @@ where it is and covers the next death that would be permanent.
 Everybody in the server is told: the name in red at the top of the screen for a few seconds, who
 killed it or what it died of, and a short sound (arp_h9_ck_notice 0: nobody is told).
 
+The name of the dead is gone too: nobody can give it to a new character, on any account, in any
+letter case (h9web migration 49; the graves there were are on the list from the start). A site
+admin releases one name or resets the whole list at havoc9.org, Admin panel, CK names. For tests
+a server can let names be used again with h9_ck_reusename 1; the site takes that from a dedicated
+server or a site admin's own game only.
+
 Quitting does not help: the death is sent with the last save. If havoc9.org does not answer,
 the player waits at the screen until it does.
 

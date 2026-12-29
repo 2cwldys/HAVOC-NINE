@@ -555,6 +555,7 @@ export function createArp(deps) {
     let ch;
     tx(() => {
       if (q.bySlot.get(account.id, slot)) throw new HttpError(409, "taken", "That slot already has a character.");
+      deaths.named(name, server, body.reuse);
       q.add.run(account.id, slot, name, t, t);
       // starter: its first items are still due (arp_h9_starter_items); the server that gives them takes the mark out with the same save
       q.dataPut.run(JSON.stringify({ gender, starter: 1 }), q.bySlot.get(account.id, slot).id);
@@ -862,7 +863,9 @@ export function createArp(deps) {
     leasedBy, mustHold, prepare, overCap, record, siteAdmin, forget: (ch) => lastSave.delete(ch.id), exited, played, loadedAgain: (id) => playing.delete(id), ITEM, audit, trips: (server, t) => travel.trips(server, t), landed: (ship, server) => travel.landed(ship, server), flying: (sh, t) => travel.flying(sh, t), guests: (sh, t) => space.guests(sh, t),
     deaths: { died: (ch, b) => deaths.died(ch, b), bury: (...a) => deaths.bury(...a), heirs: () => deaths.heirs() } });
   const deaths = createArpDeaths({ db, router, tx, HttpError, s, q, now, iso, record, siteAdmin, audit, serverCall, serverName, factions, ships,
-    spared: (ch) => flagsOf(accounts.getById(ch.account_id)) !== "" });
+    spared: (ch) => flagsOf(accounts.getById(ch.account_id)) !== "",
+    // h9_ck_reusename 1 counts on a dedicated server (serverCall lets only authenticated ones this far), and in a player's own game only when he is a site admin
+    mayReuse: (server) => !enrollment.isListen(server) || (accounts.getById(listenOwner(server)) || {}).role === "admin" });
 
   // the servers a ship can fly to: havoc9.org authenticates and lists them, their map is a central one, and they are nobody's own game
   // a server anybody may be sent to: havoc9.org authenticates and lists it, it is not cut off and is nobody's private game

@@ -108,6 +108,7 @@ new Float:g_ckByAt[MAXPL]          // and when it said so
 new const CK_SOUND[] = "h9/ck/toll.wav"
 new bool:g_ckSound
 new p_ckNote
+new p_ckReuse                      // h9_ck_reusename: a dead character's name may be used again
 new p_clone, p_cloneSpot           // arp_h9_cloning, arp_h9_cloning_spot
 new bool:g_cloned[MAXPL]           // Cloning Insurance has just saved him: his next spawn is the clone's
 new Float:g_clonedAt[MAXPL]        // when it did
@@ -265,6 +266,7 @@ public plugin_init()
 	p_grace = register_cvar("arp_h9_central_grace", "300")   // seconds havoc9.org may refuse this server before those in play get their local characters
 	p_ck = register_cvar("arp_h9_central_ck", "0", FCVAR_SPONLY)
 	p_ckNote = register_cvar("arp_h9_ck_notice", "0")
+	p_ckReuse = register_cvar("h9_ck_reusename", "0")   // 1: a new character may have the name of one that died for good. havoc9.org takes it from a dedicated server or a site admin's own game
 	set_pcvar_num(p_ck, 0)
 	register_event("DeathMsg", "EventDeath", "a")
 	p_clone = register_cvar("arp_h9_cloning", "0")
@@ -1071,6 +1073,8 @@ create(id, slot, const name[])
 	app_str(g_gender[id] ? "female" : "male")
 	app_raw(",^"name^":")
 	app_str(name)
+	if (get_pcvar_num(p_ckReuse) == 1)
+		app_raw(",^"reuse^":true")
 	app_raw("}")
 	if (!post_call(id, CALL_CREATE, "/arp/create"))
 		tell(id, "The central database cannot be reached from this server now.")
@@ -6278,7 +6282,13 @@ answer_for(id, what, code, const err[], EzJSON:root)
 			}
 			else
 			{
-				tell(id, "That character could not be made (%s).", err[0] ? err : "no answer")
+				new why[160]
+				if (equal(err, "dead_name") && ezjson_object_has_value(root, "message", EzJSONString))
+					ezjson_object_get_string(root, "message", why, charsmax(why))
+				if (why[0])
+					tell(id, "%s", why)
+				else
+					tell(id, "That character could not be made (%s).", err[0] ? err : "no answer")
 				AskList(id)
 			}
 		}

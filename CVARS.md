@@ -2211,7 +2211,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Central
 
-`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Central.sma`. Config: `arp.cfg`. 14 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Central.sma`. Config: `arp.cfg`. 15 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -2229,6 +2229,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_cloning_spot` | (empty) | Where a character it saved comes back: "&lt;map&gt; &lt;x&gt; &lt;y&gt; &lt;z&gt; [&lt;yaw&gt;]", the place of a standing player on that map. |
 | `arp_h9_opendoor` | `0` | 1: arp_opendoor (typed in the console, or bound to a key) opens or shuts the door one looks at, locked or not. |
 | `arp_h9_webnote` | `0` | A player of the browser game is told once, when his character is in play, that roleplay and adventure are made for the full game (havoc9.org/downloads) and that the other modes play in the browser. |
+| `h9_ck_reusename` | `0` | The name of a character that died for good. |
 
 #### ARP_H9Chars
 
