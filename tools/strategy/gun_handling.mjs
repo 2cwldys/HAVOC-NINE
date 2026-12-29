@@ -26,7 +26,7 @@ const DONOR = {
 
 export function guns(text) {
   const out = {};
-  const h = /h\.flFireRate = ([\d.]+)f;[\s\S]{0,900}?h\.flKickReturn = ([\d.]+)f;\s*SetSpartaWeapon\(TSW_HALCYON, ([\d.]+)f, ([\d.]+)f, ([\d.]+)f, ([\d.]+)f\)/.exec(text);
+  const h = /h\.flFireRate = ([\d.]+)f;(?:(?!flFireRate)[^])*?h\.flKickReturn = ([\d.]+)f;\s*SetSpartaWeapon\(TSW_HALCYON, ([\d.]+)f, ([\d.]+)f, ([\d.]+)f, ([\d.]+)f\)/.exec(text);
   out.Halcyon = { rate: +h[1], back: +h[2], spread: +h[3], kick: +h[4], recoil: +h[5], damage: +h[6] };
   for (const m of text.matchAll(/\{TSW_\w+, TSW_\w+, "\S+ (\w+)",[^\n]*?\.wav", (\d+), ([\d.]+)f, ([\d.]+)f, ([\d.]+)f, ([\d.]+)f, ([\d.]+)f, ([\d.]+)f\}/g))
     out[m[1]] = { rate: +m[3], spread: +m[4], kick: +m[5], recoil: +m[6], damage: +m[7], back: +m[8] };
