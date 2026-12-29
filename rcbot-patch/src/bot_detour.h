@@ -18,6 +18,10 @@ namespace detour
 	constexpr float LOOK = 1000.0f;          // boxes farther than this from him are not asked, nor is the way beyond
 	constexpr int BOXES_MOST = 24;           // so many about one bot
 	constexpr float EVERY = 0.25f;           // a way found is kept so long
+	constexpr float AT = HALF + 8.0f;        // one who does not get on this near a box is held by it (CHANGE 64)
+	constexpr float JUMPED = 45.0f;          // no higher over his feet: a jump takes him over it
+	constexpr int SHUT_MOST = 4;             // corners he could not get past: so many, so long
+	constexpr float SHUT_FOR = 8.0f;
 
 	struct Box
 	{
@@ -91,6 +95,16 @@ namespace detour
 		return true;
 	}
 
+	// The place beside a box's corner (0..3) he walks round it by.
+	inline Spot corner(const Box& b, const int k)
+	{
+		Spot p;
+
+		p.x = (k == 0 || k == 3) ? b.lo[0] - WIDE : b.hi[0] + WIDE;
+		p.y = k < 2 ? b.lo[1] - WIDE : b.hi[1] + WIDE;
+		return p;
+	}
+
 	// The first place to walk to from `from` so that he comes to `to` round the boxes: `to` itself where nothing is between, else a corner. false: they
 	// leave no way (then `out` is `to`). shut: corners the ground forbids, by number (box * 4 + corner), nShut of them; iCorner: the one taken, -1 none.
 	inline bool way(const Box* b, int n, const Spot& from, Spot to, const int* shut, const int nShut, Spot& out, int& iCorner)
@@ -130,8 +144,7 @@ namespace detour
 			{
 				const int q = i * 4 + k;
 
-				p[q].x = (k == 0 || k == 3) ? b[i].lo[0] - WIDE : b[i].hi[0] + WIDE;
-				p[q].y = k < 2 ? b[i].lo[1] - WIDE : b[i].hi[1] + WIDE;
+				p[q] = corner(b[i], k);
 				off[q] = false;
 				for (int j = 0; j < n && !off[q]; j++)
 					off[q] = within(b[j], p[q], HALF);
@@ -201,7 +214,33 @@ namespace detour
 		bool round = false;                  // it walks to `to`, not straight
 		float to[2] = {}, aim[2] = {};       // the corner, and the goal it was worked out for
 		float slowSince = 0.0f, sideTo = 0.0f;   // held up by one of its own: since when, and until when it walks past him
+		Spot no[SHUT_MOST];                  // corners it could not get past, and until when they count (CHANGE 64)
+		float noTo[SHUT_MOST] = {};
 	};
+
+	inline bool isShut(const State& s, const Spot& p, const float now)
+	{
+		for (int i = 0; i < SHUT_MOST; i++)
+		{
+			if (s.noTo[i] > now && s.noTo[i] <= now + SHUT_FOR && apart(s.no[i], p) < 4.0f)
+				return true;
+		}
+
+		return false;
+	}
+
+	// Shuts a corner, in the place of the one that is over first, and has the way looked for anew.
+	inline void shut(State& s, const Spot& p, const float now)
+	{
+		int k = 0;
+
+		for (int i = 1; i < SHUT_MOST; i++)
+			k = s.noTo[i] < s.noTo[k] ? i : k;
+
+		s.no[k] = p;
+		s.noTo[k] = now + SHUT_FOR;
+		s.until = 0.0f;
+	}
 
 	// Whether a path to the waypoint nearest a mark brings him on: it is at the mark (within 400 units), or nearer it than he is. wpt, he: how
 	// far each is from the mark.

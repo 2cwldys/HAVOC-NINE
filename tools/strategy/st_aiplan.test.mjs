@@ -282,6 +282,19 @@ test("vehicles that stand with their crew: aside twice, then on foot; repairs on
   assert.deepEqual([[true, true, 6], [true, false, 5], [false, true, 19], [false, true, 20], [false, false, 99]].map((a) => !!R.StAp_VehParks(...a)), [true, false, false, true, false]);
 });
 
+test("a factory's pad has room, and no vehicle holds its crew at the base", () => {
+  const P = (...a) => !!R.StAp_PadRoom(...a);
+  assert.equal(P(100, 800), false, "rustwater's west wall: the nose is in it");
+  assert.equal(P(330, 450), true); assert.equal(P(800, 200), false);
+  const H = (s, o = {}) => R.StAp_BaseHold(s, o.sent ?? true, o.personal ?? false, o.foes ?? 0, o.mending ?? false, o.moves ?? 0);
+  assert.deepEqual([59, 60, 600].map((s) => H(s)), [0, 1, 1]);
+  assert.deepEqual([0, 1, 2, 5].map((moves) => H(60, { moves })), [1, 1, 2, 2]);
+  assert.equal(H(900, { personal: true, moves: 2 }), 0, "a person's vehicle is never touched");
+  assert.equal(H(900, { foes: 1 }), 0, "it fights");
+  assert.deepEqual([60, 239, 240].map((s) => H(s, { mending: true })), [0, 0, 1]);
+  assert.deepEqual([60, 179, 180].map((s) => H(s, { sent: false })), [0, 0, 2]);
+});
+
 test("the final push: when it begins, when it stops, the waves", () => {
   const P = (o = {}) => { const s = { m: 20, bar: 1, danger: 0, own: 30, foes: 25, ours: 4, theirs: 4, left: 12, ...o }; return !!R.StAp_Pushes(s.m, s.bar, s.danger, s.own, s.foes, s.ours, s.theirs, s.left); };
   assert.equal(P(), false, "level at 20 minutes: not yet");

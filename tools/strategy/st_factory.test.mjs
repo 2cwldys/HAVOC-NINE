@@ -491,6 +491,10 @@ test("an abandoned vehicle goes after its time; a quarter of a bought one's pric
   assert.equal(R.St_RecycleRefund(1000, 0), 0);
 });
 
+test("a vehicle rolls out along the pad where a wall is right ahead", () => {
+  assert.deepEqual([[800, 100, 100], [250, 800, 800], [100, 800, 300], [100, 300, 800], [100, 800, 800], [100, 90, 100]].map((a) => R.St_PadTurn(...a)), [0, 0, 90, -90, 90, 0]);
+});
+
 test("buggies kept for people: none without people, a third of the people past three on top, never more than stand there", () => {
   assert.equal(R.St_KeptForPeople(0, 2, 5), 0);
   assert.equal(R.St_KeptForPeople(1, 2, 5), 2);
