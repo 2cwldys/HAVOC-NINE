@@ -1254,6 +1254,13 @@ stock StAp_PackNeed(need, force)
 	return StAp_Max(need, StAp_Min(ST_PACK_FORCE, (force * 6) / 10));
 }
 
+/// Whether a gathered attack goes in though most of the others are still on their way: it has the whole force it wants, and its patience is over. A side
+/// that waited for nearly half of everybody stood at its rally point for three minutes.
+stock bool:StAp_PackGoes(near, need, waited, patience)
+{
+	return near >= need && waited >= patience;
+}
+
 /// How many men a second group may have: the attack keeps ST_PACK_FORCE men and what it needs, and fewer than four go nowhere.
 stock StAp_PackSecond(size, men, need)
 {

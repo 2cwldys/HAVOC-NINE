@@ -6425,7 +6425,8 @@ op_job(side, Float:now)
 	}
 	new next = StAi_OpNext(g_op[side], g_ohave[side], near, g_ostart[side], g_oneed[side], waited, floatround(g_gather[side]),
 		g_oflank[side] ? g_ofl[side] : 0, foes_near(side, g_oat[side], 2500.0));
-	if (!oldplan(side) && g_op[side] == ST_AIO_GATHER && (next == ST_AIO_GO || next == ST_AIO_SPLIT) && !StAp_Together(near, g_ohave[side], waited, floatround(g_gather[side])))
+	if (!oldplan(side) && g_op[side] == ST_AIO_GATHER && (next == ST_AIO_GO || next == ST_AIO_SPLIT) && !StAp_Together(near, g_ohave[side], waited, floatround(g_gather[side]))
+		&& !(in_packs(side) && StAp_PackGoes(near, g_oneed[side], waited, floatround(g_gather[side]))))
 	{
 		next = ST_AIO_GATHER;   // the others are still on their way
 	}

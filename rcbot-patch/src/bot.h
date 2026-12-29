@@ -3300,6 +3300,7 @@ public:
 	Vector m_vStratErr = Vector(0, 0, 0);   // its hand's error: -1 to 1 each way
 	float m_fStratErr = 0.0f;               // the next one from then
 	bool m_bStratHead = false;              // only his head shows
+	bool m_bStratOpen = false;   // and whether nothing stands before that part of him
 	float m_fStratAimed = 0.0f;             // and when it last turned to it
 	void FightThink();
 	void DodgeThink();

@@ -392,7 +392,7 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     PACKS (st_ai_pack 1; run in matches of bots alone). The men of an attack are put into fives by the way they have to go. On the way to the rally
     point only a man three steps of the net (1,150 units) or more ahead of the last of his five waits, twelve seconds an attack at the most; before,
     whoever had somebody behind him waited, and most of an attack stood along the way. An attack goes with a force of 8 or more, or six tenths of what
-    the side can send. A second group takes only the men the attack can spare beyond that, four at the least, and a fifth of the side's people
+    the side can send, and once its patience is over it no longer waits for nearly half of everybody when that force is there. A second group takes only the men the attack can spare beyond that, four at the least, and a fifth of the side's people
     build at the same time at the most (it was a third). A VEHICLE THAT WILL NOT LAST: with 15 per cent of its hull or less, an enemy in reach, and no
     pad within 5000 units that it is on its way to, its AI crew gets out and fights on foot. 0: as before.
     TOGETHER (compiled and the rules tested, not tried in a game). The men of an attack wait for each other on the way to its rally point (st_ai_march)

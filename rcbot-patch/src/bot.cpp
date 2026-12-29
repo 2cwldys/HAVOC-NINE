@@ -14460,11 +14460,23 @@ Vector CBot::StratAimAt(const edict_t* pEnemy, const float fLead)
 
 	Vector vAt;
 
-	if (!BodyPart(pEnemy, m_bStratHead, vAt))
+	// the chest, or the head when sandbags stand before the chest: what it sees of him is a guess by his box, a line to the part itself is not
+	for (int i = m_bStratHead ? 1 : 0; i < 2; i++)
 	{
-		vAt = m_bStratHead ? pEnemy->v.origin + pEnemy->v.view_ofs : EntityOrigin(pEnemy);
-		if (!m_bStratHead)
-			vAt.z += pEnemy->v.size.z * fight::CHEST;
+		TraceResult tr;
+
+		m_bStratHead = i == 1;
+		if (!BodyPart(pEnemy, m_bStratHead, vAt))
+		{
+			vAt = m_bStratHead ? pEnemy->v.origin + pEnemy->v.view_ofs : EntityOrigin(pEnemy);
+			if (!m_bStratHead)
+				vAt.z += pEnemy->v.size.z * fight::CHEST;
+		}
+
+		UTIL_TraceLine(GetGunPosition(), vAt, dont_ignore_monsters, dont_ignore_glass, m_pEdict, &tr);
+		m_bStratOpen = tr.flFraction >= 1.0f || tr.pHit == pEnemy;
+		if (m_bStratOpen)
+			break;
 	}
 
 	const float fDist = (vAt - GetGunPosition()).Length();
@@ -14545,7 +14557,7 @@ void CBot::FireMove()
 	if (bMan && CVAR_GET_FLOAT("rcbot_st_halt") > 0.0f)
 	{
 		const bool bWant = fDist >= fight::HALT_FROM && bInReach && !gun.reloading && gun.clip > 0 && HasCondition(BOT_CONDITION_SEE_ENEMY) &&
-			EntityIsAlive(pEnemy) && m_Fight.runTo <= fNow && pev->waterlevel < 2 && (pev->flags & FL_ONGROUND) != 0;
+			EntityIsAlive(pEnemy) && m_bStratOpen && m_Fight.runTo <= fNow && pev->waterlevel < 2 && (pev->flags & FL_ONGROUND) != 0;
 
 		if (m_Fight.halt.step(bWant, bHit, fNow))
 		{

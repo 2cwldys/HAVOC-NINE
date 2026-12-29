@@ -210,7 +210,7 @@ namespace fight
 	constexpr float HALT_FOR = 2.4f, HALT_REST = 1.3f, HALT_HIT = 0.6f;
 	constexpr float REACH_MORE = 1.15f;      // it lets go of a man this much farther off than its gun fights
 	constexpr float BUILDING_NEAR = 500.0f;  // a building it was not sent for is worth a gun's rounds only from here
-	constexpr float SHORT_OF = 40.0f;        // rounds that end so much before him do not meet him
+	constexpr float SHORT_OF = 18.0f;        // rounds that end so much before him do not meet him
 
 	// How much of its aiming error is left after so long with him in sight.
 	inline float steadies(const float seenFor)
