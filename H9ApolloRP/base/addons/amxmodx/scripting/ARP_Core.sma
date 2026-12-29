@@ -4195,7 +4195,7 @@ H9_PlaquePlayer(Viewer,Index)
 
 	// in a disguise he has its name and faction, and no job
 	new Cover = h9_cover(Index,Name,32)
-	// a stranger (ARP_H9Greet) has no name, no job and no level; his clothes show his affiliation
+	// a stranger (ARP_H9Greet) has no name, no job and no level, and an affiliation only while he wears his own faction's uniform
 	new bool:Stranger = h9_stranger(Viewer,Index)
 	if(Stranger)
 		copy(Name,32,H9_STRANGER)
@@ -4223,6 +4223,8 @@ H9_PlaquePlayer(Viewer,Index)
 
 	if(Cover)
 		H9_TeamAffiliation(Cover,Affil,95)
+	else if(Stranger && !H9_AskPlugin("ARP_Uniforms.amxx","H9_UniformSide",Index))
+		return
 	else
 		H9_AffiliationOfPlayer(Viewer,Index,Affil,95)
 	H9_PlaqueAdd(HUDK_PLAQUE_TAG,"Affiliation: %s",Affil)
@@ -4986,8 +4988,8 @@ GetMsg(id,Index)
 			H9_JobShown(Index,JobName,63,id)
 			H9_BotJob(Index,JobName,63)
 
-			new Cover = h9_cover(Index,Name,32)
-			if(h9_stranger(id,Index))
+			new Cover = h9_cover(Index,Name,32),bool:Stranger = h9_stranger(id,Index)
+			if(Stranger)
 			{
 				copy(Name,32,H9_STRANGER)
 				copy(JobName,63,"Unknown")
@@ -4996,7 +4998,7 @@ GetMsg(id,Index)
 				JobName[0] = 0
 
 			AffilLine[0] = 0
-			if(Plaque)
+			if(Plaque && (!Stranger || H9_AskPlugin("ARP_Uniforms.amxx","H9_UniformSide",Index)))
 			{
 				if(Cover)
 					H9_TeamAffiliation(Cover,Affil,95)

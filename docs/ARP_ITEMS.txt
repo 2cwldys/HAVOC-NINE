@@ -2,7 +2,7 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
 ==========================================
 
   Every item a character can carry on H9's two roleplay maps (h9_tsrp_hive and h9_tsrp_newbyzantium): its number, its name, what the game's own list prints for it, what
-  using it does, and which shop sells it for how much. There are 177 (174 with arp_h9_restraints 0). docs\ARP_CONTENT.txt, section 5, has the counts and the shops in
+  using it does, and which shop sells it for how much. There are 178 (175 with arp_h9_restraints 0). docs\ARP_CONTENT.txt, section 5, has the counts and the shops in
   prose; this file is the catalogue.
   The tables are written by tools\gen_items.py from the plugins' sources and the two npcs.ini files, and tools\check_items.py compares them with what the game prints
   (arp_itemlist) and with docs\ARP_CONTENT.txt (section 13 says how to run both). Apollo RP's ARP_BCompat, ARP_CS and ARP_TFC register items for other games; H9 does not
@@ -20,7 +20,7 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
     8. ARP_TS: guns (37) and ammunition (17)
     9. ARP_Inventory: the Repair Kit (1)
     10. ARP_Siege: the Writ of Cassus Belli (1)
-    11. ARP_Uniforms: uniforms, the Oxygen Tank (8)
+    11. ARP_Uniforms: uniforms, the Oxygen Tank (9)
     12. ARP_H9Trash: scrap from the trash cans (8)
     13. ARP_H9Shielding: combat shielding (4)
     14. ARP_H9Turrets: the faction turret, the faction transporter (2)
@@ -71,20 +71,20 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
       ARP_H9Admin, ARP_H9Sit, ARP_H9Mech, ARP_H9Lockpick, ARP_H9Air, ARP_H9Transporter, ARP_H9Craft, ARP_H9Stalls, ARP_H9Mining, ARP_H9Carry
 
   Nineteen of them register items (ARP_PayScale and the others do not): ARP_HungerMod 1 to 9, ARP_Items 10 to 43, ARP_JailMod 44, ARP_TalkArea 45 to 51, ARP_TS 52 to 105,
-  ARP_Inventory 106, ARP_Siege 107, ARP_Uniforms 108 to 115, ARP_H9Trash 116 to 123, ARP_H9Shielding 124 to 127, ARP_H9Turrets 128 to 129, ARP_H9Cloak 130 to 131,
-  ARP_H9Ships 132 to 134, ARP_H9Mech 135 to 137, ARP_H9Lockpick 138, ARP_H9Craft 139 to 152 and 165 to 170, ARP_H9Stalls 153, ARP_H9Mining 154 to 162 and 171 to 177,
-  ARP_H9Carry 163 to 164. Moving a plugin in plugins.ini, a new plugin that registers items or a new item in one renumbers what follows. A character's items are kept by
+  ARP_Inventory 106, ARP_Siege 107, ARP_Uniforms 108 to 116, ARP_H9Trash 117 to 124, ARP_H9Shielding 125 to 128, ARP_H9Turrets 129 to 130, ARP_H9Cloak 131 to 132,
+  ARP_H9Ships 133 to 135, ARP_H9Mech 136 to 138, ARP_H9Lockpick 139, ARP_H9Craft 140 to 153 and 166 to 171, ARP_H9Stalls 154, ARP_H9Mining 155 to 163 and 172 to 178,
+  ARP_H9Carry 164 to 165. Moving a plugin in plugins.ini, a new plugin that registers items or a new item in one renumbers what follows. A character's items are kept by
   name (the table arp_items holds "<character key>|<item name>"), so a renumbering moves nobody's things; but a number typed into arp_createitems, or noted down, then
   means another item.
 
   THE LATE STEP. Items a plugin gained after the plugins after it had theirs would renumber all of those, so ARP_H9Craft and ARP_H9Mining register them from the forward
   ARP_RegisterLateItems (the function late_items()), which ARP_Core runs in its precache right after ARP_RegisterItems has run in every plugin, and before ARP_Init, where
-  ARP_NPCs reads what the salesmen of npcs.ini trade in: they take the numbers after every item of ARP_RegisterItems, in plugin order: ARP_H9Craft 165 to 170 (Smelter,
-  Copper Wire, Solder, Silver Contacts, Titanium Plate, Iridium Ingot); ARP_H9Mining 171 to 177 (Iron Ore, Copper Ore, Tin Ore, Silver Ore, Titanium Ore, Iridium Ore,
+  ARP_NPCs reads what the salesmen of npcs.ini trade in: they take the numbers after every item of ARP_RegisterItems, in plugin order: ARP_H9Craft 166 to 171 (Smelter,
+  Copper Wire, Solder, Silver Contacts, Titanium Plate, Iridium Ingot); ARP_H9Mining 172 to 178 (Iron Ore, Copper Ore, Tin Ore, Silver Ore, Titanium Ore, Iridium Ore,
   Coal). ARP_H9Craft does so for a bench whose [benches] line ends in ", late" and the [items] of its crafting_<word>.ini.
 
   arp_h9_restraints (configs\arp\arp.cfg, 1 as shipped) decides whether Tape (40), Rope (41) and Cuffs (44) exist; ARP_Items and ARP_JailMod read it from arp.cfg when the
-  items are registered, so a change needs a map change. With 0 there are 174 items: those before Assassin Knife (42) keep their numbers, and a later one is lower by the
+  items are registered, so a change needs a map change. With 0 there are 175 items: those before Assassin Knife (42) keep their numbers, and a later one is lower by the
   number of those missing before it (from Assassin Knife (42) on, 2 lower; from Motorola RAZR (45) on, 3 lower). Both numbers are in the tables: NO is the number with the
   shipped 1, R0 the number with 0.
 
@@ -99,7 +99,7 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
   Ore, Tin Ore, Silver Ore, Titanium Ore, Iridium Ore, Coal; arp_h9_carry: Small Backpack, Large Backpack.
 
   Not in the catalogue: ARP_H9Ships makes one item for every ship, "Ship Deed H9-<number>" (and one for the next ship), when it reads the ships' books in ARP_Init, after
-  every item of this file, so the deeds take the numbers after 177 and there are as many as the database has ships. The adventure's gear (a key such as ammo_special#0,
+  every item of this file, so the deeds take the numbers after 178 and there are as many as the database has ships. The adventure's gear (a key such as ammo_special#0,
   made on demand by ARP_Inventory) is not registered at all; it is listed in docs\ARP_INVENTORY.txt, section 12.
 
 
@@ -708,54 +708,59 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
                                      has no recruiter.
 
 
-11. ARP_Uniforms: uniforms, the Oxygen Tank (8)
+11. ARP_Uniforms: uniforms, the Oxygen Tank (9)
 -----------------------------------------------
 
-  Numbers 108 to 115 (with arp_h9_restraints 0: 105 to 112).
+  Numbers 108 to 116 (with arp_h9_restraints 0: 105 to 113).
 
    NO   R0  NAME                          DISP  CUT  DESCRIPTION                                                      NOTE
   ---  ---  ----------------------------  ----  ---  ---------------------------------------------------------------  --------------------------------------------------
   108  105  MSR Uniform                   No         A Middle Sea Republic uniform, for its members. Use to wear.     worn only while arp_h9_uniforms is 1; not sold by
                                                                                                                       any NPC
-  109  106  Insurgent Uniform             No         An Insurrection uniform, for its members. Use to wear.           worn only while arp_h9_uniforms is 1; not sold by
+  109  106  Lord Commander's Uniform      No         The uniform of the Lord Commander of the Republic.               worn only while arp_h9_uniforms is 1; not sold by
                                                                                                                       any NPC
-  110  107  Smuggler's MSR Uniform        No         A smuggled Republic uniform: a disguise anyone can wear.         worn only while arp_h9_uniforms is 1
-  111  108  Smuggler's Insurgent Uniform  No         A smuggled Insurrection uniform: a disguise for anyone.          worn only while arp_h9_uniforms is 1
-  112  109  Custom Clothing               No         Clothes of your own choosing: use it, type a model's name, wear  worn only while arp_h9_uniforms is 1; only while
+  110  107  Insurgent Uniform             No         An Insurrection uniform, for its members. Use to wear.           worn only while arp_h9_uniforms is 1; not sold by
+                                                                                                                      any NPC
+  111  108  Smuggler's MSR Uniform        No         A smuggled Republic uniform: a disguise anyone can wear.         worn only while arp_h9_uniforms is 1
+  112  109  Smuggler's Insurgent Uniform  No         A smuggled Insurrection uniform: a disguise for anyone.          worn only while arp_h9_uniforms is 1
+  113  110  Custom Clothing               No         Clothes of your own choosing: use it, type a model's name, wear  worn only while arp_h9_uniforms is 1; only while
                                                                                                                       arp_h9_uniforms_custom is 1
-  113  110  Space Suit                    No         A sealed suit with its own air. Use it to put it on.             worn only while arp_h9_spacesuit is 1; not sold by
+  114  111  Space Suit                    No         A sealed suit with its own air. Use it to put it on.             worn only while arp_h9_spacesuit is 1; not sold by
                                                                                                                       any NPC
-  114  111  Softsuit                      No         Cheap suit: half the air, used 2x as fast, 7.5 min.              worn only while arp_h9_spacesuit is 1; not sold by
+  115  112  Softsuit                      No         Cheap suit: half the air, used 2x as fast, 7.5 min.              worn only while arp_h9_spacesuit is 1; not sold by
                                                                                                                       any NPC
-  115  112  Oxygen Tank                   No         Air for a space suit. Use it to fill your suit.                  not sold by any NPC
+  116  113  Oxygen Tank                   No         Air for a space suit. Use it to fill your suit.                  not sold by any NPC
 
    NO  NAME                          WHAT USING IT DOES                                                                  SOLD BY
   ---  ----------------------------  ----------------------------------------------------------------------------------  ----------------------------------------------------
   108  MSR Uniform                   Opens a picker of the models of the Middle Sea Republic, then of the variants of    not sold by any NPC
                                      the one picked, and puts it on; used again, takes it off. Its members only.
-  109  Insurgent Uniform             Opens a picker of the models of the Insurrection, then of the variants of the one   not sold by any NPC
+  109  Lord Commander's Uniform      Opens a picker of the models of its own list (uniforms.ini), then of the variants   not sold by any NPC
+                                     of the one picked, and puts it on; used again, takes it off. The Lord Commander
+                                     only.
+  110  Insurgent Uniform             Opens a picker of the models of the Insurrection, then of the variants of the one   not sold by any NPC
                                      picked, and puts it on; used again, takes it off. Its members only.
-  110  Smuggler's MSR Uniform        Opens a picker of the models of the Middle Sea Republic, then of the variants of    Black Market 200000 [New Byzantium only]; Hive Black
+  111  Smuggler's MSR Uniform        Opens a picker of the models of the Middle Sea Republic, then of the variants of    Black Market 200000 [New Byzantium only]; Hive Black
                                      the one picked, and puts it on; used again, takes it off. Any faction may wear it   Market 200000 [hive only]
                                      while arp_h9_uniforms_disguise is 1.
-  111  Smuggler's Insurgent Uniform  Opens a picker of the models of the Insurrection, then of the variants of the one   Black Market 200000 [New Byzantium only]; Hive Black
+  112  Smuggler's Insurgent Uniform  Opens a picker of the models of the Insurrection, then of the variants of the one   Black Market 200000 [New Byzantium only]; Hive Black
                                      picked, and puts it on; used again, takes it off. Any faction may wear it while     Market 200000 [hive only]
                                      arp_h9_uniforms_disguise is 1.
-  112  Custom Clothing               Asks for a model's name (a folder of models\player) and puts that model on,         Hive General Store 2500 [hive only]
+  113  Custom Clothing               Asks for a model's name (a folder of models\player) and puts that model on,         Hive General Store 2500 [hive only]
                                      whatever the wearer's faction; used again, takes it off or asks for another. A
                                      model that is not installed, or that is in a faction's list, is refused. It is no
                                      disguise.
-  113  Space Suit                    Puts the space suit on, whatever the wearer's faction: its model follows his look   not sold by any NPC
+  114  Space Suit                    Puts the space suit on, whatever the wearer's faction: its model follows his look   not sold by any NPC
                                      (uniforms.ini's map, male, female and blond lines); used again, takes it off.
                                      Worn, it keeps him alive on an airless map, on its own air while arp_h9_oxygen is
                                      1 (the Oxygen Tank fills it). It is no disguise. A spaceport's Dock Master sells
                                      it for arp_h9_spacesuit_price (25000).
-  114  Softsuit                      Puts the space suit on, whatever the wearer's faction: its model follows his look   not sold by any NPC
+  115  Softsuit                      Puts the space suit on, whatever the wearer's faction: its model follows his look   not sold by any NPC
                                      (uniforms.ini's map, male, female and blond lines); used again, takes it off.
                                      Worn, it keeps him alive on an airless map, on its own air while arp_h9_oxygen is
                                      1 (the Oxygen Tank fills it). It is no disguise. A spaceport's Dock Master sells
                                      it for arp_h9_spacesuit_price (25000).
-  115  Oxygen Tank                   Fills the air of the user's space suit by arp_h9_oxygen_fill (100) percent, up to   not sold by any NPC
+  116  Oxygen Tank                   Fills the air of the user's space suit by arp_h9_oxygen_fill (100) percent, up to   not sold by any NPC
                                      full, and is used up. Kept, with the reason told, when the suit is full, when its
                                      air is not known yet, or while arp_h9_spacesuit or arp_h9_oxygen is 0 (then suits
                                      need no air). A spaceport's Dock Master sells it for arp_h9_oxygen_tank_price
@@ -765,71 +770,71 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
 12. ARP_H9Trash: scrap from the trash cans (8)
 ----------------------------------------------
 
-  Numbers 116 to 123 (with arp_h9_restraints 0: 113 to 120).
+  Numbers 117 to 124 (with arp_h9_restraints 0: 114 to 121).
 
    NO   R0  NAME                          DISP  CUT  DESCRIPTION                                                      NOTE
   ---  ---  ----------------------------  ----  ---  ---------------------------------------------------------------  --------------------------------------------------
-  116  113  Scrap Metal                   No         Bent metal from the trash. A scrap dealer buys it.               only while arp_h9_trash is 1; not sold by any NPC
-  117  114  Waste Oil                     No         A can of dirty oil. A scrap dealer buys it.                      only while arp_h9_trash is 1; not sold by any NPC
-  118  115  Empty Can                     No         A crushed drink can. A scrap dealer buys it.                     only while arp_h9_trash is 1; not sold by any NPC
-  119  116  Broken Bottle                 No         The neck of a bottle. A scrap dealer buys it.                    only while arp_h9_trash is 1; not sold by any NPC
-  120  117  Old Newspaper                 No         Last month's news. A scrap dealer buys it.                       only while arp_h9_trash is 1; not sold by any NPC
-  121  118  Dirty Rag                     No         It was a shirt once. A scrap dealer buys it.                     only while arp_h9_trash is 1; not sold by any NPC
-  122  119  Rotten Food                   No         Nobody should eat this. A scrap dealer buys it.                  only while arp_h9_trash is 1; not sold by any NPC
-  123  120  Dead Battery                  No         It has no charge left. A scrap dealer buys it.                   only while arp_h9_trash is 1; not sold by any NPC
+  117  114  Scrap Metal                   No         Bent metal from the trash. A scrap dealer buys it.               only while arp_h9_trash is 1; not sold by any NPC
+  118  115  Waste Oil                     No         A can of dirty oil. A scrap dealer buys it.                      only while arp_h9_trash is 1; not sold by any NPC
+  119  116  Empty Can                     No         A crushed drink can. A scrap dealer buys it.                     only while arp_h9_trash is 1; not sold by any NPC
+  120  117  Broken Bottle                 No         The neck of a bottle. A scrap dealer buys it.                    only while arp_h9_trash is 1; not sold by any NPC
+  121  118  Old Newspaper                 No         Last month's news. A scrap dealer buys it.                       only while arp_h9_trash is 1; not sold by any NPC
+  122  119  Dirty Rag                     No         It was a shirt once. A scrap dealer buys it.                     only while arp_h9_trash is 1; not sold by any NPC
+  123  120  Rotten Food                   No         Nobody should eat this. A scrap dealer buys it.                  only while arp_h9_trash is 1; not sold by any NPC
+  124  121  Dead Battery                  No         It has no charge left. A scrap dealer buys it.                   only while arp_h9_trash is 1; not sold by any NPC
 
    NO  NAME                          WHAT USING IT DOES                                                                  SOLD BY
   ---  ----------------------------  ----------------------------------------------------------------------------------  ----------------------------------------------------
-  116  Scrap Metal                   Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
+  117  Scrap Metal                   Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
                                      (ARP_H9Trash, configs\arp\trash.ini); the Scrap Dealer buys it.
-  117  Waste Oil                     The same as Scrap Metal.                                                            not sold by any NPC
-  118  Empty Can                     Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
+  118  Waste Oil                     The same as Scrap Metal.                                                            not sold by any NPC
+  119  Empty Can                     Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
                                      (ARP_H9Trash, configs\arp\trash.ini); the Scrap Dealer buys it.
-  119  Broken Bottle                 Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
+  120  Broken Bottle                 Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
                                      (ARP_H9Trash, configs\arp\trash.ini); the Scrap Dealer buys it.
-  120  Old Newspaper                 Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
+  121  Old Newspaper                 Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
                                      (ARP_H9Trash, configs\arp\trash.ini); the Scrap Dealer buys it.
-  121  Dirty Rag                     Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
+  122  Dirty Rag                     Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
                                      (ARP_H9Trash, configs\arp\trash.ini); the Scrap Dealer buys it.
-  122  Rotten Food                   Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
+  123  Rotten Food                   Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
                                      (ARP_H9Trash, configs\arp\trash.ini); the Scrap Dealer buys it.
-  123  Dead Battery                  Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
+  124  Dead Battery                  Only says "A scrap dealer buys this." Found in trash cans and dumpsters             not sold by any NPC
                                      (ARP_H9Trash, configs\arp\trash.ini); the Scrap Dealer buys it.
 
 
 13. ARP_H9Shielding: combat shielding (4)
 -----------------------------------------
 
-  Numbers 124 to 127 (with arp_h9_restraints 0: 121 to 124).
+  Numbers 125 to 128 (with arp_h9_restraints 0: 122 to 125).
 
    NO   R0  NAME                          DISP  CUT  DESCRIPTION                                                      NOTE
   ---  ---  ----------------------------  ----  ---  ---------------------------------------------------------------  --------------------------------------------------
-  124  121  Combat Shielding (Yellow)     No         A field that stops damage. Use it to switch it on or off.        only while arp_h9_shielding is 1
-  125  122  Combat Shielding (Green)      No         A strong field that stops damage. Use it: on or off.             only while arp_h9_shielding is 1
-  126  123  Combat Shielding (Blue)       No         A very strong field. It recharges while on. Illegal.             only while arp_h9_shielding is 1
-  127  124  Combat Shielding (Violet)     No         The strongest field, cut from Voidstone. It recharges. Illegal.  only while arp_h9_shielding is 1; not sold by any
+  125  122  Combat Shielding (Yellow)     No         A field that stops damage. Use it to switch it on or off.        only while arp_h9_shielding is 1
+  126  123  Combat Shielding (Green)      No         A strong field that stops damage. Use it: on or off.             only while arp_h9_shielding is 1
+  127  124  Combat Shielding (Blue)       No         A very strong field. It recharges while on. Illegal.             only while arp_h9_shielding is 1
+  128  125  Combat Shielding (Violet)     No         The strongest field, cut from Voidstone. It recharges. Illegal.  only while arp_h9_shielding is 1; not sold by any
                                                                                                                       NPC
 
    NO  NAME                          WHAT USING IT DOES                                                                  SOLD BY
   ---  ----------------------------  ----------------------------------------------------------------------------------  ----------------------------------------------------
-  124  Combat Shielding (Yellow)     Switches the shielding on or off (/shield does it with the strongest the user       Licensed Arms Dealer 5000 (Permitted menu: needs a
+  125  Combat Shielding (Yellow)     Switches the shielding on or off (/shield does it with the strongest the user       Licensed Arms Dealer 5000 (Permitted menu: needs a
                                      has). On, it takes damage before armour and health: 100 points                      Permitted License) [New Byzantium only]; Hive
                                      (arp_h9_shielding_yellow) as a full one. What is left stays in the item (it turns   Licensed Arms Dealer 5000 (Permitted menu: needs a
                                      into one that says so, shield:yellow#<points>: made on demand, not in this          Permitted License) [hive only]
                                      catalogue), and one whose points are gone is used up.
-  125  Combat Shielding (Green)      Switches the shielding on or off (/shield does it with the strongest the user       MSR Recruiting Office 20000 (its menu, to members)
+  126  Combat Shielding (Green)      Switches the shielding on or off (/shield does it with the strongest the user       MSR Recruiting Office 20000 (its menu, to members)
                                      has). On, it takes damage before armour and health: 200 points                      [hive only]; Insurrection Recruiting Office 20000
                                      (arp_h9_shielding_green) as a full one. What is left stays in the item (it turns    (its menu, to members) [hive only]
                                      into one that says so, shield:green#<points>: made on demand, not in this
                                      catalogue), and one whose points are gone is used up.
-  126  Combat Shielding (Blue)       Switches the shielding on or off (/shield does it with the strongest the user       Black Market 150000 [New Byzantium only]; Hive Black
+  127  Combat Shielding (Blue)       Switches the shielding on or off (/shield does it with the strongest the user       Black Market 150000 [New Byzantium only]; Hive Black
                                      has). On, it takes damage before armour and health: 350 points                      Market 150000 [hive only]
                                      (arp_h9_shielding_blue) as a full one. What is left stays in the item (it turns
                                      into one that says so, shield:blue#<points>: made on demand, not in this
                                      catalogue), and one whose points are gone is used up. It comes back while it is
                                      on: arp_h9_shielding_recharge (5) points a second after arp_h9_shielding_delay
                                      (12) seconds without a hit.
-  127  Combat Shielding (Violet)     As the blue one, and the strongest: 500 points (arp_h9_shielding_violet) as a full  not sold by any NPC
+  128  Combat Shielding (Violet)     As the blue one, and the strongest: 500 points (arp_h9_shielding_violet) as a full  not sold by any NPC
                                      one, and it comes back while it is on (arp_h9_shielding_recharge,
                                      arp_h9_shielding_delay). What is left stays in the item (shield:violet#<points>).
                                      A game library that knows no violet (no cvar h9_shielding_violet) shows it as a
@@ -839,16 +844,16 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
 14. ARP_H9Turrets: the faction turret, the faction transporter (2)
 ------------------------------------------------------------------
 
-  Numbers 128 to 129 (with arp_h9_restraints 0: 125 to 126).
+  Numbers 129 to 130 (with arp_h9_restraints 0: 126 to 127).
 
    NO   R0  NAME                          DISP  CUT  DESCRIPTION                                                      NOTE
   ---  ---  ----------------------------  ----  ---  ---------------------------------------------------------------  --------------------------------------------------
-  128  125  Faction Turret                No    cut  A sentry turret for your faction. Use it to take it in your han  only while arp_h9_turrets is 1
-  129  126  Faction Transporter           No    cut  A transporter pad for your faction. Use it to take it in your h  only while arp_h9_turrets is 1
+  129  126  Faction Turret                No    cut  A sentry turret for your faction. Use it to take it in your han  only while arp_h9_turrets is 1
+  130  127  Faction Transporter           No    cut  A transporter pad for your faction. Use it to take it in your h  only while arp_h9_turrets is 1
 
    NO  NAME                          WHAT USING IT DOES                                                                  SOLD BY
   ---  ----------------------------  ----------------------------------------------------------------------------------  ----------------------------------------------------
-  128  Faction Turret                Takes the sentry turret in the hands, for the user's faction (the Republic or the   MSR Recruiting Office 10000 (its menu, to members)
+  129  Faction Turret                Takes the sentry turret in the hands, for the user's faction (the Republic or the   MSR Recruiting Office 10000 (its menu, to members)
                                      Insurrection: "Join one first" otherwise): its picture lies ahead, green where it   [hive only]; Insurrection Recruiting Office 10000
                                      may stand, and a click sets it down there and uses the item up; using the item      (its menu, to members) [hive only]
                                      again puts it away. One turret in the field at a time. The use key on it opens its
@@ -858,7 +863,7 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
                                      turret can't stand on a ship." Full description: "A sentry turret for your
                                      faction. Use it to take it in your hands, click to set it down. The use key on it:
                                      pick it up, switch it off."
-  129  Faction Transporter           Takes the transporter pad in the hands, as the Faction Turret's item does its       MSR Recruiting Office 5000 (its menu, to members)
+  130  Faction Transporter           Takes the transporter pad in the hands, as the Faction Turret's item does its       MSR Recruiting Office 5000 (its menu, to members)
                                      turret: a click sets it down for the user's faction (the Republic or the            [hive only]; Insurrection Recruiting Office 5000
                                      Insurrection) and uses the item up. Two pads of one player are a pair: whoever of   (its menu, to members) [hive only]
                                      the faction steps on one comes out on the other (nobody who is cuffed or in jail).
@@ -871,23 +876,23 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
 15. ARP_H9Cloak: the cloaking device, the scanning device (2)
 -------------------------------------------------------------
 
-  Numbers 130 to 131 (with arp_h9_restraints 0: 127 to 128).
+  Numbers 131 to 132 (with arp_h9_restraints 0: 128 to 129).
 
    NO   R0  NAME                          DISP  CUT  DESCRIPTION                                                      NOTE
   ---  ---  ----------------------------  ----  ---  ---------------------------------------------------------------  --------------------------------------------------
-  130  127  Cloaking Device               No    cut  Hides you from soldiers and citizens. Use it: on or off. Highly  only while arp_h9_cloak is 1
-  131  128  Scanning Device               No    cut  Shows up the cloaked people near you, for everybody to see, for  only while arp_h9_scan is 1
+  131  128  Cloaking Device               No    cut  Hides you from soldiers and citizens. Use it: on or off. Highly  only while arp_h9_cloak is 1
+  132  129  Scanning Device               No    cut  Shows up the cloaked people near you, for everybody to see, for  only while arp_h9_scan is 1
 
    NO  NAME                          WHAT USING IT DOES                                                                  SOLD BY
   ---  ----------------------------  ----------------------------------------------------------------------------------  ----------------------------------------------------
-  130  Cloaking Device               Switches the cloak on or off (/cloak does it too): the user is a faint shimmer      Black Market 500000 [New Byzantium only]; Hive Black
+  131  Cloaking Device               Switches the cloak on or off (/cloak does it too): the user is a faint shimmer      Black Market 500000 [New Byzantium only]; Hive Black
                                      (opacity arp_h9_cloak_opacity, 10 of 255) whom the bots, soldiers and citizens,     Market 500000 [hive only]
                                      neither look for nor attack. It ends by itself after arp_h9_cloak_time (30)
                                      seconds, when he deals or takes damage, and with death, cuffs, jail or the loss of
                                      the item; it can be switched on again arp_h9_cloak_wait (30) seconds after it
                                      ended. Not used up. Full description: "Hides you from soldiers and citizens. Use
                                      it: on or off. Highly illegal."
-  131  Scanning Device               Shows up every cloaked player within arp_h9_scan_radius (1024) units who is not of  Black Market 150000 [New Byzantium only]; Hive Black
+  132  Scanning Device               Shows up every cloaked player within arp_h9_scan_radius (1024) units who is not of  Black Market 150000 [New Byzantium only]; Hive Black
                                      the user's side (a Proletarian has none) for arp_h9_scan_time (10) seconds, for     Market 150000 [hive only]
                                      everybody to see, and tells both. Ready again arp_h9_scan_wait (30) seconds later.
                                      Not used up. Full description: "Shows up the cloaked people near you, for
@@ -897,55 +902,55 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
 16. ARP_H9Ships: ship fuel, the smuggler's transponder, ship scrap (3)
 ----------------------------------------------------------------------
 
-  Numbers 132 to 134 (with arp_h9_restraints 0: 129 to 131).
+  Numbers 133 to 135 (with arp_h9_restraints 0: 130 to 132).
 
    NO   R0  NAME                          DISP  CUT  DESCRIPTION                                                      NOTE
   ---  ---  ----------------------------  ----  ---  ---------------------------------------------------------------  --------------------------------------------------
-  132  129  Ship Fuel                     No         A canister of fuel for a ship. Load it at the fuel port.         only while arp_h9_ships is 1; not sold by any NPC
-  133  130  Smuggler's Transponder        Yes   cut  Hides a ship's landings and departures. The Dock Master of a sp  only while arp_h9_ships is 1; only while
+  133  130  Ship Fuel                     No         A canister of fuel for a ship. Load it at the fuel port.         only while arp_h9_ships is 1; not sold by any NPC
+  134  131  Smuggler's Transponder        Yes   cut  Hides a ship's landings and departures. The Dock Master of a sp  only while arp_h9_ships is 1; only while
                                                                                                                       arp_h9_ships_smuggle is 1
-  134  131  Ship Scrap                    No         Metal and parts cut out of a scuttled ship                       only while arp_h9_ships is 1; not sold by any NPC
+  135  132  Ship Scrap                    No         Metal and parts cut out of a scuttled ship                       only while arp_h9_ships is 1; not sold by any NPC
 
    NO  NAME                          WHAT USING IT DOES                                                                  SOLD BY
   ---  ----------------------------  ----------------------------------------------------------------------------------  ----------------------------------------------------
-  132  Ship Fuel                     Only says "A canister of ship fuel. Pour it into a ship at its fuel port." At the   not sold by any NPC
+  133  Ship Fuel                     Only says "A canister of ship fuel. Pour it into a ship at its fuel port." At the   not sold by any NPC
                                      fuel port of a ship in its bay the menu loads canisters into the tank,
                                      arp_h9_ships_fuel_unit (10) fuel each. A spaceport's fuel counter sells canisters
                                      for arp_h9_ships_fuel_price (250) credits each; no NPC's list has it.
-  133  Smuggler's Transponder        Only says "Have the Dock Master of a spaceport install it in a ship that is docked  Black Market 200000 [New Byzantium only]; Hive Black
+  134  Smuggler's Transponder        Only says "Have the Dock Master of a spaceport install it in a ship that is docked  Black Market 200000 [New Byzantium only]; Hive Black
                                      there." The Dock Master's port menu fits it (once to a ship, one used up): nobody   Market 200000 [hive only]
                                      but the ship's crew is then told of its landings and departures. Highly illegal.
                                      Full description: "Hides a ship's landings and departures. The Dock Master of a
                                      spaceport installs it. Highly illegal."
-  134  Ship Scrap                    Only says "Metal and parts of a ship that is no more." Made by scuttling a ship     not sold by any NPC
+  135  Ship Scrap                    Only says "Metal and parts of a ship that is no more." Made by scuttling a ship     not sold by any NPC
                                      (arp_h9_ships_scuttle); the Scrap Dealer buys it.
 
 
 17. ARP_H9Mech: mechs (3)
 -------------------------
 
-  Numbers 135 to 137 (with arp_h9_restraints 0: 132 to 134).
+  Numbers 136 to 138 (with arp_h9_restraints 0: 133 to 135).
 
    NO   R0  NAME                          DISP  CUT  DESCRIPTION                                                      NOTE
   ---  ---  ----------------------------  ----  ---  ---------------------------------------------------------------  --------------------------------------------------
-  135  132  Mech (Republic)               No         A mech of the Republic. Use: set it down. E on it: its menu.     only while arp_h9_mech is 1
-  136  133  Mech (Insurrection)           No         A mech of the Insurrection. Use: set it down. E on it: menu.     only while arp_h9_mech is 1
-  137  134  Mech                          No         A mech of no side. Use: set it down. E on it: its menu.          only while arp_h9_mech is 1
+  136  133  Mech (Republic)               No         A mech of the Republic. Use: set it down. E on it: its menu.     only while arp_h9_mech is 1
+  137  134  Mech (Insurrection)           No         A mech of the Insurrection. Use: set it down. E on it: menu.     only while arp_h9_mech is 1
+  138  135  Mech                          No         A mech of no side. Use: set it down. E on it: its menu.          only while arp_h9_mech is 1
 
    NO  NAME                          WHAT USING IT DOES                                                                  SOLD BY
   ---  ----------------------------  ----------------------------------------------------------------------------------  ----------------------------------------------------
-  135  Mech (Republic)               Sets a mech down before the user, by a member of the Republic only ("You aren't     MSR Recruiting Office 100000 (its menu, to members)
+  136  Mech (Republic)               Sets a mech down before the user, by a member of the Republic only ("You aren't     MSR Recruiting Office 100000 (its menu, to members)
                                      trained in how to use this." to anybody else), and makes him its owner; the item    [hive only]
                                      is used up. E on the mech opens its menu: climb in and pilot it, load ammunition,
                                      pack it back into the item at full health. A character whose mech was destroyed
                                      sets down no other for arp_h9_mech_cooldown (180) seconds; the item is kept.
-  136  Mech (Insurrection)           Sets a mech down before the user, by a member of the Insurrection only ("You        Insurrection Recruiting Office 100000 (its menu, to
+  137  Mech (Insurrection)           Sets a mech down before the user, by a member of the Insurrection only ("You        Insurrection Recruiting Office 100000 (its menu, to
                                      aren't trained in how to use this." to anybody else), and makes him its owner; the  members) [hive only]
                                      item is used up. E on the mech opens its menu: climb in and pilot it, load
                                      ammunition, pack it back into the item at full health. A character whose mech was
                                      destroyed sets down no other for arp_h9_mech_cooldown (180) seconds; the item is
                                      kept.
-  137  Mech                          Sets a mech down before the user, by anybody, and makes him its owner; the item is  Black Market 250000 (a row ARP_H9Mech adds to its
+  138  Mech                          Sets a mech down before the user, by anybody, and makes him its owner; the item is  Black Market 250000 (a row ARP_H9Mech adds to its
                                      used up. E on the mech opens its menu: climb in and pilot it, load ammunition,      list) [New Byzantium only]; Hive Black Market 250000
                                      pack it back into the item at full health. A character whose mech was destroyed     (a row ARP_H9Mech adds to its list) [hive only]
                                      sets down no other for arp_h9_mech_cooldown (180) seconds; the item is kept.
@@ -954,15 +959,15 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
 18. ARP_H9Lockpick: the Electronic Lockpick (1)
 -----------------------------------------------
 
-  Number 138 (with arp_h9_restraints 0: 135).
+  Number 139 (with arp_h9_restraints 0: 136).
 
    NO   R0  NAME                          DISP  CUT  DESCRIPTION                                                      NOTE
   ---  ---  ----------------------------  ----  ---  ---------------------------------------------------------------  --------------------------------------------------
-  138  135  Electronic Lockpick           No    cut  Forces open any door you look at: hold still while it drills. U  only while arp_h9_elockpick is 1
+  139  136  Electronic Lockpick           No    cut  Forces open any door you look at: hold still while it drills. U  only while arp_h9_elockpick is 1
 
    NO  NAME                          WHAT USING IT DOES                                                                  SOLD BY
   ---  ----------------------------  ----------------------------------------------------------------------------------  ----------------------------------------------------
-  138  Electronic Lockpick           Drills the lock of the shut door in view, close by, for arp_h9_elockpick_time (10)  Black Market 100000 [New Byzantium only]; Hive Black
+  139  Electronic Lockpick           Drills the lock of the shut door in view, close by, for arp_h9_elockpick_time (10)  Black Market 100000 [New Byzantium only]; Hive Black
                                      seconds: moving away, being hurt or dying stops it and the item is kept. Then the   Market 100000 [hive only]
                                      door opens (any door of the map: a property's, a faction's, a jail cell's, a siege
                                      gate) and the item is used up; the faction that holds the town he stands in, if
@@ -975,114 +980,114 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
 19. ARP_H9Craft: crafting benches and materials, the Smelter and its metals (20)
 --------------------------------------------------------------------------------
 
-  Numbers 139 to 152 and 165 to 170 (with arp_h9_restraints 0: 136 to 149 and 162 to 167). The second run is the late step's (section 1): Smelter, Copper Wire, Solder,
+  Numbers 140 to 153 and 166 to 171 (with arp_h9_restraints 0: 137 to 150 and 163 to 168). The second run is the late step's (section 1): Smelter, Copper Wire, Solder,
   Silver Contacts, Titanium Plate, Iridium Ingot.
 
    NO   R0  NAME                          DISP  CUT  DESCRIPTION                                                      NOTE
   ---  ---  ----------------------------  ----  ---  ---------------------------------------------------------------  --------------------------------------------------
-  139  136  Crafting Bench                No    cut  Use it to set it down before you. It stays, and anybody can cra  only while arp_h9_craft is 1
-  140  137  Gun Bench                     No    cut  Use it to set it down before you. It stays, and anybody can cra  only while arp_h9_craft is 1; not sold by any NPC
-  141  138  Medical Bench                 No    cut  Use it to set it down before you. It stays, and anybody can cra  only while arp_h9_craft is 1; not sold by any NPC
-  142  139  Steel Plate                   No    cut  Good steel, made at a crafting bench. Better than scrap for any  only while arp_h9_craft is 1; not sold by any NPC
-  143  140  Clean Cloth                   No    cut  Washed cloth, made at a crafting bench. Better than rags for a   only while arp_h9_craft is 1; not sold by any NPC
-  144  141  Weapon Grip                   No    cut  A wrapped grip, made at a crafting bench. Blades and guns need   only while arp_h9_craft is 1; not sold by any NPC
-  145  142  Spring Set                    No    cut  Springs wound by hand, made at a crafting bench. Part of a gun'  only while arp_h9_craft is 1; not sold by any NPC
-  146  143  Gun Barrel                    No         A plain barrel, made at a gun bench.                             only while arp_h9_craft is 1; not sold by any NPC
-  147  144  Rifled Barrel                 No    cut  A barrel with clean rifling, made at a gun bench of two plain o  only while arp_h9_craft is 1; not sold by any NPC
-  148  145  Gun Action                    No    cut  Bolt, hammer and trigger, made at a gun bench. The heart of a g  only while arp_h9_craft is 1; not sold by any NPC
-  149  146  Fitted Action                 No    cut  An action filed until nothing rattles, made at a gun bench of t  only while arp_h9_craft is 1; not sold by any NPC
-  150  147  Focusing Lens                 No    cut  A lens ground from crystal at a gun bench. The heart of an ener  only while arp_h9_craft is 1; not sold by any NPC
-  151  148  Flawless Lens                 No    cut  A lens of red or violet crystal without a flaw. For the best en  only while arp_h9_craft is 1; not sold by any NPC
-  152  149  Antiseptic                    No    cut  Strong spirit in a clean bottle, made at a medical bench. For d  only while arp_h9_craft is 1; not sold by any NPC
-  165  162  Smelter                       No    cut  Use it to set it down before you. It stays, and anybody can cra  only while arp_h9_craft is 1; not sold by any NPC
-  166  163  Copper Wire                   No         Copper drawn into wire at a Smelter. For anything electric.      only while arp_h9_craft is 1; not sold by any NPC
-  167  164  Solder                        No         Tin solder from a Smelter. Joins the wires of electric things.   only while arp_h9_craft is 1; not sold by any NPC
-  168  165  Silver Contacts               No         Silver contacts from a Smelter. Better than copper wire.         only while arp_h9_craft is 1; not sold by any NPC
-  169  166  Titanium Plate                No         A light, hard plate from a Smelter. Better than steel.           only while arp_h9_craft is 1; not sold by any NPC
-  170  167  Iridium Ingot                 No         A dense iridium ingot from a Smelter. The best metal of all.     only while arp_h9_craft is 1; not sold by any NPC
+  140  137  Crafting Bench                No    cut  Use it to set it down before you. It stays, and anybody can cra  only while arp_h9_craft is 1
+  141  138  Gun Bench                     No    cut  Use it to set it down before you. It stays, and anybody can cra  only while arp_h9_craft is 1; not sold by any NPC
+  142  139  Medical Bench                 No    cut  Use it to set it down before you. It stays, and anybody can cra  only while arp_h9_craft is 1; not sold by any NPC
+  143  140  Steel Plate                   No    cut  Good steel, made at a crafting bench. Better than scrap for any  only while arp_h9_craft is 1; not sold by any NPC
+  144  141  Clean Cloth                   No    cut  Washed cloth, made at a crafting bench. Better than rags for a   only while arp_h9_craft is 1; not sold by any NPC
+  145  142  Weapon Grip                   No    cut  A wrapped grip, made at a crafting bench. Blades and guns need   only while arp_h9_craft is 1; not sold by any NPC
+  146  143  Spring Set                    No    cut  Springs wound by hand, made at a crafting bench. Part of a gun'  only while arp_h9_craft is 1; not sold by any NPC
+  147  144  Gun Barrel                    No         A plain barrel, made at a gun bench.                             only while arp_h9_craft is 1; not sold by any NPC
+  148  145  Rifled Barrel                 No    cut  A barrel with clean rifling, made at a gun bench of two plain o  only while arp_h9_craft is 1; not sold by any NPC
+  149  146  Gun Action                    No    cut  Bolt, hammer and trigger, made at a gun bench. The heart of a g  only while arp_h9_craft is 1; not sold by any NPC
+  150  147  Fitted Action                 No    cut  An action filed until nothing rattles, made at a gun bench of t  only while arp_h9_craft is 1; not sold by any NPC
+  151  148  Focusing Lens                 No    cut  A lens ground from crystal at a gun bench. The heart of an ener  only while arp_h9_craft is 1; not sold by any NPC
+  152  149  Flawless Lens                 No    cut  A lens of red or violet crystal without a flaw. For the best en  only while arp_h9_craft is 1; not sold by any NPC
+  153  150  Antiseptic                    No    cut  Strong spirit in a clean bottle, made at a medical bench. For d  only while arp_h9_craft is 1; not sold by any NPC
+  166  163  Smelter                       No    cut  Use it to set it down before you. It stays, and anybody can cra  only while arp_h9_craft is 1; not sold by any NPC
+  167  164  Copper Wire                   No         Copper drawn into wire at a Smelter. For anything electric.      only while arp_h9_craft is 1; not sold by any NPC
+  168  165  Solder                        No         Tin solder from a Smelter. Joins the wires of electric things.   only while arp_h9_craft is 1; not sold by any NPC
+  169  166  Silver Contacts               No         Silver contacts from a Smelter. Better than copper wire.         only while arp_h9_craft is 1; not sold by any NPC
+  170  167  Titanium Plate                No         A light, hard plate from a Smelter. Better than steel.           only while arp_h9_craft is 1; not sold by any NPC
+  171  168  Iridium Ingot                 No         A dense iridium ingot from a Smelter. The best metal of all.     only while arp_h9_craft is 1; not sold by any NPC
 
    NO  NAME                          WHAT USING IT DOES                                                                  SOLD BY
   ---  ----------------------------  ----------------------------------------------------------------------------------  ----------------------------------------------------
-  139  Crafting Bench                Sets the bench down before the user, where there is room, out of the way and not    Scrap Dealer 50000
+  140  Crafting Bench                Sets the bench down before the user, where there is room, out of the way and not    Scrap Dealer 50000
                                      too near another (not on an adventure map, unless on a ship's deck), and the item
                                      is used up. It stays, anybody crafts at it with E, and CTRL+E by its owner turns
                                      it or packs it up. arp_h9_craft_own (1) bench of a kind a character on a map. Its
                                      recipes: configs\arp\crafting_craft.ini. Full description: "Use it to set it down
                                      before you. It stays, and anybody can craft at it."
-  140  Gun Bench                     Sets the bench down before the user, where there is room, out of the way and not    not sold by any NPC
+  141  Gun Bench                     Sets the bench down before the user, where there is room, out of the way and not    not sold by any NPC
                                      too near another (not on an adventure map, unless on a ship's deck), and the item
                                      is used up. It stays, anybody crafts at it with E, and CTRL+E by its owner turns
                                      it or packs it up. arp_h9_craft_own (1) bench of a kind a character on a map. Its
                                      recipes: configs\arp\crafting_gun.ini. Full description: "Use it to set it down
                                      before you. It stays, and anybody can craft at it."
-  141  Medical Bench                 Sets the bench down before the user, where there is room, out of the way and not    not sold by any NPC
+  142  Medical Bench                 Sets the bench down before the user, where there is room, out of the way and not    not sold by any NPC
                                      too near another (not on an adventure map, unless on a ship's deck), and the item
                                      is used up. It stays, anybody crafts at it with E, and CTRL+E by its owner turns
                                      it or packs it up. arp_h9_craft_own (1) bench of a kind a character on a map. Its
                                      recipes: configs\arp\crafting_medical.ini. Full description: "Use it to set it
                                      down before you. It stays, and anybody can craft at it."
-  142  Steel Plate                   Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
+  143  Steel Plate                   Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
                                      the [items] sections of crafting.ini and the benches' files name: recipes make it
                                      and use it. Full description: "Good steel, made at a crafting bench. Better than
                                      scrap for anything made of metal."
-  143  Clean Cloth                   Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
+  144  Clean Cloth                   Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
                                      the [items] sections of crafting.ini and the benches' files name: recipes make it
                                      and use it. Full description: "Washed cloth, made at a crafting bench. Better than
                                      rags for a bandage."
-  144  Weapon Grip                   Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
+  145  Weapon Grip                   Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
                                      the [items] sections of crafting.ini and the benches' files name: recipes make it
                                      and use it. Full description: "A wrapped grip, made at a crafting bench. Blades
                                      and guns need one."
-  145  Spring Set                    Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
+  146  Spring Set                    Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
                                      the [items] sections of crafting.ini and the benches' files name: recipes make it
                                      and use it. Full description: "Springs wound by hand, made at a crafting bench.
                                      Part of a gun's action."
-  146  Gun Barrel                    Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
+  147  Gun Barrel                    Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
                                      the [items] sections of crafting.ini and the benches' files name: recipes make it
                                      and use it.
-  147  Rifled Barrel                 Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
+  148  Rifled Barrel                 Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
                                      the [items] sections of crafting.ini and the benches' files name: recipes make it
                                      and use it. Full description: "A barrel with clean rifling, made at a gun bench of
                                      two plain ones. Makes a better gun."
-  148  Gun Action                    Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
+  149  Gun Action                    Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
                                      the [items] sections of crafting.ini and the benches' files name: recipes make it
                                      and use it. Full description: "Bolt, hammer and trigger, made at a gun bench. The
                                      heart of a gun."
-  149  Fitted Action                 Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
+  150  Fitted Action                 Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
                                      the [items] sections of crafting.ini and the benches' files name: recipes make it
                                      and use it. Full description: "An action filed until nothing rattles, made at a
                                      gun bench of two others. Makes a better gun."
-  150  Focusing Lens                 Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
+  151  Focusing Lens                 Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
                                      the [items] sections of crafting.ini and the benches' files name: recipes make it
                                      and use it. Full description: "A lens ground from crystal at a gun bench. The
                                      heart of an energy gun."
-  151  Flawless Lens                 Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
+  152  Flawless Lens                 Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
                                      the [items] sections of crafting.ini and the benches' files name: recipes make it
                                      and use it. Full description: "A lens of red or violet crystal without a flaw. For
                                      the best energy guns."
-  152  Antiseptic                    Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
+  153  Antiseptic                    Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
                                      the [items] sections of crafting.ini and the benches' files name: recipes make it
                                      and use it. Full description: "Strong spirit in a clean bottle, made at a medical
                                      bench. For dressings that heal well."
-  165  Smelter                       Sets the bench down before the user, where there is room, out of the way and not    not sold by any NPC
+  166  Smelter                       Sets the bench down before the user, where there is room, out of the way and not    not sold by any NPC
                                      too near another (not on an adventure map, unless on a ship's deck), and the item
                                      is used up. It stays, anybody crafts at it with E, and CTRL+E by its owner turns
                                      it or packs it up. arp_h9_craft_own (1) bench of a kind a character on a map. Its
                                      recipes: configs\arp\crafting_smelter.ini. Full description: "Use it to set it
                                      down before you. It stays, and anybody can craft at it."
-  166  Copper Wire                   Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
+  167  Copper Wire                   Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
                                      the [items] sections of crafting.ini and the benches' files name: recipes make it
                                      and use it.
-  167  Solder                        Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
+  168  Solder                        Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
                                      the [items] sections of crafting.ini and the benches' files name: recipes make it
                                      and use it.
-  168  Silver Contacts               Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
+  169  Silver Contacts               Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
                                      the [items] sections of crafting.ini and the benches' files name: recipes make it
                                      and use it.
-  169  Titanium Plate                Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
+  170  Titanium Plate                Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
                                      the [items] sections of crafting.ini and the benches' files name: recipes make it
                                      and use it.
-  170  Iridium Ingot                 Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
+  171  Iridium Ingot                 Only says "That is a material. Use it at a crafting bench." One of the materials    not sold by any NPC
                                      the [items] sections of crafting.ini and the benches' files name: recipes make it
                                      and use it.
 
@@ -1090,15 +1095,15 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
 20. ARP_H9Stalls: the market stall (1)
 --------------------------------------
 
-  Number 153 (with arp_h9_restraints 0: 150).
+  Number 154 (with arp_h9_restraints 0: 151).
 
    NO   R0  NAME                          DISP  CUT  DESCRIPTION                                                      NOTE
   ---  ---  ----------------------------  ----  ---  ---------------------------------------------------------------  --------------------------------------------------
-  153  150  Market Stall                  No    cut  Use it in a market to set it down. You fill it with things at y  only while arp_h9_stalls is 1; not sold by any NPC
+  154  151  Market Stall                  No    cut  Use it in a market to set it down. You fill it with things at y  only while arp_h9_stalls is 1; not sold by any NPC
 
    NO  NAME                          WHAT USING IT DOES                                                                  SOLD BY
   ---  ----------------------------  ----------------------------------------------------------------------------------  ----------------------------------------------------
-  153  Market Stall                  Sets a stall down before the user, in a market of the map                           not sold by any NPC
+  154  Market Stall                  Sets a stall down before the user, in a market of the map                           not sold by any NPC
                                      (configs\arp\maps\<map>\stalls.ini; not on an adventure map), and the item is used
                                      up. Its owner fills it with things at his prices and anybody buys with E; the
                                      money goes into his bank, less arp_h9_stalls_tax (5) percent to the town's
@@ -1110,52 +1115,52 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
 21. ARP_H9Mining: crystals, Spice, Clarity Serum, Abyss Ichor, the ore (16)
 ---------------------------------------------------------------------------
 
-  Numbers 154 to 162 and 171 to 177 (with arp_h9_restraints 0: 151 to 159 and 168 to 174). The second run is the late step's (section 1): Iron Ore, Copper Ore, Tin Ore,
+  Numbers 155 to 163 and 172 to 178 (with arp_h9_restraints 0: 152 to 160 and 169 to 175). The second run is the late step's (section 1): Iron Ore, Copper Ore, Tin Ore,
   Silver Ore, Titanium Ore, Iridium Ore, Coal.
 
    NO   R0  NAME                          DISP  CUT  DESCRIPTION                                                      NOTE
   ---  ---  ----------------------------  ----  ---  ---------------------------------------------------------------  --------------------------------------------------
-  154  151  Quartz Crystal                No         A clear white crystal from the asteroid. Black Markets buy it.   only while arp_h9_mining is 1; not sold by any NPC
-  155  152  Azurite Crystal               No         A blue crystal from the asteroid. Black Markets buy it.          only while arp_h9_mining is 1; not sold by any NPC
-  156  153  Verdite Crystal               No         A green crystal from the asteroid's mine. Black Markets buy it.  only while arp_h9_mining is 1; not sold by any NPC
-  157  154  Aurite Crystal                No    cut  A golden crystal from deep in the asteroid. Black Markets buy i  only while arp_h9_mining is 1; not sold by any NPC
-  158  155  Pyrope Crystal                No         A red crystal from the asteroid's heart. Black Markets buy it.   only while arp_h9_mining is 1; not sold by any NPC
-  159  156  Voidstone Crystal             No         The rarest crystal, violet and cold. Black Markets buy it.       only while arp_h9_mining is 1; not sold by any NPC
-  160  157  Spice                         Yes   cut  An illegal drug from the asteroid's depths. Use it to take a do  only while arp_h9_mining is 1; not sold by any NPC
-  161  158  Clarity Serum                 Yes   cut  A rare serum that cures an addiction to Spice and its withdrawa  only while arp_h9_mining is 1; not sold by any NPC
-  162  159  Abyss Ichor                   No    cut  Black ichor from the veins of the asteroid's great beasts, very  only while arp_h9_mining is 1; not sold by any NPC
-  171  168  Iron Ore                      No         Raw iron ore. A Smelter makes Steel Plate of it.                 only while arp_h9_mining is 1; not sold by any NPC
-  172  169  Copper Ore                    No         Raw copper ore. A Smelter makes Copper Wire of it.               only while arp_h9_mining is 1; not sold by any NPC
-  173  170  Tin Ore                       No         Raw tin ore. A Smelter makes Solder of it.                       only while arp_h9_mining is 1; not sold by any NPC
-  174  171  Silver Ore                    No         Raw silver ore. A Smelter makes Silver Contacts of it.           only while arp_h9_mining is 1; not sold by any NPC
-  175  172  Titanium Ore                  No         Raw titanium ore. A Smelter makes Titanium Plate of it.          only while arp_h9_mining is 1; not sold by any NPC
-  176  173  Iridium Ore                   No         Rare iridium ore. A Smelter makes Iridium Ingot of it.           only while arp_h9_mining is 1; not sold by any NPC
-  177  174  Coal                          No         The Smelter's fuel: each smelt burns one.                        only while arp_h9_mining is 1; not sold by any NPC
+  155  152  Quartz Crystal                No         A clear white crystal from the asteroid. Black Markets buy it.   only while arp_h9_mining is 1; not sold by any NPC
+  156  153  Azurite Crystal               No         A blue crystal from the asteroid. Black Markets buy it.          only while arp_h9_mining is 1; not sold by any NPC
+  157  154  Verdite Crystal               No         A green crystal from the asteroid's mine. Black Markets buy it.  only while arp_h9_mining is 1; not sold by any NPC
+  158  155  Aurite Crystal                No    cut  A golden crystal from deep in the asteroid. Black Markets buy i  only while arp_h9_mining is 1; not sold by any NPC
+  159  156  Pyrope Crystal                No         A red crystal from the asteroid's heart. Black Markets buy it.   only while arp_h9_mining is 1; not sold by any NPC
+  160  157  Voidstone Crystal             No         The rarest crystal, violet and cold. Black Markets buy it.       only while arp_h9_mining is 1; not sold by any NPC
+  161  158  Spice                         Yes   cut  An illegal drug from the asteroid's depths. Use it to take a do  only while arp_h9_mining is 1; not sold by any NPC
+  162  159  Clarity Serum                 Yes   cut  A rare serum that cures an addiction to Spice and its withdrawa  only while arp_h9_mining is 1; not sold by any NPC
+  163  160  Abyss Ichor                   No    cut  Black ichor from the veins of the asteroid's great beasts, very  only while arp_h9_mining is 1; not sold by any NPC
+  172  169  Iron Ore                      No         Raw iron ore. A Smelter makes Steel Plate of it.                 only while arp_h9_mining is 1; not sold by any NPC
+  173  170  Copper Ore                    No         Raw copper ore. A Smelter makes Copper Wire of it.               only while arp_h9_mining is 1; not sold by any NPC
+  174  171  Tin Ore                       No         Raw tin ore. A Smelter makes Solder of it.                       only while arp_h9_mining is 1; not sold by any NPC
+  175  172  Silver Ore                    No         Raw silver ore. A Smelter makes Silver Contacts of it.           only while arp_h9_mining is 1; not sold by any NPC
+  176  173  Titanium Ore                  No         Raw titanium ore. A Smelter makes Titanium Plate of it.          only while arp_h9_mining is 1; not sold by any NPC
+  177  174  Iridium Ore                   No         Rare iridium ore. A Smelter makes Iridium Ingot of it.           only while arp_h9_mining is 1; not sold by any NPC
+  178  175  Coal                          No         The Smelter's fuel: each smelt burns one.                        only while arp_h9_mining is 1; not sold by any NPC
 
    NO  NAME                          WHAT USING IT DOES                                                                  SOLD BY
   ---  ----------------------------  ----------------------------------------------------------------------------------  ----------------------------------------------------
-  154  Quartz Crystal                Only says what the Black Markets of the towns pay for it, about $150 each as the    not sold by any NPC
+  155  Quartz Crystal                Only says what the Black Markets of the towns pay for it, about $150 each as the    not sold by any NPC
                                      market stands (crystals.ini). Broken from the asteroid's crystals with the Mining
                                      Laser; crafting uses it.
-  155  Azurite Crystal               Only says what the Black Markets of the towns pay for it, about $400 each as the    not sold by any NPC
+  156  Azurite Crystal               Only says what the Black Markets of the towns pay for it, about $400 each as the    not sold by any NPC
                                      market stands (crystals.ini). Broken from the asteroid's crystals with the Mining
                                      Laser; crafting uses it.
-  156  Verdite Crystal               Only says what the Black Markets of the towns pay for it, about $900 each as the    not sold by any NPC
+  157  Verdite Crystal               Only says what the Black Markets of the towns pay for it, about $900 each as the    not sold by any NPC
                                      market stands (crystals.ini). Broken from the asteroid's crystals with the Mining
                                      Laser; crafting uses it.
-  157  Aurite Crystal                Only says what the Black Markets of the towns pay for it, about $2000 each as the   not sold by any NPC
+  158  Aurite Crystal                Only says what the Black Markets of the towns pay for it, about $2000 each as the   not sold by any NPC
                                      market stands (crystals.ini). Broken from the asteroid's crystals with the Mining
                                      Laser; crafting uses it. Full description: "A golden crystal from deep in the
                                      asteroid. Black Markets buy it."
-  158  Pyrope Crystal                Only says what the Black Markets of the towns pay for it, about $4500 each as the   not sold by any NPC
+  159  Pyrope Crystal                Only says what the Black Markets of the towns pay for it, about $4500 each as the   not sold by any NPC
                                      market stands (crystals.ini), and that it is smuggled: the police take it and a
                                      search fines $750 a unit. Broken from the asteroid's crystals with the Mining
                                      Laser; crafting uses it.
-  159  Voidstone Crystal             Only says what the Black Markets of the towns pay for it, about $12000 each as the  not sold by any NPC
+  160  Voidstone Crystal             Only says what the Black Markets of the towns pay for it, about $12000 each as the  not sold by any NPC
                                      market stands (crystals.ini), and that it is smuggled: the police take it and a
                                      search fines $750 a unit. Broken from the asteroid's crystals with the Mining
                                      Laser; crafting uses it.
-  160  Spice                         Takes a dose, used up: for arp_h9_spice_time (120) seconds health and most health   not sold by any NPC
+  161  Spice                         Takes a dose, used up: for arp_h9_spice_time (120) seconds health and most health   not sold by any NPC
                                      are up arp_h9_spice_health (5) percent, damage taken down arp_h9_spice_resist (5)
                                      percent and damage dealt to players up arp_h9_spice_damage (2) percent, under a
                                      red rage haze; another dose renews the time. While arp_h9_spice_addiction is 1 (it
@@ -1163,39 +1168,39 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
                                      which brings craving and withdrawal. Always contraband: a search fines
                                      arp_h9_spice_fine (1000) a unit. The Black Markets buy it. Full description: "An
                                      illegal drug from the asteroid's depths. Use it to take a dose."
-  161  Clarity Serum                 Cures an addiction to Spice and its withdrawal, used up. With no addiction to cure  not sold by any NPC
+  162  Clarity Serum                 Cures an addiction to Spice and its withdrawal, used up. With no addiction to cure  not sold by any NPC
                                      (or arp_h9_spice_addiction 0) it says so and is put back. A doctor cures it too,
                                      for arp_h9_spice_cure_price (25000). Made at a Medical Bench of Abyss Ichor. Full
                                      description: "A rare serum that cures an addiction to Spice and its withdrawal.
                                      Made at a Medical Bench."
-  162  Abyss Ichor                   Only says what it is: very rare, from the asteroid's great beasts (msscript's       not sold by any NPC
+  163  Abyss Ichor                   Only says what it is: very rare, from the asteroid's great beasts (msscript's       not sold by any NPC
                                      abyss_ichor), and that a Medical Bench makes Clarity Serum of it
                                      (crafting_medical.ini). Full description: "Black ichor from the veins of the
                                      asteroid's great beasts, very rare. A Medical Bench makes Clarity Serum of it."
-  171  Iron Ore                      Only says that a Smelter makes metal of it and that the hive's Mineral Trader buys  not sold by any NPC
+  172  Iron Ore                      Only says that a Smelter makes metal of it and that the hive's Mineral Trader buys  not sold by any NPC
                                      it, about $40 each (crystals.ini). Broken from the asteroid's ore with the Mining
                                      Laser; never contraband. A Smelter makes it into Steel Plate
                                      (crafting_smelter.ini).
-  172  Copper Ore                    Only says that a Smelter makes metal of it and that the hive's Mineral Trader buys  not sold by any NPC
+  173  Copper Ore                    Only says that a Smelter makes metal of it and that the hive's Mineral Trader buys  not sold by any NPC
                                      it, about $70 each (crystals.ini). Broken from the asteroid's ore with the Mining
                                      Laser; never contraband. A Smelter makes it into Copper Wire
                                      (crafting_smelter.ini).
-  173  Tin Ore                       Only says that a Smelter makes metal of it and that the hive's Mineral Trader buys  not sold by any NPC
+  174  Tin Ore                       Only says that a Smelter makes metal of it and that the hive's Mineral Trader buys  not sold by any NPC
                                      it, about $60 each (crystals.ini). Broken from the asteroid's ore with the Mining
                                      Laser; never contraband. A Smelter makes it into Solder (crafting_smelter.ini).
-  174  Silver Ore                    Only says that a Smelter makes metal of it and that the hive's Mineral Trader buys  not sold by any NPC
+  175  Silver Ore                    Only says that a Smelter makes metal of it and that the hive's Mineral Trader buys  not sold by any NPC
                                      it, about $300 each (crystals.ini). Broken from the asteroid's ore with the Mining
                                      Laser; never contraband. A Smelter makes it into Silver Contacts
                                      (crafting_smelter.ini).
-  175  Titanium Ore                  Only says that a Smelter makes metal of it and that the hive's Mineral Trader buys  not sold by any NPC
+  176  Titanium Ore                  Only says that a Smelter makes metal of it and that the hive's Mineral Trader buys  not sold by any NPC
                                      it, about $600 each (crystals.ini). Broken from the asteroid's ore with the Mining
                                      Laser; never contraband. A Smelter makes it into Titanium Plate
                                      (crafting_smelter.ini).
-  176  Iridium Ore                   Only says that a Smelter makes metal of it and that the hive's Mineral Trader buys  not sold by any NPC
+  177  Iridium Ore                   Only says that a Smelter makes metal of it and that the hive's Mineral Trader buys  not sold by any NPC
                                      it, about $1500 each (crystals.ini). Broken from the asteroid's ore with the
                                      Mining Laser; never contraband. A Smelter makes it into Iridium Ingot
                                      (crafting_smelter.ini).
-  177  Coal                          Only says that a Smelter burns one in every smelt and that the hive's Mineral       not sold by any NPC
+  178  Coal                          Only says that a Smelter burns one in every smelt and that the hive's Mineral       not sold by any NPC
                                      Trader buys it, about $20 each (crystals.ini). Broken from the asteroid's ore with
                                      the Mining Laser; never contraband. The Smelter's fuel: every smelting recipe
                                      takes one Coal, or 2 Waste Oil in its "(oil)" twin, which takes half as long again
@@ -1205,21 +1210,21 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
 22. ARP_H9Carry: the backpacks (2)
 ----------------------------------
 
-  Numbers 163 to 164 (with arp_h9_restraints 0: 160 to 161).
+  Numbers 164 to 165 (with arp_h9_restraints 0: 161 to 162).
 
    NO   R0  NAME                          DISP  CUT  DESCRIPTION                                                      NOTE
   ---  ---  ----------------------------  ----  ---  ---------------------------------------------------------------  --------------------------------------------------
-  163  160  Small Backpack                No         A small canvas backpack. While you carry it you can carry more.  only while arp_h9_carry is 1
-  164  161  Large Backpack                No         A large framed backpack. Carry it and you can carry a lot more.  only while arp_h9_carry is 1
+  164  161  Small Backpack                No         A small canvas backpack. While you carry it you can carry more.  only while arp_h9_carry is 1
+  165  162  Large Backpack                No         A large framed backpack. Carry it and you can carry a lot more.  only while arp_h9_carry is 1
 
    NO  NAME                          WHAT USING IT DOES                                                                  SOLD BY
   ---  ----------------------------  ----------------------------------------------------------------------------------  ----------------------------------------------------
-  163  Small Backpack                Nothing to use: carried, it lets the user carry arp_h9_carry_backpack_small (10)    General Store 800 [New Byzantium only]; Hive General
+  164  Small Backpack                Nothing to use: carried, it lets the user carry arp_h9_carry_backpack_small (10)    General Store 800 [New Byzantium only]; Hive General
                                      kg more, the best backpack he carries alone counting (the Large Backpack first).    Store 800 [hive only]
                                      Used, it says so, or that a better one counts, or with arp_h9_carry 0 that nothing
                                      weighs anything. It weighs something itself (configs\arp\weights.ini).
                                      docs\ARP_CARRY.txt.
-  164  Large Backpack                Nothing to use: carried, it lets the user carry arp_h9_carry_backpack_large (20)    General Store 2500 [New Byzantium only]; Hive
+  165  Large Backpack                Nothing to use: carried, it lets the user carry arp_h9_carry_backpack_large (20)    General Store 2500 [New Byzantium only]; Hive
                                      kg more, the best backpack he carries alone counting (the Large Backpack first).    General Store 2500 [hive only]
                                      Used, it says so, or that a better one counts, or with arp_h9_carry 0 that nothing
                                      weighs anything. It weighs something itself (configs\arp\weights.ini).
@@ -1380,11 +1385,11 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
 24. NOT SOLD BY ANY NPC
 -----------------------
 
-  66 items: no shop line, gun shop line or bank menu of either map names them.
+  67 items: no shop line, gun shop line or bank menu of either map names them.
 
     Drugs               Crack, Heroin, PCP, Mushroom, Cocaine, Acid
     Other               Assassin Knife, Oxygen Tank, Combat Shielding (Violet)
-    Uniforms            MSR Uniform, Insurgent Uniform, Space Suit, Softsuit
+    Uniforms            MSR Uniform, Lord Commander's Uniform, Insurgent Uniform, Space Suit, Softsuit
     Guns                Kalashnikova AK-47, Barrett M82A1, U.S. Ordnance M60E3, Sawed-Off Shotgun, G2 Contender, Mining Laser
     Their ammunition    Mining Cells Ammo
     Scrap               Scrap Metal, Waste Oil, Empty Can, Broken Bottle, Old Newspaper, Dirty Rag, Rotten Food, Dead Battery, Ship Scrap
@@ -1429,5 +1434,5 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
       python tools\check_items.py                                 this file against the sources, against docs\ARP_CONTENT.txt (section 5) and against arp_itemlist
 
   check_items.py reads a capture of arp_itemlist: run arp_itemlist, arp_itemlist 30, arp_itemlist 60, arp_itemlist 90, arp_itemlist 120 and arp_itemlist 150 in a game's
-  console, save the text (the pages may be pasted one after the other) and give the file with --itemlist. With the shipped arp_h9_restraints it must show 177 items, and
-  with 0, 174; every name, disposable flag and description must be the table's.
+  console, save the text (the pages may be pasted one after the other) and give the file with --itemlist. With the shipped arp_h9_restraints it must show 178 items, and
+  with 0, 175; every name, disposable flag and description must be the table's.

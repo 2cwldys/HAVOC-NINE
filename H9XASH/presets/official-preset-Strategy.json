@@ -59,7 +59,7 @@
     {
       "kind": "amxx",
       "file": "ARP_Core.amxx",
-      "sha256": "ef2f60bd65d93d06c21cea5ea3395f40f0fdfb28215fdb0a0df02660941eb3c1",
+      "sha256": "c1b11ecfa9b4398f37921833f0d2cdc84082215470a65f58f48883dfdf6ae3d3",
       "note": "build 1.75"
     },
     {
@@ -113,7 +113,7 @@
     {
       "kind": "amxx",
       "file": "ARP_TS.amxx",
-      "sha256": "ae4dee5b1e8a0157807049976c3d5bd101e33c8900f8fb3861658d0909f14f48",
+      "sha256": "14508fe3deaa42b10bee44637d6e590649b84372b653a5031e8aa29cdbdf579d",
       "note": "build 1.75"
     },
     {
@@ -443,13 +443,13 @@
     {
       "kind": "amxx",
       "file": "ts_floatchat.amxx",
-      "sha256": "f453601ddcbf81ee8fe5e44e6206604fcb0f132f4f0bbb24d0da6b71c4a60d78",
+      "sha256": "e96e1ba44322e30e7c01a8af9b5379ddd202c32d228f91e23ac7a60fd83c1966",
       "note": "build 1.75"
     },
     {
       "kind": "amxx",
       "file": "ts_matchmode.amxx",
-      "sha256": "1067e83b7715b36327077964d124f470c20e57223abea1da91d727268f9a925d",
+      "sha256": "fd9f13bf4fcc415c5ef18972b1eedee28419d28df0bf6f8364c9423588c6ba68",
       "note": "build 1.75"
     },
     {

@@ -108,6 +108,8 @@
            bit 2, it is shouted: Apollo RP's /shout <text> (/s) on a roleplay or adventure map, sent as "!! TEXT !!", which the client draws in yellow
    short   how long the line stays, in tenths of a second; 0 takes the
            speaker's line down
+           bit 3, it is local and out of character: a line that starts with // on a roleplay or adventure map. The client writes
+           (LOOC) above the words
    short   how far away it shows, in units (fc_range; a shout twice that)
    byte    the top of the speaker's head above his origin standing, in units
    byte    the same ducking

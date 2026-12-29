@@ -434,7 +434,8 @@
      any plays again, never one twice in a row, and keeps its place from map to
      map; an admin's tsm_music_skip moves it on for everyone. A roleplay
      map plays the queue too (tsm_music_rp), and tsm_music 0 mutes it there as
-     anywhere else.
+     anywhere else. Your MP3Volume stays as you set it. A station you tune
+     yourself with .radio still plays with tsm_music 0.
 
  .rtv
      Rock the vote: you want a new map. Once 60% of the people on the server
@@ -2949,7 +2950,7 @@
    arp_h9_plaque  (cvar, default 1; configs\arp\arp.cfg)
        1: what a player looks at says what it is. A property door: the establishment, OWNER (the owner and his job, STATE PROPERTY, or FOR SALE with the price), AFFILIATION (from
        the property's access letters: a or g Ministry of Defense, b Medical Division, i Insurgency, none Civilian, or Proletarian while arp_teamplay runs), STATUS (sealed or open) and, for a locked property the player may not use,
-       RESTRICTED and who may. An NPC: its name and ROLE. A player: his name, job and affiliation (Middle Sea Republic for a job with the police letter, the medical letter or g, Insurgency for a letter of
+       RESTRICTED and who may. An NPC: its name and ROLE. A player: his name, job and affiliation (a stranger's only in his own faction's uniform, arp_h9_greet; Middle Sea Republic for a job with the police letter, the medical letter or g, Insurgency for a letter of
        arp_h9_insurgent_access, Administration for the admin letter alone, else Civilian, or Proletarian while arp_teamplay runs). A game that draws the HUD as panels with arp_hud4_type 2 gets a PLAQUE (a plate in
        the notice's place; include\ApolloRP_HUD.inc, HUDK_PLAQUE to HUDK_PLAQUE_HINT, 10 to 16); every other game gets the text it always had with an "Affiliation:" line.
        0: stock ARP's text, no affiliation line and no plaque. The properties of H9's maps are in docs\ARP_CONTENT.txt, 9; the plaque is docs\APOLLO_RP.txt, 2.
@@ -4784,9 +4785,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
        ins_ and XCCPsgts models; proletarian, proletarian_healthy, proletarian_dirty, prole_fem, prole_bfem for the Proletarians. Any model in a player's faction's list is
        his to wear; only one outside it is replaced. A name that is not installed is left out (the log says so once). Read live.
        The MSR list holds every reputengu variant installed: RepuTengu and its _dust, _soot, _mud, _blooded, _soot_blood, _smashed and _stripped skins in either
-       letter case (a name that differs from an earlier one only by case counts once), and RepuTenguCH, G, MR, O, P, R, W, W2 and Y.
+       letter case (a name that differs from an earlier one only by case counts once), and RepuTenguCH, G, MR, O, R, W, W2 and Y. RepuTenguP is the Lord Commander's (uniforms.ini).
    arp_h9_uniforms  (cvar, plugin default 0; configs\arp\arp.cfg ships 1)
-       1: ARP_Uniforms' items (configs\arp\uniforms.ini: MSR Uniform, Insurgent Uniform, Smuggler's MSR Uniform, Smuggler's Insurgent Uniform) can be worn. Using one
+       1: ARP_Uniforms' items (configs\arp\uniforms.ini: MSR Uniform, Lord Commander's Uniform, Insurgent Uniform, Smuggler's MSR Uniform, Smuggler's Insurgent Uniform) can be worn. Using one
        opens a picker of its models by base and variant; the model is put on through ARP_ForceModel, which keeps it while worn, and the model the player had comes back
        when he takes it off (the item again, arp_uniform_off, say /takeoff) or the item leaves him. Only while arp_h9_forcemodel is 1 and team play runs,
        and only for the uniform's faction (his team field). Kept with the character (table arp_h9_uniforms; ARP_H9Central's data) and put on
@@ -4799,7 +4800,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
        model on, for a member of any faction, as a uniform that comes off like the others. It is no disguise. A model that is not installed, or that is in arp_h9_models_msr,
        _ins or _pro or in arp_h9_uniforms_custom_block, is refused. Needs arp_h9_uniforms 1 and the force's rule. 0: the item says so and does nothing; a worn one comes off
        within a second. Read live. docs\ARP_UNIFORMS.txt.
-   arp_h9_uniforms_custom_block  (cvar, plugin default ""; configs\arp\arp.cfg ships "")
+   arp_h9_uniforms_custom_block  (cvar, plugin default ""; configs\arp\arp.cfg ships RepuTenguP and its seven variants, the Lord Commander's)
        More models custom clothing may not put on: names (folders of models\player) split by ";". Empty: only the factions' lists are refused. Read live.
    arp_h9_clothes  (console command, used by the chat line the item opens; a player)
        The model's name, as typed after using Custom Clothing. Not for typing by hand: it does nothing unless the item asked for it.
@@ -9920,7 +9921,9 @@ st_side4_picture          ""         the same, side 4
  h9_radio_ambient          1          1: the plugin drives the ambient rotation
                                       (needs h9_radio 1). 0: ts_matchmode does
  h9_radio_default          (empty)    the station tuned for a joining player
- h9_radio_volume           0.8        MP3volume set on the client
+ h9_radio_volume           0          0: a player's own MP3Volume is left alone.
+                                      Above 0 (to 1.0): every track sets his
+                                      MP3Volume to this
 
  ATTACHMENTS  (h9_attachments.amxx)
  h9_attachments            1          1: /attachment changes the attachments of
@@ -10263,6 +10266,10 @@ st_side4_picture          ""         the same, side 4
                                       is drawn over the speaker's head in RED, as
                                       well as shown in chat by ARP, for a game
                                       that draws the words (h9_floatchat_bubble 1)
+                                      There a line that starts with // (local, out
+                                      of character) stands over the head with
+                                      (LOOC) above it, for who is in talking
+                                      range; no voice says it
  h9_floatchat_hud          1          0: a client that cannot draw the words
                                       itself is sent none
  h9_floatchat_typing       1          0: the typing bubble sprite is never shown

@@ -302,7 +302,7 @@ def parse_uniforms(S):
             pos = s.find("]")
             if pos < 2 or len(out) >= UNI_MAX:
                 continue
-            state["cur"] = dict(name=s[1:pos].strip()[:32], description="", faction=None, anyone=0, custom=0, space=0, models="", male="", female="")
+            state["cur"] = dict(name=s[1:pos].strip()[:32], description="", faction=None, anyone=0, custom=0, space=0, job="", models="", male="", female="")
             continue
         c = state["cur"]
         if c is None:
@@ -321,7 +321,7 @@ def parse_uniforms(S):
             c["custom"] = 1 if str_to_num(value) else 0
         elif key == "space":
             c["space"] = 1 if str_to_num(value) else 0
-        elif key in ("models", "male", "female"):
+        elif key in ("models", "male", "female", "job"):
             c[key] = value
     close()
     return out
@@ -1526,8 +1526,8 @@ def describe(cat, S):
             it["does"] = "Asks for a model's name (a folder of models\\player) and puts that model on, whatever the wearer's faction; used again, takes it off or asks for another. A model that is not installed, or that is in a faction's list, is refused. It is no disguise."
         elif un:
             who = {"msr": "the Middle Sea Republic", "ins": "the Insurrection", "pro": "the Proletarians"}.get(un["faction"].lower(), un["faction"])
-            it["does"] = "Opens a picker of the models of %s, then of the variants of the one picked, and puts it on; used again, takes it off. " % who
-            it["does"] += "Any faction may wear it while arp_h9_uniforms_disguise is 1." if un["anyone"] else "Its members only."
+            it["does"] = "Opens a picker of the models of %s, then of the variants of the one picked, and puts it on; used again, takes it off. " % (un["job"] and "its own list (uniforms.ini)" or who)
+            it["does"] += "Any faction may wear it while arp_h9_uniforms_disguise is 1." if un["anyone"] else ("The %s only." % un["job"] if un.get("job") else "Its members only.")
     for it in items:
         if "does" not in it:
             raise GenError("no 'what it does' line for %s" % it["name"])

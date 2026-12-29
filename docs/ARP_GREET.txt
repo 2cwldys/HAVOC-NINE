@@ -15,7 +15,7 @@ IN THE GAME
 
 WHAT A STRANGER LOOKS LIKE
   Where                                             What is written
-  the window of who is looked at                    "Stranger", no job, no level; his affiliation stays (his clothes show it), and a medic sees his health
+  the window of who is looked at                    "Stranger", no job, no level, no affiliation. In a uniform of his own faction the affiliation shows; a medic sees his health
   talk, /shout, /quiet and /me around him           "Stranger: words", in a city and on an adventure map
   the menu of the use key, a trade, a search,       "Stranger"
   a show, gifts, cuffs, ropes, a jailing

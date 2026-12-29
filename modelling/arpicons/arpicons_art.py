@@ -755,6 +755,31 @@ def ins_uniform(p):
     uniform(p, OLIVE, (182, 170, 124), ins_badge)
 
 
+def commander_uniform(p):
+    """The Lord Commander's: black armour cloth, the purple of the RepuTenguP's eyes, the Republic's star in gold."""
+    uniform(p, (46, 46, 54), (142, 84, 226), msr_badge)
+    p.line(5.6, 9.6, 10.4, 9.6, 1.0, GOLD)
+    p.line(21.6, 9.6, 26.4, 9.6, 1.0, GOLD)
+
+
+def radio(p):
+    """The handheld radio (ARP_H9Radio): a short aerial, a green display with its channel, the keys and the grille of the speaker."""
+    p.line(11.2, 2.2, 11.2, 10, 1.6, DGRAY)
+    p.ell(10, 1.4, 12.4, 3.8, GRAY, w=0.5)
+    p.rect(17.6, 6.2, 21.2, 10, GRAY, w=0.6)
+    p.rect(8, 9, 24, 30, (62, 66, 74), r=1.8)
+    p.line(9.2, 11, 9.2, 28, 0.7, (108, 114, 124))
+    p.rect(10.4, 11.4, 21.8, 16.8, (18, 46, 26), w=0.6)
+    for x in (12.2, 14.6, 17.0):
+        p.line(x, 12.8, x, 15.4, 1.0, (88, 236, 118))
+    p.ell(18.4, 14.4, 19.4, 15.4, (88, 236, 118), ol=None)
+    p.line(20.4, 12.8, 20.4, 15.4, 0.8, (88, 236, 118))
+    for x in (12.0, 16.0, 20.0):
+        p.rect(x - 1.3, 18.4, x + 1.3, 20.4, GRAY, w=0.4)
+    for y in (22.8, 24.6, 26.4, 28.2):
+        p.line(11.4, y, 20.8, y, 0.7, (26, 28, 34))
+
+
 def smuggler_msr_uniform(p):
     uniform(p, (66, 96, 158), SILV, msr_badge, smuggler=True)
 
@@ -1639,6 +1664,9 @@ LATER = {
     "Cuffs": cuffs,
     # Uniforms (ARP_Uniforms, configs\arp\uniforms.ini): a new uniform with a picture of its own is a line here, uniform(p, cloth, trim, badge)
     "MSR Uniform": msr_uniform,
+    "Lord Commander's Uniform": commander_uniform,
+    # The radio (ARP_H9Radio)
+    "Radio": radio,
     "Insurgent Uniform": ins_uniform,
     "Smuggler's MSR Uniform": smuggler_msr_uniform,
     "Smuggler's Insurgent Uniform": smuggler_ins_uniform,

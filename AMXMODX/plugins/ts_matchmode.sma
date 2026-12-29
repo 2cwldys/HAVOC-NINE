@@ -32064,6 +32064,12 @@ public cmd_music(id, level, cid)
 		// Switching back on rejoins the track the queue is on, at its running volume.
 		music_play(g_music_cur, id);
 	}
+	else if (callfunc_begin("music_back", "h9_radio.amxx") == 1)
+	{
+		// h9_radio plays the rotation (h9_radio_ambient 1)
+		callfunc_push_int(id);
+		callfunc_end();
+	}
 	return PLUGIN_HANDLED;
 }
 

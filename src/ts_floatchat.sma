@@ -133,7 +133,8 @@ new g_fw_afp = -1;                 // the AddToFullPack pre hook: only while som
  *
  *   byte    the speaker's slot
  *   byte    flags: bit 0 (FC_MSG_F_TEAM) says it was a team line; bit 1 (FC_MSG_F_ACTION) that it is an action, ARP's /me
- *           on a roleplay map, which the client draws in red; bit 2 (FC_MSG_F_SHOUT) that it is shouted, ARP's /shout: in yellow
+ *           on a roleplay map, which the client draws in red; bit 2 (FC_MSG_F_SHOUT) that it is shouted, ARP's /shout: in yellow;
+ *           bit 3 (FC_MSG_F_LOOC) that it is out of character to those around, ARP's //: "(LOOC)" over the words
  *   short   how long the line stays, in tenths of a second; 0 takes the speaker's line down
  *   short   how far away it shows, in units (fc_range; a shout twice that)
  *   byte    the top of the speaker's head above his origin standing, in units (head_tops)
@@ -158,6 +159,7 @@ new g_fw_afp = -1;                 // the AddToFullPack pre hook: only while som
 #define FC_MSG_F_TEAM        1
 #define FC_MSG_F_ACTION      2
 #define FC_MSG_F_SHOUT       4
+#define FC_MSG_F_LOOC        8
 #define FC_BUBBLE_RAW        152    // the most bytes of words sent in one H9Say
 #define FC_BUBBLE_MAXCHARS_MAX 150
 #define FC_BUBBLE_HOLD_MAX   30.0
@@ -1042,6 +1044,38 @@ public cmd_say(id)
 		return PLUGIN_CONTINUE;
 	}
 
+	// ARP's // is out of character for those around: the words over his head as any line, with "(LOOC)" above them. Nobody's voice says them
+	// (h9_tts leaves every line that starts with / alone).
+	if (said[0] == '/' && said[1] == '/' && (fc_roleplay_map() || fc_arp_chat()))
+	{
+		new rest[192];
+		copy(rest, charsmax(rest), said[2]);
+		trim(rest);
+		if (rest[0] && get_pcvar_num(g_cv_words))
+		{
+			new words[FC_BUBBLE_RAW + 4], olines, owidth;
+			if (get_pcvar_num(g_cv_hud))
+			{
+				new wrapped[136];
+				fc_tidy(rest, words, 118, olines, owidth, clamp(get_pcvar_num(g_cv_maxchars), FC_MAXCHARS_MIN, FC_MAXCHARS_MAX), true);
+				if (words[0])
+				{
+					formatex(wrapped, charsmax(wrapped), "(LOOC)^n%s", words);
+					take_slot(id, wrapped, olines + 1, max(owidth, 6));
+				}
+			}
+			if (get_pcvar_num(g_cv_bubble))
+			{
+				fc_tidy(rest, words, charsmax(words), olines, owidth, clamp(get_pcvar_num(g_cv_bubble_maxchars), FC_MAXCHARS_MIN, FC_BUBBLE_MAXCHARS_MAX), false);
+				if (words[0])
+				{
+					send_bubble_words(id, words, false, false, false, true);
+				}
+			}
+		}
+		return PLUGIN_CONTINUE;
+	}
+
 	// Team chat is ARP's out-of-character chat where ARP runs (ARP_TalkArea): nobody says it, so it is not over his head.
 	new verb[12];
 	read_argv(0, verb, charsmax(verb));
@@ -1369,7 +1403,7 @@ send_bubble_clear(talker)
 }
 
 /// A talker's words, sent once to every viewer whose game draws them itself (THE WORDS, FOR A CLIENT THAT DRAWS THEM).
-send_bubble_words(talker, const words[], bool:team_line, bool:action = false, bool:shout = false)
+send_bubble_words(talker, const words[], bool:team_line, bool:action = false, bool:shout = false, bool:looc = false)
 {
 	if (!g_msg_say || talker < 1 || talker >= MAXPL)
 	{
@@ -1399,7 +1433,7 @@ send_bubble_words(talker, const words[], bool:team_line, bool:action = false, bo
 	new stand = clamp(floatround(tops[0]), 1, 255);
 	new duck = clamp(floatround(tops[1]), 1, 255);
 
-	new flags = (team_line ? FC_MSG_F_TEAM : 0) | (action ? FC_MSG_F_ACTION : 0) | (shout ? FC_MSG_F_SHOUT : 0);
+	new flags = (team_line ? FC_MSG_F_TEAM : 0) | (action ? FC_MSG_F_ACTION : 0) | (shout ? FC_MSG_F_SHOUT : 0) | (looc ? FC_MSG_F_LOOC : 0);
 	new team = get_user_team(talker);
 
 	new players[MAX_PLAYERS], pnum;
