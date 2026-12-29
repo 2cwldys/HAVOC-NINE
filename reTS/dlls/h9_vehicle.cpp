@@ -4015,6 +4015,7 @@ void CH9Vehicle::FireCannon(const Weapon& w, const Vector& muzzle, const Vector&
 		pShell->pev->owner = edict();
 		pShell->pev->team = pev->team; // its side, for friendly fire (mp.dll change 97)
 		pShell->m_hVehicle = this;
+		pShell->pev->iuser2 = T().drive == DRIVE_AIR ? m_iType : 0; // the kill is named after the aircraft (H9Vehicle_KillName)
 		pShell->m_hAttacker = pShooter;
 		pShell->m_flDamage = w.damage;
 		pShell->m_flRadius = w.radius;
@@ -4511,7 +4512,7 @@ const char* H9Vehicle_KillName(const char* classname, const entvars_t* pevInflic
 	if (strcmp(classname, "h9_veh_artyshell") == 0)
 		return "Artillery";
 	if (strcmp(classname, "h9_veh_shell") == 0)
-		return "Tank Cannon";
+		return pevInflictor && pevInflictor->iuser2 > TYPE_NONE && pevInflictor->iuser2 < TYPE_COUNT ? TypeOf(pevInflictor->iuser2).title : "Tank Cannon";
 	const int type = TypeByClassname(classname);
 	return type != TYPE_NONE ? TypeOf(type).title : NULL;
 }
