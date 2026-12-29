@@ -957,6 +957,13 @@ add_executable(aim_test EXCLUDE_FROM_ALL
 	../common/h9_aim.h)
 set_target_properties(aim_test PROPERTIES CXX_STANDARD 17)
 
+# How large the army guns' muzzle flash is on the screen (common/h9_gunflash.h).
+#   cmake --build <dir> --target gunflash_test --config Release, then run gunflash_test
+add_executable(gunflash_test EXCLUDE_FROM_ALL
+	tests/gunflash_test.cpp
+	../common/h9_gunflash.h)
+set_target_properties(gunflash_test PROPERTIES CXX_STANDARD 17)
+
 # What Strategy's surfaces are made of and how a round sounds on them (common/h9_stmaterial.h, h9_stimpact_calc.h).
 #   cmake --build <dir> --target stimpact_test --config Release, then run stimpact_test
 add_executable(stimpact_test EXCLUDE_FROM_ALL

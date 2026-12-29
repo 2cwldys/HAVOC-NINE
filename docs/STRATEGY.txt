@@ -2539,8 +2539,12 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * The vehicles' shots and blasts were 10 dB and more quieter than a rifle: tools\make-vehicle-sounds.py brings them up.
 
 10.2e Flash and tracers (client.dll ev_ts.cpp; cl_h9_st_gunfx; not yet seen in a game)
-  * The ten guns' muzzle flash is larger and lasts two or three frames, larger still on another man's gun; one round in three draws a tracer, a
+  * The ten guns' muzzle flash lasts two or three frames, and on another man's gun it is larger than TS's; one round in three draws a tracer, a
     machine gun's one in two. cl_h9_st_gunfx 0: as TS's guns.
+  * For the man who fires, the flash has a size on the SCREEN (common\h9_gunflash.h; gunflash_test): a rifle's a fifth of its height wide, a
+    machine gun's, sniper rifle's or shotgun's 0.28, 12% more or less from shot to shot, and from the hip never so wide that it reaches the
+    crosshair. Aimed it is half that and fainter. Through a scope there is none. One scale for all had made it 0.35 to 0.8 of the screen's
+    height, by how near the gun's muzzle is to the eye, over the crosshair and the man fired at.
 
 10.2f Aiming (mp.dll, client.dll and pm_shared: common\h9_aim.h, the table and every rule; not yet seen in a game)
   * Before: attack2 on the Halcyon, the Ripsaw, the Kestrel and the Warden toggled TS's hold stance, which changes the arms' animations and
