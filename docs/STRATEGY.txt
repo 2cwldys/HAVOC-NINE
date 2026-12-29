@@ -2092,7 +2092,8 @@ guesses.
     tilts them back and brakes it. It leans less than a helicopter does.
     Measured by heli_test: 0 to 1101 units a second in 3 s (gunship 831), level top about 1475 (gunship 1216), aside 533, back 644.
   * GUNS: the pilot's two pods, salvos of 8 rockets, 24 rounds, as the gunship's. The gunner's nose cannon: 70 a shell with a splash of 90, one
-    every 0.3 s, 150 shells; it follows his look. Flares as the other helicopters'. Missiles, locks and the Anti-Air Tower treat it as a gunship:
+    every 0.3 s, 150 shells; it follows his look. A shell goes along his sight however the machine flies (AlongSight, for any gun
+    that turns on its own and fires shells), and a soldier at it leads what moves. Flares as the other helicopters'. Missiles, locks and the Anti-Air Tower treat it as a gunship:
     two missiles bring it down.
   * THE AI: soldiers take the gun, bots and soldiers fly it where they fly the gunship. The AI commander orders one only while its pool holds 3000.
   * MODEL: export-weapons/strategy/vehicles/vtol (st_vtol.mdl 6,135 triangles and its wreck). Controllers 0 and 1 are the fans, -20 to 90

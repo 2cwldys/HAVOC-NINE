@@ -301,7 +301,13 @@ void CH9Vehicle::AirGuns(float dt)
 			SwivelStep(*w, m_sw[i], Turret(), dt); // back to rest
 			continue;
 		}
-		const Vector at = (e->pev->absmin + e->pev->absmax) * 0.5f;
+		Vector at = (e->pev->absmin + e->pev->absmax) * 0.5f;
+		if (t.weapons[s.weapon].kind == WPN_CANNON) // a shell takes its time and falls: where he will be then, and over it
+		{
+			const float time = (at - pivot).Length() / Max(t.weapons[s.weapon].speed, 1);
+			CH9Vehicle* v = VehicleOf(e) ? static_cast<CH9Vehicle*>(e) : NULL;
+			at = at + (v ? v->Velocity() : e->pev->velocity) * time + Vector(0, 0, 0.5f * GRAVITY * t.weapons[s.weapon].gravity * time * time);
+		}
 		const Turret want = SwivelWant(*w, s, LocalDir(at - pivot), m_tu.yaw);
 		SwivelStep(*w, m_sw[i], want, dt);
 		const float dist = (at - pivot).Length(), blur = SightBlur(AiSightOf(e), dist);

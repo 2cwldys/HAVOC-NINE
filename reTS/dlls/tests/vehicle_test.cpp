@@ -1099,6 +1099,13 @@ static void TestRiders()
 // reaches, nor with the hull 15 degrees nose up or down.
 static void TestGunnerSees()
 {
+	// a shell from a gun under an aircraft's nose goes along the sight, however it flies
+	for (int yaw = 0; yaw < 360; yaw += 30)
+		for (float down = 0; down <= 50; down += 10)
+		{
+			const V3 sight = GunDir((float)yaw, -down), own = Make(1100, 300, -80), v = Add(Mul(AlongSight(sight, own, 4500), 4500), own);
+			Expect(Dot(v, sight) / sqrtf(Dot(v, v)) > 0.99999f && Dot(v, sight) > 3000, "a shell from a moving aircraft goes where its gunner looks");
+		}
 	// the Anti-Tank Gun's eye is before its sight's lens (export-weapons/strategy/buildings/atgun/shape.mjs: 12.1 ahead, 53.6 up, 2.3 round) however
 	// the gun is laid, and over the shield's lower wings
 	const TowerGun& at = *TowerGunOf(TOWER_AT);

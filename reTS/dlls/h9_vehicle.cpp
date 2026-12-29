@@ -3992,13 +3992,15 @@ void CH9Vehicle::FireCannon(const Weapon& w, const Vector& muzzle, const Vector&
 	const bool rocket = w.guided || w.salvo > 1, light = !rocket && w.damage < 300; // light: the light cannon and the grenade launcher
 	const Vector right = CrossProduct(dir, Vector(0, 0, 1)).Normalize();
 	const float row = w.apart > 0 ? w.apart : 7, step = w.salvo > 4 ? 0.05f : 0.09f;
+	// a gun that turns on its own (an aircraft's, under the nose): its shells go where its sight is, however the machine flies
+	const Vector leave = SwivelOfGun(w) ? V(AlongSight(W(dir), W(Velocity()), w.speed)) : dir;
 	for (int k = 0; k < w.salvo; k++)
 	{
 		CH9VehShell* pShell = GetClassPtr((CH9VehShell*)NULL);
 		if (!pShell)
 			break;
 		// a salvo leaves two abreast, one pair over the other, a little apart in speed and aim: it lands as a string of blasts
-		Vector from = muzzle, way = dir;
+		Vector from = muzzle, way = leave;
 		if (w.salvo > 1)
 			from = from + right * ((k & 1) ? row : -row) + Vector(0, 0, (k & 2) ? -5 : 5);
 		const float spread = w.spread * m_flWild + (m_flWild - 1) * 0.008f; // (a gun that shoots true has something to grow by)

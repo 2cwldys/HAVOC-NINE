@@ -2008,6 +2008,15 @@ V3 AimPoint(V3 eye, V3 look, V3 pivot, bool chase, float nearest, float range, T
 	return Add(eye, Mul(look, Max(sqrtf(Dot(way, way)), chase ? AIM_NEAR : nearest)));
 }
 
+// The way a shell leaves a gun of a machine that moves at `own`, so that it goes along `sight` in the world: it keeps the machine's speed, which from
+// an aircraft flying across put a round 11 degrees beside the crosshair. As it is where the machine is as fast across as the shell.
+inline V3 AlongSight(V3 sight, V3 own, float speed)
+{
+	const V3 across = Sub(own, Mul(sight, Dot(own, sight)));
+	const float left = speed * speed - Dot(across, across);
+	return left > 0 ? Mul(Sub(Mul(sight, sqrtf(left)), across), 1 / speed) : sight;
+}
+
 // The guns of Strategy's buildings that a man is at (dlls/h9_towerman.cpp, cl_dll/h9_vehicle_view.cpp): the MG Tower's and the Anti-Tank Gun's.
 // Their models' numbers: export-weapons/strategy/buildings/mgtower/new/rig.json and .../atgun/rig.json. Lengths are over the building's
 // origin, ahead of it along the gun and to the left of that.
