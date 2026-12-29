@@ -238,6 +238,14 @@ void DLLEXPORT HUD_ProcessPlayerState(struct entity_state_s* dst, const struct e
 {
 	//	RecClProcessPlayerState(dst, src);
 
+	// H9: over 100 the server says no more than that he lives (dlls/client.cpp H9_HEALTH_UNTOLD, for the engine's lag compensation). The engine has just
+	// copied the packet's word into his entity: 0 there, "not told", for all who read it (the name plates, the overview).
+	if (src->health > 100)
+	{
+		if (cl_entity_t* const who = gEngfuncs.GetEntityByIndex(src->number))
+			who->curstate.health = 0;
+	}
+
 	// Copy in network data
 	VectorCopy(src->origin, dst->origin);
 	VectorCopy(src->angles, dst->angles);
