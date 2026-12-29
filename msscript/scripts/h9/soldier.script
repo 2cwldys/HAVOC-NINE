@@ -218,7 +218,7 @@
 	callevent shot_anim
 	playsound game.sound.weapon game.sound.maxvol H9_GUN_SOUND
 	if ( H9_GUN_FLASH ) servercmd msscript_soldier_round $get(ent_me,index)
-	effect glow ent_me (255,210,120) 40 0.1 0.05
+	if ( !H9_GUN_FLASH ) effect glow ent_me (255,210,120) 40 0.1 0.05
 	callevent shot_aim
 	local L_TRACE $get_traceline(SHOT_FROM,SHOT_AT,worldonly)
 	local L_CLEAR 0

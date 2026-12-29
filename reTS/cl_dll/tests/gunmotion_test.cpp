@@ -1,4 +1,5 @@
 // How the army guns move in the hands (h9_gunmotion.h), without the engine.
+#include "../h9_bonenames.h"
 #include "../h9_gunmotion.h"
 
 #include <stdio.h>
@@ -79,6 +80,10 @@ int main()
 	Step(z, 0, 5, 5, 300, 0, true, 0, 1);
 	Expect(z.yaw == before.yaw && z.dip == before.dip, "nor while the game is paused");
 	Expect(Bob(0, 1) == 1 && Bob(1, 0) == 1 && Bob(1, 1) == kAimedBob, "the bob is TS's from the hip, or with this off");
+	char n[32];
+	Expect(h9bones::English("Bip01 DX Mano", n, sizeof(n)) && 0 == strcmp(n, "Bip01 R Hand"), "the hand a gun hangs on");
+	Expect(h9bones::English("Bip01 SX Braccio superiore", n, sizeof(n)) && 0 == strcmp(n, "Bip01 L UpperArm"), "an arm");
+	Expect(!h9bones::English("Bip01", n, sizeof(n)) && !h9bones::English("Box04", n, sizeof(n)), "a bone with one name keeps it");
 	printf("gunmotion_test: %d checks, %d bad; a turn of 180 a second %.2f degrees, a jump %.2f units, the hardest landing %.2f\n", s_checks, s_bad, t, jump, hard);
 	return s_bad ? 1 : 0;
 }

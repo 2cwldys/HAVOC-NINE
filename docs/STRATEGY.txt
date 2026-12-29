@@ -2564,6 +2564,10 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
 
   * An AI SOLDIER'S gun flashes the same way at its own muzzle: it has no fire event, so the gun in his hand counts his rounds in its last
     controller (msscript guards.cpp, msscript_soldier_round), which travels with it, and the client draws a flash when the count changes.
+    No glow about his waist then, as his other weapons have.
+  * THE GUN SITS IN HIS HAND by its bone "Bip01 DX Mano", the Italian name in TS's player models. Eighteen more of the models that come with
+    the game and the zone defenders' own, "soldier", say "Bip01 R Hand", and any gun hung in the air by them: on an h9_st_ map the client
+    takes the two for the same bone (h9_bonenames.h), for soldiers and players alike.
 
 10.2f Aiming (mp.dll, client.dll and pm_shared: common\h9_aim.h, the table and every rule)
   * Before: attack2 on the Halcyon, the Ripsaw, the Kestrel and the Warden toggled TS's hold stance, which changes the arms' animations and

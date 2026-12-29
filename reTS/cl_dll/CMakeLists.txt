@@ -468,6 +468,7 @@ target_sources(client PRIVATE
 	h9_hitmark_calc.h
 	h9_farfire.h
 	h9_aimview.h
+	h9_bonenames.h
 	h9_fieldgear.h
 	h9_gunmotion.h
 	h9_stimpact.h
