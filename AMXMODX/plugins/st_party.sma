@@ -39,7 +39,7 @@
 #define VERSION "0.1"
 #define AUTHOR  "tsm"
 
-#define PA_SLOTS   33
+#define PA_SLOTS   129     // player ids 1..128
 #define PA_TICK    1.0
 #define PA_PAGE    6       // the Team tab's page about the squads (st_factory has 5)
 #define PA_THINK   0.5     // the bots' places are looked at this often

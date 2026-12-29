@@ -73,7 +73,7 @@ static void Fill(h9st::Model& m, Names& names, int crowd)
 	unit(30, h9st::UNIT_MATE, 1, 0, 600, -9300);
 	unit(31, h9st::UNIT_COMMANDER, 1, 0, -900, -9900);
 	h9st::Squad s;
-	s.mates = 1u << 1 | 1u << 29 | 1u << 30, s.leader = 2, s.order = 2, s.x = 4300, s.y = -10800;
+	s.mates.Add(2), s.mates.Add(30), s.mates.Add(31), s.leader = 2, s.order = 2, s.x = 4300, s.y = -10800;
 	h9st::PutSquad(m, s, 0);
 }
 

@@ -1060,11 +1060,11 @@ static void CheckSquad()
 {
 	Squad s;
 	Msg m;
-	m.Byte(OP_SQUAD).Byte(2).Byte(3).Byte(32).Byte(3).Byte(2).Short(-1200).Short(4000).Short(64);
-	CHECK(ParseSquad(m.b.data(), (int)m.b.size(), s) && s.mates == (1u << 2 | 1u << 31) && s.leader == 3 && s.order == 2 && s.x == -1200 && s.y == 4000 && s.z == 64);
+	m.Byte(OP_SQUAD).Byte(2).Byte(3).Byte(100).Byte(3).Byte(2).Short(-1200).Short(4000).Short(64);
+	CHECK(ParseSquad(m.b.data(), (int)m.b.size(), s) && s.mates.Has(3) && s.mates.Has(100) && !s.mates.Has(4) && !s.mates.Has(0) && s.leader == 3 && s.order == 2 && s.x == -1200 && s.y == 4000 && s.z == 64);
 	CHECK(!ParseSquad(m.b.data(), (int)m.b.size() - 1, s) && s.order == 2); // cut short: the last one stands
 	Msg far;
-	far.Byte(OP_SQUAD).Byte(1).Byte(33).Byte(1).Byte(0);
+	far.Byte(OP_SQUAD).Byte(1).Byte(129).Byte(1).Byte(0);
 	CHECK(!ParseSquad(far.b.data(), (int)far.b.size(), s));
 	s.at = 100;
 	CHECK(s.Shown(101) && !s.Shown(100 + SQUAD_LIFE) && !s.Shown(50));
@@ -1079,7 +1079,7 @@ static void CheckSquad()
 	none.Byte(OP_SQUAD).Byte(0).Byte(0).Byte(0);
 	CHECK(ParseSquad(none.b.data(), (int)none.b.size(), s) && !s.Shown(0));
 	PutSquad(d, s, 0);
-	CHECK(d.squad == 0);
+	CHECK(!d.squad.Any());
 }
 
 int main(int argc, char** argv)

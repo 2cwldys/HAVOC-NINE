@@ -89,6 +89,14 @@ enum
 	COND_RAZING,
 	COND_WRECK
 };
+// Players by their number, 1 to 128.
+struct PlayerSet
+{
+	unsigned b[4];
+	bool Add(int p) { return p >= 1 && p <= 128 && ((b[(p - 1) >> 5] |= 1u << ((p - 1) & 31)) != 0); }
+	bool Has(int p) const { return p >= 1 && p <= 128 && (b[(p - 1) >> 5] >> ((p - 1) & 31) & 1u) != 0; }
+	bool Any() const { return (b[0] | b[1] | b[2] | b[3]) != 0; }
+};
 const int UNIT_TYPE = 200; // a vehicle's player byte: this and its type (st_api.inc ST_VEH_*); 0 from an older server
 enum
 {
@@ -252,7 +260,7 @@ struct Model
 	char sideTag[MAX_SIDES + 1][8];   // and their short forms
 	SideLook look[MAX_SIDES + 1];
 	int sides; // how many play: 2 until LOOK says more
-	unsigned squad; // the others of his squad, a bit a player (1 is bit 0): put in by who draws it (PutSquad), the feed says nothing of it
+	PlayerSet squad; // the others of his squad: put in by who draws it (PutSquad), the feed says nothing of it
 	int msgs, bad; // read whole, and refused or cut short
 };
 
@@ -990,7 +998,7 @@ const int OP_SQUAD = 23, SQUAD_MATES = 8, SQUAD_MARK_ID = 254;
 const float SQUAD_LIFE = 8.0f;
 struct Squad
 {
-	unsigned mates;
+	PlayerSet mates;
 	int leader, order;
 	float x, y, z, at;
 	Squad() { memset(this, 0, sizeof(*this)); }
@@ -1008,24 +1016,23 @@ inline bool ParseSquad(const void* data, int size, Squad& s)
 	for (int i = 0; i < n; i++)
 	{
 		const int p = r.Byte();
-		if (p < 1 || p > 32)
+		if (!q.mates.Add(p))
 			return false;
-		q.mates |= 1u << (p - 1);
 	}
 	q.leader = r.Byte();
 	q.order = r.Byte();
 	if (q.order)
 		q.x = (float)r.Short(), q.y = (float)r.Short(), q.z = (float)r.Short();
-	if (r.bad || q.leader > 32 || q.order > 3 || (!q.leader && (n || q.order)))
+	if (r.bad || q.leader > 128 || q.order > 3 || (!q.leader && (n || q.order)))
 		return false;
 	s = q;
 	return true;
 }
-inline bool OfSquad(const Model& m, const Unit& u) { return u.player >= 1 && u.player <= 32 && !UnitSpotted(u.kind) && (m.squad >> (u.player - 1) & 1u) != 0; }
+inline bool OfSquad(const Model& m, const Unit& u) { return !UnitSpotted(u.kind) && m.squad.Has(u.player); }
 // Into a copy of the model that is about to be drawn: who is of his squad, and the leader's order as a mark (the last place is kept for it).
 inline void PutSquad(Model& m, const Squad& s, float now)
 {
-	m.squad = 0;
+	m.squad = PlayerSet();
 	if (!s.Shown(now))
 		return;
 	m.squad = s.mates;
