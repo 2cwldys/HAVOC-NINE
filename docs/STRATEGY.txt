@@ -220,7 +220,8 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
 3.3 Limits on the commander
   * He spends only what the pool holds. Nothing goes below 0 and there is no credit.
   * He can place only inside the side's build area: within st_build_radius_truck (4000) of the deployed
-    truck, or within st_build_radius_barracks (2500) of one of his finished barracks. A refinery is the
+    truck, or within st_build_radius_barracks (2500) of one of his finished barracks. With st_barracks_zones 1 (Rustwater; 0 elsewhere) a
+    BARRACKS may also stand in any zone his side holds and nobody else is taking. A refinery is the
     exception: it goes on any free node whose zone his side holds, or that is neutral and not being taken
     (12.3). The sentry turret is the other: it goes anywhere there is room for it (5.1), and the next rule's
     enemy distance, enemy zone and nobuild volume do not apply to it.
@@ -3016,13 +3017,18 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
 
 13.0 By tickets (st_win_mode 1, what ts_strategy.cfg sets; ts_strategy.sma score_*, include\st_rules.inc St_Score*)
   In one line, as the match says it: "Run them out of tickets, or destroy their command truck and every barracks."
-  * MATCH TICKETS. Both sides begin with the same number: st_match_tickets (60) and st_match_tickets_perplayer (3)
+  * MATCH TICKETS. Both sides begin with the same number: st_match_tickets (60) and st_match_tickets_perplayer (4)
     for each player of the fuller side, bots too (32 a side: 156), counted at the countdown and until 90 seconds of
     play, since people still come in then: whoever comes raises both sides alike. From then on they only go down:
       - every death of a player or bot in play costs st_match_death (1), however he died; AI soldiers cost none;
       - from st_match_bleed_after (180) seconds of play a side that holds fewer zones than the other BLEEDS
         st_match_bleed (2) a minute for each zone it is behind (3 zones to 6: 6 a minute).
     A side with none left has lost.
+  * THE KEY ZONE (st_key_zone: its letter, "" none; a map names its own in its mapconfig, Rustwater's is E, Furnace Nine, the
+    middle of the valley). For the bleeding alone it counts as st_key_zone_weight (2) zones, so 4 zones to 4 is no standstill:
+    who holds it makes the other side bleed. When both then count for as much (4 zones to 3 and the key one), its holder is still the one
+    ahead, by one zone (St_KeyTips): while somebody holds it, somebody bleeds. It has a gold frame and "x2" on
+    the match bar and the full map and a ring about its letter on the radar, and everybody is told of it once, 20 seconds into play.
   * They are a score and nothing else. Credits, refineries, the respawn's price and st_respawn_mode work as before
     under both rules; in st_respawn_mode tickets a side has its respawn tickets (4.4) as well, which zones and
     refineries add to. The match tickets are kept apart from those because a pool with an income can stand still
@@ -3046,14 +3052,20 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * THE SCREEN. The match bar at the top (h9_sthud_v2.h) has each side's tickets in large figures where total victory has the
     zones it holds, red and beating while it bleeds, and what is left of the clock under the zones. They come at the end
     of H9StNote op 6 (SIDES): where two play byte 2, then byte 1, short seconds left (-1 no limit), byte the sides
-    that bleed (1 side 1, 2 side 2, 4, 8), and a short a side. An older game stops reading before them. A spectator and a
+    that bleed (1 side 1, 2 side 2, 4, 8), a short a side, and byte the key zone (0 none). An older game stops reading before them. A spectator and a
     game without the H9 look read them in the match mode's line ("TICKETS MSR 142 - 120 INS, 12 MIN LEFT").
   * THE AI COMMANDER (st_aicmdr; include\st_aiplan.inc StAp_Score*) goes for zones while it holds fewer than the enemy or as
     many; sees an enemy at its last barracks, or at its truck when it has no barracks, as a greater threat; prefers the truck
     and the barracks to every other building; goes all in when one of the two has fallen; and, far behind on tickets
-    or behind as the time runs out, goes for the base, the one way left to win.
+    or behind as the time runs out, goes for the base, the one way left to win. THE ASSAULT (st_ai_assault 1, StAp_Assaults): once
+    it has an army and holds more zones (the key one counted), or as many and no fewer tickets, or the enemy has a third of
+    his tickets left, everybody goes for his truck and barracks together, and again four minutes after one that failed. They
+    gather on their own ground, a little before the zone of theirs most of them are nearest to, and walk from there together however long it takes (StAp_AssaultWalks). The
+    base is two to four minutes' walk away: an attack that waited for the final push came too late, and one that was to gather outside his base never came
+    together. The AI's log says every 30 seconds where the men are ("assault gather: ...").
   * .forfeit, amx_st_end, mutiny, spectators and ranking work as under 13.1. amx_st_status prints the score, amx_st_score
-    <side> <amount> changes it for a test. Natives: st_win_rules, st_score, st_score_bleed, st_score_left, st_base_barracks, st_base_edge.
+    <side> <amount> changes it for a test. Natives: st_win_rules, st_score, st_score_bleed, st_score_left, st_base_barracks, st_base_edge,
+    st_key_zone.
 
 13.1 Total victory (st_win_mode 0): EVERY enabled goal at once (SETTLED)
   A side wins when it has met ALL of the goals that are switched on, at the same time. Each goal is a cvar,
@@ -3099,12 +3111,14 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * The HUD shows the clock only when a limit is set.
 
 13.3 How long a match will take -- an honest note
-  * By tickets (st_win_mode 1): st_match_time is the ceiling. Measured with AI commanders and 24 and 23 bots a side on
-    Rustwater (2026-12-29), 132 tickets a side, both won on tickets: 27:00 (15 to 0, the lead changed twice) and 23:09 (0 to 1,
-    the loser 36 ahead at 12 minutes, until the other side's final push took its zones). The deaths
-    are 1 to 2 a minute a side in the first ten minutes and 4 to 6 later, so few tickets go early. With the older rules the
-    same sides stood at 4 zones to 4 after 20 minutes, no goal of either near. People die at another pace than bots:
-    st_match_tickets_perplayer is the number to change after the first evenings.
+  * By tickets (st_win_mode 1): st_match_time is the ceiling. Measured with AI commanders and 24 and 23 bots a side on Rustwater
+    (2026-12-29): 11 whole matches with the key zone took 14:03 to 28:06, all of them won on tickets, none by the base. The nine with 156
+    tickets a side: 14:31, 15:26, 15:55, 19:31, 20:27, 20:52, 21:38, 23:14 and 23:18, the winner with 5 to 103 tickets left. The code
+    changed between them, so they are not eleven tries of one thing.
+  * The NORTH base won 10 of those 11, whichever side had it (three were played with the bases exchanged: north won all three). The
+    cause is not known. The map's drive net, which the AI commander finds its ways by, is not the same turned half round (246 of
+    49,352 links have no partner), and vehicles stood still in the south 27 times against 10 in the north.
+  * People die at another pace than bots: st_match_tickets_perplayer is the number to change after the first evenings.
   By total victory (st_win_mode 0):
   * Total victory means taking everything: every zone, every node, both bases levelled and the truck
     dead. With two even sides of 32 on a 16,000 to 24,000 unit map, expect 90 minutes to 3 hours.
@@ -3116,6 +3130,13 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     after the first play tests.
   * Turning goals off shortens matches. For example, st_win_nodes 0 and st_win_zones 0 make it "destroy
     the truck and every building".
+
+
+13.4 The match's summary (st_summary 1)
+  As a match ends every H9 screen has one panel for st_end_time seconds (12 at the least): victory, defeat or a draw, why, each side's tickets
+  left, zones held, kills, buildings and vehicles lost, the best three of each side, and the player's own kills, deaths, zones taken
+  and place. A zone taken with him in it counts as two kills for the order. It comes after .forfeit too. ts_strategy.sma sum_*, client
+  h9_stsum_v2.h; H9StNote op 22, a head and a part a side (the bytes are listed there). The server's log has "[STRATEGY] summary: ...".
 
 
 14. COMMANDING THE AI
@@ -4302,6 +4323,7 @@ countdown.
   st_ai_hints                  60     seconds between two suggestions to a player; 0 none             live
   st_ai_notice_every           25     seconds between two lines of its plan to its side               live
   st_ai_log                    0      1: its decisions to logs\st_ai                                  live
+  st_ai_assault                1      by tickets: the enemy's base with everybody, once ahead (13.0)          live
   st_ai_push                   1      the final push (3.8): everybody, in waves, until nothing of the not run
                                       enemy's is left; 0: only single attacks
   st_ai_march                  1      on a long way (3.8): wait for each other, mutants together, not run
@@ -4416,6 +4438,7 @@ countdown.
                                       class; 0: a Combat Engineer only
   st_barricade_max             60     barricade pieces per side                                       live
   st_barricade_reach           2000   barricades within this of a held zone's centre                  live
+  st_barracks_zones            0      1: a barracks may stand in a zone the side holds (3.3)          live
   st_barricade_research_hp     0.5    extra barricade health from Reinforced Barricades               live
   st_costs                     (cfg)  one config line per building, barricade, research item and vehicle:
                                       cost, health, build time, cap. In configs\ts_strategy.cfg, not single
@@ -4626,10 +4649,13 @@ countdown.
 18.9 Winning
   st_win_mode                  1      1 by tickets (13.0), 0 total victory (13.1); the plugin's own is 0  next
   st_match_tickets             60     match tickets each side begins with                              next
-  st_match_tickets_perplayer   3      plus this for each player of the fuller side                     next
+  st_match_tickets_perplayer   4      plus this for each player of the fuller side                     next
   st_match_death               1      match tickets a death costs                                      live
   st_match_bleed               2      match tickets a minute lost for each zone behind                 live
   st_match_bleed_after         180    seconds of play before that begins                               live
+  st_key_zone                  ""     the letter of the zone that counts more for that loss; "" none         next
+  st_key_zone_weight           2      how many zones it counts for; below 2 none                      live
+  st_summary                   1      the match's summary on every H9 screen (13.4)                    live
   st_match_time                30     minutes, then more tickets wins; 0 = no limit                    next
   The rest is read with st_win_mode 0 only.
   (SETTLED: a side must meet ALL the goals that are on, at once; a goal set to 0 does not count)

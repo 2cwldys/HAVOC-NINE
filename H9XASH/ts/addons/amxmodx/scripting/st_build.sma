@@ -187,7 +187,7 @@ new Float:g_kmscale[ST_KINDS + 1];
 new bool:g_kmodel_ok[ST_KINDS + 1];
 
 new g_hand[SB_HANDS], g_hand_ent[SB_HANDS], g_hand_rate[SB_HANDS], Float:g_hand_until[SB_HANDS];   // AI soldiers at work: on what, how fast, until when
-new g_cv_rad_truck, g_cv_rad_bar, g_cv_enemy_gap, g_cv_workers, g_cv_auto, g_cv_eng_rate, g_cv_repair, g_cv_repair_pause;
+new g_cv_rad_truck, g_cv_rad_bar, g_cv_bar_zones, g_cv_enemy_gap, g_cv_workers, g_cv_auto, g_cv_eng_rate, g_cv_repair, g_cv_repair_pause;
 new g_cv_bdmg_bullet, g_cv_bdmg_frame, g_cv_bdmg_monster, g_cv_warn, g_cv_wreck, g_cv_bar_max, g_cv_bar_reach, g_cv_frames_max;
 new g_cv_place_cd, g_cv_raze_time, g_cv_raze_refund, g_cv_raze_frame, g_cv_raze_hurt, g_cv_bounty, g_cv_node_wreck, g_cv_cmd_reach;
 new g_cv_start_bar, g_cv_eng_range, g_cv_place_range, g_cv_slope, g_cv_spawn_gap, g_cv_node_gap, g_cv_boom_dmg, g_cv_boom_rad;
@@ -525,6 +525,7 @@ public plugin_init()
 	g_cv_warn         = register_cvar("st_attack_warn",           "20");     // seconds between "under attack" warnings per building
 	g_cv_wreck        = register_cvar("st_wreck_time",            "60");     // seconds a wreck stays
 	g_cv_bar_max      = register_cvar("st_barricade_max",         "60");     // barricades per side, frames included
+	g_cv_bar_zones    = register_cvar("st_barracks_zones",        "0");      // 1: a barracks may also stand in a zone its side holds
 	g_cv_bar_reach    = register_cvar("st_barricade_reach",       "2000");   // barricades also within this of a held zone's centre
 	g_cv_frames_max   = register_cvar("st_frames_max",            "4");      // unbuilt building frames at once
 	g_cv_place_cd     = register_cvar("st_place_cooldown",        "1.0");    // seconds between one player's placements
@@ -3894,8 +3895,8 @@ bool:in_reach(side, kind, const Float:org[3])
 			bar = d;
 		}
 	}
-	new bool:barricade = St_KindBarricade(kind);
-	if (barricade)
+	new bool:barricade = St_KindBarricade(kind), bool:ahead = kind == ST_KIND_BARRACKS && get_pcvar_num(g_cv_bar_zones) > 0;
+	if (barricade || ahead)
 	{
 		new zn = st_zone_count();
 		for (new z = 1; z <= zn; z++)
@@ -3907,6 +3908,10 @@ bool:in_reach(side, kind, const Float:org[3])
 			new name[4], Float:at[3], Float:radius, Float:height, base, start;
 			st_zone_info(z, name, charsmax(name), at, radius, height, base, start);
 			new d = floatround(get_distance_f(org, at));
+			if (ahead && float(d) <= radius && St_ForwardZone(side, st_zone_owner(z), st_zone_taker(z)))
+			{
+				return true;   // st_barracks_zones: a barracks in a zone it holds, the front's respawn
+			}
 			if (zone < 0 || d < zone)
 			{
 				zone = d;
