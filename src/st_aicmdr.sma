@@ -6889,7 +6889,7 @@ op_begin(side)
 	best = way_steps(f, from, g_oat[side]);
 	new Float:base[3];
 	base = from;
-	new zones = min(st_zone_count(), ST_MAX_ZONES), bool:assault = assaulting(side), Float:walk = assault ? men_walk(side, from) : 0.0;
+	new zones = min(st_zone_count(), ST_MAX_ZONES), bool:assault = assaulting(side), Float:walk = -1.0;
 	for (new z = 1; z <= zones; z++)
 	{
 		if (st_zone_owner(z) == side && !(g_okind[side] == ST_AIT_ZONE && z == g_oid[side]))
@@ -6900,8 +6900,9 @@ op_begin(side)
 			if (assault)
 			{
 				// where most of its men are nearest, not the foremost: that one may lie at the other end of the front
+				// (and not at home, where the fallen come back: the front would walk home for it)
 				new Float:w = men_walk(side, at);
-				if (w < walk)
+				if (!zb && (walk < 0.0 || w < walk))
 				{
 					walk = w;
 					best = s;
