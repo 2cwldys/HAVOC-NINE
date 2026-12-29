@@ -17,7 +17,7 @@ import { outside } from "../modules/mods/index.js";
 import { TERMS_VERSION } from "../lib/terms.js";
 import { createStore, isPublic } from "../modules/mods/store.js";
 import { createNew } from "../modules/mods/goldminenew.js";
-import { checkManifest, checkMakerSignature, headProblem, pathProblem, storeAddress, fits, compareVersions, sha256 } from "../modules/mods/rules.js";
+import { checkManifest, checkMakerSignature, headProblem, pathProblem, storeAddress, fits, compareVersions, gameVersion, sha256 } from "../modules/mods/rules.js";
 import { publicOf, publicKey, sign, verify, listKeyText, readListKey } from "../modules/mods/signed.js";
 import { openKeys } from "../modules/mods/keys.js";
 import { newApproval, openApproval, newList, review } from "../modules/mods/bin/mods-key.js";
@@ -126,6 +126,11 @@ describe("the rules, without a site", () => {
     assert.equal(compareVersions("1.73", "1.9"), 1);
     assert.equal(fits("1.75", "1.74", null), false);
     assert.equal(fits("1.75", "1.74", "1.75"), true);
+    // a patch's letter
+    assert.equal(compareVersions("1.75b", "1.75"), 0);
+    for (const [game, made, to, good] of [["1.75b", "1.75", null, true], ["1.75b", "1.75b", null, true], ["1.75c", "1.75b", null, true], ["1.75a", "1.75b", null, false], ["1.75", "1.75b", null, true],
+      ["1.75b", "1.74", "1.75", true], ["1.75b", "1.74c", "1.75a", true], ["1.76", "1.75b", null, false], ["1.76a", "1.75b", "1.76", true], ["1.74z", "1.75", "1.76", false]]) assert.equal(fits(game, made, to), good, [game, made, to].join(" "));
+    assert.deepEqual(["1.75b", " 1.75B ", "1.74.2c", "1.75bb", "1.75-", "b"].map(gameVersion), ["1.75b", "1.75b", "1.74.2c", null, null, null]);
     const key = newKey(), other = newKey(), text = '{"a":1}';
     const sig = (o = {}) => JSON.stringify({ format: 1, alg: "ed25519", key: "ed25519:" + publicOf(key).text, manifest_sha256: sha256(text), signature: crypto.sign(null, Buffer.from(text), key).toString("base64"), ...o });
     assert.equal(checkMakerSignature(sig(), text).key.id, publicOf(key).id);

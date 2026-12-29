@@ -220,7 +220,13 @@
     if (!extra) return ask(HOME + file, options, none, text);
     return ask(API + file.replace(/\?.*/, ""), options, none, text).catch(function () { return ask(HOME + file, options, none, text); });
   }
-  function ask(url, options, none, text) { return fetch(url, options).then(function (r) { if (r.status === 404 && none !== undefined) return none; if (!r.ok) throw new Error(r.status); return text ? r.text() : r.json(); }); }
+  // asked twice more, after one second and after three, before it counts as no answer
+  function patient(url, options, wait) {
+    function later(e) { if (wait > 3000) throw e; return new Promise(function (done) { setTimeout(done, wait); }).then(function () { return patient(url, options, wait + 2000); }); }
+    wait = wait || 1000;
+    return fetch(url, options).then(function (r) { return r.status >= 500 && wait <= 3000 ? later() : r; }, later);
+  }
+  function ask(url, options, none, text) { return patient(url, options).then(function (r) { if (r.status === 404 && none !== undefined) return none; if (!r.ok) throw new Error(r.status); return text ? r.text() : r.json(); }); }
   Promise.all([get("models.json?v=1277"), get("goldmine-marks.json", { cache: "no-cache" }, { marks: {} }),
     get("goldmine-hidden.txt", { cache: "no-cache" }, "", true),
     // without the server the page still has its own list
@@ -245,5 +251,11 @@
     var want = decodeURIComponent(location.hash.slice(1));
     if (want) { var i = shown.findIndex(function (m) { return m[0] === want; }); if (i >= 0) { while (drawn <= i) draw(); show(i); } }
     if (window.h9account) h9account.me.then(function (me) { if (me && me.signedIn && me.user.role === "admin") forAdmin(); });
-  }).catch(function () { count.textContent = "The list could not be loaded. Reload the page to try again."; });
+  }).catch(function () { 
+    var again = document.createElement("button");
+    again.type = "button"; again.className = "btn btn-ghost"; again.textContent = "Try again";
+    again.addEventListener("click", function () { location.reload(); });
+    count.textContent = "The list could not be loaded. ";
+    count.append(again);
+  });
 })();
