@@ -3537,6 +3537,20 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     publishes a design's guns): a grenade in its arc and no farther than it goes, a missile led to the target until it lands. With one gun empty
     the gunner uses the other.
 
+14.17 The players' squads (st_party.amxx; include\st_party.inc)
+  * Up to st_party_size (5) of a side play together. A person is put in his side's first squad with a place, else in a new one, which he leads.
+    These are not the commander's bought soldiers (14.7); the code calls them parties, the screen "squad".
+  * BOTS fill the places people leave (st_party_bots): the free one nearest the leader first, the smallest squad first. All squads of a side
+    together have at most st_party_share (50) percent of its bots, rounded up, so the commander keeps the others: with eight a side, one
+    person has a full squad of four bots and three are left; four people in one squad have one bot, and three are left. A person takes a
+    bot's place at once. A bot that died gives its place up as it comes back, and the nearest free one takes it.
+  * Never taken: a bot in a vehicle, called to one, on a duty (14.14), with another player's order, behind an Officer (.follow), or with an
+    order of a commander who is a person. A bot another player takes leaves its squad.
+  * THE LEADER is a person, the one who came into the squad first; when he leaves the squad, his side or the game, the next one leads. A squad
+    with no person in it is gone.
+  * .party opens the Team tab's page with the squad (.party leave, .party join [n], .party lead: a squad of his own). Who leaves stays alone
+    until he asks for a squad again. On his first life in play one line says who is with him.
+
 
 15. THE SCREEN
 --------------
@@ -4891,6 +4905,10 @@ countdown.
   st_bots                      63     bots a Strategy map is filled with, slots allowing; -1: tsm_bots is left alone
   st_bots_free                 1      slots kept empty for people to join
   st_bots_join_gap             0.2    seconds between bots put on their sides (tsm_bot_flow_interval here); 0: its own
+  st_party                     1      the people of a side play in squads (14.17); 0 none                         live
+  st_party_size                5      places a squad has (2 to 5)                                                 live
+  st_party_bots                1      bots fill the places people leave free                                      live
+  st_party_share               50     percent of a side's bots all its squads may have together                   live
   st_duty                      1      bot Medics go to the wounded, bot Engineers to what is damaged (14.14)       live
   st_duty_scout                1      with st_duty 1: bot Recons scout (14.14)                                     live
   st_duty_lay                  1      with st_duty 1: bot Engineers lay mines and stand sentries (14.14)           live

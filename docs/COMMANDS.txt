@@ -5709,6 +5709,12 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  soldiers, group and rally
  amx_st_squads                   (admin, ADMIN_KICK) each side's queue,
                                  squad soldiers, group and rally
+ .party  [leave | join <n> | lead]   (chat)  /  st_party_do ...  (console)
+     Your squad of up to five (st_party.amxx; docs\STRATEGY.txt 14.17): alone
+     it opens the Strategy window's page about it; leave: none until you ask
+     again; join: squad n, or the first with a place; lead: one of your own.
+ amx_st_party                    (admin, ADMIN_KICK) each side's squads, who
+                                 is in them, bots left to the commander
  amx_st_squad <1|2>              (admin, ADMIN_CFG) order a squad for a side
                                  by the commander's rules, paid from its pool,
                                  with no commander needed (a test)
@@ -9435,6 +9441,16 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_ms_soldiers            0          msscript soldiers each side gets at the
                                       countdown, beside its start Barracks (or
                                       truck), 0 to 16; its units, not a squad
+
+ STRATEGY'S PLAYERS' SQUADS  (st_party.amxx; docs\STRATEGY.txt 14.17)
+
+ st_party                  1          1: the people of a side play in squads;
+                                      0 none
+ st_party_size             5          places a squad has (2 to 5)
+ st_party_bots             1          1: bots fill the places people leave
+                                      free; 0 people only
+ st_party_share            50         percent of a side's bots all its squads
+                                      may have together
 
 
  STRATEGY'S MENUS  (st_menu.amxx; docs\STRATEGY.txt 15.8)

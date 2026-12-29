@@ -827,6 +827,13 @@ native st_seat_call_near(id, most, why[], len, &bots = 0);
 /** A bot called to a vehicle or just put out of one: leave it alone. */
 native st_seat_busy(bot);
 
+/** st_party (STRATEGY.txt 14.17): the players' squad a player or bot is in, 1 to ST_PARTIES of his own side; 0 none. */
+native st_party_of(id);
+/** st_party: the person who leads his squad (himself, perhaps); 0: he is in none. */
+native st_party_leader(id);
+/** st_party: everybody in his squad, himself too, people and bots. Returns how many were written, 0 when he is in none. */
+native st_party_list(id, ids[], max);
+
 #define ST_VEH_TANK     1
 #define ST_VEH_APC      2
 #define ST_VEH_TRUCK    3
