@@ -2548,7 +2548,7 @@ public spawn_key(id, key)
 			pick_spawn(id, h);
 			new where[48];
 			spawn_name(h, where, charsmax(where));
-			st_notify(id, ST_NK_RESPAWN, ST_NF_PERSONAL, 0, "Respawn point", "", "You respawn at the %s.", where);
+			st_notify(id, ST_NK_RESPAWN, ST_NF_PERSONAL, 0, "Respawn point", "", "You respawn at %s%s.", h > ST_SPAWN_ZONES ? "" : "the ", where);
 		}
 		else
 		{
@@ -3489,7 +3489,7 @@ menu_spawn_pick(id, h)
 		pick_spawn(id, h);
 		new where[48];
 		spawn_name(h, where, charsmax(where));
-		st_menu_note(id, STM_NOTE_DONE, "You respawn at the %s.", where);
+		st_menu_note(id, STM_NOTE_DONE, "You respawn at %s%s.", h > ST_SPAWN_ZONES ? "" : "the ", where);
 	}
 	else
 	{
