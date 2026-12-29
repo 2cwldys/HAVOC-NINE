@@ -133,12 +133,12 @@ export function solveSide(arm, handWorld, { pole = arm.pole, shoulder = arm.shou
 
 /**
  * A frame's values from: gun (the carrier of the gun, from rest), left (the left hand's world matrix), parts { bone name:
- * its matrix from its rest, in the gun's own rest space }, fingers { bone number: [rx, ry, rz] radians }.
+ * its matrix from its rest, in the gun's own rest space }, right (the right hand's world matrix when it leaves the grip), fingers { bone number: [rx, ry, rz] radians }.
  */
-export function frameOf(rig, { gun, left, parts = {}, fingers = {}, poles = {}, shoulders = {} }) {
+export function frameOf(rig, { gun, left, right = null, parts = {}, fingers = {}, poles = {}, shoulders = {} }) {
   const { arms } = rig;
   const world = rig.world.slice();
-  world[arms.R.hand] = mul34(gun, arms.R.restHand);
+  world[arms.R.hand] = right ?? mul34(gun, arms.R.restHand);
   world[arms.L.hand] = left;
   const said = {};
   for (const s of ["L", "R"]) {
@@ -157,6 +157,8 @@ export function frameOf(rig, { gun, left, parts = {}, fingers = {}, poles = {}, 
     out[arms[s].fore] = local(arms[s].fore, world[arms[s].fore]);
     out[arms[s].hand] = [...arms[s].offset, ...local(arms[s].hand, world[arms[s].hand]).slice(3)];
   }
+  // the gun hangs from the right hand's bone: where that hand is elsewhere, the gun is held in place against it
+  if (right) out[rig.gun] = six(mul34(inverse34(right), mul34(gun, rig.world[rig.gun])));
   // where each part is, from its rest in the eye's space, seen from the gun, or from the part it hangs from (a belt's rounds)
   const placed = Object.fromEntries(Object.entries(parts).map(([name, m]) => [rig.no(name), mul34(m, rig.world[rig.no(name)])]));
   for (const [i, w] of Object.entries(placed)) {
