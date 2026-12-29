@@ -20,7 +20,7 @@ WHAT IS HERE
   Shared, in export-weapons/smartpistol: source/blocks.py, paint.py, uvexport.py; build/smartgun.mjs, refkit.mjs, hudsprite.mjs.
 
 THE PARTS AND THE BONES (v_m60 measured: cover the feed cover, hinged at its front; bullet1..bullet7 the belt; trigg the trigger)
-  HM_frame     -> m60          receiver, stock, grip, guard                        1020 tris
+  HM_frame     -> m60          receiver, stock, grip, guard                        1052 tris
   HM_front     -> m60          handguard, foregrip, barrel, bipod, carry handle    876 tris
   HM_glow      -> m60          the strips, the front sight's light                  60 tris (fullbright, flag 4)
   HM_cover     -> cover        the feed cover (swings up in the reload)            200 tris
@@ -29,7 +29,7 @@ THE PARTS AND THE BONES (v_m60 measured: cover the feed cover, hinged at its fro
   HM_box       -> bullet7      the ammunition box: it comes off in the reload      288 tris
   HM_boxglow   -> bullet7      the rounds in the box's window                       24 tris (fullbright)
   HM_trigger   -> trigg        trigger                                              44 tris
-  v_ gun: 3028 triangles. p_/w_: a lighter copy (HML_*), 852 triangles. Muzzle at 27.10, -2.85, -3.10 in v_ space (idle frame 0).
+  v_ gun: 3060 triangles. p_/w_: a lighter copy (HML_*), 852 triangles. Muzzle at 27.10, -2.85, -3.10 in v_ space (idle frame 0).
   The box rides on the belt's last bone, so it can leave the gun with the belt. The M60's own animations drop that bone six units:
   this model must have anims.mjs's.
   The high part of the receiver and the cover end at x 4.6: nearer than 4 units the near plane cuts a view model open.

@@ -146,8 +146,8 @@ const RELOAD = {
   bolt: [[0, 0], [2, 0], [3.5, 1.4], [42, 1.4], [43.2, 0], [59, 0]],
 };
 const RELOAD2 = {
-  ...RELOAD, name: "reloadb", base: [[0, RAISED], [9, HIP], [38, HIP], [50, RAISED]],
-  stance: [[0, TO_RAISED], [9, [0, 0, 0]], [38, [0, 0, 0]], [50, TO_RAISED], [59, TO_RAISED]],
+  ...RELOAD, name: "reloadb", base: [[0, RAISED], [9, HIP], [41, HIP], [51, RAISED]],
+  stance: [[0, TO_RAISED], [9, [0, 0, 0]], [41, [0, 0, 0]], [51, TO_RAISED], [59, TO_RAISED]],
 };
 
 // ---- from the low stance to the raised one and back -----------------------------------------------------------------------

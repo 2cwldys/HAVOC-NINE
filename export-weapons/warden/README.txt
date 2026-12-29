@@ -18,13 +18,13 @@ WHAT IS HERE
   Shared, in ../smartpistol: source/blocks.py, paint.py, uvexport.py; build/refkit.mjs, smartgun.mjs, hudsprite.mjs.
 
 THE PARTS AND THE BONES (v_mk23)
-  SW_frame   -> mk23     frame, grip, trigger guard, front guard, barrel   1294 tris
+  SW_frame   -> mk23     frame, grip, trigger guard, front guard, barrel   1334 tris
   SW_slide   -> carrel   slide and sights                                  1376 tris (goes back 1.4 units)
   SW_glow    -> carrel   the sights' dots                                    36 tris (fullbright, flag 4)
   SW_mag     -> caric    magazine and its foot                              100 tris (drops and comes back in the reload)
   SW_trigger -> grill    trigger                                             68 tris
   SW_hammer  -> cane     hammer                                              44 tris
-  v_ gun 2918 triangles; p_/w_ 722 (parts SWL_*). Muzzle at (20.82, -5.93, -3.12) in the v_ model's space at idle frame 0.
+  v_ gun 2958 triangles; p_/w_ 722 (parts SWL_*). Muzzle at (20.82, -5.93, -3.12) in the v_ model's space at idle frame 0.
   Attachments 0 and 1: the muzzle and six units ahead of it; 2 and 3 the donor's. Silencer and light bodies are emptied.
 
 HOW TO MAKE THEM AGAIN (from the repository's root)

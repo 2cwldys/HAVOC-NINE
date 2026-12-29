@@ -18,13 +18,13 @@ WHAT IS HERE
   Shared, in ../smartpistol: source/blocks.py, paint.py, uvexport.py; build/refkit.mjs, smartgun.mjs, hudsprite.mjs.
 
 THE PARTS AND THE BONES (v_m3)
-  SB_frame   -> m3        receiver, barrel, shield, tube, stock, grip, rack   2556 tris
+  SB_frame   -> m3        receiver, barrel, shield, tube, stock, grip, rack   2620 tris
   SB_glow    -> m3        the front sight's dot                                 12 tris (fullbright, flag 4)
   SB_pump    -> pompa     forend and its action bars                           484 tris (goes back 3.1 units with the hand)
   SB_bolt    -> winsozz   bolt and handle on the right                         132 tris (goes back with the forend)
   SB_shell   -> bossolo   the shell the hand loads                              72 tris (inside the receiver at rest)
   SB_trigger -> grill     trigger                                               68 tris
-  v_ gun 3324 triangles; p_/w_ 860 (parts SBL_*, no loose shell). Muzzle at (33.34, -5.57, -2.90) in the v_ model's space at
+  v_ gun 3388 triangles; p_/w_ 860 (parts SBL_*, no loose shell). Muzzle at (33.34, -5.57, -2.90) in the v_ model's space at
   idle frame 0. Attachments 0 and 1: the muzzle and six units ahead of it; 2 and 3 the donor's. Scope and light bodies are
   emptied. The rack stands behind x = 10.6 because the M3's loading hand passed the receiver's left side ahead of that.
 

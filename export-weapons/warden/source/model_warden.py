@@ -53,7 +53,7 @@ def frame(bm):
     # -- the front guard: a stubby block fixed to the frame round the barrel's end; the slide runs behind it --
     prism(bm, [(18.98, -5.05), (20.15, -5.05), (20.60, -4.45), (20.60, -2.95), (20.25, -2.52), (18.98, -2.52)],
           C - 0.72, C + 0.72, 1, bevel=0.14)
-    sides(bm, [(19.15, -4.70), (19.95, -4.70), (20.30, -4.25), (20.30, -3.60), (19.15, -3.60)], 0.70, 0.80, 3, bevel=0.05)
+    sides(bm, [(19.15, -4.70), (19.95, -4.70), (20.30, -4.25), (20.30, -3.60), (19.15, -3.60)], 0.70, 0.80, 3, bevel=0.04)
     # -- the barrel, seen when the slide is back, and its dark mouth --
     block(bm, (13.0, C - 0.30, B - 0.30), (20.78, C + 0.30, B + 0.30), 1, bevel=0.12)
     block(bm, (20.78, C - 0.18, B - 0.18), (20.82, C + 0.18, B + 0.18), 6)

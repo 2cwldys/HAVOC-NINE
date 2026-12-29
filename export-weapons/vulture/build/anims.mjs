@@ -95,8 +95,8 @@ const SHOOT = {
   name: "shoot", frames: 49, fps: 35, base: [[0, HIP]], sounds: [[13, SND("bolt")]],
   gun: [
     ...thrown,
-    [13.5, [3.9, 1.1, 0.7, -1.6, 1.5, -13]],            // brought over to the left, the bolt up towards the hand
-    [23, [4.0, 1.1, 0.75, -1.2, 1.5, -13]],
+    [13.5, [3.9, 1.1, 0.4, -1.6, 1.5, -13]],            // brought over to the left, the bolt up towards the hand
+    [23, [4.0, 1.1, 0.55, -1.2, 1.5, -13]],
     [29, [1.1, 0.3, 0.2, -0.9, 0.4, -4]],
     [36, [0, 0, -0.12, -0.5, 0, 0.8]],
     [43, [0, 0, 0.02, 0.1, 0, 0]],
@@ -145,6 +145,7 @@ const RELOAD = {
     [30, [0.4, -0.3, 3.1, 11, 8, 25]],                  // turned to meet the new one
     [34, [0.4, -0.3, 2.8, 8.5, 7.5, 24]],
     [38, [0.5, -0.2, 3.3, 12, 6.5, 17]],                // heaved home
+    [40.5, [3.0, 0.2, 1.9, 7.5, 5, 3]],                 // out first: rolled where it was, the near plane would cut the stock open
     [43, [3.8, 1.0, 1.2, 1.5, 3, -11]],                    // rolled the other way, the bolt up towards the hand
     [52, [4.0, 1.1, 0.8, -0.6, 2, -13]],
     [58, [1.1, 0.3, 0.3, -0.9, 0.5, -4]],

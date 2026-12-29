@@ -20,7 +20,7 @@ WHAT IS HERE
   Shared, in export-weapons/smartpistol: source/blocks.py, paint.py, uvexport.py; build/smartgun.mjs, refkit.mjs, hudsprite.mjs.
 
 THE PARTS AND THE BONES (v_m82 measured: caric the magazine, ottura the bolt, Bone49 the trigger)
-  HE_frame   -> m82      receiver, grip, guard, stock                904 tris
+  HE_frame   -> m82      receiver, grip, guard, stock                936 tris
   HE_front   -> m82      handguard, the shroud's blades, barrel      624 tris
   HE_optic   -> m82      the optic                                   332 tris
   HE_glow    -> m82      the lenses, the strips, the split's lights  120 tris (fullbright, flag 4)
@@ -28,7 +28,7 @@ THE PARTS AND THE BONES (v_m82 measured: caric the magazine, ottura the bolt, Bo
   HE_magglow -> caric    the rounds' window                           24 tris (fullbright)
   HE_bolt    -> ottura   the bolt's plate and handle on the right    132 tris (runs back with a shot)
   HE_trigger -> Bone49   trigger                                      44 tris
-  v_ gun: 2268 triangles. p_/w_: a lighter copy (HEL_*), 668 triangles. Muzzle at 50.40, -4.90, -5.18 in v_ space (idle frame 0).
+  v_ gun: 2300 triangles. p_/w_: a lighter copy (HEL_*), 668 triangles. Muzzle at 50.40, -4.90, -5.18 in v_ space (idle frame 0).
   Textures: v_ meridian.bmp 512 x 512, meridian_glow.bmp 128 x 128; p_/w_ meridian_p.bmp 256 x 256, meridian_p_glow.bmp 32 x 32.
   Attachments: 0 the muzzle, 1 six units ahead of it; the others are the donor's.
 
