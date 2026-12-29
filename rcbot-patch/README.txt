@@ -87,6 +87,7 @@ with this install -- with additive changes:
  32. min_bots -1 and max_bots -1 leave the bots to the plugin, also after a map change; max_bots -1 kicks nobody as a player joins (see CHANGE 59)
  33. Strategy: bots walk round buildings, stand to fire at the body they see, and burst by the army guns' spread (see CHANGE 63)
  34. Strategy with the infantry's own movement (st_move 1): no stunts; a sprint on the way, a crouch to fire, lying down at a post (see CHANGE 66)
+ 35. Strategy: a bot in the VTOL gunship fires its nose cannon, or its rocket pods from the pilot's seat (see CHANGE 67)
 
 Win32, MetaMod Release, MSVC v145.
 
@@ -1821,6 +1822,19 @@ straight ahead, from 70 per cent of its breath down to 5; it crouches when it st
 where it is posted, from 900. What gets it up again, and where it does not lie down, is in bot_march.h. With st_move 0 all of it is as before.
 
 Tested: test_bot_march.cpp (22 checks, 0 failed).
+
+===============================================================================
+CHANGE 67: STRATEGY -- THE VTOL GUNSHIP'S GUNS (in src\ alone, no .patch of its own yet)
+===============================================================================
+
+    bot_air.h (the two rows, GUN_NOSE, leadNose, flies); bot.cpp (AirGunThink, the seat's branch, what stands in a bot's way)
+
+CHANGE 43 knows the Helicopter and the Gunship. A bot in the VTOL gunship (mp.dll type 10) sat at a gun it did not know and never fired. The pilot's pods
+are the Gunship's. The gunner's gun is a cannon: its shells fly 4500 units a second along the barrel, whatever the machine's own speed (mp.dll's
+AlongSight), so the target's movement alone is led; they burst, so it fires at nothing nearer than 350 units nor with one of its own side within 170 of
+the target; and they do harm to men, vehicles and buildings alike, so it fires at all three.
+
+Tested: test_bot_air.cpp, against mp.dll's own table and sums.
 
 ===============================================================================
 CHANGE 57: BARE HANDS ARE NOT RELOADED (rcbot-ts-barehands.patch)

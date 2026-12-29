@@ -2235,7 +2235,7 @@ namespace
 				add(pEnt);
 
 			static const char* const szVehicles[] = { "h9_veh_truck", "h9_veh_tank", "h9_veh_apc", "h9_veh_buggy", "h9_veh_arty", "h9_veh_supply",
-				"h9_veh_heli", "h9_veh_gunship" };   // one that flies is not where it was (CHANGE 43)
+				"h9_veh_heli", "h9_veh_gunship", "h9_veh_vtol" };   // one that flies is not where it was (CHANGE 43)
 
 			for (const char* szVehicle : szVehicles)
 			{
@@ -15362,7 +15362,7 @@ bool CBot::VehThink()
 	const int iType = pVeh->v.iuser1;
 
 	// CHANGE 43: the guns of a flying machine; its pilot is flown by reTS as a driver is driven, and only fires the Gunship's rocket pods
-	if (iType == air::TYPE_HELI || iType == air::TYPE_GUNSHIP)
+	if (air::flies(iType))
 	{
 		if (CVAR_GET_FLOAT("rcbot_st_air") > 0.0f)
 			AirGunThink(pVeh, VehSeatOf(pVeh, m_pEdict));
@@ -15731,7 +15731,7 @@ void CBot::AirGunThink(edict_t* pVeh, const int iSeat)
 			const Vector vAt = (pEnt->v.absmin + pEnt->v.absmax) * 0.5f;
 			const float fDistance = (vAt - vEyeAt).Length();
 
-			if ((gun.kind == air::GUN_PODS && fDistance < air::PODS_NEAREST) || !air::inArc(gun, air::aimAt(gun, hull, AirVec(vAt)), 1.5f) ||
+			if ((gun.kind == air::GUN_PODS && fDistance < air::PODS_NEAREST) || (gun.kind == air::GUN_NOSE && fDistance < air::NOSE_NEAREST) || !air::inArc(gun, air::aimAt(gun, hull, AirVec(vAt)), 1.5f) ||
 				haze::hides(fSight, fDistance) || SmokeBetween(vEyeAt, vAt))
 				continue;
 
@@ -15815,7 +15815,9 @@ void CBot::AirGunThink(edict_t* pVeh, const int iSeat)
 		}
 		else
 		{
-			const air::Vec vAim = air::leadShot(vMiddle, vMoves, vOwn, fLate);
+			const bool bNose = gun.kind == air::GUN_NOSE;   // CHANGE 67: a shell flies there, and bursts
+			float fFlight = 0.0f;
+			const air::Vec vAim = bNose ? air::leadNose(vPivot, vMiddle, vMoves, vOwn, fLate, fFlight) : air::leadShot(vMiddle, vMoves, vOwn, fLate);
 			const air::Aim want = air::aimAt(gun, hull, vAim);
 
 			vLook = air::lookFor(vEye, vPivot, vAim, [&](const air::Vec& from, const air::Vec& to)
@@ -15835,6 +15837,11 @@ void CBot::AirGunThink(edict_t* pVeh, const int iSeat)
 				UTIL_TraceLine(AirBack(vMuzzle), AirBack(vTo), dont_ignore_monsters, dont_ignore_glass, pVeh, &tr);
 				bFire = !tr.fStartSolid && (tr.pHit == nullptr || !AirIsOwn(tr.pHit, iSide)) &&
 					(tr.flFraction >= 1.0f || tr.pHit == pTarget || (Vector(tr.vecEndPos) - AirBack(vMuzzle)).Length() > air::len(vAim - vMuzzle) - 100.0f);
+
+				edict_t* pNear = nullptr;
+
+				while (bNose && bFire && (pNear = UTIL_FindEntityInSphere(pNear, AirBack(vMiddle), air::NOSE_CLEAR)) != nullptr)
+					bFire = !AirIsOwn(pNear, iSide);
 			}
 		}
 	}

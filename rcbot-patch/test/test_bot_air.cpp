@@ -71,11 +71,11 @@ int main()
 	using namespace h9veh;
 
 	// ---- the table is the game's ----
-	static_assert(static_cast<int>(air::TYPE_HELI) == static_cast<int>(h9veh::TYPE_HELI) && static_cast<int>(air::TYPE_GUNSHIP) == static_cast<int>(h9veh::TYPE_GUNSHIP));
+	static_assert(static_cast<int>(air::TYPE_HELI) == static_cast<int>(h9veh::TYPE_HELI) && static_cast<int>(air::TYPE_GUNSHIP) == static_cast<int>(h9veh::TYPE_GUNSHIP) && static_cast<int>(air::TYPE_VTOL) == static_cast<int>(h9veh::TYPE_VTOL));
 
 	int nGuns = 0;
 
-	for (const int type : { static_cast<int>(h9veh::TYPE_HELI), static_cast<int>(h9veh::TYPE_GUNSHIP) })
+	for (const int type : { static_cast<int>(h9veh::TYPE_HELI), static_cast<int>(h9veh::TYPE_GUNSHIP), static_cast<int>(h9veh::TYPE_VTOL) })
 	{
 		const Type& t = TypeOf(type);
 
@@ -95,7 +95,10 @@ int main()
 
 			nGuns++;
 			CHECK(g->weapon == s.weapon && g->load == wpn.ammo && Same(g->eye, s.eye) && Same(g->muzzle, wpn.muzzle));
-			CHECK((g->kind == air::GUN_PODS) == (wpn.kind == WPN_CANNON));
+			CHECK((g->kind == air::GUN_PODS || g->kind == air::GUN_NOSE) == (wpn.kind == WPN_CANNON) && (g->kind == air::GUN_PODS) == (wpn.salvo > 1));
+
+			if (g->kind == air::GUN_NOSE)
+				CHECK(air::NOSE_SPEED == wpn.speed && std::fabs(air::NOSE_FALL - wpn.gravity * 800.0f) < 0.01f && air::NOSE_CLEAR > wpn.radius && air::NOSE_NEAREST > 2 * wpn.radius);
 
 			if (w)
 			{
@@ -121,7 +124,10 @@ int main()
 		}
 	}
 
-	CHECK(nGuns == 6);
+	CHECK(nGuns == 8);
+	CHECK(air::gunOf(air::TYPE_VTOL, 3) == nullptr);
+	for (int type = 1; type < TYPE_COUNT; type++)
+		CHECK(!HasRow(type) || air::flies(type) == (TypeOf(type).drive == DRIVE_AIR));
 	CHECK(air::gunOf(1, 2) == nullptr && air::gunOf(air::TYPE_HELI, 2) == nullptr && air::gunOf(air::TYPE_HELI, 1) == nullptr && air::gunOf(air::TYPE_HELI, 5) == nullptr);
 
 	for (int type = 1; type < TYPE_COUNT; type++)
@@ -147,7 +153,7 @@ int main()
 
 	for (int n = 0; n < 6000; n++)
 	{
-		const int type = n & 1 ? h9veh::TYPE_HELI : h9veh::TYPE_GUNSHIP, seat = n % 3 == 0 && !(n & 1) ? 1 : 2 + (n / 2) % 2;
+		const int type = n % 8 == 6 ? h9veh::TYPE_VTOL : n & 1 ? h9veh::TYPE_HELI : h9veh::TYPE_GUNSHIP, seat = type == h9veh::TYPE_VTOL || (n % 3 == 0 && !(n & 1)) ? 1 : 2 + (n / 2) % 2;
 		const Type& t = TypeOf(type);
 		const Swivel& w = *SwivelOf(type, seat);
 		const air::Gun& g = *air::gunOf(type, seat + 1);
@@ -258,6 +264,26 @@ int main()
 		}
 	}
 
+	// ---- the VTOL's nose cannon: its shells too meet what drives, and what flies ----
+	for (int n = 0; n < 500; n++)
+	{
+		const air::Vec from = { 0, 0, 700 }, own = { Rnd(-300, 1400), Rnd(-300, 300), Rnd(-100, 100) }, moves = { Rnd(-900, 900), Rnd(-900, 900), Rnd(-100, 100) };
+		const air::Vec at = { Rnd(500, 3300), Rnd(-900, 900), Rnd(50, 1200) };
+		float flight = 0.0f;
+		const air::Vec aim = air::leadNose(from, at, moves, own, 0.02f, flight);
+		air::Vec p = from + own * 0.02f, v = A(AlongSight(V(air::unit(aim - from)), V(own), air::NOSE_SPEED)) * air::NOSE_SPEED + own;
+		float best = 1.0e9f;
+
+		for (float s = 0.0f; s < 2.0f; s += 0.001f)
+		{
+			best = std::fmin(best, air::len(p - (at + moves * (0.02f + s))));
+			v.z -= air::NOSE_FALL * 0.001f;
+			p = p + v * 0.001f;
+		}
+
+		CHECK(best < 12.0f && flight > 0.05f && flight < 1.5f);
+	}
+
 	// ---- how fast it moves, from where it was ----
 	{
 		air::Track t;
@@ -282,6 +308,7 @@ int main()
 	CHECK(!air::worth(air::GUN_DOOR, air::T_MAN, 0, 300, 1) && !air::worth(air::GUN_PODS, air::T_ARMOUR, 0, 24, 1));
 	CHECK(air::score(air::GUN_DOOR, air::T_MAN, 1000) < air::score(air::GUN_DOOR, air::T_LIGHT, 1000));
 	CHECK(air::score(air::GUN_PODS, air::T_ARMOUR, 1000) < air::score(air::GUN_PODS, air::T_BUILDING, 1000));
+	CHECK(air::worth(air::GUN_NOSE, air::T_MAN, 1, 150, 1) && air::worth(air::GUN_NOSE, air::T_ARMOUR, 1, 150, 1) && air::worth(air::GUN_NOSE, air::T_BUILDING, 1, 150, 1) && !air::worth(air::GUN_NOSE, air::T_MAN, 0, 150, 1));
 	CHECK(!air::mayFire(5.0f, 0.0f) && !air::mayFire(5.0f, 4.9f) && air::mayFire(5.0f, 4.6f));
 
 	std::printf("%d checks, %d failed\n", g_checks, g_fail);
