@@ -469,6 +469,8 @@ claim()
 		g_have_bld ? "read from the core" : "not found: the core has no st_building_info yet");
 }
 
+new g_look_tab[KIT_SLOTS], g_look_page[KIT_SLOTS], Float:g_did_at[KIT_SLOTS];   // the window's page he looks at, and when he last chose in it
+
 public st_phase_changed(old, now)
 {
 	if (!active())
@@ -484,6 +486,20 @@ public st_phase_changed(old, now)
 			if (valid_id(id) && !is_user_bot(id) && player_side(id) >= 1)
 			{
 				open_window(id);
+			}
+		}
+	}
+	if (now == ST_PHASE_PLAY)
+	{
+		// the match runs: the window the countdown opened goes by itself, or a player who does not know it stands blind behind it. It
+		// stays for whoever is choosing in it, and M brings it back
+		new Float:t = get_gametime();
+		for (new id = 1; id < KIT_SLOTS; id++)
+		{
+			remove_task(KIT_TASK_OPEN + id);
+			if (valid_id(id) && !is_user_bot(id) && has_window(id) && g_look_tab[id] == ST_TAB_LOADOUT && g_look_page[id] == 0 && t - g_did_at[id] > 3.0)
+			{
+				st_menu_close(id);
 			}
 		}
 	}
@@ -653,7 +669,8 @@ player_in(id)
 	load_kit(id);
 }
 
-/// The stored kits: "v2:<last class>:<32 digits, the option of each slot of classes 1 to 8>"; a "v1" one is read as the same weapons (St_KitFromV1).
+/// The stored kits: "v3:<last class>:<32 digits, the option of each slot of classes 1 to 8>"; a "v1" or "v2" one is read as the same weapons
+/// where the lists still have them (St_KitFromV1, St_KitFromV2).
 load_kit(id)
 {
 	if (g_vault == INVALID_HANDLE || !g_key[id][0])
@@ -666,7 +683,8 @@ load_kit(id)
 		return;
 	}
 	new bool:v1 = equal(data, "v1:", 3) != 0;
-	if ((!v1 && !equal(data, "v2:", 3)) || data[4] != ':' || strlen(data) < 5 + ST_KIT_CLASSES * ST_SLOT_COUNT)
+	new bool:v2 = equal(data, "v2:", 3) != 0;
+	if ((!v1 && !v2 && !equal(data, "v3:", 3)) || data[4] != ':' || strlen(data) < 5 + ST_KIT_CLASSES * ST_SLOT_COUNT)
 	{
 		return;
 	}
@@ -681,6 +699,10 @@ load_kit(id)
 			{
 				d = St_KitFromV1(c, s, d);
 			}
+			if (v1 || v2)
+			{
+				d = St_KitFromV2(c, s, d);
+			}
 			g_want[id][c][s] = (d >= 0 && d < ST_KIT_MAXOPT) ? d : 0;
 		}
 	}
@@ -693,7 +715,7 @@ save_kit(id)
 		return;
 	}
 	new data[64], p;
-	p = formatex(data, charsmax(data), "v2:%d:", clamp(g_last_cls[id], 0, ST_KIT_CLASSES));
+	p = formatex(data, charsmax(data), "v3:%d:", clamp(g_last_cls[id], 0, ST_KIT_CLASSES));
 	for (new c = 1; c <= ST_KIT_CLASSES; c++)
 	{
 		for (new s = 1; s <= ST_SLOT_COUNT; s++)
@@ -739,11 +761,6 @@ kit_row(id, cls, slot)
 		if (slot == ST_SLOT_PRIMARY || slot == ST_SLOT_SECONDARY)
 		{
 			opt = St_KitBotPick(cls, slot, id, mask);
-			// an army gun of H9's own (54 and up) opens its side's list: the bots of that side carry it, not a TS gun picked by their number
-			if (St_KitWeapon(St_KitRow(cls, slot, 0), side) >= 54)
-			{
-				opt = 0;
-			}
 		}
 		if (slot == ST_SLOT_GADGET && g_bot_shield[id])
 		{
@@ -1237,6 +1254,12 @@ kit_label(row, side, out[], len)
 
 wpn_name(w, out[], len)
 {
+	// Strategy's own frag, sword and knife (h9_fieldgear) have names of their own, as the game says them (reTS h9_sentrykit.cpp)
+	if ((w == 24 || w == 25 || w == 34) && get_cvar_num("h9_fieldgear"))
+	{
+		copy(out, len, w == 24 ? "Frag Grenade" : (w == 25 ? "Trench Knife" : "Field Saber"));
+		return;
+	}
 	if (w >= 0 && w < sizeof g_wpn_name)
 	{
 		copy(out, len, g_wpn_name[w]);
@@ -2826,6 +2849,8 @@ public st_menu_build(id, tab, page)
 	{
 		return;
 	}
+	g_look_tab[id] = tab;
+	g_look_page[id] = page;
 	if (tab == ST_TAB_LOADOUT)
 	{
 		if (page == 1)
@@ -3033,6 +3058,7 @@ public st_menu_do(id, tab, page, ent, const action[])
 	{
 		return;
 	}
+	g_did_at[id] = get_gametime();
 	new msg[80];
 	if (tab == -1)
 	{

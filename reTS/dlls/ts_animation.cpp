@@ -15,6 +15,7 @@
 #include "player.h"
 #include "ts_animation.h"
 #include "ts_gun.h" // whose hands hold a launcher
+#include "h9_aim.h" // who aims
 #include <string.h>
 
 // Leg locomotion gait speed split (original fc_180): above -> run2, below (moving) -> walk2.
@@ -65,6 +66,15 @@ static bool ShouldersTube(CBasePlayer *pPlayer)
 {
 	const CTSGun *gun = GetPlayerTSGun(pPlayer);
 	return gun != NULL && TS_IsRocketWeapon(gun->m_weaponType) && pPlayer->pev->fuser4 == 0.0f;
+}
+
+// H9 Strategy: he aims one of the army guns (st_aim, common/h9_aim.h).
+static bool AimsGun(CBasePlayer *pPlayer) { return (pPlayer->pev->iuser3 & h9aim::IU3_ON) != 0; }
+
+// H9: whether the standing aim with both hands is the pose at the shoulder that shoot_twohanded ends in (above), so that others see that he aims.
+static bool AtShoulder(CBasePlayer *pPlayer)
+{
+	return ShouldersTube(pPlayer) || (AimsGun(pPlayer) && 0 == strcmp(pPlayer->m_szAnimExtention, "twohanded"));
 }
 
 // ---- UpdateTimers (@0x5b37c) -----------------------------------------------------
@@ -489,7 +499,7 @@ void CTSAnimation::Animate(CBasePlayer *pPlayer, int activity)
 			strcpy(name, ducking ? "crouch_shoot_" : "shoot_");
 			strcat(name, grip);
 			// alt fire-stance "2" variant: recent stunt (leg timer) + standing + not scoped + one/two-handed
-			if (m_flLegTimer > 0.001f && !ducking && pev->fov == 0 && !ShouldersTube(pPlayer) && // (H9: "2" is a hold at the hip)
+			if (m_flLegTimer > 0.001f && !ducking && pev->fov == 0 && !AtShoulder(pPlayer) && !AimsGun(pPlayer) && // (H9: "2" is a hold at the hip)
 				(strncmp(grip, "one", 3) == 0 || strncmp(grip, "two", 3) == 0))
 			{
 				strcat(name, "2");
@@ -805,13 +815,13 @@ void CTSAnimation::Animate(CBasePlayer *pPlayer, int activity)
 		{
 			// (4) aim_ vs idle_ by (m_flAimTimer recently-raised OR fov zoomed) — state, not the button. H9: the MG42
 			// on its bipod at cover is always aimed.
-			const bool aiming = (m_flAimTimer >= 0.01f || pev->fov != 0 || mg42Mounted);
+			const bool aiming = (m_flAimTimer >= 0.01f || pev->fov != 0 || mg42Mounted || AimsGun(pPlayer));
 			if (ducking)
 				strcpy(name, aiming ? "crouch_aim_" : "duck_idle_");
 			else
 				strcpy(name, aiming ? "aim_" : "idle_");
 			strcat(name, grip);
-			if (aiming && !ducking && ShouldersTube(pPlayer))
+			if (aiming && !ducking && AtShoulder(pPlayer))
 				SetAnim(pPlayer, "shoot_twohanded", 0x12 | TSSA_SETFRAME, 255); // its last frame: from the first it would be the recoil
 			else
 				SetAnim(pPlayer, name, 0x12, 0);

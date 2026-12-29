@@ -19,6 +19,7 @@
 #include "h9_teamsel.h"
 #include "h9_teamchat.h"        // H9TeamChat_Rect
 #include "h9_stnote.h"
+#include "h9_vehicle_view.h" // H9Veh_InSeat
 #include "h9_stnote_draw.h"
 #include "h9_stkeys.h"         // the key names in the texts
 #include "h9_stnote_v2.h"      // the same in the UI v2 look (cl_h9_st_ui 1)
@@ -191,20 +192,21 @@ void PlayFor(int snd)
 	}
 }
 
-const char* const NEARBY = "st_nearby";
-
 const char* KeyOf(const char* cmd)
 {
 	return gEngfuncs.Key_LookupBinding ? gEngfuncs.Key_LookupBinding(cmd) : nullptr;
 }
 
-bool s_bF4Taken = false; // F4 was pressed and runs a command of the player's own
+bool s_bTaken[13]; // this F key was pressed and runs a command of the player's own
 
 const char* LookKey(const char* cmd, void*)
 {
 	const char* k = KeyOf(cmd);
-	if ((!k || !k[0]) && 0 == strcmp(cmd, NEARBY) && h9keys::DefaultNearby(s_bF4Taken ? "x" : "", k))
-		return "F4";
+	int n;
+	const h9keys::Own* own = h9keys::Owns(n);
+	for (int i = 0; i < n; i++)
+		if (0 == strcmp(cmd, own[i].cmd) && h9keys::IsDefault(s_bTaken[own[i].f] ? "x" : "", k))
+			return own[i].name;
 	return k;
 }
 
@@ -481,7 +483,8 @@ void DrawLeftAndCentre(const Metrics& m, float now, cmdui::Ui* ui)
 		const int w = ClampI((int)(300.0f * m.s + 0.5f), 200, MaxI(200, W * 30 / 100));
 		const int x = 10;
 		int y = H * 20 / 100;
-		bool show = true;
+		// before the countdown a side has neither credits nor zones: a panel of zeros says nothing (the vote is on its own strip)
+		bool show = s_status.pool > 0 || s_status.zonesUs > 0 || s_status.zonesThem > 0 || s_status.commander[0];
 		if (TabletFresh() && s_tabPanel.x < x + w + 6)
 			show = false;
 		int cx, cy, cw, ch;
@@ -520,6 +523,8 @@ void DrawLeftAndCentre(const Metrics& m, float now, cmdui::Ui* ui)
 // The card with the keys: over the middle's lower part, away while a window or the commander's view is up.
 void DrawHint(cmdui::Ui& ui, float now)
 {
+	if (s_cards.cur.now && now - s_cards.from > 1.0f && !H9Veh_InSeat())
+		s_cards.End(now); // a seat's keys go with the seat
 	if (const int id = s_cards.Turn(now))
 		CountHint(id);
 	if (!s_cards.Up(now) || Value(s_cvHints, 1) == 0.0f)
@@ -597,7 +602,7 @@ public:
 		Column rest = col;
 		if (KillFeedOwned())
 		{
-			const int kh = ui ? V2(*ui, m).KillRows(s_kills, col, now, LocalName()) : p.KillRows(s_kills, col, now);
+			const int kh = ui ? V2(*ui, m).KillRows(s_kills, col, now, LocalName(), H9StHud_KillPicture) : p.KillRows(s_kills, col, now);
 			rest.y += kh;
 			rest.ok = col.ok && rest.Room() >= ToastH(m, 1, true);
 		}
@@ -995,16 +1000,23 @@ void H9StNote_Init()
 }
 // ---- end H9 Strategy notices -----------------------------------------------------------------------------------------------------------------
 
-// The key of "orders to nearby AI" (st_seats.sma's st_nearby) on a Strategy map: F4 as long as the player has bound neither (h9_stkeys.h).
+// The keys some commands have on a Strategy map as long as the player has bound neither (h9_stkeys.h): F4 st_nearby (st_seats.sma), F3
+// st_designate (st_designator.sma).
 // Nothing is written into his settings. The vote strip takes F1 to F4 before this while it shows.
 bool H9StKeys_Event(bool down, int keynum, const char* binding)
 {
-	if (keynum != K_F4)
-		return false;
-	s_bF4Taken = binding && binding[0];
-	if (!H9Strategy_OnMap() || H9StTab_IsUp() || gEngfuncs.Con_IsVisible() || !h9keys::DefaultNearby(binding, KeyOf(NEARBY)))
-		return false;
-	if (down)
-		gEngfuncs.pfnServerCmd(NEARBY);
-	return true;
+	int n;
+	const h9keys::Own* own = h9keys::Owns(n);
+	for (int i = 0; i < n; i++)
+	{
+		if (keynum != K_F1 + own[i].f - 1)
+			continue;
+		s_bTaken[own[i].f] = binding && binding[0];
+		if (!H9Strategy_OnMap() || H9StTab_IsUp() || gEngfuncs.Con_IsVisible() || !h9keys::IsDefault(binding, KeyOf(own[i].cmd)))
+			return false;
+		if (down)
+			gEngfuncs.pfnServerCmd(own[i].cmd);
+		return true;
+	}
+	return false;
 }

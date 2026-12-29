@@ -71,6 +71,13 @@ stock St_CapRate(cappers, maxcap, speedup)
 	return 100 + extra * (n - 1);
 }
 
+/// Which of the four ticks (1 to 4) a zone being taken sounds with, by how far it has come (0 to 100).
+stock St_CapTick(percent)
+{
+	new step = (percent) / 25;
+	return step > 3 ? 4 : step + 1;
+}
+
 /// A zone's full hold: one capturer's work over seconds (st_zone_time, at least 1): percent times milliseconds.
 stock St_CapFull(seconds)
 {

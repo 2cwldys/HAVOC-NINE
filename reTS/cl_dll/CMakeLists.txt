@@ -186,7 +186,9 @@ target_sources(client PRIVATE
 	h9_vehflash.cpp
 	h9_hitmark.cpp
 	h9_farfire.cpp
+	h9_stmix.cpp
 	h9_aimview.cpp
+	h9_fieldgear.cpp
 	h9_stimpact.cpp
 	h9_callouts.cpp
 	h9_screencopy.cpp
@@ -467,7 +469,12 @@ target_sources(client PRIVATE
 	h9_hitmark.h
 	h9_hitmark_calc.h
 	h9_farfire.h
+	h9_stmix.h
+	h9_stmix_calc.h
 	h9_aimview.h
+	h9_bonenames.h
+	h9_fieldgear.h
+	h9_gunmotion.h
 	h9_stimpact.h
 	h9_callouts.h
 	h9_stimpact_calc.h
@@ -951,12 +958,34 @@ add_executable(farfire_test EXCLUDE_FROM_ALL
 target_include_directories(farfire_test PRIVATE .)
 set_target_properties(farfire_test PROPERTIES CXX_STANDARD 17)
 
+# Strategy's mix (h9_stmix_calc.h): what a sound is, the budget of the loud ones, the room for the radio.
+#   cmake --build <dir> --target stmix_test --config Release, then run stmix_test
+add_executable(stmix_test EXCLUDE_FROM_ALL
+	tests/stmix_test.cpp
+	h9_stmix_calc.h)
+target_include_directories(stmix_test PRIVATE .)
+set_target_properties(stmix_test PROPERTIES CXX_STANDARD 17)
+
 # Aiming with Strategy's guns (common/h9_aim.h): the table's bounds, the cone by speed and aim, when the aim ends.
 #   cmake --build <dir> --target aim_test --config Release, then run aim_test
 add_executable(aim_test EXCLUDE_FROM_ALL
 	tests/aim_test.cpp
 	../common/h9_aim.h)
 set_target_properties(aim_test PROPERTIES CXX_STANDARD 17)
+
+# How the army guns move in the hands (h9_gunmotion.h): the same at any frame rate, small, back to rest, all but still while aimed.
+#   cmake --build <dir> --target gunmotion_test --config Release, then run gunmotion_test
+add_executable(gunmotion_test EXCLUDE_FROM_ALL
+	tests/gunmotion_test.cpp
+	h9_gunmotion.h)
+set_target_properties(gunmotion_test PROPERTIES CXX_STANDARD 17)
+
+# How large the army guns' muzzle flash is on the screen (common/h9_gunflash.h).
+#   cmake --build <dir> --target gunflash_test --config Release, then run gunflash_test
+add_executable(gunflash_test EXCLUDE_FROM_ALL
+	tests/gunflash_test.cpp
+	../common/h9_gunflash.h)
+set_target_properties(gunflash_test PROPERTIES CXX_STANDARD 17)
 
 # What Strategy's surfaces are made of and how a round sounds on them (common/h9_stmaterial.h, h9_stimpact_calc.h).
 #   cmake --build <dir> --target stimpact_test --config Release, then run stimpact_test

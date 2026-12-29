@@ -24,6 +24,9 @@ void H9Veh_ApplyCamera(struct ref_params_s* pparams);
 // At an MG Tower's gun the camera is the gun's own: 0 its ring sight, 1 from behind; -1: he is at none (in_camera.cpp CL_IsThirdPerson).
 int H9Veh_TowerView();
 
+// How fast the mouse turns the view now: 1, at a vehicle's gun cl_h9_veh_sens.
+float H9Veh_MouseScale();
+
 // With every command: which line his crosshair is on, the seat's or the camera's behind the vehicle (usercmd_t::impact_position[2]).
 void H9Veh_AimToCmd(struct usercmd_s* cmd);
 

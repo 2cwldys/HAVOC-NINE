@@ -20,6 +20,7 @@
 #include "h9_vehicle_view.h"   // H9Veh_InSeat
 #include "h9_stnote.h"         // H9StNote_Status, H9StNote_Live: the side's status and what he is placing
 #include "../dlls/ts_weapon_info.h"
+#include "h9_fieldgear.h"      // H9FieldGear_Name
 #include "ms/weaponslots.h"    // MSSlots_HeldName, MSSlots_On
 #include "ms/abilityhud.h"     // MSAbilityHud_Shown
 #include "ms/implanthud.h"
@@ -75,6 +76,8 @@ const char* WeaponName(int type)
 	const s_weapon_info* tube = type == TSW_MECHROCKET ? get_weapon_info(TSW_MECHROCKET) : nullptr;
 	if (tube && tube->iClip == 1 && tube->iSalvo == 1) // Strategy's light launcher: the server told this game its numbers (ts_mechrocket.cpp)
 		return "Light Rocket";
+	if (const char* own = H9FieldGear_Name(type))
+		return own;
 	const char* held = MSSlots_HeldName(type);
 	return held ? held : (type == TSW_MELEE ? "Kung fu" : get_weapon_info((tsweapon_t)type)->pszName);
 }
@@ -296,6 +299,17 @@ void H9StHud_Bar(const H9StBarCell (*cells)[H9ST_BAR_ROWS], const int* counts, i
 			b.lift = 44.0f;
 	}
 	h9sthud::HudPainter(ui).DrawBar(b, Picture, (void*)icons);
+}
+
+bool H9StHud_KillPicture(const char* weapon, float cx, float cy, float w, float h, unsigned char r, unsigned char g, unsigned char b, int a)
+{
+	const HSPRITE* icons = gHUD.m_TSWeaponBar.Icons();
+	const int type = H9FieldGear_ByKill(weapon);
+	if (type < 0 || !icons[type])
+		return false;
+	if (a > 0)
+		Picture((void*)icons, type, cx, cy, w, h, cmdui::Rgb{r, g, b}, a);
+	return true;
 }
 
 void H9StHud_Carried(const H9StBarCell (*cells)[H9ST_BAR_ROWS], const int* counts, int heldType, const HSPRITE* icons, int level)

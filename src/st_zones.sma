@@ -68,6 +68,7 @@
 #define ZN_BLD_MAX    32      // most buildings noted in one zone
 #define ZN_SND_TAKEN  "buttons/bell1.wav"
 #define ZN_SND_LOST   "buttons/button10.wav"
+#define ZN_OWN        "h9/strategy/zone_"       // taken, lost, tick1 to tick4 (tools\strategy\match_sounds.py); played by "spk", so not precached
 
 // Engine values, spelled out so this file needs nothing beyond fakemeta.
 #define ZN_MT_NONE     0
@@ -75,7 +76,7 @@
 #define ZN_RENDER_ADD  5
 #define ZN_EF_NODRAW   128
 
-new g_cv_buildings, g_cv_time, g_cv_speedup, g_cv_maxcap, g_cv_links, g_cv_score, g_cv_tickets, g_cv_radius, g_cv_soldiers;
+new g_cv_buildings, g_cv_time, g_cv_speedup, g_cv_maxcap, g_cv_links, g_cv_score, g_cv_tickets, g_cv_radius, g_cv_soldiers, g_cv_sounds;
 
 new Float:g_zero[3];             // a zero vector for set_pev
 new bool:g_have_core = true;    // cleared by the native filter when ts_strategy or ts_matchmode is missing
@@ -187,6 +188,8 @@ public plugin_init()
 	g_cv_tickets  = register_cvar("st_zone_capture_tickets", "5");      // tickets a capture gives its side (the tickets mode only)
 	g_cv_radius   = register_cvar("st_zone_radius",          "512");    // a zone's radius where the map gives none (the core reads it at the claim)
 	g_cv_soldiers = register_cvar("st_zone_soldiers",        "1");      // 1: msscript's soldiers of a side count as capturers
+
+	g_cv_sounds   = register_cvar("st_zone_sounds",          "1");      // 1: a side hears its own zone taken or lost, and who takes one a tick a second, higher as it comes; 0: a bell and a buzzer for all
 
 	tsb_register();
 	h9vgui_init("stz");
@@ -928,7 +931,11 @@ lose(z, taker)
 	formatex(line, charsmax(line), "%s lost zone %c (%s) to %s.", sname, g_letter[z], g_name[z], tname);
 	st_notify(ST_TO_SIDE(old), ST_NK_ZONE, ST_NL_WARN, taker, "Zone lost", "", "%s", line);
 	st_notify(ST_TO_SIDE(taker), ST_NK_ZONE, ST_NL_INFO | ST_NF_GOOD, taker, "Zone broken", "", "%s", line);
-	if (g_ring[z] > 0 && pev_valid(g_ring[z]))
+	if (get_pcvar_num(g_cv_sounds))
+	{
+		tell_sound(old, "lost");
+	}
+	else if (g_ring[z] > 0 && pev_valid(g_ring[z]))
 	{
 		emit_sound(g_ring[z], CHAN_AUTO, ZN_SND_LOST, VOL_NORM, ATTN_NONE, 0, PITCH_NORM);
 	}
@@ -947,7 +954,11 @@ take(z, side, const players[], pnum)
 	g_told_prog[z] = -1;
 	st_zone_report(z, side, 0, -1);
 	paint(z);
-	if (g_ring[z] > 0 && pev_valid(g_ring[z]))
+	if (get_pcvar_num(g_cv_sounds))
+	{
+		tell_sound(side, "taken");
+	}
+	else if (g_ring[z] > 0 && pev_valid(g_ring[z]))
 	{
 		emit_sound(g_ring[z], CHAN_AUTO, ZN_SND_TAKEN, VOL_NORM, ATTN_NONE, 0, PITCH_NORM);
 	}
@@ -997,6 +1008,18 @@ take(z, side, const players[], pnum)
 	for (new foe = St_NextFoe(side, 0); foe; foe = St_NextFoe(side, foe))
 	{
 		st_notify(ST_TO_SIDE(foe), ST_NK_ZONE, ST_NL_WARN, side, "Enemy took a zone", "", "%s", line);
+	}
+}
+
+/// One of the zones' own sounds to the persons of a side.
+tell_sound(side, const what[])
+{
+	for (new id = 1; id <= get_maxplayers(); id++)
+	{
+		if (is_user_connected(id) && !is_user_bot(id) && st_side(id) == side)
+		{
+			client_cmd(id, "spk %s%s", ZN_OWN, what);
+		}
 	}
 }
 
@@ -1061,6 +1084,12 @@ bars(z, const players[], pnum)
 	{
 		return;
 	}
+	// a tick a second to those who take it, in four steps up by how far it has come
+	new tick = 0;
+	if (g_state[z] == TSB_TAKING && g_ticks % 4 == 0 && get_pcvar_num(g_cv_sounds))
+	{
+		tick = St_CapTick(taking_pct(z, g_taker[z]));
+	}
 	for (new i = 0; i < pnum; i++)
 	{
 		new id = players[i];
@@ -1073,6 +1102,10 @@ bars(z, const players[], pnum)
 		if (zone_at(p) != z)
 		{
 			continue;
+		}
+		if (tick && st_side(id) == g_taker[z])
+		{
+			client_cmd(id, "spk %stick%d", ZN_OWN, tick);
 		}
 		if (st_notify_progress(id, ST_LIVE_ZONE, ST_NK_ZONE, live, g_state[z] == TSB_TAKING ? pct * 10 : -1, 0.6, "%s", text))
 		{

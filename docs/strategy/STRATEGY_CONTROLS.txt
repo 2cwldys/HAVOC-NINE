@@ -25,7 +25,7 @@ EVERYONE, ON FOOT
   Left mouse (Teleporter)   lay the pad where its ghost lies (green)
   Hold right mouse (the side's own guns)  aim: closer view, truer fire, smaller kick, and you walk
                             (cl_h9_st_aim_toggle 1: press to aim, press again to stop); the sniper rifles: the scope
-  Hold attack2 1 s          Marksman, Recon: place a target designator mark (30 s); not while aiming a gun: bind a key to st_designate
+  Hold attack2 1 s          Marksman, Recon: place a target designator mark (30 s); not while aiming a gun: then F3
   Hold E 2 s                Officer: plant the respawn radio; Breacher: (planned) plant a charge
   Zoom key                  steps the radar range 2000, 4000, 8000
   say_team                  team chat (the [TEAM] window)
@@ -33,6 +33,8 @@ EVERYONE, ON FOOT
   N                         the full-screen map, open and close (bind h9_st_map to use another key): wheel zooms, drag moves,
                             HOME shows the whole map or where you are, a click pings or marks, ESC closes; you can keep walking
   F1 to F4                  answer the vote strip under the zones
+  F3 (no vote up)           Marksman, Recon: the target designator's mark on what you look at, at once, with any weapon in hand (a bind of
+                            your own on F3 stays; the key is under STRATEGY in the controls menu)
   F4 (no vote up)           NEARBY AI, orders to your side's bots and soldiers near you: get in my vehicle, follow me, hold
                             here, attack what I look at, help build, all out of my vehicle, back to the commander (a bind
                             of your own on F4 stays; the key is under STRATEGY in the controls menu; chat: .ai)
@@ -44,7 +46,7 @@ IN A VEHICLE
 
   Key / action     What it does
   ---------------  ------------------------------------------------------------------------
-  E (tap)          get into the free seat nearest you; again, get out
+  E (tap)          get in: the wheel if it is free or a bot has it (it moves over), else a gun, else a place; again, get out
   1 to 8           move to that seat when it is free; a bot in it changes places with you
   W, S             drive forward / back (driver)
   A, D             steer (driver)
@@ -53,7 +55,7 @@ IN A VEHICLE
   Attack, attack2  fire the seat's weapon group (first, second)
   F                cycle the seat's weapon group: first, second, both (a seat with two guns)
   Q or middle mouse  deploy / pack up the artillery (driver or gunner)
-  R                camera: the seat's eye or from behind (a helicopter defaults to behind)
+  R                camera: the seat's eye or from behind (drivers and passengers begin behind, gunners at the sight)
   G                driver: smoke, when the vehicle carries it (a helicopter: flares)
   Hold E on vehicle  its menu: Drive, Gunner, Passenger, Refit
                      also: take a bot's seat, call a crew, put the bots out
@@ -178,7 +180,10 @@ CLIENT CVARS (each player's own)
   cl_h9_st_cam_edge 1       edge pan on / off
   cl_h9_st_cam_speed 1      pan speed times (0.2 to 4)
   cl_h9_sttab 1             the Strategy window on the menu key; 0 the server's text menu
-  cl_h9_veh_chase 0         vehicle camera behind (1) or the seat's eye (0); cl_h9_heli_chase 1 for helicopters
+  cl_h9_veh_chase_drive 1   drivers and passengers: camera behind (1) or the seat's eye (0); cl_h9_heli_chase 1 for helicopters
+  cl_h9_veh_chase 0         the same for a seat with a gun
+  cl_h9_veh_follow 1        the driver's camera turns with the vehicle and comes round behind it
+  cl_h9_veh_sens 1          the mouse at a vehicle's gun, times (0.2 to 3)
   cl_h9_veh_predict 1       predict your own vehicle's movement
   cl_h9_st_chatsound 1      a soft sound on other players' chat; 2 team chat only, 0 the game's own; cl_h9_st_chatsound_volume 0.5
   cl_h9_st_uiscale 1        the size of Strategy's screens and HUD
@@ -187,6 +192,7 @@ CLIENT CVARS (each player's own)
   cl_h9_st_farfire 1        guns and blasts far away sound dull and late: the volume (0 off)
   cl_h9_st_callouts 0.8     how loud your side's voice on the radio is (0 off)
   cl_h9_st_impacts 1        rounds sound like what they strike, and snap past (0 off)
+  cl_h9_st_gunsway 1        your gun trails a turn, leans, dips on landing (0 off)
   cl_h9_st_gunfx 1          the side's own guns: larger flash, tracers (0 off)
   cl_h9_veh_dust 2          snow, sand and dirt behind vehicles; 1 half, 0 none
   cl_h9_veh_flash 1         fire and smoke at the vehicles' guns (0 off)

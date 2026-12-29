@@ -93,7 +93,7 @@
  * mixed (half and half, rounded towards soldiers). The mutants are msscript_monster_at ST_DEF_MUTANT, tagged with the zone's
  * number and leashed to its radius plus ST_DEF_LEASH; msscript_monster_at_end sends them off. The soldiers wear st_neutral_model
  * (the green soldier, models/player/soldier), and fight both teams' players and soldiers from the foes line. Each post carries
- * one rifle of st_neutral_gun, the posts taking them in turn; the map's guards.ini must name every one (gun <name>).
+ * one rifle of st_neutral_gun, the posts taking them in turn; the map's guards.ini must name every one of TS's (gun <name>), not H9's own.
  *
  * ROAMING MUTANTS (16). st_mutants 1: msscript's match mutants, st_mutant_max alive at once (at most 32), one about every
  * st_mutant_every seconds; this map's values are put back as it ends (roaming_mutants).
@@ -157,6 +157,7 @@
 #define ST_NEUTRAL        99        // the side of a post of no faction (Apollo RP's side neutral, msscript's GD_SIDE_NEUTRAL)
 #define ST_DEF_MUTANT     "mutant"  // the neutral mutant defenders' monster, as msscript_monster_at names it (the adventure's Mutant)
 #define ST_DEF_LEASH      256.0     // how far past its zone's edge a mutant defender chases (12.5)
+#define ST_DEF_GUNS "ripsaw halcyon jackal kestrel"   // st_neutral_gun: the defenders' rifles, H9's own
 #define ST_DEF_AT_MAX     48        // msscript's AT_MAX: monsters at a point alive at once (place.cpp)
 #define ST_LURK_MAX       32        // msscript's LURK_MAX: roaming mutants alive at once (lurkers.cpp)
 #define DK_SOLDIERS       0
@@ -175,6 +176,7 @@
 #define ST_VOTE_AI        9999      // the AI as a candidate, where a player's id would stand (g_vote_for)
 #define ST_AI_NAME        "AI Commander"
 
+new g_cv_vote_alone;
 new g_cv_enabled, g_cv_desc, g_cv_vote_time, g_cv_draft_time, g_cv_vote_major, g_cv_countdown, g_cv_revote_vol, g_cv_revote_time;
 new g_cv_mutiny, g_cv_mut_grace, g_cv_mut_time, g_cv_mut_ratio, g_cv_mut_cool, g_cv_mut_pcool, g_cv_mut_min, g_cv_mut_bar;
 new g_cv_start_credits, g_cv_ref_amount, g_cv_ref_tick, g_cv_ref_tickets, g_cv_ref_ticket_tick, g_cv_truck_income, g_cv_credit_cap;
@@ -192,7 +194,7 @@ new Float:g_storm_next, Float:g_storm_end;
 new Float:g_acid_next;            // the next acid rain (st_acidrain_every); it and a sandstorm share g_storm_end: one at a time
 new g_acid_every_was = -1;        // st_acidrain_every as acid_tick last saw it
 new g_cv_mutants, g_cv_mutant_max, g_cv_mutant_every;
-new g_cv_lobby_time, g_cv_lobby_min, g_cv_end_time;
+new g_cv_lobby_time, g_cv_lobby_soon, g_cv_lobby_min, g_cv_end_time;
 new Float:g_lobby_end;   // when st_lobby_time is up (2.1), set as the lobby starts
 new g_end_winner;        // the decided winner, handed to ts_matchmode after st_end_time (2.5)
 new g_end_reasons;       // and why (ST_WIN_*), for the end's line on the match bar
@@ -553,6 +555,7 @@ public plugin_init()
 	g_cv_enabled        = register_cvar("st_enabled",                "1");
 	g_cv_desc           = register_cvar("st_gamedesc",               "Strategy");
 	g_cv_vote_time      = register_cvar("st_vote_time",              "30");
+	g_cv_vote_alone     = register_cvar("st_vote_alone",             "12");    // the most of it on a side where only the AI stands; 0 the whole of it
 	g_cv_draft_time     = register_cvar("st_vote_draft_time",        "15");
 	g_cv_vote_major     = register_cvar("st_vote_majority",          "0.5");
 	g_cv_countdown      = register_cvar("st_countdown",              "10");
@@ -607,7 +610,7 @@ public plugin_init()
 	g_cv_foes           = register_cvar("st_foes",                   "1");
 	g_cv_hud            = register_cvar("st_hud",                    "1");
 	g_cv_def_count      = register_cvar("st_neutral_defenders",      "6");
-	g_cv_def_gun        = register_cvar("st_neutral_gun",            "ak47 m16 aug m4");
+	g_cv_def_gun        = register_cvar("st_neutral_gun",            ST_DEF_GUNS);
 	g_cv_def_kind       = register_cvar("st_neutral_kind",           "soldiers");
 	g_cv_def_respawn    = register_cvar("st_neutral_respawn",        "0");
 	g_cv_def_model      = register_cvar("st_neutral_model",          "soldier");
@@ -643,6 +646,7 @@ public plugin_init()
 	g_cv_mutant_max     = register_cvar("st_mutant_max",             "12");
 	g_cv_mutant_every   = register_cvar("st_mutant_every",           "20");
 	g_cv_lobby_time     = register_cvar("st_lobby_time",             "90");    // seconds of lobby before the match (2.1)
+	g_cv_lobby_soon     = register_cvar("st_lobby_soon",             "20");    // the most of it left once every human here has a side; 0 never cut
 	g_cv_lobby_min      = register_cvar("st_lobby_min_side",         "1");     // players each side needs, bots counting as fill
 	g_cv_end_time       = register_cvar("st_end_time",               "15");    // seconds a decided match is held before it is handed back
 
@@ -1872,8 +1876,11 @@ public task_vote_open()
 	for (new s = 1; s <= St_Sides(); s++)
 	{
 		open_vote(s, false);
+		if (ai_mode() != 1 || human_stands(s))   // else vote_check says that the AI commands: one line, not two
+		{
+			note(ST_TO_SIDE(s), ST_NK_VOTE, ST_NL_WARN, s, "Commander vote", "", "Vote with .vote, or stand with .volunteer");
+		}
 	}
-	note(ST_TO_ALL, ST_NK_VOTE, ST_NL_WARN, 0, "Commander vote", "", "Vote for your side's commander (.vote). Stand for it with .volunteer.");
 }
 
 /// The countdown: the pools are set as it starts (4.3, 4.4).
@@ -2243,10 +2250,30 @@ open_vote(side, bool:revote)
 	else
 	{
 		g_vote_stage[side] = VS_VOTE;
-		g_vote_end[side] = now + float(max(get_pcvar_num(revote ? g_cv_revote_time : g_cv_vote_time), 1));
+		new secs = max(get_pcvar_num(revote ? g_cv_revote_time : g_cv_vote_time), 1);
+		new alone = get_pcvar_num(g_cv_vote_alone);
+		if (!revote && alone > 0 && secs > alone && ai_mode() == 1 && ai_candidate(side) && !human_stands(side))
+		{
+			secs = alone;   // nothing to choose between: a short time to stand oneself, and the match goes on
+		}
+		g_vote_end[side] = now + float(secs);
 	}
 	clear_votes(side);
 	show_vote_menus(side);
+}
+
+/// Whether a person of the side stands for its chair.
+bool:human_stands(side)
+{
+	new maxp = get_maxplayers();
+	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
+	{
+		if (g_volunteer[id] && !g_barred[id] && is_human(id) && side_of(id) == side)
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 show_vote_menus(side)
@@ -2409,7 +2436,7 @@ vote_check(side, bool:final)
 		}
 		if (!runs)
 		{
-			note(ST_TO_SIDE(side), ST_NK_VOTE, ST_NL_WARN, side, "Commander vote", "", "Nobody is running: the AI commander takes over. To command yourself: .volunteer");
+			note(ST_TO_SIDE(side), ST_NK_VOTE, ST_NL_WARN, side, "Commander vote", "", "The AI commands. Rather you? Type .volunteer");
 		}
 	}
 	new pick = St_VotePick(votes, vol, line, n, side_humans(side), pct_of(g_cv_vote_major), final);
@@ -2702,6 +2729,11 @@ volunteer(id)
 		if (side > 0)
 		{
 			note(ST_TO_SIDE(side), ST_NK_VOTE, ST_NL_INFO, side, "Volunteer", "# stand for commander", "%s stands for commander.", name);
+			if (g_vote_stage[side] == VS_VOTE)
+			{
+				g_vote_end[side] = floatmax(g_vote_end[side], get_gametime() + 15.0);   // now there is a choice: time to make it
+				g_vote_told[side] = g_vote_end[side];
+			}
 		}
 	}
 	else
@@ -4232,11 +4264,12 @@ end_count(Float:now)
 lobby_tick(Float:now)
 {
 	new humans[ST_SIDES + 1], bots[ST_SIDES + 1];
-	new maxp = get_maxplayers();
+	new maxp = get_maxplayers(), decided = 0, undecided = 0;
 	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
 	{
 		if (!is_user_connected(id) || is_user_hltv(id))
 		{
+			undecided += (is_user_connecting(id) && !is_user_bot(id)) ? 1 : 0;
 			continue;
 		}
 		new s = side_of(id);
@@ -4249,11 +4282,22 @@ lobby_tick(Float:now)
 			else
 			{
 				humans[s]++;
+				decided++;
 			}
+		}
+		else if (!is_user_bot(id))
+		{
+			undecided++;
 		}
 	}
 	new min = get_pcvar_num(g_cv_lobby_min);
 	new left = floatround(g_lobby_end - now, floatround_ceil);
+	new soon = St_LobbyLeft(left, get_pcvar_num(g_cv_lobby_soon), decided, undecided);
+	if (soon < left)
+	{
+		left = soon;
+		g_lobby_end = now + float(soon);   // who comes in later finds it as short
+	}
 	new wait = St_LobbyWait(left, humans[1], bots[1], humans[2], bots[2], min);
 	new short_side = wait == ST_LOBBY_SIDE1 ? 1 : 2;
 	if (St_Sides() > 2)
@@ -4279,21 +4323,21 @@ lobby_tick(Float:now)
 	{
 		case ST_LOBBY_GO:
 		{
-			copy(line, charsmax(line), "STRATEGY -- THE MATCH BEGINS");
+			copy(line, charsmax(line), "THE MATCH BEGINS");
 		}
 		case ST_LOBBY_TIME:
 		{
-			formatex(line, charsmax(line), "STRATEGY LOBBY -- MATCH IN %d s", left);
+			formatex(line, charsmax(line), "THE MATCH BEGINS IN %d s", left);
 		}
 		case ST_LOBBY_HUMAN:
 		{
-			copy(line, charsmax(line), "STRATEGY LOBBY -- WAITING FOR PLAYERS");
+			copy(line, charsmax(line), "WAITING FOR SOMEBODY TO PICK A SIDE");
 		}
 		default:
 		{
 			side_name(short_side, who, charsmax(who));
 			strtoupper(who);
-			formatex(line, charsmax(line), "LOBBY -- %d MORE ON %s", max(min, 1) - (humans[short_side] + bots[short_side]), who);
+			formatex(line, charsmax(line), "%d MORE ON %s", max(min, 1) - (humans[short_side] + bots[short_side]), who);
 		}
 	}
 	tsm_hud_line(line);
@@ -4312,7 +4356,7 @@ lobby_tick(Float:now)
 lobby_bar(const line[])
 {
 	new text[96];
-	formatex(text, charsmax(text), "WARMUP -- PLAYERS HELD^n%s", line);
+	formatex(text, charsmax(text), "STRATEGY LOBBY^n%s", line);
 	new maxp = get_maxplayers();
 	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
 	{
@@ -4695,6 +4739,36 @@ bool:way_clear(id, const Float:from[3], const Float:to[3])
 	return ok;
 }
 
+/// The way a player looks as he comes in: the spawn's own, unless a wall, a building or somebody stands right before his eyes there: then the
+/// nearest turn from it with room in front, or the one with the most.
+Float:open_yaw(id, const Float:pos[3], Float:yaw)
+{
+	new const turn[] = { 0, 45, -45, 90, -90, 135, -135, 180 };
+	new Float:eye[3], Float:to[3], Float:frac, Float:most = -1.0, Float:best = yaw, tr = create_tr2();
+	eye[0] = pos[0];
+	eye[1] = pos[1];
+	eye[2] = to[2] = pos[2] + 17.0;
+	for (new i = 0; i < sizeof(turn); i++)
+	{
+		new Float:a = yaw + float(turn[i]);
+		to[0] = eye[0] + floatcos(a, degrees) * 400.0;
+		to[1] = eye[1] + floatsin(a, degrees) * 400.0;
+		engfunc(EngFunc_TraceLine, eye, to, DONT_IGNORE_MONSTERS, id, tr);
+		get_tr2(tr, TR_flFraction, frac);
+		if (frac > most)
+		{
+			most = frac;
+			best = a;
+		}
+		if (frac >= 0.75)
+		{
+			break;
+		}
+	}
+	free_tr2(tr);
+	return best;
+}
+
 /// Puts a player on a spawn point or beside it (stand_near); with no room there on a free spot of his side's base.
 place_player(id, h)
 {
@@ -4713,7 +4787,7 @@ place_player(id, h)
 	}
 	engfunc(EngFunc_SetOrigin, id, pos);
 	new Float:ang[3];
-	ang[1] = g_sp_yaw[h];
+	ang[1] = open_yaw(id, pos, g_sp_yaw[h]);
 	set_pev(id, pev_angles, ang);
 	set_pev(id, pev_v_angle, ang);
 	set_pev(id, pev_fixangle, 1);
@@ -5141,6 +5215,12 @@ neutral_gun(n, out[], len)
 {
 	new text[96], word[6][16];
 	get_pcvar_string(g_cv_def_gun, text, charsmax(text));
+	// the default names H9's own guns: TS's rifles with a game library that has none, or with them off
+	if (equali(text, ST_DEF_GUNS) && (!cvar_exists("h9_armyguns") || get_cvar_num("h9_armyguns") < 57 ||
+		(cvar_exists("h9_customweapons") && !get_cvar_num("h9_customweapons"))))
+	{
+		copy(text, charsmax(text), "ak47 m16 aug m4");
+	}
 	new count = parse(text, word[0], 15, word[1], 15, word[2], 15, word[3], 15, word[4], 15, word[5], 15);
 	if (count <= 0 || !word[0][0])
 	{
@@ -5612,6 +5692,7 @@ home_send(id, side)
 		stand_near(id, to, to);
 	}
 	engfunc(EngFunc_SetOrigin, id, to);
+	ang[1] = open_yaw(id, to, ang[1]);
 	set_pev(id, pev_angles, ang);
 	set_pev(id, pev_v_angle, ang);
 	set_pev(id, pev_fixangle, 1);

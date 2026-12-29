@@ -55,6 +55,9 @@
 #include "h9_blade_hud.h" // H9: the katana's directional fight
 
 #include "h9_farfire.h"
+#include "h9_aimview.h" // H9 Strategy: how far a gun is aimed
+#include "../common/h9_aim.h"
+#include "../common/h9_gunflash.h"
 #include <string.h>
 #include <math.h>
 
@@ -242,6 +245,22 @@ static void ArmyTracer(int idx, int weaponType, int seed, const Vector& src, con
 		gEngfuncs.pEfxAPI->R_TracerEffect(muzzle, tr.endpos);
 }
 
+// The army guns' flash for the man who fires: a size on the screen, clear of the crosshair, smaller and fainter aimed (common/h9_gunflash.h).
+extern Vector v_origin, v_angles; // view.cpp: the eye
+static float ArmyFlashScale(int weaponType, bool big, const float* pos, float* light)
+{
+	const float fov = gHUD.m_iFOV > 0 ? (float)gHUD.m_iFOV : 90.0f, now = H9Aim_Fov(fov);
+	const float t = h9flash::TanHalf(now), zoom = h9aim::Of(weaponType).zoom;
+	const float aimed = zoom > 1 ? h9aim::Clamp01((h9flash::TanHalf(fov) / t - 1) / (zoom - 1)) : 0;
+	Vector fwd, right, up, d;
+	AngleVectors(v_angles, fwd, right, up);
+	d = Vector(pos[0], pos[1], pos[2]) - v_origin;
+	const float ahead = V_max(DotProduct(d, fwd), 8.0f);
+	const float x = DotProduct(d, right) / (2 * ahead * t), y = DotProduct(d, up) / (2 * ahead * t);
+	*light = h9flash::Light(aimed);
+	return h9flash::Scale(h9flash::Width(big, sqrtf(x * x + y * y), aimed, gEngfuncs.pfnRandomFloat(-1.0f, 1.0f)), ahead, t);
+}
+
 static void EV_TSMuzzleFlare(int idx, int weaponType, int side, bool silenced)
 {
 	// ALL weapons use the same muzzle flash sprite at the gun's barrel attachment: gun_muzzle.spr when
@@ -288,20 +307,68 @@ static void EV_TSMuzzleFlare(int idx, int weaponType, int side, bool silenced)
 		const float* att0 = TS_PlayerGunAtt(idx, att); // the renderer-fed anchor cache, never cl_entity.attachment
 		pos[0] = att0[0]; pos[1] = att0[1]; pos[2] = att0[2];
 	}
-	// H9 Strategy's own guns: a larger flash, two or three frames long, each a picture and a turn of its own; another man's larger still, to
+	// H9 Strategy's own guns: a flash of a set size on the screen, two or three frames long, each a picture and a turn of its own; another man's larger still, to
 	// be found by from afar
 	const bool army = !silenced && ArmyFx(weaponType);
 	const bool big = army && (TS_IsHeavyMG(weaponType) || TS_IsHeavySniper(weaponType) || fwi->iPellets > 1);
-	const float scale = energy ? 0.75f : rocket ? 1.5f : army ? (big ? 0.85f : 0.65f) * (vmView ? 1.0f : 1.4f) : 0.5f;
+	if (army && vmView && (!ent->model || (gHUD.m_iFOV > 0 && gHUD.m_iFOV < 60)))
+		return; // through a scope, or as it comes up: his gun is not drawn, and its muzzle is where it last was
+	float light = 1.0f;
+	const float scale = energy ? 0.75f : rocket ? 1.5f : army ? (vmView ? ArmyFlashScale(weaponType, big, pos, &light) : big ? 1.19f : 0.91f) : 0.5f;
 	// A muzzle flash is a single brief pop — a very short life and NO frame-cycle (FTENT_SPRCYCLE
 	// kept it animating/visible far too long, "slow enough to walk around"). One frame, gone fast.
 	struct tempent_s* flare = gEngfuncs.pEfxAPI->R_TempSprite(pos, vec3_origin, scale, spr,
-		kRenderTransAdd, kRenderFxNoDissipation, 1.0f, energy ? 0.035f : rocket ? 0.06f : army ? 0.025f : 0.01f, 0);
+		kRenderTransAdd, kRenderFxNoDissipation, light, energy ? 0.035f : rocket ? 0.06f : army ? 0.025f : 0.01f, 0);
 	if ((energy || army) && flare != nullptr)
 	{
 		// one of the sprite's four frames, turned a random way, so that no two shots flash alike
 		flare->entity.curstate.frame = (float)gEngfuncs.pfnRandomLong(0, 3);
 		flare->entity.angles[2] = gEngfuncs.pfnRandomFloat(0.0f, 360.0f);
+	}
+}
+
+// H9 Strategy: an AI soldier (msscript) is no player and has no fire event: the gun that follows him counts his rounds in its last controller
+// (guards.cpp Cmd_Round), which no p_ model has a use for. Every entity passes the first of these each frame, drawn or not; the second comes
+// from the renderer with the gun's muzzle just worked out.
+static struct { int model, rounds; float until; } s_npcGun[2048];
+void TS_NpcGunSeen(const cl_entity_t* gun)
+{
+	if (gun->index <= 0 || gun->index >= 2048 || gun->curstate.movetype != MOVETYPE_FOLLOW)
+		return;
+	auto& g = s_npcGun[gun->index];
+	const float now = gEngfuncs.GetClientTime();
+	const int rounds = gun->curstate.controller[3];
+	if (g.model != gun->curstate.modelindex)
+		g.model = gun->curstate.modelindex, g.until = 0; // the first sight of it
+	else if (g.rounds != rounds)
+		g.until = now + 0.05f;
+	else if (g.until > now + 1)
+		g.until = 0; // another map's clock
+	g.rounds = rounds;
+}
+
+void TS_NpcGunFlash(const cl_entity_t* gun, const char* model)
+{
+	if (gun->index <= 0 || gun->index >= 2048 || s_npcGun[gun->index].until < gEngfuncs.GetClientTime() || !model)
+		return;
+	s_npcGun[gun->index].until = 0;
+	for (int t = TSW_HALCYON; t < TSW_COUNT; t++)
+	{
+		const s_weapon_info* wi = get_weapon_info((tsweapon_t)t);
+		if (!wi->pszPlayerModel || 0 != strcmp(wi->pszPlayerModel, model))
+			continue;
+		const int spr = ArmyFx(t) ? gEngfuncs.pEventAPI->EV_FindModelIndex("sprites/gun_muzzle2.spr") : 0;
+		if (spr <= 0)
+			return;
+		const bool big = TS_IsHeavyMG(t) || TS_IsHeavySniper(t) || wi->iPellets > 1;
+		float pos[3];
+		VectorCopy(gun->attachment[0], pos);
+		if (struct tempent_s* flare = gEngfuncs.pEfxAPI->R_TempSprite(pos, vec3_origin, big ? 1.19f : 0.91f, spr, kRenderTransAdd, kRenderFxNoDissipation, 1.0f, 0.025f, 0))
+		{
+			flare->entity.curstate.frame = (float)gEngfuncs.pfnRandomLong(0, 3);
+			flare->entity.angles[2] = gEngfuncs.pfnRandomFloat(0.0f, 360.0f);
+		}
+		return;
 	}
 }
 

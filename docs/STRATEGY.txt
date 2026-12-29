@@ -94,6 +94,10 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     three seconds without getting anywhere is put back where that player last stood free, or beside it; one who never stood free in this
     life goes to the nearest free place. Stuck there again within half a minute, the player is put further out each time (not run). Never anybody in a seat or a walker, in the command view, frozen, flying, or crouched where a
     crouched body fits. The server's log names each: "was stuck at".
+  * WHAT A PLAYER SEES AND HOLDS AS HE COMES IN. He looks the way the spawn point does, unless a wall, a building or somebody is
+    within 300 units before his eyes: then the nearest turn from it with room (open_yaw). A new squad of soldiers comes out
+    beside its barracks, its door last (st_squads). He holds his kit's primary gun; out of a vehicle's seat, an MG Tower or a
+    mounted gun he has back the weapon he had in his hands as he got in (mp.dll, CTSGun::Unstow).
   * Players can damage each other, and a death costs nothing (no credits). Buildings, frames and trucks
     take no damage. Nobody can build, research or spend.
   * During the lobby a human may type .volunteer (or tick "Stand for commander" in the Strategy menu) to
@@ -101,18 +105,22 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * The lobby lasts st_lobby_time (90). It goes on waiting until each side has at least st_lobby_min_side
     (1) players, its bots (st_bots) counting as the side's fill, and never fewer than one, so a match
     never starts with an empty side; and until a human is on a side (a server of bots alone waits).
+    Once every human on the server has a side (nobody still choosing, watching or connecting) at most st_lobby_soon (20)
+    seconds of it are left; 0: always the whole st_lobby_time.
   * An admin can cut the lobby short with amx_st_start (a test with bots alone too).
   * BUILT: the lobby is the match mode's warmup, and Strategy's own gate starts the match. The match mode is
     main's, unchanged: ts_strategy holds tsm_live_gate at 1 on a Strategy map (put back at the map's end) so
     its gate-off start never runs, st_loadout answers .ready in the lobby before the match mode hears it
     ("No .ready in Strategy"), and ts_strategy begins the match with amx_match_start (the match mode's own
     forced start) when its gate opens. The warmup bar (the match mode's "tsm.bar" status) says what the
-    lobby waits for, written there by ts_strategy each second of the lobby: "STRATEGY LOBBY -- MATCH IN
-    63 s", "WAITING FOR PLAYERS", "<n> MORE ON <SIDE>".
+    lobby waits for, written there by ts_strategy each second of the lobby: "STRATEGY LOBBY", then
+    "THE MATCH BEGINS IN 63 s", "WAITING FOR SOMEBODY TO PICK A SIDE", "<n> MORE ON <SIDE>". The match mode writes the same
+    line, not its own ".ready" counts, which mean nothing here.
 
 2.2 COMMANDER VOTE (the first part of the match; both sides vote at the same time)
   * Opens as the match begins (the match mode's round start, a second after the lobby ends) and runs
-    st_vote_time (30) seconds. It comes after the lobby, not in its last seconds, because the match mode
+    st_vote_time (30) seconds; on a side where only the AI commander stands at most st_vote_alone (12),
+    given back up to 15 when a player stands. It comes after the lobby, not in its last seconds, because the match mode
     sets the sides as a match begins (the bots are placed afresh, the teams are fixed for the match): a vote
     before that would elect a commander for a side he may no longer be on. Players stand with .volunteer
     in the lobby and during the vote. A
@@ -989,14 +997,25 @@ guesses.
     free to anyone on the side.
   * The enemy can never enter a side's vehicles (st_veh_steal 0).
   * Abandoned: a vehicle with nobody in it, farther than 2000 units from any teammate, for st_veh_abandon
-    (180) seconds is recycled, and the pool gets st_veh_recycle (0.25) of its cost back.
+    (180) seconds is recycled, and the pool gets st_veh_recycle (0.25) of its cost back. Built: st_factory.sma abandoned_tick (a
+    vehicle at its own base, within 1500, never is; nor the command and supply trucks; one of the base's own, 8.2.1, gives nothing back).
   * Engineers repair vehicles with E, at st_repair_rate_vehicle (25) hp a second. The Repair and Refit Depot repairs
     them faster (5.1).
 
 8.2.1 The vehicles a match starts with (st_start_vehicles; st_factory.sma)
   * When the match goes into play each side gets the vehicles named in st_start_vehicles, free and at its base, in that order: a list of
-    design names with spaces between ("buggy buggy apc" in the preset; "" for none, the plugin's own default). They count toward the caps and
-    are not given again. Before, nobody had a vehicle until a factory stood and had built one, and bots and players walked the first minutes.
+    design names with spaces between ("buggy buggy apc" in the preset; "" for none, the plugin's own default). They count toward the caps.
+    Before, nobody had a vehicle until a factory stood and had built one, and bots and players walked the first minutes.
+  * THEY COME AGAIN: each place of the list is filled again st_veh_respawn (45) seconds after its vehicle was destroyed or driven off the base
+    (further than 1500), a type other than the buggy after st_veh_respawn_heavy (180); 0 never. At most st_veh_pool (6) of them stand a side, at
+    the base and in the field together, and never past st_veh_max: a side that leaves its buggies about gets the next when one is lost or taken
+    back (8.2, Abandoned). Tanks and artillery are the factory's, as before, unless a host lists them.
+  * KEPT FOR PEOPLE: while people play on a side, st_veh_keep (1) of the buggies that stand empty at its base, and one more for each three people past
+    the first three, are driven off by no bot (h9_veh_driver <vehicle> -2), and the pool is that many larger: with the whole pool in the bots' hands
+    a person still finds his. Without people, or st_veh_keep 0, the bots take all.
+  * AIRCRAFT: st_start_air ("heli" in the preset: the transport; also gunship, up to 2) stands at the base after st_start_air_time (480) seconds of play, and
+    again as long after it was lost. It needs no Helipad and no research, but is not given with st_tech_heli (st_tech_gunship) 0 or where
+    the map does not allow it. It is kept for people as the buggies are. The Helipad (8.11) still makes the rest, and only it rearms them.
   * The AI commander uses them as any other vehicle of his side.
 
 8.3 The APC as a spawn: see 11.2.
@@ -1306,10 +1325,13 @@ guesses.
   nothing to its side's men (mp.dll change 97); the bots never take their own side's vehicles for enemies (rcbot CHANGE 33).
 
 8.10.2 The controls
-  Use key on a vehicle: the free seat nearest you. Use key again: out, beside your seat (else round the
+  Use key on a vehicle: the best seat there is for you: the wheel when it is free or a bot holds it (the bot moves over), else a gun, else a
+  place (st_veh_best_seat 1, 8.18; 0: the free seat nearest you). Use key again: out, beside your seat (else round the
   hull). 1-8: to that seat, when it is free or a bot's (8.18). Driver: W/S drive, A/D steer, jump brakes. Gunner and
-  commander: the mouse aims, attack (attack2) fires. R: the camera, your seat's eye or behind the vehicle
-  (cl_h9_veh_chase). The enemy cannot climb in (st_veh_steal 0).
+  commander: the mouse aims, attack (attack2) fires. R: the camera, your seat's eye or behind the vehicle:
+  the driver and the passengers begin behind it (cl_h9_veh_chase_drive 1), who lays a gun at its sight (cl_h9_veh_chase 0); each is remembered.
+  The driver's and the passengers' view turns with the hull, and with the mouse left alone comes round behind it while it moves
+  (cl_h9_veh_follow 1; h9_vehlook_calc.h); a gun's sight stays on what it looks at while the hull turns under it. cl_h9_veh_sens: the mouse at a gun, times. The enemy cannot climb in (st_veh_steal 0).
   With a wall behind it the camera first climbs over the hull and comes closer; with no room at all the view is the seat's until there is.
   THE GUN'S SIGHT: from every gunner's seat the eye is behind the ring sight and tips with the gun, so the ring lies round the crosshair,
   where the rounds go (h9_vehcrew_calc.h SwivelEye; test: vehcrew_test). A gun that cannot follow the look any farther (its highest,
@@ -1319,7 +1341,8 @@ guesses.
   A seated player's view is his seat's eye (rig.json's eyes; the gunner's turns with the turret) with
   his own mouse look, worked out on the client from the vehicle as it is drawn, so looking costs no
   delay. The crew's HUD: hull, the four facings' armour, the guns' readiness, the speed, the seats, a
-  crosshair and where the gun points. Every vehicle in view puffs exhaust, and raises dust at speed
+  crosshair and where the gun points; who sits in which seat; a red arc towards where a hit came from (H9VehHud's last two bytes); ON FIRE under a
+  fifth of the hull. Every vehicle in view puffs exhaust, and raises dust at speed
   (cl_h9_veh_fx). His own guns predict nothing while seated, and his movement keys reach the server only
   as the vehicle's buttons.
   PREDICTION, as built (cl_h9_veh_predict 1): the driver's keys move his vehicle on his own screen in
@@ -1492,7 +1515,7 @@ guesses.
   - The designer as an H9 VGUI window, renaming a saved design, the commander's info box in the top-down view
     showing the requests (the requests reach him as a menu and a line on his screen now), the factory
     terminal on the M map.
-  - Abandoned vehicles recycled (st_veh_abandon, st_veh_recycle); a refit that keeps the vehicle's damage.
+  - A refit that keeps the vehicle's damage.
   - AI driving: built (8.10.10). msscript soldiers in passengers' and gunners' seats (a soldier drives only).
   - The commander's away timer (3.5, st_cmd_away; driving the truck counts as being in it).
   - Helicopters (M4). The buggy, open seats, the artillery piece and the Mech walker: 8.10.11.
@@ -1678,7 +1701,9 @@ guesses.
   gun house at the rear. Seats: 1 Driver, 2 Gunner.
   - DEPLOY: Q (or the middle mouse) for its driver or gunner, or st_vehicle_act(id, "deploy"), standing still:
     st_arty_deploy (6) seconds to lower the two legs and the spade, the same to pack up; from the first moment of a
-    deploy to the end of a pack-up it cannot move (turning back halfway goes from where the legs are). Not deployed,
+    deploy to the end of a pack-up it cannot move (turning back halfway goes from where the legs are). A person at the
+    wheel who holds W or S for 0.7 s packs it up too, unless another person is at its gun, and a bot at the gun lowers the legs only 4 s after
+    the driver last held them (st_arty_drive_pack 1). Not deployed,
     the gun rests in its travel lock over the cab and cannot fire.
   - TARGET: its gunner's own aim (the point he looks at, within his sight; not the sky) or one of the side's MARKS:
     the commander's attack marks (st_arty_radar 1: not these) and
@@ -1823,6 +1848,8 @@ guesses.
     by thrust against drag: 0 to 750 in 3 s, about 1,050 flat out (the buggy does 975), 6 s to stop.
   - It weathercocks: drag is three times stronger sideways than ahead, so the flight comes round to the
     nose in a turn, and it banks into a turn at speed.
+  - SET DOWN ON A HILLSIDE (crouch, no other key, under 200 units a second over the ground): the nose or the boom may touch first; it then drops its
+    blades and takes the ground's tilt, and stands (slopes to 27 degrees tested). Before, it slid off down the hill on its belly.
   - GROUND EFFECT: within 300 units of the ground under it the rotor lifts up to 22% more; a hover 50
     units up needs an eighth less collective than one high up (0.52 against 0.60), and a descent is
     cushioned.
@@ -2012,6 +2039,22 @@ guesses.
   Tests: dlls\tests\heli_pilot_test.cpp, with the real flight model: base to zone over hills and past towers and back to the pad, round
   what is too high, a landing place among walls, none at all, a pad that is taken, the circle and its attack runs, two that meet, a
   hundred random towns (all hundred landed whole).
+8.11.9 PROPOSAL, not built: a VTOL gunship for a crew (as Battlefield 2142's)
+  * WHAT IT IS: two tilting fans in place of the rotor; a pilot, two side gunners, two riders. A team's machine, not the pilot's: slower to turn than the
+    gunship, harder, and worth most with its gunners aboard.
+  * FLIGHT: h9_heli_move.h as it is, with a third Spec beside SpecOf and GunshipSpec: the assist, the wire, the prediction and the AI pilot do not change.
+    About 1.3 times the drag up and down, half the lean (tiltForward 15), more speed at the same lean (a term along the nose while W is held:
+    the fans' tilt, one new number in the Spec, 0 for the others), yawRate two thirds. No tail rotor: no loss of yaw with the engine out.
+    The disc against walls (Tips) becomes two small ones at the fans: a list of hubs in the Spec, about 15 lines. Work: 2 to 3 days with its tests.
+  * GUNS: the pilot a nose gun with little splash; the side gunners the door guns' code with a heavier gun (Swivel rows, two more seats that lay a gun);
+    H9VehHud and the seat list carry it as they do the gunship's five guns.
+  * MODEL: one body of 6,000 to 7,000 triangles and its wreck in the vehicles' library (vehlib's paints, three sides x three damages), 2 fan bones
+    driven by the sequence, the 2 side guns on the four controllers, an open bay whose riders are seen (rig.json's eyes, exits). 3 to 4 days;
+    a rotor sound of its own (two fans) 1 day.
+  * COST IN PLAY: 1500 credits, 90 s, one a side, on the Helipad after Gunship Armament; 3200 health, armour of the APC; the same answers on the ground
+    (missiles, flares). It would also be a spawn for its own squad while hovering low: the rule 8.1 names for the transport.
+  * FIRST: the transport and the gunship must have been flown by people for some evenings; what they find goes into the same model.
+
 8.12 As built: the vehicles' shot effects (st_vfx.amxx)
   The owner: "Can the mech m60 trails also be applied to all vehicle MG trails in strategy mode, and can there be a trail from tank
   shots and smoke from the tank barrel when fired." The vehicles fire inside mp.dll (reTS h9_vehicle.cpp: FireMg, FireCannon), where
@@ -2110,9 +2153,14 @@ guesses.
   * POINT BLANK: a man or a wall between the hull and the muzzle, in the barrel's line, is hit.
 
 8.18 As built: people and bots share the seats (st_seats.amxx, include\st_seats.inc)
+  * E GETS A PERSON THE BEST SEAT (st_veh_best_seat 1): the wheel when it is free or a bot holds it, else a gun, else a place. The game library gives the
+    best free seat (h9_vehicle.cpp Use, BestFreeSeat), and in the same moment a bot in a better one changes places with him, under way too: nobody gets
+    out. The bots aboard are his crew from then on, as if called. A vehicle full of bots: a bot passenger (else the gunner) gets out for him. Never
+    a person's seat. The command truck's wheel stays the commander's: he gets its gun and is told how to become one. An aircraft's bot pilot is
+    asked by the number key 1, not by E: it may be over a roof.
   * TAKE A BOT'S SEAT (st_veh_take_bot_seat 1): the vehicle's E menu has a row for each seat a bot or soldier of your side holds. The bot
     moves to a free seat behind the wheel; with none it gets out and does not climb back for 20 seconds. Never a person's seat, never an
-    enemy's vehicle; the command truck's wheel is the commander's. With the vehicle full, a TAP of E takes a bot passenger's seat. From
+    enemy's vehicle; the command truck's wheel is the commander's. From
     another seat of the same vehicle you change places: the seat's number key (1 to 8) does it at once, as it moves you to a free one.
     A helicopter in the air puts nobody out.
   * PUT THE BOTS OUT (the same menu): every bot and soldier out.
@@ -2375,7 +2423,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     opened it each time a player waited to spawn, over the Strategy window.
   * A kit has four slots: PRIMARY, SECONDARY, GADGET and ARMOUR. Each class has a default kit, which is
     today's class line, and choices that research unlocks. Kits are free (4.3).
-  * The kit window, an H9 VGUI window, opens at the countdown, at death (for the next spawn), at an Armory
+  * The kit window, an H9 VGUI window, opens at the countdown (and goes as the match runs, unless he is choosing in it), at death (for the next spawn), at an Armory
     and on .loadout.
   * CLASSES ARE PICKED ONLY THERE (its Loadout tab). ts_matchmode's siege class menu never shows on a Strategy map, with the
     match mode as it is on main: it offers that menu only to someone on a side without a class in its record (or to anyone under
@@ -2412,55 +2460,54 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   class lines already have. [R n] means research item n unlocks it. Clips are spare clips.
 
   1  ASSAULT     100 hp, speed 1.00, no perk, no cap
-     Primary     Halcyon (54) x3 for MSR / Ripsaw (55) x3 for Ins [default]; M4A1 (5), AK47 (13) x3;
-                 M16A4 (27) x3; STEYR-AUG (15) x3; Laser Rifle (40) x3 [R11]
-     Secondary   Glock-20C (22) x2 [default]; Beretta 92F (2), Five-seveN (14), Glock-18 (1), SOCOM-MK23 (9),
-                 Desert Eagle (12), Raging Bull (31), Ruger-MK1 (28), x2 each
+     Primary     Halcyon (54) x3 for MSR / Ripsaw (55) x3 for Ins [default]; the other side's TS rifle, AK47 (13) x3 for MSR
+                 / M4A1 (5) x3 for Ins; Laser Rifle (40) x3 [R11]
+     Secondary   Warden (62) x2 [default]; Five-seveN (14) x2; Desert Eagle (12) x2
      Gadget      1 M61 frag (24) [default]; 2 frags [R4]
      Armour      none [default]; Kevlar 50 [R1]
 
   2  COMBAT ENGINEER   100 hp, perk Engineer (build, repair, resupply teammates, engineer doors)
-     Primary     Kestrel (56) x3 for MSR / Jackal (57) x3 for Ins [default]; UMP (23), PPSh-41 (39), MP5K (7) x3;
+     Primary     Kestrel (56) x3 for MSR / Jackal (57) x3 for Ins [default]; MP5K (7) x3;
                  Benelli M3 (4) x3 [R2]
-     Secondary   Glock-20C (22) x2
+     Secondary   Warden (62) x2
      Gadget      the construction kit's defences (always, 10.3); sentry turret (.turret, 5.1) [default]
                  or 3 extra spare clips for teammates (tsm_eng_clips +3); like everyone, the build tool
      Armour      none [default]; Kevlar 50 [R1]
 
   3  MARKSMAN    85 hp, no perk
-     Primary     Meridian (60) x2 for MSR / Vulture (61) x2 for Ins [default]; Barrett M82A1 (18) x2; STEYR-AUG (15) x3 [R2]
-     Secondary   Glock-20C (22) x2 [default]; Desert Eagle (12) x2
+     Primary     Meridian (60) x2 for MSR / Vulture (61) x2 for Ins [default]; STEYR-AUG (15) x3 [R2]
+     Secondary   Warden (62) x2 [default]; Desert Eagle (12) x2
      Gadget      target designator (10.3) [default]
      Armour      none [default]; Kevlar 50 [R1]
 
   4  HEAVY       200 hp, armour 50, speed 0.60, perk Regeneration
-     Primary     Monsoon (58) x2 for MSR / Mauler (59) x2 for Ins [default]; M60E3 (32) x2; Red Laser MG42 (42) x2 [R11]; rocket launcher (41), 4 in the clip
+     Primary     Monsoon (58) x2 for MSR / Mauler (59) x2 for Ins [default]; Red Laser MG42 (42) x2 [R11]; rocket launcher (41), 4 in the clip
                  and 4 spare [R3]
-     Secondary   Glock-20C (22) x2
+     Secondary   Warden (62) x2
      Gadget      1 M61 frag (24) [default]; 2 frags [R4]
      Armour      50 [default]; Heavy 100 [R1]
 
   5  BREACHER    125 hp, perk Breacher (breach doors, plant charges)
-     Primary     Breaker (63) x4 [default]; Benelli M3 (4) x4; SPAS-12 (20) x4; Mossberg 500 (26) x4; USAS-12 (11) x3
-     Secondary   Glock-20C (22) x2 [default]; Sawed-off (33) x2
+     Primary     Breaker (63) x4 [default]; SPAS-12 (20) x4; USAS-12 (11) x3
+     Secondary   Warden (62) x2 [default]; Sawed-off (33) x2
      Gadget      1 demolition charge [default]; 3 charges [R4] (10.3)
      Armour      none [default]; Kevlar 50 [R1]
 
   6  MEDIC       100 hp, perk Medic (his heal in Strategy is the medpack's: the perk's own E-heal is off, 10.3)
-     Primary     Kestrel (56) x3 for MSR / Jackal (57) x3 for Ins [default]; Glock-20C (22) x4; MP7-PDW (19) x3 [R2]; Mini-Uzi (3) x3
-     Secondary   Combat Knife (25)
+     Primary     Kestrel (56) x3 for MSR / Jackal (57) x3 for Ins [default]; MP7-PDW (19) x3 [R2]
+     Secondary   Warden (62) x2 [default]; Combat Knife (25)
      Gadget      THE MEDPACK (weapon 49, always; 10.3), outside the slots
      Armour      none [default]; Kevlar 50 [R1]
 
   7  OFFICER     100 hp, perk Officer (.follow bots, kung fu), carries the respawn radio
      Primary     Laser Rifle (40) x3 [default]; MP5SD (6) x3
-     Secondary   Glock-18 (1) x4 and Katana (34) [default]
+     Secondary   Warden (62) x3 and Katana (34) [default]
      Gadget      respawn radio (always; 11.2)
      Armour      none [default]; Kevlar 50 [R1]
 
   8  RECON       75 hp, speed 1.20, perk Recon (cloak)
-     Primary     STEYR-AUG (15) x2 [default]; MP5SD (6) x3; Laser Rifle (40) x3 [R11]
-     Secondary   Desert Eagle (12) x2 and Katana (34) [default]
+     Primary     Kestrel (56) x2 for MSR / Jackal (57) x2 for Ins [default]; MP5SD (6) x3, the silent one; Laser Rifle (40) x3 [R11]
+     Secondary   Warden (62) x2 and Katana (34) [default]
      Gadget      target designator (10.3) [default]
      Armour      none (no Kevlar: the cloak is his armour)
 
@@ -2468,17 +2515,23 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
                   turret or ammo pack, the designator or the charges. The build tool, the Medic's medpack, the
                   Officer's radio and the commander's and Engineers' construction kit are outside the slot and stay.
 
-  The Breacher's default is the Benelli M3, id 4, as ts_matchmode.cfg has it. docs\CLASSES.txt says id 9,
-  which is the SOCOM. CLASSES.txt is out of date there.
+  The first gun of every class and slot is one H9 made; at most two of TS's follow it (tested). The army guns have no silencer: the
+  MP5SD is the only silent gun of a kit.
 
-  WHAT THE BOTS CARRY. A bot takes its primary and its secondary from the same lists, only what its side's research opens,
-  the same gun for the same bot, so a side carries a mix; never the rocket launcher. A kit saved before the lists grew keeps
-  the same weapons: a Heavy who had the Red Laser MG42 has the M60E3 until Energy Weapons is done, then the MG42 again.
+  WHAT THE BOTS CARRY. A bot carries its side's own gun and the Warden, never one of TS's: those are for people. One bot in eight (by its
+  number, so the same bot keeps the same gun) takes the class's other gun of H9's once its side has researched it: the Assault's and the
+  Recon's laser rifle, the Heavy's red laser MG42. Never the rocket launcher.
+
+  AI SOLDIERS (msscript guards.cpp) of the squads and the barracks carry their side's Halcyon or Ripsaw and the Warden on a Strategy map, unless
+  msscript_soldier_weapons_msr or _ins names others.
+
+  SAVED KITS. st_loadout saves "v3:"; a "v1:" or "v2:" kit keeps each weapon that is still in the list (St_KitFromV1, St_KitFromV2), and has the
+  class's first gun for one that is not. A person who had the old first gun of a slot has the new first one.
 
 10.2a The side's own guns (ids 54 to 63; reTS ts_weapon_info.cpp, the table guns[])
   * Ten original designs, five for a side or shared, on h9_st_ maps alone (TS_IsArmyGun): the MSR's are precise and easy to hold, the
-    Insurgents' hit harder and kick more. They are a kit's default; TS's guns stay in the list as other choices. The sidearm of classes 1 to 5
-    is the Warden.
+    Insurgents' hit harder and kick more. They are a kit's default; TS's guns stay in the list as other choices. The sidearm of every
+    class is the Warden.
   * THE KICK. TS's guns throw the view up and leave it there. These throw it little and give most of it back by themselves (flKickReturn, the
     share given back; the Breaker's too).
   * THE SPREAD. Each shot of a held trigger adds more to the cone than the time to the next one takes away (0.1 a second), so a long burst
@@ -2488,8 +2541,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
       id  name      side  class                 damage  seconds a shot  kick  gives back   spread (units at 1000) after 1 / 5 / 20 rounds
       54  Halcyon   MSR   Assault                   31           0.085  0.55        0.80   3.5 /  7 / 25
       55  Ripsaw    Ins   Assault                   37           0.100  0.85        0.60   4.5 /  9 / 32
-      56  Kestrel   MSR   Engineer, Medic           21           0.066  0.40        0.80    12 / 15 / 31
-      57  Jackal    Ins   Engineer, Medic           28           0.090  0.60        0.60    14 / 18 / 38
+      56  Kestrel   MSR   Engr, Medic, Recon         21           0.066  0.40        0.80    12 / 15 / 31
+      57  Jackal    Ins   Engr, Medic, Recon         28           0.090  0.60        0.60    14 / 18 / 38
       58  Monsoon   MSR   Heavy                     29           0.092  0.50        0.75    10 / 11 / 18
       59  Mauler    Ins   Heavy                     36           0.120  0.75        0.55    12 / 13 / 20
       60  Meridian  MSR   Marksman                  92           1.000  3.00        0.80   0.5
@@ -2505,6 +2558,9 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * THE FIRE SOUNDS are mastered together (tools\strategy\gun_sounds.py, after each gun's own make_sounds.py): an open-air tail and the loudness
     of TS's guns. tools\strategy\gun_loudness.mjs measures them.
 
+  * THE FRAG, THE KATANA AND THE KNIFE (24, 34, 25) keep TS's numbers but wear H9's own models here, and the frag has its own pin,
+    lever and bounce (export-weapons/fieldgear). h9_fieldgear 0 gives TS's back at the next map; no other map ever has these.
+    They are called Frag Grenade, Field Saber and Trench Knife then (kills, the weapon bar, the kit) and have pictures of their own.
   * h9_armyguns tells the plugins the highest of these ids the game library has (63); without it the kits keep TS's guns.
   * 64 weapon ids is all the game's masks hold: another weapon needs them widened first.
 
@@ -2540,10 +2596,21 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * The vehicles' shots and blasts were 10 dB and more quieter than a rifle: tools\make-vehicle-sounds.py brings them up.
 
 10.2e Flash and tracers (client.dll ev_ts.cpp; cl_h9_st_gunfx; not yet seen in a game)
-  * The ten guns' muzzle flash is larger and lasts two or three frames, larger still on another man's gun; one round in three draws a tracer, a
+  * The ten guns' muzzle flash lasts two or three frames, and on another man's gun it is larger than TS's; one round in three draws a tracer, a
     machine gun's one in two. cl_h9_st_gunfx 0: as TS's guns.
+  * For the man who fires, the flash has a size on the SCREEN (common\h9_gunflash.h; gunflash_test): a rifle's a fifth of its height wide, a
+    machine gun's, sniper rifle's or shotgun's 0.28, 12% more or less from shot to shot, and never so wide that it reaches the
+    crosshair (0.09 at the least). Aimed it is 0.8 of that and half as bright: narrower still and the gun would hide it. Through a scope there is none. One scale for all had made it 0.35 to 0.8 of the screen's
+    height, by how near the gun's muzzle is to the eye, over the crosshair and the man fired at.
 
-10.2f Aiming (mp.dll, client.dll and pm_shared: common\h9_aim.h, the table and every rule; not yet seen in a game)
+  * An AI SOLDIER'S gun flashes the same way at its own muzzle: it has no fire event, so the gun in his hand counts his rounds in its last
+    controller (msscript guards.cpp, msscript_soldier_round), which travels with it, and the client draws a flash when the count changes.
+    No glow about his waist then, as his other weapons have.
+  * THE GUN SITS IN HIS HAND by its bone "Bip01 DX Mano", the Italian name in TS's player models. Sixteen more of the models that come with
+    the game and the zone defenders' own, "soldier", say "Bip01 R Hand", and any gun hung in the air by them: on an h9_st_ map the client
+    takes the two for the same bone (h9_bonenames.h), for soldiers and players alike.
+
+10.2f Aiming (mp.dll, client.dll and pm_shared: common\h9_aim.h, the table and every rule)
   * Before: attack2 on the Halcyon, the Ripsaw, the Kestrel and the Warden toggled TS's hold stance, which changes the arms' animations and
     nothing else; on the other four it did nothing. The two sniper rifles have scopes, which stay as they are.
   * Now attack2 HELD aims the eight others (st_aim 1). The view closes in 1.25 times in a sixth of a second (the Warden 1.2, the Breaker
@@ -2554,10 +2621,15 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     rifles, +5 the submachine guns, +14 the machine guns, +6 the Warden, +4 the Breaker. Aimed, half of that counts, and he is not that fast.
     The crosshair shows both.
   * IT ENDS with the button, a reload, a bash, another weapon, a dive, wheel, roll or wall jump (lying still where a dive ended he can aim),
-    a seat, and death; after a reload it comes back if the button is still down. cl_h9_st_aim_toggle 1 holds the button for him. TS has no
+    a seat, and death; after a reload, a bash or a draw it comes back if the button is still down. cl_h9_st_aim_toggle 1 holds the button for him. TS has no
     sprint, so there is none to end it.
   * How it travels: two bits of iuser3 (2 it can be, the server's word; 4 he does), beside the MG42's. The client predicts it from his own
-    button, pm_shared slows him on both sides alike. A bot is not given it and fires as in 10.2a.
+    button, pm_shared slows him on both sides alike.
+  * A BOT does not aim. From the hip on the move its cone opens as a person's does, times st_aim_bots.
+  * A SHOT, AIMED: the Breaker's and the Warden's own shot animations lift the gun in front of the target; while its owner aims he is shown
+    0.3 and 0.65 of that movement (the table's last column, calm; drawn so by the client, the model is as it was).
+  * THE OTHERS SEE IT: who aims stands with the gun at the shoulder (two hands: the pose shoot_twohanded ends in, as the launcher's, for the
+    Republic's own aim_twohanded is a gun at the hip; one hand: aim_onehanded; crouched: crouch_aim_*), not in the idle.
   * Seconds to kill by tools\strategy\gun_handling.mjs (standing from the hip / running from the hip / aimed; a model, for comparing):
 
                     300 units           800 units          1500 units          2500 units
@@ -2570,7 +2642,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
       Warden    .39 / .39 / .39    .49 / .70 / .39    1.3 / 3.4 / .71    4.4 /   - / 2.3
       Breaker   .31 / .38 / .23    1.4 / 1.7 / 1.3    6.5 / 7.4 / 5.8      -
 
-  * Tests: aim_test (reTS), tools\strategy\gun_handling.test.mjs. tools\strategy\aim_pose.mjs draws the eight guns as they stand aimed.
+  * Tests: aim_test (reTS), tools\strategy\gun_handling.test.mjs. tools\strategy\aim_pose.mjs draws the eight guns roughly as they stand aimed; the
+    game shows them about half a unit higher, so the table's places were set from pictures of the game itself.
 
 10.2g Rounds that strike and rounds that pass (client.dll h9_stimpact.cpp; common\h9_stmaterial.h; cl_h9_st_impacts; not yet heard in a game)
   * Before: sound\materials.txt knows none of the map's textures (and the game reads its first 512 lines only), so the whole of Rustwater was
@@ -2585,9 +2658,58 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     fired from 700 units or more away that passes within 180 snaps, louder the nearer, at the point where it passes.
   * Test: stimpact_test.
 
+10.2h The mix (client.dll h9_stmix.cpp, h9_stmix_calc.h: the table and every rule; cl_h9_st_mix)
+  * THE ENGINE adds every sound up, times `volume` (0.5 as shipped), and cuts off what is over full scale. Every shot is as loud as a file can be, so in
+    a firefight of eight guns 3.5% of the time was cut off, nothing of the radio was understood (none of 16 lines by speech recognition) and a
+    man's steps at 300 units were 22 dB under the guns.
+  * NOW (cl_h9_st_mix 1, h9_st_ maps) each sound has a gain by what it is, sorted by its file: a trim of its own; its share of a cut while the loud
+    ones together are over a budget (BUDGET 0.28 rms; it comes in 0.02 s, goes in 0.35; the own gun takes half as much of it as the others', steps and
+    the radio none); and its duck while the radio speaks (guns to a quarter). Steps of others are 5 dB up near by. A frag that lands (TS plays it at a
+    quarter) is three times as loud: it is a warning. No limit on the number of
+    voices: the budget does its work, and nothing vanishes.
+  * How: Xash3D's sound interface (HUD_GetSoundInterface, version 1) asks the client how loud each sound is. On other maps and with 0 the engine is
+    given no function and does all itself. The menu's sounds, voice chat and music do not pass here.
+  * MEASURED by tools\strategy\mix_scenes.py, which mixes scenes as the engine does (LUFS at volume 0.5, before / after; --out writes them as
+    wave files). "Heard": 0 to 1, how much of it stands over the rest in its own bands.
+
+                                     alone       firefight    beside a     a battle     the radio in   eight guns
+                                     at base     at 600       tank         3000 away    a firefight    within 300
+      all together                  -27 / -27    -6 / -12    -16 / -19    -20 / -22     -6 / -15        0 / -11
+      cut off, % of the time          0 / 0     3.5 / 0        0 / 0        0 / 0      2.9 / 0       31.5 / 0
+      own gun                                   -10 / -15                              -10 / -17       -8 / -15
+      others' guns, vehicles' guns               -8 / -15    -16 / -22    -34 / -36     -8 / -20       -1 / -14
+      far fire                      -46 / -48   -37 / -44    -39 / -43    -21 / -23    -38 / -47
+      explosions                                -14 / -19    -23 / -24                 -14 / -22      -14 / -22
+      engines                                                -21 / -24
+      impacts                                   -20 / -25                              -20 / -29
+      others' steps                 -30 / -26   -30 / -26    -28 / -27    -29 / -27    -30 / -26
+      a frag landing near                       -31 / -22                              -31 / -23
+      own steps                     -29 / -32   -29 / -34    -29 / -32                 -29 / -39
+      the radio                                                                        -21 / -19
+      ambience                      -31 / -31   -31 / -33    -31 / -32    -31 / -31    -31 / -36
+      steps heard                   .56 / .65   .02 / .14    .33 / .43    .40 / .50    .02 / .22
+      radio heard                                                                      .09 / .51
+
+    Speech recognition then has all 16 lines tried in a firefight. In the middle of one a step at 300 units is still hardly heard.
+  * cl_h9_st_mix 2 writes the budget, the gains and the radio's room to the console twice a second. Test: stmix_test.
+10.2i The match's own sounds (tools\strategy\match_sounds.py: h9\strategy\*.wav, synthesised)
+  * A BUILDING COMING DOWN has collapse.wav (the charge, steel giving way, slabs, grit; heard about 2850 units), a barricade collapse_small.wav (1250).
+    Before: one of Half-Life's explosions, twice at once.
+  * A ZONE (st_zone_sounds 1): zone_taken.wav to the side that takes it, zone_lost.wav to the side that loses it, and zone_tick1 to 4.wav once a second to
+    those who stand in it taking it, a step higher each quarter of the way (St_CapTick). Before (still so with 0): a bell and a buzzer to all.
+  * TICKETS (st_ticket_tick 1, with st_callouts 1): from a fifth of what the side began with, each second in which it loses some knocks once.
+  * THE VEHICLES' ENGINES were there: each of the five ground vehicles has an idle and a driving loop, the pitch by its speed (85 to 130), and its
+    tracks or tyres over it by speed. Not made: a change of gear, the strain of a climb.
+10.2j How the guns move in the hands (client.dll h9_gunmotion.h; cl_h9_st_gunsway)
+  * TS's guns bob as one walks and otherwise turn with the eye as if painted on it. The ten army guns trail a turn by 1.6 degrees at the most,
+    lean 1.4 degrees into a sidestep and dip on landing: a quarter of a unit for a jump, under one for the longest fall. All of it is back at
+    rest in a fraction of a second. Only the gun moves: never the view, the crosshair or where a round goes.
+  * Aimed, 0.12 of that is left, and 0.3 of the walking bob, so that the sight stays on the target.
+  * cl_h9_st_gunsway 0 to 1 is how much; 0: as TS, the bob while aiming too. Test: gunmotion_test.
+
 10.3 New gadgets
   * TARGET DESIGNATOR (Marksman, Recon): it replaces the zoom key's second use. Holding attack2 for 1
-    second (not while it aims a gun, 10.2f: then st_designate on a key) on a point within 8000 puts a MARK there for 30 seconds. The mark shows as a dot for the
+    second (not while it aims a gun, 10.2f: then st_designate, F3 while F3 has no bind and the command no key) on a point within 8000 puts a MARK there for 30 seconds. The mark shows as a dot for the
     side, and the side's artillery and the Orbital Lance can fire on it. Each player can have one mark.
   * DEMOLITION CHARGE (Breacher): hold E for 2 seconds on a building, frame, vehicle or barricade to plant
     it. It goes off st_demo_fuse (8) seconds later for st_demo_damage (600) to buildings and barricades,
@@ -2678,7 +2800,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   armed again in full (every gun's spare clips, the throwables such as frags up to the kit's count, the class
   tools, the armour), the class's health and the Medic's medpack. On walking up, and again every
   st_loadout_resupply (30) seconds while the player stays; the cooldown is the player's, so walking away and
-  back does not refill sooner. The note says what came back ("Armory: restocked M4A1 x3, Glock-20C x2, 1 frag;
+  back does not refill sooner. The note says what came back ("Armory: restocked Halcyon x3, Warden x2, 1 frag;
   health and armour. Again in 30 s."). Gadget charges of the match mode's own pieces (the Engineer's turret)
   are not refilled here (owner, 2026-12-21; STRATEGY_FIX_LOG #25).
 
@@ -2845,8 +2967,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
 12.5 Neutral defenders (SETTLED in intent; the numbers are first guesses)
   * At the countdown, every FIELD zone gets st_neutral_defenders (6) neutral defenders, of the kind
     st_neutral_kind says:
-      soldiers  (the default) msscript soldiers on no side, with rifles (st_neutral_gun, one a post in turn: AK47,
-                M16A4, AUG, M4A1; a pistol behind it)
+      soldiers  (the default) msscript soldiers on no side, with rifles (st_neutral_gun, one a post in turn: Ripsaw,
+                Halcyon, Jackal, Kestrel; the Warden behind it)
       mutants   msscript mutants (lurkers)
       mixed     half and half, rounded towards soldiers
     BASE zones never get defenders. A map can change the count or the kind for one zone (20.2).
@@ -3272,7 +3394,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     stands, a building; within 4000 units and no farther than the haze lets a player see. Only while a manned artillery piece of its side
     reaches the place, never with anybody or anything of its side within 600 units of it (the shell's reach and its spread), two marks of
     bots a side at once. The mark stays 30 seconds; it goes earlier when its target is destroyed or 400 units away, or its own side comes near.
-  * A PERSON holds attack2 on a point for a second (not aiming a gun with it, 10.2f), or uses st_designate (10.3). His mark stays until its time is over.
+  * A PERSON holds attack2 on a point for a second (not aiming a gun with it, 10.2f), or uses st_designate, F3 (10.3). His mark stays until its time is over.
   * It is one of the side's eight marks (kind "order", which sends no unit anywhere) and never takes another mark's place; the AI commander's
     own are slots 0 to 2, the designator's 3 to 7 (the last first; the AI commander's fire plan, 3.8, takes the first free one from 3 on).
   * THE BOT AT THE GUN: until now it fired as soon as its side had any mark, at wherever it happened to look. Now it is given a mark once a
@@ -3660,7 +3782,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     short the older toasts collapse to one row each, then "+N more (st_notices)". Designed at 1920x1080 and scaled from the screen's
     height (2560x1440, 1280x720 and 800x600 tested); the text is the HUD font, never scaled. The look is a set of style tokens
     (h9_stnote_draw.h Style). With cl_h9_st_ui 1 (the default: Strategy's UI v2) they are drawn through the command UI instead
-    (h9_stnote_v2.h over h9_cmdui.h and h9_cmdui_kit.h, client.dll item 243): the toast 420 x 66 (42 without its detail), 10 apart,
+    (h9_stnote_v2.h over h9_cmdui.h and h9_cmdui_kit.h, client.dll item 243): the toast 420 x 66 (88 when its detail takes two rows, 42 without it), 10 apart,
     chamfered, a wash of its level's colour (info purple, warning amber, alert red with a halo, good news green), the side's rail, a
     line icon, the title in Orbitron, the detail in Rajdhani, the count in Share Tech Mono, a segmented life bar; the kill feed's rows
     40 tall with the weapon's icon, "KILLED YOU" and "TEAM KILL" tags, an orange frame for your own kill; the live bars on plates;
@@ -3701,6 +3823,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   X text calls a Strategy map can still reach and what carries each (15.10c).
 
 15.10d The kill feed on a Strategy map (client.dll item 242, mp.dll change 130)
+  Between the names stands the weapon's own picture, that of the weapon bar, found by the name in the notice; a thing without one has an icon.
   With cl_h9_st_notices 1 on a Strategy map, TS's kill feed (DeathNotice) draws nothing; the notices draw it instead, as compact rows at
   the top of their column under the radar (the notices stand under it, never over it): the killer in his side's colour, a vehicle's
   icon before a vehicle's weapon, the weapon's name (amber "team kill" for a team kill), a red skull for a headshot, the victim in his
@@ -3745,6 +3868,9 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   gfx/vgui/h9_sides/sides.txt gives model and emblem by the side's tag.
   Keys: 1 to n the sides; with two, 3 spectate and 4 auto-assign; with three or four, 5 and 6; 0 close. "Full" counts against
   the smallest other side. Auto-assign takes the smallest side, of equals the one with the fewest people.
+  ENTER is auto-assign ("PICK FOR ME", lit while the mouse is on nothing). The server's welcome text (MOTD) no longer comes over
+  the window at a join: it is not shown by itself on these maps. cl_h9_st_motd 1 shows it, and the window comes once it is
+  closed; the motd command shows it at any time.
   How to change a team's name, tag, colour, icon and soldier (a map's mapconfigs\<map>.cfg; "" leaves the game's own):
     tsm_team1_name_h9 "Iron League"   tsm_team1_tag_h9 "IRL"   st_side1_color "200 120 40"
     st_side1_emblem "irl"             st_side1_picture "irl_soldier"                             (side 2: the same with 2)
@@ -4064,7 +4190,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   (1500 units; 4000 in its first 10 seconds): St_GoalCost and St_GoalChanges. Only what his side knows is told.
   THE HINTS (st_hints 1). A card with the keys the first times something comes up: each seat of a vehicle, the command truck for one who does not
   command, the goal's marker, a zone's ring, buildings that keep a zone, a wounded man (Medic), something damaged (Engineer), a frame, a launcher in
-  hand and an enemy vehicle in sight, no rounds left, a free vehicle near while the goal is far, the menu key, the commander's chair. The
+  hand and an enemy vehicle in sight, no rounds left, a free vehicle near while the goal is far, aiming, the target designator, the menu key, the
+  commander's chair, how a match by tickets is won. The
   keys are the player's own. Two to four times each and never again, over maps: his game counts them (cl_h9_st_hints_seen; "" begins anew).
   cl_h9_st_hints 0: none. While they are on, the game library's own line at a seat goes only to games that show no hints (h9_veh_seat_notice 2, set
   by st_guide), and the AI commander's "Suggestion" (3.8) only to those without a goal.
@@ -4097,6 +4224,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * The message: H9StNote op 19, byte voice, byte event, byte letter (1 = A, 0 none).
   * THE LINES are files, sound\h9\strategy\radio\<voice>_<event>_<letter>.wav (zones A to L; a farther one is "a zone") and <voice>_<event><n>.wav,
     played by the client, not precached. tools\strategy\radio_lines.py speaks them with the shipped Kokoro helper (h9tts) and puts them through a radio.
+    Every clip has the same loudness, -15 LUFS by BS.1770's measure (the tool's LEVEL), whoever speaks. The words are those that offline speech
+    recognition hears right in that voice (OTHERWISE holds the exceptions).
     A new line: the tool's LINES, h9_callouts.cpp's table, a run of the tool. Test: tools\strategy\st_callouts.test.mjs.
 
 16. BOTS, MSSCRIPT SOLDIERS AND MUTANTS
@@ -4167,6 +4296,7 @@ countdown.
   st_lobby_min_side            1      players (bots count as fill) each side needs before the lobby   live
                                       ends; never fewer than 1
   st_vote_time                 30     seconds of commander voting, as the match begins                next
+  st_vote_alone                12     the most of it where only the AI stands; 0 = the whole of it    next
   st_vote_majority             0.5    more than this share of a side's humans wins the vote at once;  live
                                       0 = the vote always runs its time
   st_vote_draft_time           15     extra seconds when nobody volunteered                           next
@@ -4351,8 +4481,15 @@ countdown.
   st_vehicles                  1      0: the plugins spawn and track no vehicle (8.10)                live
   st_veh_wreck                 60     seconds a wreck stays (8.1)                                     live
   st_veh_crew_dies             1      1: everyone aboard dies with the vehicle; 0: put out (8.1)      live
-  st_veh_abandon               180    seconds before an abandoned vehicle is recycled                 live
-  st_veh_recycle               0.25   refund for a recycled vehicle                                   live
+  st_veh_abandon               180    seconds before an abandoned vehicle is recycled (0 never)       live
+  st_veh_recycle               0.25   refund for a recycled vehicle the side paid for                 live
+  st_veh_best_seat             1      E gives a person the wheel, else a gun; 0 the nearest seat      live
+  st_veh_respawn               45     seconds until a buggy of the base stands there again (8.2.1)    live
+  st_veh_respawn_heavy         180    the same for the others of st_start_vehicles; 0 never           live
+  st_veh_pool                  6      the most of the base's own vehicles a side has standing         live
+  st_veh_keep                  1      buggies at the base kept from the bots for people               live
+  st_start_air                 ""     aircraft at the base (the preset: heli)                         live
+  st_start_air_time            480    seconds of play until it stands there, and again                live
   st_veh_custom                1      vehicle designs on; 0 = stock designs only (8.9)                live
   st_veh_heavy_max             2      heavy tanks per side, inside the tank cap of 4                  live
   st_veh_build_slot            3      extra build seconds for each filled weapon slot                 live
@@ -4372,6 +4509,8 @@ countdown.
   st_vdmg_bullet_armour        0.10   bullet damage to armoured vehicles                              live
   st_vdmg_bullet_light         0.5    bullet damage to the buggy and transport helicopter             live
   st_arty_deploy               6      seconds to deploy the artillery                                 live
+  st_veh_ai_men_reach          2000   how far an AI gunner's MG shoots at men (3500 at the rest)      live
+  st_arty_drive_pack           1      W or S held by a person at the wheel packs it up                live
   st_arty_min                  2000   artillery minimum range                                         live
   st_arty_max                  10000  artillery maximum range                                         live
   st_arty_damage               300    artillery shell damage                                          live
@@ -4417,8 +4556,10 @@ countdown.
   st_base_respawn              1      before play (vote, countdown) a side respawns at its base,      live
                                       barracks or not; 0: the barracks rule holds from the vote on
   st_aim                       1      attack2 aims the army guns, and running from the hip widens them (10.2f)         live
+  st_aim_bots                  1      the share of a running person's wider cone a running bot has (10.2f)            live
   st_hitmark                   1      a person's hits on the enemy are told to his game (10.2c)       live
   st_callouts                  1      the side's voice tells its persons what matters (15.12)         live
+  st_ticket_tick               1      each ticket lost while few are left is heard (10.2i)            live
   st_respawn_wave              25     seconds between waves                                           live
   st_forcewave                 1      the commander's forced wave (11.3b); 0 off                      live
   st_forcewave_cost            500    its price from the pool                                         live
@@ -4474,10 +4615,11 @@ countdown.
   st_zone_speedup              0.5    extra speed for each extra capturer                             live
   st_zone_maxcap               6      most capturers that count                                       live
   st_zone_buildings            1      enemy buildings in a zone first (12.2): 2 not barricades, 0 base    live
+  st_zone_sounds               1      a side's own zone sounds, a tick while one is taken (10.2i); 0 a bell for all   live
   st_zone_links                1      zones can be taken only along links                             live
   st_zone_score                5      scoreboard points per capturer                                  live
   st_neutral_defenders         6      neutral defenders in each field zone at the countdown; 0 = none next
-  st_neutral_gun  ak47 m16 aug m4     their rifles, one a post in turn (guards.ini names each)         next
+  st_neutral_gun  ripsaw halcyon jackal kestrel  their rifles, one a post in turn (guards.ini names TS's)  next
   st_neutral_kind              soldiers  soldiers, mutants or mixed (12.5)                            next
   st_neutral_respawn           0      seconds an empty neutral zone waits to get its defenders back;  live
                                       0 = never
@@ -4592,9 +4734,15 @@ countdown.
   cl_h9_st_aim_toggle          0      aiming (10.2f): 0 hold attack2, 1 press it on and off
   cl_h9_st_aim_sens            1      the mouse while aiming, times what the closer view asks for
   cl_h9_st_farfire             1      guns and explosions far away have their own dull, late sound: its volume, 0 off (10.2d)
+  cl_h9_st_mix                 1      loud sounds share a budget and make room for the radio (10.2h); 0 the engine's plain sum, 2 tells its state
   cl_h9_st_callouts            0.8    how loud the side's voice on the radio is, 0 off (15.12)
   cl_h9_st_impacts             1      rounds sound like what they strike, spark on machines, snap past (10.2g)
+  cl_h9_st_gunsway             1      how much the ten guns trail a turn, lean and dip in the hands, 0 to 1 (10.2j)
   cl_h9_st_gunfx               1      the ten guns' larger flash and tracers (10.2e)
+  cl_h9_veh_chase_drive        1      the driver's and passengers' view: 1 from behind, 0 the seat's eye (8.10.2)
+  cl_h9_veh_chase              0      the same for who lays a gun
+  cl_h9_veh_follow             1      the driver's view turns with the vehicle and comes round behind it
+  cl_h9_veh_sens               1      the mouse at a vehicle's gun, times (0.2 to 3)
   cl_h9_veh_dust               2      what the wheels throw up (8.12)
   cl_h9_veh_flash              1      the fire and smoke at the vehicles' guns (8.12)
   cl_h9_veh_crew               1      the people in the vehicles' open seats are drawn (8.1)
@@ -4609,6 +4757,8 @@ countdown.
   cl_h9_st_notices_max         3      the notices on show at once (1 to 6)
   cl_h9_st_hints               1      the hints with the keys the first times something comes up (15.11); 0 none
   cl_h9_st_hints_seen          ""     how often each was shown, kept by the game; "" begins anew
+  cl_h9_st_hitlines            0      1: a line at the bottom left for each hit given and taken ("You hit the ... for 21 damage")
+  cl_h9_st_motd                0      1: the server's welcome text by itself at a join, before the side window (15.10g)
   cl_h9_st_simple              1      a plain soldier's screen without the commander's business (15.11); 0 everything
 
 18.10c Bots (st_bots.amxx; all live)

@@ -17,7 +17,7 @@ namespace
 {
 const int PAD = 3;         // around each glyph in the atlas: room for its halo
 const int ATLAS_W = 512;
-const int MAX_ATLASES = 48;
+const int MAX_ATLASES = 96; // a face at a size each; a Strategy match with every window seen takes more than 48
 
 // the glyph a byte stands for: Latin-1, with the middle dot drawn as the bullet where the face has no dot
 int CodeFor(const stbtt_fontinfo& f, unsigned char c)
@@ -153,7 +153,14 @@ Atlas* Ui::AtlasFor(int face, int px)
 		if (a->face == face && a->px == px)
 			return a->tex ? a : nullptr;
 	if ((int)atlases.size() >= MAX_ATLASES)
-		return nullptr;
+	{
+		// no room for one more: the same face at the size nearest to it, not the engine's own small letters
+		Atlas* best = nullptr;
+		for (Atlas* a : atlases)
+			if (a->face == face && a->tex && (!best || abs(a->px - px) < abs(best->px - px)))
+				best = a;
+		return best;
+	}
 	std::vector<uint8_t> ttf;
 	char path[96];
 	snprintf(path, sizeof(path), "resource/fonts/h9ui/%s", FaceFile(face));

@@ -87,7 +87,7 @@ MODE AND FLOW
   st_gamedesc "Strategy"  the browser and Discord name
   st_sides 2              sides a match may have, 2 to 4, with a base on the map for each; read as the map loads. See "Three and four sides"
                           below. st_sides_play is written by the plugin: the sides in play. Do not set it
-  st_lobby_time 90, st_lobby_min_side 1, st_vote_time 30, st_vote_draft_time 15, st_vote_majority 0.5, st_countdown 10,
+  st_lobby_time 90, st_lobby_soon 20, st_lobby_min_side 1, st_vote_time 30, st_vote_alone 12, st_vote_draft_time 15, st_vote_majority 0.5, st_countdown 10,
   st_end_time 15
 
 COMMANDER AND MUTINY
@@ -170,6 +170,8 @@ THE ENGINEER'S SENTRY (st_sentry.amxx; STRATEGY.txt 5.1 and 18.5)
 VEHICLES AND THE LANCE
   st_vehicles 1 (0: no vehicles), st_factory 1, st_veh_custom 1 (0: stock designs only), st_veh_max 12, st_veh_scale 4,
   st_veh_queue 3, st_veh_steal 0, st_veh_crew_dies 1, st_veh_wreck 60, st_veh_abandon 180, st_veh_request_time 120
+  free at the base: st_start_vehicles "buggy buggy apc", again after st_veh_respawn 45 (buggies) and st_veh_respawn_heavy 180, at most st_veh_pool 6 a side;
+  st_veh_keep 1 buggy (more with more people) kept from the bots for people; st_start_air "heli" after st_start_air_time 480 seconds. st_veh_best_seat 1: E gives a person the wheel
   who buys: st_factory_who 0 (anyone of a side orders a library design at his factory; 1: the commander alone, the others .request),
   st_factory_per_player 1, st_factory_cooldown 45, st_factory_reach 400, st_factory_custom_approve 1, st_factory_refit_approve 1
   (1: the commander approves a custom design / a dearer refit; 0: the player orders it himself)
@@ -241,7 +243,7 @@ BOT DUTIES AND GADGETS (duties, designator, satchel and launcher on, the rest of
 ZONES AND WINNING
   st_zone_radius 512, st_zone_time 30, st_zone_speedup 0.5, st_zone_maxcap 6, st_zone_links 1, st_zone_score 5
   st_zone_soldiers 1 (AI soldiers of a side capture too)
-  st_neutral_defenders 6, st_neutral_gun "ak47 m16 aug m4", st_neutral_kind soldiers (soldiers | mutants | mixed), st_neutral_respawn 0, st_neutral_model
+  st_neutral_defenders 6, st_neutral_gun "ripsaw halcyon jackal kestrel", st_neutral_kind soldiers (soldiers | mutants | mixed), st_neutral_respawn 0, st_neutral_model
   st_win_mode 1 (by tickets; 0 total victory): st_match_tickets 60, st_match_tickets_perplayer 4, st_match_death 1,
   st_match_bleed 2 (a minute for each zone behind), st_match_bleed_after 180 seconds, st_match_time 30 minutes
   Total victory only (st_win_mode 0): st_win_nodes 1, st_win_truck 1, st_win_zones 1, st_win_buildings 1, st_win_hold 60, st_timelimit 0 (minutes)
@@ -256,7 +258,7 @@ AI, MUTANTS AND THE SCREEN
   st_acidrain_every 0 (a map's mapconfig turns acid rain on: minutes between), st_acidrain_for 3
 
 Client cvars (each player's): cl_h9_st_ui (the new look), cl_h9_st_uiscale, cl_h9_st_markers, cl_h9_st_radar, cl_h9_st_radar_range, cl_h9_teamchat_global, cl_h9_st_cam_*,
-cl_h9_sttab, cl_h9_veh_chase, cl_h9_heli_chase, cl_h9_veh_predict, cl_h9_veh_lerp.
+cl_h9_sttab, cl_h9_veh_chase, cl_h9_veh_chase_drive, cl_h9_veh_follow, cl_h9_veh_sens, cl_h9_heli_chase, cl_h9_veh_predict, cl_h9_veh_lerp.
 
 Choose a win condition for your crowd. By tickets (st_win_mode 1, the default) a match ends within st_match_time minutes; more
 tickets, or a smaller st_match_bleed, make it longer. The four goals of st_win_mode 0 together make a long match (90 minutes to 3

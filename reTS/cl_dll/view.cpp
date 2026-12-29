@@ -271,11 +271,21 @@ float V_CalcBob(struct ref_params_s* pparams)
 			s_bobOffset[i] = (float)(side * pparams->right[i] * 0.3 + pparams->forward[i] * forwardScale + up * pparams->up[i] * 0.11);
 		s_bobPitch = up * pitchScale * 0.25f;
 	}
+	// H9 Strategy: aimed, an army gun swings less about its place at rest, and its sight stays on the target (h9_aimview.cpp)
+	const float share = H9Aim_Bob();
+	if (share < 1.0f)
+	{
+		for (int i = 0; i < 3; i++)
+		{
+			const float rest = pparams->forward[i] * 0.75f;
+			s_bobOffset[i] = rest + (s_bobOffset[i] - rest) * share;
+		}
+	}
 	s_bobOffset[0] *= grip;
 	s_bobOffset[1] *= grip;
-	s_bobOffset[2] = (float)((0.5 - s_bobAmp * 0.65) + s_bobOffset[2]) * grip;
+	s_bobOffset[2] = (float)((0.5 - s_bobAmp * 0.65 * share) + s_bobOffset[2]) * grip;
 	V_SmoothBobHeight(s_bobOffset, pparams);
-	return s_bobAmp;
+	return s_bobAmp * share;
 }
 
 /*
@@ -1127,6 +1137,7 @@ void V_CalcNormalRefdef(struct ref_params_s* pparams)
 
 	// H9 Strategy: an aimed gun comes to the middle (h9_aimview.cpp)
 	H9Aim_Gun(view->origin, pparams->forward, pparams->right, pparams->up);
+	H9Aim_Motion(view->origin, view->angles, pparams->forward, pparams->right, pparams->up, pparams->cl_viewangles, pparams->simvel, 0 != pparams->onground, 0 != pparams->paused ? 0.0f : pparams->frametime);
 
 	// pushing the view origin down off of the same X/Z plane as the ent's origin will give the
 	// gun a very nice 'shifting' effect when the player looks up/down. If there is a problem
@@ -2209,6 +2220,11 @@ void DLLEXPORT V_CalcRefdef(struct ref_params_s* pparams)
 	// H9 Strategy: a vehicle seat's view, his seat's eye with his own mouse look (nothing out of a seat; h9_vehicle_view.cpp)
 	if (0 == pparams->intermission && 0 == pparams->spectator && 0 == g_iUser1)
 		H9Veh_ApplyCamera(pparams);
+	if (pparams->nextView == 0)
+	{
+		extern void H9Mix_View(const float* origin, const float* angles, int entity);
+		H9Mix_View(pparams->vieworg, pparams->viewangles, pparams->viewentity); // H9 Strategy: where he hears from (h9_stmix.cpp)
+	}
 
 	// The screen fade, set every frame (client.dll 0x10069bd0..0x10069e1e): the slow motion tint while
 	// cl_slowfade is not 0 and the slow factor is under 1, alpha (1 - slow) x 50, else nothing; while the

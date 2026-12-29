@@ -31,6 +31,7 @@
 #include <st_factory>
 #include <st_duty>
 #include <st_guide>
+#include <st_kits>
 #include <h9_uinfo>
 
 #define PLUGIN  "ST Guide"
@@ -50,6 +51,7 @@
 #define GD_ORDER     2
 #define GD_ATZONE    4
 #define GD_TITLE     48
+#define GD_CAN_AIM   2         // in a living player's iuser3: attack2 aims the gun in his hands (reTS common/h9_aim.h IU3_CAN)
 #define GD_LINE      56
 
 // a goal's key: what it is about. The same key is the same goal, whatever is said of it
@@ -80,6 +82,7 @@ new p_id;                                 // whom it is for
 
 // the hints
 new g_times[GD_IDS][ST_HINT_KINDS + 1], Float:g_shown[GD_IDS][ST_HINT_KINDS + 1], Float:g_card[GD_IDS];
+new Float:g_came[GD_IDS], Float:g_play_from;   // when he connected; when the match's play began, 0 while it is not on
 new g_seat_hint[GD_IDS], g_gun[GD_IDS], Float:g_spawned[GD_IDS], bool:g_was_alive[GD_IDS];
 
 // a side's things, once a second
@@ -183,6 +186,7 @@ public client_putinserver(id)
 		return;
 	}
 	drop(id);
+	g_came[id] = get_gametime();
 	g_told[id] = false;
 	g_changes[id] = 0;
 	g_seat_hint[id] = 0;
@@ -876,8 +880,8 @@ choose(id, side, Float:now)
 		b_src = ST_GS_HERE;
 		b_ent = b_flags = 0;
 		b_at = Float:{0.0, 0.0, 0.0};
-		copy(b_title, charsmax(b_title), "Pick a spawn point");
-		copy(b_line, charsmax(b_line), "click one, or press its number");
+		copy(b_title, charsmax(b_title), "You come back by yourself");
+		copy(b_line, charsmax(b_line), "or choose where below");
 		if (g_key[id] != b_key || g_kind[id] != b_kind)
 		{
 			take(id, now, 0);
@@ -1040,7 +1044,14 @@ public st_vehicle_crew(ent, id, seat, bool:in)
 {
 	if (id >= 1 && id < GD_IDS && id <= g_maxplayers)
 	{
-		g_seat_hint[id] = in ? seat : 0;
+		if (in)
+		{
+			g_seat_hint[id] = seat;
+		}
+		else if (!st_vehicle_seat(id))   // the seat left may be told after the seat taken
+		{
+			g_seat_hint[id] = 0;
+		}
 	}
 }
 
@@ -1075,7 +1086,8 @@ seat_hint(id, side, Float:now)
 	if (type == ST_VEH_ARTY && role != ST_ROLE_PASSENGER)
 	{
 		formatex(title, charsmax(title), "Artillery: %s", role == ST_ROLE_DRIVER ? "driver" : "gunner");
-		hint(id, ST_HINT_ARTY, now, title, role == ST_ROLE_DRIVER ? "{q} lowers its legs: it fires only so, standing   [2] the gun   {c} camera   {u} out"
+		// two cards: whoever goes from the wheel to the gun is told the gun's keys at once
+		hint(id, role == ST_ROLE_DRIVER ? ST_HINT_ARTY : ST_HINT_GUNNER, now, title, role == ST_ROLE_DRIVER ? "{q} legs down: it fires only standing on them   [2] the gun   {c} camera   {u} out"
 			: "{q} lowers its legs   {a} fires   {A} next mark of your side   [1] the wheel   {u} out");
 		return;
 	}
@@ -1135,6 +1147,12 @@ hints_for(id, side, Float:now)
 	{
 		return;
 	}
+	// ts_strategy says this to everybody as the play begins: here for whoever came after that
+	if (g_card[id] > 0.0 && g_came[id] > g_play_from && st_win_rules() == ST_RULES_SCORE
+		&& hint(id, ST_HINT_WIN, now, "How to win", "Run the enemy out of tickets: hold more zones than they do. Or destroy their Command Truck and every Barracks."))
+	{
+		return;
+	}
 	// his hands: a gun that had rounds and has none; a launcher and something to shoot it at
 	new clip, ammo, mode, extra, w = ts_getuserwpn(id, clip, ammo, mode, extra);
 	if (w > 0 && w == g_gun[id] && clip <= 0 && ammo <= 0
@@ -1161,6 +1179,15 @@ hints_for(id, side, Float:now)
 				}
 			}
 		}
+	}
+	if ((pev(id, pev_iuser3) & GD_CAN_AIM) && hint(id, ST_HINT_AIM, now, "Aim your gun", "Hold {A}: closer view, truer rounds, less kick. You walk while you do. Firing at a run is for close by."))
+	{
+		return;
+	}
+	if (now - g_spawned[id] > 20.0 && st_kit_gadget(id) == ST_GADGET_DESIGNATOR && get_cvar_num("st_designator") > 0
+		&& hint(id, ST_HINT_MARK, now, "You can mark targets", "Look at an enemy building or vehicle and press {g}: your side's artillery and the Orbital Lance can fire at the mark."))
+	{
+		return;
 	}
 	new kind = g_kind[id], Float:d = kind != ST_GOAL_NONE && (g_flags[id] & GD_PLACE) ? flat(o, g_at[id]) : 99999.0;
 	if (g_src[id] == ST_GS_HERE && kind == ST_GOAL_CAPTURE
@@ -1224,6 +1251,7 @@ public tick()
 	new goals = get_pcvar_num(g_cv_goal), bool:hints = get_pcvar_num(g_cv_hints) > 0;
 	if ((goals <= 0 && !hints) || !playing())
 	{
+		g_play_from = 0.0;
 		if (g_turn != -1)
 		{
 			g_turn = -1;
@@ -1240,6 +1268,10 @@ public tick()
 		return;
 	}
 	new Float:now = get_gametime();
+	if (g_play_from <= 0.0)
+	{
+		g_play_from = now;
+	}
 	g_turn = (g_turn + 1) % 10;
 	holders();
 	if (g_turn == 0)

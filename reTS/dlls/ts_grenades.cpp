@@ -93,12 +93,20 @@ public:
 	void EXPORT BounceTouch(CBaseEntity *pOther);
 };
 
+bool H9FieldGear_Own(int weapon); // h9_sentrykit.cpp
+
 void CTSGrenade::Precache()
 {
 	PRECACHE_SOUND("weapons/grenbounce1.wav");
 	PRECACHE_SOUND("weapons/grenbounce2.wav");
 	PRECACHE_SOUND("weapons/grenbounce3.wav");
 	PRECACHE_SOUND("weapons/grenbounce4.wav");
+	if (H9FieldGear_Own(TSW_M61))
+	{
+		PRECACHE_SOUND("h9/frag/bounce1.wav"); // H9: Strategy's own frag (export-weapons/fieldgear)
+		PRECACHE_SOUND("h9/frag/bounce2.wav");
+		PRECACHE_SOUND("h9/frag/bounce3.wav");
+	}
 }
 
 void CTSGrenade::BounceTouch(CBaseEntity *pOther)
@@ -109,7 +117,8 @@ void CTSGrenade::BounceTouch(CBaseEntity *pOther)
 		static const char *const snd[4] = {
 			"weapons/grenbounce1.wav", "weapons/grenbounce2.wav",
 			"weapons/grenbounce3.wav", "weapons/grenbounce4.wav" };
-		EMIT_SOUND_DYN(ENT(pev), CHAN_VOICE, snd[RANDOM_LONG(0, 3)], 0.25f, 0.8f, 0, 100);
+		static const char *const own[3] = {"h9/frag/bounce1.wav", "h9/frag/bounce2.wav", "h9/frag/bounce3.wav"};
+		EMIT_SOUND_DYN(ENT(pev), CHAN_VOICE, H9FieldGear_Own(TSW_M61) ? own[RANDOM_LONG(0, 2)] : snd[RANDOM_LONG(0, 3)], 0.25f, 0.8f, 0, 100);
 	}
 	else
 	{
@@ -409,7 +418,7 @@ void CM61Grenade::Spawn()
 {
 	CTSPhysicObject::Spawn();   // slow-motion physics base init
 	CTSGrenade::Precache();     // grenbounce{1..4}.wav
-	SET_MODEL(ENT(pev), "models/w_m61.mdl"); // precached via PrecacheAllTSWeapons
+	SET_MODEL(ENT(pev), get_weapon_info(TSW_M61)->pszWorldModel); // models/w_m61.mdl, Strategy's own on its maps; precached via PrecacheAllTSWeapons
 	pev->movetype = MOVETYPE_BOUNCE;
 	pev->solid = SOLID_BBOX;
 	pev->gravity = 0.75f;
@@ -574,9 +583,9 @@ void CTSKnife::Spawn()
 	pev->gravity = Gravity();   // 0.75 knife / 0.3 sealknife / 0.85 katana
 	pev->friction = 0.8f;       // RE pev+0x120 = 0x3f4ccccd
 	pev->fuser1 = 1.0f;         // TS timescale init (RE @0x6dca4) — feeds the EMIT_SOUND_DYN slow-pitch
-	const char *mdl = (m_knifeType == TSW_KATANA) ? "models/w_katana.mdl"
+	const char *mdl = (m_knifeType == TSW_KATANA) ? get_weapon_info(TSW_KATANA)->pszWorldModel // models/w_katana.mdl, w_knife.mdl; H9: Strategy's own on its maps
 		: (m_knifeType == TSW_SEALKNIFE) ? "models/w_sealknife.mdl"
-		: "models/w_knife.mdl";
+		: get_weapon_info(TSW_KNIFE)->pszWorldModel;
 	SET_MODEL(ENT(pev), (char *)mdl); // precached at map load (PrecacheAllTSWeapons)
 	UTIL_SetSize(pev, Vector(0, 0, 0), Vector(0, 0, 0)); // a point hull (RE SetSize zero,zero)
 	// (angles/roll-90/avelocity spin are set by the THROWER after CreateKnife — KnifeFire -1300,
@@ -798,9 +807,9 @@ char *CTSKnife::GetDescription()
 {
 	switch (m_knifeType)
 	{
-	case TSW_KNIFE:     return (char *)"Throwing Combat Knife";
+	case TSW_KNIFE:     return (char *)(H9FieldGear_Own(TSW_KNIFE) ? "Throwing Trench Knife" : "Throwing Combat Knife");
 	case TSW_SEALKNIFE: return (char *)"Throwing Seal Knife";
-	case TSW_KATANA:    return (char *)"Throwing Katana";
+	case TSW_KATANA:    return (char *)(H9FieldGear_Own(TSW_KATANA) ? "Throwing Field Saber" : "Throwing Katana");
 	default:            return (char *)"";
 	}
 }
