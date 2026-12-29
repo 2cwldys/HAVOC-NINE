@@ -3315,6 +3315,7 @@ public:
 
 	// Round what was built in the way on Strategy's maps (rcbot-patch CHANGE 63, bot.cpp, DETOURS; bot_detour.h has the rule)
 	Vector Detour(const Vector& vTo);
+	int DetourStuck();   // CHANGE 64
 
 	detour::State m_Detour;
 

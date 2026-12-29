@@ -517,8 +517,8 @@ seats_of(ent, type, crew, &bots, &guns)
 {
 	bots = 0;
 	guns = 0;
-	new Float:v[3];
-	pev(ent, pev_velocity, v);
+	new Float:speed;
+	pev(ent, pev_fuser2, speed);   // a vehicle's pev_velocity is always 0
 	for (new s = 1; s <= g_count[type]; s++)
 	{
 		new role = St_VehSeatRole(type, s);
@@ -527,7 +527,7 @@ seats_of(ent, type, crew, &bots, &guns)
 			guns |= 1 << (s - 1);
 		}
 		new p = holder(ent, s, crew);
-		if (p > 0 ? is_user_bot(p) != 0 : (p < 0 && (s > 1 || vector_length(v) < 60.0)))
+		if (p > 0 ? is_user_bot(p) != 0 : (p < 0 && (s > 1 || floatabs(speed) < 60.0)))
 		{
 			bots |= 1 << (s - 1);
 		}

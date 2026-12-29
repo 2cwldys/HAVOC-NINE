@@ -767,7 +767,7 @@ namespace
 
 		if (!bVehicle && std::strcmp(STRING(pEnt->v.classname), "st_building") != 0 && std::strcmp(STRING(pEnt->v.classname), "turret") != 0)
 			return false;
-		if (bVehicle && pEnt->v.velocity.Length2D() > 40.0f)
+		if (bVehicle && std::fabs(pEnt->v.fuser2) > 40.0f)   // its speed; its velocity is always 0 (CHANGE 64)
 			return false;
 
 		return pEnt->v.absmax.z - pBot->v.absmin.z > around::HOP && pEnt->v.absmin.z < pBot->v.absmax.z;
@@ -15228,6 +15228,13 @@ Vector CBot::Detour(const Vector& vTo)
 		detour::Spot out = to;
 		int iShut[6], nShut = 0, iCorner = -1;
 
+		// the corners it could not get past a moment ago (CHANGE 64)
+		for (int i = 0; i < n * 4 && nShut < 5; i++)
+		{
+			if (detour::isShut(s, detour::corner(b[i / 4], i % 4), fNow))
+				iShut[nShut++] = i;
+		}
+
 		while (n > 0 && detour::way(b, n, from, to, iShut, nShut, out, iCorner) && iCorner >= 0 && nShut < 6)
 		{
 			TraceResult tr;
@@ -15294,6 +15301,39 @@ Vector CBot::Detour(const Vector& vTo)
 	}
 
 	return vGo;
+}
+
+// It does not get on (CHANGE 64): 0 at none of the boxes it walks round, 1 at one, which no jump helps against, 2 at one on its way round a corner:
+// that corner is shut for a while, and it goes the other way.
+int CBot::DetourStuck()
+{
+	const float fNow = gpGlobals->time;
+
+	if (!gBotGlobals.IsMod(MOD_TS) || !StratOn() || IsRoamer() || !IsAlive() || CVAR_GET_FLOAT("rcbot_st_detour") <= 0.0f)
+		return 0;
+
+	const detour::Spot me = { pev->origin.x, pev->origin.y };
+	bool bAt = false;
+
+	for (int i = 0; i < g_nUnderBoxes && !bAt; i++)
+	{
+		detour::Box q;
+
+		for (int k = 0; k < 3; k++)
+		{
+			q.lo[k] = g_vUnderLow[i][k];
+			q.hi[k] = g_vUnderHigh[i][k];
+		}
+		bAt = q.hi[2] > pev->absmin.z + detour::JUMPED && q.lo[2] < pev->absmin.z + detour::TALL && detour::within(q, me, detour::AT);
+	}
+
+	if (!bAt)
+		return 0;
+	if (!m_Detour.round || m_Detour.until <= fNow - 1.0f)
+		return 1;
+
+	detour::shut(m_Detour, { m_Detour.to[0], m_Detour.to[1] }, fNow);
+	return 2;
 }
 
 bool CBot::BurstHold(const float fDist)
@@ -23494,7 +23534,7 @@ void CBot::CheckStuck()
 			{
 				UnSetLadderAngleAndMovement();
 			}
-			else if (!gBotGlobals.IsMod(MOD_TS) || !StratOn() || !StratStuckAt(m_pEdict)) // jump (maybe hit an obstacle)
+			else if (!gBotGlobals.IsMod(MOD_TS) || !StratOn() || (!StratStuckAt(m_pEdict) && DetourStuck() == 0)) // jump (maybe hit an obstacle)
 				JumpAndDuck();   // CHANGE 58: never at a building or a vehicle in Strategy
 
 			if (IsSkulk())
@@ -23554,11 +23594,14 @@ void CBot::CheckStuck()
 	}
 	else if (m_fStuckTime + 1.0f < gpGlobals->time)
 	{
-		if (iCurrentClimbState == BOT_CLIMB_NONE && gBotGlobals.IsMod(MOD_TS) && StratOn() && StratStuckAt(m_pEdict))
-			m_fStuckTime = gpGlobals->time;   // the other way round now (CHANGE 58)
+		const bool bStrat = iCurrentClimbState == BOT_CLIMB_NONE && gBotGlobals.IsMod(MOD_TS) && StratOn();
+		const int iDetour = bStrat ? DetourStuck() : 0;
+
+		if (iDetour == 2 || (bStrat && StratStuckAt(m_pEdict)))
+			m_fStuckTime = gpGlobals->time;   // the other way round now (CHANGE 58, 64)
 		else
 		{
-			if (iCurrentClimbState == BOT_CLIMB_NONE)
+			if (iCurrentClimbState == BOT_CLIMB_NONE && iDetour == 0)
 				JumpAndDuck();
 
 			gotStuck();

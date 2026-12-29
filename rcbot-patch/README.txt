@@ -88,6 +88,7 @@ with this install -- with additive changes:
  33. Strategy: bots walk round buildings, stand to fire at the body they see, and burst by the army guns' spread (see CHANGE 63)
  34. Strategy: a bot of a player's squad stands at a place of its own about him and shoots first at whom he shoots at (see CHANGE 65)
  35. Strategy with the infantry's own movement (st_move 1): no stunts; a sprint on the way, a crouch to fire, lying down at a post (see CHANGE 66)
+ 36. Strategy: a vehicle that moves is not walked round as a parked one, and no bot jumps at a building on its way round it (see CHANGE 64)
 
 Win32, MetaMod Release, MSVC v145.
 
@@ -1750,6 +1751,8 @@ Bursts were not measured in a fight: bots hit too seldom beyond 768 units for a 
 0 each: as before.
 
 ===============================================================================
+CHANGE 62: STRATEGY -- ITS OWN GUNS, AND AIM BEFORE FIRE (rcbot-ts-armyguns.patch)
+===============================================================================
 
     hand::isArmyGun, isGun, isPistol, State::gun, look (bot_hand.h); mech::isGun, gunBeside (bot_mech.h); fight::worthRounds, reachOf, settleWithin,
     turnDivisor, lead, GUNS (bot_fight.h); CBot::FindEnemy, AimSettled, StratAims, the look at an enemy, CoverHeavyGun (bot.cpp); rcbot_st_aim (dll.cpp,
@@ -1910,8 +1913,23 @@ nearer than 120 until there are 160 between them, still firing (bot_fight.h Apar
 one far from its player is doing. A path is given up when it no longer leads to the player, or belongs to the order before (objplan::followPathStale,
 ObjUpkeep): paths were walked to their end first, so a follower passed his player at 230 units and ran on 4300 to where he had been.
 
-CHANGE 62: STRATEGY -- ITS OWN GUNS, AND AIM BEFORE FIRE (rcbot-ts-armyguns.patch)
-========================================================================
+===============================================================================
+CHANGE 64: STRATEGY -- A VEHICLE'S SPEED, AND NO JUMP ON THE WAY ROUND (rcbot-ts-ways.patch)
+===============================================================================
+
+    bot.cpp (StratRoundThing; CBot::DetourStuck, Detour, CheckStuck); detour::corner, isShut, shut, AT, JUMPED (bot_detour.h)
+
+1. CHANGE 58 goes round a vehicle only when it stands, and asked its velocity. That is always 0 for mp.dll's vehicles, so a moving one counted as
+   parked. The speed is in pev->fuser2.
+2. A bot that did not get on beside a building jumped at it although CHANGE 63 walks round: the stuck code asked CHANGE 58 alone, which knows only
+   what is right ahead. In a match of 7 minutes with 48 bots 297 of those jumps were at a building or a parked vehicle. It asks for the boxes of
+   CHANGE 63 as well now. At one there is no jump; and on its way round a corner that corner is shut for 8 seconds, and it goes the other way.
+All on Strategy's maps alone, and 2 only while rcbot_st_detour is on.
+
+Tested: test_bot_detour.cpp (319 checks), 0 failed. One match each of 48 bots on h9_st_rustwater, 7 minutes, before and after: 297 and 87 times
+a bot did not get on beside a building or a parked vehicle; before, each was a jump, after, none (by the code; the matches differ in other changes
+too). Not tried with real players.
+
 ===============================================================================
 REBUILDING
 ===============================================================================
@@ -1973,15 +1991,16 @@ REBUILDING
     git apply rcbot-ts-hatch.patch
     git apply rcbot-ts-exposed.patch
     git apply rcbot-ts-armyguns.patch
-    git apply rcbot-ts-squad.patch          (CHANGE 65; not in the shipped DLL yet)
+    git apply rcbot-ts-ways.patch
+    git apply rcbot-ts-squad.patch          (CHANGE 65's first part; not in the shipped DLL; made before CHANGE 64)
     MSBuild dlls\HPB_bot.vcxproj /t:Rebuild /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The fifty-three together give, file for file, the source in src\;
+In this order. The fifty-four without rcbot-ts-squad.patch give, file for file, the source in src\ but for CHANGES 65 and 66;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
-apply those to the working tree, without --index (all fifty-three applied to the working
+apply those to the working tree, without --index (all fifty-four applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of all fifty-three, CHANGE 61 included.
+the build of all fifty-four, CHANGE 64 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).

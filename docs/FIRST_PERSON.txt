@@ -26,7 +26,7 @@ third person or in a rally car.
     h9_customhands 2          hand-made sets: gloves and sleeves in the colour of your side
     h9_customhands 0          TS 3.0's own hands
 
-On a Strategy map your side's forearm guard is painted over those sleeves with 1: a pale plate with a blue light for the MSR, a
+On a Strategy map your side's forearm guard is painted over those sleeves with 1: a gunmetal plate with a small blue light for the MSR, a
 rusted green one for the Insurgents.
 
 With 1 your game makes the pictures itself the first time you wear a model, and keeps them beside it:

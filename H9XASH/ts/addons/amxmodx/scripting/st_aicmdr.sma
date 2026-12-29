@@ -314,6 +314,7 @@ new g_paid[ST_SIDES + 1][SA_COSTS], g_paidrich[ST_SIDES + 1][SA_COSTS], g_paidmi
 new Float:g_hplace[SA_ENTS][2], Float:g_hlast[SA_ENTS], g_htimes[SA_ENTS];   // where it hung last, when, and how often there
 new Float:g_hsince[SA_ENTS], bool:g_hsaid[SA_ENTS], g_hangs[ST_SIDES + 1];   // since when a unit has not got on, and how many did not for 20 s
 // vehicles
+new Float:g_vbat[ST_VEH_MAX + 1], Float:g_vbfrom[ST_VEH_MAX + 1][3], g_vbmove[ST_VEH_MAX + 1];   // held at the base with a driver: since when, where, how often it was set down elsewhere (veh_holds)
 new Float:g_vman[ST_VEH_MAX + 1], Float:g_vfrom[ST_VEH_MAX + 1][3], bool:g_vaway[ST_VEH_MAX + 1], g_vtold[ST_VEH_MAX + 1];   // standing at the base with a driver: since when, where, gone, lines told (veh_stand)
 new Float:g_vsince[ST_VEH_MAX + 1], g_vent[ST_VEH_MAX + 1], bool:g_vrep[ST_VEH_MAX + 1], Float:g_vheld[ST_VEH_MAX + 1];
 new g_vn[ST_SIDES + 1], g_vforce[ST_SIDES + 1];
@@ -3681,6 +3682,10 @@ bool:site_open(side, w, const Float:at[3], Float:yaw, try)
 		p = at;
 		p[0] += floatcos(yaw, degrees) * float(ST_FACTORY_PAD);
 		p[1] += floatsin(yaw, degrees) * float(ST_FACTORY_PAD);
+		if (try <= 60 && !pad_room(p, yaw))
+		{
+			return false;   // a wall right in front of it: its vehicles would stand between the two for ever (a cramped base: they roll out sideways)
+		}
 		pn = drive_ways(p, SA_F_BASE + foe_of(side) - 1, way, 0, SA_PADWAY);
 		// not back through its own walls: a pad that looks away from the gate
 		for (new i = 0; i < pn; i++)
@@ -4687,7 +4692,7 @@ vehicle_pilot(veh)
 	return floatround(v[0]);
 }
 
-/// The bots in a vehicle get out (and its driver, when that is meant): they are free men then. A soldier at the wheel stays with it.
+/// The bots in a vehicle get out (and its driver, when that is meant, an AI soldier too): they are free men then.
 crew_leaves(side, veh, bool:driver)
 {
 	for (new i = 0; i < g_un[side]; i++)
@@ -4701,6 +4706,17 @@ crew_leaves(side, veh, bool:driver)
 		g_ride[e] = 0;
 		g_vleft[side]++;
 		set_role(e, SA_R_FREE);
+	}
+	new bool:human, drv = driver ? driver_of(side, veh, human) : 0;
+	if (drv > g_maxplayers && pev_valid(drv))
+	{
+		new Float:at[3];
+		pev(veh, pev_origin, at);
+		if (order_to(drv, ST_ORDER_RELEASE, at) == ST_ORDER_GIVEN)   // (st_units puts him out beside it)
+		{
+			g_vleft[side]++;
+			set_role(drv, SA_R_FREE);
+		}
 	}
 }
 
@@ -5155,6 +5171,8 @@ vehicle_job(side, Float:now)
 			g_vbest[h] = 999999.0;
 			g_vaside[h] = g_vrepoff[h] = 0.0;
 			g_vout[h] = 0;
+			g_vbat[h] = 0.0;
+			g_vbmove[h] = 0;
 			g_vgun[h] = 0.0;
 			g_ast[h] = ST_AIR_READY;
 			g_asince[h] = now;
@@ -5187,6 +5205,10 @@ vehicle_job(side, Float:now)
 			continue;   // else a player's to use
 		}
 		new bool:human, drv = driver_of(side, ent, human);
+		if (!drv || human)
+		{
+			g_vbat[h] = 0.0;
+		}
 		if (human && (!drv || (drv <= g_maxplayers && st_seat_busy(drv))))
 		{
 			continue;   // a person's, at its wheel or with a crew he called: never touched. Where he only rides, its driver goes on with his job
@@ -5258,6 +5280,10 @@ vehicle_job(side, Float:now)
 				crew_leaves(side, ent, true);
 				continue;
 			}
+		}
+		if (veh_holds(side, h, ent, type, drv, at, human, rep, now))
+		{
+			continue;
 		}
 		if (!oldplan(side) && veh_jam(side, h, ent, drv, at, now))
 		{
@@ -5627,6 +5653,167 @@ make_way(side, ent, const Float:at[3], Float:now)
 	{
 		ailog(side, "vehicle %d cannot get on at %.0f %.0f: %d of its own men step aside", ent, at[0], at[1], n);
 	}
+}
+
+/// How far a vehicle could go from a place in a direction before the world stops it (up to 800); 0 in a wall.
+veh_free(const Float:at[3], Float:yaw)
+{
+	new Float:a[3], Float:b[3], Float:frac;
+	a = at;
+	a[2] += 80.0;
+	b = a;
+	b[0] += floatcos(yaw, degrees) * 800.0;
+	b[1] += floatsin(yaw, degrees) * 800.0;
+	engfunc(EngFunc_TraceHull, a, b, IGNORE_MONSTERS, HULL_LARGE, 0, 0);
+	get_tr2(0, TR_flFraction, frac);
+	return get_tr2(0, TR_StartSolid) ? 0 : floatround(frac * 800.0);
+}
+
+/// The floor under a place, no more than 100 below it or above it: false where there is none.
+bool:veh_floor(const Float:at[3], Float:out[3])
+{
+	new Float:a[3], Float:b[3], Float:frac;
+	a = at;
+	a[2] += 100.0;
+	b = at;
+	b[2] -= 100.0;
+	engfunc(EngFunc_TraceLine, a, b, IGNORE_MONSTERS, 0, 0);
+	get_tr2(0, TR_flFraction, frac);
+	get_tr2(0, TR_vecEndPos, out);
+	return frac < 1.0 && !get_tr2(0, TR_StartSolid);
+}
+
+/// Whether a factory that looks along yaw has a pad its vehicles can drive off: open ahead and to a side, and no drop in front of it.
+bool:pad_room(const Float:pad[3], Float:yaw)
+{
+	new Float:p[3], Float:q[3], Float:end[3];
+	if (!veh_floor(pad, p) || !StAp_PadRoom(veh_free(p, yaw), max(veh_free(p, yaw + 90.0), veh_free(p, yaw - 90.0))))
+	{
+		return false;
+	}
+	q = p;
+	q[0] += floatcos(yaw, degrees) * 330.0;
+	q[1] += floatsin(yaw, degrees) * 330.0;
+	return veh_floor(q, end);
+}
+
+/// A free place of the base for a vehicle that cannot get away: the nearest point of the net with room all round it, off buildings, vehicles and men,
+/// from where there is a way to the enemy. (It keeps its heading, which is reTS's own: room all round it.) false: none.
+bool:veh_spot(side, veh, const Float:at[3], Float:out[3])
+{
+	new f = SA_F_BASE + foe_of(side) - 1, list[ST_VEH_MAX], bool:found = false, Float:bd = 1800.0;
+	if (!g_net || !g_fready[f])
+	{
+		return false;
+	}
+	new vn = st_vehicle_list(0, list, ST_VEH_MAX, true), most = min(st_building_max(), ST_MAX_BUILDINGS);
+	for (new n = 1; n <= g_nn; n++)
+	{
+		new Float:p[3], Float:o[3], Float:d, bool:clear = true;
+		node_at(n, p);
+		d = flat(p, at);
+		if (d < 350.0 || d >= bd || g_field[f][n] < 1 || flat(p, g_hpos[side]) > SA_HOME || !veh_floor(p, o))
+		{
+			continue;
+		}
+		p = o;
+		for (new b = 0; b <= most && clear; b++)
+		{
+			new bs, ent = st_truck_ent(side), kind, bool:alive = true, bool:ready;
+			if ((b && !st_building_info(b, bs, ent, kind, alive, ready)) || !alive || ent <= 0 || !pev_valid(ent))
+			{
+				continue;
+			}
+			new Float:low[3], Float:high[3];
+			pev(ent, pev_absmin, low);
+			pev(ent, pev_absmax, high);
+			clear = p[0] < low[0] - 260.0 || p[0] > high[0] + 260.0 || p[1] < low[1] - 260.0 || p[1] > high[1] + 260.0;
+		}
+		for (new i = 0; i < vn && clear; i++)
+		{
+			if (list[i] != veh && pev_valid(list[i]))
+			{
+				pev(list[i], pev_origin, o);
+				clear = flat(o, p) > 360.0;
+			}
+		}
+		for (new i = 1; i <= g_maxplayers && clear; i++)
+		{
+			if (is_user_alive(i) && !st_vehicle_seat(i))
+			{
+				pev(i, pev_origin, o);
+				clear = flat(o, p) > (is_user_bot(i) ? 260.0 : 600.0);
+			}
+		}
+		for (new i = 0; i < g_un[side] && clear; i++)
+		{
+			if (g_ul[side][i] > g_maxplayers && pev_valid(g_ul[side][i]))
+			{
+				pev(g_ul[side][i], pev_origin, o);
+				clear = flat(o, p) > 260.0;
+			}
+		}
+		for (new k = 0; k < 8 && clear; k++)
+		{
+			clear = veh_free(p, 45.0 * float(k)) >= 260;
+		}
+		if (clear)
+		{
+			found = true;
+			bd = d;
+			out = p;
+		}
+	}
+	if (!found)
+	{
+		return false;
+	}
+	out[2] += 4.0;
+	return true;
+}
+
+/// The last resort, whatever holds it: a vehicle that does not get away from one place of its base with somebody at its wheel is set down on a free
+/// place there, twice; then its crew gets out and nobody takes it for a while. Never a person's. true: its crew is out.
+bool:veh_holds(side, h, ent, type, drv, const Float:at[3], bool:human, bool:mending, Float:now)
+{
+	new bool:off = flat(at, g_vbfrom[h]) > 400.0;
+	if (off || g_vbat[h] <= 0.0 || type == ST_VEH_ARTY || flat(at, g_hpos[side]) > SA_HOME)
+	{
+		if (off)
+		{
+			g_vbmove[h] = 0;   // it got away by itself
+		}
+		g_vbat[h] = now;
+		g_vbfrom[h] = at;
+		return false;
+	}
+	new s, order, Float:pt[3], groups, stood = floatround(now - g_vbat[h]);
+	new bool:sent = st_unit_info(drv, s, order, pt, groups) && order != ST_ORDER_NONE && order != ST_ORDER_HOLD && flat(pt, at) > 700.0;
+	new does = StAp_BaseHold(stood, sent, human || human_near(side, at, 600.0) || taken_up(drv), foes_near(side, at, SA_VREACH), mending, g_vbmove[h]);
+	if (!does)
+	{
+		return false;
+	}
+	new Float:to[3];
+	if (does == 1 && veh_spot(side, ent, at, to))
+	{
+		engfunc(EngFunc_SetOrigin, ent, to);
+		g_vbmove[h]++;
+		g_vbat[h] = g_vstill[h] = g_vgain[h] = now;
+		g_vbfrom[h] = to;
+		g_vwas[h] = to;
+		g_vjam[h] = 0;
+		g_vaside[h] = 0.0;
+		g_onext[drv] = 0.0;
+		ailog(side, "vehicle %d (type %d) has not got away from %.0f %.0f for %d s (pilot %d): set down at %.0f %.0f, time %d", ent, type, at[0], at[1], stood, vehicle_pilot(ent), to[0], to[1], g_vbmove[h]);
+		return false;
+	}
+	g_vheld[h] = now + 360.0;
+	g_vbat[h] = 0.0;
+	g_vstill[h] = now;
+	ailog(side, "vehicle %d (type %d) held its crew at %.0f %.0f for %d s (pilot %d, %s): out, and nobody takes it for a while", ent, type, at[0], at[1], stood, vehicle_pilot(ent), sent ? "sent" : "no job");
+	crew_leaves(side, ent, true);
+	return true;
 }
 
 /// How long a vehicle stands at the base with somebody at its wheel, and what for: into the log as it leaves, and each half minute it does not.
