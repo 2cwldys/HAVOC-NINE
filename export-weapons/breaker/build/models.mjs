@@ -1,10 +1,13 @@
-// The S-12 Breaker's v_, p_ and w_ models on the M3's (../../smartpistol/build/smartgun.mjs says how).
+// The S-12 Breaker's v_, p_ and w_ models on the M3's (../../smartpistol/build/smartgun.mjs says how), then its
+// own first-person animations (anims.mjs, played by ../../../tools/viewanim).
 //   node models.mjs [--models <folder with v_/p_/w_m3.mdl>] [--src <folder>] [--out <folder>] [--previews <folder>]
 // The M3's w_ gun is another mesh than its p_ gun, so smartgun's fit of one onto the other finds nothing: the floor model is laid
 // here by the donor's own directions (muzzle, top), length, middle and lowest point.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { buildGun, argsOf } from "../../smartpistol/build/smartgun.mjs";
+import { applyClips } from "../../../tools/viewanim/apply.mjs";
+import { gunDef, CLIPS } from "./anims.mjs";
 import {
   readMdl, clearModel, posed, apply34, inverse34, HANDS, setModelName, unpng, rgbOf, indexed, png, sheet,
 } from "../../../SMAK/src/index.mjs";
@@ -71,4 +74,5 @@ mkdirSync(here("../ts/sprites/weapons"), { recursive: true });   // hudsprite.mj
 const facts = buildGun(gun, dirs);
 facts.w = layOnFloor();
 facts.bytes.w = facts.w.bytes;
+facts.anims = applyClips(`${dirs.out}/v_breaker.mdl`, { gun: "m3", gunDef, clips: CLIPS }).bytes;
 console.log(JSON.stringify(facts));

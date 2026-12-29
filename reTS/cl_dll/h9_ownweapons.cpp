@@ -96,7 +96,7 @@ static const H9StockVm s_stock[] =
 	{"h9/v_meridian.mdl", 919484, 0xC6211C106A5563B5ULL},   // Strategy's army guns (export-weapons/meridian)
 	{"h9/v_vulture.mdl", 889476, 0xB6EB6143A2EF2A0AULL},   // Strategy's army guns (export-weapons/vulture)
 	{"h9/v_warden.mdl", 1011644, 0xB410817852B41097ULL},   // Strategy's army guns (export-weapons/warden)
-	{"h9/v_breaker.mdl", 1003144, 0x8B2192400CC21F8DULL},   // Strategy's army guns (export-weapons/breaker)
+	{"h9/v_breaker.mdl", 1128672, 0x8BC4DC49A8FED9C2ULL},   // Strategy's army guns (export-weapons/breaker)
 };
 
 struct H9OwnSlot

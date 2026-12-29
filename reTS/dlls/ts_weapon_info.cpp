@@ -1307,6 +1307,9 @@ void compile_weapons_info()
       h.animBlockHold[4] = h.animBlockHold[5] = h.animBlockHold[3];
     }
     g_weaponInfo[TSW_MERIDIAN].animBlock[6] = g_weaponInfo[TSW_VULTURE].animBlock[6] = 4; // shoot2, their last round (the Barrett's row plays shoot2 for any)
+    // the Breaker's rack, heard by everyone (events/pump.sc); its two rack sequences are one
+    g_weaponInfo[TSW_BREAKER].pszAltSound = "h9/breaker/rack.wav";
+    g_weaponInfo[TSW_BREAKER].animBlock[14] = g_weaponInfo[TSW_BREAKER].animBlock[13];
   }
 
   // The mining laser (H9 addition, TSW_MININGLASER; docs/ARP_MINING.txt). A tool for mining, not a weapon: Apollo RP's crystals
