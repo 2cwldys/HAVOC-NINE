@@ -212,6 +212,10 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `_h9sttab` | `2` | the window's protocol (PROTOCOL), in the userinfo from the connect on | client library |
 | `_h9wx` | `1` | the server sends H9Weather only to a game that says it knows it | client library |
 | `cl_h9_aimplaque` | `1` | the teammate under the crosshair as a plaque (his name, class, health and armour over a bar), with TS's own green name left out, on a server that sends it (tsm_hover_plaque; 1); 0 | client library |
+| `cl_h9_arp_radar` | `1` | the radar of Roleplay and Adventure at the top left, where the server has one (1). | client library |
+| `cl_h9_arp_radar_range` | `1500` | units from the middle to the rim, 300 to 8000 | client library |
+| `cl_h9_arp_radar_rotate` | `1` | 1: it turns with you, ahead is up (1); 0: north is up. | client library |
+| `cl_h9_arp_radar_size` | `20` | its size, in percent of the screen's height (20). | client library |
 | `cl_h9_arp_ui` | `1` | the new look of Roleplay's and Adventure's windows, menus, HUD and scoreboard (1); 0: the look of before, with the same buttons. | client library |
 | `cl_h9_arphud` | `1` | Apollo RP's HUD as panels (1); 0: the server's text HUD instead, all of it, and the panels' other switches do nothing. | client library |
 | `cl_h9_arphud_icon` | `1` | the picture of an item lying on the floor, above the notice that names it; 0 leaves the notice as text alone | client library |
@@ -2509,6 +2513,21 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_piecepay_afk` | `120` | seconds without a key, a turn of the view, a click in a window or a pick in a menu after which work is not paid; 0: always paid |
 | `arp_h9_piecepay_cap` | `2500` | the most a character earns by work in a payday's time, per character per payday on every server together (arp_h9_payday_clock 1); 0: no limit. On a central server havoc9.org sets it (the central setting piecepayCap) |
 | `arp_h9_piecepay_jobs` | `Unemployed;Laborer` | the jobs paid by work, by their names as arp_joblist lists them, ; between two |
+
+#### ARP_H9Radar
+
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Radar.sma`. Config: `arp.cfg`. 8 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_radar` | `0` | The radar at the top left of the screen (ARP_H9Radar; docs\ARP_RADAR.txt). |
+| `arp_h9_radar_known` | `1` | arp_h9_radar_known_range 1200 |
+| `arp_h9_radar_known_range` | `1200` | Whom it shows, each 1 or 0, and how far away in units (40 are about a metre): the player's squad and faction, anywhere on the map; monsters and mutants; people he has greeted; strangers and enemies, only with nothing in between. |
+| `arp_h9_radar_mates` | `1` | Whom it shows, each 1 or 0, and how far away in units (40 are about a metre): the player's squad and faction, anywhere on the map; monsters and mutants; people he has greeted; strangers and enemies, only with nothing in between. |
+| `arp_h9_radar_monsters` | `1` | arp_h9_radar_monsters_range 1500 |
+| `arp_h9_radar_monsters_range` | `1500` | Whom it shows, each 1 or 0, and how far away in units (40 are about a metre): the player's squad and faction, anywhere on the map; monsters and mutants; people he has greeted; strangers and enemies, only with nothing in between. |
+| `arp_h9_radar_strangers` | `1` | arp_h9_radar_strangers_range 800 strangers and enemies |
+| `arp_h9_radar_strangers_range` | `800` | Whom it shows, each 1 or 0, and how far away in units (40 are about a metre): the player's squad and faction, anywhere on the map; monsters and mutants; people he has greeted; strangers and enemies, only with nothing in between. |
 
 #### ARP_H9Radio
 

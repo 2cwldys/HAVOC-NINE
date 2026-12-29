@@ -1990,11 +1990,13 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
                       h9_minimize_all         every window on the screen goes to its tab (one without a "_", the inventory, is
                                               rolled up), and every HUD panel that has a "^" is rolled up to its title row.
                                               A menu is left alone
+                      h9_arp_radar_toggle     cl_h9_arp_radar 1 to 0 and back: the radar at the top left (docs\ARP_RADAR.txt), which
+                                              the mouse moves as it does the other panels (4m)
                       h9_restore_all          every minimized window comes back, and all that is rolled up is rolled down. What
                                               an "X" has closed stays closed (h9_hud_reopen)
                     The menu: 1 Minimize all, 2 Restore all, 3 Show closed HUD panels, 4 HUD bigger, 5 HUD smaller, 6 HUD size
                     back to normal, 7 HUD panels on/off, 8 Text size (a menu of its own: 1 Text bigger, 2 Text smaller, 3 Text
-                    size automatic). It comes back after 4 to 6; the text's comes back a moment after a step, in the new text.
+                    size automatic), 9 Radar on/off. It comes back after 4 to 6; the text's comes back a moment after a step, in the new text.
                     A server cannot set a client's cl_ cvars (Xash's cl_filterstuffcmd 1 refuses a stuffed cl_ name), so
                     each option is a command of the client; a stuffed h9_hud_* runs (it has no filtered prefix).
    NO CURSOR        A menu has no cursor of its own: its "_" and "^" work with the mouse only while the cursor is up (the

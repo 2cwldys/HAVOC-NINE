@@ -27,7 +27,7 @@ public plugin_precache()
 public plugin_init()
 {
 	arpvgui_init("arpmenu")
-	register_menucmd(register_menuid(g_HudMenu),MENU_KEY_1|MENU_KEY_2|MENU_KEY_3|MENU_KEY_4|MENU_KEY_5|MENU_KEY_6|MENU_KEY_7|MENU_KEY_8|MENU_KEY_0,"HudMenuKey")
+	register_menucmd(register_menuid(g_HudMenu),MENU_KEY_1|MENU_KEY_2|MENU_KEY_3|MENU_KEY_4|MENU_KEY_5|MENU_KEY_6|MENU_KEY_7|MENU_KEY_8|MENU_KEY_9|MENU_KEY_0,"HudMenuKey")
 	register_menucmd(register_menuid(g_TextMenu),MENU_KEY_1|MENU_KEY_2|MENU_KEY_3|MENU_KEY_0,"TextMenuKey")
 }
 
@@ -103,9 +103,9 @@ public MenuHud(id)
 
 ShowHudMenu(id)
 {
-	new Text[384]
-	formatex(Text,charsmax(Text),"HUD options^n^n\w1. Minimize all^n2. Restore all^n3. Show closed HUD panels^n4. HUD bigger^n5. HUD smaller^n6. HUD size back to normal^n7. HUD panels on/off^n8. Text size^n^n0. Close")
-	arpvgui_show_menu(id,MENU_KEY_1|MENU_KEY_2|MENU_KEY_3|MENU_KEY_4|MENU_KEY_5|MENU_KEY_6|MENU_KEY_7|MENU_KEY_8|MENU_KEY_0,Text,-1,g_HudMenu,"arpmenu.hud")
+	new Text[400]
+	formatex(Text,charsmax(Text),"HUD options^n^n\w1. Minimize all^n2. Restore all^n3. Show closed HUD panels^n4. HUD bigger^n5. HUD smaller^n6. HUD size back to normal^n7. HUD panels on/off^n8. Text size^n9. Radar on/off^n^n0. Close")
+	arpvgui_show_menu(id,MENU_KEY_1|MENU_KEY_2|MENU_KEY_3|MENU_KEY_4|MENU_KEY_5|MENU_KEY_6|MENU_KEY_7|MENU_KEY_8|MENU_KEY_9|MENU_KEY_0,Text,-1,g_HudMenu,"arpmenu.hud")
 }
 
 public HudMenuKey(id,Key)
@@ -120,6 +120,7 @@ public HudMenuKey(id,Key)
 		case 5: client_cmd(id,"h9_hud_scale reset")
 		case 6: client_cmd(id,"h9_hud_toggle")
 		case 7: ShowTextMenu(id)
+		case 8: client_cmd(id,"h9_arp_radar_toggle")
 	}
 	// the size steps bring the menu back, so they can press again
 	if(Key >= 3 && Key <= 5)

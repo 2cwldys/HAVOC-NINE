@@ -3530,6 +3530,13 @@
        channel, wherever he is on the map: on a plate at the left of the screen, and by text to speech. 0: no such item.
    arp_h9_radio_msr, arp_h9_radio_ins  (cvars, defaults "417.5" and "233.1")
        The encrypted channels of the Republic and the Insurrection, 100.0 to 999.9: only members tune, hear and speak on them. "": that side has none. Live.
+   arp_h9_radar  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       The radar at the top left of the screen on roleplay and adventure maps (ARP_H9Radar; docs\ARP_RADAR.txt). 0: nobody has one. Live.
+   arp_h9_radar_mates, arp_h9_radar_monsters, arp_h9_radar_known, arp_h9_radar_strangers  (cvars, 1)
+       Whom it shows, each 1 or 0: a player's squad and faction with its soldiers, anywhere on the map; monsters and mutants; people he has greeted; strangers
+       and enemies, only with nothing in between. Live.
+   arp_h9_radar_monsters_range, arp_h9_radar_known_range, arp_h9_radar_strangers_range  (cvars, 1500, 1200 and 800)
+       How far away, in units (40 are about a metre). Live.
    arp_radio <words>  (console command; a player)
        Speaks on the radio, as /r <words>. For a key: bind x "messagemode arp_radio".
    arp_radio_freq <100.0 to 999.9>  (console command; a player)
@@ -6776,7 +6783,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  or not
  h9_hud_reopen                   every ARP HUD panel closed by its "X" comes
                                  back; prints how many. ARP's /menu, HUD
-                                 options, 3 runs it. H9's client.dll
+                                 options, 2 runs it. H9's client.dll
                                  (docs\H9_VGUI.txt, 10)
  h9_hud_scale up|down|reset      every H9 panel a tenth bigger or smaller
                                  (cl_h9_vgui_scale, held within 0.5 to 2.0),
@@ -7222,6 +7229,18 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  and Adventure while N is bound to nothing;
                                  Options, Controls lists it as "Free the
                                  mouse". H9's client.dll
+ cl_h9_arp_radar 0|1             the radar of Roleplay and Adventure at the top
+                                 left, where the server has one (1). The mouse
+                                 moves it as it does H9's other windows.
+                                 Saved. H9's client.dll
+ cl_h9_arp_radar_size <12-40>    its size, in percent of the screen's height
+                                 (20). Saved. H9's client.dll
+ cl_h9_arp_radar_range <300-8000> the units from its middle to its rim (1500).
+                                 Saved. H9's client.dll
+ cl_h9_arp_radar_rotate 0|1      1: it turns with you, ahead is up (1); 0: north
+                                 is up. Saved. H9's client.dll
+ h9_arp_radar_toggle             switches that radar off and on: M, HUD options,
+                                 Radar on/off. H9's client.dll
  cl_h9_usehint 0|1               beside the crosshair stands what your use key
                                  does with what you look at, "Press E to use"
                                  (1); 0: only the server's own texts say it.

@@ -34,5 +34,5 @@ HOW IT IS KEPT
 
 FOR A PLUGIN
   The user message H9Radio: byte flags (1 encrypted, 2 his own words), string the channel, string who speaks, string the words. It goes only to a game whose
-  userinfo key _h9arpvgui is 2 (client.dll, h9_radiomsg.cpp). H9Tts_Radio(speaker, words[], to[], num) of h9_tts.amxx is the voice. Police chat (/com) is
+  userinfo key _h9arpvgui is 2 or more (client.dll, h9_radiomsg.cpp). H9Tts_Radio(speaker, words[], to[], num) of h9_tts.amxx is the voice. Police chat (/com) is
   another thing and needs no item; .radio is the music player.

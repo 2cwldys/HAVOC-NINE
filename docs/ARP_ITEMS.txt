@@ -69,7 +69,7 @@ ARP ITEMS: THE CATALOGUE OF H9'S APOLLO RP
       ARP_FactionMarks, ARP_ForceModel, ARP_ClaimantRank, ARP_Uniforms, ARP_H9Homes, ARP_H9Vault, ARP_H9Chars, ARP_H9NpcVoices, ARP_H9Trash, ARP_H9Stories,
       ARP_H9Fountains, ARP_H9Travel, ARP_H9Beam, ARP_H9Afk, ARP_H9Gate, ARP_H9Shielding, ARP_H9Turrets, ARP_H9Greet, ARP_H9Guards, ARP_H9Cloak, ARP_H9SpawnGuard,
       ARP_H9Ranks, ARP_H9CombatLog, ARP_H9Factions, ARP_H9Ships, ARP_H9Central, ARP_H9Anim, ARP_H9Wanted, ARP_H9Switch, ARP_H9Guns, ARP_H9Tags, ARP_H9Logout, ARP_H9Stuck,
-      ARP_H9Admin, ARP_H9Sit, ARP_H9Mech, ARP_H9Lockpick, ARP_H9Air, ARP_H9Transporter, ARP_H9Craft, ARP_H9Stalls, ARP_H9Mining, ARP_H9Carry, ARP_H9Radio
+      ARP_H9Admin, ARP_H9Sit, ARP_H9Mech, ARP_H9Lockpick, ARP_H9Air, ARP_H9Transporter, ARP_H9Craft, ARP_H9Stalls, ARP_H9Mining, ARP_H9Carry, ARP_H9Radio, ARP_H9Radar
 
   Twenty of them register items (ARP_PayScale and the others do not): ARP_HungerMod 1 to 9, ARP_Items 10 to 43, ARP_JailMod 44, ARP_TalkArea 45 to 51, ARP_TS 52 to 105,
   ARP_Inventory 106, ARP_Siege 107, ARP_Uniforms 108 to 116, ARP_H9Trash 117 to 124, ARP_H9Shielding 125 to 128, ARP_H9Turrets 129 to 130, ARP_H9Cloak 131 to 132,

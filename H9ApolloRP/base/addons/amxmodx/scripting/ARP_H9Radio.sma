@@ -19,7 +19,7 @@
 // arp_radio <words> (for a key: bind x "messagemode arp_radio") speak. Not while dead, handcuffed, in jail or with a taped mouth.
 //
 // WHAT A LISTENER GETS: the user message H9Radio (client.dll, h9_radiomsg.cpp: a plate at the left of the screen) when his game says it draws it (the userinfo key
-// _h9arpvgui is 2), else a line of chat; and the words in the speaker's voice, muffled as by a set (H9Tts_Radio of h9_tts). A stranger is "Unknown voice" (ARP_H9Greet).
+// _h9arpvgui is 2 or more), else a line of chat; and the words in the speaker's voice, muffled as by a set (H9Tts_Radio of h9_tts). A stranger is "Unknown voice" (ARP_H9Greet).
 //
 //   H9Radio: byte flags (1 encrypted, 2 his own words), string the channel, string who speaks, string the words
 //

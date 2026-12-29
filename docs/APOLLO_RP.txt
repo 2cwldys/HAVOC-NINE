@@ -248,11 +248,12 @@ document applies to it: docs\LEGACY_ROLEPLAY.txt is its guide.
      attachments (the /attachment menu of the weapon in your hands, while h9_attachments is on), Your mech (while you pilot one: its menu, with
      Climb out; docs\ARP_MECH.txt), Promote and demote (for an officer of the Republic or the Insurrection, with arp_h9_ranks_officers 1:
      the list of the members below him; docs\ARP_FACTIONS.txt, 1b), HUD options (for a game that draws the HUD as panels, the H9 client:
-     1. Show closed HUD panels
-     (h9_hud_reopen), 2. HUD bigger, 3. HUD smaller, 4. HUD size back to normal (h9_hud_scale up, down, reset: cl_h9_vgui_scale by a
-     tenth within 0.5 to 2.0, or 1.0; the menu comes back after each), 5. HUD panels on/off (h9_hud_toggle: cl_h9_arphud), 6. Text bigger,
-     7. Text smaller, 8. Text size automatic (h9_text_scale up, down, reset: cl_h9_fontscale, the text's size, by a tenth within 0.5 to 3.0,
-     or automatic, bigger on 1440p and 4K; the menu comes back a moment later in the new text), 0. Close;
+     1. Minimize all, 2. Restore all (h9_minimize_all, h9_restore_all), 3. Show closed HUD panels
+     (h9_hud_reopen), 4. HUD bigger, 5. HUD smaller, 6. HUD size back to normal (h9_hud_scale up, down, reset: cl_h9_vgui_scale by a
+     tenth within 0.5 to 2.0, or 1.0; the menu comes back after each), 7. HUD panels on/off (h9_hud_toggle: cl_h9_arphud), 8. Text size
+     (a menu of its own: bigger, smaller, automatic; h9_text_scale up, down, reset: cl_h9_fontscale, by a tenth within 0.5 to 3.0,
+     or automatic, bigger on 1440p and 4K; it comes back a moment later in the new text), 9. Radar on/off (h9_arp_radar_toggle;
+     docs\ARP_RADAR.txt), 0. Close;
      docs\H9_VGUI.txt section 10) and Commands (arp_help). Leaving the
      game and joining again brings the items back (say /items), and /items lists what was bought at a shop NPC.
   4. Earn money, leave and join again: it is there. Change the map: it is still there.

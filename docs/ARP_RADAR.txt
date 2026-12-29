@@ -1,0 +1,51 @@
+APOLLO RP: THE RADAR  (ARP_H9Radar.amxx and client.dll; roleplay and adventure maps)
+=================================================================================
+
+At the top left of the screen: the map round you, by the floor you are on, and whom you may see. The weapon bar stands to the right of it, the status
+panel under it.
+
+WHAT IS ON IT
+  white arrow in the middle   you, the way you look
+  orange arrow                a member of your squad                       anywhere on the map; beyond the rim he is a small arrow at it
+  blue arrow, blue disc       a member of your faction, one of its soldiers   the same (a soldier only within the rim)
+  light arrow                 somebody you have greeted (ARP_GREET.txt)      within 1200 units
+  grey disc                   a stranger                                     within 800, with nothing in between
+  red disc                    an enemy; a small one: an enemy soldier        the same
+  purple fang                 a monster, a mutant                            within 1500
+  Who is on another floor (more than 112 units over or under you) is dimmer, with a small arrow up or down beside him.
+  The Proletarians are no faction. Somebody in disguise is what he passes for, to all but his squad. Somebody under a cloak is on nobody's radar. Nobody's
+  name is on it.
+
+FOR A PLAYER
+  M, HUD options, Radar on/off     or h9_arp_radar_toggle, or cl_h9_arp_radar 0
+  the mouse                        moves it like H9's other windows, while a window has the cursor or N has freed it (docs\H9_VGUI.txt); it stays where you put
+                                   it, and the weapon bar and the status panel go back to their own places. h9_windows_reset puts it back
+  cl_h9_arp_radar_size 20          percent of the screen's height, 12 to 40
+  cl_h9_arp_radar_range 1500       units from the middle to the rim, 300 to 8000
+  cl_h9_arp_radar_rotate 1         0: north is up
+  It is not there with h9_customvgui 0 or 2, cl_h9_vgui 0, cl_h9_arp_ui 0 or cl_h9_arpvgui 0, with Legacy Roleplay (h9_rp_legacy 1), and in the web client.
+
+FOR A SERVER (configs\arp\arp.cfg; all live)
+  arp_h9_radar 1                   0: nobody has one. The plugin's own default is 0
+  arp_h9_radar_mates 1             squad and faction
+  arp_h9_radar_monsters 1          arp_h9_radar_monsters_range 1500
+  arp_h9_radar_known 1             arp_h9_radar_known_range 1200
+  arp_h9_radar_strangers 1         arp_h9_radar_strangers_range 800     strangers and enemies
+  A game is told only whom its player may see: nothing about anybody else reaches it.
+
+THE PICTURES (gfx\overviews, made by tools\radar_maker)
+  <map>.spr and <map>.txt          the map's one picture and where it lies. Strategy's radar uses the same
+  <map>_l0.spr, <map>_l1.spr ...   one picture for each level, 0 the lowest, at most 8
+  <map>.lvl                        which level a spot belongs to
+  h9radar.py make <map>.bsp --install --floors    makes all of them. A map without a .lvl shows its one picture, a map without a picture a dark disc with
+  everybody on it. A map changed by more than a detail needs them made again. tools\radar_maker\AGENTS.md tells how the levels are found and how to check them.
+  Shipped for h9_tsrp_hive, h9_tsrp_newbyzantium, h9_tsrp_space, adv_mars, adv_space_asteroid, adv_space_safeasteroid, adv_space_derelict_1, adv_test and
+  adv_signal_test.
+
+HOW IT WORKS
+  The picture changes when you have been on another level for a third of a second, and fades over. The server sends the marks twice a second; players in your
+  sight move smoothly between.
+  The user message H9Radar: byte flags (1 the first part, 2 the last), byte how many, then for each: byte kind (0 squad, 1 faction, 2 its soldier, 3 greeted,
+  4 stranger, 5 enemy, 6 his soldier, 7 monster), byte the player's slot (0 none), x, y and z / 4 as shorts, byte the way he looks (256 for a whole turn).
+  It goes only to a game whose userinfo key _h9arpvgui is 3 or more. Without it for three seconds the radar is gone.
+  reTS\cl_dll\h9_arpradar.cpp, h9_arpradar_calc.h (the rules), h9_arpradar_v2.h (the look), tests\render_arpradar_v2.cpp.

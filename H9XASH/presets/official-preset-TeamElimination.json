@@ -59,13 +59,13 @@
     {
       "kind": "amxx",
       "file": "ARP_Core.amxx",
-      "sha256": "e4559b0c17069fa8f2d59fffe769cf24edcab4164ce9f7a0b930d3d849506cc2",
+      "sha256": "fca51b5a70b651af34f50b78b742877602832f0913376363fa9ba8951d411af7",
       "note": "build 1.75"
     },
     {
       "kind": "amxx",
       "file": "ARP_H9Menu.amxx",
-      "sha256": "f256b88551830c034ab51779f6d2612ac44d4ea23d6cdfca11d72e3df0491c5d",
+      "sha256": "018a7e2d6e18e5b4c981f78b50a9b92b7b413fe59cdc899baaa7ae597bc9d1b6",
       "note": "build 1.75"
     },
     {
