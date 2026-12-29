@@ -482,10 +482,11 @@ stock bool:StAp_ReserveHome(i, danger, bool:tempo)
 }
 
 /// What a zone is worth on top as a target (st_ai_tempo): where the enemy is met, where a person of ours fights, and most where our vanguard stands
-/// already: the enemies seen there would send the attack to empty ground.
-stock StAp_TempoWorth(bool:theirs, bool:person, bool:vanguard)
+/// already: the enemies seen there would send the attack to empty ground. The first attack that failed (fails) on one where the enemy is weighs little: its
+/// men come back near by, and the next wave goes in again.
+stock StAp_TempoWorth(bool:theirs, bool:person, bool:vanguard, fails)
 {
-	return (theirs ? 45 : 0) + (person ? 40 : 0) + (vanguard ? 90 : 0);
+	return (theirs ? 45 : 0) + (person ? 40 : 0) + (vanguard ? 90 : 0) + (theirs && fails > 0 ? 70 : 0);
 }
 
 /// The vanguard (st_ai_tempo): how many of an attack on a neutral zone nobody fights for go ahead to the zone that opens when it falls, the one

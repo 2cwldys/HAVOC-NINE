@@ -391,8 +391,10 @@ test("an attack goes on while its men are on their way there", () => {
 test("a target is worth more where the enemy, a person of ours or our vanguard is", () => {
   assert.deepEqual([R.StAp_LateGo(1, 10), R.StAp_LateGo(1, 10, R.ST_TEMPO_WAIT), R.StAp_CloseUp(8, 14, 0, 10), R.StAp_CloseUp(8, 14, 0, 10, R.ST_TEMPO_WAIT)].map(Boolean), [false, true, true, false], "shorter waits");
   const w = R.StAp_TempoWorth;
-  assert.equal(w(false, false, false), 0);
-  assert.ok(w(true, false, false) > 0 && w(false, true, false) > 0 && w(false, false, true) > w(true, true, false));
+  assert.equal(w(false, false, false, 1), 0);
+  assert.ok(w(true, false, false, 0) > 0 && w(false, true, false, 0) > 0 && w(false, false, true, 0) > w(true, true, false, 0));
+  const fail = (n) => w(true, false, false, n) - 90 * n;   // what StAi_TargetScore takes for each failure
+  assert.ok(fail(0) - fail(1) === 20 && fail(1) - fail(2) === 90, "the first failure weighs little, the next as ever");
 });
 
 test("the vanguard: the attack keeps six men and what it needs, and nobody goes ahead where the zone is fought for", () => {

@@ -5914,7 +5914,8 @@ op_pick(side)
 				worth += 30;
 			}
 		}
-		worth += tempo(side) ? StAp_TempoWorth(St_IsFoe(side, owner) || St_IsFoe(side, st_zone_taker(z)), person_near(side, at, 3000.0), g_2van[side] && z == g_2zone[side]) : 0;
+		worth += tempo(side) ? StAp_TempoWorth(St_IsFoe(side, owner) || St_IsFoe(side, st_zone_taker(z)) || g_zmem[side][z] >= 20, person_near(side, at, 3000.0),
+			g_2van[side] && z == g_2zone[side], fail_count(side, op_key(ST_AIT_ZONE, z))) : 0;
 		if (St_IsFoe(side, base))
 		{
 			worth += 20 + aggr / 2;
@@ -6627,7 +6628,7 @@ second_pick(side, men)
 			continue;   // too much for them
 		}
 		new s = StAi_TargetScore(ST_AIT_ZONE, 60 - bars * 5, steps_from_ours(side, at), foes, fails, 20, aggression());
-		s += tempo(side) ? StAp_TempoWorth(false, person_near(side, at, 3000.0), false) : 0;   // the free ground is its business, the enemy the attack's
+		s += tempo(side) ? StAp_TempoWorth(false, person_near(side, at, 3000.0), false, 0) : 0;   // the free ground is its business, the enemy the attack's
 		if (s > bs)
 		{
 			best = z;
