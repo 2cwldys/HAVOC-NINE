@@ -186,6 +186,9 @@ target_sources(client PRIVATE
 	h9_vehflash.cpp
 	h9_hitmark.cpp
 	h9_farfire.cpp
+	h9_aimview.cpp
+	h9_stimpact.cpp
+	h9_callouts.cpp
 	h9_screencopy.cpp
 	h9_arphud.cpp
 	h9_arpctx.cpp
@@ -415,6 +418,7 @@ target_sources(client PRIVATE
 	h9_mdlpic.h
 	h9_panel_v2.h
 	h9_sthud_v2.h
+	h9_stgoal_v2.h
 	h9_sttab_model.h
 	h9_sttab_ui.h
 	h9_stnote.h
@@ -462,6 +466,12 @@ target_sources(client PRIVATE
 	h9_hitmark.h
 	h9_hitmark_calc.h
 	h9_farfire.h
+	h9_aimview.h
+	h9_stimpact.h
+	h9_callouts.h
+	h9_stimpact_calc.h
+	../common/h9_stmaterial.h
+	../common/h9_aim.h
 	h9_farfire_calc.h
 	h9_screencopy.h
 	h9_weather_body.inl
@@ -733,6 +743,10 @@ set_target_properties(render_teampaint PROPERTIES CXX_STANDARD 17)
 add_executable(render_sthud_v2 EXCLUDE_FROM_ALL tests/render_sthud_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_sthud_v2.h h9_stnote_calc.h h9_strategy_calc.h h9_cmdui.h h9_cmdui_kit.h)
 target_include_directories(render_sthud_v2 PRIVATE . ../dlls)
 set_target_properties(render_sthud_v2 PROPERTIES CXX_STANDARD 17)
+# The player's next goal and the hints (h9_stgoal_v2.h), their rules and pictures: render_stgoal_v2 [<fonts folder> <out folder> [backdrop.ppm|-] [W H]]
+add_executable(render_stgoal_v2 EXCLUDE_FROM_ALL tests/render_stgoal_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_stgoal_v2.h h9_marker_v2.h h9_sthud_v2.h h9_stnote_calc.h h9_strategy_calc.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_stgoal_v2 PRIVATE . ../dlls)
+set_target_properties(render_stgoal_v2 PROPERTIES CXX_STANDARD 17)
 # The race and rally HUD in the UI v2 look (h9_racehud_v2.h), every scene, and that no piece meets another: render_race_v2 <fonts folder> [<out folder> [backdrop.ppm|-]]
 add_executable(render_race_v2 EXCLUDE_FROM_ALL tests/render_race_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_racehud_v2.h h9_racehud_draw.h h9_rallyhud_draw.h h9_cmdui.h h9_cmdui_kit.h)
 target_include_directories(render_race_v2 PRIVATE . ../dlls)
@@ -935,6 +949,21 @@ add_executable(farfire_test EXCLUDE_FROM_ALL
 	h9_farfire_calc.h)
 target_include_directories(farfire_test PRIVATE .)
 set_target_properties(farfire_test PROPERTIES CXX_STANDARD 17)
+
+# Aiming with Strategy's guns (common/h9_aim.h): the table's bounds, the cone by speed and aim, when the aim ends.
+#   cmake --build <dir> --target aim_test --config Release, then run aim_test
+add_executable(aim_test EXCLUDE_FROM_ALL
+	tests/aim_test.cpp
+	../common/h9_aim.h)
+set_target_properties(aim_test PROPERTIES CXX_STANDARD 17)
+
+# What Strategy's surfaces are made of and how a round sounds on them (common/h9_stmaterial.h, h9_stimpact_calc.h).
+#   cmake --build <dir> --target stimpact_test --config Release, then run stimpact_test
+add_executable(stimpact_test EXCLUDE_FROM_ALL
+	tests/stimpact_test.cpp
+	h9_stimpact_calc.h
+	../common/h9_stmaterial.h)
+set_target_properties(stimpact_test PROPERTIES CXX_STANDARD 17)
 
 # The hit marker (h9_hitmark_calc.h): its message, shapes and times; given a fonts folder and a file it draws every kind.
 #   cmake --build <dir> --target hitmark_test --config Release, then run hitmark_test [<fonts folder> <out.ppm>]

@@ -81,6 +81,8 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#define H9UINFO_SERVER
+#include "h9_uinfo.h" // the one-flag userinfo keys, packed in _h9f or not
 
 using namespace h9veh;
 
@@ -103,6 +105,7 @@ using namespace h9veh;
 static cvar_t h9_veh_shell_gib = {"h9_veh_shell_gib", "1", FCVAR_SERVER}; // whom a shell kills bursts: struck by it always, near it mostly; 0: as any blast
 static cvar_t h9_veh_hatch_open = {"h9_veh_hatch_open", "1", FCVAR_SERVER}; // the gunners in the hatches of armour and in the helicopter's doors can be shot; 0: not
 static cvar_t h9_veh_crew_bodies = {"h9_veh_crew_bodies", "1", FCVAR_SERVER}; // a destroyed vehicle's crew are bodies beside it, some in pieces; 0: all in pieces
+static cvar_t h9_veh_seat_notice = {"h9_veh_seat_notice", "1", FCVAR_SERVER}; // a seat's name and keys as a line at every boarding: 1 to everybody, 2 not to a game that shows them as a hint (_h9stn 4), 0 never
 static cvar_t h9_veh_tank_reload = {"h9_veh_tank_reload", "5.5", FCVAR_SERVER}; // seconds a tank's cannon takes to load the next shell (1 to 30)
 static cvar_t st_tank_blast = {"st_tank_blast", "1", FCVAR_SERVER}; // how strongly a big gun's shot lifts the ground under it (GroundBlast); 0: not
 bool H9VehShellGib() { return h9_veh_shell_gib.value != 0; }
@@ -1459,6 +1462,15 @@ void CH9Vehicle::Use(CBaseEntity* pActivator, CBaseEntity* pCaller, USE_TYPE use
 	Board(pPlayer, free);
 }
 
+// Whether his seat's line goes to him. 2 (st_guide.amxx sets it where its hints are on): not to a game that shows them.
+static bool SeatNotice(CBasePlayer* pPlayer)
+{
+	if (h9_veh_seat_notice.value != 2)
+		return h9_veh_seat_notice.value != 0;
+	const char* draws = H9UInfo_Get(g_engfuncs.pfnGetInfoKeyBuffer(pPlayer->edict()), "_h9stn");
+	return !draws || draws[0] < '4' || draws[0] > '9';
+}
+
 bool CH9Vehicle::Board(CBasePlayer* pPlayer, int seat)
 {
 	if (!pPlayer || !pPlayer->IsAlive() || m_bWreck || seat < 0 || seat >= T().nSeats || (SeatsTaken() & (1u << seat)) || pPlayer->m_pTank != NULL)
@@ -1498,7 +1510,7 @@ bool CH9Vehicle::Board(CBasePlayer* pPlayer, int seat)
 		snprintf(line, sizeof(line), "%s: %s\n1-%d change seat, use gets out", T().title, s.name, keys);
 	else
 		snprintf(line, sizeof(line), "%s: %s\nattack fires, the mouse aims, 1-%d change seat, use gets out", T().title, s.name, keys);
-	if (line[0])
+	if (line[0] && SeatNotice(pPlayer))
 		ClientPrint(pPlayer->pev, HUD_PRINTCENTER, line);
 	if (s.role == ROLE_PASSENGER && T().seqRampOpen >= 0 && fabsf(m_mo.speed) < CRAWL)
 		m_flRampEnd = gpGlobals->time + 2.0f;
@@ -4697,6 +4709,7 @@ void H9Vehicle_Init()
 	CVAR_REGISTER(&h9_veh_hatch_open);
 	CVAR_REGISTER(&h9_veh_crew_bodies);
 	CVAR_REGISTER(&h9_veh_tank_reload);
+	CVAR_REGISTER(&h9_veh_seat_notice);
 	CVAR_REGISTER(&st_tank_blast);
 	H9Heli_Init(); // h9_heli_ceiling (h9_heli_server.h)
 	g_engfuncs.pfnAddServerCommand("h9_veh_board", CmdBoard);

@@ -8,4 +8,5 @@ bool H9Far_On();   // a Strategy map with the layer on
 void H9Far_Shot(int ent, int weapon, const float* origin, float slow); // a gun in hand, from EV_TSFire; not a silenced one
 void H9Far_Vehicle(int ent, int kind);                                  // from H9VehFire
 void H9Far_Blast(const float* origin, int magnitude, float slow);      // from TSP_Explosion
+bool H9Far_Msg(int op, void* buf, int size);                            // H9StNote op 18: a sentry or a tower fires, far away (st_farfire.inc)
 void H9Far_Frame();                                                     // plays what has arrived

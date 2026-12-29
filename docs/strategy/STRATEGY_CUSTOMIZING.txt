@@ -84,10 +84,13 @@ The haze follows the limit by itself (VIEW_DISTANCE.txt).
   Flow        st_lobby_time, st_lobby_min_side, st_vote_time, st_countdown, st_timelimit, st_mutiny*
   Economy     st_start_credits, st_refinery_amount / _tick, st_truck_income, st_credit_cap
   Respawning  st_respawn_mode credits|tickets|free, st_respawn_cost, st_class_cost, st_respawn_wave, st_respawn_reserve
-  Winning     st_win_nodes, st_win_truck, st_win_zones, st_win_buildings, st_win_hold, st_win_wipe
+  Winning     st_win_mode 1 (by tickets): st_match_tickets, st_match_tickets_perplayer, st_match_death, st_match_bleed,
+              st_match_bleed_after, st_match_time
+              st_win_mode 0 (total victory): st_win_nodes, st_win_truck, st_win_zones, st_win_buildings, st_win_hold, st_win_wipe
   Bots        st_bots (63; -1 leaves tsm_bots to you), st_bots_free, st_bot_classes, st_empty_reset
   World       st_neutral_defenders / _kind / _respawn, st_mutants, st_mutant_max, st_mutant_every
   Fire        st_vehicle_ff (0: vehicle weapons spare the own side), st_hitmark (0: no hit markers)
+  Voice       st_callouts (0: no voice on the radio)
   Seats       st_veh_best_seat, st_veh_take_bot_seat, st_veh_call, st_veh_call_radius, st_veh_call_cooldown
 
 On by default since 22 Dec 2026, not tried in a game (0 turns them off):

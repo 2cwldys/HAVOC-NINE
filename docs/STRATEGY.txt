@@ -60,9 +60,10 @@ pools and a dry riverbed. Each side has:
   * vehicles bought by the commander: buggies, APCs, tanks, artillery, the Mech walker and two helicopters.
 
 The map is split into CONTROL ZONES, which are taken by standing in them, as in Assault. Nodes sit inside
-zones. A match has no clock by default. It ends in TOTAL VICTORY when one side has met EVERY enabled goal
-at once (SETTLED, section 13): every node refined and held, the enemy truck destroyed, every zone held,
-and every enemy building gone. Expect long matches (13.3).
+zones. A match is won BY TICKETS (st_win_mode 1, section 13.0): a side loses when its match tickets run out,
+or at once when its base (the command truck and every barracks) is destroyed; after 30 minutes the side with
+more tickets wins. With st_win_mode 0 it ends in TOTAL VICTORY when one side has met EVERY enabled goal
+at once (SETTLED, section 13.1), with no clock, in 90 minutes to 3 hours (13.3).
 
 Players: 64 slots by default (both sides together), up to 128 once the 128-slot test passes
 (docs\PLAYER_LIMIT_128.txt). Bots and msscript soldiers fill the slots the humans leave.
@@ -145,7 +146,10 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * The win conditions are checked once a second (section 13).
 
 2.5 END
-  * The winner is shown with how the match was won:
+  * By tickets (13.0) the winner is shown with the reason and both sides' tickets: "<SIDE> WINS: the other side
+    ran out of tickets (142 to 0)", "... the other side's base is destroyed (tickets 142 to 88)", "... time is
+    up, 142 tickets to 88", or "A draw: ..."; the match bar counts "<SIDE> WINS ON TICKETS -- MATCH ENDS IN 12"
+    (BY THEIR BASE, ON TIME). By total victory (13.1) it is shown with how the match was won:
       - all four goals on and met: "TOTAL VICTORY -- <SIDE> HOLDS THE WASTELAND";
       - some goals switched off: "<SIDE> WINS -- <the goals that were on, e.g. TRUCK, BUILDINGS>";
       - at the time limit: "<SIDE> WINS ON TIME -- <the tie-break that decided it>" (13.2), or "DRAW";
@@ -241,7 +245,7 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     vote.
   * DISCONNECTING, or moving to spectators or the other side, removes him at once and starts a replacement
     vote.
-  * TRUCK DESTROYED. With st_win_truck 1 the match ends (section 13). With st_win_truck 0 he stays
+  * TRUCK DESTROYED. By tickets the side loses once its barracks are gone too (13.0). With st_win_truck 0 he stays
     commander, but has no powers until a new truck is bought and deployed (8.8).
 
 3.6 Voting out the commander: the MUTINY vote (SETTLED: a majority of the side's humans removes him)
@@ -465,7 +469,8 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * WHO SITS TOO LONG gets out: a gunner in a vehicle that stands with no enemy near after st_ai_veh_wait (40) seconds, the driver of a
     stuck one after twice that; 0: never.
   * THE HUMANS are never ordered. They see its marks (attack, rally, defend), a line that says what is next and why (at most one every
-    st_ai_notice_every seconds), and now and then a suggestion that fits them (st_ai_hints; .aihints turns them off for oneself).
+    st_ai_notice_every seconds), and now and then a suggestion that fits them (st_ai_hints; .aihints turns them off for oneself;
+    a player whose screen shows his goal, 15.11, gets none).
   * DIFFICULTY (st_ai_difficulty 1 to 3): how fast it thinks, how much it leaves unspent, how many vehicles it keeps. Never free credits.
   * TESTING. amx_st_ai prints what it sees, wants and does; st_ai_log 1 writes its decisions to logs\st_ai. amx_st_ai_match [matches]
     [economy] [minutes] (st_aitest.amxx) plays AI against AI with nobody on the server and writes a summary of each match there. It
@@ -1050,7 +1055,9 @@ guesses.
     driver from his seat) or standing within st_truck_deploy_reach (300) units of it, never from across the
     map (the Strategy window's and the menus' Deploy refuse him: "Go to the command truck first").
   * DESTROYED:
-      - With st_win_truck 1 (the default), the side loses (section 13).
+      - By tickets (st_win_mode 1) the side fights on without building, and has lost once it has no finished
+        barracks either (13.0).
+      - By total victory, with st_win_truck 1 (the default), one of the enemy's goals is met for good (13.1).
       - With st_win_truck 0, the side can buy a new one at a finished Vehicle Factory for
         st_truck_rebuild_cost (2000) credits, taking st_truck_rebuild_time (120) seconds. The commander
         cannot spend from the pool while he has no truck, so this one purchase is the exception: he can
@@ -2536,8 +2543,11 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     an h9_st_ map a dull, rolling layer comes in between 40% and 100% of the near sound's reach, arrives late (13500 units a second), lower the
     further away, and carries 6000 units (rifles, pistols), 8000 (machine guns, shotguns, marksmen's rifles), 12000 (cannons) and 14000 (blasts).
     An explosion's own sound then ends at 2850. A silenced gun has none.
-  * Four files shared by all guns, h9\far\*.wav (tools\strategy\far_sounds.py), played by the client: nothing is precached or sent. It hears of
+  * Four files shared by all guns, h9\far\*.wav (tools\strategy\far_sounds.py), played by the client: nothing is precached. It hears of
     a shot by TS's fire event, H9VehFire and TSFrags, so of those the server sends him (the potentially audible set).
+  * SENTRIES AND TOWERS fire sounds of the server and no event: st_sentry and st_build tell the persons 500 to 6000 units away (include\
+    st_farfire.inc, H9StNote op 18: short entity, three coords, byte shots, byte shots a second), a gun at most twice a second and unreliably.
+    They use the heavy layer at 0.7.
   * At most 14 at once, two a shooter; the quietest gives way. cl_h9_st_farfire is its volume, 0 off.
   * The vehicles' shots and blasts were 10 dB and more quieter than a rifle: tools\make-vehicle-sounds.py brings them up.
 
@@ -2545,9 +2555,51 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * The ten guns' muzzle flash is larger and lasts two or three frames, larger still on another man's gun; one round in three draws a tracer, a
     machine gun's one in two. cl_h9_st_gunfx 0: as TS's guns.
 
+10.2f Aiming (mp.dll, client.dll and pm_shared: common\h9_aim.h, the table and every rule; not yet seen in a game)
+  * Before: attack2 on the Halcyon, the Ripsaw, the Kestrel and the Warden toggled TS's hold stance, which changes the arms' animations and
+    nothing else; on the other four it did nothing. The two sniper rifles have scopes, which stay as they are.
+  * Now attack2 HELD aims the eight others (st_aim 1). The view closes in 1.25 times in a sixth of a second (the Warden 1.2, the Breaker
+    1.15), the mouse slows with it, the gun comes to the middle under the crosshair, the cone, the kick and what each round adds to the cone
+    are smaller, and he keeps 0.6 of his speed. The Halcyon's and the Ripsaw's hold stance already looks along the gun: they play it; the
+    others' view models are moved. It is true in full 0.2 second after the button.
+  * FROM THE HIP a gun is what 10.2a says while he stands. Over 60 units a second the cone grows, in full at 220: units at 1000 are +12 for the
+    rifles, +5 the submachine guns, +14 the machine guns, +6 the Warden, +4 the Breaker. Aimed, half of that counts, and he is not that fast.
+    The crosshair shows both.
+  * IT ENDS with the button, a reload, a bash, another weapon, a dive, wheel, roll or wall jump (lying still where a dive ended he can aim),
+    a seat, and death; after a reload it comes back if the button is still down. cl_h9_st_aim_toggle 1 holds the button for him. TS has no
+    sprint, so there is none to end it.
+  * How it travels: two bits of iuser3 (2 it can be, the server's word; 4 he does), beside the MG42's. The client predicts it from his own
+    button, pm_shared slows him on both sides alike. A bot is not given it and fires as in 10.2a.
+  * Seconds to kill by tools\strategy\gun_handling.mjs (standing from the hip / running from the hip / aimed; a model, for comparing):
+
+                    300 units           800 units          1500 units          2500 units
+      Halcyon   .25 / .25 / .25    .26 / .46 / .26    .36 / 1.3 / .28    .80 / 4.8 / .51
+      Ripsaw    .20 / .20 / .20    .21 / .42 / .20    .32 / 1.4 / .24    .85 / 4.5 / .55
+      Kestrel   .26 / .26 / .26    .36 / .54 / .28    1.3 / 2.8 / .65    5.8 / 8.5 / 2.9
+      Jackal    .27 / .27 / .27    .43 / .67 / .30    1.6 / 2.8 / .74    5.7 / 7.6 / 2.6
+      Monsoon   .28 / .28 / .28    .32 / .81 / .28    .67 / 2.1 / .38    1.9 / 5.8 / .86
+      Mauler    .24 / .25 / .24    .31 / .93 / .25    .75 / 2.5 / .36    2.5 / 6.5 / 1.0
+      Warden    .39 / .39 / .39    .49 / .70 / .39    1.3 / 3.4 / .71    4.4 /   - / 2.3
+      Breaker   .31 / .38 / .23    1.4 / 1.7 / 1.3    6.5 / 7.4 / 5.8      -
+
+  * Tests: aim_test (reTS), tools\strategy\gun_handling.test.mjs. tools\strategy\aim_pose.mjs draws the eight guns as they stand aimed.
+
+10.2g Rounds that strike and rounds that pass (client.dll h9_stimpact.cpp; common\h9_stmaterial.h; cl_h9_st_impacts; not yet heard in a game)
+  * Before: sound\materials.txt knows none of the map's textures (and the game reads its first 512 lines only), so the whole of Rustwater was
+    concrete: sand and mud threw grey chips and sparks, footsteps were on stone, and every round on anything played one of five ricochets. A
+    round on a vehicle, a building or a sentry showed nothing, being taken for a man.
+  * The st_ textures now say by their names what they are (dust, sand, gravel, mud, ash, slag, a track or a dry bed: dirt; iron, steel, rust,
+    corrugated: metal; sleepers: wood; lamps: glass; rock, concrete, brick: stone), in both libraries, for whatever asks: footsteps, chips, dust.
+  * On an h9_st_ map a round has the sound of what it strikes, h9\imp\*.wav (tools\strategy\impact_sounds.py): earth takes it with a thump, metal
+    rings, wood knocks, stone cracks; a ricochet follows on 22 in a hundred on stone, 30 on metal, none on earth or wood. Machines and buildings
+    throw sparks (sandbags dust, slabs chips); a vehicle's ring stays the server's.
+  * NEAR MISSES. What there was: a whizz within 64 units, and the crack of the muzzle when somebody closer than 768 fires at you. New: a round
+    fired from 700 units or more away that passes within 180 snaps, louder the nearer, at the point where it passes.
+  * Test: stimpact_test.
+
 10.3 New gadgets
   * TARGET DESIGNATOR (Marksman, Recon): it replaces the zoom key's second use. Holding attack2 for 1
-    second on a point within 8000 puts a MARK there for 30 seconds. The mark shows as a dot for the
+    second (not while it aims a gun, 10.2f: then st_designate on a key) on a point within 8000 puts a MARK there for 30 seconds. The mark shows as a dot for the
     side, and the side's artillery and the Orbital Lance can fire on it. Each player can have one mark.
   * DEMOLITION CHARGE (Breacher): hold E for 2 seconds on a building, frame, vehicle or barricade to plant
     it. It goes off st_demo_fuse (8) seconds later for st_demo_damage (600) to buildings and barricades,
@@ -2850,7 +2902,48 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
 13. WINNING
 -----------
 
-13.1 Total victory: EVERY enabled goal at once (SETTLED)
+13.0 By tickets (st_win_mode 1, what ts_strategy.cfg sets; ts_strategy.sma score_*, include\st_rules.inc St_Score*)
+  In one line, as the match says it: "Run them out of tickets, or destroy their command truck and every barracks."
+  * MATCH TICKETS. Both sides begin with the same number: st_match_tickets (60) and st_match_tickets_perplayer (3)
+    for each player of the fuller side, bots too (32 a side: 156), counted at the countdown and until 90 seconds of
+    play, since people still come in then: whoever comes raises both sides alike. From then on they only go down:
+      - every death of a player or bot in play costs st_match_death (1), however he died; AI soldiers cost none;
+      - from st_match_bleed_after (180) seconds of play a side that holds fewer zones than the other BLEEDS
+        st_match_bleed (2) a minute for each zone it is behind (3 zones to 6: 6 a minute).
+    A side with none left has lost.
+  * They are a score and nothing else. Credits, refineries, the respawn's price and st_respawn_mode work as before
+    under both rules; in st_respawn_mode tickets a side has its respawn tickets (4.4) as well, which zones and
+    refineries add to. The match tickets are kept apart from those because a pool with an income can stand still
+    for ever, and then the match has no end.
+  * THE BASE. A side whose command truck is destroyed AND which has no finished barracks left has lost at once. Why
+    these two: without the truck a side can place nothing (3.3, 8.8), and without a barracks nobody of it comes
+    back (11.0). One of the two alone can be made good (the truck builds a barracks, a barracks sends people to
+    fight on); with both gone nothing can, so the match is over in fact and the rule only says so. A forward
+    barracks counts, a frame does not, and no other building matters: labs, factories and refineries are worth
+    destroying for what they do.
+  * THE CLOCK. After st_match_time (30; 0 none) minutes of play: more match tickets, then more zones, then more value
+    in buildings standing, else a draw. st_timelimit, the goals and st_win_hold belong to 13.1 and are not read.
+  * Both sides out in the same second: the same order decides.
+  * THREE AND FOUR SIDES. Each has its tickets; all but the side with the most zones bleed. A side that is out
+    respawns nobody any more (the match bar strikes it through) and the last one in wins.
+  * WHAT IS SAID (st_notify): at the countdown what a ticket is, at the start how to win; to a side when it begins
+    to bleed and when that ends, at most once a minute; when the lead changes hands (by a twentieth of the start,
+    once a minute at the most); at 100, 50 and 20 tickets, to both sides; when the truck or the last barracks falls,
+    to both sides, and while enemies stand at the last thing that keeps a base alive every 45 seconds; at 10, 5 and
+    1 minutes left; and at the end why. The server's log has the same lines ("[STRATEGY] score: ...").
+  * THE SCREEN. The match bar at the top (h9_sthud_v2.h) has each side's tickets in large figures where total victory has the
+    zones it holds, red and beating while it bleeds, and what is left of the clock under the zones. They come at the end
+    of H9StNote op 6 (SIDES): where two play byte 2, then byte 1, short seconds left (-1 no limit), byte the sides
+    that bleed (1 side 1, 2 side 2, 4, 8), and a short a side. An older game stops reading before them. A spectator and a
+    game without the H9 look read them in the match mode's line ("TICKETS MSR 142 - 120 INS, 12 MIN LEFT").
+  * THE AI COMMANDER (st_aicmdr; include\st_aiplan.inc StAp_Score*) goes for zones while it holds fewer than the enemy or as
+    many; sees an enemy at its last barracks, or at its truck when it has no barracks, as a greater threat; prefers the truck
+    and the barracks to every other building; goes all in when one of the two has fallen; and, far behind on tickets
+    or behind as the time runs out, goes for the base, the one way left to win.
+  * .forfeit, amx_st_end, mutiny, spectators and ranking work as under 13.1. amx_st_status prints the score, amx_st_score
+    <side> <amount> changes it for a test. Natives: st_win_rules, st_score, st_score_bleed, st_score_left, st_base_barracks, st_base_edge.
+
+13.1 Total victory (st_win_mode 0): EVERY enabled goal at once (SETTLED)
   A side wins when it has met ALL of the goals that are switched on, at the same time. Each goal is a cvar,
   and all four are on by default. A goal that is switched off does not count. With all four on, the win
   is TOTAL VICTORY. The goals are checked once a second.
@@ -2883,7 +2976,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
       - Tickets mode only: st_win_wipe (0). With it on, a side at 0 tickets with nobody alive outside the
         truck loses at once, whatever the goals say. It is never used in credits or free mode.
 
-13.2 Optional time limit
+13.2 Optional time limit (st_win_mode 0)
   * st_timelimit (0) is in minutes. 0 means no limit, the default.
   * When the time runs out, the tie-break is, in order:
       1. more enabled goals met at that moment;
@@ -2894,6 +2987,13 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * The HUD shows the clock only when a limit is set.
 
 13.3 How long a match will take -- an honest note
+  * By tickets (st_win_mode 1): st_match_time is the ceiling. Measured with AI commanders and 24 and 23 bots a side on
+    Rustwater (2026-12-29), 132 tickets a side, both won on tickets: 27:00 (15 to 0, the lead changed twice) and 23:09 (0 to 1,
+    the loser 36 ahead at 12 minutes, until the other side's final push took its zones). The deaths
+    are 1 to 2 a minute a side in the first ten minutes and 4 to 6 later, so few tickets go early. With the older rules the
+    same sides stood at 4 zones to 4 after 20 minutes, no goal of either near. People die at another pace than bots:
+    st_match_tickets_perplayer is the number to change after the first evenings.
+  By total victory (st_win_mode 0):
   * Total victory means taking everything: every zone, every node, both bases levelled and the truck
     dead. With two even sides of 32 on a 16,000 to 24,000 unit map, expect 90 minutes to 3 hours.
   * A clearly stronger side should finish in 30 to 60 minutes, because the barracks cut-off makes a
@@ -3166,7 +3266,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     stands, a building; within 4000 units and no farther than the haze lets a player see. Only while a manned artillery piece of its side
     reaches the place, never with anybody or anything of its side within 600 units of it (the shell's reach and its spread), two marks of
     bots a side at once. The mark stays 30 seconds; it goes earlier when its target is destroyed or 400 units away, or its own side comes near.
-  * A PERSON holds attack2 on a point for a second, or uses st_designate (10.3). His mark stays until its time is over.
+  * A PERSON holds attack2 on a point for a second (not aiming a gun with it, 10.2f), or uses st_designate (10.3). His mark stays until its time is over.
   * It is one of the side's eight marks (kind "order", which sends no unit anywhere) and never takes another mark's place; the AI commander's
     own are slots 0 to 2, the designator's 3 to 7 (the last first; the AI commander's fire plan, 3.8, takes the first free one from 3 on).
   * THE BOT AT THE GUN: until now it fired as soon as its side had any mark, at wherever it happened to look. Now it is given a mark once a
@@ -3200,9 +3300,10 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   It shows, in order:
   * the zone letters in their holders' colours;
   * credits, net income a minute and refineries (4.6), plus tickets in tickets mode;
-  * the goals line (13.1), for both sides;
+  * by tickets (13.0): each side's match tickets and the time left;
+  * the goals line (13.1), for both sides (st_win_mode 0);
   * "CMDR <name>" ("CMDR --" when the chair is empty);
-  * the clock, only when st_timelimit is set;
+  * the clock: by tickets the time left, else how long the match has run;
   * the vote or mutiny bar while one runs.
   WHAT HE CARRIES (client.dll h9_sthud_v2.h DrawCarried): while the weapon bar is shut a row of the carried weapons' pictures stands
   over the weapon's box at the bottom right, in the bar's order with the columns' keys, a line of the clip under a gun, red when it is
@@ -3286,7 +3387,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * zones being taken (amber) or lost (flashing);
   * buildings under attack (red, for 10 seconds);
   * frames waiting to be built (orange, for engineers only);
-  * designator marks (white crosshair).
+  * designator marks (white crosshair);
+  * his next goal (orange, 15.11), in place of the commander's mark it stands on.
   A player sees at most st_dots_max (8), nearest first. Every dot is a mark the server sends. The client
   never makes one up.
 
@@ -3931,6 +4033,60 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   2026-12-19: before the notices (c762e71e) REMAINING 177; after this change REMAINING 0, NOTICE 12, ROUTED 346, OFF 702, MENU 45; 2026-12-21: REMAINING 0,
   UNGATED 0, WINDOW 16, NOTICE 12, ROUTED 346 (client_print_color and a server's say now too, through SayText), OFF 704, MENU 47.
 
+15.11 What to do next: the goal, the hints and the plain view (st_guide.amxx, include\st_guide.inc; client.dll h9_stgoal_v2.h)
+  THE GOAL (st_goal 1). Each person has one thing to do next, chosen on the server once a second: a line under the match bar ("CAPTURE B  South
+  Yard  119 m") and an orange marker on the world with the distance, at the screen's edge with an arrow while it is outside the view, and on the
+  radar. At a zone the marker is a frame round the zone's own icon. In the ring, or beside the thing, the marker goes and the line stays. What he
+  gets, the first that there is:
+  * dead: pick a spawn point;
+  * the zone he stands in, while his side can take it: stay;
+  * he commands: the first thing his base lacks and the pool pays for (the truck deployed, a refinery, a vehicle factory);
+  * a Medic with charges: somebody wounded near; an Engineer: something damaged near; anybody: a frame near; at the wheel of a badly hurt
+    vehicle: the Repair Depot;
+  * a person commander's marks (attack, defend; rally and move only without those), then the AI commander's;
+  * what of his side is being taken or shot at within 7000 units;
+  * the best zone to take from where he is: the nearest, an enemy base's zone and a defended one count as farther, and each three of his side
+    already there make it 700 units farther. Enemy buildings that keep a zone (st_zone_buildings) are the goal themselves from near;
+  * else what the enemy has left that his side knows of, or the front.
+  In a helicopter or artillery he gets zones to attack or shell, none to capture. A goal stays until it is done or another is clearly better
+  (1500 units; 4000 in its first 10 seconds): St_GoalCost and St_GoalChanges. Only what his side knows is told.
+  THE HINTS (st_hints 1). A card with the keys the first times something comes up: each seat of a vehicle, the command truck for one who does not
+  command, the goal's marker, a zone's ring, buildings that keep a zone, a wounded man (Medic), something damaged (Engineer), a frame, a launcher in
+  hand and an enemy vehicle in sight, no rounds left, a free vehicle near while the goal is far, the menu key, the commander's chair. The
+  keys are the player's own. Two to four times each and never again, over maps: his game counts them (cl_h9_st_hints_seen; "" begins anew).
+  cl_h9_st_hints 0: none. While they are on, the game library's own line at a seat goes only to games that show no hints (h9_veh_seat_notice 2, set
+  by st_guide), and the AI commander's "Suggestion" (3.8) only to those without a goal.
+  THE PLAIN VIEW (cl_h9_st_simple 1; client only). For everybody but the commander, on a server that names goals: no NEXT WAVE strip while alive (the
+  respawn screen has it), no dots for where the AI units go (world and radar), ore nodes marked only within 2400 units (the map has all), and
+  the commander's business (a frame placed, a vehicle ordered, research, credits, his orders: the calm ones only, no loss and no attack) and who joins the game go
+  to the notices' history without a popup. 0: everything as before. Whoever takes the command sees everything at once.
+  WIRE: H9StNote ops 20 (goal) and 21 (hint) to a game with _h9stn 4 or more (cl_h9_st_ui 1 and cl_h9_st_notices 1); the bytes are in
+  st_guide.sma. An older game gets neither and keeps every old line. amx_st_goals prints each player's goal. st_goal 2 gives bots one too (tests).
+  Tests: tools\strategy\st_guide.test.mjs, reTS\cl_dll\tests\render_stgoal_v2.cpp.
+
+15.12 The side's voice on the radio (st_callouts.amxx, include\st_callouts.inc; client.dll h9_callouts.cpp; not yet heard in a game)
+  * A voice of his own side tells each person the few things that matter: a man's for side 1 (and 3), a woman's for side 2 (and 4). st_callouts 1
+    is the server's, cl_h9_st_callouts 0.8 each one's volume, 0 off. Bots and games without the notices are told nothing. The popups stay.
+  * WHAT IS SAID, the more important first, and the seconds before the same person hears the same again:
+      victory, defeat                                                    30
+      our base nearly gone: its truck or its last barracks (13.0)       150
+      our base under attack: a building within its build radius          60
+      a zone lost, with its letter                                        5
+      our tickets down to a fifth of what the side began with           600, once a match
+      an enemy's tank, APC or walker with a crew within 2200 units of
+      him, that his side has in sight (what the radar shows)             90
+      a zone taken, with its letter                                       5
+      an enemy's tickets down to a fifth                                600, once a match and side
+  * ONE LINE AT A TIME: a person's radio is busy 3.5 seconds with a zone, 5.5 with the rest. What waits keeps for 9 seconds (armour 4, the tickets,
+    the base's end and the match's 25), then it is not news and is dropped; of those that wait the most important is next.
+  * It watches the other plugins by their natives once a second and needs nothing called. The tickets of 13.0 and the base's end are read when it is
+    compiled with an st_rules.inc that has ST_RULES_SCORE; under ticket respawns the side's respawn tickets count.
+  * ANY PLUGIN can say one: st_callout(ST_TO_SIDE(side), ST_CO_BASE), st_callout(id, ST_CO_LOST, 'C'). Too often is left out by itself.
+  * The message: H9StNote op 19, byte voice, byte event, byte letter (1 = A, 0 none).
+  * THE LINES are files, sound\h9\strategy\radio\<voice>_<event>_<letter>.wav (zones A to L; a farther one is "a zone") and <voice>_<event><n>.wav,
+    played by the client, not precached. tools\strategy\radio_lines.py speaks them with the shipped Kokoro helper (h9tts) and puts them through a radio.
+    A new line: the tool's LINES, h9_callouts.cpp's table, a run of the tool. Test: tools\strategy\st_callouts.test.mjs.
+
 16. BOTS, MSSCRIPT SOLDIERS AND MUTANTS
 ---------------------------------------
 
@@ -4156,6 +4312,8 @@ countdown.
   st_heli_flare_time           20     seconds for one to come back                                    map
   h9_veh_shell_gib             1      mp.dll: whom a shell kills is blown apart (8.17); 0: any blast  live
   h9_veh_tank_reload           5.5    mp.dll: seconds a tank's cannon takes to load (1 to 30)         live
+  h9_veh_seat_notice           1      mp.dll: a seat's name and keys as a line at every boarding: 1    live
+                                      all, 2 not to a game with hints (st_guide sets it), 0 none
   h9_veh_hatch_open            1      mp.dll: hatch and door gunners can be shot (8.1); 0: not    live
   h9_veh_crew_bodies           1      mp.dll: a destroyed vehicle's crew are bodies (8.1)             live
   st_veh_max                   12     vehicles per side, before player tiers (0 no total)             live
@@ -4249,7 +4407,9 @@ countdown.
   st_start_barracks            1      each side starts with one free, finished barracks (11.0)        next
   st_base_respawn              1      before play (vote, countdown) a side respawns at its base,      live
                                       barracks or not; 0: the barracks rule holds from the vote on
+  st_aim                       1      attack2 aims the army guns, and running from the hip widens them (10.2f)         live
   st_hitmark                   1      a person's hits on the enemy are told to his game (10.2c)       live
+  st_callouts                  1      the side's voice tells its persons what matters (15.12)         live
   st_respawn_wave              25     seconds between waves                                           live
   st_forcewave                 1      the commander's forced wave (11.3b); 0 off                      live
   st_forcewave_cost            500    its price from the pool                                         live
@@ -4329,6 +4489,14 @@ countdown.
   st_win_wipe                  0      1: a side at 0 tickets with nobody alive loses at once          live
 
 18.9 Winning
+  st_win_mode                  1      1 by tickets (13.0), 0 total victory (13.1); the plugin's own is 0  next
+  st_match_tickets             60     match tickets each side begins with                              next
+  st_match_tickets_perplayer   3      plus this for each player of the fuller side                     next
+  st_match_death               1      match tickets a death costs                                      live
+  st_match_bleed               2      match tickets a minute lost for each zone behind                 live
+  st_match_bleed_after         180    seconds of play before that begins                               live
+  st_match_time                30     minutes, then more tickets wins; 0 = no limit                    next
+  The rest is read with st_win_mode 0 only.
   (SETTLED: a side must meet ALL the goals that are on, at once; a goal set to 0 does not count)
   st_win_nodes                 1      goal: every node refined by the side and held                   live
   st_win_truck                 1      goal: the enemy truck destroyed                                 live
@@ -4376,6 +4544,9 @@ countdown.
   st_menu_tap                  0.3    a press of E shorter than this is a tap                         live
   st_menu_rate                 12     menu commands a player's game may send a second                 live
   st_map_pings                 4      pings a player may make on the map in ten seconds; 0 none        live
+  st_goal                      1      each person's next goal on his screen (15.11); 0 none; 2 bots    live
+                                      get one too, for tests
+  st_hints                     1      the hints with the keys the first times (15.11); 0 none          live
 
   st_chat_sound                1      0: no chat sound of Strategy's own for anybody (18.10a)            map
 
@@ -4406,7 +4577,11 @@ countdown.
   cl_h9_shield_own             1      one's own in first person, 0 to 2
   cl_h9_st_hitmark             1      a marker and a sound when your shot hurts an enemy (10.2c)
   cl_h9_st_hitmark_volume      0.7    how loud its sound is; 0 the marker alone
+  cl_h9_st_aim_toggle          0      aiming (10.2f): 0 hold attack2, 1 press it on and off
+  cl_h9_st_aim_sens            1      the mouse while aiming, times what the closer view asks for
   cl_h9_st_farfire             1      guns and explosions far away have their own dull, late sound: its volume, 0 off (10.2d)
+  cl_h9_st_callouts            0.8    how loud the side's voice on the radio is, 0 off (15.12)
+  cl_h9_st_impacts             1      rounds sound like what they strike, spark on machines, snap past (10.2g)
   cl_h9_st_gunfx               1      the ten guns' larger flash and tracers (10.2e)
   cl_h9_veh_chase_drive        1      the driver's and passengers' view: 1 from behind, 0 the seat's eye (8.10.2)
   cl_h9_veh_chase              0      the same for who lays a gun
@@ -4424,6 +4599,9 @@ countdown.
   cl_h9_st_notices             1      the notices as popups, the status panel and the live bars (15.10); 0: the old lines
   cl_h9_st_notices_sound       1      a soft sound for each new notice, by its priority
   cl_h9_st_notices_max         3      the notices on show at once (1 to 6)
+  cl_h9_st_hints               1      the hints with the keys the first times something comes up (15.11); 0 none
+  cl_h9_st_hints_seen          ""     how often each was shown, kept by the game; "" begins anew
+  cl_h9_st_simple              1      a plain soldier's screen without the commander's business (15.11); 0 everything
 
 18.10c Bots (st_bots.amxx; all live)
   st_bots                      63     bots a Strategy map is filled with, slots allowing; -1: tsm_bots is left alone
@@ -4628,7 +4806,7 @@ loads if it can.
   Answered by the owner (SETTLED, and written into the sheet):
   Q3  The engineer's sentry stays, as Strategy's own copy of the match mode's turret: the Engineer's kits,
       E to repair, pick up or scrap (5.1, 2026-12-21).
-  Q1  Win rule: a side must meet ALL enabled goals at once, which is total victory with all four on (13).
+  Q1  Win rule (now st_win_mode 0; 13.0 has the tickets rules that ship): a side must meet ALL enabled goals at once, which is total victory with all four on (13).
   Q2  Respawns cost credits from the commander's pool (st_respawn_mode credits). Tickets and free stay
       as options (4.4, 11.4).
   Q5  The commander buys every vehicle. Players' requests are approved in one click (8.2).

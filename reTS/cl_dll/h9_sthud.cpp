@@ -11,6 +11,7 @@
 #include "h9_sthud.h"
 #include "h9_matchui.h" // H9MatchUi_On: the match modes' new look
 #include "h9_sthud_v2.h"
+#include "h9_stgoal_v2.h"
 #include "h9_vote_v2.h"
 #include "h9_fullmap.h"
 #include "h9_force_v2.h"
@@ -328,7 +329,11 @@ void H9StHud_Objective()
 	more.zone = H9StNote_LiveShown(h9note::LIVE_ZONE);
 	if (Since(s_flForceShown) && s_forceBox.w > 0)
 		more.freeHalf = s_forceBox.x - ScreenWidth / 2 - ui.S(8), more.freeFrom = s_forceBox.y + s_forceBox.h + ui.S(8);
-	const float bottom = h9sthud::HudPainter(ui).DrawObjective(m, &shown, name, (!wave || wave->value != 0.0f) && !H9Respawn_IsUp(), gHUD.m_flTime, 18, true, &s_clusterEnd, &more);
+	// a living soldier needs no wave's clock (cl_h9_st_simple); the respawn screen has its own
+	const bool clock = (!wave || wave->value != 0.0f) && !H9Respawn_IsUp() && !H9StGoal_Simple();
+	float bottom = h9sthud::HudPainter(ui).DrawObjective(m, &shown, name, clock, gHUD.m_flTime, 18, true, &s_clusterEnd, &more);
+	if (!H9Commander_IsUp()) // his view has what he does along its bottom
+		bottom = h9goal::Painter(ui).Strip(H9StGoal_Get(), bottom, H9StGoal_Dist(nullptr), gHUD.m_flTime);
 	s_w = (int)(m.sides > 2 && more.width > ui.S(700) ? more.width : ui.S(700));
 	s_x = (ScreenWidth - s_w) / 2;
 	s_y = 0;

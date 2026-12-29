@@ -15,6 +15,7 @@
 #include "ts_gamerules.h" // TSGameRules (the customweapons flag/absorbs)
 #include "ts_utils.h"     // TSHudMessageOne/All
 #include "ts_mechrocket.h" // TSMechRocketResolveAssets
+#include "studio.h"        // the sound events in a view model (PrecacheHandSounds)
 
 #include <string.h>
 
@@ -56,6 +57,44 @@ CBaseEntity *TSFoundRandomEntity(char *pszClassname)
 	if (n == 0)
 		return nullptr;
 	return arr[RANDOM_LONG(0, n - 1)];
+}
+
+// H9 Strategy: the sounds an army gun's hands make in its reload and draw. They are events in its own view model (5004, played by the
+// client), so the model itself says which they are: ours alone (h9/...), and only what is on disk (a precache of a missing file stops the
+// map). Precached, they are downloaded with the gun by a player who has no copy.
+static void PrecacheHandSounds(const char *model)
+{
+	int length = 0;
+	byte *file = LOAD_FILE_FOR_ME((char *)model, &length);
+	if (!file)
+		return;
+	const studiohdr_t *hdr = (const studiohdr_t *)file;
+	const auto fits = [length](int at, int count, size_t size) { return at >= 0 && count >= 0 && at <= length && (size_t)count <= (size_t)(length - at) / size; };
+	if (length >= (int)sizeof(studiohdr_t) && fits(hdr->seqindex, hdr->numseq, sizeof(mstudioseqdesc_t)))
+	{
+		const mstudioseqdesc_t *seq = (const mstudioseqdesc_t *)(file + hdr->seqindex);
+		for (int i = 0; i < hdr->numseq; i++)
+		{
+			if (!fits(seq[i].eventindex, seq[i].numevents, sizeof(mstudioevent_t)))
+				continue;
+			const mstudioevent_t *ev = (const mstudioevent_t *)(file + seq[i].eventindex);
+			for (int e = 0; e < seq[i].numevents; e++)
+			{
+				if (ev[e].event != 5004 || strncmp(ev[e].options, "h9/", 3) != 0)
+					continue;
+				char name[sizeof(ev[e].options) + 1], path[sizeof(name) + 8];
+				int wavLength = 0;
+				snprintf(name, sizeof(name), "%.*s", (int)sizeof(ev[e].options), ev[e].options);
+				snprintf(path, sizeof(path), "sound/%s", name);
+				byte *wav = LOAD_FILE_FOR_ME(path, &wavLength);
+				if (!wav)
+					continue;
+				FREE_FILE(wav);
+				PRECACHE_SOUND((char *)STRING(ALLOC_STRING(name)));
+			}
+		}
+	}
+	FREE_FILE(file);
 }
 
 // @0x8f320 TSPrecache — the map-window precache of the whole TS asset set (called from
@@ -114,6 +153,8 @@ void TSPrecache(void)
 			PRECACHE_SOUND((char *)wi->pszAltSound);
 		if (i == TSW_BREAKER)
 			PRECACHE_SOUND("h9/breaker/insert.wav"); // each shell going in (EV_TSReload, phase 9)
+		if (TS_IsArmyGun(i) && wi->pszViewModel)
+			PrecacheHandSounds(wi->pszViewModel);
 	}
 
 	// 3. the post-loop fixed set

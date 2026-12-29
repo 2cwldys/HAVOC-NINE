@@ -23,7 +23,9 @@ EVERYONE, ON FOOT
   Right mouse (Medpack)     heal yourself
   Left mouse (Sentry Kit)   place the turret where its ghost stands (green); right mouse or R turns it 15 degrees
   Left mouse (Teleporter)   lay the pad where its ghost lies (green)
-  Hold attack2 1 s          Marksman, Recon: place a target designator mark (30 s)
+  Hold right mouse (the side's own guns)  aim: closer view, truer fire, smaller kick, and you walk
+                            (cl_h9_st_aim_toggle 1: press to aim, press again to stop); the sniper rifles: the scope
+  Hold attack2 1 s          Marksman, Recon: place a target designator mark (30 s); not while aiming a gun: bind a key to st_designate
   Hold E 2 s                Officer: plant the respawn radio; Breacher: (planned) plant a charge
   Zoom key                  steps the radar range 2000, 4000, 8000
   say_team                  team chat (the [TEAM] window)
@@ -184,7 +186,10 @@ CLIENT CVARS (each player's own)
   cl_h9_st_chatsound 1      a soft sound on other players' chat; 2 team chat only, 0 the game's own; cl_h9_st_chatsound_volume 0.5
   cl_h9_st_uiscale 1        the size of Strategy's screens and HUD
   cl_h9_st_hitmark 1        a marker when your shot hurts an enemy (0 off); cl_h9_st_hitmark_volume 0.7
+  cl_h9_st_aim_toggle 0     1: right mouse switches aiming on and off; 0: hold it. cl_h9_st_aim_sens 1 the mouse while aiming
   cl_h9_st_farfire 1        guns and blasts far away sound dull and late: the volume (0 off)
+  cl_h9_st_callouts 0.8     how loud your side's voice on the radio is (0 off)
+  cl_h9_st_impacts 1        rounds sound like what they strike, and snap past (0 off)
   cl_h9_st_gunfx 1          the side's own guns: larger flash, tracers (0 off)
   cl_h9_veh_dust 2          snow, sand and dirt behind vehicles; 1 half, 0 none
   cl_h9_veh_flash 1         fire and smoke at the vehicles' guns (0 off)

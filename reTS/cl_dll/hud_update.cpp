@@ -19,6 +19,7 @@
 #include "hud.h"
 #include "cl_util.h"
 #include "h9_rallycar.h" // H9RallyCam_Fov
+#include "h9_aimview.h" // H9 Strategy: aiming with its guns
 #include <stdlib.h>
 #include <memory.h>
 
@@ -42,7 +43,8 @@ bool CHud::UpdateClientData(client_data_t* cdata, float time)
 
 	Think();
 
-	cdata->fov = m_iFOV;
+	H9Aim_Frame(time); // H9 Strategy: the view closes in while a gun is aimed (h9_aimview.cpp)
+	cdata->fov = H9Aim_Fov(m_iFOV);
 	// H9 rally mode: a car is seen with HL Rally's 90 degrees, unless something (a zoom) has narrowed the player's own
 	{
 		const float rallyFov = H9RallyCam_Fov();

@@ -453,9 +453,17 @@ struct HudPainter
 		return 0;
 	}
 
+	// A side's match tickets: red and beating while it loses some for holding fewer zones, red for good once they are nearly out.
+	static cmdui::Rgb TicketCol(const h9note::Sides& sd, int k, float now)
+	{
+		if (sd.tickets[k] <= 20)
+			return cmdui::BAD;
+		return (sd.bleeds & (1 << (k - 1))) && sinf(now * 5.0f) > 0 ? cmdui::BAD : cmdui::TEXT;
+	}
+
 	// The bar's blocks where three or four sides play: two on the left and the rest on the right, the player's own first and lit, whoever he is.
 	// n zones between them. Sets the zones' measures and where the bar begins and how wide it is.
-	void SideBlocks(const h9st::Model& m, const h9note::Sides* sd, int n, const int* held, float y, float H, float& pw, float& gap, float& pips, float& x, float& W)
+	void SideBlocks(const h9st::Model& m, const h9note::Sides* sd, int n, const int* held, float y, float H, float& pw, float& gap, float& pips, float& x, float& W, float now)
 	{
 		int order[4], c = 0;
 		const int own = m.side >= 1 && m.side <= m.sides ? m.side : 0, LEFT = 2;
@@ -505,8 +513,9 @@ struct HudPainter
 			else
 			{
 				char t[12];
-				snprintf(t, sizeof(t), "%d", held[k]);
-				ui.Text(nx, y + (wide ? H / 2 : ui.S(21)), t, cmdui::F_MONO, wide ? 40.0f : 27.0f, cmdui::TEXT, 255, la, 0, true);
+				const bool score = sd && sd->score; // by tickets: those, not the zones (their boxes say them)
+				snprintf(t, sizeof(t), "%d", score ? sd->tickets[k] : held[k]);
+				ui.Text(nx, y + (wide ? H / 2 : ui.S(21)), t, cmdui::F_MONO, score ? (wide ? 24.0f : 18.0f) : (wide ? 40.0f : 27.0f), score ? TicketCol(*sd, k, now) : cmdui::TEXT, 255, la, 0, true);
 			}
 		}
 	}
@@ -535,10 +544,19 @@ struct HudPainter
 		for (int k = 1; k <= 2; k++)
 			nameW = fmaxf(nameW, fmaxf((float)ui.TextW(h9st::SideName(m, k), cmdui::F_BODY, 16), (float)ui.TextW(h9st::SideTag(m, k), cmdui::F_DISPLAY, 18, 1.5f)));
 		nameW = fminf(nameW, ui.S(150));
-		const float block = nameW + ui.S(22 + 14 + 44);
+		// a match won by tickets says each side's of them there; the zones it holds are in their boxes between
+		const bool score = sd && sd->score;
+		float numW = ui.S(44);
+		for (int k = 1; k <= 2 && score && !many; k++)
+		{
+			char d[12];
+			snprintf(d, sizeof(d), "%d", sd->tickets[k] > 100 ? sd->tickets[k] : 100); // as wide at 5 as at 100
+			numW = fmaxf(numW, ui.TextW(d, cmdui::F_MONO, 40) + ui.S(10));
+		}
+		const float block = nameW + ui.S(22 + 14) + numW;
 		float W = fminf(2 * block + pips + ui.S(28), ui.G().Width() - ui.S(8)), x = cx - W / 2;
 		if (many)
-			SideBlocks(m, sd, n, held, y, H, pw, gap, pips, x, W);
+			SideBlocks(m, sd, n, held, y, H, pw, gap, pips, x, W, now);
 		else
 		{
 			kit.SlabGlow(x, y, W, H, 12, cmdui::PURPLE_DEEP, 60, 9);
@@ -559,8 +577,8 @@ struct HudPainter
 			char fit[40];
 			ui.Fit(fit, sizeof(fit), h9st::SideName(m, k), cmdui::F_BODY, 16, nameW + 1);
 			ui.Text(ex, y + ui.S(42), fit, cmdui::F_BODY, 16, cmdui::MUTED, 255, al, 0, true, false);
-			snprintf(t, sizeof(t), "%d", held[k]);
-			ui.Text(L ? x + block : x + W - block, y + H / 2, t, cmdui::F_MONO, 40, cmdui::TEXT, 255, L ? cmdui::AL_RIGHT : cmdui::AL_LEFT, 0, true);
+			snprintf(t, sizeof(t), "%d", score ? sd->tickets[k] : held[k]);
+			ui.Text(L ? x + block : x + W - block, y + H / 2, t, cmdui::F_MONO, 40, score ? TicketCol(*sd, k, now) : cmdui::TEXT, 255, L ? cmdui::AL_RIGHT : cmdui::AL_LEFT, 0, true);
 		}
 		const int stands = zone && now <= zone->until ? ZoneOf(m, zone->text) : 0; // the zone he stands in, while its strip is up
 		float px = cx - pips / 2;
@@ -596,12 +614,14 @@ struct HudPainter
 		// the clock (and the tickets, where a respawn costs one)
 		if (s && s->ext)
 		{
-			const int secs = s->clock + (int)fmaxf(0.0f, now - s->at);
+			const int left = score ? sd->Left(now) : -1; // a match by tickets has an end: what is left of it, not how long it runs
+			const int secs = left >= 0 ? left : s->clock + (int)fmaxf(0.0f, now - s->at);
+			const char* what = left >= 0 ? " LEFT" : "";
 			if (s->flags & h9note::S_TICKETS)
-				snprintf(t, sizeof(t), "%d:%02d   %d TICKETS", secs / 60, secs % 60, s->tickets);
+				snprintf(t, sizeof(t), "%s%d:%02d%s   %d %s", score ? "TICKETS   " : "", secs / 60, secs % 60, what, s->tickets, score ? "RESPAWNS" : "TICKETS");
 			else
-				snprintf(t, sizeof(t), "%d:%02d", secs / 60, secs % 60);
-			ui.Text(cx, y + H - ui.S(7), t, cmdui::F_MONO, 15, cmdui::MUTED, 255, cmdui::AL_CENTRE, 0, true, false);
+				snprintf(t, sizeof(t), "%s%d:%02d%s", score ? "TICKETS   " : "", secs / 60, secs % 60, what); // what the two numbers beside it are
+			ui.Text(cx, y + H - ui.S(score ? 9.0f : 7.0f), t, cmdui::F_MONO, 15, left >= 0 && left <= 60 ? cmdui::BAD : cmdui::MUTED, 255, cmdui::AL_CENTRE, 0, true, false);
 		}
 		// the mode and the map, a tab on the top edge
 		char lbl[64];
