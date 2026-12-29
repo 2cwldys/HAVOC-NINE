@@ -5,10 +5,10 @@ import { sequences, replaceSequence, events, setEvents } from "../../SMAK/src/in
 import { rigOf } from "./rig.mjs";
 import { play, judge } from "./clip.mjs";
 
-/** `clips`: { sequence number: clip }; a clip's `sounds` [[frame, file under sound/]] become its 5004 events, the donor's go. */
-export function applyClips(file, { gun, gunDef, clips, quiet = false }) {
+/** `leftFrom`: { file, gun }, rigOf's, for a donor whose idle lets the left arm hang. `clips`: { sequence number: clip }; a clip's `sounds` [[frame, file under sound/]] become its 5004 events, the donor's go. */
+export function applyClips(file, { gun, gunDef, clips, leftFrom = null, quiet = false }) {
   let mdl = readFileSync(file);
-  const rig = rigOf(mdl, { gun });
+  const rig = rigOf(mdl, { gun, leftFrom: leftFrom && { mdl: readFileSync(leftFrom.file), gun: leftFrom.gun } });
   const def = gunDef(rig);
   const was = sequences(mdl);
   const lines = [];
