@@ -22,6 +22,7 @@
 
   function message(res) {
     if (res.data && typeof res.data.message === "string") return res.data.message;
+    if (res.status >= 500) return OFFLINE;
     return "Something went wrong (" + res.status + "). Try again.";
   }
 
