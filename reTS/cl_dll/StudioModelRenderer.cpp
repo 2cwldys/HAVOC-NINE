@@ -34,6 +34,7 @@
 #include "h9_npcgait.h" // H9: a creature in a TS player model walks with its legs and holds its weapon with its upper body (cl_h9_npc_gait)
 #include "h9_hands.h" // H9: the generated first-person hands (h9_customhands 1)
 #include "h9_ownweapons.h" // H9: the player's own weapon models over the custom hands copies
+#include "../dlls/ts_weapon_info.h" // H9: which view models are the army guns' (ArmyGunShot)
 #include "parsemsg.h"
 
 Vector g_tsPlayerGunAtt[MAX_PLAYERS_HUD][4];
@@ -1010,6 +1011,24 @@ float CStudioModelRenderer::StudioEstimateFrame(mstudioseqdesc_t* pseqdesc)
 	return f;
 }
 
+// H9 Strategy: a shot's sequence on an army gun's view model (its stock file, a hands copy or the player's own). Such a shot starts at its
+// first frame, with no 0.2 s blend from the idle, or the first shot's kick would be half gone before it is seen.
+static bool ArmyGunShot(const model_t* model, const char* label)
+{
+	if (model == nullptr || strstr(label, "shoot") == nullptr)
+		return false;
+	const size_t len = strlen(model->name);
+	for (int i = TSW_HALCYON; TS_IsArmyGun(i); i++)
+	{
+		const char* view = get_weapon_info((tsweapon_t)i)->pszViewModel; // models/h9/v_<gun>.mdl
+		const char* file = view != nullptr ? strchr(view, '/') : nullptr;
+		const size_t tail = file != nullptr ? strlen(file) : 0;
+		if (tail != 0 && len >= tail && 0 == stricmp(model->name + len - tail, file))
+			return true;
+	}
+	return false;
+}
+
 /*
 ====================
 StudioSetupBones
@@ -1131,7 +1150,8 @@ void CStudioModelRenderer::StudioSetupBones()
 	if (m_fDoInterp &&
 		0 != m_pCurrentEntity->latched.sequencetime &&
 		(m_pCurrentEntity->latched.sequencetime + 0.2 > m_clTime) &&
-		(m_pCurrentEntity->latched.prevsequence < m_pStudioHeader->numseq))
+		(m_pCurrentEntity->latched.prevsequence < m_pStudioHeader->numseq) &&
+		!(m_pCurrentEntity == gEngfuncs.GetViewModel() && ArmyGunShot(m_pRenderModel, pseqdesc->label)))
 	{
 		// blend from last sequence
 		static float pos1b[MAXSTUDIOBONES][3];
