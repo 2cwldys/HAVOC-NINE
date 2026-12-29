@@ -10,12 +10,12 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = [ROOT / "H9XASH/ts/sound/h9/strategy/radio", ROOT / "xash3d-h9-patches/overlay/ts/sound/h9/strategy/radio"]
-RATE, LEVEL = 11025, 0.2
+RATE, LEVEL = 11025, -15.0  # LEVEL: every clip's loudness, LUFS
 VOICES = {1: ("man", 9, 0.97), 2: ("woman", 1, 0.93)}  # the catalogue's variant (h9tts/voices.txt) and how fast it is played
 LETTERS = "Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliett Kilo Lima".split()
 LINES = {
     "taken": "Zone {} is ours.",
-    "lost": "Zone {} is lost.",
+    "lost": "We lost zone {}.",
     "taken1": "The zone is ours.",
     "lost1": "One of our zones is lost.",
     "base1": "Our base is under attack.",
@@ -23,11 +23,13 @@ LINES = {
     "edge1": "Our base will not hold much longer. Defend the barracks!",
     "low1": "We are running out of tickets. Make every life count.",
     "foelow1": "The enemy is almost out of tickets. Keep pushing.",
-    "armour1": "Enemy armour, close by. Take cover!",
+    "armour1": "Enemy armour nearby. Take cover!",
     "armour2": "Watch out, enemy armour near you.",
     "victory1": "It is over. The field is ours. Well done, everyone.",
     "defeat1": "We have lost this one. All units, fall back.",
 }
+# What speech recognition mishears in a voice is said otherwise by it: "Golf is lost" as "gulf is last", the woman's "lost zone Bravo" as "so in".
+OTHERWISE = {(2, "lost", w): "Zone {} is lost." for w in LETTERS if w != "Golf"}
 
 
 def band(x, lo, hi, rate):
@@ -62,11 +64,24 @@ def radio(x, rate, rng):
     return x
 
 
+def loudness(x, rate):
+    """ITU-R BS.1770's: weighted as the ear hears, over blocks of 0.4 s, those 10 below the rest left out. LUFS."""
+    hz = np.maximum(np.fft.rfftfreq(len(x), 1 / rate), 1)
+    shelf = 1 + (10 ** (4 / 20) - 1) / (1 + (1500 / hz) ** 4)       # its two filters, by their gain
+    y = np.fft.irfft(np.fft.rfft(x) * shelf / np.sqrt(1 + (38 / hz) ** 4), len(x))
+    n = min(int(0.4 * rate), len(y))
+    p = np.array([np.mean(y[i:i + n] ** 2) for i in range(0, len(y) - n + 1, n // 4)])
+    p = p[p > 1e-7]
+    return -0.691 + 10 * np.log10(np.mean(p[p > 0.1 * p.mean()]))
+
+
 def write(path, x, rng):
     x = resample(band(x, 60, 4800, 24000), 24000, RATE)
-    talk = x[np.abs(x) > 0.05 * np.abs(x).max()]
-    x = x * LEVEL / np.sqrt(np.mean(talk ** 2))
-    x = 0.97 * np.tanh(x / 0.97)
+    raw = x
+    gain = 0.0
+    for _ in range(6):                                            # the limiter takes a little of what is asked
+        x = 0.97 * np.tanh(raw * 10 ** (gain / 20) / 0.97)
+        gain += LEVEL - loudness(x, RATE)
     pcm = np.clip(np.round(128 + 127 * x + rng.random(len(x)) - rng.random(len(x))), 0, 255).astype(np.uint8)
     for folder in OUT:
         folder.mkdir(parents=True, exist_ok=True)
@@ -87,7 +102,7 @@ def main():
     longest = {}
     for voice, (kind, number, pace) in VOICES.items():
         for name, text in LINES.items():
-            each = [(f"_{w[0].lower()}", text.format(w)) for w in LETTERS] if "{}" in text else [("", text)]
+            each = [(f"_{w[0].lower()}", OTHERWISE.get((voice, name, w), text).format(w)) for w in LETTERS] if "{}" in text else [("", text)]
             for tail, line in each:
                 file = f"{voice}_{name}{tail}.wav"
                 if a.only and a.only not in file:
