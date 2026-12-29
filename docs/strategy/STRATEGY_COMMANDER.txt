@@ -63,7 +63,8 @@ WHAT ONLY YOU CAN DO
 
 LIMITS ON YOU
  * You spend only what the pool holds, and never below the respawn reserve (150 credits): only respawns may spend those.
- * You place only inside your build area: within 4000 units of the DEPLOYED truck, or 2500 of one of your finished barracks.
+ * You place only inside your build area: within 4000 units of the DEPLOYED truck, or 2500 of one of your finished barracks. On Rustwater a barracks may
+   also stand in a zone your side holds: put one near the front, or everybody walks four minutes.
    A refinery is the exception: it goes on any free node in a zone your side holds, or a neutral zone that is cleared and not
    being taken.
  * Not within 1200 of an enemy building or frame, inside a zone the enemy holds, inside a no-build volume, on a slope over 30

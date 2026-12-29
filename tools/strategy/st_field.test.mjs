@@ -41,7 +41,7 @@ const R = toJs(fs.readFileSync(INC, "latin1"));
 test("the include turns into JavaScript, every rule there", () => {
   for (const f of ["St_CapMover", "St_CapRate", "St_CapFull", "St_CapStep", "St_CapEvent", "St_CapHeld", "St_CapDone", "St_CapBlock", "St_CapBarring", "St_CapCounts",
     "St_CapPercent", "St_WorkerRate", "St_WorkerCounts", "St_BuildRate", "St_BuildFull", "St_RepairPerSecond", "St_FrameHealthPct", "St_DmgKind", "St_DmgShare",
-    "St_DamageStage", "St_StageSkin", "St_Share", "St_RazeRefund", "St_PlaceGround", "St_Clear", "St_PlaceNear", "St_InReach",
+    "St_DamageStage", "St_StageSkin", "St_Share", "St_RazeRefund", "St_PlaceGround", "St_Clear", "St_PlaceNear", "St_InReach", "St_ForwardZone",
     "St_PlaceRefinery", "St_PlaceLimits", "St_SnapYaw", "St_ResearchRefund", "St_KindBarricade"]) {
     assert.equal(typeof R[f], "function", f);
   }
@@ -199,6 +199,9 @@ test("placing (3.3): the ground, what is near, the reach, the limits", () => {
   assert.equal(P.St_InReach(3900, 4000, -1, 2500, false, -1, 2000), true, "inside the truck's 4000");
   assert.equal(P.St_InReach(4100, 4000, 2400, 2500, false, -1, 2000), true, "a finished barracks's 2500");
   assert.equal(P.St_InReach(4100, 4000, -1, 2500, false, 500, 2000), false, "a building does not go by a zone");
+  assert.equal(P.St_ForwardZone(1, 1, 0), true, "a barracks does with st_barracks_zones: its own zone");
+  assert.equal(P.St_ForwardZone(1, 1, 2), false, "not while the enemy takes it");
+  assert.equal(P.St_ForwardZone(1, 0, 1), false, "nor before it is taken");
   assert.equal(P.St_InReach(4100, 4000, -1, 2500, true, 500, 2000), true, "a barricade goes by a held zone's 2000");
   assert.equal(P.St_InReach(-1, 4000, -1, 2500, true, -1, 2000), false, "no truck, no barracks, no zone");
 });

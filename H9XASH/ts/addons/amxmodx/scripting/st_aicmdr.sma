@@ -3938,7 +3938,30 @@ foremost(side, &rear, &n)
 	return best;
 }
 
-/// The open points a barracks' reach (st_build_radius_barracks) round the foremost barracks that lie nearest the enemy's base by the ways.
+/// Whether a point of the net lies in a zone the side holds, where a barracks may stand (st_barracks_zones): on the
+/// half of it away from the enemy's base (field f, steps: the point's).
+bool:in_own_zone(side, const Float:at[3], f, steps)
+{
+	new zones = min(st_zone_count(), ST_MAX_ZONES);
+	for (new z = 1; z <= zones; z++)
+	{
+		if (!St_ForwardZone(side, st_zone_owner(z), st_zone_taker(z)))
+		{
+			continue;
+		}
+		new name[4], Float:mid[3], Float:radius, Float:height, zb, zs;
+		st_zone_info(z, name, charsmax(name), mid, radius, height, zb, zs);
+		if (!zb && flat(at, mid) < radius - 200.0 && floatabs(at[2] - mid[2]) < 600.0)
+		{
+			new n = node_near(mid);
+			return n > 0 && steps >= g_field[f][n];
+		}
+	}
+	return false;
+}
+
+/// The open points a barracks' reach (st_build_radius_barracks) round the foremost barracks, or in a zone it holds (st_barracks_zones), that lie nearest
+/// the enemy's base by the ways.
 forward_list(side)
 {
 	new f = SA_F_BASE + foe_of(side) - 1, rear, n, ent = foremost(side, rear, n);
@@ -3949,18 +3972,19 @@ forward_list(side)
 	}
 	new Float:p[3], Float:reach = floatmax(get_cvar_float("st_build_radius_barracks") - 130.0, 600.0);
 	pev(ent, pev_origin, p);
-	new q = node_near(p), from = q ? g_field[f][q] : -1, low = from - 1;
+	new q = node_near(p), from = q ? g_field[f][q] : -1, low = from - 1, bool:zones = get_cvar_num("st_barracks_zones") > 0;
 	for (new pass = 0; pass < 2; pass++)
 	{
 		for (new i = 1; i <= g_nn && g_fwn[side] < SA_SPOTS; i++)
 		{
 			new steps = g_field[f][i];
-			if (steps < SA_FORWARD || steps > low + (pass ? 3 : -1) || steps >= from - 1 || g_ndeg[i] < 6 || floatabs(g_nx[i] - p[0]) > reach || floatabs(g_ny[i] - p[1]) > reach)
+			if (steps < SA_FORWARD || steps > low + (pass ? 3 : -1) || steps >= from - 1 || g_ndeg[i] < 6)
 			{
 				continue;
 			}
-			new Float:x = g_nx[i] - p[0], Float:y = g_ny[i] - p[1];
-			if (x * x + y * y > reach * reach)
+			new Float:o[3];
+			node_at(i, o);
+			if (flat(o, p) > reach && !(zones && in_own_zone(side, o, f, steps)))
 			{
 				continue;
 			}

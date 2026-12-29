@@ -9019,6 +9019,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_build_radius_truck     4000       the build area round the truck (a base's
                                       own radius wins)
  st_build_radius_barracks  2500       and round each finished barracks
+ st_barracks_zones         0          1: a barracks may also stand in a zone its
+                                      side holds (Rustwater's map config: 1)
  st_barricade_reach        2000       barricades also within this of a held
                                       zone's centre
  st_build_enemy_gap        1200       nothing this close to an enemy building

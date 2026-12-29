@@ -209,7 +209,8 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
 3.3 Limits on the commander
   * He spends only what the pool holds. Nothing goes below 0 and there is no credit.
   * He can place only inside the side's build area: within st_build_radius_truck (4000) of the deployed
-    truck, or within st_build_radius_barracks (2500) of one of his finished barracks. A refinery is the
+    truck, or within st_build_radius_barracks (2500) of one of his finished barracks. With st_barracks_zones 1 (Rustwater; 0 elsewhere) a
+    BARRACKS may also stand in any zone his side holds and nobody else is taking. A refinery is the
     exception: it goes on any free node whose zone his side holds, or that is neutral and not being taken
     (12.3). The sentry turret is the other: it goes anywhere there is room for it (5.1), and the next rule's
     enemy distance, enemy zone and nobuild volume do not apply to it.
@@ -4300,6 +4301,7 @@ countdown.
                                       class; 0: a Combat Engineer only
   st_barricade_max             60     barricade pieces per side                                       live
   st_barricade_reach           2000   barricades within this of a held zone's centre                  live
+  st_barracks_zones            0      1: a barracks may stand in a zone the side holds (3.3)          live
   st_barricade_research_hp     0.5    extra barricade health from Reinforced Barricades               live
   st_costs                     (cfg)  one config line per building, barricade, research item and vehicle:
                                       cost, health, build time, cap. In configs\ts_strategy.cfg, not single

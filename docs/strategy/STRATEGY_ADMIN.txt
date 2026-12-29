@@ -135,7 +135,7 @@ ECONOMY
   (tickets mode only: st_tickets_base 300, st_tickets_perplayer 5, st_tickets_cap 2000, st_win_wipe 0 and the others)
 
 BUILDING
-  st_build_radius_truck 4000, st_build_radius_barracks 2500, st_build_enemy_gap 1200, st_frames_max 4, st_place_cooldown 1.0
+  st_build_radius_truck 4000, st_build_radius_barracks 2500, st_barracks_zones 0 (1: also in a held zone), st_build_enemy_gap 1200, st_frames_max 4, st_place_cooldown 1.0
   st_build_workers 4, st_build_auto 0.25, st_repair_rate 40, st_repair_rate_vehicle 25, st_repair_pause 3
   st_place_range 1024 (how far the ghost goes), st_build_slope 30 (steepest ground, degrees), st_place_spawn_gap 160 and
   st_place_node_gap 256 (nothing nearer to a spawn point, nothing but a refinery nearer to a node)

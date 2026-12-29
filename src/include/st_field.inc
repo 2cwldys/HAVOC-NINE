@@ -552,6 +552,15 @@ stock bool:St_InReach(truck, truckr, bar, barr, bool:barricade, zone, zoner)
 }
 
 /*
+ * Whether a side may put a barracks in a zone, however far from its base (st_barracks_zones 1): it holds the zone and nobody else is taking it. Without it a
+ * barracks stands within 2500 of another, so on a map of 53,000 units' walk everybody who fell came back at his base and walked for minutes.
+ */
+stock bool:St_ForwardZone(side, owner, taker)
+{
+	return owner == side && (taker == 0 || taker == side);
+}
+
+/*
  * A refinery on a node (4.2, 12.3): node the free node there (0: none), and of its zone (zone 0: it lies in none) the holder
  * (owner 0, 1 or 2), the side taking it (taker, 0 nobody) and the defenders alive in it. The zone must be the side's, or
  * neutral with its defenders dead and nobody taking it.
