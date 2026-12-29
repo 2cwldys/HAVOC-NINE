@@ -1885,6 +1885,16 @@ stock St_RecycleRefund(cost, pct)
 	return (cost * pct) / 100;
 }
 
+/// How a vehicle stands as it rolls out, turned from the pad's yaw: 0 nose first; 90 or -90, along the pad to the more open side, where a wall is right ahead.
+stock St_PadTurn(ahead, left, right)
+{
+	if (ahead >= 250 || (left <= ahead && right <= ahead))
+	{
+		return 0;
+	}
+	return left >= right ? 90 : -90;
+}
+
 /**
  * How many of the light vehicles standing empty at the base are kept from bot drivers for people: `keep` while people play on the side, and one more for each
  * three people past the first three, never more than there are; 0 without people.

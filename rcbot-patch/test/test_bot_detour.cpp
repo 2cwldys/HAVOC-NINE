@@ -84,6 +84,26 @@ extern "C" int run()
 	}
 	is(pathHelps(2700, 8500) && pathHelps(300, 300), "far off, the path to the nearest waypoint helps");
 	is(!pathHelps(2700, 2700) && !pathHelps(2700, 1200), "past it, it would lead him back");
+	{
+		// a corner he could not get past: the other way round, for eight seconds (CHANGE 64)
+		State s;
+		const Box b[1] = { box(-100, -300, 100, 200) };
+		const Spot from = { -400, 0 }, to = { 400, 0 };
+		Spot a, c;
+		int k = -1;
+
+		way(b, 1, from, to, nullptr, 0, a, k);
+		is(k >= 0 && apart(a, corner(b[0], k)) < 0.01f && a.y > 0.0f && !isShut(s, a, 100.0f), "the short way first");
+		s.until = 100.2f;
+		detour::shut(s, a, 100.0f);
+		is(s.until == 0.0f && isShut(s, a, 100.1f) && isShut(s, a, 107.9f) && !isShut(s, a, 108.1f) && !isShut(s, a, 5.0f), "shut for eight seconds, not on a new map");
+		const int no = k;
+		way(b, 1, from, to, &no, 1, c, k);
+		is(k >= 0 && c.y < 0.0f && !isShut(s, c, 100.1f), "then the other way");
+		for (int i = 1; i <= SHUT_MOST; i++)
+			detour::shut(s, { 1000.0f * i, 0.0f }, 100.0f + i);
+		is(!isShut(s, a, 105.0f) && isShut(s, { 1000.0f, 0.0f }, 105.0f), "the oldest makes room");
+	}
 	std::printf("detour: %d checks, %d failed\n", n, bad);
 	return bad;
 }

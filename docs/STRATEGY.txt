@@ -517,7 +517,12 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     one nobody is on the way to, for 220 s at the most. One without a job does not wait on the factory's or a depot's pad: it drives down the
     way to the front, each to a place of its own. At the rally point they stand farther apart. The pilot's own part: 8.10.10, mp.dll change 151.
   * WHO SITS TOO LONG gets out: a gunner in a vehicle that stands with no enemy near after st_ai_veh_wait (40) seconds, the driver of a
-    stuck one after twice that; 0: never.
+    stuck one after twice that; 0: never. An AI soldier at the wheel gets out too.
+  * NO VEHICLE HOLDS ITS CREW AT THE BASE (an APC stood 11 minutes in front of its factory: its nose in the base's wall, the factory behind it).
+    The factory's place needs a pad that is open 330 units ahead and 450 to a side; only a base without such a place takes one that is not. As a
+    last resort, whatever the cause: a vehicle told to drive that has not got 400 units away from one place of its base for 60 s is set down on a
+    free place there, twice at the most; then its crew gets out and nobody takes it for 6 minutes. One without a job lets its crew out after 3
+    minutes. Never while an enemy is near, and never a person's: one he sits in, stands near (600), or whose driver is under his order.
   * THE HUMANS are never ordered. They see its marks (attack, rally, defend), a line that says what is next and why (at most one every
     st_ai_notice_every seconds), and now and then a suggestion that fits them (st_ai_hints; .aihints turns them off for oneself;
     a player whose screen shows his goal, 15.11, gets none).
@@ -1582,7 +1587,8 @@ guesses.
   vehicle -- APC, Light tank, Tank, Heavy tank -- and the saved ones), paid at once through st_pool_spend (the
   commander only, the reserve kept, nothing while the chair is empty). The order joins the queue of the side's
   finished factory with the least in it (one building, st_veh_queue waiting); it takes the design's build time
-  and rolls out on the pad (along it, 260 a step, while a vehicle stands there). Caps: each chassis's own, four
+  and rolls out on the pad (along it, 260 a step, while a vehicle stands there; turned along the pad, to its
+  more open side, where a wall is less than 250 units ahead). Caps: each chassis's own, four
   tanks in all, and st_veh_max + st_veh_scale a tier of tsm_scale_players (the truck and wrecks not counted; the
   queues counted). A fallen factory's orders go to another, or their credits come back. A built vehicle is
   reTS's type for its chassis (h9_veh_apc; h9_veh_tank for the three tanks) with the design's hull, plates,
@@ -3586,6 +3592,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     rcbot_st_wptfree 1 (the default since CHANGE 63): no way over a waypoint that a building or a parked vehicle stands on.
   * rcbot_st_detour 1 (CHANGE 63): the waypoints were laid on the empty map, so a building may stand between two of them. A bot on its way walks round
     the corners of what stands there, and past one of its own it meets on his right. 0: straight on.
+    One that does not get on there never jumps at it, and tries the other way round (CHANGE 64).
   * rcbot_st_halt 1, rcbot_st_aim_error 0.5 (CHANGE 63): with a man in its sights 450 units off or more a bot stands for up to 2.4 seconds to fire, then
     goes on for 1.3. It aims at the chest or, where only that shows, the head of his body as he stands or crouches, and does not fire when the round would
     end in something before him, beyond its gun's reach (10.2a), at a dead one or with nobody there. At a building it has no order to attack it fires

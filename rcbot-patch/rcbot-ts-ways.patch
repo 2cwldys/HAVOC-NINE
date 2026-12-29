@@ -1,0 +1,183 @@
+diff --git a/dlls/bot.cpp b/dlls/bot.cpp
+index f5f1160cc..e97d06157 100644
+--- a/dlls/bot.cpp
++++ b/dlls/bot.cpp
+@@ -767,7 +767,7 @@ namespace
+ 
+ 		if (!bVehicle && std::strcmp(STRING(pEnt->v.classname), "st_building") != 0 && std::strcmp(STRING(pEnt->v.classname), "turret") != 0)
+ 			return false;
+-		if (bVehicle && pEnt->v.velocity.Length2D() > 40.0f)
++		if (bVehicle && std::fabs(pEnt->v.fuser2) > 40.0f)   // its speed; its velocity is always 0 (CHANGE 64)
+ 			return false;
+ 
+ 		return pEnt->v.absmax.z - pBot->v.absmin.z > around::HOP && pEnt->v.absmin.z < pBot->v.absmax.z;
+@@ -14929,6 +14929,13 @@ Vector CBot::Detour(const Vector& vTo)
+ 		detour::Spot out = to;
+ 		int iShut[6], nShut = 0, iCorner = -1;
+ 
++		// the corners it could not get past a moment ago (CHANGE 64)
++		for (int i = 0; i < n * 4 && nShut < 5; i++)
++		{
++			if (detour::isShut(s, detour::corner(b[i / 4], i % 4), fNow))
++				iShut[nShut++] = i;
++		}
++
+ 		while (n > 0 && detour::way(b, n, from, to, iShut, nShut, out, iCorner) && iCorner >= 0 && nShut < 6)
+ 		{
+ 			TraceResult tr;
+@@ -14997,6 +15004,39 @@ Vector CBot::Detour(const Vector& vTo)
+ 	return vGo;
+ }
+ 
++// It does not get on (CHANGE 64): 0 at none of the boxes it walks round, 1 at one, which no jump helps against, 2 at one on its way round a corner:
++// that corner is shut for a while, and it goes the other way.
++int CBot::DetourStuck()
++{
++	const float fNow = gpGlobals->time;
++
++	if (!gBotGlobals.IsMod(MOD_TS) || !StratOn() || IsRoamer() || !IsAlive() || CVAR_GET_FLOAT("rcbot_st_detour") <= 0.0f)
++		return 0;
++
++	const detour::Spot me = { pev->origin.x, pev->origin.y };
++	bool bAt = false;
++
++	for (int i = 0; i < g_nUnderBoxes && !bAt; i++)
++	{
++		detour::Box q;
++
++		for (int k = 0; k < 3; k++)
++		{
++			q.lo[k] = g_vUnderLow[i][k];
++			q.hi[k] = g_vUnderHigh[i][k];
++		}
++		bAt = q.hi[2] > pev->absmin.z + detour::JUMPED && q.lo[2] < pev->absmin.z + detour::TALL && detour::within(q, me, detour::AT);
++	}
++
++	if (!bAt)
++		return 0;
++	if (!m_Detour.round || m_Detour.until <= fNow - 1.0f)
++		return 1;
++
++	detour::shut(m_Detour, { m_Detour.to[0], m_Detour.to[1] }, fNow);
++	return 2;
++}
++
+ bool CBot::BurstHold(const float fDist)
+ {
+ 	if (fDist <= fight::BURST_FROM || pev->fuser4 != 0.0f || CVAR_GET_FLOAT("rcbot_bursts") <= 0.0f)
+@@ -23195,7 +23235,7 @@ void CBot::CheckStuck()
+ 			{
+ 				UnSetLadderAngleAndMovement();
+ 			}
+-			else if (!gBotGlobals.IsMod(MOD_TS) || !StratOn() || !StratStuckAt(m_pEdict)) // jump (maybe hit an obstacle)
++			else if (!gBotGlobals.IsMod(MOD_TS) || !StratOn() || (!StratStuckAt(m_pEdict) && DetourStuck() == 0)) // jump (maybe hit an obstacle)
+ 				JumpAndDuck();   // CHANGE 58: never at a building or a vehicle in Strategy
+ 
+ 			if (IsSkulk())
+@@ -23255,11 +23295,14 @@ void CBot::CheckStuck()
+ 	}
+ 	else if (m_fStuckTime + 1.0f < gpGlobals->time)
+ 	{
+-		if (iCurrentClimbState == BOT_CLIMB_NONE && gBotGlobals.IsMod(MOD_TS) && StratOn() && StratStuckAt(m_pEdict))
+-			m_fStuckTime = gpGlobals->time;   // the other way round now (CHANGE 58)
++		const bool bStrat = iCurrentClimbState == BOT_CLIMB_NONE && gBotGlobals.IsMod(MOD_TS) && StratOn();
++		const int iDetour = bStrat ? DetourStuck() : 0;
++
++		if (iDetour == 2 || (bStrat && StratStuckAt(m_pEdict)))
++			m_fStuckTime = gpGlobals->time;   // the other way round now (CHANGE 58, 64)
+ 		else
+ 		{
+-			if (iCurrentClimbState == BOT_CLIMB_NONE)
++			if (iCurrentClimbState == BOT_CLIMB_NONE && iDetour == 0)
+ 				JumpAndDuck();
+ 
+ 			gotStuck();
+diff --git a/dlls/bot.h b/dlls/bot.h
+index c1ec4c2e2..87f7c4d5e 100644
+--- a/dlls/bot.h
++++ b/dlls/bot.h
+@@ -3310,6 +3310,7 @@ public:
+ 
+ 	// Round what was built in the way on Strategy's maps (rcbot-patch CHANGE 63, bot.cpp, DETOURS; bot_detour.h has the rule)
+ 	Vector Detour(const Vector& vTo);
++	int DetourStuck();   // CHANGE 64
+ 
+ 	detour::State m_Detour;
+ 
+diff --git a/dlls/bot_detour.h b/dlls/bot_detour.h
+index 893c0cb60..d9586ff05 100644
+--- a/dlls/bot_detour.h
++++ b/dlls/bot_detour.h
+@@ -18,6 +18,10 @@ namespace detour
+ 	constexpr float LOOK = 1000.0f;          // boxes farther than this from him are not asked, nor is the way beyond
+ 	constexpr int BOXES_MOST = 24;           // so many about one bot
+ 	constexpr float EVERY = 0.25f;           // a way found is kept so long
++	constexpr float AT = HALF + 8.0f;        // one who does not get on this near a box is held by it (CHANGE 64)
++	constexpr float JUMPED = 45.0f;          // no higher over his feet: a jump takes him over it
++	constexpr int SHUT_MOST = 4;             // corners he could not get past: so many, so long
++	constexpr float SHUT_FOR = 8.0f;
+ 
+ 	struct Box
+ 	{
+@@ -91,6 +95,16 @@ namespace detour
+ 		return true;
+ 	}
+ 
++	// The place beside a box's corner (0..3) he walks round it by.
++	inline Spot corner(const Box& b, const int k)
++	{
++		Spot p;
++
++		p.x = (k == 0 || k == 3) ? b.lo[0] - WIDE : b.hi[0] + WIDE;
++		p.y = k < 2 ? b.lo[1] - WIDE : b.hi[1] + WIDE;
++		return p;
++	}
++
+ 	// The first place to walk to from `from` so that he comes to `to` round the boxes: `to` itself where nothing is between, else a corner. false: they
+ 	// leave no way (then `out` is `to`). shut: corners the ground forbids, by number (box * 4 + corner), nShut of them; iCorner: the one taken, -1 none.
+ 	inline bool way(const Box* b, int n, const Spot& from, Spot to, const int* shut, const int nShut, Spot& out, int& iCorner)
+@@ -130,8 +144,7 @@ namespace detour
+ 			{
+ 				const int q = i * 4 + k;
+ 
+-				p[q].x = (k == 0 || k == 3) ? b[i].lo[0] - WIDE : b[i].hi[0] + WIDE;
+-				p[q].y = k < 2 ? b[i].lo[1] - WIDE : b[i].hi[1] + WIDE;
++				p[q] = corner(b[i], k);
+ 				off[q] = false;
+ 				for (int j = 0; j < n && !off[q]; j++)
+ 					off[q] = within(b[j], p[q], HALF);
+@@ -201,8 +214,34 @@ namespace detour
+ 		bool round = false;                  // it walks to `to`, not straight
+ 		float to[2] = {}, aim[2] = {};       // the corner, and the goal it was worked out for
+ 		float slowSince = 0.0f, sideTo = 0.0f;   // held up by one of its own: since when, and until when it walks past him
++		Spot no[SHUT_MOST];                  // corners it could not get past, and until when they count (CHANGE 64)
++		float noTo[SHUT_MOST] = {};
+ 	};
+ 
++	inline bool isShut(const State& s, const Spot& p, const float now)
++	{
++		for (int i = 0; i < SHUT_MOST; i++)
++		{
++			if (s.noTo[i] > now && s.noTo[i] <= now + SHUT_FOR && apart(s.no[i], p) < 4.0f)
++				return true;
++		}
++
++		return false;
++	}
++
++	// Shuts a corner, in the place of the one that is over first, and has the way looked for anew.
++	inline void shut(State& s, const Spot& p, const float now)
++	{
++		int k = 0;
++
++		for (int i = 1; i < SHUT_MOST; i++)
++			k = s.noTo[i] < s.noTo[k] ? i : k;
++
++		s.no[k] = p;
++		s.noTo[k] = now + SHUT_FOR;
++		s.until = 0.0f;
++	}
++
+ 	// Whether a path to the waypoint nearest a mark brings him on: it is at the mark (within 400 units), or nearer it than he is. wpt, he: how
+ 	// far each is from the mark.
+ 	inline bool pathHelps(const float wpt, const float he)

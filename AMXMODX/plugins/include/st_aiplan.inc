@@ -997,6 +997,31 @@ stock StAp_VehJam(bool:gaveup, idle, level)
 	return level >= 2 ? 2 : 1;
 }
 
+/// Whether a factory's pad has the room a vehicle needs to drive off it: how far it is open ahead and to its better side, from the pad's middle.
+stock bool:StAp_PadRoom(ahead, side)
+{
+	return ahead >= 330 && side >= 450;
+}
+
+/**
+ * The last resort for a vehicle that holds its crew at the base: 0 nothing, 1 it is set down on a free place of the base, 2 its crew gets out for good.
+ *   stood     seconds it has not got away from one place there, somebody at its wheel      sent    whether it is told to go somewhere
+ *   personal  a person is in it, near it or gave its driver an order: never touched        foes    enemies its gun could reach
+ *   mending   it waits for its repairs                                                     moves   how often it was set down elsewhere already
+ */
+stock StAp_BaseHold(stood, bool:sent, bool:personal, foes, bool:mending, moves)
+{
+	if (personal || foes > 0 || stood < 60 || (mending && stood < 240))
+	{
+		return 0;
+	}
+	if (!sent)
+	{
+		return stood >= 180 ? 2 : 0;    // it may wait there for the next attack, not for minutes
+	}
+	return moves < 2 ? 1 : 2;
+}
+
 /// Whether a damaged vehicle goes back: only where a finished depot mends it, and not for ever (secs: since it turned back; again: since it last gave that up, -1 never).
 stock bool:StAp_VehMends(bool:wants, depots, secs, again)
 {

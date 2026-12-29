@@ -1323,7 +1323,22 @@ bool:factory_stands(side, fac, kind)
 	return false;
 }
 
-/// A clear place on a factory's pad: the pad's point, or along it to either side while a vehicle stands there (8.2: pushed off).
+/// How far a vehicle could go from a place in a direction before the world stops it (up to 800).
+pad_free(const Float:at[3], Float:yaw)
+{
+	new Float:a[3], Float:b[3], Float:frac;
+	a = at;
+	a[2] += 80.0;
+	b = a;
+	b[0] += floatcos(yaw, degrees) * 800.0;
+	b[1] += floatsin(yaw, degrees) * 800.0;
+	engfunc(EngFunc_TraceHull, a, b, IGNORE_MONSTERS, HULL_LARGE, 0, 0);
+	get_tr2(0, TR_flFraction, frac);
+	return get_tr2(0, TR_StartSolid) ? 0 : floatround(frac * 800.0);
+}
+
+/// A clear place on a factory's pad: the pad's point, or along it to either side while a vehicle stands there (8.2: pushed off). Where a wall is
+/// right ahead the vehicle stands along the pad: with its nose in the wall and the factory behind it it would never get away.
 pad_spot(fac, Float:out[3], &Float:yaw)
 {
 	new Float:pad[3];
@@ -1331,20 +1346,25 @@ pad_spot(fac, Float:out[3], &Float:yaw)
 	new list[ST_VEH_MAX];
 	new n = st_vehicle_list(0, list, ST_VEH_MAX, true);
 	new const Float:steps[5] = { 0.0, 260.0, -260.0, 520.0, -520.0 };
+	new Float:face = yaw, bool:have = false;
 	for (new k = 0; k < sizeof steps; k++)
 	{
 		new Float:at[3];
-		at[0] = pad[0] + floatcos(yaw + 90.0, degrees) * steps[k];
-		at[1] = pad[1] + floatsin(yaw + 90.0, degrees) * steps[k];
+		at[0] = pad[0] + floatcos(face + 90.0, degrees) * steps[k];
+		at[1] = pad[1] + floatsin(face + 90.0, degrees) * steps[k];
 		at[2] = pad[2] + 32.0;
 		new Float:spot[3];
 		floor_under(at, spot);
-		new bool:clear = true;
+		new bool:clear = true, turn = St_PadTurn(pad_free(spot, face), pad_free(spot, face + 90.0), pad_free(spot, face - 90.0));
+		if (turn && have)
+		{
+			continue;
+		}
 		for (new i = 0; i < n && clear; i++)
 		{
 			new Float:o[3];
 			pev(list[i], pev_origin, o);
-			if (dist2d(o, spot) < 220.0)
+			if (dist2d(o, spot) < (turn ? 340.0 : 220.0))
 			{
 				clear = false;
 			}
@@ -1352,10 +1372,18 @@ pad_spot(fac, Float:out[3], &Float:yaw)
 		if (clear)
 		{
 			out = spot;
-			return;
+			yaw = face + float(turn);
+			if (!turn)
+			{
+				return;
+			}
+			have = true;   // a place with nothing ahead is better, if there is one
 		}
 	}
-	out = pad;
+	if (!have)
+	{
+		out = pad;
+	}
 }
 
 /// The weapon mp.dll puts in a slot (0 none): -1 where the slot is not the design's, a light or medium tank's pintle MG.
