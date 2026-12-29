@@ -6978,6 +6978,10 @@ op_begin(side)
 	g_count[side][4]++;
 	// patience: the walk from the base, and some
 	g_gather[side] = floatclamp(float(way_steps(SA_F_BASE + side - 1, from, base)) * 384.0 / 230.0 + 20.0, 45.0, 130.0);
+	if (tempo(side))
+	{
+		g_gather[side] = floatclamp(float(max(best - keep, 0)) * 384.0 / 230.0 + 15.0, 20.0, 60.0);   // from the foremost of our places: that is where they come back
+	}
 	g_oflank[side] = (fail_count(side, op_key(g_okind[side], g_oid[side])) > 0 || g_oneed[side] >= 12) && flank_point(side);
 	g_omus[side] = muster_point(side, keep);
 	if (g_omus[side])
