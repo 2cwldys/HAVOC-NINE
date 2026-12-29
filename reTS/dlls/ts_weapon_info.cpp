@@ -1240,6 +1240,10 @@ void compile_weapons_info()
     h.iAkimboType = -1;
     h.iSingleType = TSW_HALCYON;
     h.flFireRate = 0.085f; // 706 rounds a minute
+    // its own animations (export-weapons/halcyon/build/anims.mjs): every shot of a burst plays the one kick, so the 0.2 s blend between two
+    // different sequences does not water it down (the M4A1's row draws one of two for each shot); block 6, the last round, leaves the bolt open
+    h.animBlock[4] = h.animBlock[3];
+    h.animBlockHold[4] = h.animBlockHold[3];
     h.flKickReturn = 0.8f;
     SetSpartaWeapon(TSW_HALCYON, 0.0035f, 0.55f, 0.0035f, 31.0f);
   }
