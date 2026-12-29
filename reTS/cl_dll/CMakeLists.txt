@@ -987,6 +987,14 @@ add_executable(farspot_test EXCLUDE_FROM_ALL
 	../common/h9_farspot.h)
 set_target_properties(farspot_test PROPERTIES CXX_STANDARD 17)
 
+# What a blast looks like in Strategy (h9_stblast_calc.h): how much is seen through its smoke.
+#   cmake --build <dir> --target stblast_test --config Release, then run stblast_test
+add_executable(stblast_test EXCLUDE_FROM_ALL
+	tests/stblast_test.cpp
+	h9_stblast_calc.h
+	h9_vehdust_calc.h)
+set_target_properties(stblast_test PROPERTIES CXX_STANDARD 17)
+
 # How large the army guns' muzzle flash is on the screen (common/h9_gunflash.h).
 #   cmake --build <dir> --target gunflash_test --config Release, then run gunflash_test
 add_executable(gunflash_test EXCLUDE_FROM_ALL

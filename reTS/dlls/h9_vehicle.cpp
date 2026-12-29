@@ -58,6 +58,7 @@
 #include "extdll.h"
 #include "util.h"
 #include "cbase.h"
+#include "ts_weapon_info.h" // TS_StrategyToolsHere
 #include "monsters.h"
 #include "weapons.h"
 #include "player.h"
@@ -545,7 +546,7 @@ void CH9VehShell::Detonate(const Vector& at, const Vector& normal, CBaseEntity* 
 	WRITE_COORD(blast.z);
 	WRITE_SHORT(s_a.boom);
 	WRITE_BYTE((int)Clamp(m_flRadius * (m_bArc ? 0.28f : 0.25f), 10, m_bArc ? 140 : 80)); // tenths
-	WRITE_BYTE(m_bArc ? 11 : 15);
+	WRITE_BYTE(m_bArc ? 11 : TS_StrategyToolsHere() ? 24 : 15); // the artillery's hangs; Strategy: the others are over in half a second (docs/STRATEGY.txt 10.2k)
 	WRITE_BYTE(TE_EXPLFLAG_NOSOUND);
 	MESSAGE_END();
 	if (m_bArc)
