@@ -1412,6 +1412,9 @@ void SetupVisibility(edict_t* pViewEntity, edict_t* pClient, unsigned char** pvs
 
 // H9 Strategy: how well a player or a vehicle of the receiver's own side is, 1 to 100, for the name plates (cl_dll/h9_stplates.cpp); 0 for
 // everything else and in every other mode: nobody's game is told how the enemy is. (health is in delta.lst's two entity tables for this.)
+// A living player whose health is not told goes out as H9_HEALTH_UNTOLD (AddToFullPack), never as 0: the engine's lag compensation (sv_unlag) reads
+// this field and leaves whoever was sent with 0 where he is. HUD_ProcessPlayerState (cl_dll/entity.cpp) makes it 0 again on arrival.
+static const int H9_HEALTH_UNTOLD = 127; // the most the field's 7 bits hold; a share is 1 to 100
 static int H9StPlateHealth(edict_t* ent, edict_t* host)
 {
 	if (ent == host || ent->v.team == 0 || ent->v.team != host->v.team || ent->v.health <= 0 || !TS_StrategyToolsHere())
@@ -1690,6 +1693,8 @@ int AddToFullPack(struct entity_state_s* state, int e, edict_t* ent, edict_t* ho
 		//
 		state->usehull = (ent->v.flags & FL_DUCKING) != 0 ? 1 : 0;
 		state->health = H9StPlateHealth(ent, host);
+		if (state->health == 0 && ent != host && ent->v.deadflag == DEAD_NO && ent->v.health > 0)
+			state->health = H9_HEALTH_UNTOLD;
 
 		// H9 rally mode: the other clients draw this car with its class's brand model (cl_dll/h9_rallycar.cpp), so the class rides in the player's
 		// playerclass (4 bits in delta.lst's entity_state_player_t; classes are 1..10). Not to the car's own client: that one reads its physinfo,
