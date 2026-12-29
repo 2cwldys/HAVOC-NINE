@@ -1795,7 +1795,15 @@ from a gun that still swung because its man ran, and at refineries nobody had to
 short of him is not fired.
 All on Strategy's maps alone (6: whoever is under a commander's order, which is Strategy).
 
-Tested: test_bot_detour.cpp (315 checks) and test_bot_fight.cpp (761), 0 failed. @@NUMBERS@@
+Tested: test_bot_detour.cpp (315 checks) and test_bot_fight.cpp (761), 0 failed. Nine matches of 48 bots on
+h9_st_rustwater, 7 minutes each, together with the AI commander's changes of the same night (STRATEGY.txt 3.8: PACKS, LEGS); five without, four with:
+    pressed against something, of the seconds they meant to walk    3.3 8.0 3.6 3.3 3.1 per cent    2.0 1.4 2.2 2.1
+    rounds that hit a man, a mutant or a vehicle                   17 33 28 21 36 per cent         36 29 43 28
+    rounds that ended in something before the target                10 2 11 5 8 per cent            3 2 1 2
+    men of an attack at the target at once, of those who set out   16 of 113                       79 of 197
+    server's processor seconds                                     86 79 82 88 74                  78 80 85 79
+About half of the rounds still end in a building: most of them just passed a man crouching at a sandbag wall. Kills are too few and too uneven to
+say that either side got better at them.
 Not tried with real players.
 
 ===============================================================================
