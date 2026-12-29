@@ -4638,6 +4638,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
        bounty, and he is told. His next one at the same within a minute counts, and all after it. An explosion counts at once. 0: every blow counts. Live.
    arp_h9_accident_most  (cvar, default 60; configs\arp\arp.cfg)
        More damage than this at once is no accident: it counts at the first blow. Live.
+   arp_h9_accident_told <player> <npc entity>  (the server's console)
+       msscript's word that a player's stray blow at one of its people did nothing, so that he is told. Not for people.
    /rank  (chat)
        Your rank, your reputation with your side and what the next rank needs.
    arp_h9_pay_percent  (cvar, plugin default 100; configs\arp\arp.cfg ships 100)
@@ -10826,6 +10828,17 @@ st_side4_picture          ""         the same, side 4
                                       a Duel map. Bots never do there, nor anywhere
                                       with nopowerup 1. The specialist duel has its
                                       kung fu either way
+
+ The katana's stamina and guards have cvars of their own, h9_blade_*, in the list of the katana above. These
+ are the ones that a Duel server may want to change; each works at once:
+   h9_blade_mirror 0         1: a guard on the opposite side blocks as well
+   h9_blade_kill 100         the stamina that a won fight gives back
+   h9_blade_walk 1           walking brings stamina back faster, running none:
+                             h9_blade_refill_walk 2, h9_blade_refill_run 0
+   h9_blade_tire 1.5         seconds until a raised cut gets weaker and costs
+                             stamina, h9_blade_cost_tire 15 a second
+   h9_blade_cost_feint 20, h9_blade_cost_block 4, h9_blade_cost_block_charged 7,
+   h9_blade_cost_perfect -25, h9_blade_cost_clash 0, h9_blade_quick_damage 0.15
 
 
  GORE  (the game library; server.cfg or the server console)

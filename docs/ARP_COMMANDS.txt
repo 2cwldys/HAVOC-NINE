@@ -148,6 +148,13 @@
                                                an ARP admin in the game needs arp_h9_siege_cmd 1.      arp_h9_siege_end <town|all>   ends it and takes the town out of arp_h9_siege.
      arp_h9_siege_status                       each town's holder, claimant and siege, then the cvar, team play and the database.
      arp_h9_siege_hand <town> <msr|ins|pro> [player]   gives the town to a faction, the player (name or #userid) as its claimant; needs arp_h9_town_hand 1; ends the town's siege.
+   Moving and holding players (also in chat: /bring, /goto, /sendback, /hold, /release)
+     These five are not for the letter z: with the central database they are for havoc9.org's central admins with their character in play, on a server without it for
+     the server's own admins (the AMX Mod X letter h). <player> is a part of his name or #<userid>. docs\ARP_CENTRAL_ADM_COMMANDS.txt.
+     arp_bring <player>            brings him to a free place beside you.          arp_goto <player>      takes you to a free place beside him.
+     arp_sendback <player>         puts him back where he was before that; your own name takes you back.
+     arp_hold <player> [reason]    he stands still in a blue glow, can only look and talk, and nothing hurts him.      arp_release <player>   lets him go.
+     arp_h9_admin_tools 1 (0: none of the five works); arp_h9_admin_hold_max 30 (the minutes a hold lasts at most; 0: until he is let go).
    Guns and other
      arp_addgun <weapon id> <ammo> <extra> <save 0/1>   puts a gun on the wall where you look (1 keeps it for the map).
      arp_config             opens the ARP admin menu: add the first ARP admin, change the database connection, run the map's SQL file.
@@ -385,6 +392,15 @@
                 without a hit before it does); arp_h9_shielding_fall 0 (1: falls too); arp_h9_shielding_price 20000 (The green one at the recruiters). /shield, chat, and
                 arp_shield, console: on or off. arp_h9_shield_list, the server's console: The kinds, and who has one on.
                 arp_h9_shield_ev, the server's console: the game library's word to the plugin, not for people. docs\ARP_SHIELDING.txt.
+   Accidents    arp_h9_accident 1 (a first light blow at a peaceful bot, citizen, trader or guard does nothing; the next within a minute counts); arp_h9_accident_most 60 (more damage
+                than this at once always counts); tsrp_roambots_shoves 2 (shoves within a minute until a roaming bot fights back); arp_h9_selfdefence 1 (killing a Proletarian that
+                struck first, or a bot that attacked after a shove, costs no reputation and no stars). arp_h9_accident_told is msscript's, not for people.
+   Radio        arp_h9_radio 1 (plugin 0: the Radio item); arp_h9_radio_msr "417.5", arp_h9_radio_ins "233.1" (the encrypted channels of the Republic and the Insurrection). Chat: /r, /freq.
+                In the console: arp_radio (speaks; for a key: bind <key> "messagemode arp_radio"), arp_radio_freq. docs\ARP_RADIO.txt.
+   Radar        arp_h9_radar 1 (plugin 0: the radar at the top left); what it shows: arp_h9_radar_mates 1, arp_h9_radar_monsters 1, arp_h9_radar_known 1 (whom you have greeted),
+                arp_h9_radar_strangers 1; how far: arp_h9_radar_monsters_range 1500, arp_h9_radar_known_range 1200, arp_h9_radar_strangers_range 800. A player's own:
+                h9_arp_radar 1, h9_arp_radar_toggle, h9_arp_radar_size, h9_arp_radar_range, h9_arp_radar_rotate. docs\ARP_RADAR.txt.
+   Dead names   h9_ck_reusename 0 (0: the name of a character who died for good is nobody's until an admin releases it at havoc9.org; 1: it may be used again).
    Greeting     arp_h9_greet 1 (ARP_H9Greet: a character is a "Stranger" until he has been greeted and has greeted back: Greet in the menu of the use key; one's own faction is known
                 without it; docs\ARP_GREET.txt).
    Turrets      arp_h9_turrets 1 (Faction turrets and transporters (ARP_H9Turrets): the recruiters sell their members a sentry turret and transporter pads; use the item to take it in your hands, click to set it
