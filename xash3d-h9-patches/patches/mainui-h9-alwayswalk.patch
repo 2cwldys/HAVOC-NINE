@@ -1,0 +1,47 @@
+diff --git a/menus/AdvancedControls.cpp b/menus/AdvancedControls.cpp
+--- a/menus/AdvancedControls.cpp
++++ b/menus/AdvancedControls.cpp
+@@ -54,6 +54,7 @@ private:
+ 	CMenuCheckBox	lookFilter;
+ 	CMenuCheckBox	autoaim;
+ 	CMenuCheckBox	rawinput;
++	CMenuCheckBox	alwaysWalk; // H9: cl_h9_alwayswalk, the client library's
+ 	CMenuSlider	sensitivity;
+ };
+ 
+@@ -90,6 +91,7 @@ void CAdvancedControls::GetConfig( )
+ 
+ 	autoaim.LinkCvar( "sv_aim" );
+ 	rawinput.LinkCvar( "m_rawinput" );
++	alwaysWalk.LinkCvar( "cl_h9_alwayswalk" );
+ 	sensitivity.LinkCvar( "sensitivity" );
+ 
+ 	ToggleLookCheckboxes( false );
+@@ -130,6 +132,7 @@ void CAdvancedControls::SaveAndPopMenu()
+ 		EngFuncs::CvarSetValue( "m_filter", lookFilter.bChecked );
+ 	autoaim.WriteCvar();
+ 	rawinput.WriteCvar();
++	alwaysWalk.WriteCvar();
+ 	sensitivity.WriteCvar();
+ 
+ 	ToggleLookCheckboxes( true );
+@@ -186,6 +189,11 @@ void CAdvancedControls::_Init( void )
+ 	rawinput.iFlags |= QMF_NOTIFY;
+ 	rawinput.SetCoord( 72, 610 );
+ 
++	// H9: he walks by himself, and the walk key makes him run. Beside the first box: the column under it is full
++	alwaysWalk.SetNameAndStatus( L( "Always walk" ), L( "Walk all the time and hold the walk key (Shift) to run" ) );
++	alwaysWalk.iFlags |= QMF_NOTIFY;
++	alwaysWalk.SetCoord( 460, 260 );
++
+ 	sensitivity.szName = L( "GameUI_MouseSensitivity" );
+ 	sensitivity.Setup( 0.0, 20.0f, 0.1 );
+ 	sensitivity.SetCoord( 72, 690 );
+@@ -208,6 +216,7 @@ void CAdvancedControls::_Init( void )
+ 	AddItem( lookFilter );
+ 	AddItem( autoaim );
+ 	AddItem( rawinput );
++	AddItem( alwaysWalk );
+ 	AddItem( sensitivity );
+ }
+ 

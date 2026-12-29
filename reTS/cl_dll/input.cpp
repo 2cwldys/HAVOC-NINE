@@ -73,6 +73,7 @@ cvar_t* cl_forwardspeed;
 cvar_t* cl_backspeed;
 cvar_t* cl_sidespeed;
 cvar_t* cl_movespeedkey;
+cvar_t* cl_h9_alwayswalk; // H9: 1 he walks and +speed makes him run, 0 the other way round
 cvar_t* cl_yawspeed;
 cvar_t* cl_pitchspeed;
 cvar_t* cl_anglespeedkey;
@@ -686,6 +687,17 @@ Moves the local angle positions
 static bool s_adjustRally = false;
 static float s_arrowLeft = 0.0f, s_arrowRight = 0.0f;
 
+// H9: whether this command is a walk. +speed (Shift) walks; with cl_h9_alwayswalk he walks by himself and +speed makes him run. On a Strategy map
+// whose +speed is the sprint (st_move 1) it stays the sprint, and only the pace without it changes. A spectator's flight is not a walk.
+bool H9_Walks()
+{
+	const bool key = (in_speed.state & 1) != 0;
+	const bool always = cl_h9_alwayswalk != nullptr && cl_h9_alwayswalk->value != 0.0f && g_iUser1 == 0;
+	if (H9Soldier_SprintKey())
+		return always && !key;
+	return always != key;
+}
+
 void CL_AdjustAngles(float frametime, float* viewangles)
 {
 	float speed;
@@ -840,7 +852,7 @@ void DLLEXPORT CL_CreateMove(float frametime, struct usercmd_s* cmd, int active)
 				}
 
 				// adjust for speed key
-				if ((in_speed.state & 1) != 0 && !H9Soldier_SprintKey()) // H9: on a Strategy map it is the sprint (below)
+				if (H9_Walks()) // H9: cl_h9_alwayswalk; on a Strategy map +speed is the sprint (below)
 				{
 					cmd->forwardmove *= cl_movespeedkey->value;
 					cmd->sidemove *= cl_movespeedkey->value;
@@ -1197,6 +1209,7 @@ void InitInput()
 	cl_backspeed = gEngfuncs.pfnRegisterVariable("cl_backspeed", "400", FCVAR_ARCHIVE);
 	cl_sidespeed = gEngfuncs.pfnRegisterVariable("cl_sidespeed", "400", 0);
 	cl_movespeedkey = gEngfuncs.pfnRegisterVariable("cl_movespeedkey", "0.3", 0);
+	cl_h9_alwayswalk = CVAR_CREATE("cl_h9_alwayswalk", "0", FCVAR_ARCHIVE);
 
 	cl_vsmoothing = gEngfuncs.pfnRegisterVariable("cl_vsmoothing", "0.05", FCVAR_ARCHIVE);
 
