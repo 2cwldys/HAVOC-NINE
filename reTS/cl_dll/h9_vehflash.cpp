@@ -12,6 +12,7 @@
 #include "r_efx.h"
 #include "triangleapi.h"
 
+#include "h9_farfire.h"
 #include "h9_vehdust.h"
 #include "h9_vehflash.h"
 #include "h9_vehflash_calc.h"
@@ -51,6 +52,7 @@ int MsgFire(const char*, int size, void* buf)
 	for (float& c : s.at)
 		c = READ_COORD();
 	s.yaw = READ_SHORT() / 90.0f, s.pitch = READ_SHORT() / 90.0f;
+	H9Far_Vehicle(s.ent, s.kind);
 	if (!s_cv || s_cv->value == 0 || s.kind >= KINDS)
 		return 1;
 	s.born = gEngfuncs.GetClientTime();

@@ -1484,7 +1484,7 @@ destroy(s, attacker)
 	write_byte(15);
 	write_byte(0);
 	message_end();
-	emit_sound(ent, CHAN_WEAPON, SB_SND_BOOM, VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
+	emit_sound(ent, CHAN_WEAPON, SB_SND_BOOM, VOL_NORM, 0.35, 0, PITCH_NORM);   // a building falling is heard some 2800 units away
 	if (!St_KindBarricade(g_kind[s]))
 	{
 		blast(ent, org);
