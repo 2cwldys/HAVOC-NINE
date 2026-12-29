@@ -60,7 +60,7 @@ A MATCH, START TO FINISH
 
  1. LOBBY. Players join a side, pick a class and a kit, and walk their own base. Nobody can build, research or spend, and
     a death costs nothing. A player who wants to command types .volunteer (or ticks "Stand for commander" on the TEAM
-    tab). The lobby lasts 90 seconds (st_lobby_time), and longer until each side has a player and a human is on a side;
+    tab). The lobby lasts 90 seconds (st_lobby_time), at most 20 once everybody has a side (st_lobby_soon), and longer until each side has a player and a human is on a side;
     the warmup bar counts it down. .ready does nothing here; an admin's amx_st_start cuts it short (STRATEGY.txt 2.1).
  2. COMMANDER VOTE. Both sides vote at once, for their own volunteers. More than half of a side's humans for one
     candidate wins at once; otherwise the most votes after 30 seconds. No volunteers: a draft lists every human of the

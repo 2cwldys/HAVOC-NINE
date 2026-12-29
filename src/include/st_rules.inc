@@ -534,6 +534,17 @@ stock St_LobbyWait(left, humans1, bots1, humans2, bots2, min)
 	return ST_LOBBY_GO;
 }
 
+/// The seconds the lobby still lasts: st_lobby_time's, and st_lobby_soon's (0: never cut) at most once nobody is left who has not picked a side.
+/// people: humans on a side; undecided: humans on none, or still coming in.
+stock St_LobbyLeft(left, soon, people, undecided)
+{
+	if (soon > 0 && people > 0 && undecided == 0 && left > soon)
+	{
+		return soon;
+	}
+	return left;
+}
+
 /// The seconds a decided match is held before it goes back to ts_matchmode (st_end_time, 2.5): 0 to ST_END_MOST.
 #define ST_END_MOST       120
 stock St_EndHold(seconds)

@@ -185,7 +185,7 @@ new Float:g_storm_next, Float:g_storm_end;
 new Float:g_acid_next;            // the next acid rain (st_acidrain_every); it and a sandstorm share g_storm_end: one at a time
 new g_acid_every_was = -1;        // st_acidrain_every as acid_tick last saw it
 new g_cv_mutants, g_cv_mutant_max, g_cv_mutant_every;
-new g_cv_lobby_time, g_cv_lobby_min, g_cv_end_time;
+new g_cv_lobby_time, g_cv_lobby_soon, g_cv_lobby_min, g_cv_end_time;
 new Float:g_lobby_end;   // when st_lobby_time is up (2.1), set as the lobby starts
 new g_end_winner;        // the decided winner, handed to ts_matchmode after st_end_time (2.5)
 new Float:g_end_at;      // when that hand-off is due
@@ -589,6 +589,7 @@ public plugin_init()
 	g_cv_mutant_max     = register_cvar("st_mutant_max",             "12");
 	g_cv_mutant_every   = register_cvar("st_mutant_every",           "20");
 	g_cv_lobby_time     = register_cvar("st_lobby_time",             "90");    // seconds of lobby before the match (2.1)
+	g_cv_lobby_soon     = register_cvar("st_lobby_soon",             "20");    // the most of it left once every human here has a side; 0 never cut
 	g_cv_lobby_min      = register_cvar("st_lobby_min_side",         "1");     // players each side needs, bots counting as fill
 	g_cv_end_time       = register_cvar("st_end_time",               "15");    // seconds a decided match is held before it is handed back
 
@@ -3587,11 +3588,12 @@ end_count(Float:now)
 lobby_tick(Float:now)
 {
 	new humans[ST_SIDES + 1], bots[ST_SIDES + 1];
-	new maxp = get_maxplayers();
+	new maxp = get_maxplayers(), decided = 0, undecided = 0;
 	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
 	{
 		if (!is_user_connected(id) || is_user_hltv(id))
 		{
+			undecided += (is_user_connecting(id) && !is_user_bot(id)) ? 1 : 0;
 			continue;
 		}
 		new s = side_of(id);
@@ -3604,11 +3606,22 @@ lobby_tick(Float:now)
 			else
 			{
 				humans[s]++;
+				decided++;
 			}
+		}
+		else if (!is_user_bot(id))
+		{
+			undecided++;
 		}
 	}
 	new min = get_pcvar_num(g_cv_lobby_min);
 	new left = floatround(g_lobby_end - now, floatround_ceil);
+	new soon = St_LobbyLeft(left, get_pcvar_num(g_cv_lobby_soon), decided, undecided);
+	if (soon < left)
+	{
+		left = soon;
+		g_lobby_end = now + float(soon);   // who comes in later finds it as short
+	}
 	new wait = St_LobbyWait(left, humans[1], bots[1], humans[2], bots[2], min);
 	new short_side = wait == ST_LOBBY_SIDE1 ? 1 : 2;
 	if (St_Sides() > 2)
@@ -3634,21 +3647,21 @@ lobby_tick(Float:now)
 	{
 		case ST_LOBBY_GO:
 		{
-			copy(line, charsmax(line), "STRATEGY -- THE MATCH BEGINS");
+			copy(line, charsmax(line), "THE MATCH BEGINS");
 		}
 		case ST_LOBBY_TIME:
 		{
-			formatex(line, charsmax(line), "STRATEGY LOBBY -- MATCH IN %d s", left);
+			formatex(line, charsmax(line), "THE MATCH BEGINS IN %d s", left);
 		}
 		case ST_LOBBY_HUMAN:
 		{
-			copy(line, charsmax(line), "STRATEGY LOBBY -- WAITING FOR PLAYERS");
+			copy(line, charsmax(line), "WAITING FOR SOMEBODY TO PICK A SIDE");
 		}
 		default:
 		{
 			side_name(short_side, who, charsmax(who));
 			strtoupper(who);
-			formatex(line, charsmax(line), "LOBBY -- %d MORE ON %s", max(min, 1) - (humans[short_side] + bots[short_side]), who);
+			formatex(line, charsmax(line), "%d MORE ON %s", max(min, 1) - (humans[short_side] + bots[short_side]), who);
 		}
 	}
 	tsm_hud_line(line);
@@ -3667,7 +3680,7 @@ lobby_tick(Float:now)
 lobby_bar(const line[])
 {
 	new text[96];
-	formatex(text, charsmax(text), "WARMUP -- PLAYERS HELD^n%s", line);
+	formatex(text, charsmax(text), "STRATEGY LOBBY^n%s", line);
 	new maxp = get_maxplayers();
 	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
 	{
@@ -4037,6 +4050,36 @@ bool:way_clear(id, const Float:from[3], const Float:to[3])
 	return ok;
 }
 
+/// The way a player looks as he comes in: the spawn's own, unless a wall, a building or somebody stands right before his eyes there: then the
+/// nearest turn from it with room in front, or the one with the most.
+Float:open_yaw(id, const Float:pos[3], Float:yaw)
+{
+	new const turn[] = { 0, 45, -45, 90, -90, 135, -135, 180 };
+	new Float:eye[3], Float:to[3], Float:frac, Float:most = -1.0, Float:best = yaw, tr = create_tr2();
+	eye[0] = pos[0];
+	eye[1] = pos[1];
+	eye[2] = to[2] = pos[2] + 17.0;
+	for (new i = 0; i < sizeof(turn); i++)
+	{
+		new Float:a = yaw + float(turn[i]);
+		to[0] = eye[0] + floatcos(a, degrees) * 400.0;
+		to[1] = eye[1] + floatsin(a, degrees) * 400.0;
+		engfunc(EngFunc_TraceLine, eye, to, DONT_IGNORE_MONSTERS, id, tr);
+		get_tr2(tr, TR_flFraction, frac);
+		if (frac > most)
+		{
+			most = frac;
+			best = a;
+		}
+		if (frac >= 0.75)
+		{
+			break;
+		}
+	}
+	free_tr2(tr);
+	return best;
+}
+
 /// Puts a player on a spawn point or beside it (stand_near); with no room there on a free spot of his side's base.
 place_player(id, h)
 {
@@ -4055,7 +4098,7 @@ place_player(id, h)
 	}
 	engfunc(EngFunc_SetOrigin, id, pos);
 	new Float:ang[3];
-	ang[1] = g_sp_yaw[h];
+	ang[1] = open_yaw(id, pos, g_sp_yaw[h]);
 	set_pev(id, pev_angles, ang);
 	set_pev(id, pev_v_angle, ang);
 	set_pev(id, pev_fixangle, 1);
@@ -4954,6 +4997,7 @@ home_send(id, side)
 		stand_near(id, to, to);
 	}
 	engfunc(EngFunc_SetOrigin, id, to);
+	ang[1] = open_yaw(id, to, ang[1]);
 	set_pev(id, pev_angles, ang);
 	set_pev(id, pev_v_angle, ang);
 	set_pev(id, pev_fixangle, 1);

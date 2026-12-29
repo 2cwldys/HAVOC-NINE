@@ -35057,7 +35057,12 @@ public task_tick()
 	bar_hud("WARMUP -- PLAYERS HELD^n%s^n^n%s: %d/%d ready^n%s: %d/%d ready",
 		reason, t1, r1, n1, t2, r2, n2);
 	// The bar has two lines: the ready counts take the reason's place while they are what is missing.
-	if (equal(reason, "WAITING FOR EVERYONE TO TYPE .ready"))
+	if (g_mode_hud[0] && equal(g_mode_name, "strategy"))
+	{
+		// a mode that begins its match itself (Strategy's lobby) says what is waited for: .ready does nothing there
+		bar_set(186, 116, 255, -1, 0.0, "STRATEGY LOBBY^n%s", g_mode_hud);
+	}
+	else if (equal(reason, "WAITING FOR EVERYONE TO TYPE .ready"))
 	{
 		bar_set(186, 116, 255, -1, 0.0, "WARMUP -- PLAYERS HELD^nTYPE .ready -- %s %d/%d -- %s %d/%d",
 			t1, r1, n1, t2, r2, n2);

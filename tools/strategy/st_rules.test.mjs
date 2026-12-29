@@ -37,7 +37,7 @@ const R = toJs(fs.readFileSync(INC, "latin1"));
 test("the include turns into JavaScript, every rule there", () => {
   for (const f of ["St_Majority", "St_Before", "St_VotePick", "St_MutinyMayStart", "St_MutinyResult", "St_WinMask", "St_HoldStep",
     "St_Wins", "St_WinDecide", "St_TimeWinner", "St_RefineryPays", "St_PoolAfter", "St_CanSpend", "St_TicketsStart",
-    "St_CanRespawn", "St_SpawnUsable", "St_RespawnOpen", "St_RespawnPrice", "St_GoalsMet", "St_GoalsCount", "St_ZoneBit", "St_CanTake", "St_ZoneTakeable", "St_NodeState", "St_MarkSlot", "St_LobbySideOk", "St_LobbyWait", "St_EndHold"]) {
+    "St_CanRespawn", "St_SpawnUsable", "St_RespawnOpen", "St_RespawnPrice", "St_GoalsMet", "St_GoalsCount", "St_ZoneBit", "St_CanTake", "St_ZoneTakeable", "St_NodeState", "St_MarkSlot", "St_LobbySideOk", "St_LobbyWait", "St_LobbyLeft", "St_EndHold"]) {
     assert.equal(typeof R[f], "function", f);
   }
   assert.equal(R.ST_WIN_ALLBITS, R.ST_WIN_NODES | R.ST_WIN_TRUCK | R.ST_WIN_ZONES | R.ST_WIN_BUILDINGS | R.ST_WIN_WIPE);
@@ -233,6 +233,14 @@ test("a new mark's slot: the same kind near it, else the first empty, else the o
   assert.equal(R.St_MarkSlot(kinds, order, 0, 1, -1), -1);
   assert.equal(R.St_MarkSlot(kinds, order, n, R.ST_MARK_NONE, -1), -1);
   assert.equal(R.ST_MARK_RALLY, R.ST_MARK_KINDS);
+});
+
+test("the lobby is short once every human here has a side", () => {
+  assert.equal(R.St_LobbyLeft(84, 20, 1, 0), 20, "the only human has picked");
+  assert.equal(R.St_LobbyLeft(84, 20, 3, 1), 84, "one still picks or comes in");
+  assert.equal(R.St_LobbyLeft(84, 20, 0, 0), 84, "nobody on a side");
+  assert.equal(R.St_LobbyLeft(12, 20, 1, 0), 12, "never longer than it was");
+  assert.equal(R.St_LobbyLeft(84, 0, 1, 0), 84, "st_lobby_soon 0");
 });
 
 test("the lobby ends when its time is up and each side has its players, bots filling (2.1)", () => {

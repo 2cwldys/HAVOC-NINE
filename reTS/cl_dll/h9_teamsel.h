@@ -15,6 +15,14 @@ bool H9TeamSel_Takes(const char* menuId);
 bool H9TeamSel_IsSideText(const char* text);
 // The window is up: it has the cursor, and the notices at the top wait.
 bool H9TeamSel_IsUp();
+// The side menu is there, whether or not the server's welcome text stands before it now.
+bool H9TeamSel_Waits();
+// Enter: auto-assign, the window's first choice; true when it was up.
+bool H9TeamSel_Enter();
+// The welcome text (MOTD) that comes by itself at a map's start is not shown on this window's maps: cl_h9_st_motd 1 shows it, before the window.
+// Every later one was asked for (the motd command) and is shown. True: do not show this one.
+bool H9TeamSel_HoldsMotd();
+void H9TeamSel_NewMap();
 // A left click while the cursor is up; true when it was the window's (any click while it is up).
 bool H9TeamSel_Click();
 // A number key; true when the window used it itself (auto-assign's, or a side the server would refuse). The menu's own keys go on to the menu.

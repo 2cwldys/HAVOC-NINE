@@ -532,7 +532,8 @@ squad_out(side, barracks, want)
 	new Float:dist = floatmax(floatmax(mx[0], -mn[0]), floatmax(mx[1], -mn[1])) + 96.0;
 	for (new k = 0; k < 12; k++)
 	{
-		new Float:a = ang[1] - 90.0 + float(k) * 30.0;   // the front first, then round it
+		// beside it, then round its back: the door (its yaw) is where the side's players come in, and stood soldiers were right before their eyes
+		new Float:a = ang[1] - 90.0 - float(k) * 30.0;
 		new Float:at[3], Float:feet[3];
 		at[0] = bo[0] + floatcos(a, degrees) * dist;
 		at[1] = bo[1] + floatsin(a, degrees) * dist;
