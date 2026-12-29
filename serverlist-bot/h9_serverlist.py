@@ -36,6 +36,7 @@ ONE PROCESS, TWO JOBS
 """
 
 import asyncio
+import base64
 import configparser
 import hmac
 import ipaddress
@@ -47,6 +48,7 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import quote
 
 try:
     import a2s
@@ -72,6 +74,9 @@ BLACKLIST = DATA_DIR / "blacklisted.ini"
 # as you like, but an announcement cannot, and a service restart must not post the same release
 # to the channel again.
 ANNOUNCED = DATA_DIR / "announced_build"
+# The announcement whose post is still to get its ClamAV badge, or to have it changed: the message, and
+# the commit the build was made from. On disk for the same reason, as a delivery restarts this service.
+SCAN = DATA_DIR / "announced_scan.json"
 
 DEFAULT_PORT = 27015                                        # the engine's default for a bare host
 GAMEDIR_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
@@ -86,6 +91,10 @@ H9_ORANGE = 0xFF7A18
 NOTES_URL = "https://havoc9.org/api/forum/patchnotes/link"  # where a build's patch notes are (h9web's forum module)
 NOTES_LINK = r"https://havoc9\.org/[A-Za-z0-9/#._-]{1,100}"
 NOTES_TRIES = 10                                            # looks at a site that does not answer before the build is announced without
+SCAN_API = "https://api.github.com/repos/{repo}/actions/workflows/clamav.yml/runs"  # public: read without a key
+SCAN_EVERY = 120                                            # seconds between two looks at the scan, in the first hour after the post
+SCAN_LATER = 600                                            # and after that (60 questions an hour are free to one address)
+SCAN_DAYS = 1                                               # after so many days the post stays as it is
 LIST_CHECK_SECONDS = 60                                     # how often public_url is fetched
 LIST_CHECK_TIMEOUT = 10                                     # how long that fetch may take, in seconds
 HEARTBEAT_FAILS = 10                                        # wrong keys one address may send in HEARTBEAT_WINDOW
@@ -282,6 +291,9 @@ class Settings:
         self.release_channel = ini.get("discord", "release_channel", fallback="").strip()
         self.release_image = ini.get("discord", "release_image", fallback="").strip()
         self.release_role = ini.get("discord", "release_role", fallback="").strip()
+        self.scan_repo = ini.get("discord", "scan_repo", fallback="2cwldys/HAVOC-NINE").strip()
+        if self.scan_repo and not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", self.scan_repo):
+            sys.exit(f"scan_repo {self.scan_repo!r} in serverlist.ini is not owner/name")
         self.heartbeat_key = secrets.get("secrets", "heartbeat_key", fallback="").strip()
         self.discord_token = (secret_from_service("H9_DISCORD_TOKEN", "discord_token")
                               or secrets.get("secrets", "discord_token", fallback="").strip())
@@ -894,7 +906,7 @@ def make_bot(state, settings):
         sys.exit(f"discord_token is set, but discord.py is not installed: {exc}\n"
                  f"  pip install -r requirements.txt")
 
-    def release_embed(build, notes=None):
+    def release_embed(build, notes=None, posted=None, scan=None):
         """
         The release announcement. In here rather than at module level because discord.py is
         imported in this function on purpose: without a token the list runs on its own and the
@@ -912,10 +924,14 @@ def make_bot(state, settings):
             # Missing or unreachable: Discord drops the image and the embed still reads
             # correctly, so this is safe to set before the artwork exists.
             embed.set_image(url=settings.release_image)
+        if scan:
+            # The result of the ClamAV run on GitHub. An embed has one large picture, at its foot; where
+            # release_image has that place, the badge goes to the small one beside the text.
+            (embed.set_thumbnail if settings.release_image else embed.set_image)(url=scan_badge(scan))
 
         # No footer text: the site name added nothing the linked title does not already say.
         # The timestamp stands on its own, where Discord shows it in each reader's own clock.
-        embed.timestamp = datetime.now(timezone.utc)
+        embed.timestamp = datetime.fromtimestamp(posted, timezone.utc) if posted else datetime.now(timezone.utc)
         return embed
 
     class ListBot(discord.Client):
@@ -929,6 +945,7 @@ def make_bot(state, settings):
             self.bio_build = None                           # the build the bot's About Me names now
             self.announced = read_announced()               # the build the last announcement named, or None
             self.notes_tries = 0                            # how often the site did not answer about its patch notes
+            self.scan_looked = None                         # when GitHub was last asked about the post's ClamAV run
             register_commands(self.tree, state, settings)
 
         async def setup_hook(self):
@@ -972,6 +989,7 @@ def make_bot(state, settings):
                         await self.set_bio(build)                   # About Me only: the status line stays as it was
                     if build:
                         await self.note_build(build)                # and once, in the channel, when it changes
+                    await self.note_scan()                          # and that post gets its ClamAV badge when the scan is done
                     if wanted != self.shown:
                         await self.change_presence(status=discord.Status(wanted[0]),
                                                    activity=discord.CustomActivity(name=wanted[1]))
@@ -1038,15 +1056,51 @@ def make_bot(state, settings):
                     mentions = discord.AllowedMentions(
                         everyone=False, users=False, roles=[discord.Object(id=int(settings.release_role))]
                     )
-                await channel.send(content=content, embed=release_embed(build, notes), allowed_mentions=mentions)
+                posted = int(time.time())
+                message = await channel.send(content=content, embed=release_embed(build, notes, posted), allowed_mentions=mentions)
                 # Recorded only after the send worked, so a Discord outage retries next tick
                 # instead of losing the announcement.
                 self.announced = build
                 write_announced(build)
+                self.scan_looked = None
+                write_scan(scan_to_follow(settings, build, notes, posted, channel.id, message.id))
                 log(f"Discord: announced H9XASH {build} in {settings.release_channel}"
                     + (f", pinging role {settings.release_role}" if settings.release_role.isdigit() else ""))
             except Exception as exc:                        # noqa: BLE001
                 log(f"Discord: release not announced: {exc}")
+
+        async def note_scan(self):
+            """
+            The ClamAV badge of the last announcement: the same post, edited when GitHub's run for the
+            build's commit is done. Until then, and when there is no such run, the post stays as it was
+            sent. A failed run is looked at again, since it can be started once more and pass.
+            """
+            scan = read_scan()
+            if not scan or not settings.scan_repo:
+                return
+            age = time.time() - scan["posted"]
+            if age > SCAN_DAYS * 86400:
+                write_scan(None)
+                return
+            now = time.monotonic()
+            if self.scan_looked is not None and now - self.scan_looked < (SCAN_EVERY if age < 3600 else SCAN_LATER):
+                return
+            self.scan_looked = now
+            result = await scan_result(settings.scan_repo, scan["commit"])
+            if not result or result == scan["shown"]:
+                return
+            try:
+                channel = self.get_channel(scan["channel"]) or await self.fetch_channel(scan["channel"])
+                await channel.get_partial_message(scan["message"]).edit(
+                    embed=release_embed(scan["build"], scan["notes"], scan["posted"], result))
+            except discord.NotFound:
+                write_scan(None)                            # the post was deleted
+                return
+            except Exception as exc:                        # noqa: BLE001
+                log(f"Discord: ClamAV badge not shown: {exc}")
+                return
+            write_scan(None if result == "passed" else dict(scan, shown=result))
+            log(f"Discord: the announcement of H9XASH {scan['build']} now says ClamAV {result}")
 
     return ListBot()
 
@@ -1103,6 +1157,93 @@ def write_announced(build):
         log(f"Discord: {ANNOUNCED.name} not written ({exc}); this release may be announced again")
 
 
+
+def build_commit(build_file, build):
+    """The commit this build was made from, or None: .commit beside the build's file, "1.75b <40 hex digits>", written by the delivery that brought it."""
+    try:
+        text = Path(build_file).with_name(".commit").read_text(encoding="ascii", errors="replace").split()
+    except (OSError, ValueError):
+        return None
+    return text[1] if len(text) == 2 and text[0] == build and re.fullmatch(r"[0-9a-f]{40}", text[1]) else None
+
+
+def scan_to_follow(settings, build, notes, posted, channel, message):
+    """What note_scan needs to know about a post, or None when the build names no commit: there is no scan to show then."""
+    commit = build_commit(settings.build_file, build) if settings.build_file and settings.scan_repo else None
+    return commit and {"build": build, "commit": commit, "notes": notes, "posted": posted,
+                       "channel": channel, "message": message, "shown": ""}
+
+
+def read_scan():
+    """The post that waits for its ClamAV result, or None. announce-release.py writes this file too, so it is read at every look."""
+    try:
+        scan = json.loads(SCAN.read_text(encoding="ascii", errors="replace"))
+        return {"build": str(scan["build"]), "commit": str(scan["commit"]), "notes": scan["notes"] or None, "posted": int(scan["posted"]),
+                "channel": int(scan["channel"]), "message": int(scan["message"]), "shown": str(scan["shown"])}
+    except (OSError, ValueError, TypeError, KeyError):
+        return None
+
+
+def write_scan(scan):
+    """Record it, or with None forget it. A failure costs the badge and nothing else."""
+    try:
+        if not scan:
+            SCAN.unlink(missing_ok=True)
+            return
+        tmp = SCAN.with_suffix(".tmp")
+        tmp.write_text(json.dumps(scan) + "\n", encoding="ascii")
+        tmp.replace(SCAN)
+    except OSError as exc:
+        log(f"Discord: {SCAN.name} not written ({exc})")
+
+
+def scan_of(answer, repo, commit):
+    """
+    "passed", "failed" or None (still running, or no such run) from GitHub's list of the ClamAV runs of one commit. The newest
+    run of each kind counts, the push's and the pull request's, and one that failed outweighs one that passed. A run
+    that was called off says nothing.
+    """
+    newest = {}
+    for run in answer.get("workflow_runs", []):
+        if (run.get("head_sha") != commit or run.get("event") not in ("push", "pull_request")
+                or run.get("conclusion") in ("cancelled", "skipped", "neutral", "stale")
+                or ((run.get("head_repository") or {}).get("full_name") or "").lower() != repo.lower()):
+            continue
+        if run["event"] not in newest or run["id"] > newest[run["event"]]["id"]:
+            newest[run["event"]] = run
+    if not newest or any(run.get("status") != "completed" for run in newest.values()):
+        return None
+    return "passed" if all(run.get("conclusion") == "success" for run in newest.values()) else "failed"
+
+
+async def scan_result(repo, commit):
+    """What scan_of makes of GitHub's answer; None too when GitHub does not answer."""
+    try:
+        timeout = aiohttp.ClientTimeout(total=LIST_CHECK_TIMEOUT)
+        headers = {"Accept": "application/vnd.github+json", "User-Agent": "H9-serverlist"}
+        async with aiohttp.ClientSession(timeout=timeout, headers=headers) as session:
+            async with session.get(SCAN_API.format(repo=repo), params={"head_sha": commit, "per_page": "30"}) as response:
+                if response.status != 200:
+                    log(f"ClamAV result: GitHub answered {response.status}")
+                    return None
+                return scan_of(await response.json(), repo, commit)
+    except Exception as exc:                                # noqa: BLE001
+        log(f"ClamAV result: no answer from GitHub ({type(exc).__name__})")
+        return None
+
+
+# the bug on the badge: drawn for it, white on the badge's grey
+SCAN_BUG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round">\
+<path d="M8.5 6.5a3.5 3.5 0 0 1 7 0z" fill="#fff"/>\
+<path d="M12 9.5c-3.600 0-5.200 2-5.200 5.500s2 6.500 5.200 6.500 5.200-3 5.200-6.500-1.600-5.500-5.200-5.500z" fill="#fff" stroke="none"/>\
+<path d="M9 3 7.500 1.500M15 3l1.500-1.500M6.500 11.500 3 9.500M6 15H2M6.500 18.500 3.500 21M17.500 11.500 21 9.500M18 15h4M17.500 18.500l3 2.500"/></svg>"""
+
+
+def scan_badge(result):
+    """The badge's address: a PNG, as Discord shows no SVG, from shields.io."""
+    logo = quote("data:image/svg+xml;base64," + base64.b64encode(SCAN_BUG.encode("ascii")).decode("ascii"), safe="")
+    look = "passed-brightgreen" if result == "passed" else "failed-red"
+    return f"https://raster.shields.io/badge/ClamAV-{look}.png?logo={logo}"
 
 
 async def poll_forever(state):
