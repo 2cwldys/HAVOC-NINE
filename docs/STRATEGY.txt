@@ -403,7 +403,7 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     are looked at in each piece of its thinking, so everybody within a few seconds, from distances alone. Nobody a person has given an order goes.
     ANSWERS TO WHAT IT HAS MET (compiled and the rules tested, not tried in a game). It remembers the armour, aircraft and men on foot its side has
     seen lately (it forgets them bit by bit every 45 seconds). CLASSES (st_ai_classes 1): its bots' shares (10.5) grow by 4 in 100 Heavies for each
-    enemy tank or carrier up to four (a buggy seen in the last two minutes counts for one), by 5 Breachers and 2 Heavies while it attacks a building, by 3 Medics against eight or more men on foot and, with no
+    enemy tank or carrier up to three (a buggy seen in the last two minutes counts for one), by 5 Breachers and 2 Heavies while it attacks a building, by 3 Medics against eight or more men on foot and, with no
     armour about, 3 Marksmen; a bot changes at its next respawn, within the caps, and people's classes and the place kept open for them are not
     touched. VEHICLES (st_ai_designs 1, with st_veh_custom 1): a stock design is fitted before it is ordered. Against tanks: an APC with a light
     cannon beside its MG, a heavy tank with a light cannon for its heavy MG, two more plates in front and one more on the sides. Against aircraft: a

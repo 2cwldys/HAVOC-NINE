@@ -110,7 +110,7 @@ test("the classes lean to what an AI-led side has met, and people keep their pla
     [2, 3, 4, 5, 6, 8].map((c) => R.St_BotClassWantLean(c, bots, cap, people, held, R.St_BotClassLean(c, armour, foot, siege)));
   assert.deepEqual(mix(0, 0, 0), [2, 3, 4, 5, 6, 8].map((c) => R.St_BotClassWant(c, 20, 0, 0, 0)), "nothing met: the fixed shares");
   assert.ok(mix(3, 0, 0)[2] > mix(0, 0, 0)[2], "Heavies against armour");
-  assert.equal(mix(9, 0, 0)[2], mix(4, 0, 0)[2], "no more of them past four tanks");
+  assert.equal(mix(9, 0, 0)[2], mix(3, 0, 0)[2], "no more of them past three tanks");
   assert.ok(mix(0, 0, 1)[3] > mix(0, 0, 0)[3], "Breachers for buildings");
   assert.ok(mix(0, 12, 0)[4] >= mix(0, 0, 0)[4] && mix(0, 12, 0)[1] > mix(0, 0, 0)[1]);
   for (const a of [0, 1, 2, 3, 9]) for (const f of [0, 8, 30]) for (const s of [0, 1]) for (const n of [8, 10, 16, 20, 31]) {

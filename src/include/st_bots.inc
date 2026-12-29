@@ -77,7 +77,7 @@ stock St_BotClassLean(cls, armour, foot, siege)
 {
 	if (cls == 4)
 	{
-		new tanks = armour > 4 ? 4 : armour;
+		new tanks = armour > 3 ? 3 : armour;
 		return tanks * 4 + (siege > 0 ? 2 : 0);   // 4: with 24 bots, one more Heavy for each
 	}
 	if (cls == 5)
