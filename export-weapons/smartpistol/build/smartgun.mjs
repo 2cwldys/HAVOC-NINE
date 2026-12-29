@@ -200,6 +200,17 @@ const gunTris = (src) =>
   posed(src, { seq: 0, frame: 0 }).tris.filter((t) => !HANDS.test(t.tex?.name ?? ""));
 
 /**
+ * The parts whose names match, scaled about the middle of their top and moved (the v_ model's units). For p_ alone (gun.pPart): a wide
+ * magazine or ammunition box goes into the left sleeve of a player's fixed pose. First person and the gun on the floor keep it whole.
+ */
+export function movedPart(parts, { match, scale = [1, 1, 1], shift = [0, 0, 0] }) {
+  const b = boxOf(parts.filter((x) => match.test(x.name)).flatMap((x) => x.tris.flatMap((t) => t.map((c) => c.p))));
+  const about = [(b.mn[0] + b.mx[0]) / 2, (b.mn[1] + b.mx[1]) / 2, b.mx[2]];
+  const at = (p) => p.map((x, k) => about[k] + (x - about[k]) * scale[k] + shift[k]);
+  return parts.map((x) => (match.test(x.name) ? { ...x, tris: x.tris.map((t) => t.map((c) => ({ ...c, p: at(c.p) }))) } : x));
+}
+
+/**
  * gun: { name: "smartpistol", donor: "glock18", root: "pistolaz", textures: { main: [png, bmpName, flags] ... },
  *        pTextures: {...} }
  */
@@ -257,7 +268,7 @@ export function buildGun(gun, dirs) {
   facts.p.scale = scale;
   facts.p.donorSize = { v: sub3(vBox.mx, vBox.mn), p: sub3(pBox.mx, pBox.mn) };
   const toP = (p) => add3(p.map((x) => x * scale), T);
-  const pPieces = piecesFor(low.parts, pInfo.bones, pPose, toP, "Bip01 DX Mano");
+  const pPieces = piecesFor(gun.pPart ? movedPart(low.parts, gun.pPart) : low.parts, pInfo.bones, pPose, toP, "Bip01 DX Mano");
   let { mdl: pMdl, reports: pRep } = putAll(clearModel(pSrc, { bodypart: 0, model: 0 }), pPieces, pTex, gun.name);
   pMdl = setModelName(pMdl, `p_${gun.name}.mdl`);
   facts.p.tris = count(low.parts);

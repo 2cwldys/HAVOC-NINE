@@ -13,6 +13,7 @@ const facts = buildGun(
     name: "meridian",
     donor: "m82",
     root: "m82",
+    pPart: { match: /mag/i, scale: [0.85, 0.9, 1], shift: [-0.5, -0.1, 0] }, // in a player's hands: clear of the left sleeve
     textures: { main: ["meridian.png", "meridian.bmp", 0], glow: ["meridian_glow.png", "meridian_glow.bmp", 4] },
     pTextures: { main: ["meridian_p.png", "meridian_p.bmp", 0], glow: ["meridian_p_glow.png", "meridian_p_glow.bmp", 4] },
   },
