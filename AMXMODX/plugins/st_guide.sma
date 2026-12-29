@@ -1042,7 +1042,14 @@ public st_vehicle_crew(ent, id, seat, bool:in)
 {
 	if (id >= 1 && id < GD_IDS && id <= g_maxplayers)
 	{
-		g_seat_hint[id] = in ? seat : 0;
+		if (in)
+		{
+			g_seat_hint[id] = seat;
+		}
+		else if (!st_vehicle_seat(id))   // the seat left may be told after the seat taken
+		{
+			g_seat_hint[id] = 0;
+		}
 	}
 }
 
