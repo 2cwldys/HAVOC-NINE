@@ -800,6 +800,12 @@ static void orderCases()
 		CHECK(s.hold && s.face && !s.quiet);
 		s = orderShape(order(1, 1, O_FOLLOW, 1));
 		CHECK(!s.hold && s.track && s.here == ORDER_FOLLOW_NEAR && ORDER_FOLLOW_FAR > ORDER_FOLLOW_NEAR);
+		CHECK(orderMayChase(s, 5000.0f));
+		CHECK(!followPathStale(299.0f, 100.0f) && followPathStale(301.0f, 100.0f));
+		CHECK(!followPathStale(600.0f, 2000.0f) && followPathStale(4300.0f, 300.0f));   // far off a little is nothing; gone by him: it is
+		Order own = order(1, 1, O_FOLLOW, 1);
+		own.radius = 1.0f;
+		CHECK(orderMayChase(orderShape(own), ORDER_SPOT_LEASH) && !orderMayChase(orderShape(own), ORDER_SPOT_LEASH + 1.0f));
 	}
 	{   // a follower with a place of its own, and whom its leader shoots at (CHANGE 65)
 		Order o = order(1, 1, O_FOLLOW, 1);

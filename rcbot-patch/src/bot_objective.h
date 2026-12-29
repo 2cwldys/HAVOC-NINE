@@ -1043,6 +1043,7 @@ namespace objplan
 	// a follower with a place of its own (fuser1 set; CHANGE 65): the order's point is that place, and it stands on it rather than anywhere near
 	constexpr float ORDER_SPOT_NEAR = 48.0f;
 	constexpr float ORDER_SPOT_FAR = 100.0f;
+	constexpr float ORDER_SPOT_LEASH = 700.0f;  // and goes after an enemy it lost sight of no farther from it than this
 
 	struct Order
 	{
@@ -1086,6 +1087,13 @@ namespace objplan
 	inline bool orderHasSpot(const Order& o)
 	{
 		return o.kind == O_FOLLOW && o.radius > 0.0f;
+	}
+
+	// Whether the path a follower walks leads to where his player was: his place has moved so far since it was asked for that the rest of the
+	// way (left: to the place now) is no guide any more.
+	inline bool followPathStale(const float moved, const float left)
+	{
+		return moved > std::max(300.0f, left * 0.35f);
 	}
 
 	inline int orderHelps(const Order& o)
@@ -1138,6 +1146,7 @@ namespace objplan
 			s.hold = false;
 			s.track = true;
 			s.here = ORDER_FOLLOW_NEAR;
+			s.leash = o.radius > 0.0f ? ORDER_SPOT_LEASH : 0.0f;
 			break;
 		default:
 			break;

@@ -9755,6 +9755,13 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       stands for up to 2.4 seconds to fire, then
                                       goes on; 0: it fires as it runs
                                       (rcbot_mm.dll)
+ rcbot_st_apart            1          1: the bots who follow one player keep 120
+                                      units off each other and him in a fight;
+                                      0: they bunch up (rcbot_mm.dll)
+ rcbot_st_follow_log       0          seconds between two lines in the server's
+                                      log about a bot more than 1200 units from
+                                      the player it follows; 0: none
+                                      (rcbot_mm.dll)
  rcbot_st_march            1          1: on Strategy's maps, with st_move 1, bots
                                       sprint with nobody near, crouch to fire
                                       from 600 units off and lie down where they

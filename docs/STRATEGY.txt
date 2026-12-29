@@ -3632,7 +3632,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * .party opens the Team tab's page with the squad (.party leave, .party join [n], .party lead: a squad of his own). Who leaves stays alone
     until he asks for a squad again. On his first life in play one line says who is with him.
   * A BOT THAT DOES NOT COME (15 seconds more than 1200 from a leader on foot, and not getting nearer) gives its place to a nearer one and is
-    in no squad for 30 seconds (st_party.inc St_PartyComes; not run in a game yet).
+    in no squad for 30 seconds (st_party.inc St_PartyComes).
   * THE LEADER'S ORDER (st_party_order 1; defend run in a game, attack and go not): attack, defend or go to the place he looks at, from the last rows of the
     NEARBY AI menu (15.8), .party attack, .party defend, .party go, or st_party_do on a key. His bots on foot do it, each at a spot of its own; an enemy
     building he looks at is attacked itself. Attack and go end 12 seconds after the last bot is there, or after two minutes; a defence stands

@@ -974,6 +974,8 @@ namespace
 		float fNextAsk = 0.0f;
 		float fNextShuffle = 0.0f;
 		Vector vPathFor = Vector(0, 0, 0); // where a carrier it tracks was when a path was asked for
+		bool bPathTracks = false;          // the path asked for last was to somebody it tracks
+		float fNextCut = 0.0f;             // CHANGE 65: when it looks again whether its path is still the right one
 		bool bHere = false;                // at its mark
 		bool bWalking = false;             // walking straight to it
 		Vector vProgressFrom = Vector(0, 0, 0);
@@ -8172,6 +8174,30 @@ void CBot::ObjUpkeep()
 			m_iWaypointGoalIndex = -1;
 			m_bMoveToIsValid = false;
 		}
+		else if (st.bRunning && st.bCmd && m_pEnemy == nullptr && (fNow >= st.fNextCut || st.fNextCut > fNow + 3.0f))
+		{
+			// A path was walked to its end before the order was looked at again (CHANGE 65): a follower passed his player by and ran on to where he
+			// had been, or first ended the way of the order it had before
+			const CBotTask* pFront = m_Tasks.CurrentTask();
+			const objplan::Order* pCmd = pFront != nullptr && pFront->Task() == BOT_TASK_FIND_PATH ? CmdOf(iIndex) : nullptr;
+
+			if (pCmd != nullptr)
+			{
+				const bool bFollows = pCmd->kind == objplan::O_FOLLOW;
+				const bool bOther = pCmd->serial != st.iCmdSerial && (bFollows || st.bPathTracks);
+				const edict_t* pLeader = bFollows ? ObjPlayerEdict(pCmd->target) : nullptr;
+				const Vector vPlace = pLeader != nullptr && !objplan::orderHasSpot(*pCmd) ? Vector(pLeader->v.origin) : Vector(pCmd->x, pCmd->y, pCmd->z);
+				const bool bStale = pLeader != nullptr && st.bPathTracks &&
+					objplan::followPathStale((vPlace - st.vPathFor).Length2D(), (vPlace - pev->origin).Length2D());
+
+				if (bOther || bStale)
+				{
+					st.fNextCut = fNow + OBJ_ASK_AGAIN;
+					st.bRunning = false;   // the order starts again, from here
+					RoamForgetWay();
+				}
+			}
+		}
 
 		return;
 	}
@@ -8691,6 +8717,7 @@ void CBot::ObjRunTask(bool& bDone)
 
 		if (!bTrack)
 			st.iGoalWpt = iGoal;
+		st.bPathTracks = bTrack;
 
 		ObjAskPath(*this, st, iGoal, fNow);
 		return;
@@ -13844,6 +13871,8 @@ void CBot::RunPlayerMove()
 	CoverMove();   // (CHANGE 51)
 	DodgeMove();   // (CHANGE 56)
 	FireMove();    // (CHANGE 63)
+	ApartMove();   // (CHANGE 65)
+	FollowLog();
 	MarchMove();   // (CHANGE 66)
 
 	// A roaming citizen walks (CHANGE 8), and runs only while it fights, a faction's bot also as RoamRuns says (CHANGE 21). The next frame's move is
@@ -14889,6 +14918,128 @@ void CBot::FireMove()
 
 	if (((bMan || StratIsVehicle(pEnemy)) && !bInReach) || (bMan && !EntityIsAlive(pEnemy)) || !FireLine(pEnemy, fDist))
 		pev->button &= ~IN_ATTACK;
+}
+
+// ROOM BETWEEN THEM (CHANGE 65)
+//
+// The bots who follow one player, in a fight: closer than fight::APART to another of them, or to him, a bot steps straight away from him, its view
+// and its trigger as they are. Not from behind its cover, not off an edge, not into a wall.
+void CBot::ApartMove()
+{
+	const float fNow = gpGlobals->time;
+	fight::Apart& s = m_Fight.apart;
+
+	if (m_pEnemy == nullptr || !StratOn() || CVAR_GET_FLOAT("rcbot_st_apart") <= 0.0f || !IsAlive() || (pev->effects & EF_NODRAW) != 0 ||
+		pev->fuser4 != 0.0f || (pev->flags & FL_ONGROUND) == 0 || pev->waterlevel > 1 || IsOnLadder() || m_Cover.hold.stance != cover::NONE ||
+		(m_Fight.runTo > fNow && m_Fight.runTo < fNow + 1.0f))
+	{
+		s.goes = false;
+		return;
+	}
+
+	if (fNow >= s.next || s.next > fNow + 1.0f)
+	{
+		s.next = fNow + 0.2f;
+
+		const objplan::Order* pCmd = CmdOf(ENTINDEX(m_pEdict));
+
+		if (pCmd == nullptr || !objplan::orderHasSpot(*pCmd))
+		{
+			s.goes = false;
+			return;
+		}
+
+		float at[MAX_PLAYERS][2];
+		int n = 0;
+
+		for (int i = 1; i <= gpGlobals->maxClients && n < MAX_PLAYERS; i++)
+		{
+			const edict_t* p = INDEXENT(i);
+
+			if (p == nullptr || p == m_pEdict || p->free || (p->v.flags & FL_CLIENT) == 0 || p->v.deadflag != DEAD_NO || p->v.team != pev->team ||
+				(p->v.effects & EF_NODRAW) != 0 || std::fabs(p->v.origin.z - pev->origin.z) > 72.0f)
+				continue;
+
+			if (i != pCmd->target)
+			{
+				const objplan::Order* pHis = CmdOf(i);
+
+				if (pHis == nullptr || pHis->kind != objplan::O_FOLLOW || pHis->target != pCmd->target)
+					continue;
+			}
+
+			at[n][0] = p->v.origin.x;
+			at[n][1] = p->v.origin.y;
+			n++;
+		}
+
+		if (s.step(at, n, pev->origin.x, pev->origin.y, ENTINDEX(m_pEdict)))
+		{
+			const float fAway = s.yaw;
+
+			s.goes = false;
+
+			for (const float fWay : fight::WAYS)
+			{
+				const float fYaw = (fAway + fWay) * frag::RAD;
+				const Vector vEnd = pev->origin + Vector(std::cos(fYaw), std::sin(fYaw), 0.0f) * fight::APART_STEP;
+				TraceResult tr;
+
+				TRACE_HULL(pev->origin, vEnd, dont_ignore_monsters, (pev->flags & FL_DUCKING) ? head_hull : human_hull, m_pEdict, &tr);
+				if (tr.flFraction < 1.0f || tr.fStartSolid)
+					continue;
+
+				UTIL_TraceLine(vEnd, vEnd - Vector(0.0f, 0.0f, 100.0f), ignore_monsters, m_pEdict, &tr);
+				if (tr.flFraction >= 1.0f)
+					continue;
+
+				s.yaw = fAway + fWay;
+				s.goes = true;
+				break;
+			}
+		}
+	}
+
+	if (!s.goes)
+		return;
+
+	const float fTurn = (s.yaw - pev->angles.y) * frag::RAD, fSpeed = std::max(m_fMaxSpeed, 1.0f);
+
+	m_fMoveSpeed = std::cos(fTurn) * fSpeed;
+	m_fStrafeSpeed = -std::sin(fTurn) * fSpeed;
+	pev->button &= ~(IN_JUMP | IN_ALT1 | IN_DUCK | IN_FORWARD | IN_BACK | IN_MOVELEFT | IN_MOVERIGHT);
+}
+
+// rcbot_st_follow_log seconds: what a follower who is more than 1200 units from his player does, in the server's log.
+void CBot::FollowLog()
+{
+	static float s_fNext[MAX_PLAYERS + 1];
+	const float fEvery = CVAR_GET_FLOAT("rcbot_st_follow_log"), fNow = gpGlobals->time;
+	const int iIndex = ENTINDEX(m_pEdict);
+
+	if (fEvery <= 0.0f || iIndex < 1 || iIndex > MAX_PLAYERS || (fNow < s_fNext[iIndex] && s_fNext[iIndex] < fNow + fEvery + 1.0f) || !StratOn())
+		return;
+
+	s_fNext[iIndex] = fNow + fEvery;
+
+	const objplan::Order* pCmd = CmdOf(iIndex);
+	const edict_t* pLeader = pCmd != nullptr && pCmd->kind == objplan::O_FOLLOW ? ObjPlayerEdict(pCmd->target) : nullptr;
+
+	if (pLeader == nullptr || (pLeader->v.origin - pev->origin).Length2D() < 1200.0f)
+		return;
+
+	const ObjBot& st = g_ObjBot[iIndex];
+	const CBotTask* pTask = m_Tasks.CurrentTask();
+	const bool bEnemy = m_pEnemy != nullptr && !FNullEnt(m_pEnemy);
+	const float fGone = st.bWalking ? (pev->origin - st.vProgressFrom).Length() : -1.0f;
+
+	UTIL_LogPrintf("[RCBOT FOLLOW] %d: %.0f from player %d, place %.0f; task %d, schedule %d, post %d; enemy %s at %.0f, seen %d; goal waypoint %d (%.0f from the place), asks %d, off %d, nowhere %d, walked %.0f in %.1f s; speed %.0f, wants %.0f; seated %d\n",
+		iIndex, (pLeader->v.origin - pev->origin).Length2D(), pCmd->target, (Vector(pCmd->x, pCmd->y, pCmd->z) - pev->origin).Length2D(),
+		pTask != nullptr ? static_cast<int>(pTask->Task()) : -1, pTask != nullptr ? pTask->GetScheduleId() : -1, st.bRunning && st.bCmd,
+		bEnemy ? STRING(m_pEnemy->v.classname) : "none", bEnemy ? (m_pEnemy->v.origin - pev->origin).Length() : 0.0f, HasCondition(BOT_CONDITION_SEE_ENEMY),
+		st.iGoalWpt, st.iGoalWpt >= 0 ? (WaypointOrigin(st.iGoalWpt) - Vector(pCmd->x, pCmd->y, pCmd->z)).Length2D() : -1.0f, st.nAsks, st.bOff, st.bNowhere,
+		fGone, st.bWalking ? fNow - st.fProgressTime : 0.0f, pev->velocity.Length2D(), std::sqrt(m_fMoveSpeed * m_fMoveSpeed + m_fStrafeSpeed * m_fStrafeSpeed),
+		(pev->effects & EF_NODRAW) != 0);
 }
 
 // THE INFANTRY'S MOVEMENT (CHANGE 66)

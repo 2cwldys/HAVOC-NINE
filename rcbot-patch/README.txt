@@ -1903,7 +1903,12 @@ CHANGE 65: STRATEGY -- WITH THE LEADER OF ITS SQUAD (rcbot-ts-squad.patch)
 A follow order (CHANGE 30) let a bot stand anywhere within 300 units of its player: before his gun, or two in one doorway. The plugin (st_party.sma) now
 may give each follower a place: fuser1 of its st_order entity not 0, the entity's origin that place, moved as the player goes. The bot walks to it and
 stands within 48 units of it (100 before it walks again). fuser2 is the edict index of whom the player shoots at: a bot that sees him takes him before
-any other enemy. Both 0: as before. Built; the golden cases (test_bot_objective.cpp) pass; not run in a game yet. The shipped DLL is without it.
+any other enemy. Both 0: as before. The shipped DLL is without it.
+Later, in src\ alone and not in the .patch: one with a place of its own goes after an enemy it lost sight of no farther than 700 from that place
+(ORDER_SPOT_LEASH; a follow order had no leash, so a follower ran after anybody); in a fight it steps away from another of its squad, or the player,
+nearer than 120 until there are 160 between them, still firing (bot_fight.h Apart, CBot::ApartMove, rcbot_st_apart 1); rcbot_st_follow_log writes what
+one far from its player is doing. A path is given up when it no longer leads to the player, or belongs to the order before (objplan::followPathStale,
+ObjUpkeep): paths were walked to their end first, so a follower passed his player at 230 units and ran on 4300 to where he had been.
 
 CHANGE 62: STRATEGY -- ITS OWN GUNS, AND AIM BEFORE FIRE (rcbot-ts-armyguns.patch)
 ========================================================================
