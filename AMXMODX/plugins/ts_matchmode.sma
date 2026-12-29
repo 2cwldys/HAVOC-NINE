@@ -29879,7 +29879,10 @@ public task_go_live()
 	show_hudmessage(0, " ");
 
 	set_hudmessage(0, 255, 0, -1.0, 0.32, 0, 0.0, 1.5, 0.0, 0.3, 4);
-	h9vgui_alert(0, "tsm.live", H9V_NOTICE_BANNER, "LIVE", 0, 255, 0, 0.32, 1.5, 0.3);
+	if (!equal(g_mode_name, "strategy"))   // there a commander is voted for now, and everybody stands still
+	{
+		h9vgui_alert(0, "tsm.live", H9V_NOTICE_BANNER, "LIVE", 0, 255, 0, 0.32, 1.5, 0.3);
+	}
 
 	// A fresh round is not sudden death, whatever the last one ended as.
 	g_sudden = false;
@@ -35057,7 +35060,12 @@ public task_tick()
 	bar_hud("WARMUP -- PLAYERS HELD^n%s^n^n%s: %d/%d ready^n%s: %d/%d ready",
 		reason, t1, r1, n1, t2, r2, n2);
 	// The bar has two lines: the ready counts take the reason's place while they are what is missing.
-	if (equal(reason, "WAITING FOR EVERYONE TO TYPE .ready"))
+	if (g_mode_hud[0] && equal(g_mode_name, "strategy"))
+	{
+		// a mode that begins its match itself (Strategy's lobby) says what is waited for: .ready does nothing there
+		bar_set(186, 116, 255, -1, 0.0, "STRATEGY LOBBY^n%s", g_mode_hud);
+	}
+	else if (equal(reason, "WAITING FOR EVERYONE TO TYPE .ready"))
 	{
 		bar_set(186, 116, 255, -1, 0.0, "WARMUP -- PLAYERS HELD^nTYPE .ready -- %s %d/%d -- %s %d/%d",
 			t1, r1, n1, t2, r2, n2);

@@ -581,6 +581,7 @@ public:
 	void HideVGUIMenu( void );
 	void HideTopMenu( void );
 	void HideWelcome(); // H9
+	bool WelcomeUp(); // H9: that window is up
 	void RallyWelcome(); // H9: every frame
 
 	CMenuPanel* CreateTextWindow( int iTextToShow );

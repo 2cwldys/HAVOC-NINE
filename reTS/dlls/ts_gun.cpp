@@ -666,7 +666,20 @@ static const int s_drawSeq[TSW_COUNT] = {
 // (viewmodel strip only — no state park, no kung-fu reset).
 void CTSGun::Holster()
 {
+	m_iStowed = m_weaponType; // H9: a seat, a tower or a mounted gun puts it away: Unstow gives it back
 	HolsterWeapon();
+}
+
+// H9: out of a vehicle, a tower or off a mounted gun (CBasePlayer::EquipWeapon) the weapon he had in his hands comes back; the holster had
+// left him on bare hands, and there he stayed. false: nothing was put away, or it is no longer his.
+bool CTSGun::Unstow()
+{
+	const int type = m_iStowed;
+	m_iStowed = 0;
+	if (type <= TSW_MELEE || m_weaponType != TSW_MELEE || !IsOwned(type))
+		return false;
+	SelectWeapon(type);
+	return m_weaponType == type;
 }
 
 void CTSGun::HolsterWeapon()
