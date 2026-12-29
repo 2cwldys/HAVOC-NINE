@@ -70,6 +70,9 @@ extern "C" int run()
 	is(fight::worthRounds(600.0f, false) && fight::worthRounds(1200.0f, false), "a wall near by");
 	is(!fight::worthRounds(1201.0f, false) && !fight::worthRounds(3500.0f, false), "none far off with a gun");
 	is(fight::worthRounds(3500.0f, true), "a rocket goes farther");
+	is(fight::beyondReach(54, 4230.0f) && fight::beyondReach(54, 3323.0f), "a rifleman lets go of a man 4230 off");
+	is(!fight::beyondReach(54, 2600.0f) && !fight::beyondReach(54, 2900.0f), "not at the edge of the reach");
+	is(!fight::beyondReach(18, 4230.0f), "a sniper keeps him");
 	// the aim: on him before a shot, and as fast at 12 frames a second as at 100
 	is(fight::settleWithin(16.0f, 1000.0f) > 0.9f && fight::settleWithin(16.0f, 1000.0f) < 1.2f, "a man at 1000 units: a degree");
 	is(fight::settleWithin(fight::HEAD_HALF, 1000.0f) < 0.6f, "a head over a wall: half a degree");

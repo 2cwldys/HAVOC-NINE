@@ -979,6 +979,8 @@ namespace
 		float fAskLeft = 0.0f;             // how far it was from the place that path was asked for
 		objplan::Away Away;                // whether its paths lead it away from its place
 		Vector vLook = Vector(0, 0, 0);    // where it was at the last look
+		Vector vNowhere = Vector(0, 0, 0); // its place when a straight walk got nowhere
+		float fFollowed = -999.0f;         // when it last followed a player, for the log
 		int nCutStock = 0, nCutAway = 0;   // for rcbot_st_follow_log
 		bool bHere = false;                // at its mark
 		bool bWalking = false;             // walking straight to it
@@ -8147,6 +8149,8 @@ bool CBot::FollowUpkeep(const bool bOrderRuns)
 			return false;
 	}
 
+	st.fFollowed = fNow;
+
 	const Vector vPlace = objplan::orderHasSpot(*pCmd) ? Vector(pCmd->x, pCmd->y, pCmd->z) : Vector(pLeader->v.origin);
 	const float fLeft = (vPlace - pev->origin).Length2D();
 	const CBotTask* pFront = m_Tasks.CurrentTask();
@@ -8715,6 +8719,7 @@ void CBot::ObjRunTask(bool& bDone)
 		{
 			float fBest = OBJ_OFF_FAR;
 			bool bWalled = false;
+			const bool bShut = st.bNowhere && (vMark - st.vNowhere).Length2D() <= OBJ_RETRACK_MOVE;   // straight on was blocked, to this place
 
 			for (int i = 0; i < num_waypoints; i++)
 			{
@@ -8724,6 +8729,10 @@ void CBot::ObjRunTask(bool& bDone)
 				const float f = (WaypointOrigin(i) - vOrigin).Length();
 
 				if (f >= fBest)
+					continue;
+
+				// a follower does not walk back to one that lies farther from its place (CHANGE 65)
+				if (!objplan::offWaypointHelps(bTrack, bShut, fFlat, (WaypointOrigin(i) - vMark).Length2D()))
 					continue;
 
 				// one behind a wall leads nowhere (CHANGE 41); with none left it walks straight to its mark
@@ -8878,8 +8887,9 @@ void CBot::ObjRunTask(bool& bDone)
 			st.nAsks = 0;
 			st.fNextAsk = fNow + OBJ_ASK_AGAIN;
 			st.bWalking = false;
-			st.bOffAlt = !st.bOffAlt;
+			st.bOffAlt = bTrack && bOff && st.iOffWpt < 0 ? fFlat <= OBJ_OFF_STRAIGHT : !st.bOffAlt;   // a follower that had none left: one behind it now
 			st.bNowhere = true;
+			st.vNowhere = vMark;
 
 			if (bStraight)
 				st.Away.nowhere();
@@ -15116,7 +15126,8 @@ void CBot::ApartMove()
 	pev->button &= ~(IN_JUMP | IN_ALT1 | IN_DUCK | IN_FORWARD | IN_BACK | IN_MOVELEFT | IN_MOVERIGHT);
 }
 
-// rcbot_st_follow_log seconds: what a follower who is more than 1200 units from his player does, in the server's log.
+// rcbot_st_follow_log seconds: what a follower who is more than 1200 units from his player does, in the server's log, and one his leader sent
+// somewhere (it followed a player within the last minute) while it is not there.
 void CBot::FollowLog()
 {
 	static float s_fNext[MAX_PLAYERS + 1];
@@ -15131,10 +15142,12 @@ void CBot::FollowLog()
 	const objplan::Order* pCmd = CmdOf(iIndex);
 	const edict_t* pLeader = pCmd != nullptr && pCmd->kind == objplan::O_FOLLOW ? ObjPlayerEdict(pCmd->target) : nullptr;
 
-	if (pLeader == nullptr || (pLeader->v.origin - pev->origin).Length2D() < 1200.0f)
+	const ObjBot& st = g_ObjBot[iIndex];
+
+	if (pCmd == nullptr || !IsAlive() || (pLeader != nullptr ? (pLeader->v.origin - pev->origin).Length2D() < 1200.0f :
+		fNow < st.fFollowed || fNow > st.fFollowed + 60.0f || (Vector(pCmd->x, pCmd->y, pCmd->z) - pev->origin).Length2D() < 150.0f))
 		return;
 
-	const ObjBot& st = g_ObjBot[iIndex];
 	const CBotTask* pTask = m_Tasks.CurrentTask();
 	const bool bEnemy = m_pEnemy != nullptr && !FNullEnt(m_pEnemy);
 	const float fGone = st.bWalking ? (pev->origin - st.vProgressFrom).Length() : -1.0f;
@@ -15147,8 +15160,9 @@ void CBot::FollowLog()
 			nUnder += snprintf(szUnder + nUnder, sizeof szUnder - nUnder, nUnder != 0 ? "+%d" : "%d", i);
 	}
 
-	UTIL_LogPrintf("[RCBOT FOLLOW] %d: %.0f from player %d, place %.0f; task %d, schedule %d, post %d; enemy %s at %.0f, seen %d; path's goal %d (%.0f from the place, task's %d), next waypoint %d; under it %s; led away %.0f, drops %d, straight %d, cut %d and %d; asks %d, off %d, nowhere %d, walked %.0f in %.1f s; speed %.0f, wants %.0f; seated %d\n",
-		iIndex, (pLeader->v.origin - pev->origin).Length2D(), pCmd->target, (Vector(pCmd->x, pCmd->y, pCmd->z) - pev->origin).Length2D(),
+	UTIL_LogPrintf("[RCBOT FOLLOW] %d: order %d, %.0f from player %d, at %.0f %.0f %.0f, place %.0f; task %d, schedule %d, post %d; enemy %s at %.0f, seen %d; path's goal %d (%.0f from the place, task's %d), next waypoint %d; under it %s; led away %.0f, drops %d, straight %d, cut %d and %d; asks %d, off %d, nowhere %d, walked %.0f in %.1f s; speed %.0f, wants %.0f; seated %d\n",
+		iIndex, pCmd->kind, pLeader != nullptr ? (pLeader->v.origin - pev->origin).Length2D() : -1.0f, pCmd->target, pev->origin.x, pev->origin.y,
+		pev->origin.z, (Vector(pCmd->x, pCmd->y, pCmd->z) - pev->origin).Length2D(),
 		pTask != nullptr ? static_cast<int>(pTask->Task()) : -1, pTask != nullptr ? pTask->GetScheduleId() : -1, st.bRunning && st.bCmd,
 		bEnemy ? STRING(m_pEnemy->v.classname) : "none", bEnemy ? (m_pEnemy->v.origin - pev->origin).Length() : 0.0f, HasCondition(BOT_CONDITION_SEE_ENEMY),
 		m_iWaypointGoalIndex, m_iWaypointGoalIndex >= 0 ? (WaypointOrigin(m_iWaypointGoalIndex) - Vector(pCmd->x, pCmd->y, pCmd->z)).Length2D() : -1.0f,
@@ -21698,6 +21712,16 @@ if ( !HasUser4Mask(MASK_UPGRADE_9) )
 
 				m_pLastEnemy = m_pEnemy;
 				m_vLastSeeEnemyPosition.SetVector(vEnemyOrigin);
+
+				// a man or a soldier too far off for its gun: on with its order. It stood and looked at one 4200 units away (CHANGE 65)
+				if ((m_pEnemy->v.flags & (FL_CLIENT | FL_MONSTER)) != 0 && gBotGlobals.IsMod(MOD_TS) && StratOn() && !IsRoamer() &&
+					fight::beyondReach(HandRead().type, fEnemyDist))
+				{
+					m_pLastEnemy = nullptr;
+					m_pEnemy = nullptr;
+					bDone = true;
+					break;
+				}
 
 				// near the edge of the haze it needs a moment longer to be sure of him
 				if (gpGlobals->time < m_fFirstSeeEnemyTime + haze::pause(HazeSight(), fEnemyDist))

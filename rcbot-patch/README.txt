@@ -1915,7 +1915,11 @@ one far from its player is doing. A path is given up when it no longer leads to 
 ObjUpkeep): paths were walked to their end first, so a follower passed his player at 230 units and ran on 4300 to where he had been.
 A path no order of its own asked for is cut too (CBot::FollowUpkeep), and one that led it 600 farther from its place by its own steps
 (objplan::Away): it walks straight then, looking for drops, and where that gets nowhere asks again. The next path may lead 1800 away, the third as far
-as it likes, so it cannot drop and ask for ever round a building. rcbot_st_follow_log writes the path's own goal and each cut.
+as it likes, so it cannot drop and ask for ever round a building. rcbot_st_follow_log writes the path's own goal and each cut,
+and what a bot its leader sent somewhere does on the way. With no waypoint in reach (CHANGE 36) a follower does not go back to one more than 150
+farther from its place than it is: it walks straight, round buildings and drops, and goes back only where that is blocked (objplan::offWaypointHelps).
+A bot lets go of a man or a soldier farther off than 1.15 times the reach of the gun in its hand (fight::beyondReach): the reach was asked only
+where it looks for an enemy, not of the one it has. A rifleman stood looking at a soldier 4200 off; it probably took him as one it saw kill somebody.
 
 ===============================================================================
 CHANGE 64: STRATEGY -- A VEHICLE'S SPEED, AND NO JUMP ON THE WAY ROUND (rcbot-ts-ways.patch)

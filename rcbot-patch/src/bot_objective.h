@@ -1096,6 +1096,16 @@ namespace objplan
 		return moved > std::max(300.0f, left * 0.35f);
 	}
 
+	// Off the waypoints (CHANGE 36) a bot walks to the nearest one, wherever that lies. A follower does not when that takes it clearly farther from
+	// its place (CHANGE 65): it walks straight, and only where straight on is blocked goes back to one. left: from the bot to its place; wptLeft:
+	// from the waypoint to it.
+	constexpr float OFF_BACK = 150.0f;
+
+	inline bool offWaypointHelps(const bool follows, const bool blocked, const float left, const float wptLeft)
+	{
+		return !follows || blocked || wptLeft <= left + OFF_BACK;
+	}
+
 	// A follower whose path leads it away from its place (CHANGE 65). grew: how much farther from the place its own last steps took it (less than 0
 	// nearer), the place taken as it is now, so that a player who walks off counts for nothing. A path that has led it AWAY farther is dropped and it
 	// walks straight; where that gets nowhere it asks again, and the next path may lead three times as far round, the third as far as it likes. So
