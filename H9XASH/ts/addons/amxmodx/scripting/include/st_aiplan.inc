@@ -469,6 +469,44 @@ stock StAp_NeedsHelp(foes, own)
 	return (foes >= 2 && foes > own) ? foes - own : 0;
 }
 
+/// The same for a person of the side: one enemy is enough when he is alone, and two come more than for an AI's man. own counts him too.
+stock StAp_PersonNeeds(foes, own)
+{
+	return (foes >= 1 && foes + 1 > own - 1) ? StAp_Min(foes - own + 3, 5) : 0;
+}
+
+/// Whether one of the reserve waits at home (st_ai_tempo): half of it while the base is in danger, else one of four, the others where the fight is.
+stock bool:StAp_ReserveHome(i, danger, bool:tempo)
+{
+	return (tempo && danger <= 0) ? i % 4 == 1 : i % 2 == 1;
+}
+
+/// What a zone is worth on top as a target (st_ai_tempo): where the enemy is met, where a person of ours fights, and most where our vanguard stands
+/// already: the enemies seen there would send the attack to empty ground.
+stock StAp_TempoWorth(bool:theirs, bool:person, bool:vanguard)
+{
+	return (theirs ? 45 : 0) + (person ? 40 : 0) + (vanguard ? 90 : 0);
+}
+
+/// The vanguard (st_ai_tempo): how many of an attack on a neutral zone nobody fights for go ahead to the zone that opens when it falls, the one
+/// between the bases. The attack keeps what it needs, six at the least; fewer than four stay with it.
+stock StAp_Vanguard(men, need, foes)
+{
+	if (foes > 2)
+	{
+		return 0;
+	}
+	new over = StAp_Min(men - StAp_Max(need + 1, 6), 14);
+	return over < 4 ? 0 : over;
+}
+
+/// Whether an attack goes in at once, without gathering (st_ai_tempo): on a neutral zone where at most two enemies were seen (foes: without its neutral
+/// defenders), or when four or more of its men stand at the target already, a vanguard as a rule, and no more enemies than they are.
+stock bool:StAp_GoesStraight(there, foes, bool:free)
+{
+	return (free && foes <= 2) || (there >= 4 && foes <= there);
+}
+
 /// Whether those who come late to an attack that has gone in follow it now: three together, or the first of them has waited 25 seconds.
 stock bool:StAp_LateGo(late, waited)
 {
@@ -625,14 +663,15 @@ stock bool:StAp_NotAgain(fails, before, available)
  * Whether a running attack is called off.
  *   came   men that got to the target so far     there   of them there now     foes   enemies it sees there
  *   quiet  seconds since anything was won there (damage to a building, a building less, the zone turning)      secs   it runs
+ *   behind its men on their way there (st_ai_tempo): those who come back near the fight carry it on
  */
-stock bool:StAp_CallOff(came, there, foes, quiet, secs)
+stock bool:StAp_CallOff(came, there, foes, quiet, secs, behind = 0)
 {
 	if (secs < 40)
 	{
 		return false;
 	}
-	if (came >= 5 && there * 4 < came && foes > there && quiet >= 20)
+	if (came >= 5 && there * 4 < came && foes > there + behind && quiet >= 20)
 	{
 		return true;              // three of four are gone and more of them stand there than of us
 	}
@@ -753,6 +792,19 @@ stock StAp_SpawnFor(n, bool:engineer, foes, bool:attacking, bool:frames)
 		return ST_ASP_HELP;
 	}
 	return attacking ? ST_ASP_ATTACK : ST_ASP_FRONT;
+}
+
+#define ST_AZ_GAIN   1500     // a zone must be so much nearer than the spawn point
+
+/// Whether a dead bot comes back at a held zone and not at his spawn point (st_zone_spawns). n: a number of his own; zone, point: how far each is from
+/// where he is needed, -1 none; idle: vehicles at the base that wait for a crew: one of four comes back there for them.
+stock bool:StAp_ZoneBack(n, zone, point, idle)
+{
+	if (zone < 0 || (idle > 0 && n % 4 == 0))
+	{
+		return false;
+	}
+	return point < 0 || zone + ST_AZ_GAIN <= point;
 }
 
 /// A respawn wave to save a place: more enemies there than its own people, enough who wait, credits for it and a spawn point near enough to matter.
