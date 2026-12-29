@@ -30,22 +30,23 @@ struct Gun
 	float kick;           // aimed: times the kick
 	float zoom;           // aimed: how much closer
 	float left, up, ahead; // units the view model is moved to stand in the middle
+	float calm;            // aimed: the share of a shot's movement of the hands that is not shown, so that the target stays in sight
 };
 
 inline const Gun& Of(int weapon)
 {
-	static const Gun kNone = {false, false, 0, 1, 1, 1, 1, 0, 0, 0};
+	static const Gun kNone = {false, false, 0, 1, 1, 1, 1, 0, 0, 0, 0};
 	static const Gun kGuns[kCount] = {
-		{true, true, 0.012f, 0.75f, 0.8f, 0.75f, 1.25f, 0.0f, 0.6f, 0.0f},    // Halcyon
-		{true, true, 0.012f, 0.75f, 0.8f, 0.75f, 1.25f, 0.95f, 0.9f, 0.0f},   // Ripsaw
-		{true, false, 0.005f, 0.8f, 0.85f, 0.8f, 1.25f, 5.95f, 2.2f, 2.0f},   // Kestrel
-		{true, false, 0.005f, 0.78f, 0.85f, 0.8f, 1.25f, 5.8f, 2.5f, 2.0f},    // Jackal
-		{true, false, 0.014f, 0.65f, 0.8f, 0.75f, 1.25f, 2.6f, 1.0f, 1.0f},    // Monsoon
-		{true, false, 0.014f, 0.62f, 0.8f, 0.75f, 1.25f, 2.65f, 1.3f, 1.0f},   // Mauler
-		{false, false, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f},       // Meridian
-		{false, false, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f},       // Vulture
-		{true, false, 0.006f, 0.75f, 0.8f, 0.8f, 1.2f, 4.7f, 1.7f, 2.0f},    // Warden
-		{true, false, 0.004f, 0.94f, 1.0f, 0.85f, 1.15f, 5.6f, 1.6f, 1.0f},   // Breaker
+		{true, true, 0.012f, 0.75f, 0.8f, 0.75f, 1.25f, 0.0f, 0.35f, 0.0f, 0.0f},    // Halcyon
+		{true, true, 0.012f, 0.75f, 0.8f, 0.75f, 1.25f, 0.0f, 1.2f, 0.0f, 0.0f},   // Ripsaw
+		{true, false, 0.005f, 0.8f, 0.85f, 0.8f, 1.25f, 5.95f, 2.1f, 2.0f, 0.0f},   // Kestrel
+		{true, false, 0.005f, 0.78f, 0.85f, 0.8f, 1.25f, 6.0f, 2.3f, -2.0f, 0.0f},    // Jackal
+		{true, false, 0.014f, 0.65f, 0.8f, 0.75f, 1.25f, 3.0f, 1.2f, 1.0f, 0.0f},    // Monsoon
+		{true, false, 0.014f, 0.62f, 0.8f, 0.75f, 1.25f, 2.65f, 1.3f, 1.0f, 0.0f},   // Mauler
+		{false, false, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f},       // Meridian
+		{false, false, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f},       // Vulture
+		{true, false, 0.006f, 0.75f, 0.8f, 0.8f, 1.2f, 4.8f, 1.7f, 2.0f, 0.35f},    // Warden
+		{true, false, 0.004f, 0.94f, 1.0f, 0.85f, 1.15f, 5.75f, 1.4f, -2.0f, 0.7f},   // Breaker
 	};
 	return weapon >= kFirst && weapon < kFirst + kCount ? kGuns[weapon - kFirst] : kNone;
 }
@@ -75,5 +76,7 @@ inline float Cone(const Gun& g, float base, float speed, float aimed)
 	return Mix(base + g.run * Moving(speed), base * g.cone + g.run * 0.5f * Moving(speed), aimed);
 }
 inline float Growth(const Gun& g, float recoil, float aimed) { return recoil * Mix(1, g.grow, aimed); }
+// A bot does not aim: it fires from the hip at any speed. On the move its cone opens by this share (st_aim_bots) of what a man's does.
+inline float BotCone(const Gun& g, float base, float speed, float share) { return g.aims ? base + g.run * Moving(speed) * Clamp01(share) : base; }
 inline float Kick(const Gun& g, float kick, float aimed) { return kick * Mix(1, g.kick, aimed); }
 }
