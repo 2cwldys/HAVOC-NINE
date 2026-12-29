@@ -211,6 +211,21 @@ export function movedPart(parts, { match, scale = [1, 1, 1], shift = [0, 0, 0] }
 }
 
 /**
+ * The stock's inside made solid, first person only (gun.lined): aimed, the gun comes up to the eye, the near plane cuts its stock open and one
+ * would look through it. Every face with a corner behind x = to (frame 0, the eye at 0) has a dark one looking inward, at the texel uv.
+ */
+function linedStock(parts, root, { to, uv }) {
+  const inner = (t) => {
+    const [a, b, c] = t.map((v) => v.p), u = sub3(b, a), w = sub3(c, a);
+    const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n) || 1;
+    return [t[0], t[2], t[1]].map((v) => ({ p: v.p.map((x, k) => x - (n[k] / l) * 0.02), uv }));
+  };
+  const more = parts.filter((pt) => pt.bone === root && pt.texture === "main")
+    .map((pt) => ({ ...pt, name: `${pt.name}_in`, tris: pt.tris.filter((t) => t.some((c) => c.p[0] < to)).map(inner) }));
+  return [...parts, ...more.filter((pt) => pt.tris.length)];
+}
+
+/**
  * gun: { name: "smartpistol", donor: "glock18", root: "pistolaz", textures: { main: [png, bmpName, flags] ... },
  *        pTextures: {...} }
  */
@@ -235,7 +250,7 @@ export function buildGun(gun, dirs) {
   for (let bp = 1; bp < vInfo.bodyparts.length; bp++)
     for (let m = 1; m < vInfo.bodyparts[bp].models.length; m++) bare = clearModel(bare, { bodypart: bp, model: m });
   bare = pruneVerts(bare);
-  const vPieces = piecesFor(v.parts, vInfo.bones, vPose, (p) => p);
+  const vPieces = piecesFor(gun.lined ? linedStock(v.parts, gun.root, gun.lined) : v.parts, vInfo.bones, vPose, (p) => p);
   let { mdl: vMdl, reports: vRep } = putAll(bare, vPieces, vTex, gun.name);
   // attachments 0 and 1: the new muzzle and a point 6 units ahead of it along the barrel (+x at frame 0)
   {

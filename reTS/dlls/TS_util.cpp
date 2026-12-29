@@ -125,6 +125,9 @@ void TSPrecache(void)
 
 	TSMechRocketResolveAssets(); // the Mech rocket launcher's row takes the models that are on disk before the loop reads it
 
+	extern void H9FieldGear_ResolveAssets(bool strategy); // h9_sentrykit.cpp
+	H9FieldGear_ResolveAssets(TS_StrategyToolsHere());    // H9: Strategy's own frag, sword and knife
+
 	// 2. the weapon-table loop (models + sounds per weapon, @0x8f59b)
 	for (int i = 0; i < TSW_COUNT; i++)
 	{
@@ -153,7 +156,7 @@ void TSPrecache(void)
 			PRECACHE_SOUND((char *)wi->pszAltSound);
 		if (i == TSW_BREAKER)
 			PRECACHE_SOUND("h9/breaker/insert.wav"); // each shell going in (EV_TSReload, phase 9)
-		if (TS_IsArmyGun(i) && wi->pszViewModel)
+		if (wi->pszViewModel && (TS_IsArmyGun(i) || strcmp(wi->pszViewModel, "models/h9/v_frag.mdl") == 0))
 			PrecacheHandSounds(wi->pszViewModel);
 	}
 
