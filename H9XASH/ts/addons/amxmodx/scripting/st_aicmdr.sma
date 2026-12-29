@@ -9808,7 +9808,8 @@ public nat_met(plugin, params)
 	{
 		return 0;
 	}
-	set_param_byref(2, g_arm[side]);
+	new Float:car = get_gametime() - g_avt[side];
+	set_param_byref(2, max(g_arm[side], (g_avt[side] > 0.0 && car >= 0.0 && car < 120.0) ? 1 : 0));   // a buggy is one too: on foot only the Heavies stop it
 	set_param_byref(3, g_fly[side]);
 	set_param_byref(4, g_foot[side]);
 	set_param_byref(5, (g_op[side] != ST_AIO_NONE && g_op[side] != ST_AIO_BACK && g_okind[side] == ST_AIT_BUILDING) ? 1 : 0);

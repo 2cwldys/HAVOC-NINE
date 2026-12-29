@@ -24,6 +24,7 @@ namespace fight
 		int type;
 		float kick;   // degrees a shot throws the view up: 0.85 of flViewKick, both barrels of an akimbo
 		float rate;   // seconds between two shots
+		float cone = 0.0f, grow = 0.0f;   // (CHANGE 58) an army gun's spread and how much of flRecoil a shot adds to it
 	};
 
 	// The automatics that kick enough for it, by the game's ids (reTS, ts_weapon_info.cpp: Sparta(), flFireRate). Not here: the Skorpion and the smart
@@ -43,12 +44,12 @@ namespace fight
 		{ 39, 1.70f, 0.067f },   // PPSh-41
 		{ 40, 1.91f, 0.075f },   // laser rifle
 		{ 42, 1.28f, 0.109f },   // MG42
-		{ 54, 0.47f, 0.085f },   // HR-7 Halcyon
-		{ 55, 0.81f, 0.100f },   // KV-7 Ripsaw
-		{ 56, 0.34f, 0.066f },   // HR-3 Kestrel
-		{ 57, 0.55f, 0.095f },   // KV-3 Jackal
-		{ 58, 0.42f, 0.092f },   // HR-9 Monsoon
-		{ 59, 0.68f, 0.120f },   // KV-12 Mauler
+		{ 54, 0.47f, 0.085f, 0.0035f, 0.0053f },   // HR-7 Halcyon
+		{ 55, 0.72f, 0.100f, 0.0045f, 0.0064f },   // KV-7 Ripsaw
+		{ 56, 0.34f, 0.066f, 0.0115f, 0.0041f },   // HR-3 Kestrel
+		{ 57, 0.51f, 0.090f, 0.0135f, 0.0057f },   // KV-3 Jackal
+		{ 58, 0.42f, 0.092f, 0.0100f, 0.0053f },   // HR-9 Monsoon
+		{ 59, 0.64f, 0.120f, 0.0115f, 0.0071f },   // KV-12 Mauler
 	};
 
 	inline const Gun* gunOf(const int type)
@@ -65,6 +66,39 @@ namespace fight
 	inline int rounds(const Gun& g)
 	{
 		return std::min(std::max(static_cast<int>(BURST_KICK / g.kick), BURST_LEAST), BURST_MOST);
+	}
+
+	// SPREAD (CHANGE 58). The army guns open up in a burst (mp.dll, CTSGun::ScaleSpread): a shot adds twice the gun's growth, a tenth a second goes.
+	constexpr float SPREAD_FALLS = 0.1f, SPREAD_MOST = 0.1f;
+	constexpr float SPREAD_ROOM = 16.0f;     // units: a man's width; a burst ends when its rounds go wider than that
+	constexpr float SPREAD_TIMES = 1.6f;     // or, where its first round goes about as wide already, than so many times that one
+	constexpr float SPREAD_REST = 0.25f;     // and its pause is that long at least
+
+	inline float opened(const Gun& g, const int shots)
+	{
+		float a = 0.0f;
+
+		for (int i = 0; i < shots; i++)
+			a = std::min(std::max(a - SPREAD_FALLS * g.rate, 0.0f) + (1.0f - g.rate) * g.grow * 2.0f, SPREAD_MOST);
+
+		return a;
+	}
+
+	// How many rounds a burst has at a distance.
+	inline int rounds(const Gun& g, const float dist)
+	{
+		const int most = rounds(g);
+
+		if (g.grow <= 0.0f)
+			return most;
+
+		const float room = std::max(SPREAD_ROOM, g.cone * dist * SPREAD_TIMES);
+		int n = BURST_LEAST;
+
+		while (n < most && (g.cone + opened(g, n)) * dist <= room)
+			n++;
+
+		return n;
 	}
 
 	// How long the kick of so many rounds takes to settle: it falls by 10 degrees a second and half of itself (pm_shared, PM_DropPunchAngle).
@@ -111,10 +145,12 @@ namespace fight
 
 			const int shots = from - clip;
 
-			if (shots < rounds(*g))
+			if (shots < rounds(*g, dist))
 				return true;
 
 			rest = now + pause(*g, shots);
+			if (g->grow > 0.0f)
+				rest = std::max(rest, now + std::max(opened(*g, shots) / SPREAD_FALLS, SPREAD_REST));
 			from = clip;
 			return false;
 		}

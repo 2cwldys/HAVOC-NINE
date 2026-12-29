@@ -20,7 +20,7 @@ extern "C" int run()
 	}
 	for (const Gun& g : GUNS)
 	{
-		const int r = rounds(g);
+		const int r = rounds(g, 1200.0f);
 		const float p = pause(g, r);
 		is(r >= BURST_LEAST && r <= BURST_MOST && p >= PAUSE_LEAST && p < 1.0f, "a burst and a pause of a sensible length");
 		// fired as the game fires: the clip runs down while held; 4 s of it
@@ -99,6 +99,17 @@ extern "C" int run()
 	is(fight::reachOf(62) == fight::reachOf(22) && fight::reachOf(58) == fight::reachOf(32) && fight::reachOf(61) == fight::reachOf(18), "Strategy's own as TS's of their kind");
 	for (int t = 0; t < 64; t++)
 		is(fight::reachOf(t) > 768.0f, "bursts begin within every gun's reach");
+	for (const fight::Gun& g : fight::GUNS)
+	{
+		// an army gun's burst gets shorter with the distance and never opens far beyond a man's width; the others' stays as long as their kick lets it
+		is(fight::rounds(g, 800.0f) >= fight::rounds(g, 1500.0f) && fight::rounds(g, 1500.0f) >= fight::rounds(g, 2500.0f), "farther, shorter");
+		is(fight::rounds(g, 2500.0f) >= fight::BURST_LEAST, "two at the least");
+		if (g.grow <= 0.0f)
+			is(fight::rounds(g, 2500.0f) == fight::rounds(g), "as before");
+		else
+			is(fight::opened(g, fight::rounds(g, 2000.0f)) > 0.0f && fight::opened(g, 40) <= fight::SPREAD_MOST, "it opens, and not for ever");
+	}
+	is(std::fabs(3.5f + fight::opened(*fight::gunOf(54), 4) * 1000.0f) < 45.0f && fight::rounds(*fight::gunOf(54), 1000.0f) <= 5, "the Halcyon at 1000");
 	std::printf("%d checks, %d failed\n", n, bad);
 	return bad;
 }
