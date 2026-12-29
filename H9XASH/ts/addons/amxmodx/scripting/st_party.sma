@@ -75,6 +75,9 @@ new bool:g_lent[PA_SLOTS];         // st_seats has it: called to a seat, or out 
 // a squad's order from its leader, by side and squad
 new g_ord[ST_SIDES + 1][ST_PARTIES + 1], Float:g_ord_at[ST_SIDES + 1][ST_PARTIES + 1][3], g_ord_ent[ST_SIDES + 1][ST_PARTIES + 1];
 new Float:g_ord_when[ST_SIDES + 1][ST_PARTIES + 1], Float:g_ord_there[ST_SIDES + 1][ST_PARTIES + 1], g_ord_n[ST_SIDES + 1][ST_PARTIES + 1];
+new g_near[PA_SLOTS], Float:g_near_at[PA_SLOTS];   // a bot's least distance to its leader, and when it last came nearer
+new Float:g_bar[PA_SLOTS];         // it did not come to a leader: no squad takes it until then
+new g_back_bot[PA_SLOTS], Float:g_back_at[PA_SLOTS];   // the bot a leader's card names, and when it was asked for last
 new g_ord_got[PA_SLOTS];           // the number of the order this bot has; 0 none
 new bool:g_ord_done[PA_SLOTS];     // it is there, and holds the place
 
@@ -202,6 +205,7 @@ put_in(id, side, p)
 	g_party[id] = p;
 	g_side[id] = side;
 	g_since[id] = ++g_serial;
+	g_near[id] = -1;
 }
 
 /// The person who leads: the one there first. A squad with nobody left to lead it lets its bots go.
@@ -261,6 +265,10 @@ default_party(side)
 bool:bot_free(b, side)
 {
 	new seat, s, order, Float:pt[3], groups;
+	if (get_gametime() < g_bar[b])
+	{
+		return false;
+	}
 	st_unit_info(b, s, order, pt, groups);
 	return St_PartyBotFree(is_user_alive(b) != 0, st_side(b) == side, st_vehicle_seat(b, seat) != 0, st_seat_busy(b) != 0 || st_duty_has(b) != 0,
 		st_unit_person(b) != 0, order != ST_ORDER_NONE, st_ai_commander(side));
@@ -405,6 +413,11 @@ public tick()
 			{
 				put_out(i);   // back from the dead: the nearest one takes the place; or another player's now
 			}
+			if (g_party[i] && alive && strays(i))
+			{
+				put_out(i);
+				g_bar[i] = get_gametime() + ST_PARTY_BAR;
+			}
 			g_dead[i] = !alive;
 			continue;
 		}
@@ -426,6 +439,28 @@ public tick()
 		fill_side(side);
 	}
 	tell_new();
+}
+
+/// Whether a bot of a squad keeps its place without coming to its leader (in a gunner's seat, cut off, on another errand): a nearer one takes it.
+bool:strays(b)
+{
+	new side = g_side[b], p = g_party[b], lead = g_lead[side][p], seat, Float:now = get_gametime();
+	if (!lead || !is_user_alive(lead) || st_vehicle_seat(lead, seat) || st_phase() != ST_PHASE_PLAY || (g_ord[side][p] && g_ord_got[b] == g_ord_n[side][p]))
+	{
+		g_near[b] = -1;
+		return false;
+	}
+	new Float:me[3], Float:o[3];
+	pev(lead, pev_origin, me);
+	pev(b, pev_origin, o);
+	new d = floatround(get_distance_f(me, o));
+	if (St_PartyComes(d, g_near[b]))
+	{
+		g_near[b] = d;
+		g_near_at[b] = now;
+		return false;
+	}
+	return now - g_near_at[b] > ST_PARTY_STRAY;
 }
 
 /* ---- the bots with their leader ------------------------------------------------------------------------------------------------- */
@@ -572,16 +607,22 @@ back_why(id, &lead)
 	}
 	if (lead == id)
 	{
-		return get_pcvar_num(g_cv_back) > 1 ? back_bot(side, p, lead) : ST_PBK_NONE;
+		return get_pcvar_num(g_cv_back) > 1 ? back_bot(id, side, p, lead) : ST_PBK_NONE;
 	}
 	return back_at(side, lead);
 }
 
 /// The one bot of a squad its leader may come back beside: of those who can take him, the nearest to the squad's order, without one the
-/// nearest to the front (a zone that is not the side's). When none can, the nearest one's reason; all dead: ST_PBK_DOWN; no bots: ST_PBK_NONE.
-back_bot(side, p, &lead)
+/// nearest to the front (a zone that is not the side's); kept while it can take him, so that the card does not jump between two. When none can, the nearest one's reason; all dead: ST_PBK_DOWN; no bots: ST_PBK_NONE.
+back_bot(id, side, p, &lead)
 {
-	new best = ST_PBK_NONE, near = -1;
+	new best = ST_PBK_NONE, near = -1, was = g_back_bot[id], Float:now = get_gametime();
+	if (was && now - g_back_at[id] < 3.0 && g_party[was] == p && g_side[was] == side && is_user_bot(was) && back_at(side, was) == ST_PBK_OPEN)
+	{
+		g_back_at[id] = now;
+		lead = was;
+		return ST_PBK_OPEN;
+	}
 	lead = 0;
 	for (new b = 1; b <= g_maxplayers; b++)
 	{
@@ -606,6 +647,8 @@ back_bot(side, p, &lead)
 			near = far;
 		}
 	}
+	g_back_bot[id] = best == ST_PBK_OPEN ? lead : 0;
+	g_back_at[id] = now;
 	return best;
 }
 
@@ -1303,6 +1346,8 @@ forget(id)
 	g_sent[id][0] = 0;
 	g_hot_at[id] = 0.0;
 	g_hp[id] = 0.0;
+	g_bar[id] = 0.0;
+	g_back_bot[id] = 0;
 }
 
 /* ---- what a person asks for -------------------------------------------------------------------------------------------------- */

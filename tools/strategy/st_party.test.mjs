@@ -106,6 +106,15 @@ test("a doorway has a wall on both sides", () => {
   assert.equal(R.St_PartyNarrow(10, -1), false, "along one wall");
 });
 
+test("a bot that does not come gives its place up", () => {
+  const comes = (...a) => !!R.St_PartyComes(...a);
+  assert.equal(comes(5000, -1), true, "the first look");
+  assert.equal(comes(1200, 1200), true, "near enough, however long");
+  assert.equal(comes(4700, 5000), true, "it walks to him");
+  assert.equal(comes(4900, 5000), false);
+  assert.equal(comes(21000, 5000), false);
+});
+
 test("which bot of his squad a leader comes back beside", () => {
   const before = (...a) => !!R.St_PartyBackBefore(...a);
   assert.equal(before(R.ST_PBK_FIRE, 9000, R.ST_PBK_NONE, -1), true, "the first one");

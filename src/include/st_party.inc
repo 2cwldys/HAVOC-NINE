@@ -94,6 +94,16 @@ stock bool:St_PartyBotFree(bool:alive, bool:same_side, bool:seated, bool:busy, b
 
 /* ---- coming back at the leader -------------------------------------------------------------------------------------------------- */
 
+#define ST_PARTY_REACH  1200   // a bot this near its leader is with him, or as good as
+#define ST_PARTY_STRAY  15.0   // seconds a bot may be farther off without coming nearer before it gives its place up
+#define ST_PARTY_BAR    30.0   // and no squad takes it again so long
+
+/** Whether a bot is with its leader or on its way to him: best is the nearest it has been since it last came nearer (-1: not looked yet). */
+stock bool:St_PartyComes(dist, best)
+{
+	return dist <= ST_PARTY_REACH || best < 0 || dist < best - 200;
+}
+
 #define ST_PBK_NONE   0    // never now: no squad, nobody else in it, a bot, the switch off
 #define ST_PBK_OPEN   1
 #define ST_PBK_DOWN   2    // the leader is dead
