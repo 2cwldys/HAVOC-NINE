@@ -6582,12 +6582,12 @@ op_job(side, Float:now)
 			next = ST_AIO_BACK;
 		}
 	}
-	if (g_push[side] && g_op[side] == ST_AIO_GO && next == ST_AIO_BACK && StAp_PushStays(floatround(now - g_aprog[side]), g_anow[side], foes_near(side, g_oat[side], 2500.0), g_acame[side]) && g_ohave[side] > 2)
+	if ((g_push[side] || assaulting(side)) && g_op[side] == ST_AIO_GO && next == ST_AIO_BACK && StAp_PushStays(floatround(now - g_aprog[side]), g_anow[side], foes_near(side, g_oat[side], 2500.0), g_acame[side]) && g_ohave[side] > 2)
 	{
 		next = ST_AIO_GO;
 		g_osince[side] = floatmax(g_osince[side], now - 140.0);   // it gets on: those who come back go after the others
 	}
-	if (g_push[side] && g_op[side] == ST_AIO_GATHER && next == ST_AIO_NONE && near >= 3)
+	if ((g_push[side] || assaulting(side)) && g_op[side] == ST_AIO_GATHER && next == ST_AIO_NONE && near >= 3)
 	{
 		next = ST_AIO_GO;            // it never came together: who is there goes, the others after them
 	}
@@ -6849,7 +6849,7 @@ op_begin(side)
 			}
 		}
 	}
-	new keep = g_okind[side] == ST_AIT_ZONE ? 8 : 11;   // so many steps short of the target
+	new keep = g_okind[side] == ST_AIT_ZONE ? 8 : (assaulting(side) ? 22 : 11);   // so many steps short of the target; an assault gathers outside his base
 	if (g_fready[f])
 	{
 		new n = node_near(from);
@@ -6889,8 +6889,8 @@ op_begin(side)
 	g_osince[side] = get_gametime();
 	g_count[side][4]++;
 	// patience: the walk from the base, and some
-	g_gather[side] = floatclamp(float(way_steps(SA_F_BASE + side - 1, from, base)) * 384.0 / 230.0 + 20.0, 45.0, 130.0);
-	g_oflank[side] = (fail_count(side, op_key(g_okind[side], g_oid[side])) > 0 || g_oneed[side] >= 12) && flank_point(side);
+	g_gather[side] = floatclamp(float(way_steps(SA_F_BASE + side - 1, from, base)) * 384.0 / 230.0 + 20.0, 45.0, assaulting(side) ? 260.0 : 130.0);   // his base is that far: at 130 an assault was over before the first man was there
+	g_oflank[side] = !assaulting(side) && (fail_count(side, op_key(g_okind[side], g_oid[side])) > 0 || g_oneed[side] >= 12) && flank_point(side);
 	g_omus[side] = muster_point(side, keep);
 	if (g_omus[side])
 	{
