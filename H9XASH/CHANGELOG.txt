@@ -4,6 +4,10 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.76 (2026-12-29)
 -----------------------
+  2026-12-29  fe98ac65a  The web client and the updater of 1.76
+  2026-12-29  962e686e9  The server's start scripts start the map they are given
+  2026-12-29  94525c66d  The notes of xash.dll, menu.dll and msscript_mm.dll name the files that are there
+  2026-12-29  1ef888bbe  Patch notes and changelog of 1.76
   2026-12-29  06b9f6689  client.dll and mp.dll built for 1.76
   2026-12-29  85129da67  Release 1.76: the build number, the plugins that carry it and the presets
   2026-12-29  c40d3fe94  Docs: the admins' bring, goto and hold, the Duel mode's cvars and the new switches where people look for them
