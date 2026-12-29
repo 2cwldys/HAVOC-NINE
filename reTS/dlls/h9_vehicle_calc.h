@@ -912,7 +912,7 @@ inline Type MakeVtol()
 	t.nSeats = 2;
 	t.seats[0] = SeatOf("Pilot", ROLE_DRIVER, ON_HULL, Make(49, 0, 87), Make(43, 0, 58), false, 0, -25, 12);
 	t.seats[0].yawMax = 10;
-	t.seats[1] = SeatOf("Gunner", ROLE_COMMANDER, ON_HULL, Make(93, 0, 74), Make(87, 0, 45), false, 1, -50, 5);
+	t.seats[1] = SeatOf("Gunner", ROLE_COMMANDER, ON_HULL, Make(126, 0, 10), Make(87, 0, 45), false, 1, -50, 5);
 	t.seats[1].yawMax = 90;
 	t.fx[0].at = Make(-40, 17, 109), t.fx[1].at = Make(-40, -17, 109), t.fx[2].at = Make(-130, 0, 88), t.fx[3].at = Make(0, 101, 88);
 	t.sndIdle = t.sndRev = t.sndMove = "h9/vehicles/vtol_fans.wav";
