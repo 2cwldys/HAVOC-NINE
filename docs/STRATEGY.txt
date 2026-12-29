@@ -2600,7 +2600,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * At most 14 at once, two a shooter; the quietest gives way. cl_h9_st_farfire is its volume, 0 off.
   * The vehicles' shots and blasts were 10 dB and more quieter than a rifle: tools\make-vehicle-sounds.py brings them up.
 
-10.2e Flash and tracers (client.dll ev_ts.cpp; cl_h9_st_gunfx; not yet seen in a game)
+10.2e Flash and tracers (client.dll ev_ts.cpp; cl_h9_st_gunfx)
   * The ten guns' muzzle flash lasts two or three frames, and on another man's gun it is larger than TS's; one round in three draws a tracer, a
     machine gun's one in two. cl_h9_st_gunfx 0: as TS's guns.
   * For the man who fires, the flash has a size on the SCREEN (common\h9_gunflash.h; gunflash_test): a rifle's a fifth of its height wide, a
