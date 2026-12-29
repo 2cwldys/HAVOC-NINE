@@ -572,6 +572,7 @@ public:
 			float eye[3] = {local->origin[0], local->origin[1], local->origin[2]};
 			const float body[3] = {eye[0], eye[1], eye[2]};
 			const bool topDown = H9Commander_Eye(eye); // in the commander's view: from his camera, never faded
+			H9CmdUiBatch batch;
 			DrawMarkers(pt, eye, now, topDown);
 			DrawMarks(pt, body);
 			if (!topDown && H9CmdUi_On() && !H9StHud_UnderBoard())
@@ -594,7 +595,13 @@ public:
 			{
 				// UI v2: the disc inside an octagon of the command slab, its rim, north and range drawn crisp around it
 				cmdui::Ui& ui = H9CmdUi_Frame();
-				h9st::v2::Back(ui, s_box);
+				static H9CmdUiKeep back, front;
+				const unsigned place = (unsigned)(s_box.cx * 73856093) ^ (unsigned)(s_box.cy * 19349663) ^ (unsigned)(s_box.radius * 83492791);
+				if (!H9CmdUi_KeepDraw(back, place, 5.0f))
+				{
+					h9st::v2::Back(ui, s_box);
+					H9CmdUi_KeepEnd(back);
+				}
 				RadarBox inner = s_box;
 				inner.radius = h9st::v2::InnerRadius(ui, s_box);
 				pt.look.framed = true;
@@ -609,7 +616,12 @@ public:
 					if (u.kind == UNIT_COMMANDER && now - live.unitsAt < UNIT_LIFE && ToRadar(v, inner, u.x, u.y, px, py))
 						cmdui::Kit(ui).Star(px, py, ui.S(7), cmdui::SideCol(u.side), 255);
 				}
-				h9st::v2::Front(ui, s_box, inner.radius, NorthAngle(v), (int)v.range);
+				if (!H9CmdUi_KeepDraw(front, place ^ (unsigned)v.range, 5.0f))
+				{
+					h9st::v2::FrontStill(ui, s_box, inner.radius, (int)v.range);
+					H9CmdUi_KeepEnd(front);
+				}
+				h9st::v2::North(ui, s_box, inner.radius, NorthAngle(v));
 			}
 			else
 			{
