@@ -372,6 +372,65 @@ static void TestKeys()
 	Expect(p.all.struck == 0 && p.all.tips == 0, "nothing was struck");
 }
 
+// The VTOL gunship's Spec (8.11.9): it hovers as they do, its fans lean and its wings carry it as it gathers speed.
+static void TestVtol()
+{
+	printf("the VTOL's tilting fans:\n");
+	Map map;
+	const Spec& v = SpecOf(TYPE_VTOL);
+	const Spec& g = SpecOf(TYPE_GUNSHIP);
+	auto fly = [&](const Spec& s, Pilot& q, float seconds, int keys, float& low, float& high) {
+		low = high = q.b.origin.z;
+		for (int i = 0; i < (int)(seconds * 100); i++)
+		{
+			Events ev;
+			FlyStep(s, q.env, map, q.b, InputOf(keys, LookOfYaw(0), true), 0.01f, ev);
+			low = fminf(low, q.b.origin.z), high = fmaxf(high, q.b.origin.z);
+		}
+	};
+	float low, high;
+	Pilot a(&map), b(&map);
+	a.Hover(800), b.Hover(800);
+	a.b.origin.y = b.b.origin.y = -12000;
+	fly(v, a, 3, 0, low, high);
+	Expect(Len(a.b.vel) < 5 && TiltOf(v, a.b.pitch, 0) < 1, "no key: it hangs on its fans, upright");
+	const float h0 = a.b.origin.z;
+	float half = 0;
+	for (int i = 0; i < 12; i++)
+	{
+		fly(v, a, 1, BTN_FORWARD, low, high);
+		fly(g, b, 1, BTN_FORWARD, low, high);
+		if (i < 8)
+			printf("  %d s: %.0f (gunship %.0f), nose %.1f, fans %.0f, height %+.0f\n", i + 1, a.b.vel.x, b.b.vel.x, a.b.pitch, TiltOf(v, a.b.pitch, SpeedAhead(a.b)), a.b.origin.z - h0);
+		Expect(fabsf(a.b.origin.z - h0) < 40, "the height holds through the change from hover to flight");
+		if (i == 2)
+			half = a.b.vel.x;
+	}
+	printf("  top %.0f, the gunship's %.0f\n", a.b.vel.x, b.b.vel.x);
+	Expect(half > 500, "three seconds reach 500");
+	Expect(a.b.vel.x > b.b.vel.x * 1.15f && a.b.vel.x < b.b.vel.x * 1.45f, "clearly quicker than the gunship, not twice");
+	Expect(TiltOf(v, a.b.pitch, SpeedAhead(a.b)) > 40 && a.b.pitch > -13, "the fans pull ahead while the body lies level");
+	fly(v, a, 6, 0, low, high);
+	Expect(Len(a.b.vel) < 60 && fabsf(a.b.origin.z - h0) < 60, "let go, it stops within six seconds, its height kept");
+	fly(v, a, 4, 0, low, high);
+	fly(v, a, 5, BTN_MOVELEFT, low, high);
+	const float side = a.b.vel.y;
+	fly(v, a, 8, 0, low, high);
+	fly(v, a, 5, BTN_BACK, low, high);
+	printf("  aside %.0f, back %.0f\n", side, a.b.vel.x);
+	Expect(side > 200 && side < 700 && a.b.vel.x < -150, "aside and back it goes slowly");
+	fly(v, a, 8, 0, low, high);
+	const float z = a.b.origin.z;
+	fly(v, a, 3, BTN_JUMP, low, high);
+	Expect(a.b.origin.z > z + 900, "jump climbs");
+	fly(v, a, 6, BTN_FORWARD, low, high);
+	const float zf = a.b.origin.z;
+	fly(v, a, 2, BTN_FORWARD | BTN_DUCK, low, high);
+	printf("  duck at speed: %.0f in 2 s\n", zf - a.b.origin.z);
+	Expect(zf - a.b.origin.z > 300, "duck takes it down at speed too: the wings let go");
+	Expect(TiltOf(S, -20, 900) == 0, "a helicopter's disc does not lean");
+}
+
 static void TestCushion()
 {
 	printf("ground cushion\n");
@@ -1315,6 +1374,7 @@ int RunTests(int argc, char** argv)
 		return Measure();
 	TestHover();
 	TestKeys();
+	TestVtol();
 	TestCushion();
 	TestSinking();
 	TestLimits();

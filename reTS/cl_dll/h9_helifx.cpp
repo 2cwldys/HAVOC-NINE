@@ -13,6 +13,7 @@
 
 #include "h9_helifx.h"
 #include "h9_helifx_calc.h"
+#include "../dlls/h9_vehicle_calc.h" // TYPE_*
 #include "h9_vehdust.h"
 
 namespace
@@ -47,12 +48,13 @@ const char* const kStart = "h9/vehicles/heli_start.wav";
 const char* const kStop = "h9/vehicles/heli_stop.wav";
 const char* const kTone = "h9/vehicles/heli_alarm.wav";
 
-// the engines (left, right), the boom, the tail rotor, the exhausts: its rig's places (h9_vehicle_calc.h MakeHeli, MakeGunship)
+// the engines (left, right), the boom, the tail rotor, the exhausts: its rig's places (h9_vehicle_calc.h MakeHeli, MakeGunship, MakeVtol; the last's tail is its right fan)
 struct Places
 {
 	float engine[2][3], boom[3], tail[3], pipe[2][3];
 };
 const Places kTransport = {{{-12, 9, 118}, {-12, -9, 118}}, {-150, 0, 88}, {-250, 9, 118}, {{-52, 14, 106}, {-52, -14, 106}}};
+const Places kVtol = {{{-40, 17, 109}, {-40, -17, 109}}, {-130, 0, 88}, {0, -101, 88}, {{-91, 25, 102}, {-91, -25, 102}}};
 const Places kGunship = {{{-20, 15, 119}, {-20, -15, 119}}, {-150, 0, 97}, {-250, 9, 118}, {{-61, 29, 112}, {-61, -29, 112}}};
 
 Seen& Of(int ent, float now)
@@ -203,7 +205,7 @@ void H9HeliFx_VidInit()
 	s_fire = 0;
 }
 
-void H9HeliFx_Note(const struct cl_entity_s* ent, bool gunship, const float origin[3], const float angles[3], bool inside, const char* blades)
+void H9HeliFx_Note(const struct cl_entity_s* ent, int type, const float origin[3], const float angles[3], bool inside, const char* blades)
 {
 	const float now = gEngfuncs.GetClientTime();
 	Seen& s = Of(ent->index, now);
@@ -237,7 +239,7 @@ void H9HeliFx_Note(const struct cl_entity_s* ent, bool gunship, const float orig
 	const int skin = ent->curstate.skin, level = skin >= 9 ? 0 : skin / 3;
 	const bool burning = ent->curstate.body == 1; // h9_vehicle.cpp Publish
 	if (s_cvSounds && s_cvSounds->value != 0)
-		Sounds(s, rotor, level, burning, gunship, inside, now);
+		Sounds(s, rotor, level, burning, type == h9veh::TYPE_GUNSHIP, inside, now);
 	else if (s.turbine || s.rough)
 		Silence(s);
 	static cvar_t* fx = gEngfuncs.pfnGetCvarPointer("cl_h9_veh_fx");
@@ -246,7 +248,7 @@ void H9HeliFx_Note(const struct cl_entity_s* ent, bool gunship, const float orig
 	float a[3] = {angles[0], angles[1], angles[2]}, f[3], r[3], u[3];
 	a[0] = -a[0]; // a model's pitch is the other way round from a view's
 	gEngfuncs.pfnAngleVectors(a, f, r, u);
-	const Places& pl = gunship ? kGunship : kTransport;
+	const Places& pl = type == h9veh::TYPE_GUNSHIP ? kGunship : (type == h9veh::TYPE_VTOL ? kVtol : kTransport);
 	if (level > 0)
 		Damage(s, pl, origin, f, r, u, level, burning, now);
 	else if (rotor > 0 && now >= s.exhaust) // a sound engine: a faint breath at its exhausts

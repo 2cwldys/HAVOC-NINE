@@ -285,7 +285,7 @@ void CH9Vehicle::AirGuns(float dt)
 			g.target = AirTarget(pivot, chin ? AIR_CHIN_REACH : AIR_DOOR_REACH, 0, [&](CBaseEntity* e, int kind, const Vector& at)
 			{
 				const int type = kind == GUN_VEHICLE ? e->pev->iuser1 : 0;
-				if (kind != GUN_INFANTRY && type != TYPE_BUGGY && type != TYPE_HELI && !(chin && plenty))
+				if (kind != GUN_INFANTRY && type != TYPE_BUGGY && type != TYPE_HELI && type != TYPE_VTOL && !(chin && plenty))
 					return false;
 				const V3 dir = LocalDir(at - pivot);
 				float yaw, pitch;
@@ -301,7 +301,13 @@ void CH9Vehicle::AirGuns(float dt)
 			SwivelStep(*w, m_sw[i], Turret(), dt); // back to rest
 			continue;
 		}
-		const Vector at = (e->pev->absmin + e->pev->absmax) * 0.5f;
+		Vector at = (e->pev->absmin + e->pev->absmax) * 0.5f;
+		if (t.weapons[s.weapon].kind == WPN_CANNON) // a shell takes its time and falls: where he will be then, and over it
+		{
+			const float time = (at - pivot).Length() / Max(t.weapons[s.weapon].speed, 1);
+			CH9Vehicle* v = VehicleOf(e) ? static_cast<CH9Vehicle*>(e) : NULL;
+			at = at + (v ? v->Velocity() : e->pev->velocity) * time + Vector(0, 0, 0.5f * GRAVITY * t.weapons[s.weapon].gravity * time * time);
+		}
 		const Turret want = SwivelWant(*w, s, LocalDir(at - pivot), m_tu.yaw);
 		SwivelStep(*w, m_sw[i], want, dt);
 		const float dist = (at - pivot).Length(), blur = SightBlur(AiSightOf(e), dist);
@@ -321,7 +327,7 @@ void CH9Vehicle::AirPods()
 {
 	const Type& t = T();
 	const int seat = DriverSeat(t);
-	if (m_iType != TYPE_GUNSHIP || !AiDriver() || Crew(seat) || m_air.b.grounded || gpGlobals->time < m_flAirPodAt)
+	if ((m_iType != TYPE_GUNSHIP && m_iType != TYPE_VTOL) || !AiDriver() || Crew(seat) || m_air.b.grounded || gpGlobals->time < m_flAirPodAt)
 		return;
 	int w[2];
 	SeatWeapons(t, Occupied(), seat, w);
@@ -348,7 +354,7 @@ void CH9Vehicle::AirPods()
 		if ((at - from).Length() < AIR_POD_NEAR || !bears(at))
 			return false;
 		if (kind != GUN_INFANTRY)
-			return !(kind == GUN_VEHICLE && p->pev->fuser4 > 60 && (p->pev->iuser1 == TYPE_HELI || p->pev->iuser1 == TYPE_GUNSHIP)); // not at one in the air
+			return !(kind == GUN_VEHICLE && p->pev->fuser4 > 60 && (p->pev->iuser1 == TYPE_HELI || p->pev->iuser1 == TYPE_GUNSHIP || p->pev->iuser1 == TYPE_VTOL)); // not at one in the air
 		int near = 0;
 		CBaseEntity* o = NULL;
 		while ((o = UTIL_FindEntityInSphere(o, at, 200)) != NULL)

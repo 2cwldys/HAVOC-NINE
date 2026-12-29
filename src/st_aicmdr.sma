@@ -2386,7 +2386,7 @@ sense_foes(side, Float:now)
 		g_fpos[side][n][1] = o[1];
 		g_fpos[side][n][2] = o[2];
 		g_fwt[side][n++] = StAi_VehicleForce(type);
-		if (type == ST_VEH_HELI || type == ST_VEH_GUNSHIP)
+		if (type == ST_VEH_HELI || type == ST_VEH_GUNSHIP || type == ST_VEH_VTOL)
 		{
 			flyers++;
 		}
@@ -2398,7 +2398,7 @@ sense_foes(side, Float:now)
 			g_avt[side] = get_gametime();
 			car_seen(side, o, get_gametime());
 		}
-		if (type != ST_VEH_HELI && type != ST_VEH_GUNSHIP && type != ST_VEH_BUGGY)
+		if (type != ST_VEH_HELI && type != ST_VEH_GUNSHIP && type != ST_VEH_VTOL && type != ST_VEH_BUGGY)
 		{
 			armour++;
 		}
@@ -4943,7 +4943,7 @@ air_tell(side, veh, const fmt[], any:...)
 /// along: he counts as one of its men, hears where it goes, and has time to get in and out on the ground.
 air_job(side, h, ent, type, hull, Float:now)
 {
-	new bool:gunship = type == ST_VEH_GUNSHIP, bool:human, drv = driver_of(side, ent, human);
+	new bool:gunship = type == ST_VEH_GUNSHIP || type == ST_VEH_VTOL, bool:human, drv = driver_of(side, ent, human);
 	new bool:stick, people = air_people(ent, stick);
 	if (people > g_apeople[h])
 	{
@@ -4961,6 +4961,7 @@ air_job(side, h, ent, type, hull, Float:now)
 	new Float:at[3], Float:height, Float:pad[3], in, coming;
 	pev(ent, pev_origin, at);
 	pev(ent, pev_fuser4, height);
+	new few = type == ST_VEH_VTOL ? 2 : 0;   // the VTOL has one gun behind its pilot, not three
 	new bool:down = height <= 0.0, bool:haspad = air_pad(side, at, pad);
 	air_men(side, ent, down && g_ast[h] != ST_AIR_READY, now, in, coming);
 	in += people;
@@ -5013,7 +5014,7 @@ air_job(side, h, ent, type, hull, Float:now)
 				return;
 			}
 			new bool:group = !gunship && g_op[side] != ST_AIO_NONE && g_op[side] != ST_AIO_BACK && flat(g_hpos[side], g_oat[side]) >= 5000.0;
-			new want = StAp_AirCrew(gunship, group) - in - coming;
+			new want = StAp_AirCrew(gunship, group) - few - in - coming;
 			for (new i = 0; i < 2 && i < want && hull >= 60; i++)
 			{
 				new e = crew_pick(side, at, false, now), Float:o[3];
@@ -5037,7 +5038,7 @@ air_job(side, h, ent, type, hull, Float:now)
 			{
 				return;   // somebody is about to climb in
 			}
-			if (StAp_AirGoes(gunship, target, clear, hull, in, secs))
+			if (StAp_AirGoes(gunship, target, clear, hull, in + few, secs))
 			{
 				g_apt[h] = to;
 				g_aland[h] = 0.0;
@@ -5157,7 +5158,7 @@ vehicle_job(side, Float:now)
 			continue;
 		}
 		g_vn[side]++;
-		g_vfly[side] += (type == ST_VEH_HELI || type == ST_VEH_GUNSHIP) ? 1 : 0;
+		g_vfly[side] += (type == ST_VEH_HELI || type == ST_VEH_GUNSHIP || type == ST_VEH_VTOL) ? 1 : 0;
 		if (g_vent[h] != ent)
 		{
 			g_vent[h] = ent;
@@ -5191,7 +5192,7 @@ vehicle_job(side, Float:now)
 			g_vstill[h] = now;
 			g_vout[h] = 0;
 		}
-		if (type == ST_VEH_HELI || type == ST_VEH_GUNSHIP)
+		if (type == ST_VEH_HELI || type == ST_VEH_GUNSHIP || type == ST_VEH_VTOL)
 		{
 			air_job(side, h, ent, type, hpmax > 0.0 ? floatround(hp * 100.0 / hpmax) : 100, now);
 			continue;
@@ -5952,10 +5953,10 @@ vehicle_orders(side, Float:now)
 			return;   // one at a time
 		}
 		new s;
-		if (chassis == ST_CH_TRANSPORT || chassis == ST_CH_GUNSHIP)
+		if (chassis == ST_CH_TRANSPORT || chassis == ST_CH_GUNSHIP || chassis == ST_CH_VTOL)
 		{
-			new bool:armed = chassis == ST_CH_GUNSHIP;
-			s = !ai_flies(side, armed) ? 0 : StAp_Flyer(armed, have, g_vn[side] - g_vfly[side], crews, g_flost[side], g_flost[side] ? floatround(now - g_flostat[side]) : -1, g_arm[side], g_aan[side],
+			new bool:armed = chassis != ST_CH_TRANSPORT;
+			s = !ai_flies(side, armed) || (chassis == ST_CH_VTOL && st_pool_get(side) < 3000) ? 0 : StAp_Flyer(armed, have, g_vn[side] - g_vfly[side], crews, g_flost[side], g_flost[side] ? floatround(now - g_flostat[side]) : -1, g_arm[side], g_aan[side],
 				g_op[side] != ST_AIO_NONE, st_pool_get(side));
 		}
 		else if (chassis == ST_CH_WALKER && ai_walks(side))
@@ -6003,7 +6004,7 @@ public st_vehicle_built(ent, side, requester)
 {
 	new h = st_vehicle_of(ent);
 	new made = pev_valid(ent) ? pev(ent, pev_iuser1) : 0;
-	if (St_IsSide(side) && (made == ST_VEH_HELI || made == ST_VEH_GUNSHIP))
+	if (St_IsSide(side) && (made == ST_VEH_HELI || made == ST_VEH_GUNSHIP || made == ST_VEH_VTOL))
 	{
 		g_flown[side]++;
 	}
@@ -6022,7 +6023,7 @@ public st_vehicle_destroyed(ent, type, side, killer)
 	if (St_IsSide(side) && g_on[side])
 	{
 		g_losses[side]++;
-		if (type == ST_VEH_HELI || type == ST_VEH_GUNSHIP)
+		if (type == ST_VEH_HELI || type == ST_VEH_GUNSHIP || type == ST_VEH_VTOL)
 		{
 			g_flost[side]++;
 			g_flostat[side] = get_gametime();
@@ -9330,7 +9331,7 @@ bool:order_one(side, e, i, Float:now, const Float:home[3], const Float:front[3])
 	if (e <= g_maxplayers && role != SA_R_DRIVE && role != SA_R_GUN && role != SA_R_TRUCK && role != SA_R_AIR && role != SA_R_WALKER)
 	{
 		new veh = st_vehicle_seat(e), bool:human;
-		if (veh && (pev(veh, pev_iuser1) == ST_VEH_HELI || pev(veh, pev_iuser1) == ST_VEH_GUNSHIP))
+		if (veh && (pev(veh, pev_iuser1) == ST_VEH_HELI || pev(veh, pev_iuser1) == ST_VEH_GUNSHIP || pev(veh, pev_iuser1) == ST_VEH_VTOL))
 		{
 			return false;   // it rides until the pilot puts it out
 		}
@@ -10451,7 +10452,7 @@ hint(side, id)
 		{
 			new ent, type, vs, bool:alive, crew, Float:hp, Float:hpmax, Float:at[3];
 			if (!st_vehicle_info(h, ent, type, vs, alive, crew, hp, hpmax) || !alive || vs != side || type == ST_VEH_TRUCK || (crew & 2) || !pev_valid(ent)
-				|| type == ST_VEH_WALKER || type == ST_VEH_HELI || type == ST_VEH_GUNSHIP)
+				|| type == ST_VEH_WALKER || type == ST_VEH_HELI || type == ST_VEH_GUNSHIP || type == ST_VEH_VTOL)
 			{
 				continue;
 			}

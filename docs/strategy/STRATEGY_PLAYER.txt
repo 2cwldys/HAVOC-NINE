@@ -229,6 +229,8 @@ The enemy can never enter your side's vehicles. The full table is STRATEGY_VEHIC
  * HELICOPTER. Ordered at your side's Helipad after Rotor Flight research (the gunship: Gunship Armament). Assist controls: mouse looks, W/S nose down/up, A/D bank, jump up, duck
    down, E out. One transport and one gunship a side, six seats each; the pilot's G drops flares against missiles. The
    transport has two door gunners; the gunship adds rocket pods for the pilot and a chin gun. Bots in a gun seat fire it.
+ * VTOL GUNSHIP. The fastest and dearest aircraft, one a side, at the Helipad after Gunship Armament. Flown as a helicopter: hold W
+   and its fans tilt ahead and carry it off, S brakes it. The pilot fires rocket pods, the gunner the nose cannon.
  * SUPPLY TRUCK. On a server with supplies on (see SUPPLIES below): a driver and one beside him, no weapons.
  * BOTS IN YOUR VEHICLE. .ai or F4, "Get in my vehicle", calls the AI near you; .botsout puts them out, .takeseat takes a
    bot's seat.

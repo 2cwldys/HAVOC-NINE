@@ -2,8 +2,8 @@
  * st_aa.sma -- STRATEGY: anti-air, research 19 (docs\STRATEGY.txt 8.15, st_tech_aa), on ts_strategy: the rocket launcher's lock.
  *
  * THE LOCK. A man on foot with the rocket launcher in his hands, his side's research done: he holds his sight on an enemy helicopter he can
- * see, within st_aa_range, for st_aa_heavy_lock seconds; from then on a rocket he fires goes after it (reTS: h9_rocket_seek), while he keeps
- * it. Its crew is warned (h9_veh_lock). Losing sight of it, its flares, or looking away ends the lock. Without the research the launcher
+ * see, within st_aa_range, for st_aa_heavy_lock seconds; from then on the next rocket he fires goes after it (reTS: h9_rocket_seek), while he
+ * keeps it. That rocket spends the lock: the others of the salvo fly straight, and he holds his sight on it as long again. Its crew is warned (h9_veh_lock). Losing sight of it, its flares, or looking away ends the lock. Without the research the launcher
  * fires straight, as ever.
  *
  * THE MISSILE (reTS, the towers' too: h9_veh_missile <vehicle> <x> <y> <z> <the tower> [player]) does st_aa_damage: two bring down a
@@ -36,6 +36,8 @@ new bool:g_map, g_maxplayers;
 new g_target[AA_SLOTS];          // the helicopter he is on, 0 none
 new Float:g_since[AA_SLOTS];
 new Float:g_beep[AA_SLOTS];
+new bool:g_locked[AA_SLOTS];     // his lock is on, no rocket has gone with it yet
+new g_clip[AA_SLOTS];
 
 native st_av_light(id);            // st_antiveh: the launcher he carries is the light one, which does not lock
 new bool:g_have_light = true;
@@ -116,7 +118,7 @@ bool:armed(id)
 bool:flyer(ent)
 {
 	new type = pev(ent, pev_iuser1);
-	return type == ST_VEH_HELI || type == ST_VEH_GUNSHIP;
+	return type == ST_VEH_HELI || type == ST_VEH_GUNSHIP || type == ST_VEH_VTOL;
 }
 
 /// A helicopter he can lock on to: an enemy's, whole, out of its flares, in range and in sight. dot: how near his sight, as a cosine.
@@ -210,6 +212,16 @@ public task_tick()
 				}
 			}
 		}
+		new clip, ammo, mode, extra, bool:fired;
+		ts_getuserwpn(id, clip, ammo, mode, extra);
+		fired = g_locked[id] && clip < g_clip[id];
+		g_clip[id] = clip;
+		if (fired || best != g_target[id])
+		{
+			g_locked[id] = false;
+			g_since[id] = now;
+			server_cmd("h9_rocket_seek %d 0", id);
+		}
 		if (best != g_target[id])
 		{
 			if (g_target[id])
@@ -217,7 +229,6 @@ public task_tick()
 				st_notify_progress(id, ST_LIVE_STRIKE, ST_NK_VEHICLE, ST_NL_INFO, -1, 0.1, "");
 			}
 			g_target[id] = best;
-			g_since[id] = now;
 			g_beep[id] = 0.0;
 		}
 		if (!best)
@@ -227,6 +238,7 @@ public task_tick()
 		new Float:share = floatmin((now - g_since[id]) / need, 1.0);
 		server_cmd("h9_veh_lock %d %.2f", best, share);
 		new bool:locked = share >= 1.0;
+		g_locked[id] = locked;
 		if (locked)
 		{
 			server_cmd("h9_rocket_seek %d %d", id, best);

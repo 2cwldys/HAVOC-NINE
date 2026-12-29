@@ -29,7 +29,7 @@ How research works.
   7   Ballistics              self-propelled artillery                                    600   120  6       yes
   8   Walker Program          the Mech walker                                             800   150  6       yes
   9   Rotor Flight            the Helipad and the transport helicopter                    900   150  --      yes
-  10  Gunship Armament        the gunship                                                 900   150  9       yes
+  10  Gunship Armament        the gunship, the VTOL                                       900   150  9       yes
   11  Energy Weapons          the laser rifle for Assault and Recon; the Heavy's Red      600   120  2       yes
                               Laser MG42; the Fusion cell engine
   12  Orbital Lance           the commander's laser barrage                              1200   180  11      yes

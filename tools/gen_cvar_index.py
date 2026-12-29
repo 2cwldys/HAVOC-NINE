@@ -555,7 +555,7 @@ def live(source):
 
 
 # cvars registered under a name made at run time (formatex), which REGISTER cannot see: plugin -> (names, default)
-_CHASSIS = ("buggy", "apc", "light", "tank", "heavy", "artillery", "walker", "transport", "gunship")
+_CHASSIS = ("buggy", "apc", "light", "tank", "heavy", "artillery", "walker", "transport", "gunship", "vtol")
 FAMILIES = {
     "st_factory": [(["st_veh_cost_" + k for k in _CHASSIS], "1.0"), (["st_veh_max_" + k for k in _CHASSIS], "0")],
     "st_vmod": [(["st_veh_%s_%s%s" % (k, t, side) for t in ("tank", "apc", "truck", "buggy", "arty", "heli")

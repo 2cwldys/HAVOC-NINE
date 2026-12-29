@@ -65,7 +65,7 @@ What each does:
    takes the gun with a tap of E. The commander and Engineers place it. Its numbers are the st_atgun_* cvars.
  * RADAR MAST. While it stands, every enemy player, vehicle and AI soldier and every mutant within 6000 shows on your side's
    radar and map (st_radar_mast_radius). A cloaked Recon does not.
- * HELIPAD. Helicopters are ordered, repaired and rearmed here (the transport; the gunship with Gunship Armament).
+ * HELIPAD. Helicopters are ordered, repaired and rearmed here (the transport; the gunship and the VTOL with Gunship Armament).
  * ANTI-AIR TOWER. Fires guided missiles at an enemy helicopter or gunship it can see, after a lock the crew is warned of.
    Flares break it. An Engineer places it too.
  * SUPPLY DEPOT. Only on a server with st_supply 1. Makes 12 supplies a minute (more for each zone held) and holds 200;

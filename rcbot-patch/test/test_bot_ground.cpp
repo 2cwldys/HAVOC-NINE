@@ -37,7 +37,7 @@ int main()
 	// ---- the table is the game's: every armed seat of a ground vehicle that lays what it sees ----
 	for (int type = 1; type < TYPE_COUNT; type++)
 	{
-		if (!HasRow(type) || TypeOf(type).indirect || type == TYPE_HELI || type == TYPE_GUNSHIP)
+		if (!HasRow(type) || TypeOf(type).indirect || TypeOf(type).drive == DRIVE_AIR)
 			continue;
 		const Type& t = TypeOf(type);
 		int turretSeat = -1;

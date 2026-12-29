@@ -23,8 +23,8 @@
 
 #define ST_PEOPLE  129     // player ids 1..128
 
-new const g_count[]  = { 0, 3, 8, 4, 3, 2, 6, 1, 6, 2 };   // seats of a type, as st_menu
-new const g_names[][] = { "", "Tank", "APC", "Truck", "Buggy", "Artillery", "Helicopter", "Mech walker", "Gunship", "Supply truck" };
+new const g_count[]  = { 0, 3, 8, 4, 3, 2, 6, 1, 6, 2, 2 };   // seats of a type, as st_menu
+new const g_names[][] = { "", "Tank", "APC", "Truck", "Buggy", "Artillery", "Helicopter", "Mech walker", "Gunship", "Supply truck", "VTOL gunship" };
 
 new g_cv_take, g_cv_call, g_cv_radius, g_cv_cool;
 new g_maxplayers;
@@ -269,7 +269,7 @@ release(unit)
 
 bool:flyer(type)
 {
-	return type == ST_VEH_HELI || type == ST_VEH_GUNSHIP;
+	return type == ST_VEH_HELI || type == ST_VEH_GUNSHIP || type == ST_VEH_VTOL;
 }
 
 /// A bot or soldier leaves its seat: to a free seat behind the wheel, else out beside the vehicle. 0 when it cannot.

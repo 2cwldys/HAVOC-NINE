@@ -855,7 +855,8 @@ native st_party_back(id, &lead);
 #define ST_VEH_WALKER   7   // the Mech walker (8.5): st_mech.amxx's h9_veh_walker, no reTS entity; its pilot is a player wearing the Mech
 #define ST_VEH_GUNSHIP  8   // the gunship (8.16, reTS TYPE_GUNSHIP h9_veh_gunship): flies as the helicopter does, and fights
 #define ST_VEH_SUPPLY   9   // the supply truck (11.5, reTS h9_veh_supply); without it in mp.dll the command truck's body serves
-#define ST_VEH_TYPES    9   // the types there are
+#define ST_VEH_VTOL     10  // the VTOL gunship (8.11.9, reTS TYPE_VTOL h9_veh_vtol): a pilot with rocket pods, a gunner with the nose cannon
+#define ST_VEH_TYPES    10  // the types there are
 #define ST_VEH_MAX      64  // vehicles in the table at once, wrecks included
 #define ST_VEH_SEATS    8   // the most seats a vehicle has (the APC)
 
