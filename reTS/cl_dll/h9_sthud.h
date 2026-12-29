@@ -49,6 +49,7 @@ bool H9StHud_VoteKey(bool down, int keynum);
 // The match's summary (h9_stsum_v2.h): its message; H9StHud_Objective draws it.
 bool H9StHud_SummaryMsg(const void* buf, int size);
 void H9StHud_SummaryGone(); // a new map
+bool H9StHud_SummaryUp();   // while it shows: no markers over it, no popups beside it
 // The commander's FORCE WAVE button (h9_force_v2.h), beside the next wave's clock: its message; its drawing, from the command view's; a press,
 // by a click on it (true: the click was its) or by its key.
 bool H9StHud_ForceMsg(const void* buf, int size);

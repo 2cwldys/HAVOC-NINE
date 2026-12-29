@@ -602,7 +602,10 @@ public:
 			rest.ok = col.ok && rest.Room() >= ToastH(m, 1, true);
 		}
 		if (ui)
-			V2(*ui, m).Stack(s_feed, rest, now, dt);
+		{
+			if (!H9StHud_SummaryUp()) // it says how the match ended, larger
+				V2(*ui, m).Stack(s_feed, rest, now, dt);
+		}
 		else
 			p.Stack(s_feed, rest, now, dt);
 		return true;

@@ -307,7 +307,7 @@ void H9StHud_Carried(const H9StBarCell (*cells)[H9ST_BAR_ROWS], const int* count
 
 void H9StHud_Objective()
 {
-	if (H9StHud_On() && !Board() && s_sum.Shown(gHUD.m_flTime))
+	if (!Board() && H9StHud_SummaryUp())
 	{
 		int x, y, w, h;
 		h9stsum::Painter(H9CmdUi_Frame()).Draw(s_sum, H9Strategy_Model(), gHUD.m_flTime, H9Vgui_MatchBar(x, y, w, h) ? (float)(y + h) : 0.0f);
@@ -382,6 +382,10 @@ bool H9StHud_VoteMsg(const void* buf, int size)
 bool H9StHud_SummaryMsg(const void* buf, int size)
 {
 	return h9stsum::Parse(buf, size, gHUD.m_flTime, s_sum);
+}
+bool H9StHud_SummaryUp()
+{
+	return H9StHud_On() && s_sum.Shown(gHUD.m_flTime);
 }
 void H9StHud_SummaryGone()
 {

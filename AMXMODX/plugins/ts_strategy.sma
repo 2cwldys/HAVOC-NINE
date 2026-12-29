@@ -1763,7 +1763,7 @@ public tsm_round_end(winner)
 			new ret;
 			ExecuteForward(g_fw_won, ret, winner, reasons);
 		}
-		sum_send(winner, reasons & ST_WIN_WIPE ? "the other side has nobody left" : "the other side gave up");
+		sum_send(winner, reasons & ST_WIN_WIPE ? "the other side has nobody left" : winner ? "the other side gave up" : "the match was stopped");
 	}
 }
 
@@ -1777,7 +1777,7 @@ public tsm_match_forfeit(winner)
 {
 	if (g_active && g_phase == ST_PHASE_PLAY)
 	{
-		sum_send(winner, "the other side gave up");
+		sum_send(winner, winner ? "the other side gave up" : "the match was stopped");
 	}
 	back_to_lobby();
 }
