@@ -602,6 +602,7 @@ struct Sides
 	bool score = false;
 	int tickets[5] = {};          // each side's match tickets left
 	int bleeds = 0;               // the sides that lose some for holding fewer zones, a bit a side
+	int key = 0;                  // the key zone, by handle: it counts more for the bleeding; 0 none or not said
 	int left = -1;                // seconds to the time limit when it was said, -1 none
 	float at = 0.0f;              // when that was (the client's clock; H9StNote sets it)
 	int Left(float now) const { const int l = left - (int)(now > at ? now - at : 0.0f); return left < 0 ? -1 : (l > 0 ? l : 0); }
@@ -611,7 +612,7 @@ struct Sides
 // where more than two play, after them: byte sides (3 or 4), byte commander 3, byte commander 4, byte zones 3, byte zones 4; and then, from a
 // server that says it: byte the sides that are out (a bit a side), byte the side whose total victory runs down (0 none). In a match won by tickets
 // the byte sides is there for two as well (2, with nothing of the third and fourth), and last come: byte 1, short seconds left (-1 no limit),
-// byte the sides that bleed (a bit a side), and a short a side, its tickets
+// byte the sides that bleed (a bit a side), and a short a side, its tickets; and from a server that has one, byte the key zone (0 none)
 inline bool ParseSides(const void* buf, int size, Sides& o)
 {
 	if (!buf || size <= 0 || size > MSG_MAX)
@@ -656,6 +657,10 @@ inline bool ParseSides(const void* buf, int size, Sides& o)
 		if (!r.ok)
 			return false;
 		s.score = true;
+		if (r.i < r.n)
+			s.key = r.Byte();
+		if (s.key > 32)
+			s.key = 0;
 	}
 	s.gap = gap == 255 ? -1 : gap;
 	s.running = (flags & 1) != 0;

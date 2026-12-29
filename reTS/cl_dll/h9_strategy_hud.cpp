@@ -567,7 +567,7 @@ public:
 		Painter pt(s_Canvas, ThemeLook());
 		Vector angles;
 		gEngfuncs.GetViewAngles((float*)angles);
-		if (markers)
+		if (markers && !H9StHud_SummaryUp())
 		{
 			float eye[3] = {local->origin[0], local->origin[1], local->origin[2]};
 			const float body[3] = {eye[0], eye[1], eye[2]};
@@ -744,6 +744,11 @@ bool H9Strategy_TopDown()
 void H9Strategy_SetTopDown(bool on)
 {
 	s_bTopDown = on;
+}
+
+void H9Strategy_SetKeyZone(int zone)
+{
+	s_m.keyZone = zone >= 1 && zone <= MAX_ZONES ? zone : 0;
 }
 
 const h9st::Model& H9Strategy_Model()

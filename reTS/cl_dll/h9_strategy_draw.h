@@ -326,6 +326,9 @@ struct Painter
 			}
 			else
 				Text(RoundI(lx), RoundI(ly), letter, ps, taking ? AMBER : col, 255);
+			if (i == m.keyZone && inside)
+				for (int e = 0; e < 2; e++) // the key zone: a second ring about its letter
+					Ring(lx, ly, (float)(6 + 2 * e) * ps, 1.0f, e ? look.dark : Rgb{255, 255, 255}, 230);
 			if (z.defended && inside)
 			{
 				char count[4];

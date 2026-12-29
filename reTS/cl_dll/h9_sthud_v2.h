@@ -601,8 +601,16 @@ struct HudPainter
 				ui.Glow(p, k, cmdui::WARN, (int)(90 + 60 * (0.5f + 0.5f * sinf(now * 5.0f))), ui.S(6));
 			ui.Poly(p, k, z.owner ? c : cmdui::SURFACE, z.owner ? 70 : 220);
 			ui.Outline(p, k, ui.Hair(), z.owner ? c : cmdui::FAINT, 255);
+			if (sd && score && sd->key == i)
+			{
+				// the key zone: a gold frame about its box and what it counts
+				cmdui::Pt f[8];
+				const float g = ui.S(3);
+				ui.Outline(f, kit.Shape(f, px - g, zy - g, pw + 2 * g, ph + 2 * g, 7, 7), fmaxf(1.5f, ui.S(2)), cmdui::WARN, 255);
+				ui.Text(px + pw / 2, zy + ph * 0.79f, "x2", cmdui::F_MONO, 11, cmdui::WARN, 255, cmdui::AL_CENTRE, 0, true, false);
+			}
 			const char l[2] = {z.letter ? z.letter : '?', 0};
-			ui.Text(px + pw / 2, zy + ph / 2, l, cmdui::F_DISPLAY, many && pw < ui.S(26) ? 13.0f : 15.0f, z.owner ? cmdui::TEXT : cmdui::MUTED, 255, cmdui::AL_CENTRE, 0, true, false);
+			ui.Text(px + pw / 2, zy + ph * (sd && score && sd->key == i ? 0.36f : 0.5f), l, cmdui::F_DISPLAY, many && pw < ui.S(26) ? 13.0f : 15.0f, z.owner ? cmdui::TEXT : cmdui::MUTED, 255, cmdui::AL_CENTRE, 0, true, false);
 			if (taking)
 			{
 				ui.Rect(px, zy + ph + ui.S(3), pw, ui.S(3), cmdui::LINE, 255);

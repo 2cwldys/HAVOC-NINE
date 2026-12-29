@@ -402,6 +402,7 @@ target_sources(client PRIVATE
 	h9_respawn.h
 	h9_respawn_v2.h
 	h9_vote_v2.h
+	h9_stsum_v2.h
 	h9_force_v2.h
 	h9_vehhud_v2.h
 	h9_cmdhud_v2.h

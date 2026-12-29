@@ -124,6 +124,7 @@
 #include <amxmodx>
 #include <amxmisc>
 #include <fakemeta>
+#include <hamsandwich>
 #include <tsm_api>
 #define ST_CORE
 #include <st_api>
@@ -182,7 +183,7 @@ new g_cv_mutiny, g_cv_mut_grace, g_cv_mut_time, g_cv_mut_ratio, g_cv_mut_cool, g
 new g_cv_start_credits, g_cv_ref_amount, g_cv_ref_tick, g_cv_ref_tickets, g_cv_ref_ticket_tick, g_cv_truck_income, g_cv_credit_cap;
 new g_cv_tk_base, g_cv_tk_perplayer, g_cv_tk_cap, g_cv_zone_tickets, g_cv_zone_ticket_tick, g_cv_class_cost;
 new g_cv_win_nodes, g_cv_win_truck, g_cv_win_zones, g_cv_win_bld, g_cv_win_wipe, g_cv_win_hold, g_cv_timelimit;
-new g_cv_win_mode, g_cv_sc_base, g_cv_sc_per, g_cv_sc_death, g_cv_sc_bleed, g_cv_sc_after, g_cv_sc_time;   // the tickets rules (13.0)
+new g_cv_win_mode, g_cv_sc_base, g_cv_sc_per, g_cv_sc_death, g_cv_sc_bleed, g_cv_sc_after, g_cv_sc_time, g_cv_key, g_cv_key_w, g_cv_sum;   // the tickets rules (13.0)
 new g_cv_resp_wave, g_cv_resp_mode, g_cv_resp_cost, g_cv_base_respawn, g_cv_foes, g_cv_hud;
 new g_cv_def_count, g_cv_def_kind, g_cv_def_respawn, g_cv_def_model, g_cv_storm_every, g_cv_storm_for, g_cv_storm_first;
 new g_cv_def_gun;                               // st_neutral_gun
@@ -253,6 +254,12 @@ new g_score_was[ST_SIDES + 1];            // as the last tick left them (score_n
 new g_score_debt[ST_SIDES + 1];           // the bleeding not yet taken, in sixtieths of a ticket
 new g_score_rate[ST_SIDES + 1];           // tickets a minute it bleeds now
 new bool:g_out[ST_SIDES + 1];             // it has lost: no tickets, or no base
+new bool:g_key_told;                      // the players were told of the key zone
+new g_key_zone;                           // the key zone (st_key_zone), 0 none: it counts st_key_zone_weight zones for the bleeding
+// The match's summary (13.4): counted while it is played, sent as it ends.
+new g_sum_kills[ST_SLOTS], g_sum_deaths[ST_SLOTS], g_sum_zones[ST_SLOTS];
+new g_sum_skills[ST_SIDES + 1], g_sum_blds[ST_SIDES + 1], g_sum_vehs[ST_SIDES + 1];   // a side's kills, and its buildings and vehicles lost
+new bool:g_sum_sent;
 new g_score_total, g_score_left;          // seconds: st_match_time, and what is left of it (-1 no limit)
 new Float:g_line_next;                    // when the match bar's line is said again (score_line)
 new g_score_lead, Float:g_lead_told;      // who leads, and when that was last said
@@ -261,6 +268,7 @@ new bool:g_had_barracks[ST_SIDES + 1];    // it has had one in this match
 new g_edge[ST_SIDES + 1], g_edge_for[ST_SIDES + 1];   // how near its base is to the end, as last said (score_edge)
 new Float:g_edge_told[ST_SIDES + 1];
 #define ST_SCORE_JOINS     90              // seconds of play in which players who come raise both sides' tickets (score_joins)
+#define NOTE_OP_SUMMARY   22              // H9StNote: the match's summary (13.4, client h9_stsum_v2.h)
 #define ST_BLEED_SETTLES  4               // seconds a change of the bleeding lasts before it is said: a zone in the balance goes to and fro
 #define ST_BLEED_AGAIN    60.0            // seconds between two such lines to a side
 #define ST_LEAD_AGAIN     60.0            // seconds between two changes of the lead that are said
@@ -421,6 +429,7 @@ public plugin_natives()
 	register_native("st_score_left",        "nat_score_left");
 	register_native("st_base_barracks",     "nat_base_barracks");
 	register_native("st_base_edge",         "nat_base_edge");
+	register_native("st_key_zone",          "nat_key_zone");
 	register_native("st_zone_register",     "nat_zone_register");
 	register_native("st_zone_report",       "nat_zone_report");
 	register_native("st_zone_owner",        "nat_zone_owner");
@@ -589,11 +598,14 @@ public plugin_init()
 	g_cv_timelimit      = register_cvar("st_timelimit",              "0");
 	g_cv_win_mode       = register_cvar("st_win_mode",               "0");     // 1: match tickets, the base and a time limit (13.0); 0: total victory
 	g_cv_sc_base        = register_cvar("st_match_tickets",          "60");
-	g_cv_sc_per         = register_cvar("st_match_tickets_perplayer", "3");
+	g_cv_sc_per         = register_cvar("st_match_tickets_perplayer", "4");
 	g_cv_sc_death       = register_cvar("st_match_death",            "1");
 	g_cv_sc_bleed       = register_cvar("st_match_bleed",            "2");
 	g_cv_sc_after       = register_cvar("st_match_bleed_after",      "180");
 	g_cv_sc_time        = register_cvar("st_match_time",             "30");
+	g_cv_key            = register_cvar("st_key_zone",               "");      // the letter of the zone that counts more for the bleeding, "" none
+	g_cv_key_w          = register_cvar("st_key_zone_weight",        "2");     // how many zones it counts for
+	g_cv_sum            = register_cvar("st_summary",                "1");     // 1: the match's summary on every H9 screen as it ends (13.4)
 	g_cv_resp_wave      = register_cvar("st_respawn_wave",           "25");
 	g_cv_resp_mode      = register_cvar("st_respawn_mode",           "credits");
 	g_cv_resp_cost      = register_cvar("st_respawn_cost",           "10");
@@ -672,6 +684,7 @@ public plugin_init()
 	register_concmd("amx_st_status",    "cmd_status",   ADMIN_CFG, " - the Strategy mode's whole state");
 	register_concmd("amx_st_commander", "cmd_set_cmdr", ADMIN_CFG, " <player|0|ai> [1|2] - make a player the commander of the player's side (0 and a side: empty that chair; ai and a side: the AI commander)");
 	register_concmd("amx_st_credits",   "cmd_credits",  ADMIN_CFG, " <1|2> <amount> - add credits to a side's pool (negative takes away)");
+	RegisterHam(Ham_TakeDamage, "player", "fw_end_damage", 0);
 	register_concmd("amx_st_end",       "cmd_end",      ADMIN_CFG, " <0|1|2> - end the match: that side wins, 0 a draw");
 	register_concmd("amx_st_score",     "cmd_score",    ADMIN_CFG, " <1|2> <amount> - add match tickets to a side (negative takes away; st_win_mode 1)");
 	register_concmd("amx_st_start",     "cmd_start",    ADMIN_CFG, " - cut the lobby short: the match begins now");
@@ -1764,6 +1777,7 @@ public tsm_round_end(winner)
 			new ret;
 			ExecuteForward(g_fw_won, ret, winner, reasons);
 		}
+		sum_send(winner, reasons & ST_WIN_WIPE ? "the other side has nobody left" : winner ? "the other side gave up" : "the match was stopped");
 	}
 }
 
@@ -1775,7 +1789,10 @@ public tsm_match_complete(winner)
 
 public tsm_match_forfeit(winner)
 {
-	#pragma unused winner
+	if (g_active && g_phase == ST_PHASE_PLAY)
+	{
+		sum_send(winner, winner ? "the other side gave up" : "the match was stopped");
+	}
 	back_to_lobby();
 }
 
@@ -2070,6 +2087,7 @@ public client_disconnected(id)
 		return;
 	}
 	g_line[id] = 0;
+	g_sum_kills[id] = g_sum_deaths[id] = g_sum_zones[id] = 0;
 	g_volunteer[id] = 0;
 	g_mut_vote[id] = 0;
 	for (new s = 1; s <= St_Sides(); s++)
@@ -3607,6 +3625,10 @@ score_begin()
 	g_score_start = St_ScoreStart(get_pcvar_num(g_cv_sc_base), get_pcvar_num(g_cv_sc_per), players);
 	g_score_total = max(get_pcvar_num(g_cv_sc_time), 0) * 60;
 	g_score_left = g_score_total > 0 ? g_score_total : -1;
+	new key[4];
+	get_pcvar_string(g_cv_key, key, charsmax(key));
+	g_key_zone = (g_rules == ST_RULES_SCORE && key[0] && get_pcvar_num(g_cv_key_w) > 1) ? zone_by_letter(toupper(key[0])) : 0;
+	sum_begin();
 	g_score_lead = 0;
 	g_lead_told = 0.0;
 	for (new s = 0; s <= ST_SIDES; s++)
@@ -3640,6 +3662,12 @@ score_joins()
 		g_score[s] += g_out[s] ? 0 : more;
 		g_score_was[s] = g_score[s];
 	}
+}
+
+/// A side's zones as the bleeding counts them.
+zones_worth(side)
+{
+	return St_ZoneWeight(zones_of(side), g_key_zone > 0 && g_zone_owner[g_key_zone] == side, get_pcvar_num(g_cv_key_w));
 }
 
 /// Takes tickets from a side (negative: gives), never below 0.
@@ -3696,11 +3724,18 @@ score_tick(Float:now)
 	}
 	for (new s = 1; s <= sides; s++)
 	{
-		most = g_out[s] ? most : max(most, zones_of(s));
+		most = g_out[s] ? most : max(most, zones_worth(s));
 	}
+	new holder = g_key_zone > 0 ? g_zone_owner[g_key_zone] : 0, leaders = 0;
 	for (new s = 1; s <= sides; s++)
 	{
-		g_score_rate[s] = g_out[s] ? 0 : St_BleedRate(secs, get_pcvar_num(g_cv_sc_after), zones_of(s), most, get_pcvar_num(g_cv_sc_bleed));
+		leaders += (!g_out[s] && zones_worth(s) == most) ? 1 : 0;
+	}
+	holder = (holder > 0 && holder <= sides && !g_out[holder] && get_pcvar_num(g_cv_key_w) > 1) ? holder : 0;
+	new against = St_KeyTips(most, holder ? zones_worth(holder) : -1, leaders);
+	for (new s = 1; s <= sides; s++)
+	{
+		g_score_rate[s] = g_out[s] ? 0 : St_BleedRate(secs, get_pcvar_num(g_cv_sc_after), zones_worth(s), s == holder ? most : against, get_pcvar_num(g_cv_sc_bleed));
 		g_score_debt[s] += g_score_rate[s];
 		new due = St_BleedDue(g_score_debt[s]);
 		g_score_debt[s] -= due * 60;
@@ -3763,6 +3798,12 @@ score_tick(Float:now)
 score_news(Float:now, was_left)
 {
 	new sides = St_Sides(), mark;
+	if (g_key_zone && !g_key_told && now - g_play_start >= 20.0)
+	{
+		g_key_told = true;
+		note(ST_TO_ALL, ST_NK_ZONE, ST_NL_WARN | ST_NF_GOOD, 0, "Key zone", "", "%s (%c) counts as %d zones: who holds it makes the other side lose tickets.", g_zone_name[g_key_zone], g_zone_letter[g_key_zone],
+			get_pcvar_num(g_cv_key_w));
+	}
 	for (new s = 1; s <= sides; s++)
 	{
 		if (g_out[s])
@@ -3833,12 +3874,19 @@ score_bleeding(side, Float:now)
 	g_bled_told[side] = now;
 	if (on)
 	{
+		new foe = foe_of(side);
+		if (g_key_zone && g_zone_owner[g_key_zone] == foe && zones_of(foe) <= zones_of(side))
+		{
+			note(ST_TO_SIDE(side), ST_NK_ZONE, ST_NL_WARN, side, "Losing tickets", "", "They hold the key zone, %s (%c): we lose %d tickets a minute. Take it.", g_zone_name[g_key_zone],
+				g_zone_letter[g_key_zone], g_score_rate[side]);
+			return;
+		}
 		note(ST_TO_SIDE(side), ST_NK_ZONE, ST_NL_WARN, side, "Losing tickets", "", "They hold more zones (%d to our %d): we lose %d tickets a minute. Take one.",
 			zones_of(foe_of(side)), zones_of(side), g_score_rate[side]);
 	}
 	else
 	{
-		note(ST_TO_SIDE(side), ST_NK_ZONE, ST_NL_INFO | ST_NF_GOOD, side, "Tickets hold", "", "We hold as many zones as they do: our tickets no longer run down.");
+		note(ST_TO_SIDE(side), ST_NK_ZONE, ST_NL_INFO | ST_NF_GOOD, side, "Tickets hold", "", "Our zones count as much as theirs: our tickets no longer run down.");
 	}
 }
 
@@ -3931,7 +3979,7 @@ score_why(winner, reasons, out[], len)
 	}
 	else
 	{
-		copy(out, len, "decided by an admin");
+		copy(out, len, "the match was ended by the server");
 	}
 }
 
@@ -3954,6 +4002,154 @@ public cmd_score(id, level, cid)
 	score_take(side, -str_to_num(arg));
 	console_print(id, "[STRATEGY] Side %d has %d match ticket(s).", side, g_score[side]);
 	return PLUGIN_HANDLED;
+}
+
+/* ---- the match's summary (13.4) ------------------------------------------------------------------------------------------------- */
+
+sum_begin()
+{
+	g_sum_sent = g_key_told = false;
+	arrayset(g_sum_kills, 0, ST_SLOTS);
+	arrayset(g_sum_deaths, 0, ST_SLOTS);
+	arrayset(g_sum_zones, 0, ST_SLOTS);
+	for (new s = 0; s <= ST_SIDES; s++)
+	{
+		g_sum_skills[s] = g_sum_blds[s] = g_sum_vehs[s] = 0;
+	}
+}
+
+sum_death(victim, killer)
+{
+	g_sum_deaths[victim]++;
+	if (killer > 0 && killer < ST_SLOTS && killer != victim && is_user_connected(killer) && St_IsFoe(side_of(killer), side_of(victim)))
+	{
+		g_sum_kills[killer]++;
+		g_sum_skills[side_of(killer)]++;
+	}
+}
+
+/// A zone was taken: everybody of the side who stands in it took it.
+sum_zone(z, side)
+{
+	new maxp = get_maxplayers(), Float:o[3];
+	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
+	{
+		if (!is_user_alive(id) || side_of(id) != side)
+		{
+			continue;
+		}
+		pev(id, pev_origin, o);
+		o[2] = g_zone_org[z][2];
+		g_sum_zones[id] += get_distance_f(o, g_zone_org[z]) <= g_zone_rad[z] ? 1 : 0;
+	}
+}
+
+public st_vehicle_destroyed(ent, type, side, killer)
+{
+	#pragma unused ent, type, killer
+	if (g_active && g_phase == ST_PHASE_PLAY && St_IsSide(side))
+	{
+		g_sum_vehs[side]++;
+	}
+}
+
+/// How many of his side stand before him, plus one.
+sum_rank(id)
+{
+	new mine = St_SummaryPoints(g_sum_kills[id], g_sum_zones[id]), side = side_of(id), rank = 1, maxp = get_maxplayers();
+	for (new p = 1; p <= maxp && p < ST_SLOTS; p++)
+	{
+		if (p == id || !is_user_connected(p) || side_of(p) != side)
+		{
+			continue;
+		}
+		new his = St_SummaryPoints(g_sum_kills[p], g_sum_zones[p]);
+		rank += (his > mine || (his == mine && (g_sum_deaths[p] < g_sum_deaths[id] || (g_sum_deaths[p] == g_sum_deaths[id] && p < id)))) ? 1 : 0;
+	}
+	return rank;
+}
+
+/// To every H9 screen, once a match: who won and why, each side's numbers, his own, and the best three of each side.
+sum_send(winner, const why[])
+{
+	if (g_sum_sent || get_pcvar_num(g_cv_sum) < 1)
+	{
+		return;
+	}
+	g_sum_sent = true;
+	new sides = St_Sides(), maxp = min(get_maxplayers(), ST_SLOTS - 1), top[ST_SIDES + 1][3];
+	new secs = clamp(floatround(get_gametime() - g_play_start), 0, 32767), hold = clamp(St_EndHold(get_pcvar_num(g_cv_end_time)), 12, 60);
+	new line[96];
+	copy(line, charsmax(line), why);
+	for (new id = 1; id <= maxp; id++)
+	{
+		new s = is_user_connected(id) ? side_of(id) : 0;
+		new r = St_IsSide(s) ? sum_rank(id) : 99;
+		if (r <= 3)
+		{
+			top[s][r - 1] = id;
+		}
+	}
+	for (new s = 1; s <= sides; s++)
+	{
+		log_amx("[STRATEGY] summary: side %d tickets %d, zones %d, kills %d, buildings lost %d, vehicles lost %d; best %d %d %d.", s, g_score[s], zones_of(s), g_sum_skills[s], g_sum_blds[s], g_sum_vehs[s],
+			top[s][0], top[s][1], top[s][2]);
+	}
+	for (new id = 1; id <= maxp; id++)
+	{
+		if (!note_has(id))
+		{
+			continue;
+		}
+		new own = side_of(id);
+		engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg_note, Float:{0.0, 0.0, 0.0}, id);
+		write_byte(NOTE_OP_SUMMARY);
+		write_byte(0);                    // the head
+		write_byte(St_IsSide(winner) ? winner : 0);
+		write_byte(St_IsSide(own) ? own : 0);
+		write_byte(g_rules);
+		write_byte(hold);
+		w_note_short(secs);
+		write_byte(sides);
+		for (new s = 1; s <= sides; s++)
+		{
+			w_note_short(clamp(g_score[s], 0, 32767));
+			write_byte(clamp(zones_of(s), 0, 255));
+			w_note_short(clamp(g_sum_skills[s], 0, 32767));
+			write_byte(clamp(g_sum_blds[s], 0, 255));
+			write_byte(clamp(g_sum_vehs[s], 0, 255));
+		}
+		write_byte(clamp(g_sum_kills[id], 0, 255));
+		write_byte(clamp(g_sum_deaths[id], 0, 255));
+		write_byte(clamp(g_sum_zones[id], 0, 255));
+		write_byte(St_IsSide(own) ? clamp(sum_rank(id), 1, 255) : 0);
+		write_byte(St_IsSide(own) ? clamp(side_players(own), 0, 255) : 0);
+		write_string(line);
+		message_end();
+		for (new s = 1; s <= sides; s++)
+		{
+			engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg_note, Float:{0.0, 0.0, 0.0}, id);
+			write_byte(NOTE_OP_SUMMARY);
+			write_byte(s);                // that side's best
+			new n = 0;
+			while (n < 3 && top[s][n])
+			{
+				n++;
+			}
+			write_byte(n);
+			for (new i = 0; i < n; i++)
+			{
+				new p = top[s][i], who[32];
+				get_user_name(p, who, charsmax(who));
+				write_byte(clamp(g_sum_kills[p], 0, 255));
+				write_byte(clamp(g_sum_deaths[p], 0, 255));
+				write_byte(clamp(g_sum_zones[p], 0, 255));
+				write_byte(p == id ? 1 : 0);
+				write_string(who);
+			}
+			message_end();
+		}
+	}
 }
 
 /// The match is decided: the forward, the word, and the winner to ts_matchmode.
@@ -3987,7 +4183,8 @@ finish(winner, reasons)
 		strtoupper(who);
 		// each side its own news: the winners' victory, the losers' defeat; anyone else the line
 		new line[192];
-		formatex(line, charsmax(line), g_rules == ST_RULES_SCORE ? "%s WINS: %s." : "%s HOLDS THE WASTELAND: %s.", who, why);
+		formatex(line, charsmax(line), g_rules == ST_RULES_SCORE ? "%s %s: %s." : "%s %s THE WASTELAND: %s.", who,
+			g_rules == ST_RULES_SCORE ? (plural_name(who) ? "WIN" : "WINS") : (plural_name(who) ? "HOLD" : "HOLDS"), why);
 		new maxp = get_maxplayers();
 		for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
 		{
@@ -4015,6 +4212,7 @@ finish(winner, reasons)
 		note(ST_TO_ALL, ST_NK_MATCH, ST_NL_WARN, 0, "Draw", "", "A draw: %s.", why);
 	}
 	log_amx("[STRATEGY] match over on %s: winner %d (%s).", g_mapname, winner, why);
+	sum_send(winner, why);
 	// 2.5: the win is held st_end_time seconds before ts_matchmode takes the match back. Nothing is built, earned or damaged outside
 	// play already; the respawn waves stop here, so the dead wait for the lobby.
 	new hold = St_EndHold(get_pcvar_num(g_cv_end_time));
@@ -4044,6 +4242,19 @@ public task_end_hold()
 	}
 }
 
+/// Whether a side's name is a plural (Insurrectionists WIN, MSR WINS): it ends in a single s.
+bool:plural_name(const who[])
+{
+	new n = strlen(who);
+	return n > 2 && (who[n - 1] == 'S' || who[n - 1] == 's') && who[n - 2] != 'S' && who[n - 2] != 's';
+}
+
+/// Nobody is hurt any more once the match is decided: the panel covers the screen, and the round itself runs on for st_end_time.
+public fw_end_damage(id)
+{
+	return (g_active && g_phase == ST_PHASE_END) ? HAM_SUPERCEDE : HAM_IGNORED;
+}
+
 /// The hold's count on the match bar: who won, and when the match ends.
 end_count(Float:now)
 {
@@ -4062,7 +4273,7 @@ end_count(Float:now)
 		{
 			how[0] = EOS;   // the bar's line is 63 characters, and it ends with the seconds
 		}
-		formatex(text, charsmax(text), "%s WINS%s -- MATCH ENDS IN {s}", who, how);
+		formatex(text, charsmax(text), "%s %s%s -- MATCH ENDS IN {s}", who, plural_name(who) ? "WIN" : "WINS", how);
 	}
 	else
 	{
@@ -4290,7 +4501,7 @@ reasons_text(reasons, out[], len)
 	}
 	else
 	{
-		copy(out, len, "decided by an admin");
+		copy(out, len, "the match was ended by the server");
 	}
 }
 
@@ -4404,6 +4615,7 @@ public ev_death()
 		if (g_phase == ST_PHASE_PLAY)
 		{
 			score_take(side_of(victim), max(get_pcvar_num(g_cv_sc_death), 0));
+			sum_death(victim, read_data(1));
 		}
 	}
 }
@@ -6077,13 +6289,14 @@ sides_tick(Float:now)
 		sig += (out * 8 + holding) * 104729;
 	}
 	// the tickets rules: every side's match tickets, who bleeds, the seconds left (a client counts those down between two messages)
-	new bool:score = g_rules == ST_RULES_SCORE && g_phase == ST_PHASE_PLAY, bleeds = 0;
+	// decided, it keeps the last ones (the bar showed zones in their place), with no clock and nobody bleeding
+	new bool:ended = g_phase == ST_PHASE_END, bool:score = g_rules == ST_RULES_SCORE && (g_phase == ST_PHASE_PLAY || ended), bleeds = 0;
 	for (new s = 1; s <= sides && score; s++)
 	{
-		bleeds |= g_score_rate[s] > 0 ? 1 << (s - 1) : 0;
+		bleeds |= (!ended && g_score_rate[s] > 0) ? 1 << (s - 1) : 0;
 		sig = sig * 31 + g_score[s];
 	}
-	sig = sig * 17 + bleeds;
+	sig = (sig * 17 + bleeds) * 37 + g_key_zone;
 	new maxp = get_maxplayers();
 	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
 	{
@@ -6118,12 +6331,13 @@ sides_tick(Float:now)
 		if (score)
 		{
 			write_byte(ST_RULES_SCORE);
-			w_note_short(g_score_left);
+			w_note_short(ended ? -1 : g_score_left);
 			write_byte(bleeds);
 			for (new s = 1; s <= sides; s++)
 			{
 				w_note_short(clamp(g_score[s], 0, 32767));
 			}
+			write_byte(g_key_zone);
 		}
 		message_end();
 	}
@@ -6663,6 +6877,11 @@ public nat_base_barracks(plugin, params)
 	return valid_side(side) ? barracks_up(side) : 0;
 }
 
+public nat_key_zone(plugin, params)
+{
+	return (g_active && g_rules == ST_RULES_SCORE && g_phase >= ST_PHASE_COUNTDOWN) ? g_key_zone : 0;
+}
+
 public nat_base_edge(plugin, params)
 {
 	new side = get_param(1);
@@ -6719,6 +6938,10 @@ public nat_zone_report(plugin, params)
 	}
 	new was = g_zone_owner[z];
 	g_zone_owner[z] = owner;
+	if (owner && owner != was && g_phase == ST_PHASE_PLAY)
+	{
+		sum_zone(z, owner);
+	}
 	g_zone_taker[z] = taker;
 	g_zone_prog[z] = taker ? clamp(prog, -1, 100) : -1;
 	if (was == 0 && owner != 0)
@@ -7092,7 +7315,12 @@ public nat_building_report(plugin, params)
 	{
 		return 0;
 	}
-	g_bld_alive[b] = get_param(2) != 0;
+	new bool:alive = get_param(2) != 0;
+	if (g_bld_alive[b] && !alive && g_phase == ST_PHASE_PLAY && St_IsSide(g_bld_side[b]))
+	{
+		g_sum_blds[g_bld_side[b]]++;
+	}
+	g_bld_alive[b] = alive;
 	return 1;
 }
 

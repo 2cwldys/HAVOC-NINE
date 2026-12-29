@@ -230,6 +230,7 @@ struct Model
 	int side;      // the player's own
 	int hold;      // seconds a spotted enemy is held
 	bool v4;       // the last HELLO was version 2: the forms with room for four sides
+	int keyZone;   // the zone that counts more in a match by tickets (H9StNote SIDES says it), by handle; 0 none
 	int mast;      // how far a Radar Mast sees, units; 0 not told
 	Zone zones[MAX_ZONES + 1]; // by handle, 1 up
 	Node nodes[MAX_NODES + 1];
