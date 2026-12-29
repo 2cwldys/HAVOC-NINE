@@ -21,7 +21,7 @@
 #define VERSION "0.1"
 #define AUTHOR  "HAVOC 9"
 
-#define HM_SLOTS    33
+#define HM_SLOTS    129             // player ids 1..128
 #define HM_ENTS     4097
 #define HM_GAP      0.07            // seconds between two messages to one player
 #define HM_BULLET   (1 << 1)
