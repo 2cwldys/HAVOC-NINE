@@ -2628,7 +2628,12 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * THE FRAG, THE KATANA AND THE KNIFE (24, 34, 25) keep TS's numbers but wear H9's own models here, and the frag has its own pin,
     lever and bounce (export-weapons/fieldgear). h9_fieldgear 0 gives TS's back at the next map; no other map ever has these.
     They are called Frag Grenade, Field Saber and Trench Knife then (kills, the weapon bar, the kit) and have pictures of their own.
-    A frag goes off anywhere on the map (cbase.cpp IsInWorld). TS took anything past 4096 units from the map's middle for lost, so out there
+  * THE ROCKET LAUNCHER (41) in a man's hands is the S-4 QUARREL (export-weapons/quarrel; the same cvar): one design for both sides, four
+    tubes on the shoulder fed by a cassette from below, with its own animations, hands' sounds, launch, name and pictures. Damage, clip,
+    salvo, speed and reload are the h9_mechrocket_* numbers as before. A Mech keeps its arm's launcher ("Mech Rocket"), the light
+    launcher (8.23) its own, and every other map has 41 as it was. The row of weapon 41 is one for the whole server, so
+    ts_mechrocket.cpp puts it as the player's whose turn it is, which it did for the light one already. It can be aimed (10.2f).
+  * A frag goes off anywhere on the map (cbase.cpp IsInWorld). TS took anything past 4096 units from the map's middle for lost, so out there
     its grenade only vanished when the fuse ran out: on most of Rustwater.
   * PLACES FAR FROM THE MIDDLE: a coordinate in a message of the game's own holds 4096 units. Farther out the blast of a grenade, a shell or a
     rocket, blood, gore, broken glass, a big gun's dust and a smart round's curve were drawn (and heard) somewhere else on the map. Such a message now
@@ -2705,6 +2710,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * How it travels: two bits of iuser3 (2 it can be, the server's word; 4 he does), beside the MG42's. The client predicts it from his own
     button, pm_shared slows him on both sides alike.
   * A BOT does not aim. From the hip on the move its cone opens as a person's does, times st_aim_bots.
+  * THE S-4 QUARREL (41, 10.2a) aims too: the sight's window comes to the middle, 1.25 closer, and he walks. A rocket goes where he looks
+    either way, so nothing else changes. The Mech's and the light launcher do not aim. Attack2 did nothing on it before.
   * A SHOT, AIMED: the Breaker's and the Warden's own shot animations lift the gun in front of the target; while its owner aims he is shown
     0.3 and 0.65 of that movement (the table's last column, calm; drawn so by the client, the model is as it was).
   * THE OTHERS SEE IT: who aims stands with the gun at the shoulder (two hands: the pose shoot_twohanded ends in, as the launcher's, for the
