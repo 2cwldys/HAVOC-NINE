@@ -9615,7 +9615,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       Engineer st_build_eng_rate times as fast
  st_arty_deploy            6          seconds the artillery takes to deploy
                                       its legs, and to pack them up (8.4)
- st_veh_mg_men             0.6        the share of its damage a vehicle's
+ st_veh_mg_men             0.45       the share of its damage a vehicle's
                                       machine gun does to men (1: all of it)
  st_veh_ai_men_reach       2000       how far an AI gunner's machine gun on a
                                       vehicle shoots at men on foot (3500 at

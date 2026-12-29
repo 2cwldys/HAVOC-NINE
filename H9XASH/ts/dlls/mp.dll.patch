@@ -2076,3 +2076,13 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    H9XASH\ts\delta.lst, whose fuser2 and fuser3 of the player's own data are wider.
    BUILT 2026-12-29 (1742336 bytes): mp.dll SHA256 :
    E20A7A2FCB278EC6B333FC397A0FDA266AB69792C7A4542BBE869FF544EFDE21.
+
+197. Strategy: the VTOL gunship; branch rustwater-pr2 (with client.dll item 409)
+   The VTOL gunship, an aircraft of its own (h9_vehicle.cpp, h9_vehicle_calc.h; docs\STRATEGY.txt 8).
+   Flares draw a missile off when it is 450 units away or more, and it bursts at them. One lock guides one rocket (h9_rocket_spent tells st_aa).
+   ts_mechrocket.cpp: the rockets of a salvo pass through each other, the Mech's too, in every mode; the S-4 Quarrel is Strategy's own look of
+   weapon 41 on a man (h9_fieldgear).
+   An AI soldier's side goes to the client in his colormap, for the mark he wears (h9_sentside.h).
+   st_veh_mg_men 0.45, from 0.6: a vehicle's machine gun does less to men.
+   BUILT 2026-12-29 (1750528 bytes): mp.dll SHA256 :
+   0A297F94E228E0FB6B00FB0296626A088888E024C2F182340938672097E7CEA3.

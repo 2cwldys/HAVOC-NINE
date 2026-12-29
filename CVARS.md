@@ -342,6 +342,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_st_radar_range` | `4000` | the radar's radius in units: 2000, 4000 or 8000 | client library |
 | `cl_h9_st_radar_rotate` | `1` | 1: the radar turns with your view, what is ahead is up; 0: north is up. | client library |
 | `cl_h9_st_radar_size` | `22` | the radar's diameter in percent of the screen's height (22). | client library |
+| `cl_h9_st_sidemark` | `1` | Strategy: soldiers wear a cloth in their side's colour: the first side a band on each upper arm, the second a sash across the body, neutral defenders a belt (1); 0 none. | client library |
 | `cl_h9_st_simple` | `1` | a plain soldier's screen (1): no next wave clock while you live, no dots for the AI units' ways, only the ore nodes near you, and the commander's calm notices only in the | client library |
 | `cl_h9_st_teamcolors` | `1` | Strategy: vehicles and buildings of a side whose colour is not the shipped blue or red (st_side1_color to st_side4_color) wear that colour and its emblem (1); 0 as the models | client library |
 | `cl_h9_st_ui` | `1` | the new look of Strategy's HUD, command view, scoreboard and E menus (1); 0: the look of before. | client library |
@@ -450,7 +451,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_duel_indicators` | `1` | 0: no player's game shows the directions of cuts and guards, his own or an enemy's, on any map | server library |
 | `h9_entmover_answer` | (empty) | The answer to the last h9_entmover: held, gone, or why not (noplayer, dead, bot, nomodels, refused). | server library |
 | `h9_factions` | `1` | the game library's half: 0 makes everybody on team 4 teammates | server library |
-| `h9_fieldgear` | `1` | Strategy's maps: the frag, the katana and the knife wear H9's own models, names and pictures; 0: TS's. | server library |
+| `h9_fieldgear` | `1` | Strategy's maps: the frag, the katana, the knife and the rocket launcher wear H9's own models, names and pictures; 0: TS's. | server library |
 | `h9_flashlight` | `1` | the same for the held flashlight (weapon 46), Apollo RP's Flashlight item in the hand. | server library |
 | `h9_gore` | `1` | 1: a killing blow, or hits on a body, can take off a head, an arm or a leg, of players, bots and the adventure's monsters. | server library |
 | `h9_gore_blade` | `40` | percent for a limb to come off by a killing blow of a blade, at the damage of h9_gore_blade_damage; a harder blow has more | server library |
@@ -1016,7 +1017,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_factory
 
-`src/st_factory.sma`. Config: `ts_strategy.cfg`. 56 cvars.
+`src/st_factory.sma`. Config: `ts_strategy.cfg`. 58 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1032,13 +1033,13 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_refit_part_time` | `2` | and this many more a changed engine, weapon or facing |
 | `st_refit_refund` | `0.5` | share of a cheaper refit's difference given back to the pool |
 | `st_refit_time` | `10` | seconds a refit takes |
-| `st_start_air` | (empty) | aircraft that stand at the base later: words of heli, gunship, up to 2; the Strategy preset has "heli" |
+| `st_start_air` | (empty) | aircraft that stand at the base later: words of heli, gunship, vtol, up to 2; the Strategy preset has "heli" |
 | `st_start_air_time` | `480` | seconds of play until then, and until a lost one comes again |
 | `st_start_vehicles` | (empty) | the vehicles each side has at its base when the match goes into play, free: design names with spaces between; the Strategy preset has "buggy buggy apc" |
 | `st_truck_rebuild_cost` | `2000` | a new command truck (st_win_truck 0) |
 | `st_truck_rebuild_time` | `120` | and its build seconds |
 | `st_veh_abandon` | `180` | seconds an empty vehicle stands far from everybody of its side before it is taken back; 0 never |
-| `st_veh_allow` | `all` | vehicle types a map offers (buggy apc light tank heavy artillery transport gunship walker) |
+| `st_veh_allow` | `all` | vehicle types a map offers (buggy apc light tank heavy artillery transport gunship walker vtol) |
 | `st_veh_allow1` | (empty) | side 1's own list; empty: st_veh_allow |
 | `st_veh_allow2` | (empty) | side 2's own list; empty: st_veh_allow |
 | `st_veh_allow3` | (empty) | side 3's own list; empty: st_veh_allow |
@@ -1053,6 +1054,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_veh_cost_scale` | `1.0` | every design's price times this |
 | `st_veh_cost_tank` | `1.0` | the price of the tank times this |
 | `st_veh_cost_transport` | `1.0` | the price of the transport times this |
+| `st_veh_cost_vtol` | `1.0` | the price of the vtol times this |
 | `st_veh_cost_walker` | `1.0` | the price of the walker times this |
 | `st_veh_custom` | `1` | 0: the stock designs only (8.9) |
 | `st_veh_keep` | `1` | buggies at the base no bot drives off while people play on the side |
@@ -1066,6 +1068,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_veh_max_tank` | `0` | a side's cap on the tank: 0 the game's, -1 none |
 | `st_veh_max_tanks` | `4` | light, medium and heavy tanks a side in all; 0 no limit |
 | `st_veh_max_transport` | `0` | a side's cap on the transport: 0 the game's, -1 none |
+| `st_veh_max_vtol` | `0` | a side's cap on the vtol: 0 the game's, -1 none |
 | `st_veh_max_walker` | `0` | a side's cap on the walker: 0 the game's, -1 none |
 | `st_veh_pool` | `6` | the most of them a side has standing, at the base and in the field; 0 no limit |
 | `st_veh_queue` | `3` | orders waiting in a factory besides the one it builds; 0 no limit |
@@ -1330,7 +1333,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_supply
 
-`src/st_supply.sma`. Config: `ts_strategy.cfg`. 35 cvars.
+`src/st_supply.sma`. Config: `ts_strategy.cfg`. 36 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1366,6 +1369,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_supply_veh_gunship` | `25` | supplies a gunship costs |
 | `st_supply_veh_heli` | `20` | supplies a helicopter costs |
 | `st_supply_veh_tank` | `20` | supplies a tank costs |
+| `st_supply_veh_vtol` | `30` | supplies a VTOL gunship costs |
 | `st_supply_veh_walker` | `15` | supplies a mech walker costs |
 | `st_supply_vehicles` | `1` | 0: vehicles cost credits only |
 | `st_supply_zone_pct` | `10` | percent faster for each zone held |
@@ -1401,7 +1405,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_vehicles
 
-`src/st_vehicles.sma`. Config: `ts_strategy.cfg`. 31 cvars.
+`src/st_vehicles.sma`. Config: `ts_strategy.cfg`. 32 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1421,7 +1425,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_veh_crew_dies` | `1` | 1: everyone aboard dies when it is destroyed (8.1); 0: put out beside it |
 | `st_veh_heat` | `1` | 0: no heat and no overheating (8.9.5) |
 | `st_veh_heat_warn` | `80` | the heat the crew's HUD flashes and warns at |
-| `st_veh_mg_men` | `0.6` | the share of its damage a vehicle's machine gun does to men (1: all of it) |
+| `st_veh_mg_men` | `0.45` | the share of its damage a vehicle's machine gun does to men (1: all of it) |
 | `st_veh_overheat_time` | `4` | seconds an overheated vehicle cannot fire or move; back with 40 heat |
 | `st_veh_rearm` | `10` | percent of a full load a second on a depot's or a factory's pad |
 | `st_veh_restart` | `50` | percent a turn of the starter brings a stalled engine back |
@@ -1436,6 +1440,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_veh_tracks` | `1` | 0: no track is ever shot off (8.22) |
 | `st_veh_wreck` | `60` | seconds a destroyed vehicle's wreck stays (8.1) |
 | `st_vehicles` | `1` | 0: the plugins spawn and track no vehicle |
+| `st_vtol` | `1` | 0: no VTOL gunship is made, offered or ordered (8.11.9) |
 
 #### st_vff
 

@@ -269,7 +269,7 @@
     {
       "kind": "amxx",
       "file": "ts_matchmode.amxx",
-      "sha256": "c0413e6ee8aae98184237977bf8566b58b8cefa6e2f75ee8afb0a78556017e76",
+      "sha256": "e86bc9fffee97a0e605ca517226a7420ba58fe0d9e03519b3ce382afc5452225",
       "note": "build 1.76"
     },
     {
@@ -341,7 +341,7 @@
     {
       "kind": "meta",
       "file": "rcbot_mm.dll",
-      "sha256": "a0625444085dde94c42a7fba626f25f6180f2de10eb386d6ac3c28aa585cf88b",
+      "sha256": "93874a9c760cc3d2712d5a442a52d8b303088e499085d39491fd03493c55aee1",
       "note": "build 1.76"
     },
     {
