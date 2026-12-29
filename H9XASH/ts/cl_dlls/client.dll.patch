@@ -3731,3 +3731,13 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    began at a third. The arrow of the player's own cut shows it.
    BUILT 2026-12-28 (4803072 bytes): client.dll SHA256
    CA182ACDAB3EBA4206FF5F9F98EDB1CCB751BBF5D15C718E9A90BE84CF43D38A.
+
+403. The inventory with a tiered item no longer ends the game; the helicopter's flight as mp.dll's (2026-12-29; branch tester-fixes; with mp.dll items 189, 191)
+   No source was wrong: h9_arpinv.obj had been compiled before h9_cmdui.h got a new function, and called LoadFile where the source says Exact
+   ("crash in xash.dll" under vgui's paintTraverse, on opening the inventory). MSBuild does not see which headers a file reads when the tree lies
+   under AppData or Temp. Now one number over all headers is in every compile line, so a changed header compiles everything again, and the linker
+   refuses objects of two numbers (reTS/CMakeLists.txt, common/h9_same_headers.h). Tried: a header changed, and an old object put in (LNK2038).
+   tests\arpinv_names_test.cpp (new): the inventory's harness for broken names, 27.6 million checks in every window and both looks.
+   h9_heli_move.h: as mp.dll item 189, for the pilot's own prediction.
+   BUILT 2026-12-29 (4803584 bytes): client.dll SHA256
+   5CF9B9742E514453434C64B547117D497AD8A4CB9F0AE2FC254F897F41E195E3.

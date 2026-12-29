@@ -127,3 +127,36 @@ HOW TO FIND ONE LIKE IT.
   - Search reTS\cl_dll for writes to an entity that may be on the list: "->model =", "memset(" and "= *" of a cl_entity_t, and
     for code run between HUD_CreateEntities and the frame's end (events, V_CalcRefdef, the triangle callbacks of a pass before
     the last one).
+
+
+5. A SOLID MODEL WITHOUT A HITBOX STOPS NO SHOT (2026-12-29)
+------------------------------------------------------------
+
+THE RULE. A model that is solid and meant to be shot needs at least one hitbox. The engine tests a line (a bullet, a tank's shell, a rocket,
+a sight line) against a studio model's hitboxes, never its box; with none in the file the line passes through. Bodies and vehicles still
+bump into it, for they are traced with a size, which uses the box: it looks solid and is not hit.
+
+WHAT HAPPENED. Twelve of Strategy's models (barracks, refinery, armory, lab, factory, depot, supply depot, radar mast, helipad, sandbags,
+barrier, scrap wall) were built with none: tank shells flew through them. Each now has one box on its root bone, the size of g_khx, g_khy,
+g_khz in st_build.sma, cut to the mesh. The tower, the guns and the vehicles always had theirs.
+
+HOW TO FIND ONE LIKE IT. The file's integer at byte 156 is the number of hitboxes. A model exported anew needs its box again.
+
+
+6. AN OLD OBJECT FILE IN A NEW LIBRARY (2026-12-29; client.dll item 403)
+------------------------------------------------------------------------
+
+THE RULE. Build reTS with its own CMakeLists.txt and leave its "H9 headers" part in. Never copy object files between build folders, and never
+set the compile line by hand.
+
+WHAT HAPPENED. The game ended in xash.dll when the roleplay inventory was opened with a tiered item in it. The engine was asked to load a file
+whose name was the number 1. No name was broken: h9_cmdui.h had got a new virtual function, h9_arpinv.obj had not been compiled again, and
+what it called as Exact(true) had become LoadFile(1). MSBuild finds out by itself which headers a source reads, but it leaves out everything
+under the user's AppData and Temp folders, so a tree that is built there compiles nothing again when only a header changes.
+
+WHAT HOLDS IT NOW. One number over all headers is in every compile line (a changed header compiles everything, a quarter of a minute), and
+common\h9_same_headers.h has the linker refuse two different numbers: "LNK2038: mismatch detected for 'H9 headers'".
+The inventory itself: reTS\cl_dll\tests\arpinv_names_test.cpp puts every kind of broken name through the messages and every window.
+
+HOW TO FIND ONE LIKE IT. A crash that makes no sense from the source, a call one place off in a class's functions: delete the build folder,
+build again, and see whether it is gone. Other projects built under Temp (rcbot, modules): always with Rebuild.

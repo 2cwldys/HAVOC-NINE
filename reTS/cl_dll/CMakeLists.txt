@@ -807,6 +807,11 @@ foreach(t test_arpshop render_arpctx_arp render_charsel_v2 render_arpinv_v2 rend
 	target_include_directories(${t} PRIVATE .)
 	set_target_properties(${t} PROPERTIES CXX_STANDARD 17)
 endforeach()
+# The inventory's harness for broken names: every name a server can send, as wrong as can be, in every window and both looks:
+#   cmake --build <dir> --target arpinv_names_test --config Release, then arpinv_names_test <H9XASH\ts folder>
+add_executable(arpinv_names_test EXCLUDE_FROM_ALL tests/arpinv_names_test.cpp tests/cmdui_raster.h h9_cmdui.cpp)
+target_include_directories(arpinv_names_test PRIVATE .)
+set_target_properties(arpinv_names_test PROPERTIES CXX_STANDARD 17)
 # Strategy's chat in the UI v2 look (h9_teamchat_v2.h), reading and typing: render_teamchat_v2 <fonts folder> <out folder> [backdrop.ppm ...]
 add_executable(render_teamchat_v2 EXCLUDE_FROM_ALL tests/render_teamchat_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_teamchat_v2.h h9_strategy_calc.h h9_cmdui.h h9_cmdui_kit.h)
 target_include_directories(render_teamchat_v2 PRIVATE .)
