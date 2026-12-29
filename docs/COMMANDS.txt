@@ -9857,6 +9857,10 @@ st_side4_picture          ""         the same, side 4
  AIMING WITH THE ARMY GUNS  (mp.dll; configs\ts_strategy.cfg;
  docs\STRATEGY.txt 10.2f)
 
+ st_blast_legs             1          Strategy: the share of a blast's damage
+                                      that a hit on the legs does (0 to 1);
+                                      0.5 is TS's rule (docs\STRATEGY.txt
+                                      10.2l)
  st_aim                    1          1: attack2 held aims the side's own guns
                                       (not the sniper rifles, which have
                                       scopes), and running from the hip widens

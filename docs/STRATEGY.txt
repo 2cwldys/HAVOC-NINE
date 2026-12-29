@@ -2775,6 +2775,16 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * Sound, push, shake and damage are as they were. cl_h9_st_blast 0: TS's smoke and fire again (the two sprites keep their speed, the
     server sends it). Test: stblast_test.
 
+10.2l A blast on the legs (mp.dll player.cpp TraceAttack, h9_leghit_calc.h; st_blast_legs)
+  * TS halves every hit on a leg. A blast's trace runs from the ground to a man's middle and lands on a leg or not by chance: of 18 hits of a
+    frag on men standing in the open within 300 units 7 did 55 and 11 did 110. On h9_st_ maps the legs take st_blast_legs (1, held to 0 to 1)
+    of a blast; 0.5 is TS's rule again. Other maps and other damage (bullets, blades, blows) keep TS's half.
+  * It holds for whatever goes through TSExplosion: frags, vehicles' shells and rockets, the rocket launchers, a vehicle that blows up and
+    breakables that explode. Satchels, demolition charges and a wrecked building's blast hurt without a hit group and were never halved;
+    a mine hurts its vehicle alone.
+  * TS's cover rule stays: what stands in the way, a man too, takes its thickness in units off the damage. Not explained: one bot took 51 of a
+    frag's 110 in an earlier run, which is neither the whole nor the half; nothing of that hit was logged. Test: leghit_test.
+
 10.3 New gadgets
   * TARGET DESIGNATOR (Marksman, Recon): it replaces the zoom key's second use. Holding attack2 for 1
     second (not while it aims a gun, 10.2f: then st_designate, F3 while F3 has no bind and the command no key) on a point within 8000 puts a MARK there for 30 seconds. The mark shows as a dot for the
@@ -4632,6 +4642,7 @@ countdown.
   st_base_respawn              1      before play (vote, countdown) a side respawns at its base,      live
                                       barracks or not; 0: the barracks rule holds from the vote on
   st_aim                       1      attack2 aims the army guns, and running from the hip widens them (10.2f)         live
+  st_blast_legs                1      the share of a blast's damage a hit on the legs does, 0 to 1; 0.5 TS's (10.2l)  live
   st_aim_bots                  1      the share of a running person's wider cone a running bot has (10.2f)            live
   st_hitmark                   1      a person's hits on the enemy are told to his game (10.2c)       live
   st_callouts                  1      the side's voice tells its persons what matters (15.12)         live

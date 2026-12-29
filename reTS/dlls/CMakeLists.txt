@@ -261,6 +261,12 @@ add_executable(smartlink_test EXCLUDE_FROM_ALL
 	tests/smartlink_test.cpp
 	h9_smartlink_calc.h)
 
+# The share of a hit's damage the legs take, with no engine (h9_leghit_calc.h): a blast's whole on a Strategy map, everything else TS's half.
+#   cmake --build <dir> --target leghit_test --config Release, then run leghit_test
+add_executable(leghit_test EXCLUDE_FROM_ALL
+	tests/leghit_test.cpp
+	h9_leghit_calc.h)
+
 # Strategy's ground vehicles alone, with no engine (h9_vehicle_calc.h, shared with the client): the type table, the design's speed,
 # armour by facing and the hull, repair, the seats, the frames and the turret's traverse, crushing and ramming, the skins and the tread
 # phase, the handling of a tracked and a wheeled hull, the ground and the fall.
