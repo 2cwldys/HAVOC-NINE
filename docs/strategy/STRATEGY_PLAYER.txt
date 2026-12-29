@@ -50,7 +50,7 @@ Open from the start:
   Heavy      Monsoon or Mauler (the Red Laser MG42 and the rocket launcher need research)
   Breacher   Breaker, SPAS-12, USAS-12
   Recon      Kestrel or Jackal, and the MP5SD, the one silent gun
-Every class has the S-9 Warden as its sidearm; the Medic may take the knife, the Officer and the Recon carry a katana too.
+Every class has the S-9 Warden as its sidearm; the Medic may take the trench knife, the Officer and the Recon carry a field saber too.
 
 COMBAT SHIELDING (not yet run live). Once your side has researched it, every class may carry it as the gadget, in place of the
 frags, turret, designator or charges. Each spawn with it costs your side 75 credits; when the pool is short you spawn without it.

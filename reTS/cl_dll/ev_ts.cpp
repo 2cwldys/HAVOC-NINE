@@ -327,6 +327,51 @@ static void EV_TSMuzzleFlare(int idx, int weaponType, int side, bool silenced)
 	}
 }
 
+// H9 Strategy: an AI soldier (msscript) is no player and has no fire event: the gun that follows him counts his rounds in its last controller
+// (guards.cpp Cmd_Round), which no p_ model has a use for. Every entity passes the first of these each frame, drawn or not; the second comes
+// from the renderer with the gun's muzzle just worked out.
+static struct { int model, rounds; float until; } s_npcGun[2048];
+void TS_NpcGunSeen(const cl_entity_t* gun)
+{
+	if (gun->index <= 0 || gun->index >= 2048 || gun->curstate.movetype != MOVETYPE_FOLLOW)
+		return;
+	auto& g = s_npcGun[gun->index];
+	const float now = gEngfuncs.GetClientTime();
+	const int rounds = gun->curstate.controller[3];
+	if (g.model != gun->curstate.modelindex)
+		g.model = gun->curstate.modelindex, g.until = 0; // the first sight of it
+	else if (g.rounds != rounds)
+		g.until = now + 0.05f;
+	else if (g.until > now + 1)
+		g.until = 0; // another map's clock
+	g.rounds = rounds;
+}
+
+void TS_NpcGunFlash(const cl_entity_t* gun, const char* model)
+{
+	if (gun->index <= 0 || gun->index >= 2048 || s_npcGun[gun->index].until < gEngfuncs.GetClientTime() || !model)
+		return;
+	s_npcGun[gun->index].until = 0;
+	for (int t = TSW_HALCYON; t < TSW_COUNT; t++)
+	{
+		const s_weapon_info* wi = get_weapon_info((tsweapon_t)t);
+		if (!wi->pszPlayerModel || 0 != strcmp(wi->pszPlayerModel, model))
+			continue;
+		const int spr = ArmyFx(t) ? gEngfuncs.pEventAPI->EV_FindModelIndex("sprites/gun_muzzle2.spr") : 0;
+		if (spr <= 0)
+			return;
+		const bool big = TS_IsHeavyMG(t) || TS_IsHeavySniper(t) || wi->iPellets > 1;
+		float pos[3];
+		VectorCopy(gun->attachment[0], pos);
+		if (struct tempent_s* flare = gEngfuncs.pEfxAPI->R_TempSprite(pos, vec3_origin, big ? 1.19f : 0.91f, spr, kRenderTransAdd, kRenderFxNoDissipation, 1.0f, 0.025f, 0))
+		{
+			flare->entity.curstate.frame = (float)gEngfuncs.pfnRandomLong(0, 3);
+			flare->entity.angles[2] = gEngfuncs.pfnRandomFloat(0.0f, 360.0f);
+		}
+		return;
+	}
+}
+
 // Where the firing gun's muzzle is: the viewmodel's attachment for the local player in first person, else the
 // player's own gun anchor (as the flare above is placed). false when there is none to be had.
 static bool TS_MuzzlePos(int idx, int weaponType, int side, float* pos)

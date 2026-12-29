@@ -6693,6 +6693,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  and its state in the console twice a second.
                                  H9's client.dll; saved
                                  (docs\STRATEGY.txt 10.2h)
+ cl_h9_st_gunsway 0..1           Strategy: how much the army guns trail a
+                                 turn, lean into a sidestep and dip on
+                                 landing in one's own hands; less while
+                                 aiming, 0 none. H9's client.dll; saved
+                                 (docs\STRATEGY.txt 10.2j)
  cl_h9_st_callouts 0..1          Strategy: how loud the side's voice on
                                  the radio is (0.8); 0 off. H9's
                                  client.dll; saved
@@ -8075,7 +8080,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  tsm_rp_hands_prolefem     prole_     the same for the dark glove of prole_fem and
                                       prole_bfem
  h9_fieldgear              1          Strategy's maps: the frag, the katana and
-                                      the knife wear H9's own models; 0: TS's.
+                                      the knife wear H9's own models, names
+                                      and pictures; 0: TS's.
                                       Read as a map starts
  h9_armyguns               63         the highest weapon id of Strategy's own guns
                                       the game library has (54 to 63); set by
