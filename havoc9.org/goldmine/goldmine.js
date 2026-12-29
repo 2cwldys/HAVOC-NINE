@@ -145,7 +145,7 @@
 
   function filter() {
     var words = find.value.toLowerCase().split(/[\s_-]+/).filter(Boolean);
-    shown = data.models.filter(function (m) { var n = m[0].toLowerCase(); return !!m.hidden === onlyHidden && words.every(function (w) { return n.indexOf(w) >= 0; }) && (!extra || extra.keep(m)); });
+    shown = data.models.filter(function (m) { var n = m[0].toLowerCase().replace(/_dep(?=_|$)/, "_deputy"); return !!m.hidden === onlyHidden && words.every(function (w) { return n.indexOf(w) >= 0; }) && (!extra || extra.keep(m)); });
     drawn = 0; grid.textContent = "";
     if (!shown.length) grid.appendChild(el("li", "gold-none", find.value ? "No model has that name. Try a shorter word." : "No models here yet."));
     count.textContent = shown.length.toLocaleString("en") + (shown.length === 1 ? " model" : " models");
