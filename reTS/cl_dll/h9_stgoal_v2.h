@@ -394,6 +394,12 @@ struct Painter
 	}
 
 	// bottom: the card's lower edge
+	float CardH(const Hint& h)
+	{
+		float tall = 0;
+		CardW(h, &tall);
+		return tall;
+	}
 	void Card(const Hint& h, float bottom, float alpha)
 	{
 		float tall = 0;

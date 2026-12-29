@@ -363,7 +363,7 @@ bool CHudDeathNotice::MsgFunc_DeathMsg(const char* pszName, int iSize, void* pbu
 			kf |= h9note::KF_MONSTER;
 		cl_entity_t* me = gEngfuncs.GetLocalPlayer();
 		if (me && victim == me->index)
-			H9Respawn_Killed(killer, rgDeathNoticeList[i].szKiller, monster ? 0 : kt, rgDeathNoticeList[i].szWeapon, rgDeathNoticeList[i].iSuicide);
+			H9Respawn_Killed(killer, rgDeathNoticeList[i].szKiller, monster ? 0 : kt, monster && !rgDeathNoticeList[i].szWeapon[0] ? "AI soldier" : rgDeathNoticeList[i].szWeapon, rgDeathNoticeList[i].iSuicide);
 		H9StNote_Kill(rgDeathNoticeList[i].szKiller, monster ? 0 : kt, rgDeathNoticeList[i].szVictim, vt,
 			rgDeathNoticeList[i].iTeamKill ? "team kill" : rgDeathNoticeList[i].szWeapon, kf);
 	}

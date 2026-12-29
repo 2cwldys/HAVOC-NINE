@@ -53,6 +53,7 @@ extern cvar_t teamoverride;
 extern cvar_t defaultteam;
 extern cvar_t allowmonsters;
 extern cvar_t mp_chattime;
+extern cvar_t st_slowmotion; // Strategy maps: 0 no slow motion
 
 // The Specialists
 extern cvar_t initial_cash, cashforwin, cashforlose, roundtime, respawntime, damagemult, slowmatch,

@@ -1271,6 +1271,11 @@ bool H9Veh_InSeat()
 	return s_bInited && s_s.seat >= 0 && !InHq();
 }
 
+int H9Veh_SeatNow()
+{
+	return H9Veh_InSeat() ? s_s.ent * 32 + s_s.seat : -1;
+}
+
 // Behind a vehicle along the view `look`, out of walls and out of the vehicle (h9_vehchase_calc.h); false: no room, look from the seat.
 static bool ChaseEye(const Type& t, int ent, const V3& origin, const float angles[3], const float* look, V3& eye)
 {

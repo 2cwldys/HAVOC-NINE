@@ -6613,7 +6613,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  cl_h9_st_notices_sound 0|1      a soft sound for each new notice, by its
                                  priority (1); 0 silent. H9's client.dll;
                                  saved
- cl_h9_st_notices_max <1-6>      the notices on show at once (3); more wait
+ cl_h9_st_notices_max <1-6>      the notices on show at once (3; at most 2 for
+                                 a plain soldier, cl_h9_st_simple 1); more wait
                                  in one "more notices" toast and the history.
                                  H9's client.dll; saved
  cl_h9_st_hints 0|1              Strategy's hints (1): a card with the keys
@@ -8149,7 +8150,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  tsm_loadout               9:3,25:0   what a player spawns holding without a
                                       class (id:clips pairs)
  tsm_arm_delay             2.5        seconds between writing a loadout and the
-                                      respawn that applies it
+                                      respawn that applies it; on a Strategy map a
+                                      person has his gun 0.1 s after the spawn
  tsm_arm_order             0          1 issues the class line back to front, so
                                       the first weapon is in hand [cfg 1]
  tsm_wpn_extra             0          attachments on every class weapon (bitmask:
@@ -9882,6 +9884,12 @@ st_side4_picture          ""         the same, side 4
                                       340); 0 the map's own. A mapconfig may set
                                       it; a change in play is applied within 2 s,
                                       both ways (docs\STRATEGY.txt 20.4)
+ st_info_lines             0          1: AMXX's timed information line (amx_imessage
+                                      in amxx.cfg, "Welcome to ...") comes up on
+                                      Strategy maps too; read as the map is claimed
+ st_slowmotion             0          1: a kill on a Strategy map gives TS's slow
+                                      motion, blur and streak powers, as in the other
+                                      modes; 0: the battle runs at one speed
  st_truck_deploy           10         seconds to deploy or pack up the truck
  st_truck_enemy_gap        2500       it deploys no nearer an enemy building
  st_truck_slope            15         nor on ground steeper than this, degrees
