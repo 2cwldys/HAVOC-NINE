@@ -581,12 +581,10 @@ void CBotGlobals::StartFrame()
 					if (m_iMaxBots == -1 &&
 						m_iMinBots == -1)
 					{
-						if (pBot->m_iRespawnState == RESPAWN_NEED_TO_REJOIN)
-							bAddBot = true;
-						else
-						{
-							bAddBot = bBotJoin;
-						}
+						// CHANGE 59: -1 and -1 is "the plugin adds and removes them", so nobody comes back by himself. The mark
+						// "was here before the map change" stayed on a slot that was never filled again (the new bot takes the
+						// first free one), and every five seconds one more bot came, for the plugin to kick
+						bAddBot = bBotJoin;
 					}
 
 					if (m_iMaxBots != -1)

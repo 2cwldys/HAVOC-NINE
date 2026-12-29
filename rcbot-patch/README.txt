@@ -82,6 +82,9 @@ with this install -- with additive changes:
  28. Long names: a player's model name of any length is read safely (see CHANGE 55)
  29. From RCBot v1.51b14 by [APG]RoboCop: its fixes that apply here, short bursts at far targets and running from live grenades, written
      anew for H9's weapons and 128 players (see CHANGE 56)
+ 30. Bare hands and blades are not reloaded: a bot with nothing in its hands no longer walks about blocking (see CHANGE 57)
+ 31. Round a building, not at it: in Strategy a bot walks round a building or a parked vehicle in its way and never jumps at one (see CHANGE 58)
+ 32. min_bots -1 and max_bots -1 leave the bots to the plugin, also after a map change; max_bots -1 kicks nobody as a player joins (see CHANGE 59)
 
 Win32, MetaMod Release, MSVC v145.
 
@@ -1744,6 +1747,52 @@ Bursts were not measured in a fight: bots hit too seldom beyond 768 units for a 
 0 each: as before.
 
 ===============================================================================
+CHANGE 57: BARE HANDS ARE NOT RELOADED (rcbot-ts-barehands.patch)
+===============================================================================
+
+    bot.cpp, bot.h (CBot::Reload); hand::reloads (bot_hand.h)
+
+A bot with bare hands walked about in the block of the fists, with its shout. rcbot knows bare hands as weapon 36, and in TS that number is the
+Contender, a gun with a clip. So it believed it held an empty gun, wanted to reload on every way to cover, and pressed the reload key, which with bare
+hands and with a blade is the block.
+
+The reload key is now pressed only for what it loads. What is in the hand is read from the game (CHANGE 45): nothing, the grenade, the knife, the
+katana, the seal knife and the held flashlight are not reloaded, and the task to reload ends at once. A hand that could not be read: as before.
+
+Tested: rcbot-patch\test\test_bot_hand.cpp, 0 failed.
+
+===============================================================================
+CHANGE 58: ROUND A BUILDING, NOT AT IT (rcbot-ts-round.patch)
+===============================================================================
+
+    bot.cpp (StratRound, StratStuckAt; CBot::WorkMoveDirection, the stuck code); bot_round.h
+
+In Strategy bots seemed to attack their own side's buildings: they ran at one, jumped and double-jumped at its wall, over and over. They did not take it
+for an enemy (CHANGE 28). No waypoint knows of a building, so a bot walked into it, counted as stuck after a second, and what rcbot does then is jump
+with the crouch key, which in TS is a dive or a kick at the wall.
+
+A bot now looks 160 units ahead five times a second (a hull trace, as wide as it is). A building, a frame, a tower's turret or a vehicle that stands,
+of whatever side, is walked round by the corners of its box, the shorter way. One no higher than 45 units over its feet (sandbags) is still jumped over,
+an enemy's barricade in the way is still shot (CHANGE 29), and what the bot goes TO (a building it repairs, a vehicle it boards) is not gone round.
+Stuck at one all the same (a wall beside it), it does not jump: that corner counts as shut for 8 seconds and it tries the other way round.
+
+Tested: rcbot-patch\test\test_bot_round.cpp, 0 failed (from every side of a box to every other, from its wall too).
+
+===============================================================================
+CHANGE 59: THE PLUGIN'S BOTS ARE THE PLUGIN'S (rcbot-ts-ownfill.patch)
+===============================================================================
+
+    globals.cpp (CBotGlobals::StartFrame), dll.cpp (ClientConnect)
+
+On a Duel map bots left the server without an end. ts_duel sets min_bots and max_bots to -1 and adds and kicks its bots itself, but with -1 and -1 rcbot
+brings back who was there before a map change: it marks his slot, and while any slot carries the mark it adds a bot every five seconds. The new bot
+takes the first free slot, not the marked one, so a mark on a higher slot stayed for the whole map. Each bot too many was kicked by the plugin, and the
+next came. A kick time of an earlier map could mark every slot.
+
+With -1 and -1 rcbot now adds nobody (bots_leave_and_join, off here, as before). And max_bots -1, which stands for "adds and removes nobody", now holds
+as a player joins too: with min_bots 0 beside it, as in the match modes and Strategy, every join cost the match one bot, which the plugin then replaced.
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1798,14 +1847,17 @@ REBUILDING
     git apply rcbot-ts-boxes.patch
     git apply rcbot-ts-longnames.patch
     git apply rcbot-ts-b14.patch
+    git apply rcbot-ts-barehands.patch
+    git apply rcbot-ts-round.patch
+    git apply rcbot-ts-ownfill.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The forty-eight together give, file for file, the source in src\;
+In this order. The fifty-one together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
-apply those to the working tree, without --index (all forty-eight applied to the working
+apply those to the working tree, without --index (all fifty-one applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of all forty-eight, CHANGE 56 included.
+the build of all fifty-one, CHANGE 59 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).

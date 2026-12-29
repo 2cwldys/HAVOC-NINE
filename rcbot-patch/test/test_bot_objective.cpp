@@ -849,8 +849,8 @@ static void vehicleCases()
 	CHECK(vehRoleNow(VT_TANK, 2, false) == SR_GUNNER && vehRoleNow(VT_TANK, 3, true) == SR_GUN && vehRoleNow(VT_APC, 5, false) == SR_PASSENGER);
 	CHECK(vehRange(VT_TANK, vehRoleNow(VT_TANK, 1, false)) == VEH_CANNON_RANGE);
 	// the buggy's gunner is a gunner with an MG; the artillery's lays on marks
-	CHECK(vehSeats(VT_BUGGY) == 2 && vehSeats(VT_ARTY) == 2);
-	CHECK(vehSeatRole(VT_BUGGY, 1) == SR_DRIVER && vehSeatRole(VT_BUGGY, 2) == SR_GUNNER && vehSeatRole(VT_BUGGY, 3) == SR_NONE);
+	CHECK(vehSeats(VT_BUGGY) == 3 && vehSeats(VT_ARTY) == 2);
+	CHECK(vehSeatRole(VT_BUGGY, 1) == SR_DRIVER && vehSeatRole(VT_BUGGY, 2) == SR_GUNNER && vehSeatRole(VT_BUGGY, 3) == SR_PASSENGER);
 	CHECK(vehSeatRole(VT_ARTY, 2) == SR_ARTY && !vehSeatFires(SR_ARTY));
 	CHECK(vehRange(VT_BUGGY, SR_GUNNER) == VEH_MG_RANGE && vehRoleNow(VT_BUGGY, 1, false) == SR_DRIVER);
 	constexpr int SLOT0 = 1 << 16;   // the gunner's target is the mark in slot 0

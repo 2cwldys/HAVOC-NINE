@@ -485,7 +485,7 @@ int ClientConnect(edict_t* pEntity, const char* pszName, const char* pszAddress,
 
 		if (std::strcmp(pszAddress, "127.0.0.1") != 0) // not a bot connecting
 		{
-			if (gBotGlobals.m_iMinBots != -1)
+			if (gBotGlobals.m_iMinBots != -1 && gBotGlobals.m_iMaxBots != -1) // CHANGE 59: max_bots -1 is "no removing" here too
 			{
 				const int iNumPlayerCheck = UTIL_GetNumClients(true) + 1 + gBotGlobals.GetNumJoiningClients();
 

@@ -4112,10 +4112,7 @@ public:
 		pev->button |= IN_ALT1;
 	}
 
-	void Reload() const
-	{
-		pev->button |= IN_RELOAD;
-	}
+	bool Reload() const;   // presses the reload key; false when what the bot holds has none (CHANGE 57)
 
 	// -------------------------------------------------------
 	// Bot Conditions

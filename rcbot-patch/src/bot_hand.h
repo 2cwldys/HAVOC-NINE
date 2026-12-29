@@ -18,7 +18,7 @@ namespace hand
 	constexpr float BARE_FIGHT = 1.0f;   // the same with an enemy in sight
 
 	// the game's weapon ids (reTS, ts_weapon_info.h)
-	constexpr int NO_WEAPON = 0, FRAG = 24, KNIFE = 25, KATANA = 34, SEAL_KNIFE = 35;
+	constexpr int NO_WEAPON = 0, FRAG = 24, KNIFE = 25, KATANA = 34, SEAL_KNIFE = 35, FLASHLIGHT = 46;
 
 	// A gun: not hands, the grenade, a blade, the flag, a rocket launcher (CHANGE 13 and 39 see to those), the mining laser or a tool.
 	inline bool isGun(const int t)
@@ -40,6 +40,13 @@ namespace hand
 		int reserve = 0;
 		bool reloading = false;
 	};
+
+	// Whether the reload key reloads what is in the hand (CHANGE 57). With bare hands and with a blade it is the block, and there is nothing to load
+	// in a grenade or the held flashlight. A hand that could not be read: as before.
+	inline bool reloads(const Read& r)
+	{
+		return !r.ok || (r.type != NO_WEAPON && r.type != FRAG && r.type != KNIFE && r.type != KATANA && r.type != SEAL_KNIFE && r.type != FLASHLIGHT);
+	}
 
 	// no round in the gun and none to load
 	inline bool spent(const Read& r)
