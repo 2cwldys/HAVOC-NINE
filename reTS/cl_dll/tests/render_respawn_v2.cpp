@@ -43,7 +43,7 @@ int main(int argc, char** argv)
 		Msg zones;
 		zones.B(OP_SPAWNS).B(3).B(103).B(K_ZONE).B(SP_OPEN).B('C').S("Ridge").B(104).B(K_ZONE_FRESH).B(SP_CLOSED).B('D').S("").B(105).B(K_ZONE_TAKEN).B(SP_CLOSED).B('E').S("");
 		Check(ParseSpawns(zones.b, zones.n, z) && z.num == 3 && z.pt[0].handle == 103 && z.pt[2].kind == K_ZONE_TAKEN, "held zones parse");
-		Check(!strcmp(KindName(K_ZONE), "Held zone") && !strcmp(KindName(K_ZONE_TAKEN), "Held zone") && !strcmp(KindName(3), "Vehicle") && !strcmp(KindName(9), "Spawn point"), "their names");
+		Check(!strcmp(KindName(K_ZONE), "Held zone") && !strcmp(KindName(K_ZONE_TAKEN), "Held zone") && !strcmp(KindName(3), "Vehicle") && !strcmp(KindName(K_SQUAD), "Squad") && !strcmp(KindName(9), "Spawn point"), "their names");
 	}
 	Msg many;
 	many.B(OP_SPAWNS).B(9);

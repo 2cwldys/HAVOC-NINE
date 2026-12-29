@@ -106,6 +106,16 @@ test("a doorway has a wall on both sides", () => {
   assert.equal(R.St_PartyNarrow(10, -1), false, "along one wall");
 });
 
+test("which bot of his squad a leader comes back beside", () => {
+  const before = (...a) => !!R.St_PartyBackBefore(...a);
+  assert.equal(before(R.ST_PBK_FIRE, 9000, R.ST_PBK_NONE, -1), true, "the first one");
+  assert.equal(before(R.ST_PBK_FIRE, 9000, R.ST_PBK_DOWN, -1), true, "a living one before the dead");
+  assert.equal(before(R.ST_PBK_OPEN, 9000, R.ST_PBK_FOE, 100), true, "one that can take him, however far");
+  assert.equal(before(R.ST_PBK_ZONE, 100, R.ST_PBK_OPEN, 9000), false);
+  assert.equal(before(R.ST_PBK_OPEN, 100, R.ST_PBK_OPEN, 200), true, "the nearest to the order or the front");
+  assert.equal(before(R.ST_PBK_OPEN, 200, R.ST_PBK_OPEN, 200), false);
+});
+
 test("when a man comes back beside his leader", () => {
   const back = (o) => { const v = { alive: true, fire: 60, foe: -1, zone: false, base: -1, room: true, ...o }; return R.St_PartyBack(v.alive, v.fire, v.foe, v.zone, v.base, v.room); };
   assert.equal(back({}), R.ST_PBK_OPEN);

@@ -94,7 +94,7 @@ stock bool:St_PartyBotFree(bool:alive, bool:same_side, bool:seated, bool:busy, b
 
 /* ---- coming back at the leader -------------------------------------------------------------------------------------------------- */
 
-#define ST_PBK_NONE   0    // never now: no leader, himself, a bot, the switch off
+#define ST_PBK_NONE   0    // never now: no squad, nobody else in it, a bot, the switch off
 #define ST_PBK_OPEN   1
 #define ST_PBK_DOWN   2    // the leader is dead
 #define ST_PBK_FIRE   3    // he was hit, or shot at an enemy, a moment ago
@@ -135,6 +135,20 @@ stock St_PartyBack(bool:alive, fire, foe, bool:zone, base, bool:room)
 		return ST_PBK_FIRE;
 	}
 	return room ? ST_PBK_OPEN : ST_PBK_ROOM;
+}
+
+/// Whether a living bot (why, far from the order or the front) is taken for its squad's card before the one there is (0 and down: none lives).
+stock bool:St_PartyBackBefore(why, far, best, near)
+{
+	if (best == ST_PBK_NONE || best == ST_PBK_DOWN)
+	{
+		return true;
+	}
+	if ((why == ST_PBK_OPEN) != (best == ST_PBK_OPEN))
+	{
+		return why == ST_PBK_OPEN;
+	}
+	return far < near;
 }
 
 /* ---- the leader's order ---------------------------------------------------------------------------------------------------------- */

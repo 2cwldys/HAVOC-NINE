@@ -3035,8 +3035,10 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
                                             nobody taking it and no enemy within 2000 (St_ZoneSpawnWhy, the
                                             rule the AI-led bots have, 3.8); only while a ready barracks of
                                             the side has supplies.
-  His squad's leader       that squad's     st_party_back 1 (14.17): beside him, or in a free seat of his vehicle,
+  His squad's leader       that squad's     st_party_back 2 (14.17): beside him, or in a free seat of his vehicle,
                            people           while it is quiet about him; paid like a held zone.
+  A bot of his squad       that squad's     st_party_back 2: the same, beside one bot of it.
+                           leader
 
 11.3 Choosing where (SETTLED: the player picks before respawning)
   * At death, the SPAWN AND LOADOUT SCREEN opens. This is one H9 VGUI window: the kit on one side (10.1),
@@ -3633,12 +3635,15 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     NEARBY AI menu (15.8), .party attack, .party defend, .party go, or st_party_do on a key. His bots on foot do it, each at a spot of its own; an enemy
     building he looks at is attacked itself. Attack and go end 12 seconds after the last bot is there, or after two minutes; a defence stands
     until .party back ("Squad: back to me"). A bot that takes a dead one's place gets the order too, and his own death does not end it. Another leader ends it.
-  * COMING BACK AT THE LEADER (st_party_back 1; not run in a game yet): a person of a squad another person leads has him on the respawn cards and the
+  * COMING BACK AT THE LEADER (st_party_back 1 or 2; not run in a game yet): a person of a squad another person leads has him on the respawn cards and the
     Spawn tab. He is taken when the leader is alive, on the ground or in a vehicle with a free seat, was not hit and shot at no enemy for 6
     seconds, has no enemy player or soldier within 1200, stands in no zone that is neutral, the enemy's or being taken, and is 4000 or more from an enemy base
     or barracks (St_PartyBack, St_PBK_*). Shut, the card says why; the pick stays, and until it opens he comes back at the point nearest the
     front. The ready barracks with supplies nearest the leader pays, in the same wave. What counts is the moment he comes in. Handle
-    ST_SPAWN_LEADER (200). Never for bots, nor for one who leads: alone with bots he is the leader himself.
+    ST_SPAWN_LEADER (200). Never for bots.
+  * AT A BOT OF HIS SQUAD (st_party_back 2, the default; not run in a game yet): one who leads has one card, "Squad", by the same rules, price and wave: of
+    his living bots that can take him the one nearest the squad's order, without an order nearest the front. All dead: shut until one lives. The
+    server's log says at a match's end how often a side's people came back at a point, a zone, their leader and a bot of their squad.
   * AI match umpires (st_aitest) are in no squad and lead none.
   * ON THE SCREEN: the others of his squad have a purple chevron over them on the radar and both maps, bots too, on foot (one in a vehicle is the
     vehicle's mark). The order's place is a purple mark on the world, the radar and the maps, for the squad alone. client.dll h9_strategy_calc.h
@@ -5017,7 +5022,7 @@ countdown.
   st_party_bots                1      bots fill the places people leave free                                      live
   st_party_share               50     percent of a side's bots all its squads may have together                   live
   st_party_order               1      a leader sends his squad where he looks: attack, defend, go (14.17)         not run
-  st_party_back                1      a person may come back beside his squad's leader (14.17)                    not run
+  st_party_back                2      coming back at 1 the squad's leader, 2 also a squad bot                     not run
   st_duty                      1      bot Medics go to the wounded, bot Engineers to what is damaged (14.14)       live
   st_duty_scout                1      with st_duty 1: bot Recons scout (14.14)                                     live
   st_duty_lay                  1      with st_duty 1: bot Engineers lay mines and stand sentries (14.14)           live

@@ -15,6 +15,8 @@
  * there does it st_seats' way: where it stops, or at his T), those without one stay near it; more than 3000
  * away they are the commander's until he is on foot again. An order of his own (Nearby AI) stands before all this. When he comes back from
  * the dead, those far from him give their places to nearer ones.
+ * COMING BACK. A dead person may come back beside the person who leads his squad, or, when he leads it himself, beside one bot of it
+ * (st_party_back; back_why has the rules).
  * A PLAYER'S ORDER WINS: a bot with another player's order or behind an Officer (.follow) leaves the squad and is not taken.
  *
  * ONLY IN STRATEGY. With ts_strategy missing the native filter lets it load and it does nothing; without st_units or st_seats it does what
@@ -117,7 +119,7 @@ public plugin_init()
 	g_cv_bots  = register_cvar("st_party_bots",  "1");    // 1: bots fill the places people leave free; 0: people only
 	g_cv_share = register_cvar("st_party_share", "50");   // percent of a side's bots all its squads may have together (0 to 100)
 	g_cv_order = register_cvar("st_party_order", "1");    // 1: a leader sends his squad: attack, defend or go where he looks; 0: they only follow
-	g_cv_back  = register_cvar("st_party_back",  "1");    // 1: a person may come back beside his squad's leader; 0: never
+	g_cv_back  = register_cvar("st_party_back",  "2");    // a person may come back 1: beside his squad's leader, 2: a leader also beside a bot of his squad; 0: never
 	register_clcmd("say", "cmd_say");
 	register_clcmd("say_team", "cmd_say");
 	register_clcmd("st_party_do", "cmd_party", 0, "[leave | join <n> | lead | attack | defend | go | back] - STRATEGY: your squad, and the leader's order where he looks");
@@ -189,6 +191,7 @@ put_out(id)
 	}
 	g_has[id] = false;
 	g_lent[id] = false;
+	g_hp[id] = 0.0;
 	g_party[id] = 0;
 	g_side[id] = 0;
 	g_since[id] = 0;
@@ -435,6 +438,19 @@ public think()
 	}
 	for (new i = 1; i <= g_maxplayers; i++)
 	{
+		if (g_party[i] && is_user_bot(i))
+		{
+			if (!is_user_alive(i))
+			{
+				g_hp[i] = 0.0;
+			}
+			else if (get_pcvar_num(g_cv_back) > 1)
+			{
+				look_foe(i);   // whether it is in a fight: its leader may want to come back beside it
+				look_hurt(i);
+			}
+			continue;
+		}
 		if (!g_party[i] || g_lead[g_side[i]][g_party[i]] != i)
 		{
 			continue;
@@ -481,7 +497,7 @@ come_back(lead)
 	fill_side(g_side[lead]);
 }
 
-/// Whom the leader shoots at: what stands at the end of his gun, a man, a soldier, a vehicle or a building of the enemy's.
+/// Whom he shoots at: what stands at the end of his gun, a man, a soldier, a vehicle or a building of the enemy's.
 look_foe(lead)
 {
 	new Float:now = get_gametime();
@@ -518,7 +534,7 @@ look_foe(lead)
 	}
 }
 
-/// Whether the leader is under fire: his health or his vehicle's fell since the last look, or he shoots at an enemy.
+/// Whether he (a leader, or a bot of a squad) is under fire: his health or his vehicle's fell since the last look, or he shoots at an enemy.
 look_hurt(lead)
 {
 	new seat, veh = st_vehicle_seat(lead, seat), Float:hp, Float:now = get_gametime();
@@ -545,15 +561,78 @@ look_hurt(lead)
 	}
 }
 
-/// Whether a person may come back beside his leader now: ST_PBK_*, by where everybody really is.
+/// Whether a person may come back at his squad now: ST_PBK_*. lead: beside whom, the person who leads it, or a bot of it when he leads it himself.
 back_why(id, &lead)
 {
 	new side = g_side[id], p = g_party[id];
 	lead = p ? g_lead[side][p] : 0;
-	if (!active() || !get_pcvar_num(g_cv_back) || !lead || lead == id || !is_person(id) || st_side(id) != side || st_phase() != ST_PHASE_PLAY)
+	if (!active() || get_pcvar_num(g_cv_back) < 1 || !lead || !is_person(id) || st_side(id) != side || st_phase() != ST_PHASE_PLAY)
 	{
 		return ST_PBK_NONE;
 	}
+	if (lead == id)
+	{
+		return get_pcvar_num(g_cv_back) > 1 ? back_bot(side, p, lead) : ST_PBK_NONE;
+	}
+	return back_at(side, lead);
+}
+
+/// The one bot of a squad its leader may come back beside: of those who can take him, the nearest to the squad's order, without one the
+/// nearest to the front (a zone that is not the side's). When none can, the nearest one's reason; all dead: ST_PBK_DOWN; no bots: ST_PBK_NONE.
+back_bot(side, p, &lead)
+{
+	new best = ST_PBK_NONE, near = -1;
+	lead = 0;
+	for (new b = 1; b <= g_maxplayers; b++)
+	{
+		if (g_party[b] != p || g_side[b] != side || !is_user_bot(b))
+		{
+			continue;
+		}
+		if (!is_user_alive(b))
+		{
+			if (!lead)
+			{
+				lead = b;
+				best = ST_PBK_DOWN;
+			}
+			continue;
+		}
+		new why = back_at(side, b), far = ahead(b, side, p);
+		if (St_PartyBackBefore(why, far, best, near))
+		{
+			lead = b;
+			best = why;
+			near = far;
+		}
+	}
+	return best;
+}
+
+/// How far a bot is from the place of its squad's order, or from the front.
+ahead(b, side, p)
+{
+	new Float:me[3], Float:o[3], far = -1;
+	pev(b, pev_origin, me);
+	if (g_ord[side][p])
+	{
+		nearer(far, me, g_ord_at[side][p]);
+		return far;
+	}
+	for (new z = 1; z <= st_zone_count(); z++)
+	{
+		new name[2], Float:rad, Float:high, zb, start;
+		if (st_zone_owner(z) != side && st_zone_info(z, name, charsmax(name), o, rad, high, zb, start))
+		{
+			nearer(far, me, o);
+		}
+	}
+	return far;
+}
+
+/// Whether somebody of a squad can take a man beside him now, by where everybody really is.
+back_at(side, lead)
+{
 	if (!is_user_alive(lead))
 	{
 		return ST_PBK_DOWN;
@@ -612,7 +691,7 @@ back_why(id, &lead)
 		new h = st_vehicle_of(veh), ent, type, vs, bool:up, crew, Float:hp, Float:most, taken = 0;
 		if (h && st_vehicle_info(h, ent, type, vs, up, crew, hp, most) && up && type > 0 && type < sizeof g_seats)
 		{
-			for (new k = 1; k < g_seats[type]; k++)   // the wheel is the leader's, or nobody's to give
+			for (new k = 1; k < g_seats[type]; k++)   // the wheel is his, or nobody's to give
 			{
 				taken += (crew >> k) & 1;
 			}

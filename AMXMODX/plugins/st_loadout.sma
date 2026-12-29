@@ -1861,7 +1861,7 @@ keep_spawn(id, side)
 		new lead, why = st_party_back(id, lead);
 		if (why == ST_PBK_NONE)
 		{
-			g_last_pick[id] = 0;   // no leader of his now
+			g_last_pick[id] = 0;   // nobody to come back to now
 		}
 		else if (why == ST_PBK_OPEN)
 		{
@@ -1870,13 +1870,13 @@ keep_spawn(id, side)
 		}
 		else
 		{
-			// the pick stays, as a zone's does: the front's point until the leader is free again
+			// the pick stays, as a zone's does: the front's point until he can be taken there again
 			if (!g_shut_told[id])
 			{
 				g_shut_told[id] = true;
 				new text[24];
-				back_text(why, text, charsmax(text));
-				st_notify(id, ST_NK_RESPAWN, ST_NL_WARN | ST_NF_PERSONAL, 0, "Not at your leader yet", "", "%s. Until he can take you, you respawn at the point nearest the front.", text);
+				back_text(why, text, charsmax(text), is_user_bot(lead) != 0);
+				st_notify(id, ST_NK_RESPAWN, ST_NL_WARN | ST_NF_PERSONAL, 0, "Not at your squad yet", "", "%s. Until it can take you, you respawn at the point nearest the front.", text);
 			}
 		}
 	}
@@ -1965,19 +1965,19 @@ pick_spawn(id, h)
 	}
 }
 
-/// Why nobody comes back beside the leader now, as the card and the tab say it; "" while he may.
-back_text(why, out[], len)
+/// Why nobody comes back beside the leader (squad: a bot of his squad) now, as the card and the tab say it; "" while he may.
+back_text(why, out[], len, bool:squad = false)
 {
 	switch (why)
 	{
 		case ST_PBK_OPEN: out[0] = EOS;
-		case ST_PBK_DOWN: copy(out, len, "He is down");
+		case ST_PBK_DOWN: copy(out, len, squad ? "All are down" : "He is down");
 		case ST_PBK_FIRE: copy(out, len, "Under fire");
 		case ST_PBK_FOE: copy(out, len, "Enemy near");
 		case ST_PBK_ZONE: copy(out, len, "In a contested zone");
 		case ST_PBK_BASE: copy(out, len, "At an enemy base");
-		case ST_PBK_ROOM: copy(out, len, "No room by him");
-		default: copy(out, len, "No leader");
+		case ST_PBK_ROOM: copy(out, len, squad ? "No room by them" : "No room by him");
+		default: copy(out, len, "No squad");
 	}
 }
 
@@ -2052,7 +2052,7 @@ spawn_name(h, out[], len)
 {
 	if (h == ST_SPAWN_LEADER)
 	{
-		copy(out, len, "your squad's leader");
+		copy(out, len, "your squad");
 		return;
 	}
 	new s, kind, bool:ready, Float:org[3];
@@ -3272,8 +3272,8 @@ menu_spawns(id)
 		{
 			new name[32], text[24];
 			get_user_name(lead, name, charsmax(name));
-			formatex(where, charsmax(where), "Squad leader (%.12s)", name);
-			back_text(back, text, charsmax(text));
+			formatex(where, charsmax(where), is_user_bot(lead) ? "Squad (%.16s)" : "Squad leader (%.12s)", name);
+			back_text(back, text, charsmax(text), is_user_bot(lead) != 0);
 			formatex(action, charsmax(action), "sp%d", ST_SPAWN_LEADER);
 			st_menu_row((text[0] ? 0 : STM_ON) | (chosen == ST_SPAWN_LEADER ? STM_SEL : 0), where, text[0] ? text : (chosen == ST_SPAWN_LEADER ? "yours" : ""),
 				"Beside him, or in a free seat of his vehicle, while it is quiet about him.", action);
@@ -3499,14 +3499,14 @@ send_respawn(id)
 	{
 		if (pt[i] == ST_SPAWN_LEADER)
 		{
-			// kind 7: its words are the leader's name while it is open, else why not
-			back_text(back, where, 20);
+			// kind 7 the leader, 8 a bot of his own squad: its words are the name while it is open, else why not
+			back_text(back, where, 20, is_user_bot(lead) != 0);
 			if (!where[0])
 			{
 				get_user_name(lead, where, 16);
 			}
 			write_byte(pt[i]);
-			write_byte(7);
+			write_byte(is_user_bot(lead) ? 8 : 7);
 			write_byte(back == ST_PBK_OPEN ? 0 : 3);
 			write_byte(0);
 			write_string(where);

@@ -25,7 +25,7 @@ namespace h9respawn
 const int OP_SPAWN = 7, OP_SPAWNS = 8;
 const int MAX_POINTS = 8;    // cards 2 to 9
 const float STALE = 3.0f;    // seconds without a message before the cards go
-enum { K_ZONE = 4, K_ZONE_FRESH = 5, K_ZONE_TAKEN = 6, K_LEADER = 7 };
+enum { K_ZONE = 4, K_ZONE_FRESH = 5, K_ZONE_TAKEN = 6, K_LEADER = 7, K_SQUAD = 8 };
 enum { SP_OPEN = 0, SP_NOT_READY = 1, SP_ENEMY = 2, SP_CLOSED = 3 };
 
 struct Point
@@ -96,8 +96,8 @@ inline bool ParseSpawns(const void* buf, int size, Info& io)
 	return true;
 }
 
-inline const char* KindName(int k) { return k == 1 ? "Barracks" : (k == 2 ? "Radio" : (k == 3 ? "Vehicle" : (k >= K_ZONE && k <= K_ZONE_TAKEN ? "Held zone" : k == K_LEADER ? "Squad leader" : "Spawn point"))); }
-inline const char* KindIcon(int k) { return k == 1 ? "barracks" : (k == 2 ? "radio" : (k == 3 ? "vehicles" : (k >= K_ZONE && k <= K_ZONE_TAKEN ? "zone" : k == K_LEADER ? "person" : "spawn"))); }
+inline const char* KindName(int k) { return k == 1 ? "Barracks" : (k == 2 ? "Radio" : (k == 3 ? "Vehicle" : (k >= K_ZONE && k <= K_ZONE_TAKEN ? "Held zone" : k == K_LEADER ? "Squad leader" : k == K_SQUAD ? "Squad" : "Spawn point"))); }
+inline const char* KindIcon(int k) { return k == 1 ? "barracks" : (k == 2 ? "radio" : (k == 3 ? "vehicles" : (k >= K_ZONE && k <= K_ZONE_TAKEN ? "zone" : k == K_LEADER || k == K_SQUAD ? "person" : "spawn"))); }
 
 struct Model
 {
@@ -286,7 +286,7 @@ struct Painter
 			else
 				snprintf(at, sizeof(at), "point %d", p->handle);
 			static const char* const why[4] = {"", "not ready", "enemy near", "closed"};
-			if (p->kind == K_LEADER)
+			if (p->kind == K_LEADER || p->kind == K_SQUAD)
 				snprintf(sub, sizeof(sub), "%s", p->zone); // his name, or why not
 			else if (off)
 				snprintf(sub, sizeof(sub), "%s: %s", at, p->kind == K_ZONE_FRESH ? "just taken" : p->kind == K_ZONE_TAKEN ? "being taken" : why[p->state & 3]);
