@@ -311,6 +311,13 @@ void CH9Vehicle::AirAnimate(float dt)
 {
 	const Type& t = T();
 	const float rotor = m_air.b.rotor;
+	if (m_iType == TYPE_VTOL) // the fans' tilt, as the flight has it
+	{
+		const h9heli::Spec& s = h9heli::SpecOf(m_iType);
+		const float tilt = m_air.b.grounded ? 0 : h9heli::TiltOf(s, m_air.b.pitch, h9heli::SpeedAhead(m_air.b));
+		const float share = Clamp((tilt * VTOL_TILT_SHOWN - VTOL_TILT_LO) / (VTOL_TILT_HI - VTOL_TILT_LO), 0, 1);
+		pev->controller[0] = pev->controller[1] = (byte)(share * 255 + 0.5f);
+	}
 	const int want = rotor > 0.01f && t.seqDrive >= 0 ? t.seqDrive : t.seqIdle;
 	const int rate = want == t.seqDrive ? (int)(Clamp(rotor, 0.0625f, 1) * 16 + 0.5f) : 0;
 	if (want >= 0 && (pev->sequence != want || rate != m_air.rate))

@@ -372,7 +372,7 @@ static void TestTowns()
 				continue;
 			map.Add4(x - w / 2, y - l / 2, x + w / 2, y + l / 2, h);
 		}
-		Flyer f(&map, "towns", Make(0, 0, 1), R(0, 360), town & 1 ? h9veh::TYPE_GUNSHIP : h9veh::TYPE_HELI);
+		Flyer f(&map, "towns", Make(0, 0, 1), R(0, 360), town % 3 == 1 ? h9veh::TYPE_GUNSHIP : (town % 3 == 2 ? h9veh::TYPE_VTOL : h9veh::TYPE_HELI));
 		const float a = R(0, 6.28f), r = R(3000, 7500);
 		FlyTo(f.p, FLY_LAND, Make(cosf(a) * r, sinf(a) * r, 0), 0, 1, 1200, false, true);
 		f.Run(120);
@@ -415,11 +415,13 @@ int main(int argc, char** argv)
 	g_log = argc > 1 && !strcmp(argv[1], "log");
 	TestTrip(h9veh::TYPE_HELI, 0.02f, "transport trip");
 	TestTrip(h9veh::TYPE_GUNSHIP, 0.02f, "gunship trip");
+	TestTrip(h9veh::TYPE_VTOL, 0.02f, "VTOL trip");
 	TestTrip(h9veh::TYPE_HELI, 0.05f, "trip at 20 Hz");
 	TestDetour();
 	TestSpot();
 	TestPadTaken();
 	TestCircle(h9veh::TYPE_GUNSHIP, "gunship circle");
+	TestCircle(h9veh::TYPE_VTOL, "VTOL circle");
 	TestCircle(h9veh::TYPE_HELI, "transport circle");
 	TestTwo();
 	TestTowns();

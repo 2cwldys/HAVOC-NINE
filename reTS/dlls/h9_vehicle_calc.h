@@ -107,6 +107,7 @@ enum
 	TYPE_WALKER,  // no row (HasRow): the Mech walker's pilot is a player wearing the Mech (st_mech.amxx; STRATEGY.txt 8.5); st_api.inc's number
 	TYPE_GUNSHIP, // the armed helicopter (8.16)
 	TYPE_SUPPLY,  // the supply lorry (st_supply.amxx): what it carries shows on its bed
+	TYPE_VTOL,    // the VTOL gunship (8.11.9): two tilting fans, a pilot and a gunner
 	TYPE_COUNT
 };
 enum
@@ -881,6 +882,42 @@ inline Type MakeGunship()
 	return t;
 }
 
+// The VTOL gunship (8.11.9): a pilot with rocket pods, a gunner ahead of and below him with the cannon under the nose; quicker and thinner than the
+// gunship. Its flight is h9_heli_move.h's VtolSpec; the fans' tilt goes to the clients in controllers 0 and 1 (VTOL_TILT_LO, _HI). Its model:
+// export-weapons/strategy/vehicles/vtol (README.txt).
+const float VTOL_TILT_LO = -20, VTOL_TILT_HI = 90, VTOL_TILT_SHOWN = 1.45f; // (drawn further over than they pull, so that it is seen)
+inline Type MakeVtol()
+{
+	Type t = MakeHeli();
+	t.classname = "h9_veh_vtol";
+	t.title = "VTOL Gunship";
+	t.model = "models/h9/strategy/st_vtol.mdl";
+	t.wreck = "models/h9/strategy/st_vtol_wreck.mdl";
+	t.mass = 6;
+	t.chassisTop = 1550;
+	t.length = 320;
+	t.width = 150; // the hull, the pods and the wings to the ducts
+	t.height = 124;
+	t.hull = 1300;
+	t.plates[0] = 2, t.plates[1] = 1, t.plates[2] = 1;
+	t.bulletScale = 0.10f;
+	t.heatOut = 14;
+	t.turretPivot = t.gunPivot = Make(0, 0, 88);
+	t.nWeapons = 2;
+	t.weapons[0] = Wpn("Rocket Pods", WPN_CANNON, ON_HULL, Make(75, 0, 42), 150, 200, 8.0f, 0.02f, 2400, 0.08f, 0);
+	t.weapons[0].ammo = 24, t.weapons[0].heat = 30, t.weapons[0].salvo = 8, t.weapons[0].apart = 40;
+	t.weapons[1] = Wpn("Nose Cannon", WPN_CANNON, ON_HULL, Make(166, 0, 20.5f), 70, 90, 0.3f, 0.008f, 4500, 0.1f, 0);
+	t.weapons[1].ammo = 150, t.weapons[1].heat = 5;
+	t.nSeats = 2;
+	t.seats[0] = SeatOf("Pilot", ROLE_DRIVER, ON_HULL, Make(49, 0, 87), Make(43, 0, 58), false, 0, -25, 12);
+	t.seats[0].yawMax = 10;
+	t.seats[1] = SeatOf("Gunner", ROLE_COMMANDER, ON_HULL, Make(93, 0, 74), Make(87, 0, 45), false, 1, -50, 5);
+	t.seats[1].yawMax = 90;
+	t.fx[0].at = Make(-40, 17, 109), t.fx[1].at = Make(-40, -17, 109), t.fx[2].at = Make(-130, 0, 88), t.fx[3].at = Make(0, 101, 88);
+	t.sndIdle = t.sndRev = t.sndMove = "h9/vehicles/vtol_fans.wav";
+	return t;
+}
+
 // The supply lorry (st_supply.amxx): the truck's chassis, unarmed, a driver and one passenger. The plugin puts what is on its bed in pev
 // fuser4 (0 empty to 3 full) and the entity shows it as its body. A game folder without its model shows the truck's.
 const int SUPPLY_LOADS = 3;
@@ -925,7 +962,7 @@ inline int SupplyBody(float load) { return load > 0 ? (load < SUPPLY_LOADS ? (in
 // The row of a type (TYPE_TANK ..); type 0 or one out of range is the tank's, so a caller never reads past the table.
 inline const Type& TypeOf(int type)
 {
-	static const Type s_types[TYPE_COUNT] = {MakeTank(), MakeTank(), MakeApc(), MakeTruck(), MakeBuggy(), MakeArty(), MakeHeli(), MakeTank(), MakeGunship(), MakeSupply()};
+	static const Type s_types[TYPE_COUNT] = {MakeTank(), MakeTank(), MakeApc(), MakeTruck(), MakeBuggy(), MakeArty(), MakeHeli(), MakeTank(), MakeGunship(), MakeSupply(), MakeVtol()};
 	return s_types[type > TYPE_NONE && type < TYPE_COUNT ? type : TYPE_TANK];
 }
 
@@ -983,6 +1020,12 @@ inline bool MountOf(int type, int slot, Mount& m)
 		return true;
 	}
 	if (type == TYPE_GUNSHIP && slot >= 0 && slot < 3) // the pilot's pods, the gunner's under the nose, the doors' (a pair: MountWeapons)
+	{
+		m.on = ON_HULL, m.muzzle = t.weapons[slot].muzzle, m.seat = slot;
+		m.pitchMin = t.seats[slot].pitchMin, m.pitchMax = t.seats[slot].pitchMax;
+		return true;
+	}
+	if (type == TYPE_VTOL && slot >= 0 && slot < 2) // the pilot's pods, the gunner's under the nose
 	{
 		m.on = ON_HULL, m.muzzle = t.weapons[slot].muzzle, m.seat = slot;
 		m.pitchMin = t.seats[slot].pitchMin, m.pitchMax = t.seats[slot].pitchMax;
@@ -1068,7 +1111,9 @@ inline bool MountWeapons(Type& t, int type, const int w[MOUNT_SLOTS])
 			t.seats[m.seat].weapon = t.nWeapons;
 			t.seats[m.seat].pitchMin = m.pitchMin, t.seats[m.seat].pitchMax = m.pitchMax;
 		}
-		if (type == TYPE_GUNSHIP && s == 0 && !own && t.weapons[t.nWeapons].salvo > 1) // a pod under each wing: twice the salvo
+		if (type == TYPE_VTOL && s == 1 && w[s] == WP_LCANNON) // it fires quickly under this nose
+			t.weapons[t.nWeapons] = row.weapons[1];
+		if ((type == TYPE_GUNSHIP || type == TYPE_VTOL) && s == 0 && !own && t.weapons[t.nWeapons].salvo > 1) // a pod under each wing: twice the salvo
 			t.weapons[t.nWeapons].salvo = 8, t.weapons[t.nWeapons].interval = 8, t.weapons[t.nWeapons].apart = row.weapons[0].apart;
 		t.nWeapons++;
 		if (type == TYPE_GUNSHIP && s == 2 && t.nWeapons < MAX_VEH_WEAPONS) // the other door's
@@ -1107,7 +1152,7 @@ inline int TypeByName(const char* name)
 {
 	if (!name || !*name)
 		return TYPE_NONE;
-	static const char* const names[TYPE_COUNT] = {"", "tank", "apc", "truck", "buggy", "arty", "heli", "-", "gunship", "supply"};
+	static const char* const names[TYPE_COUNT] = {"", "tank", "apc", "truck", "buggy", "arty", "heli", "-", "gunship", "supply", "vtol"};
 	for (int i = TYPE_NONE + 1; i < TYPE_COUNT; i++)
 	{
 		const char *a = name, *b = names[i];
@@ -1778,6 +1823,7 @@ inline const Swivel* SwivelOf(int type, int seat)
 		{TYPE_HELI, 2, ON_HULL, 0, 1, 90, {20, 26.5f, 54}, {20, 26.5f, 54}, 52, -65, 65, -50, 30},
 		{TYPE_HELI, 3, ON_HULL, 2, 3, -90, {20, -26.5f, 54}, {20, -26.5f, 54}, 52, -65, 65, -50, 30},
 #endif
+		{TYPE_VTOL, 1, ON_HULL, -1, -1, 0, {126, 0, 27}, {126, 0, 20.5f}, 90, -90, 90, -50, 5},
 		{TYPE_GUNSHIP, 1, ON_HULL, -1, -1, 0, {120, 0, 29}, {120, 0, 20.5f}, 90, -90, 90, -50, 5},
 		{TYPE_GUNSHIP, 2, ON_HULL, 0, 1, 90, {16, 26.5f, 54}, {16, 26.5f, 54}, 60, -65, 65, -50, 30},
 		{TYPE_GUNSHIP, 3, ON_HULL, 2, 3, -90, {16, -26.5f, 54}, {16, -26.5f, 54}, 60, -65, 65, -50, 30},

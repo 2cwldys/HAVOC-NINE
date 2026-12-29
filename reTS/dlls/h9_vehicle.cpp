@@ -925,6 +925,7 @@ LINK_ENTITY_TO_CLASS(h9_veh_buggy, CH9Vehicle);
 LINK_ENTITY_TO_CLASS(h9_veh_arty, CH9Vehicle);
 LINK_ENTITY_TO_CLASS(h9_veh_heli, CH9Vehicle);
 LINK_ENTITY_TO_CLASS(h9_veh_gunship, CH9Vehicle);
+LINK_ENTITY_TO_CLASS(h9_veh_vtol, CH9Vehicle);
 LINK_ENTITY_TO_CLASS(h9_veh_supply, CH9Vehicle);
 
 static CH9Vehicle* VehicleOf(CBaseEntity* pEntity)

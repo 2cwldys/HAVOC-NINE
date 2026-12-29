@@ -139,7 +139,7 @@ inline const char* BuildingName(int kind)
 }
 inline const char* VehicleName(int type)
 {
-	static const char* const name[] = {"Vehicle", "Tank", "APC", "Command Truck", "Buggy", "Artillery", "Helicopter", "Mech Walker", "Gunship", "Supply Truck"};
+	static const char* const name[] = {"Vehicle", "Tank", "APC", "Command Truck", "Buggy", "Artillery", "Helicopter", "Mech Walker", "Gunship", "Supply Truck", "VTOL Gunship"};
 	return type >= 1 && type < (int)(sizeof(name) / sizeof(name[0])) ? name[type] : name[0];
 }
 

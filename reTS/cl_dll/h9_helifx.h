@@ -9,6 +9,6 @@ struct cl_entity_s;
 
 void H9HeliFx_Init();
 void H9HeliFx_VidInit();
-// From H9Veh_NoteEntity: a helicopter in view, drawn there. gunship: its own places and voices. inside: he sits in it. blades: its rotor's loop
-void H9HeliFx_Note(const struct cl_entity_s* ent, bool gunship, const float origin[3], const float angles[3], bool inside, const char* blades);
+// From H9Veh_NoteEntity: a helicopter in view, drawn there. type: TYPE_*, its own places and voices. inside: he sits in it. blades: its rotor's loop
+void H9HeliFx_Note(const struct cl_entity_s* ent, int type, const float origin[3], const float angles[3], bool inside, const char* blades);
 void H9HeliFx_Frame(); // once a frame: one that is gone falls silent

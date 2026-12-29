@@ -127,6 +127,14 @@ struct Spec
 	// the map's fence (Env): the most it flies toward it is this much of the room left, a second, so that it slows and stops at it;
 	// past it, it is brought back the same way
 	float fenceGain = 0.6f;
+	// two fans that tilt (8.11.9): the lift's axis leans ahead of the body by TiltOf, a share of what the body's own nose does, more the faster
+	// it flies; its wings carry some of it then. All 0 a helicopter, whose disc is fixed to the body.
+	bool fans = false;
+	float fanSlow = 0, fanFast = 0; // degrees with the nose down as far as W takes it: from a stand, and at wingFull
+	float fanBack = 0;              // with it up as far as S does
+	float wingShare = 0;            // of its weight, on the wings at wingFull and over (half of it with duck held: it lets go of them)
+	float wingFull = 900.0f;        // this fast along its nose
+	float liftLeast = 0.5f;         // the assist never counts on less of the lift going straight up than this
 	int type = TYPE_HELI;          // whose row (h9_vehicle_calc.h) its hull is
 };
 
@@ -140,10 +148,47 @@ inline Spec GunshipSpec()
 	s.tiltForward = 28.0f, s.tiltSide = 28.0f;
 	return s;
 }
+// The VTOL gunship (8.11.9): it hovers on its two fans and flies on its wings, level where a helicopter puts its nose down. Quicker than the
+// gunship ahead, no better than it to the sides; it strikes with its ducts, not with a disc.
+inline Spec VtolSpec()
+{
+	Spec s;
+	s.type = TYPE_VTOL;
+	s.hoverCollective = 0.52f;
+	s.fans = true;
+	s.fanSlow = 20.0f, s.fanFast = 49.0f, s.fanBack = 3.0f;
+	s.wingShare = 0.62f, s.wingFull = 850.0f;
+	s.liftLeast = 0.25f;
+	s.tiltForward = 11.0f, s.tiltBack = 12.0f, s.tiltSide = 30.0f;
+	s.brakeLean = 0.05f;
+	s.attitude = 4.6f;
+	s.yawFollow = 4.4f, s.yawRate = 120.0f;
+	s.bankInTurn = 0.00050f, s.bankInTurnMax = 24.0f; // it leans into a turn, as what flies on wings does
+	s.climb = 460.0f;
+	s.dragAhead1 = 0.08f, s.dragAhead2 = 0.00024f;
+	s.cleanGain = 0.0f;
+	s.rotorRadius = 150.0f; // a duct's far side
+	s.rotorZ = 88.0f;
+	s.tipDamage = 260.0f;
+	s.tipSpool = 0.25f;
+	s.probes[1] = Make(140, 0, 52), s.probes[2] = Make(-150, 0, 80);
+	return s;
+}
 inline const Spec& SpecOf(int type = TYPE_HELI)
 {
-	static const Spec s, gunship = GunshipSpec();
-	return type == TYPE_GUNSHIP ? gunship : s;
+	static const Spec s, gunship = GunshipSpec(), vtol = VtolSpec();
+	return type == TYPE_GUNSHIP ? gunship : (type == TYPE_VTOL ? vtol : s);
+}
+
+// How far the fans lean ahead of the body's own upright, degrees (- back): by its nose and its speed along it, so nothing more is sent.
+inline float TiltOf(const Spec& s, float pitch, float ahead)
+{
+	if (!s.fans)
+		return 0;
+	if (pitch >= 0)
+		return -s.fanBack * Clamp(pitch / s.tiltBack, 0, 1);
+	const float fast = Clamp(ahead / s.wingFull, 0, 1);
+	return (s.fanSlow + (s.fanFast - s.fanSlow) * fast * fast) * Clamp(-pitch / s.tiltForward, 0, 1);
 }
 
 // What the map and the load ask of it this step (the server's; told to the pilot's client in the wire).
@@ -459,9 +504,10 @@ inline void Tips(const Spec& s, World& w, Body& b, float dt, Events& ev)
 	const Mat rot = Rotation(b.pitch, b.yaw, b.roll);
 	const V3 hub = Add(b.origin, Apply(rot, Make(0, 0, s.rotorZ)));
 	const float r = s.rotorRadius;
-	const V3 out[4] = {Make(r, 0, 0), Make(-r, 0, 0), Make(0, r, 0), Make(0, -r, 0)};
-	for (const V3& o : out)
+	const V3 out[4] = {Make(0, r, 0), Make(0, -r, 0), Make(r, 0, 0), Make(-r, 0, 0)};
+	for (int i = 0; i < (s.fans ? 2 : 4); i++) // (two fans: to the sides alone)
 	{
+		const V3& o = out[i];
 		const V3 way = Apply(rot, o);
 		Trace tr;
 		w.Line(hub, Add(hub, way), false, tr);
@@ -589,6 +635,11 @@ inline void FlyPart(const Spec& s, const Env& env, World& w, Body& b, const Inpu
 	const Mat rot = Rotation(b.pitch, b.yaw, b.roll);
 	const V3 up = Apply(rot, Make(0, 0, 1)), fwd = Apply(rot, Make(1, 0, 0)), lft = Apply(rot, Make(0, 1, 0));
 	const float air = AirLift(s, env, b, up, height);
+	const float fan = TiltOf(s, b.pitch, Dot(b.vel, fwd)) * RAD;
+	const V3 axis = s.fans ? Add(Mul(up, cosf(fan)), Mul(fwd, sinf(fan))) : up; // the way the lift pulls
+	// what the wings carry
+	const float glide = Clamp(Dot(b.vel, fwd) / s.wingFull, 0, 1);
+	const float wing = b.grounded ? 0 : G * s.wingShare * glide * glide * (in.up < 0 ? 0.5f : 1.0f);
 
 	// the collective asked: what holds the vertical speed asked, through the tilt and the air as they are; on its skids with no
 	// climb asked the blades lie flat
@@ -603,8 +654,8 @@ inline void FlyPart(const Spec& s, const Env& env, World& w, Body& b, const Inpu
 		const float da = Dot(b.vel, fwd), ds = Dot(b.vel, lft), du = Dot(b.vel, up);
 		const float dragZ = -((s.dragAhead1 + s.dragAhead2 * fabsf(da)) * da * fwd.z + (s.dragSide1 + s.dragSide2 * fabsf(ds)) * ds * lft.z +
 			(s.dragUp1 + s.dragUp2 * fabsf(du)) * du * up.z);
-		const float need = Clamp(G + (vz - b.vel.z) * s.heightGain - dragZ, 0.1f * G, 3 * G);
-		const float gives = G / hover * Max(up.z, 0.5f) * Max(power, 0.2f) * air; // lift straight up for each 1 of collective
+		const float need = Clamp(G + (vz - b.vel.z) * s.heightGain - dragZ - wing * up.z, 0.1f * G, 3 * G);
+		const float gives = G / hover * Max(axis.z, s.liftLeast) * Max(power, 0.2f) * air; // lift straight up for each 1 of collective
 		want = Clamp(need / gives, 0, 1);
 	}
 	else if (!in.engine && !b.grounded)
@@ -613,7 +664,8 @@ inline void FlyPart(const Spec& s, const Env& env, World& w, Body& b, const Inpu
 
 	// lift along the rotor's axis, gravity, drag by the body's axes
 	const float lift = G / hover * b.collective * power * air;
-	b.vel = Add(b.vel, Mul(up, lift * dt));
+	b.vel = Add(b.vel, Mul(axis, lift * dt));
+	b.vel = Add(b.vel, Mul(up, wing * dt));
 	b.vel.z -= G * dt;
 	const float va = Dragged(Dot(b.vel, fwd), s.dragAhead1, s.dragAhead2, dt);
 	const float vs = Dragged(Dot(b.vel, lft), s.dragSide1, s.dragSide2, dt);
@@ -623,7 +675,7 @@ inline void FlyPart(const Spec& s, const Env& env, World& w, Body& b, const Inpu
 	// on its skids: they scrub the slide off by the weight on them, and under standSpeed it stands
 	if (b.grounded)
 	{
-		const float weight = Clamp(1 - lift * up.z / G, 0, 1);
+		const float weight = Clamp(1 - lift * axis.z / G, 0, 1);
 		V3 flat = Make(b.vel.x, b.vel.y, 0);
 		const float slide = Len(flat);
 		if (slide > s.scrapeSafe)
@@ -683,7 +735,7 @@ inline int Touches(const Spec& s, const Body& b, const V3& feet, float tall)
 {
 	const Mat rot = Rotation(b.pitch, b.yaw, b.roll);
 	const V3 up = Apply(rot, Make(0, 0, 1)), d = Sub(feet, b.origin);
-	if (b.rotor > 0.3f)
+	if (b.rotor > 0.3f && !s.fans) // (the ducts keep the fans off him)
 	{
 		const V3 hub = Sub(d, Mul(up, s.rotorZ));
 		const float low = Dot(hub, up), high = low + tall * up.z;

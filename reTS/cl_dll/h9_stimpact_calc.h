@@ -48,7 +48,7 @@ inline char ModelOf(const char* file, bool& rings)
 	if (!n)
 		return 0;
 	n += 15;
-	static const char* const kVehicles[] = {"apc", "arty", "buggy", "gunship", "heli.", "heli_w", "supply.", "supply_w", "tank", "truck"};
+	static const char* const kVehicles[] = {"apc", "arty", "buggy", "gunship", "heli.", "heli_w", "supply.", "supply_w", "tank", "truck", "vtol"};
 	for (const char* v : kVehicles)
 		if (!strncmp(n, v, strlen(v)))
 			rings = true;

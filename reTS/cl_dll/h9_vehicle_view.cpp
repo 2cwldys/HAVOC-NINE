@@ -1593,7 +1593,7 @@ void H9Veh_NoteEntity(struct cl_entity_s* ent, const char* modelname)
 	if (TypeOf(type).drive == DRIVE_AIR) // its exhaust, its damage, its voices
 	{
 		const float at[3] = {origin.x, origin.y, origin.z};
-		H9HeliFx_Note(ent, type == TYPE_GUNSHIP, at, angles, s_s.seat >= 0 && s_s.ent == ent->index, TypeOf(type).sndIdle);
+		H9HeliFx_Note(ent, type, at, angles, s_s.seat >= 0 && s_s.ent == ent->index, TypeOf(type).sndIdle);
 		return;
 	}
 	if (Value(s_cvFx, 1) == 0)
@@ -1737,7 +1737,10 @@ bool H9Veh_LooksFrom(int vehicle, int seat)
 
 bool H9Veh_ChinGun(const struct cl_entity_s* ent, const char* modelname, float between, float* yaw, float* pitch)
 {
-	const Swivel* w = ent && modelname && 0 == strcmp(modelname, TypeOf(TYPE_GUNSHIP).model) ? SwivelOf(TYPE_GUNSHIP, 1) : nullptr;
+	const Swivel* w = nullptr;
+	for (int type : {TYPE_GUNSHIP, TYPE_VTOL})
+		if (ent && modelname && 0 == strcmp(modelname, TypeOf(type).model))
+			w = SwivelOf(type, 1);
 	if (!w)
 		return false;
 	Turret a = SwivelOn(ent, *w);
