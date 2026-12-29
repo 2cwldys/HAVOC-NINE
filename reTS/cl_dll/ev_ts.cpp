@@ -42,6 +42,7 @@
 #include "ts_particles.h"   // TS_ImpactEffect — the byte-ported per-surface impact dispatcher
 #include "ts_bullets.h"     // the client bullet simulation (realbullet / slow motion)
 #include "ts_attachments.h" // TS_AttachPlayerWasAdded — the third-person gun smoke gate
+#include "h9_stimpact.h" // H9 Strategy: what a round strikes sounds like it
 #include "h9_watersounds.h" // H9: splashes, the blast in water, the whizzes, the crack of incoming fire
 #include "h9_body.h" // H9: H9Body_NoteKickEvent (the first-person body, cl_h9_body)
 #include "h9_gestures.h" // H9: the MG42's arm gestures on players' models (cl_h9_gestures)
@@ -350,6 +351,7 @@ void EV_TSBulletHit(int idx, const float* src, const float* end, pmtrace_t& tr, 
 		// (player/monster bbox) -> flesh.
 		physent_t* pe = gEngfuncs.pEventAPI->EV_GetPhysent(tr.ent);
 		char chType = CHAR_TEX_CONCRETE;
+		char thing = 0;
 		bool isBrush = pe && (pe->solid == SOLID_BSP || pe->movetype == MOVETYPE_PUSH || tr.ent == 0);
 		if (isBrush)
 		{
@@ -365,6 +367,14 @@ void EV_TSBulletHit(int idx, const float* src, const float* end, pmtrace_t& tr, 
 		else
 		{
 			chType = CHAR_TEX_FLESH; // player/monster — server already sprays blood
+			// H9 Strategy: a vehicle or a building does not bleed; it sounds by itself where the server does not ring it (h9_stimpact.cpp)
+			if (H9Imp_On())
+			{
+				bool rings = false;
+				thing = H9Imp_Thing(gEngfuncs.pEventAPI->EV_IndexFromTrace(&tr), rings);
+				if (thing != 0 && !rings)
+					chType = thing;
+			}
 		}
 
 		// Bullet-hole decal — laid CLIENT-side, matching the ORIGINAL (its server ShootBulletsPlayer
@@ -413,7 +423,7 @@ void EV_TSBulletHit(int idx, const float* src, const float* end, pmtrace_t& tr, 
 		for (int i = 0; i < 3; i++)
 			pos[i] = tr.endpos[i] + tr.plane.normal[i] * 2.0f;
 
-		TS_ImpactEffect(pos, tr.plane.normal, mode, chType);
+		TS_ImpactEffect(pos, tr.plane.normal, mode, thing != 0 ? thing : chType);
 		if (energy)
 			TSPlasma_Impact(pos, style); // the plasma's glow, on a wall and on a player alike
 
@@ -433,6 +443,8 @@ void EV_TSBulletHit(int idx, const float* src, const float* end, pmtrace_t& tr, 
 				sprintf(ric, TSPlasma_HitSound(style), gEngfuncs.pfnRandomLong(1, 3)); // the plasma's own, no ricochet
 			else
 				sprintf(ric, "debris/ric%d.wav", gEngfuncs.pfnRandomLong(1, 5));
+			if (!energy && H9Imp_On() && !H9Imp_Strike(pos, chType, pitch))
+				return; // H9 Strategy: the surface's own sound, and no ricochet after this one
 			// Entity 0 (the WORLD), so the sound is spatialised AT the impact `pos` and attenuates with
 			// distance (ATTN_NORM) — NOT on the shooter's entity (idx), which would glue it to your ear.
 			// It's a client-side one-shot (no server static-sound spawn), so no "hear it as you approach".

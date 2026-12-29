@@ -94,6 +94,7 @@
 #include <st_field>
 #include <st_factory>   // ST_TRUCK_* and the deploy rules (8.8)
 #include <st_smoke>
+#include <st_farfire>
 #include <st_menu>      // the Strategy window's Build, Research and Raze tabs, and the context rows of buildings, frames, the truck and nodes
 #include <h9_vgui>
 
@@ -192,6 +193,7 @@ new g_cv_start_bar, g_cv_eng_range, g_cv_place_range, g_cv_slope, g_cv_spawn_gap
 new g_cv_tower_classic, g_cv_tower_aim, g_cv_tower_turn, g_cv_tower_spread, g_cv_tower_vehicles, g_cv_tower_armour, g_cv_tower_trail, g_cv_tower_man;
 new g_tw_target[SB_MAX], Float:g_tw_since[SB_MAX], Float:g_tw_seen[SB_MAX], Float:g_tw_yaw[SB_MAX], Float:g_tw_pitch[SB_MAX], Float:g_tw_step[SB_MAX];
 new g_tw_round[SB_MAX];
+new Float:g_far_at[SB_MAX];        // st_farfire: when those far away are told of a tower's fire again
 new g_aa_target[SB_MAX], g_aa_seq[SB_MAX], Float:g_aa_look[SB_MAX];
 new g_cv_aa_max, g_cv_aa_reload;
 // the Anti-Tank Gun: its target is a handle of st_vehicles' table (g_tw_target), its aim leads what moves
@@ -2846,6 +2848,7 @@ tower_round(s, const Float:muzzle[3], const Float:aim[3], by)
 		message_end();
 	}
 	emit_sound(ent, CHAN_WEAPON, SB_SND_FIRE, 0.8, ATTN_NORM, 0, PITCH_NORM);
+	St_FarFire(ent, muzzle, get_pcvar_float(g_cv_tower_rate), g_far_at[s]);
 	if (hit <= 0 || !pev_valid(hit))
 	{
 		return;
@@ -2944,6 +2947,7 @@ tower_classic(s, Float:now)
 	write_coord(floatround(aim[2]));
 	message_end();
 	emit_sound(ent, CHAN_WEAPON, SB_SND_FIRE, 0.8, ATTN_NORM, 0, PITCH_NORM);
+	St_FarFire(ent, muzzle, rate, g_far_at[s]);
 	ExecuteHamB(Ham_TakeDamage, best, ent, ent, get_pcvar_float(g_cv_tower_dmg), SB_DMG_BULLET | SB_DMG_NEVERGIB);
 }
 

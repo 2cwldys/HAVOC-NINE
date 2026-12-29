@@ -2516,8 +2516,11 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     an h9_st_ map a dull, rolling layer comes in between 40% and 100% of the near sound's reach, arrives late (13500 units a second), lower the
     further away, and carries 6000 units (rifles, pistols), 8000 (machine guns, shotguns, marksmen's rifles), 12000 (cannons) and 14000 (blasts).
     An explosion's own sound then ends at 2850. A silenced gun has none.
-  * Four files shared by all guns, h9\far\*.wav (tools\strategy\far_sounds.py), played by the client: nothing is precached or sent. It hears of
+  * Four files shared by all guns, h9\far\*.wav (tools\strategy\far_sounds.py), played by the client: nothing is precached. It hears of
     a shot by TS's fire event, H9VehFire and TSFrags, so of those the server sends him (the potentially audible set).
+  * SENTRIES AND TOWERS fire sounds of the server and no event: st_sentry and st_build tell the persons 500 to 6000 units away (include\
+    st_farfire.inc, H9StNote op 18: short entity, three coords, byte shots, byte shots a second), a gun at most twice a second and unreliably.
+    They use the heavy layer at 0.7.
   * At most 14 at once, two a shooter; the quietest gives way. cl_h9_st_farfire is its volume, 0 off.
   * The vehicles' shots and blasts were 10 dB and more quieter than a rifle: tools\make-vehicle-sounds.py brings them up.
 
@@ -2525,9 +2528,51 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * The ten guns' muzzle flash is larger and lasts two or three frames, larger still on another man's gun; one round in three draws a tracer, a
     machine gun's one in two. cl_h9_st_gunfx 0: as TS's guns.
 
+10.2f Aiming (mp.dll, client.dll and pm_shared: common\h9_aim.h, the table and every rule; not yet seen in a game)
+  * Before: attack2 on the Halcyon, the Ripsaw, the Kestrel and the Warden toggled TS's hold stance, which changes the arms' animations and
+    nothing else; on the other four it did nothing. The two sniper rifles have scopes, which stay as they are.
+  * Now attack2 HELD aims the eight others (st_aim 1). The view closes in 1.25 times in a sixth of a second (the Warden 1.2, the Breaker
+    1.15), the mouse slows with it, the gun comes to the middle under the crosshair, the cone, the kick and what each round adds to the cone
+    are smaller, and he keeps 0.6 of his speed. The Halcyon's and the Ripsaw's hold stance already looks along the gun: they play it; the
+    others' view models are moved. It is true in full 0.2 second after the button.
+  * FROM THE HIP a gun is what 10.2a says while he stands. Over 60 units a second the cone grows, in full at 220: units at 1000 are +12 for the
+    rifles, +5 the submachine guns, +14 the machine guns, +6 the Warden, +4 the Breaker. Aimed, half of that counts, and he is not that fast.
+    The crosshair shows both.
+  * IT ENDS with the button, a reload, a bash, another weapon, a dive, wheel, roll or wall jump (lying still where a dive ended he can aim),
+    a seat, and death; after a reload it comes back if the button is still down. cl_h9_st_aim_toggle 1 holds the button for him. TS has no
+    sprint, so there is none to end it.
+  * How it travels: two bits of iuser3 (2 it can be, the server's word; 4 he does), beside the MG42's. The client predicts it from his own
+    button, pm_shared slows him on both sides alike. A bot is not given it and fires as in 10.2a.
+  * Seconds to kill by tools\strategy\gun_handling.mjs (standing from the hip / running from the hip / aimed; a model, for comparing):
+
+                    300 units           800 units          1500 units          2500 units
+      Halcyon   .25 / .25 / .25    .26 / .46 / .26    .36 / 1.3 / .28    .80 / 4.8 / .51
+      Ripsaw    .20 / .20 / .20    .21 / .42 / .20    .32 / 1.4 / .24    .85 / 4.5 / .55
+      Kestrel   .26 / .26 / .26    .36 / .54 / .28    1.3 / 2.8 / .65    5.8 / 8.5 / 2.9
+      Jackal    .27 / .27 / .27    .43 / .67 / .30    1.6 / 2.8 / .74    5.7 / 7.6 / 2.6
+      Monsoon   .28 / .28 / .28    .32 / .81 / .28    .67 / 2.1 / .38    1.9 / 5.8 / .86
+      Mauler    .24 / .25 / .24    .31 / .93 / .25    .75 / 2.5 / .36    2.5 / 6.5 / 1.0
+      Warden    .39 / .39 / .39    .49 / .70 / .39    1.3 / 3.4 / .71    4.4 /   - / 2.3
+      Breaker   .31 / .38 / .23    1.4 / 1.7 / 1.3    6.5 / 7.4 / 5.8      -
+
+  * Tests: aim_test (reTS), tools\strategy\gun_handling.test.mjs. tools\strategy\aim_pose.mjs draws the eight guns as they stand aimed.
+
+10.2g Rounds that strike and rounds that pass (client.dll h9_stimpact.cpp; common\h9_stmaterial.h; cl_h9_st_impacts; not yet heard in a game)
+  * Before: sound\materials.txt knows none of the map's textures (and the game reads its first 512 lines only), so the whole of Rustwater was
+    concrete: sand and mud threw grey chips and sparks, footsteps were on stone, and every round on anything played one of five ricochets. A
+    round on a vehicle, a building or a sentry showed nothing, being taken for a man.
+  * The st_ textures now say by their names what they are (dust, sand, gravel, mud, ash, slag, a track or a dry bed: dirt; iron, steel, rust,
+    corrugated: metal; sleepers: wood; lamps: glass; rock, concrete, brick: stone), in both libraries, for whatever asks: footsteps, chips, dust.
+  * On an h9_st_ map a round has the sound of what it strikes, h9\imp\*.wav (tools\strategy\impact_sounds.py): earth takes it with a thump, metal
+    rings, wood knocks, stone cracks; a ricochet follows on 22 in a hundred on stone, 30 on metal, none on earth or wood. Machines and buildings
+    throw sparks (sandbags dust, slabs chips); a vehicle's ring stays the server's.
+  * NEAR MISSES. What there was: a whizz within 64 units, and the crack of the muzzle when somebody closer than 768 fires at you. New: a round
+    fired from 700 units or more away that passes within 180 snaps, louder the nearer, at the point where it passes.
+  * Test: stimpact_test.
+
 10.3 New gadgets
   * TARGET DESIGNATOR (Marksman, Recon): it replaces the zoom key's second use. Holding attack2 for 1
-    second on a point within 8000 puts a MARK there for 30 seconds. The mark shows as a dot for the
+    second (not while it aims a gun, 10.2f: then st_designate on a key) on a point within 8000 puts a MARK there for 30 seconds. The mark shows as a dot for the
     side, and the side's artillery and the Orbital Lance can fire on it. Each player can have one mark.
   * DEMOLITION CHARGE (Breacher): hold E for 2 seconds on a building, frame, vehicle or barricade to plant
     it. It goes off st_demo_fuse (8) seconds later for st_demo_damage (600) to buildings and barricades,
@@ -3146,7 +3191,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     stands, a building; within 4000 units and no farther than the haze lets a player see. Only while a manned artillery piece of its side
     reaches the place, never with anybody or anything of its side within 600 units of it (the shell's reach and its spread), two marks of
     bots a side at once. The mark stays 30 seconds; it goes earlier when its target is destroyed or 400 units away, or its own side comes near.
-  * A PERSON holds attack2 on a point for a second, or uses st_designate (10.3). His mark stays until its time is over.
+  * A PERSON holds attack2 on a point for a second (not aiming a gun with it, 10.2f), or uses st_designate (10.3). His mark stays until its time is over.
   * It is one of the side's eight marks (kind "order", which sends no unit anywhere) and never takes another mark's place; the AI commander's
     own are slots 0 to 2, the designator's 3 to 7 (the last first; the AI commander's fire plan, 3.8, takes the first free one from 3 on).
   * THE BOT AT THE GUN: until now it fired as soon as its side had any mark, at wherever it happened to look. Now it is given a mark once a
@@ -3943,6 +3988,29 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   st_guide.sma. An older game gets neither and keeps every old line. amx_st_goals prints each player's goal. st_goal 2 gives bots one too (tests).
   Tests: tools\strategy\st_guide.test.mjs, reTS\cl_dll\tests\render_stgoal_v2.cpp.
 
+15.12 The side's voice on the radio (st_callouts.amxx, include\st_callouts.inc; client.dll h9_callouts.cpp; not yet heard in a game)
+  * A voice of his own side tells each person the few things that matter: a man's for side 1 (and 3), a woman's for side 2 (and 4). st_callouts 1
+    is the server's, cl_h9_st_callouts 0.8 each one's volume, 0 off. Bots and games without the notices are told nothing. The popups stay.
+  * WHAT IS SAID, the more important first, and the seconds before the same person hears the same again:
+      victory, defeat                                                    30
+      our base nearly gone: its truck or its last barracks (13.0)       150
+      our base under attack: a building within its build radius          60
+      a zone lost, with its letter                                        5
+      our tickets down to a fifth of what the side began with           600, once a match
+      an enemy's tank, APC or walker with a crew within 2200 units of
+      him, that his side has in sight (what the radar shows)             90
+      a zone taken, with its letter                                       5
+      an enemy's tickets down to a fifth                                600, once a match and side
+  * ONE LINE AT A TIME: a person's radio is busy 3.5 seconds with a zone, 5.5 with the rest. What waits keeps for 9 seconds (armour 4, the tickets,
+    the base's end and the match's 25), then it is not news and is dropped; of those that wait the most important is next.
+  * It watches the other plugins by their natives once a second and needs nothing called. The tickets of 13.0 and the base's end are read when it is
+    compiled with an st_rules.inc that has ST_RULES_SCORE; under ticket respawns the side's respawn tickets count.
+  * ANY PLUGIN can say one: st_callout(ST_TO_SIDE(side), ST_CO_BASE), st_callout(id, ST_CO_LOST, 'C'). Too often is left out by itself.
+  * The message: H9StNote op 19, byte voice, byte event, byte letter (1 = A, 0 none).
+  * THE LINES are files, sound\h9\strategy\radio\<voice>_<event>_<letter>.wav (zones A to L; a farther one is "a zone") and <voice>_<event><n>.wav,
+    played by the client, not precached. tools\strategy\radio_lines.py speaks them with the shipped Kokoro helper (h9tts) and puts them through a radio.
+    A new line: the tool's LINES, h9_callouts.cpp's table, a run of the tool. Test: tools\strategy\st_callouts.test.mjs.
+
 16. BOTS, MSSCRIPT SOLDIERS AND MUTANTS
 ---------------------------------------
 
@@ -4256,7 +4324,9 @@ countdown.
   st_start_barracks            1      each side starts with one free, finished barracks (11.0)        next
   st_base_respawn              1      before play (vote, countdown) a side respawns at its base,      live
                                       barracks or not; 0: the barracks rule holds from the vote on
+  st_aim                       1      attack2 aims the army guns, and running from the hip widens them (10.2f)         live
   st_hitmark                   1      a person's hits on the enemy are told to his game (10.2c)       live
+  st_callouts                  1      the side's voice tells its persons what matters (15.12)         live
   st_respawn_wave              25     seconds between waves                                           live
   st_forcewave                 1      the commander's forced wave (11.3b); 0 off                      live
   st_forcewave_cost            500    its price from the pool                                         live
@@ -4416,7 +4486,11 @@ countdown.
   cl_h9_shield_own             1      one's own in first person, 0 to 2
   cl_h9_st_hitmark             1      a marker and a sound when your shot hurts an enemy (10.2c)
   cl_h9_st_hitmark_volume      0.7    how loud its sound is; 0 the marker alone
+  cl_h9_st_aim_toggle          0      aiming (10.2f): 0 hold attack2, 1 press it on and off
+  cl_h9_st_aim_sens            1      the mouse while aiming, times what the closer view asks for
   cl_h9_st_farfire             1      guns and explosions far away have their own dull, late sound: its volume, 0 off (10.2d)
+  cl_h9_st_callouts            0.8    how loud the side's voice on the radio is, 0 off (15.12)
+  cl_h9_st_impacts             1      rounds sound like what they strike, spark on machines, snap past (10.2g)
   cl_h9_st_gunfx               1      the ten guns' larger flash and tracers (10.2e)
   cl_h9_veh_dust               2      what the wheels throw up (8.12)
   cl_h9_veh_flash              1      the fire and smoke at the vehicles' guns (8.12)
