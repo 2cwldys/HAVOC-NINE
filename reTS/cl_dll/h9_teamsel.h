@@ -11,6 +11,7 @@ void H9TeamSel_NameFromMenu(int side, char* out, size_t cap);
 void H9TeamSel_Init();
 // Whether the side menu is this window's here (h9_vgui.cpp asks before it shows the menu's panel).
 bool H9TeamSel_Takes(const char* menuId);
+bool H9TeamSel_HasSide(); // the player is on a side
 // Whether a text menu that came without its H9 panel is the side menu, for this window all the same.
 bool H9TeamSel_IsSideText(const char* text);
 // The window is up: it has the cursor, and the notices at the top wait.

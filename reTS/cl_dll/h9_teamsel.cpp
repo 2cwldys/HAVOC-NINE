@@ -249,6 +249,12 @@ bool H9TeamSel_Takes(const char* menuId)
 	return menuId && 0 == strcmp(menuId, "tsm.side") && ((H9CmdUi_On() && H9Strategy_OnMap()) || H9MatchUi_On());
 }
 
+bool H9TeamSel_HasSide()
+{
+	cl_entity_t* me = gEngfuncs.GetLocalPlayer();
+	return me && me->index >= 1 && me->index <= MAX_PLAYERS && H9Board_SideOf(me->index) > 0;
+}
+
 bool H9TeamSel_IsSideText(const char* text)
 {
 	if (!text || !strstr(text, "1. Join ") || !strstr(text, "2. Join ") || !H9TeamSel_Takes("tsm.side"))

@@ -1499,8 +1499,8 @@ void TeamFortressViewport::ShowVGUIMenu(int iMenu)
 	if (gHUD.m_iIntermission && iMenu != MENU_INTRO)
 		return;
 
-	// H9: a Strategy map's own side window is up (h9_teamsel.cpp): TS's team menu does not come over it (Enter, closing the MOTD, brings it)
-	if (iMenu == MENU_TEAM && H9TeamSel_Waits())
+	// H9: where the side window is ours (h9_teamsel.cpp) TS's team menu never comes: it has none of the sides' words, takes every key and stays
+	if (iMenu == MENU_TEAM && H9TeamSel_Takes("tsm.side"))
 		return;
 
 	// H9 rally mode: MENU_INTRO is the rally main menu, MENU_TEAM the car menu, MENU_CLASS Customise (vgui_H9RallyMenu.cpp). The MOTD at a join can
@@ -1988,7 +1988,13 @@ bool TeamFortressViewport::KeyInput(bool down, int keynum, const char* pszCurren
 	if (0 != m_iUser1 && 0 == gEngfuncs.Con_IsVisible())
 	{
 		// H9: not on a roleplay or an adventure map, where nobody picks a team (ms/objpanel.cpp)
-		if (down && (keynum == K_ENTER || keynum == K_KP_ENTER) && !MSObjPanel_CharacterMap())
+		if (down && (keynum == K_ENTER || keynum == K_KP_ENTER) && H9TeamSel_Takes("tsm.side"))
+		{
+			// H9: our own side window, asked of the server; nothing for whoever has a side and waits for the match or a wave
+			if (!H9TeamSel_HasSide())
+				ServerCmd("changeteam");
+		}
+		else if (down && (keynum == K_ENTER || keynum == K_KP_ENTER) && !MSObjPanel_CharacterMap())
 			ShowVGUIMenu(H9CarMenu_RallyMode() ? MENU_INTRO : MENU_TEAM); // rally: HL Rally's main menu
 	}
 
