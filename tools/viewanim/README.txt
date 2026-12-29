@@ -16,6 +16,7 @@ THE FILES
   clip.mjs      play(rig, gunDef, clip) -> frames; judge(clip, facts) -> its measures as lines (wrist, twist, reach, a lone jump)
   apply.mjs     applyClips(file, { gun, gunDef, clips }): used by a gun's build/models.mjs after buildGun
   sheet.mjs     contact sheets by the game's eye, close-ups from the side (--orbit), frames for a film (--film)
+  cut.mjs       the frames in which the near plane cuts the gun open, and by how much (--gun <its bone>; look at 16:9 and 4:3)
   soundkit.py   struck bodies, scrapes, a slap, recordings laid in, loudness and brightness (needs pysdt, numpy, ffmpeg)
 
 THE SPACE. The model's own, which is the eye's: the eye at 0 0 0, x ahead, y left, z up, one game unit. "Rest" is the donor's idle at
