@@ -24,6 +24,8 @@
 #include "h9_stfx_draw.h"
 #include "h9_cmdui_engine.h"   // UI v2: H9CmdUi_On, H9CmdUi_Frame
 #include "h9_sthud.h"           // UI v2: the objective cluster
+#include "h9_stnote.h"          // H9StGoal_Get: his next goal
+#include "h9_stgoal_v2.h"
 #include "h9_fullmap.h"         // UI v2: the full-screen map covers all of it
 #include "h9_marker_v2.h"      // UI v2: the zones, nodes and marks over the world
 #include "h9_radar_v2.h"       // UI v2: the radar's octagon frame (client.dll item 252)
@@ -304,9 +306,56 @@ void LiveUnits(Model& m)
 	}
 }
 
+const float FAR_NODE = 2400.0f; // a plain soldier sees the ore nodes near him only (cl_h9_st_simple); the map has them all
+const int ORDER_IDS = 9;        // st_radar.sma: marks from this id on are where the side's AI units go, the ones before it the commander's own
+
+// The marker of his next goal (15.11).
+void DrawGoal(const float* body, const float* angles, float now)
+{
+	const h9goal::Goal& g = H9StGoal_Get();
+	float at[3];
+	const float d = H9StGoal_Dist(at);
+	if (d < 0.0f)
+		return;
+	const bool zone = (g.flags & h9goal::F_ATZONE) != 0;
+	float half = 0.0f, alpha = 0.0f;
+	if (zone)
+	{
+		for (int i = 1; i <= MAX_ZONES; i++)
+		{
+			const Zone& z = s_m.zones[i];
+			const float dx = z.x - at[0], dy = z.y - at[1];
+			if (!z.have || dx * dx + dy * dy > 64.0f * 64.0f)
+				continue;
+			if (d < z.radius)
+				return; // he is in it: its strip says the rest
+			const float full = sqrtf(d * d + (z.z - body[2]) * (z.z - body[2]));
+			alpha = MarkerAlpha(full);
+			half = fmaxf(H9CmdUi_Frame().S(13), MarkerPixels(full, ScreenHeight, false) * 0.42f); // MarkerPainter::Zone's
+			break;
+		}
+	}
+	else if (d < 150.0f && fabsf(at[2] - body[2]) < 100.0f)
+		return;
+	at[2] += zone ? ZONE_LIFT : (g.ent > 0 ? 60.0f : 40.0f);
+	Vector fwd, right, up;
+	AngleVectors(Vector(angles[0], angles[1], 0), fwd, right, up);
+	const Vector to(at[0] - body[0], at[1] - body[1], at[2] - body[2] - 20.0f);
+	const float tx = tanf(ClampF(gHUD.m_iFOV > 0 ? (float)gHUD.m_iFOV : 90.0f, 10.0f, 150.0f) * 0.5f * 3.14159265f / 180.0f), ty = tx * ScreenHeight / ScreenWidth;
+	float x, y, screen[3];
+	bool in = h9goal::OnScreen(DotProduct(to, fwd), DotProduct(to, right), DotProduct(to, up), tx, ty, x, y);
+	if (0 == gEngfuncs.pTriAPI->WorldToScreen(at, screen) && fabsf(screen[0]) <= 0.94f && fabsf(screen[1]) <= 0.88f)
+		in = true, x = screen[0], y = -screen[1]; // the engine's own place where it has one: it knows the camera
+	else
+		in = false;
+	const float cx = (1.0f + x) * 0.5f * ScreenWidth, cy = (1.0f + y) * 0.5f * ScreenHeight;
+	h9goal::Painter(H9CmdUi_Frame()).Marker(g, cx, cy, d, zone && alpha > 0.5f, half, !in, x * ScreenWidth, y * ScreenHeight, now);
+}
+
 void DrawMarkers(Painter& pt, const float* eye, float now, bool topDown)
 {
 	float screen[3];
+	const bool simple = !topDown && H9StGoal_Simple();
 	for (int i = 1; i <= MAX_NODES; i++)
 	{
 		const Node& n = s_m.nodes[i];
@@ -314,7 +363,7 @@ void DrawMarkers(Painter& pt, const float* eye, float now, bool topDown)
 			continue;
 		const float dx = n.x - eye[0], dy = n.y - eye[1], dz = n.z - eye[2];
 		const float d = topDown ? h9cmd::ViewMarkerDist(sqrtf(dx * dx + dy * dy + dz * dz)) : sqrtf(dx * dx + dy * dy + dz * dz);
-		const float a = MarkerAlpha(d);
+		const float a = simple && d > FAR_NODE ? 0.0f : MarkerAlpha(d);
 		float at[3] = {n.x, n.y, n.z + NODE_LIFT};
 		if (a <= 0.0f || 0 != gEngfuncs.pTriAPI->WorldToScreen(at, screen))
 			continue;
@@ -347,10 +396,15 @@ void DrawMarkers(Painter& pt, const float* eye, float now, bool topDown)
 // the same size at any distance, with the distance from the player under each.
 void DrawMarks(Painter& pt, const float* body)
 {
-	float screen[3];
+	float screen[3], goal[3];
+	const bool simple = H9StGoal_Simple(), marked = H9StGoal_Get().Place() && H9StGoal_Dist(goal) >= 0.0f;
 	for (int i = 0; i < s_m.nMarks; i++)
 	{
 		const Mark& k = s_m.marks[i];
+		if (simple && k.id >= ORDER_IDS)
+			continue; // where the AI units go
+		if (marked && !H9Commander_IsUp() && fabsf(k.x - goal[0]) < 300.0f && fabsf(k.y - goal[1]) < 300.0f)
+			continue; // his goal's own marker stands there
 		float at[3] = {k.x, k.y, k.z + h9cmd::MARK_LIFT};
 		if (0 != gEngfuncs.pTriAPI->WorldToScreen(at, screen))
 			continue;
@@ -363,6 +417,29 @@ void DrawMarks(Painter& pt, const float* body)
 		else
 			pt.MarkDot(k.kind, sx, sy, h9cmd::MarkDotPixels(ScreenHeight), (int)sqrtf(dx * dx + dy * dy), 1.0f);
 	}
+}
+
+// On the radar his goal is a mark as an order is, and in the plain view the AI units' own are left out.
+void GoalOnRadar(Model& m)
+{
+	if (H9StGoal_Simple())
+	{
+		int n = 0;
+		for (int i = 0; i < m.nMarks; i++)
+			if (m.marks[i].id < ORDER_IDS)
+				m.marks[n++] = m.marks[i];
+		m.nMarks = n;
+	}
+	float at[3];
+	if (H9StGoal_Dist(at) < 0.0f)
+		return;
+	Mark k;
+	k.id = 255;
+	k.kind = MARK_ORDER;
+	k.x = at[0], k.y = at[1], k.z = at[2];
+	if (m.nMarks >= MAX_MARKS)
+		m.nMarks = MAX_MARKS - 1;
+	m.marks[m.nMarks++] = k;
 }
 
 class CHudH9Strategy : public CHudBase
@@ -410,12 +487,15 @@ public:
 			const bool topDown = H9Commander_Eye(eye); // in the commander's view: from his camera, never faded
 			DrawMarkers(pt, eye, now, topDown);
 			DrawMarks(pt, body);
+			if (!topDown && H9CmdUi_On() && !H9StHud_UnderBoard())
+				DrawGoal(body, (float*)angles, now);
 		}
 		if (radar && !s_bTopDown && !H9StHud_UnderBoard()) // the scoreboard covers it
 		{
 			static Model live; // a copy, with the engine's places for the teammates it has
 			live = s_m;
 			LiveUnits(live);
+			GoalOnRadar(live);
 			s_box = PlaceRadar(ScreenWidth, ScreenHeight, SizePercent(Value(s_cvSize, RADAR_SIZE_DEFAULT)));
 			View v;
 			v.ox = local->origin[0];

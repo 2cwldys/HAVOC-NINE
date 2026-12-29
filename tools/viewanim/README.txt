@@ -28,6 +28,14 @@ frame 0; every place on the gun is given where it is at rest (the numbers in sou
 HOW A KEY RIDES. A left hand's hold is on "gun", "mag" or "eye"; a magazine key is on "gun" or "eye". Every key is carried to where
 its thing is at the frame being made before easing, so a hand on the magazine stays on it while the magazine moves, and lets go with no pop.
 
+MORE THAN A GUN AND A MAGAZINE (all optional)
+  gunDef.parts   { name: { bone, pivot, on } }: anything else that moves (a cover, a hammer, a forend, a belt's rounds); keyed by the clip's
+                 `parts`, { by, turn }. `on: "mag"` makes it ride on the magazine. A hold may be on a part by its name.
+  clip.right     the right hand's own keys, for a gun whose bolt it works (holds "grip" and those of gunDef.holds); rightFingers its fingers, null
+                 the donor's grip. Without it the hand stays on the grip. Example: export-weapons/meridian.
+  leftFrom       (applyClips) another view model whose idle gives the left arm's shoulder and wrist: a pistol's donor lets that arm
+                 hang. Example: export-weapons/warden.
+
 A GUN, STEP BY STEP
   1. Read the donor: node SMAK/bin/smak.mjs info <v_ model> (sequences, frames, fps, events), its row and animBlock in
      reTS/dlls/ts_weapon_info.cpp (block 0 idle, 1 reload, 2 draw, 3-5 shots, 6 the last round, 7 change; the Hold block the raised stance),
@@ -57,6 +65,11 @@ WHAT WAS LEARNT ON THE HALCYON (it holds for all)
   - A stance's change and a lift at once swing the stock through the near plane. Down to the hip first, then up; lift, then back (cut.mjs).
   - A hand that comes back from the far side of a half turn flips the forearm over in one frame (judge says so): give a key between,
     turned the way it should go.
+  - cut.mjs that says CUT in every frame, the idle too: look at the model before the clip. A prism (blocks.py) whose bevel is half its thickness
+    or more comes out inside out, and is drawn as a hole. Warden, Breaker and Monsoon had one each; the bevel must be under half.
+  - A belt that a shot feeds: move every round to the next one's place, then put it back between two frames, where it looks the same.
+  - The client blends 0.2 s between two sequences, so short ones that follow each other (the Breaker's shot, rack and inserts, 0.2 to 0.3 s)
+    show about half of a key at 0.1 s: key them twice as long, and look at them blended.
 
 SHARED, AND PER GUN
   Shared (nothing to do): this folder; the arms' bones are the same names in ripsaw, kestrel, monsoon, mauler, meridian, vulture, warden and
@@ -64,9 +77,9 @@ SHARED, AND PER GUN
   Per gun: gunDef's places, the reload's clip and its sounds, the shot's size and length for its rate, the raised stance if the donor has one.
     ripsaw (v_ak47)          done: a magazine rocked in by its front lip, the handle yanked by the left hand
     kestrel (v_mp5k)         done: quick and light, the empty magazine thrown out
-    warden (v_mk23)          a pistol: two stances, the slide locked open, the left hand supports the right                 middle
-    meridian, vulture (v_m82) one rig for both: long magazine, a heavy single shot (all of it is seen), 1.0 and 1.4 s       middle
-    monsoon, mauler (v_m60)  one rig for both: cover, belt of seven bullet bones, a box                                    long
-    breaker (v_m3)           shell by shell (three reload sequences that must meet) and a pump                             long
+    warden (v_mk23)          done: a pistol, two stances, the slide locked open, the left hand supports the right (leftFrom)
+    meridian, vulture (v_m82) done: one rig for both, the right hand works the bolt after a shot and in the reload
+    monsoon, mauler (v_m60)  done: one rig for both: a cover, a belt of seven rounds, a box that rides on the belt's last bone
+    breaker (v_m3)           done: shell by shell (three reload sequences that meet) and a pump
     jackal (v_ump)           done: another skeleton (Left Arm, right arm, Box and Bone names): pass names: MAX_ARMS. Its gun hangs from no
                              hand, so it is written in the model's own space, and its fingers curl about another axis (rig.mjs)

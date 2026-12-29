@@ -76,7 +76,7 @@ def hm_glow_decals(P, n, cls, col, dist):
 
 LOW = globals().get("LOW", False)
 PFX = "HML_" if LOW else "HM_"
-fp = [bpy.data.objects[PFX + n] for n in ["frame", "front", "cover", "trigger"] + ["round%d" % k for k in range(1, 8)]]
+fp = [bpy.data.objects[PFX + n] for n in ["frame", "front", "box", "cover", "trigger"] + ["round%d" % k for k in range(1, 8)]]
 gl = [bpy.data.objects[PFX + n] for n in ("glow", "coverglow", "boxglow")]
 unwrap(fp, margin=0.016 if LOW else 0.006)
 unwrap(gl, margin=0.04)

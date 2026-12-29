@@ -1384,7 +1384,7 @@ void EV_TSReload(event_args_t* args)
 	{
 		// the per-shell shuck — heard by everyone, the loader included
 		gEngfuncs.pEventAPI->EV_PlaySound(idx, args->origin, CHAN_WEAPON,
-			"weapons/insert-shell.wav", TS_MeleeVolume(), 0.8f, 0, TS_MeleeSoundPitch());
+			weaponType == TSW_BREAKER ? "h9/breaker/insert.wav" : "weapons/insert-shell.wav", TS_MeleeVolume(), 0.8f, 0, TS_MeleeSoundPitch());
 		return;
 	}
 	if (phase == 10)

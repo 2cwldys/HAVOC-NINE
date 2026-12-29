@@ -3,8 +3,10 @@
 # no real gun or other game's gun copied. Run by run_mauler.py after smartpistol/source/blocks.py.
 # LOW = True builds the lighter copy for p_/w_ (parts KML_*).
 # Parts and the donor bones they ride on (v_m60: cover the feed cover, hinged at its front; bullet1..7 the belt, from the cover's edge
-# down to the box, six units lower while the reload has none; trigg the trigger):
-#   KM_frame, KM_glow -> m60   KM_cover -> cover   KM_round1..7 -> bullet1..7   KM_trigger -> trigg
+# down to the box; trigg the trigger):
+#   KM_frame, KM_glow -> m60   KM_cover -> cover   KM_round1..7 -> bullet1..7   KM_trigger -> trigg   KM_box, KM_boxglow -> bullet7
+# The ammunition box rides on the belt's last bone, so that the reload (build/anims.mjs) can take the box and its belt away and bring new ones.
+# The donor's own animations swing the bullet bones about: this gun must keep its own.
 import math
 
 import bpy
@@ -74,14 +76,19 @@ def bolts(bm, places, y, out, cls=9):
 
 def frame(bm):
     # -- receiver: a gunmetal box, mismatched plates bolted over it (olive, bare steel, a rusted patch) --
-    prism(bm, [(-0.4, -4.75), (14.4, -4.75), (14.4, -2.82), (-0.4, -2.82)], C - 0.62, C + 0.62, 1, bevel=0.12)
-    prism(bm, [(-0.1, -4.6), (3.9, -4.6), (4.35, -4.2), (4.35, -2.95), (-0.1, -2.95)], C + 0.56, C + 0.80, 0, bevel=0.06)
+    # its high part and the cover end at x 4.5 and a low tail goes on to the stock: what is nearer than four units is cut off by the
+    # game's near plane, and nothing there may stand high enough to be seen cut open
+    prism(bm, [(4.5, -4.75), (14.4, -4.75), (14.4, -2.82), (4.5, -2.82)], C - 0.62, C + 0.62, 1, bevel=0.12)
+    prism(bm, [(-0.4, -4.75), (4.7, -4.75), (4.7, -3.55), (0.4, -3.0), (-0.4, -3.0)], C - 0.58, C + 0.58, 1, bevel=0.10)
+    prism(bm, [(-0.1, -4.6), (3.9, -4.6), (4.35, -4.2), (4.35, -3.7), (-0.1, -3.15)], C + 0.52, C + 0.76, 0, bevel=0.06)
     prism(bm, [(8.3, -4.55), (12.2, -4.55), (12.2, -2.75), (8.3, -2.75)], C + 0.56, C + 0.78, 9, bevel=0.05)
-    prism(bm, [(-0.1, -4.6), (6.4, -4.6), (6.9, -4.1), (6.9, -2.95), (-0.1, -2.95)], C - 0.80, C - 0.56, 0, bevel=0.06)
+    prism(bm, [(4.65, -4.6), (6.4, -4.6), (6.9, -4.1), (6.9, -2.95), (4.65, -2.95)], C - 0.80, C - 0.56, 0, bevel=0.06)
+    prism(bm, [(-0.1, -4.6), (4.4, -4.6), (4.4, -3.7), (-0.1, -3.15)], C - 0.76, C - 0.52, 8, bevel=0.06)
     prism(bm, [(7.2, -4.5), (12.6, -4.3), (12.6, -2.8), (7.2, -2.95)], C - 0.78, C - 0.56, 8, bevel=0.05)
-    bolts(bm, [(0.3, -4.3), (0.3, -3.25), (3.9, -3.25), (3.6, -4.3)], C + 0.80, 0.09)
+    bolts(bm, [(0.3, -4.3), (0.3, -3.5), (3.9, -3.95), (3.6, -4.3)], C + 0.76, 0.09)
     bolts(bm, [(8.7, -4.2), (8.7, -3.1), (11.8, -3.1), (11.8, -4.2)], C + 0.78, 0.09, 1)
-    bolts(bm, [(0.3, -4.3), (0.3, -3.25), (6.4, -3.25), (7.6, -4.2), (12.2, -3.1), (12.2, -4.05)], C - 0.80, -0.09)
+    bolts(bm, [(0.3, -4.3), (0.3, -3.5)], C - 0.76, -0.09)
+    bolts(bm, [(5.0, -3.25), (6.4, -3.25), (7.6, -4.2), (12.2, -3.1), (12.2, -4.05)], C - 0.80, -0.09)
     # the cocking handle on the right: a bent rod with a pipe knob
     if not LOW:
         block(bm, (4.4, C - 0.92, -3.75), (6.6, C - 0.78, -3.45), 3)
@@ -144,49 +151,57 @@ def frame(bm):
     # -- the sights: the gauge's housing is the rear one, a bent plate with a slot the front --
     block(bm, (9.15, C - 0.52, -2.85), (9.75, C + 0.10, -1.55), 3, bevel=0.10)
     prism(bm, [(21.65, -2.35), (22.25, -2.35), (22.1, -1.35), (21.85, -1.35)], C - 0.09, C + 0.09, 3)
-    # -- the ammunition box: olive sheet, a rusted strap round it, a lid, its chute up to the belt on the left --
-    y0, y1 = -4.25, -1.32
-    prism(bm, [(7.35, -8.7), (12.1, -8.7), (12.45, -8.35), (12.45, -5.25), (7.2, -5.25), (7.2, -8.5)], y0, y1, 0, bevel=0.14)
-    block(bm, (7.05, y0 - 0.10, -5.40), (12.6, y1 + 0.10, -5.0), 9, bevel=0.06)
-    block(bm, (10.55, y0 - 0.07, -8.78), (11.15, y1 + 0.07, -5.35), 8)
     if not LOW:
+        # what the ammunition box hangs from; a sling ring, welds' corner plates on the butt
         block(bm, (8.0, C - 0.5, -5.05), (11.6, C + 0.5, -4.7), 3)
-    # the chute: an open trough of sheet, a floor and two cheeks
-    prism(bm, [(4.75, -4.95), (7.6, -5.35), (7.6, -5.05), (4.75, -4.72)], -2.30, -0.98, 0)
-    if not LOW:
-        prism(bm, [(7.85, -5.3), (8.35, -5.35), (8.35, -3.9), (7.95, -3.9)], -2.30, -1.02, 0)
-    prism(bm, [(4.72, -4.95), (7.9, -5.3), (7.9, -4.55), (4.72, -4.35)], -1.10, -0.98, 0)
-    if not LOW:
-        # the lid's latch, a handle strap, the box's bolts, a sling ring, welds' corner plates on the butt
-        block(bm, (8.3, y1 + 0.05, -5.75), (9.0, y1 + 0.17, -5.05), 3)
-        bolts(bm, [(7.7, -5.7), (12.0, -5.7), (7.7, -8.25), (11.85, -8.25)], y1, 0.09)
-        bolts(bm, [(7.7, -5.7), (12.0, -5.7), (7.7, -8.25), (11.85, -8.25)], y0, -0.09)
         prism(bm, [(-4.9, -5.2), (-3.4, -4.6), (-3.4, -3.3), (-4.9, -3.1)], C + 0.58, C + 0.70, 8)
         prism(bm, [(-4.9, -5.2), (-3.4, -4.6), (-3.4, -3.3), (-4.9, -3.1)], C - 0.70, C - 0.58, 9)
         bolts(bm, [(-4.55, -4.8), (-3.7, -4.45), (-3.7, -3.6), (-4.55, -3.45)], C + 0.70, 0.08)
         block(bm, (12.9, C + 0.70, -4.75), (13.4, C + 0.86, -4.15), 3)
 
 
-def glow(bm):
-    # the gauge that faces the shooter, and a lamp on the ammunition box's lid
-    tube(bm, (9.12, C - 0.21, -2.02), (9.16, C - 0.21, -2.02), 0.23, None, 8, 4)
+
+def box(bm):
+    # -- the ammunition box: olive sheet, a rusted strap round it, a lid, its chute up to the belt on the left --
+    y0, y1 = -4.25, -1.32
+    prism(bm, [(7.35, -8.7), (12.1, -8.7), (12.45, -8.35), (12.45, -5.25), (7.2, -5.25), (7.2, -8.5)], y0, y1, 0, bevel=0.14)
+    block(bm, (7.05, y0 - 0.10, -5.40), (12.6, y1 + 0.10, -5.0), 9, bevel=0.06)
+    block(bm, (10.55, y0 - 0.07, -8.78), (11.15, y1 + 0.07, -5.35), 8)
+    # the chute: an open trough of sheet, a floor and two cheeks
+    prism(bm, [(4.75, -4.95), (7.6, -5.35), (7.6, -5.05), (4.75, -4.72)], -2.30, -0.98, 0)
+    if not LOW:
+        prism(bm, [(7.85, -5.3), (8.35, -5.35), (8.35, -3.9), (7.95, -3.9)], -2.30, -1.02, 0)
+    prism(bm, [(4.72, -4.95), (7.9, -5.3), (7.9, -4.55), (4.72, -4.35)], -1.10, -0.98, 0)
+    if not LOW:
+        # the lid's latch, the box's bolts
+        block(bm, (8.3, y1 + 0.05, -5.75), (9.0, y1 + 0.17, -5.05), 3)
+        bolts(bm, [(7.7, -5.7), (12.0, -5.7), (7.7, -8.25), (11.85, -8.25)], y1, 0.09)
+        bolts(bm, [(7.7, -5.7), (12.0, -5.7), (7.7, -8.25), (11.85, -8.25)], y0, -0.09)
+
+
+def boxglow(bm):
+    # a lamp on the ammunition box's lid
     block(bm, (11.55, -1.24, -5.32), (12.15, -1.19, -5.10), 4)
 
 
+def glow(bm):
+    # the gauge that faces the shooter
+    tube(bm, (9.12, C - 0.21, -2.02), (9.16, C - 0.21, -2.02), 0.23, None, 8, 4)
+
+
 def cover(bm):
-    # olive sheet over the feed, a rib pressed along it, hinge ears at the front, a latch at the back; widened over the belt
-    prism(bm, [(-1.9, -2.80), (8.35, -2.80), (8.35, -2.25), (7.7, -2.08), (-1.6, -2.08), (-1.9, -2.3)], C - 0.70, C + 0.70, 0, bevel=0.07)
-    prism(bm, [(4.5, -2.42), (8.1, -2.42), (8.1, -2.14), (4.5, -2.14)], C + 0.6, C + 1.06, 9, bevel=0.05)
-    block(bm, (-1.0, C - 0.30, -2.12), (4.0, C + 0.30, -1.98), 1, bevel=0.05)
-    block(bm, (4.6, C - 0.62, -2.12), (7.4, C + 0.42, -2.0), 8, bevel=0.03)
+    # olive sheet over the feed, hinge ears at the front, a latch at the back; widened over the belt
+    prism(bm, [(4.55, -2.80), (8.35, -2.80), (8.35, -2.25), (7.7, -2.08), (4.9, -2.08), (4.55, -2.3)], C - 0.70, C + 0.70, 0, bevel=0.07)
+    prism(bm, [(4.7, -2.42), (8.1, -2.42), (8.1, -2.14), (4.7, -2.14)], C + 0.6, C + 1.06, 9, bevel=0.05)
+    block(bm, (5.0, C - 0.62, -2.12), (7.4, C + 0.42, -2.0), 8, bevel=0.03)
     tube(bm, (8.3, C - 0.78, -2.42), (8.3, C + 0.78, -2.42), 0.24, None, 8, 3)
     if not LOW:
-        for x, y in ((4.95, C - 0.42), (4.95, C + 0.22), (7.05, C - 0.42), (7.05, C + 0.22)):
+        for x, y in ((5.3, C - 0.42), (5.3, C + 0.22), (7.05, C - 0.42), (7.05, C + 0.22)):
             tube(bm, (x, y, -2.02), (x, y, -1.94), 0.11, None, 6, 9)
         # under it, seen when it stands open: the feed's two pawls and a slide
-        block(bm, (3.9, C - 0.34, -2.98), (7.6, C + 0.34, -2.78), 9)
+        block(bm, (4.8, C - 0.34, -2.98), (7.6, C + 0.34, -2.78), 9)
         block(bm, (5.1, C - 0.52, -3.06), (6.2, C + 0.52, -2.90), 3)
-        block(bm, (-1.95, C - 0.36, -2.62), (-1.7, C + 0.36, -2.2), 3)
+        block(bm, (4.38, C - 0.36, -2.70), (4.62, C + 0.36, -2.2), 3, bevel=0.05)
 
 
 def round_at(y, z):
@@ -210,6 +225,8 @@ ROUNDS = [(-2.22, -2.59), (-1.94, -2.83), (-1.65, -3.01), (-1.45, -3.29), (-1.37
 parts = [
     part(PFX + "frame", "m60", frame, coll, mats),
     part(PFX + "glow", "m60", glow, coll, mats),
+    part(PFX + "box", "bullet7", box, coll, mats),
+    part(PFX + "boxglow", "bullet7", boxglow, coll, mats),
     part(PFX + "cover", "cover", cover, coll, mats),
     part(PFX + "trigger", "trigg", trigger, coll, mats),
 ]

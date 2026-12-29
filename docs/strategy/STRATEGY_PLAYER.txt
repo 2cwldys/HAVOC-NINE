@@ -316,6 +316,10 @@ RADAR, MARKERS, DOTS AND PINGS
  * OBJECTIVE DOTS. Small coloured dots with a distance: your own order or the nearest commander mark; zones being taken or
    lost; buildings under attack; frames waiting to be built (Engineers); designator marks. At most 8 at once. The server
    sends every dot.
+ * YOUR NEXT GOAL. The line under the match bar says one thing to do now ("CAPTURE B", "HEAL ...", "DEFEND THE BARRACKS") and how far it is; the
+   orange marker shows where. It follows the commander's marks, your class and what is under attack near you. You need not obey it.
+ * HINTS. The first times you take a seat, stand in a zone and so on, a card tells you the keys. cl_h9_st_hints 0 turns them off,
+   cl_h9_st_hints_seen "" shows them all again. cl_h9_st_simple 0 shows a soldier everything the commander sees on the HUD.
  * COMMANDER MARKS. Attack red, move green, defend blue, rally white.
  * PINGS. Click the MAP tab as a non-commander to ping a point: a cyan diamond with your name and the distance, for 6 seconds,
    for your whole side. Limited to about 4 in 10 seconds.
