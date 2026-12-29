@@ -84,6 +84,7 @@ test("taking a zone (12.2): one player 30 s, each more faster, an enemy's twice 
   assert.equal(R.St_CapDone(2, 2, -full, full), true);
   assert.equal(R.St_CapEvent(1, 1, full, full), R.ST_CAP_NONE, "its own zone is never taken again");
   assert.equal(R.St_CapPercent(full / 2, full), 50);
+  assert.deepEqual([0, 24, 25, 60, 75, 99, 100].map(R.St_CapTick), [1, 1, 2, 3, 4, 4, 4], "the tick's four steps");
   assert.equal(R.St_CapPercent(-full, full), 100);
   assert.equal(R.St_CapFull(0), R.St_CapFull(1), "a time under a second is a second");
 });
