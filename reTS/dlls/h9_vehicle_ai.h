@@ -447,7 +447,7 @@ void CH9Vehicle::PilotDrive(float dt)
 	m_pilot.ent = entindex(); // who it is, for the traffic's order of way (mp.dll change 141)
 	m_pilot.side = (int)pev->team;
 	const int buttons = PilotStep(m_pilot, T(), m_flTop, GetBody(), &sense, dt);
-	StepBody(InputOf(buttons, true, m_bDeployed, false, m_iTracks), dt);
+	StepBody(PilotInputOf(buttons, m_bDeployed, m_iTracks), dt);
 	if (m_bWreck)
 		return;
 	AfterStep(dt);

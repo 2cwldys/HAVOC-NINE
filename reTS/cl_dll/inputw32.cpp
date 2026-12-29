@@ -38,6 +38,7 @@
 #include "h9_vgui.h" // H9 VGUI: the "_" of an ARP menu takes a press before them
 #include "ms/ms_charsel.h" // H9 adventure: the character screen takes them while it is up
 #include "h9_commander_view.h" // H9 Strategy: the commander's top-down view takes the clicks on the map
+#include "h9_vehicle_view.h" // H9 Strategy: H9Veh_MouseScale
 
 #include "PlatformHeaders.h"
 #include "h9_blade_hud.h" // H9: the katana's directional fight
@@ -598,8 +599,8 @@ void IN_ScaleMouse(int ix, int iy, float* x, float* y)
 	float zoomSens = gHUD.GetSensitivity();
 	if (zoomSens != 0)
 	{
-		*x *= zoomSens;
-		*y *= zoomSens;
+		*x *= zoomSens * H9Veh_MouseScale();
+		*y *= zoomSens * H9Veh_MouseScale();
 		return;
 	}
 
@@ -613,8 +614,8 @@ void IN_ScaleMouse(int ix, int iy, float* x, float* y)
 		ay = m_accelmax->value;
 	*y += (iy > 0 ? 1.0f : -1.0f) * ay;
 
-	*x *= sensitivity->value;
-	*y *= sensitivity->value;
+	*x *= sensitivity->value * H9Veh_MouseScale(); // (1 but at a vehicle's gun: cl_h9_veh_sens)
+	*y *= sensitivity->value * H9Veh_MouseScale();
 }
 
 /*

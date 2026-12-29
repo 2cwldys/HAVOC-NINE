@@ -294,7 +294,7 @@ static Drive Run(const Type& t, const DriveNet& net, const V3& from, float yaw, 
 		}
 		const int btn = PilotStep(d.p, t, TypeTop(t), d.b, &m, dt);
 		d.sum = d.sum * 31 + btn;
-		DriveStep(t, m, d.b, InputOf(btn, true, false), TypeTop(t), dt);
+		DriveStep(t, m, d.b, PilotInputOf(btn), TypeTop(t), dt);
 		d.steps++;
 		d.lowest = fminf(d.lowest, d.b.origin.z);
 		if (d.b.fall < -250)
@@ -472,7 +472,7 @@ static void TestStates()
 	for (int i = 0; i < 300; i++)
 	{
 		const int btn = PilotStep(p, t, TypeTop(t), b, &m, 0.02f);
-		DriveStep(t, m, b, InputOf(btn, true, false), TypeTop(t), 0.02f);
+		DriveStep(t, m, b, PilotInputOf(btn), TypeTop(t), 0.02f);
 		fastest = fmaxf(fastest, b.mo.speed);
 	}
 	char what[128];
@@ -486,7 +486,7 @@ static void TestStates()
 	for (int i = 0; i < 500; i++)
 	{
 		const int btn = PilotStep(p, t, TypeTop(t), b, &count, 0.02f);
-		DriveStep(t, count, b, InputOf(btn, true, false), TypeTop(t), 0.02f);
+		DriveStep(t, count, b, PilotInputOf(btn), TypeTop(t), 0.02f);
 	}
 	const float perSecond = count.looks / 6.0f / 10.0f;
 	snprintf(what, sizeof(what), "it looks ahead at most ten times a second (%.1f)", perSecond);
@@ -802,7 +802,7 @@ struct Traffic
 					PilotReplanned(c.p, way, n);
 				}
 				const int btn = PilotStep(c.p, *c.t, TypeTop(*c.t), c.b, &w, dt);
-				DriveStep(*c.t, w, c.b, InputOf(btn, true, false), TypeTop(*c.t), dt);
+				DriveStep(*c.t, w, c.b, PilotInputOf(btn), TypeTop(*c.t), dt);
 				struck += w.struck;
 				rammed = Max(rammed, w.rammed);
 				if (Len(w.pushed) > 0)

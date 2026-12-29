@@ -94,6 +94,7 @@ using namespace h9veh;
 #define H9VEH_WRECK_SMOKE 25.0f   // seconds a wreck smokes
 #define H9VEH_CRUSH_GAP 0.4f      // the least seconds between two crush hits on one man
 #define H9VEH_RAM_GAP 0.5f        // and two rams
+#define H9VEH_FELT 2.0f           // a hit doing this much shows its crew where it came from
 #define H9VEH_HIT_SOUND 40.0f     // a hit doing this much plays the clang
 #define H9VEH_AIM_RANGE 8192.0f
 #define H9VEH_EXPLODE_DAMAGE 200.0f // 8.1: at 0 health a vehicle explodes, 200 within 300
@@ -686,6 +687,7 @@ public:
 	void PilotSet(int state);
 	void PilotStatus();
 	bool IsWreck() const { return m_bWreck; }
+	void HurtFrom(const Vector& from, float damage);
 	void Clang(); // the metal sound of a hit, a wreck's too
 	bool SeatOpen(int seat) const; // its rider can be hurt (8.1)
 	int StruckRider(const Vector& start, const Vector& end, float& share, bool& head); // the seat whose rider the round's way strikes first, -1 none
@@ -773,6 +775,7 @@ private:
 	float m_flSmokeUntil = -1, m_flNextDecoy = 0, m_flNextSmoke = 0;
 	AiHurt m_aiHurt = {0, -100};       // what it took lately, and toward where that came from: an AI driver's smoke
 	Vector m_vecHurtFrom = g_vecZero;
+	int m_iHurt = 0, m_iHurtYaw = 0; // the last hit's number (1 to 255, round) and where it came from, 256ths of the circle
 	float m_flAiSmokeAt = 0;
 	float m_flCrushLook = 0; // when its pilot looks for a sentry to drive over next
 	unsigned m_uMineSum = 0;           // the mines known as it last looked at its way (PilotMines)
@@ -1443,9 +1446,11 @@ void CH9Vehicle::Use(CBaseEntity* pActivator, CBaseEntity* pCaller, USE_TYPE use
 		return;
 	}
 	const V3 local = ApplyInverse(Rot(), W(pPlayer->pev->origin - pev->origin));
-	int free = NearestFreeSeat(T(), Occupied() | Barred(pPlayer), local);
+	const bool best = (pPlayer->pev->flags & FL_FAKECLIENT) == 0 && StCvar("st_veh_best_seat", 1) != 0; // a person: the wheel, a gun, a place (st_seats goes on: a bot's)
+	auto pick = [&](unsigned taken) { return best ? BestFreeSeat(T(), taken, local) : NearestFreeSeat(T(), taken, local); };
+	int free = pick(Occupied() | Barred(pPlayer));
 	if (free < 0)
-		free = NearestFreeSeat(T(), SeatsTaken() | Barred(pPlayer), local); // the soldier at the gun makes room
+		free = pick(SeatsTaken() | Barred(pPlayer)); // the soldier at the gun makes room
 	if (free < 0)
 	{
 		ClientPrint(pPlayer->pev, HUD_PRINTCENTER, NearestFreeSeat(T(), Occupied(), local) >= 0 ? "Only the commander drives it" : "Every seat is taken");
@@ -1727,7 +1732,7 @@ void CH9Vehicle::SendHud(int seat, bool force)
 	// a change worth a message: health, seats, readiness in steps, the flags, the speed in steps of 10, the aim in steps of 8
 	const int sum = (int)occupied * 7 + hull * 31 + a0 * 37 + a1 * 41 + a2 * 43 + a3 * 47 + (ready0 / 16) * 53 + (ready1 / 16) * 59 + flags * 61 +
 		(speed / 10) * 67 + (ax / 8) * 71 + (ay / 8) * 73 + (az / 8) * 79 + dep * 83 + (depShare / 16) * 89 + target * 97 + m_nMarks * 101 +
-		(range / 50) * 103 + m_shot.why * 107 + targetKind * 109 + m_decoys.have * 139 + threat * 149 + (threatShare / 16) * 151 + ammo0 * 113 + ammo1 * 127 + heat * 131 + group * 137;
+		(range / 50) * 103 + m_shot.why * 107 + targetKind * 109 + m_decoys.have * 139 + threat * 149 + (threatShare / 16) * 151 + ammo0 * 113 + ammo1 * 127 + heat * 131 + group * 137 + m_iHurt * 157;
 	if (!force && sum == m_iHudSum[seat])
 		return;
 	m_iHudSum[seat] = sum;
@@ -1766,6 +1771,8 @@ void CH9Vehicle::SendHud(int seat, bool force)
 	WRITE_BYTE(threatShare);
 	for (int k = 0; k < 2; k++) // his guns' reload, tenths of a second
 		WRITE_BYTE(w[k] >= 0 ? (int)Clamp(IntervalOf(T().weapons[w[k]]) * 10 + 0.5f, 0, 255) : 0);
+	WRITE_BYTE(m_iHurt);
+	WRITE_BYTE(m_iHurtYaw);
 	MESSAGE_END();
 }
 
@@ -2031,20 +2038,19 @@ void CH9Vehicle::Say(CBasePlayer* pPlayer, const char* text)
 }
 
 // The seats a player may not take (a bit each): the driver's while h9_veh_driver keeps it for someone else (pev iuser4: 0 anyone, -1
-// nobody, N player N only; Strategy's command truck, which only the commander drives).
+// nobody, -2 people only (a base's vehicle kept for them), N player N only; Strategy's command truck, which only the commander drives).
 unsigned CH9Vehicle::Barred(CBasePlayer* pPlayer)
 {
-	const int who = pev->iuser4;
-	if (who == 0 || (pPlayer && who > 0 && pPlayer->entindex() == who))
+	if (!DriverBarred(pev->iuser4, pPlayer ? pPlayer->entindex() : 0, pPlayer && (pPlayer->pev->flags & FL_FAKECLIENT) != 0))
 		return 0;
 	const int driver = DriverSeat(T());
 	return driver >= 0 ? 1u << driver : 0;
 }
 
-// h9_veh_driver: who may drive from now (0 anyone, -1 nobody, N player N); a driver who may not any more is put out.
+// h9_veh_driver: who may drive from now (0 anyone, -1 nobody, -2 people, N player N); a driver who may not any more is put out.
 void CH9Vehicle::SetDriver(int who)
 {
-	pev->iuser4 = who < -1 ? -1 : who;
+	pev->iuser4 = who < DRIVER_PEOPLE ? DRIVER_NOBODY : who;
 	const int driver = DriverSeat(T());
 	CBasePlayer* p = driver >= 0 ? Crew(driver) : NULL;
 	if (p && (Barred(p) & (1u << driver)))
@@ -2506,6 +2512,7 @@ bool CH9Vehicle::TakeDamage(entvars_t* pevInflictor, entvars_t* pevAttacker, flo
 	const float hullTaken = ApplyHit(m_h, facing, damage);
 	AiHurtAdd(m_aiHurt, gpGlobals->time, damage / (m_h.hullMax > 0 ? m_h.hullMax : 1));
 	m_vecHurtFrom = from;
+	HurtFrom(from, damage);
 	if (!m_bStalled && StCvar("st_veh_stall", 1) != 0)
 	{
 		const float engine = (m_flStallKey >= 0 ? m_flStallKey : 5) / 100.0f, damaged = StCvar("st_veh_stall_damaged", 15) / 100.0f;
@@ -2531,6 +2538,16 @@ bool CH9Vehicle::TakeDamage(entvars_t* pevInflictor, entvars_t* pevAttacker, flo
 	if (m_h.hull <= 0)
 		Destroy(pAttacker ? pAttacker->pev : pevAttacker);
 	return true;
+}
+
+// A hit on the hull, for its crew's HUD: where it came from (their own bodies take none in a closed seat, so nothing told them). A hit from
+// straight above or below tells no side.
+void CH9Vehicle::HurtFrom(const Vector& from, float damage)
+{
+	if (damage < H9VEH_FELT || (fabsf(from.x) < 1 && fabsf(from.y) < 1))
+		return;
+	m_iHurt = m_iHurt % 255 + 1;
+	m_iHurtYaw = (int)floorf(atan2f(from.y, from.x) / RAD * (256.0f / 360.0f) + 0.5f) & 255;
 }
 
 void CH9Vehicle::Destroy(entvars_t* pevKiller)
