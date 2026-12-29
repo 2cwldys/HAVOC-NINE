@@ -1968,7 +1968,7 @@ struct TowerGun
 	const char* title;
 	float eye[3];      // his eye with the gun level: ahead, left, up
 	float pin[2];      // the gun's pin, ahead and up
-	bool tilts;        // his eye goes round the pin with the gun (he stands behind its sight); false: he sits still beside it
+	bool tilts;        // his eye goes round the pin with the gun (he stands behind its sight); false: it stays: the Anti-Tank Gun's, before its sight's lens and the shield's slit, which would cover the crosshair
 	float down, up;    // how far the gun is laid, degrees
 	float back, left;  // the middle of what can be hit of him, behind the building's middle and to the left
 	float low, high, head, half; // ... from here up to there, the head from here, half as wide
@@ -1979,7 +1979,7 @@ inline const TowerGun* TowerGuns(int& n)
 {
 	static const TowerGun g[] = {
 		{TOWER_MG, "st_tower", "MG Tower", {-12, 0, 105}, {5, 92}, true, -60, 60, 11, 0, 79, 114, 101, 11, 64},
-		{TOWER_AT, "st_atgun", "Anti-Tank Gun", {-13.5f, 21, 53.6f}, {3, 44}, false, -20, 25, 19, 21, 17, 62, 48, 11, 0},
+		{TOWER_AT, "st_atgun", "Anti-Tank Gun", {18, 21, 54}, {3, 44}, false, -20, 25, 19, 21, 17, 62, 48, 11, 0},
 	};
 	n = (int)(sizeof(g) / sizeof(g[0]));
 	return g;
