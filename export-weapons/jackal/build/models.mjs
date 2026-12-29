@@ -14,6 +14,7 @@ const facts = buildGun(
     name: "jackal",
     donor: "ump",
     root: "Box04",
+    lined: { to: 9, uv: [0.3721, 0.0049] },
     textures: { main: ["jackal.png", "jackal.bmp", 0], glow: ["jackal_glow.png", "jackal_glow.bmp", 4] },
     pTextures: { main: ["jackal_p.png", "jackal_p.bmp", 0], glow: ["jackal_p_glow.png", "jackal_p_glow.bmp", 4] },
   },
