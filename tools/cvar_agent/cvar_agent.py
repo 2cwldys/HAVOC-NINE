@@ -11,6 +11,7 @@
     cvar_agent.py mcp                        the MCP server (stdio)
     cvar_agent.py install | remove           the local model (optional)
     cvar_agent.py start | stop | status      the model server and the page on 127.0.0.1
+    cvar_agent.py report                     report an issue: opens the GitHub page
     cvar_agent.py use <game folder>          remember which game folder to work on
 
 Python 3.9 or newer, nothing else to install. ASCII only.
@@ -19,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import webbrowser
 
 sys.dont_write_bytecode = True
 
@@ -28,6 +30,21 @@ from core.meaning import running_embedder  # noqa: E402
 from core.look import Look  # noqa: E402
 from core.paths import as_game_root, save_setting  # noqa: E402
 from core.service import Service  # noqa: E402
+
+
+ISSUES = "https://github.com/2cwldys/HAVOC-NINE/issues"
+
+
+def report(look: Look) -> int:
+    """Opens the page in the user's browser. Nothing of the chat goes along; the address is shown for when no browser opens."""
+    try:
+        opened = webbrowser.open(ISSUES)
+    except (OSError, webbrowser.Error):
+        opened = False
+    look.show("The issues page opens in your browser. \"New issue\" there reports one (a GitHub account is needed)." if opened
+              else "No browser could be opened. Report an issue on this page (a GitHub account is needed):")
+    look.show("  " + ISSUES)
+    return 0
 
 
 def confirm_and_apply(service: Service, plan, look: Look) -> int:
@@ -58,6 +75,9 @@ def chat(service: Service, look: Look) -> int:
         if q.lower() in ("quit", "exit"):
             return 0
         try:
+            if q.lower() in ("report", "report issue", "report an issue"):
+                report(look)
+                continue
             if q.lower() == "status":
                 look.show(service.status_text())
                 continue
@@ -96,6 +116,7 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--map", default="")
     s.add_argument("--file", default="")
     for name, what in (("undo", "take back the last change"), ("chat", "terminal chat"), ("mcp", "MCP server on stdio"),
+                       ("report", "report an issue: opens the GitHub page"),
                        ("remove", "delete what install made"), ("stop", "stop what start started"), ("status", "what is installed and running")):
         add(name, what)
     w = add("web", "the page, in this window")
@@ -128,6 +149,8 @@ def main(argv=None) -> int:
             return runtime.stop(look.show)
         if a.command == "start":
             return runtime.start(game, docs, a.port, a.web_port, not a.no_model, not a.no_web, say=look.show)
+        if a.command == "report":
+            return report(look)
         if a.command == "use":
             root = as_game_root(a.folder)
             if root is None:

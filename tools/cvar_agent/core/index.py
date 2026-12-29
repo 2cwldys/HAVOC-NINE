@@ -215,6 +215,8 @@ class Index:
         row = re.compile(r'^ ([a-z_][A-Za-z0-9_]*)\s+("[^"]*"|\(empty\)|\S+)\s{2,}(\S.*)$')
         value = r"""("[^"]*"|''|\(empty\)|<-?\d[\d.|\- ]*>|-?\d+(?:\.\d+)?(?:\|-?\d+(?:\.\d+)?)*(?: \d+)*|[A-Za-z0-9_\-]+/[\w./\-]+)"""
         table = re.compile(r"^ {0,3}([a-z][A-Za-z0-9]*_[A-Za-z0-9_]*)\s+" + value + r"(?:\s{2,}(\S.*))?$")
+        # a command among the cvars: "name <what> [what]  (command) text", or a name with nothing but its text, two spaces off
+        order = re.compile(r"^ ([+.]?[a-z][A-Za-z0-9]*_[A-Za-z0-9_]*)((?:\s+(?:<[^>]*>|\[[^\]]*\]))*)(?:\s+\(((?:server )?command)\)\s*|\s{2,}(?=[a-z]))(.*)$")
         in_ref, i, total = False, 0, len(lines)
         while i < total:
             line = lines[i]
@@ -223,6 +225,22 @@ class Index:
             elif line.startswith("INTERNAL VALUES"):
                 in_ref = False
             elif in_ref:
+                m = order.match(line)
+                if m and (m.group(3) or not row.match(line)) and (m.group(3) or m.group(1) not in self.entries):
+                    j, words = i + 1, [m.group(4)]
+                    while j < total and lines[j].startswith(" " * 20) and lines[j].strip():
+                        words.append(lines[j].strip())
+                        j += 1
+                    e = self._entry(m.group(1), "command")
+                    text = " ".join(w for w in [m.group(2).strip() + (":" if m.group(2) else "")] + words if w)
+                    e.details.append((label, i + 1, text))
+                    e.refs.append((label, i + 1, "command reference"))
+                    if not e.scope and m.group(3) == "server command":
+                        e.scope = "server"
+                    if not e.summary:
+                        e.summary = first_sentence(text)
+                    i = j
+                    continue
                 m = row.match(line)
                 if m and ("_" in m.group(1) or m.group(1) in self.entries):
                     j, words = i + 1, [m.group(3)]
@@ -295,6 +313,13 @@ class Index:
                     e.details.append((label, i + 1, text))
                     if not e.summary:
                         e.summary = first_sentence(text)
+                    # "arp_bring <player>, arp_goto <player>": the others of the line are commands too, with the same text
+                    for other in re.findall(r"(?:/|,)\s+([a-z][A-Za-z0-9]*_[A-Za-z0-9_]+)(?=\s|,|$)", line.split("  (", 1)[0]):
+                        if other not in self.entries and text and not rest.startswith("(cvar"):
+                            also = self._entry(other, "command")
+                            also.refs.append((label, i + 1, "command reference"))
+                            also.details.append((label, i + 1, text))
+                            also.summary = first_sentence(text)
             i += 1
 
     def _config(self, label: str, lines: list) -> None:

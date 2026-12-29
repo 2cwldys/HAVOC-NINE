@@ -27,6 +27,7 @@ FULL = re.compile(r"^(\S+) (\((?:cvar|command)\))$")
 LABEL = re.compile(r"^(default|who may set it|belongs to|what it does|named at|set in|from [^:\s]+:\d+|game folder|documents folder|index|note|"
                    r"runtime|model|model server|page|missing|settings): (.*)$")
 CONFIG = re.compile(r"^(  (?:ts/)?\S+:\d+) = (\"[^\"]*\")(.*)$")
+LINK = re.compile(r"^(.*?)(https?://\S+)$")
 PASSAGE = re.compile(r"^(  \S+:\d+)(  .*)$")
 
 
@@ -109,6 +110,9 @@ class Look:
         if m:
             rows = self._wrap(m.group(2), 4, len(m.group(1)) + 2)
             return self.ink(m.group(1), LILAC) + "  " + "\n".join(self.ink(r, DIM) for r in rows)
+        m = LINK.match(line)
+        if m:
+            return self.ink(m.group(1), LILAC) + self.ink(m.group(2), ORANGE, True)
         if line.startswith("("):
             return "\n".join(self.ink(r, DIM) for r in self._wrap(line, 0))
         indent = len(line) - len(line.lstrip(" "))
@@ -131,7 +135,7 @@ class Look:
     # ------------------------------------------------------------- the chat's window
     def banner(self, model_runs: bool) -> None:
         if not self.on:
-            print("HAVOC 9 cvar helper. Ask about a setting, or: set NAME VALUE, undo, status, quit.")
+            print("HAVOC 9 cvar helper. Ask about a setting, or: set NAME VALUE, undo, status, report, quit.")
             print("The local model is %s." % ("running" if model_runs else "not running: search by words only"))
             return
         sys.stdout.write("\x1b]0;HAVOC 9 cvar helper\x07")
@@ -143,7 +147,8 @@ class Look:
             print("  " + "".join(cells))
         print("\n  " + self.ink("C V A R   H E L P E R", LILAC, True) + "\n")
         for order, what in (("ask anything", "how do I turn off fall damage"), ("set NAME VALUE", "change a setting; you say yes first"),
-                            ("undo", "take back the last change"), ("status", "which game, which documents"), ("quit", "close")):
+                            ("undo", "take back the last change"), ("status", "which game, which documents"),
+                            ("report", "report an issue: opens the GitHub page"), ("quit", "close")):
             print("  %s %s" % (self.ink(order.ljust(16), AMBER, True), self.ink(what, DIM)))
         dot = self.ink("*", GOOD if model_runs else DIM, True)
         print("\n  %s %s\n" % (dot, self.ink("local model running: finds by meaning too" if model_runs

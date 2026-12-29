@@ -10968,8 +10968,10 @@ st_side4_picture          ""         the same, side 4
  For the host, to try it out (the server's console, his own console in a game he
  hosts, or rcon; players and admins cannot use them):
  h9_weather_info           (command)  the place, the season and the weather now
- h9_weather_set <kind|auto> [minutes] (command) this weather for so long; auto ends
-                                      it. The kinds are those of h9_weather_force
+ h9_weather_set <kind|auto> [minutes] (command) sets the weather by hand, for so many
+                                      minutes (none given: until the map ends): clear,
+                                      overcast, fog, drizzle, rain, storm, lightsnow,
+                                      snow, blizzard, sandstorm, acidrain; auto ends it
  h9_weather_map <name|auto> [lock]    (command) the weather a map's script asks for,
                                       for about 20 minutes, with lock for good
  h9_weather_debug          0          1: every change goes to the log

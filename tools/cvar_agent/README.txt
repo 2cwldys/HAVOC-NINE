@@ -21,6 +21,8 @@ Windows (double-click, or type in a terminal)        Linux
     stop.cmd        end what start began                 sh stop.sh
     remove.cmd      take out what install made           sh remove.sh
 
+Something wrong or missing? Type report in the chat (or run.cmd report): it opens the project's issues page on GitHub.
+
 After start.cmd the page is at http://127.0.0.1:8178/ . It answers this computer only.
 
 One command at a time:

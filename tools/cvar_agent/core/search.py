@@ -267,7 +267,9 @@ class Searcher:
             if (re.search(r"debug|test|probe|_got$|viewlog", e.name) or low.startswith("a test tool")) and "test" not in question.lower() \
                     and "debug" not in question.lower():
                 score *= 0.5
-            if e.kind == "command":
+            if parts[-1] == "set" and q.said & {"set", "change", "switch", "pick", "choose", "make"}:
+                score *= 2.0                        # asked to set a thing, and this is the command that sets it
+            elif e.kind == "command":
                 score *= 0.8
             scored.append((score, coverage, e))
         scored.sort(key=lambda t: (-t[0], len(t[2].name), t[2].name))

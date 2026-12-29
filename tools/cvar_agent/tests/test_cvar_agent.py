@@ -27,6 +27,7 @@ sys.dont_write_bytecode = True
 TOOL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TOOL))
 
+import cvar_agent  # noqa: E402
 from core import agent, configs, look, mcp, meaning, runtime, web  # noqa: E402
 from core.paths import as_game_root, repo_root  # noqa: E402
 from core.service import Service  # noqa: E402
@@ -625,6 +626,17 @@ class Terminal(Sandbox):
         self.assertLessEqual(max(map(len, rows)), 60)
         self.assertTrue(all(r.startswith("    ") for r in rows[1:]))
 
+    def test_report_opens_the_issues_page_and_shows_the_address(self):
+        import contextlib
+        from unittest import mock
+        for opened in (True, False):
+            said = io.StringIO()
+            with mock.patch("webbrowser.open", return_value=opened) as browser, contextlib.redirect_stdout(said), \
+                    mock.patch("builtins.input", side_effect=["report an issue", "quit"]):
+                cvar_agent.chat(self.service, look.Look(False))
+            browser.assert_called_once_with("https://github.com/2cwldys/HAVOC-NINE/issues")
+            self.assertIn("https://github.com/2cwldys/HAVOC-NINE/issues", said.getvalue())
+
     def test_a_pipe_or_no_color_stays_plain(self):
         class Screen(io.StringIO):
             def isatty(self):
@@ -711,6 +723,12 @@ class Questions(unittest.TestCase):
         self.assertGreaterEqual(first, total * 2 // 3)
         for question in data["nothing"]:
             self.assertEqual(self.service.searcher.search(question, 3), [], question)
+
+    def test_commands_with_arguments_are_known(self):
+        for name in ("h9_weather_set", "h9_weather_map", "h9_weather_info", "arp_goto"):
+            self.assertEqual(self.service.index.entries[name].kind, "command", name)
+        for question in ("how do I set the weather to something else", "how do I change the weather", "make it rain"):
+            self.assertEqual(self.service.searcher.search(question, 5)[0][2].name, "h9_weather_set", question)
 
     def test_long_messages(self):
         for question, expected in (
