@@ -358,10 +358,18 @@ void DrawGoal(const float* body, const float* angles, float now)
 		in = true, x = screen[0], y = -screen[1]; // the engine's own place where it has one: it knows the camera
 	else
 		in = false;
-	const float cx = (1.0f + x) * 0.5f * ScreenWidth;
+	float cx = (1.0f + x) * 0.5f * ScreenWidth;
 	float cy = (1.0f + y) * 0.5f * ScreenHeight;
 	if (in)
 		cy = (float)ClearOfTop((int)cx, (int)cy, zone && alpha > 0.5f ? half : H9CmdUi_Frame().S(40)); // a zone's: where its own marker goes
+	int left = 0;
+	const int own = H9CmdUi_Frame().Si(40);
+	if (H9StNote_Covers((int)cx, (int)cy, own, left)) // behind the notices: beside them, with its arrow that way
+	{
+		cx = (float)(left - own);
+		h9goal::Painter(H9CmdUi_Frame()).Marker(g, cx, cy, d, false, half, true, 1.0f, 0.0f, now);
+		return;
+	}
 	h9goal::Painter(H9CmdUi_Frame()).Marker(g, cx, cy, d, zone && alpha > 0.5f, half, !in, x * ScreenWidth, y * ScreenHeight, now);
 }
 

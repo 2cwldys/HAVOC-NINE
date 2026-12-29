@@ -60,6 +60,7 @@ HudText s_hud[HUDTEXT_SLOTS]; // other plugins' HUD texts, drawn as H9 panels (t
 KillFeed s_kills;             // the kill feed, in the column on a Strategy map (15.10d)
 cvar_t* s_cvOn;    // cl_h9_st_notices: 1 the toasts (the server sends H9StNote), 0 the old chat and centre lines
 cvar_t* s_cvSound; // cl_h9_st_notices_sound: 1 a soft sound for each new toast, by its priority
+int s_iColX, s_iColY, s_iColBottom; // what the kill feed and the notices cover now (H9StNote_Covers); bottom 0: nothing
 cvar_t* s_cvMax;   // cl_h9_st_notices_max: toasts on show at once, 1 to 6
 cvar_t* s_cvInfo;  // _h9stn
 cvar_t* s_cvHints;  // cl_h9_st_hints: 1 a card with the keys the first times something comes up
@@ -223,7 +224,7 @@ void Receive(const Note& in)
 	ExpandText(n.title, sizeof(n.title));
 	ExpandText(n.detail, sizeof(n.detail));
 	ExpandText(n.plural, sizeof(n.plural));
-	s_feed.maxShown = ClampI((int)Value(s_cvMax, 3), 1, SHOW_MAX);
+	s_feed.maxShown = ClampI((int)Value(s_cvMax, 3), 1, H9StGoal_Simple() ? 2 : SHOW_MAX); // a soldier in a fight reads two at most; the commander has them all
 	if (H9StGoal_Simple() && h9goal::Quiet(n))
 	{
 		s_feed.received++;
@@ -550,6 +551,7 @@ public:
 			dt = 0.25f;
 		if (!H9StTab_IsUp())
 			s_bTabOpen = false;
+		s_iColBottom = 0;
 		if (!Showing(now))
 			return true;
 		h9theme::Refresh();
@@ -598,8 +600,9 @@ public:
 			rest.y += kh;
 			rest.ok = col.ok && rest.Room() >= ToastH(m, 1, true);
 		}
+		s_iColX = col.x, s_iColY = col.y, s_iColBottom = rest.y > col.y ? rest.y : 0;
 		if (ui)
-			V2(*ui, m).Stack(s_feed, rest, now, dt);
+			s_iColBottom = MaxI(s_iColBottom, V2(*ui, m).Stack(s_feed, rest, now, dt));
 		else
 			p.Stack(s_feed, rest, now, dt);
 		return true;
@@ -964,6 +967,14 @@ bool H9StGoal_Simple()
 const h9note::Status& H9StNote_Status()
 {
 	return s_status;
+}
+
+bool H9StNote_Covers(int x, int y, int half, int& left)
+{
+	if (!s_bInited || s_iColBottom <= 0 || x + half < s_iColX || y + half < s_iColY || y - half > s_iColBottom)
+		return false;
+	left = s_iColX;
+	return true;
 }
 
 const h9note::Live* H9StNote_Live(int slot)

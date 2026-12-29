@@ -24,6 +24,8 @@ namespace h9goal { struct Goal; }
 const h9goal::Goal& H9StGoal_Get();
 // The distance to it in units, -1 where it has no place; at: where it is now (a man or a vehicle in sight is followed).
 float H9StGoal_Dist(float* at);
+// Whether the kill feed or the notices stood over that place of the screen in the last frame; left: their left edge.
+bool H9StNote_Covers(int x, int y, int half, int& left);
 // cl_h9_st_simple: he is a plain soldier whose server names goals, so what only a commander needs stays off his screen.
 bool H9StGoal_Simple();
 

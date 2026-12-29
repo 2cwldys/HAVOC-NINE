@@ -3644,7 +3644,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * THE SAME NEWS AGAIN (same kind, side and title) while its toast shows merges into it: "x3", the detail becomes the sender's
     plural ("3 of our vehicles destroyed") or the latest line, the time starts again, and a higher priority raises it. A BURST:
     three new toasts at once, then one more every 1.25 s; the rest go into one "MORE NOTICES +N" toast. An alert never waits.
-    At most cl_h9_st_notices_max (3) show; a fuller stack drops its oldest lowest toast. The player's own notices (a refusal, a heal)
+    At most cl_h9_st_notices_max (3) show, 2 to a plain soldier (cl_h9_st_simple 1, 15.11); a fuller stack drops its oldest lowest toast. The player's own notices (a refusal, a heal)
     are shorter (3.6 s) and never held back.
   * THE HISTORY: the last 32 notices, newest first, each with its age and count: st_notices shows it where the toasts stand
     (12 s), and in the Strategy window (15.8) N or the NOTICES button at the right of its bottom line opens it over the tab's body
