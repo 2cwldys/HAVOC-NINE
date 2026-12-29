@@ -155,6 +155,7 @@ public plugin_init()
 	g_cv_repair     = register_cvar("st_repair_rate_vehicle", "25");   // hp a second the Sapper's Torch repairs a vehicle (8.2)
 	// the artillery (8.4): reTS reads these by name
 	register_cvar("st_arty_deploy", "6");      // seconds the artillery takes to deploy, and to pack up
+	register_cvar("st_arty_drive_pack", "1");  // 1: a person who holds W or S at the wheel packs it up
 	register_cvar("st_arty_min",    "2000");   // its least range, units across the ground
 	register_cvar("st_arty_max",    "10000");  // its greatest range
 	register_cvar("st_arty_damage", "300");    // a shell's damage, whole within a quarter of the radius

@@ -726,6 +726,7 @@ private:
 	void AfterStep(float dt);
 	void DriverNow();
 	void DriverCmd(CBasePlayer* pDriver);
+	void PackByKeys(CBasePlayer* pDriver, int buttons, float dt);
 	void SendState();
 	void FitBox();
 	void CrushPrep(float dt);
@@ -801,6 +802,7 @@ private:
 	float m_flSentAt = 0;
 	int m_nCmds = 0;            // his commands since the last think
 	float m_flSilent = 0;       // seconds of thinks with none
+	float m_flAskedOff = 0;     // seconds the driver has held W or S with its legs down (PackByKeys)
 	float m_flNextBreak = 0;    // the next crush of what it struck
 	float m_flLost = 0, m_flLostAt = 0; // the speed lost against a wall lately, for its sound
 	// keys
@@ -3215,6 +3217,28 @@ void CH9Vehicle::DriverNow()
 	m_flCmdBudget = H9VEH_CMD_BUDGET * 0.5f;
 	m_nCmds = 0;
 	m_flSilent = 0;
+	m_flAskedOff = 0;
+}
+
+// A person who holds W or S at the wheel of a deployed artillery piece means to drive it (a bot had put its legs down, or he does not know
+// the key): it packs up. Not from under another person at its gun. st_arty_drive_pack 0: only by its key.
+#define H9VEH_ASK_OFF 0.7f // seconds held
+void CH9Vehicle::PackByKeys(CBasePlayer* pDriver, int buttons, float dt)
+{
+	if (!SlowDeploy(T()) || (m_iDeploy != DEP_SET && m_iDeploy != DEP_DOWN) || (pDriver->pev->flags & FL_FAKECLIENT) ||
+		(buttons & (IN_FORWARD | IN_BACK)) == 0 || StCvar("st_arty_drive_pack", 1) == 0)
+	{
+		m_flAskedOff = 0;
+		return;
+	}
+	m_flAskedOff += dt;
+	if (m_flAskedOff < H9VEH_ASK_OFF)
+		return;
+	m_flAskedOff = 0;
+	CBasePlayer* pGunner = TurretSeat(T(), Occupied()) >= 0 ? Crew(TurretSeat(T(), Occupied())) : NULL;
+	if (pGunner && pGunner != pDriver && !(pGunner->pev->flags & FL_FAKECLIENT))
+		return;
+	Deploy(false);
 }
 
 // One command of the driver's: the vehicle steps by it.
@@ -3233,6 +3257,7 @@ void CH9Vehicle::DriverCmd(CBasePlayer* pDriver)
 	m_flCmdBudget -= dt;
 	if (dt > 0)
 	{
+		PackByKeys(pDriver, s_cmd[index].buttons, dt);
 		if (IsAir())
 			AirStep(index, dt); // a helicopter flies by its pilot's command: his keys and his look (h9_heli_server.h)
 		else

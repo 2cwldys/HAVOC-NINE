@@ -9338,6 +9338,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       Engineer st_build_eng_rate times as fast
  st_arty_deploy            6          seconds the artillery takes to deploy
                                       its legs, and to pack them up (8.4)
+ st_arty_drive_pack        1          1: a person at its wheel who holds W or S
+                                      packs it up (not with a person at the gun)
  st_arty_min               2000       the artillery's least range
  st_arty_max               10000      the artillery's greatest range
  st_arty_damage            300        an artillery shell's damage
