@@ -1113,6 +1113,21 @@ seat_hint(id, side, Float:now)
 	}
 }
 
+/// Whether he sits at an MG Tower or an Anti-Tank Gun (mp.dll writes its man in the building's euser1).
+bool:at_gun(id)
+{
+	new n = st_building_max();
+	for (new b = 1; b <= n; b++)
+	{
+		new side, e, kind, bool:alive, bool:ready;
+		if (st_building_info(b, side, e, kind, alive, ready) && alive && (kind == ST_BLD_MG_TOWER || kind == ST_BLD_ATGUN) && pev_valid(e) && pev(e, pev_euser1) == id)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 /// What there is to say to him now: the first that may be said.
 hints_for(id, side, Float:now)
 {
@@ -1135,9 +1150,9 @@ hints_for(id, side, Float:now)
 	}
 	new Float:o[3], Float:at[3], alone = now - g_spawned[id] > 4.0;
 	pev(id, pev_origin, o);
-	if (!alone || st_vehicle_seat(id))
+	if (!alone || st_vehicle_seat(id) || at_gun(id))
 	{
-		return;   // he is still looking round, or drives
+		return;   // he is still looking round, or drives, or sits at a gun
 	}
 	if (st_commander(side) == id && hint(id, ST_HINT_CHAIR, now, "You command", "At your Command Truck press {u}: the view from above, where you build, research and put marks for your side."))
 	{
@@ -1183,6 +1198,20 @@ hints_for(id, side, Float:now)
 	if ((pev(id, pev_iuser3) & GD_CAN_AIM) && hint(id, ST_HINT_AIM, now, "Aim your gun", "Hold {A}: closer view, truer rounds, less kick. You walk while you do. Firing at a run is for close by."))
 	{
 		return;
+	}
+	// Strategy's own movement (mp.dll, st_move)
+	if (get_cvar_num("st_move") > 0)
+	{
+		if (g_kind[id] != ST_GOAL_NONE && flat(o, g_at[id]) > 1500.0
+			&& hint(id, ST_HINT_SPRINT, now, "Sprint", "Hold {s} while you run: faster, for some seconds. You cannot fire meanwhile, and your gun needs a moment to come up."))
+		{
+			return;
+		}
+		if (now - g_spawned[id] > 45.0
+			&& hint(id, ST_HINT_PRONE, now, "Lie down", "Press {q}: lying a gun is steadiest, crouched it is steadier than standing. {q}, {j} or {d} gets you up again."))
+		{
+			return;
+		}
 	}
 	if (now - g_spawned[id] > 20.0 && st_kit_gadget(id) == ST_GADGET_DESIGNATOR && get_cvar_num("st_designator") > 0
 		&& hint(id, ST_HINT_MARK, now, "You can mark targets", "Look at an enemy building or vehicle and press {g}: your side's artillery and the Orbital Lance can fire at the mark."))

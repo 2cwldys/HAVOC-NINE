@@ -548,9 +548,19 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `st_aim` | `1` | 1: attack2 held aims the side's own guns (not the sniper rifles, which have scopes), and running from the hip widens their cone; 0: attack2 is TS's | server library |
 | `st_aim_bots` | `1` | the share of that wider cone a running bot has (it never aims); 0: none | server library |
 | `st_blast_legs` | `1` | Strategy: the share of a blast's damage that a hit on the legs does (0 to 1); 0.5 is TS's rule (docs\STRATEGY.txt 10.2l) | server library |
+| `st_move` | `0` | 1: on a Strategy map nobody wall jumps, climbs walls, dives, cartwheels or superjumps; +speed sprints, +alt1 lies down; 0: TS's movement | server library |
+| `st_move_crawl` | `60` | units a second, lying | server library |
+| `st_move_crouch` | `0.75` | times an army gun's cone and kick, crouched and still | server library |
+| `st_move_pause` | `1.2` | seconds from getting up until he can lie down again | server library |
+| `st_move_prone` | `0.55` | times an army gun's cone and kick, lying and still | server library |
+| `st_move_rest` | `8` | seconds until all of it is back | server library |
+| `st_move_run` | `260` | units a second, class speed 1.00 | server library |
+| `st_move_sprint` | `365` | the same, sprinting | server library |
+| `st_move_stamina` | `7` | seconds a full breath lasts; 0: no sprint | server library |
 | `st_parachute` | `1` | 0: no parachutes (docs\STRATEGY.txt 8.24) | server library |
 | `st_parachute_height` | `400` | units under the feet it needs to open | server library |
 | `st_parachute_speed` | `200` | units a second one falls under it | server library |
+| `st_reach` | `1` | Strategy: 1: sniper rifles' rounds carry 32768 units, rifles' and machine guns' 16384; 0: TS's 8192 (docs\STRATEGY.txt 10.2m) | server library |
 | `st_slowmotion` | `0` | 1: a kill on a Strategy map gives TS's slow motion, blur and streak powers, as in the other modes; 0: the battle runs at one speed | server library |
 | `st_tank_blast` | `1` | how strongly a Strategy tank's or artillery piece's shot lifts what lies on the ground under its muzzle (snow, puddles, sand, dust), drawn by each player's game: 1 as built, up to 2.5, 0 off (then st_vfx_ground's clouds) (docs\STRATEGY.txt 8.12) | server library |
 | `st_tower_man_hp` | `100` | health of the soldier at a tower's gun | server library |
@@ -782,7 +792,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_aicmdr
 
-`src/st_aicmdr.sma`. Config: `ts_strategy.cfg`. 35 cvars.
+`src/st_aicmdr.sma`. Config: `ts_strategy.cfg`. 36 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -812,6 +822,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_ai_pack` | `1` | 1: the men of an attack walk in fives, it goes with 8 or more when the side has them, a fifth of the side builds at the most, and a crew leaves a vehicle that |
 | `st_ai_posts` | `1` | 1: men on guard stand behind cover and face the enemy, far refineries get a guard; 0: they do not |
 | `st_ai_push` | `1` | 1: ahead, or late in a match, everything that can move goes in waves until the enemy has nothing left; 0: single attacks |
+| `st_ai_retake` | `0` | 1: the key zone, when the enemy holds it, is retaken all together from the side's own nearest zone; 0: as any other attack. |
 | `st_ai_scout` | `1` | 1: it sends one man or a buggy to look where nobody of its side has looked for two minutes (needs st_duty 1); 0: it does not |
 | `st_ai_shells` | `1` | 1: it marks targets for its artillery |
 | `st_ai_smoke` | `1` | 1: its crews use smoke when hit and driving off and a flare on a lock; its tanks carry smoke; 0: flares against a missile only |
@@ -1238,7 +1249,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_seats
 
-`src/st_seats.sma`. Config: `ts_strategy.cfg`. 5 cvars.
+`src/st_seats.sma`. Config: `ts_strategy.cfg`. 6 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1246,6 +1257,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_veh_call` | `1` | 1: "Call a crew" brings bots to the free seats |
 | `st_veh_call_cooldown` | `10` | seconds between two calls of one player |
 | `st_veh_call_radius` | `1500` | how far a bot hears the call |
+| `st_veh_passengers_out` | `1` | 1: the AI passengers of a vehicle a person is in get out where it stops for a fight; 0: only when told (T in the seat) |
 | `st_veh_take_bot_seat` | `1` | 1: a person may take the seat a bot or soldier holds (st_seats.amxx, docs\STRATEGY.txt 8.18) |
 
 #### st_sentry

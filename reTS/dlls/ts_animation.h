@@ -98,6 +98,7 @@ class CTSAnimation
 public:
 	void Init();                                       // reset per-spawn (@0x5b320)
 	void UpdateTimers(CBasePlayer *pPlayer);           // decay timers each frame (@0x5b37c)
+	void H9Fresh() { m_iLastActivity = -1, m_iDirection = 2; } // H9: whatever pose was held, the next Animate sets its own (h9_soldier.cpp)
 	void Animate(CBasePlayer *pPlayer, int activity);  // the dispatcher (@0x5b470)
 
 	// Bullet-time "death twitch": while in bullet-time, taking a hit plays a brief

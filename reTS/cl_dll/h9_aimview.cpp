@@ -10,6 +10,7 @@
 
 #include "h9_aim.h"
 #include "h9_aimview.h"
+#include "h9_soldier_view.h"   // H9Soldier_CrossSteady
 #include "h9_gunmotion.h"
 #include "h9_strategy_hud.h"  // H9Strategy_OnMap
 #include "h9_vehicle_view.h" // H9Veh_InSeat
@@ -65,6 +66,8 @@ void H9Aim_Command(usercmd_s* cmd)
 		return;
 	if (press)
 		s_latch = !s_latch;
+	if ((cmd->buttons & IN_RUN) != 0 && cmd->forwardmove > 0 && !press)
+		s_latch = false; // he sprints off
 	if (s_latch)
 		cmd->buttons |= IN_ATTACK2;
 	else
@@ -162,5 +165,5 @@ float H9Aim_Cross(int weapon)
 	if (!can || gun != weapon)
 		return 0;
 	const float base = get_weapon_info((tsweapon_t)weapon)->flSpread;
-	return h9aim::Cone(h9aim::Of(weapon), base, speed, s_gun == weapon ? Eased() : 0) - base;
+	return h9aim::Cone(h9aim::Of(weapon), base, speed, s_gun == weapon ? Eased() : 0) * H9Soldier_CrossSteady(speed) - base;
 }

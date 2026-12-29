@@ -275,6 +275,7 @@ public:
 		gEngfuncs.pEventAPI->EV_PopPMStates();
 		if (n > 0)
 		{
+			H9CmdUiBatch batch;
 			h9plate::Painter p(H9CmdUi_Frame());
 			p.floats = false; // HideIcon: none floats, so none is moved beside a plate
 			p.Draw(s_item, n);

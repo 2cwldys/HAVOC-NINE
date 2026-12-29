@@ -453,8 +453,17 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     does not walk back to its rally point. Those late for it, and those ahead of it, wait 10 seconds for the others and not 25. MOST FIGHT ON
     FOOT: at most one bot of five (two at the least) sits at the wheel or the gun of a ground vehicle; soldiers drive the others, or they wait.
     Who only rides gets out 2800 units before the target, or as soon as an enemy is near. An APC stops there too in an attack on a zone: it
-    carries men, its gun does not go in with them. A PERSON UNDER FIRE comes before every other call for help: one enemy within 1500 units of him
+    carries men, its gun does not go in with them. A vehicle at the base goes 12 seconds after its driver got in, with whoever is in; whoever
+    was on his way to it goes on foot, and so does a man it does not let in within three seconds. With a person in one of its other seats an
+    AI driver goes on with his job; the AI leaves alone a vehicle a person drives and a crew he called. One that should drive and stands has its own
+    men beside it step aside. A PERSON UNDER FIRE comes before every other call for help: one enemy within 1500 units of him
     is enough when he is alone, up to five free men within 3500 go to him, and in every phase up to four are kept for it.
+    RETAKING THE KEY ZONE (st_ai_retake, OFF by default: it has not been shown to win the zone back). Set to 1, an attack on the key zone (13.0) while the enemy holds
+    it gathers a little before the side's own nearest zone (or the base) instead of 3000 units from the target, and leaves together: no second
+    group and no flank meanwhile, 75 seconds of patience, and after 150 only with five men or more. A failure does not make the AI look
+    elsewhere. Its side reads "Retaking Furnace Nine: gather at Pumpworks." Why: in 14 whole matches with AI commanders the zone changed
+    hands at most twice after its first capture, never after 12:10, and of 20 tries by the side that lost (in 15 matches) 5 came to an attack.
+    Tried in two whole matches with AI commanders (2026-12-29): 3 retakes started, 2 of them left together, none took the zone.
     WHERE GUARDS STAND (st_ai_posts 1; compiled and its rules tested, not tried in a game): for each manned guard post (a held zone, a far barracks,
     depot, factory or refinery) four spots are found within 500 units: behind something low he can see over (sandbags, a wreck, a low wall), or beside a
     wall, with 400 units of free view the way the enemy comes; never on its own vehicles' ways. The men stand on those, not in a ring round the
@@ -2213,7 +2222,15 @@ guesses.
     seconds or if the vehicle drives off, and gets out when you do. One call each st_veh_call_cooldown (10) seconds.
     With too few bots near the side's soldiers come too: they ride as passengers. A soldier at a turret's gun needs an mp.dll with
     h9_veh_aigunner (h9_veh_soldier_gun 1); without it soldiers only ride.
-  * Commands: st_takeseat, st_botsout, st_crew; in chat .takeseat, .botsout, .crew.
+  * PASSENGERS GET OUT FOR THE FIGHT (st_veh_passengers_out 1). In a vehicle a person drives or rides in, the bots and soldiers in the passenger
+    places get out by themselves once it has stood (or crawled) for 2 seconds near a zone that is not the side's (its radius and 1200 units), near an
+    enemy building the side knows (1800), or with an enemy within 1500. Not while it drives, not in the air, not in the side's own base, and not at
+    a stop with nothing near. Those at the wheel and at a gun stay, and nobody's own seat is touched. They go for that zone (or building, or
+    enemy) and the AI commander leaves the bots to it for 45 seconds.
+    THE ORDER: T in the seat (the key that throws a gun away), st_passengers, .passengers: out at once, anywhere but in the air; again: those
+    who got out and are within 2500 units come back in, else a crew is called. Told to get in, they stay in until it has driven 800 units.
+    The driver gives it, or with a bot at the wheel the first person behind him.
+  * Commands: st_takeseat, st_botsout, st_crew, st_passengers; in chat .takeseat, .botsout, .crew, .passengers.
 
 8.19 As built: supplies (st_supply.amxx, include\st_supply.inc; st_supply 0, the default, is off; not yet run in a game)
   * START: each side's home stock is full (st_supply_home_start 200, the cap st_supply_home_cap), and so is every building that stands
@@ -2471,7 +2488,10 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * A kit has four slots: PRIMARY, SECONDARY, GADGET and ARMOUR. Each class has a default kit, which is
     today's class line, and choices that research unlocks. Kits are free (4.3).
   * The kit window, an H9 VGUI window, opens as you join a side (its Loadout tab, to pick your class;
-    st_loadout_open_join 1), at the countdown (and goes as the match runs, unless he is choosing in it), at death (for the next spawn), with E on an Armory ("Change kit") and on .loadout.
+    st_loadout_open_join 1), at the countdown (and goes as the match runs, unless he is choosing in it), at death (for the next spawn; only in a game
+    without the respawn screen), with E on an Armory ("Change kit") and on .loadout. In a game with the respawn screen (15.10f) a death
+    closes the window where it stands on its Loadout or Spawn tab, so that the cards and the wait are seen, unless he chose in it within
+    the last three seconds; CHANGE KIT (L) opens it again.
     Walking past an Armory resupplies you and opens nothing.
   * CLASSES ARE PICKED ONLY THERE (its Loadout tab). ts_matchmode's siege class menu never shows on a Strategy map, with the
     match mode as it is on main: it offers that menu only to someone on a side without a class in its record (or to anyone under
@@ -2681,8 +2701,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     rifles, +5 the submachine guns, +14 the machine guns, +6 the Warden, +4 the Breaker. Aimed, half of that counts, and he is not that fast.
     The crosshair shows both.
   * IT ENDS with the button, a reload, a bash, another weapon, a dive, wheel, roll or wall jump (lying still where a dive ended he can aim),
-    a seat, and death; after a reload, a bash or a draw it comes back if the button is still down. cl_h9_st_aim_toggle 1 holds the button for him. TS has no
-    sprint, so there is none to end it.
+    lying down and getting up (10.6), a seat, and death; after a reload, a bash or a draw it comes back if the button is still down. cl_h9_st_aim_toggle 1
+    holds the button for him, until he presses it again or sprints off. A held button ends the sprint, not the other way round.
   * How it travels: two bits of iuser3 (2 it can be, the server's word; 4 he does), beside the MG42's. The client predicts it from his own
     button, pm_shared slows him on both sides alike.
   * A BOT does not aim. From the hip on the move its cone opens as a person's does, times st_aim_bots.
@@ -2803,6 +2823,22 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     a mine hurts its vehicle alone.
   * TS's cover rule stays: what stands in the way, a man too, takes its thickness in units off the damage. Not explained: one bot took 51 of a
     frag's 110 in an earlier run, which is neither the whole nor the half; nothing of that hit was logged. Test: leghit_test.
+
+10.2m How far a round goes (mp.dll TS_combat.cpp, ts_bullet.cpp; client.dll ev_ts.cpp; common\h9_reach.h; st_reach)
+  * TS ends every round after 8192 units, and after 4096 past a thing it went through. On a map 61000 wide a man seen in the scope beyond that
+    could not be hit, and nothing said so. On h9_st_ maps, by caliber: .50 BMG (the two marksman's rifles, the Barrett) 32768; the rifles' and
+    machine guns' calibers 16384; the rest TS's 8192. Past a thing it goes as far again. Bots' rounds too. st_reach 0: TS's, on the server;
+    the client still draws the longer flight.
+  * Rounds at a soldier standing still, person standing and scoped (the Halcyon aimed), in the real client: hits / rounds, and the mean
+    distance from the point aimed at:
+
+                    9000 units, st_reach 0     9000, st_reach 1     6000, st_reach 1
+      Meridian      0 / 5, all end at 8192     5 / 5  (3.4)         5 / 5  (2.2)
+      Vulture       0 / 5, all end at 8192     3 / 5  (5.5)         -
+      Halcyon       0 / 16, all end at 8192    not measured         not measured
+
+  * The damage far away is the ammunition's own falloff, as it was: a .50 does half at 8000.
+  * Not changed: the vehicles' machine guns end at 8192 (h9_vehicle.cpp). Other maps: 8192 (measured on ts_awaken). Test: reach_test.
 
 10.3 New gadgets
   * TARGET DESIGNATOR (Marksman, Recon): it replaces the zoom key's second use. Holding attack2 for 1
@@ -2925,6 +2961,32 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   his next gun, then a blade, and the first one again once an Armory has given him rounds.
   A gun knocked out of its hands stays lost. The log says how many were armed and how many guns were taken off. For plugins:
   st_kit_look, st_kit_owns, st_kit_give, st_kit_tidy (st_api.inc).
+
+10.6 How a man moves (st_move 1, off as shipped; common\h9_soldier.h has the rules, pm_shared\h9_soldiermove.cpp the movement, dlls\h9_soldier.cpp the server,
+     cl_dll\h9_soldier_view.cpp the view; the owner, 2026-12-29: TS's movement is not for Strategy)
+  * ONLY ON h9_st_ MAPS. The server gives each player the numbers in the physinfo key "smv"; without it nothing of this runs, and every other map
+    has TS's movement as it was. st_move 0 takes the key away: TS's movement on Strategy too, live.
+  * GONE, for persons and bots: the wall jump, the wall climb, the dives, the cartwheel of a double jump, the roll of a double crouch at a run,
+    bullet time, the superjump. STAYS: the jump (31 units), the roll out of a hard landing (crouch tapped twice about the moment he comes down at 350
+    units a second or more), kicks, ladders, water, the parachute. A MECH keeps its speed and its superjump, and does no stunts.
+  * RUN AND SPRINT. A man of class speed 1.00 runs 260 units a second and sprints 365 (TS: 330, always); what slows him otherwise (his class, his
+    armour, his load, a hold) is a share of either. The sprint is +speed held (Shift; TS's walk key, which slowed him: that is gone here), forwards
+    or aslant, on his feet, out of deep water. A full breath lasts 7 seconds and is back after 8; out of it he needs a fifth of it back to begin again.
+    While he sprints he neither fires nor aims: the gun is lowered in his view and hangs in the others', and attack or attack2 held ends the sprint
+    first. The gun is up a quarter of a second after. A sprint takes the eye from a scope.
+  * LYING DOWN. +alt1 (Q, middle mouse): he goes down in the way he moves, sliding out about 55 units from a run, and is down after 0.45 second. He
+    stays until +alt1, jump or crouch gets him up (0.35 second, to a crouch and then on his feet), and can lie down again 1.2 seconds after that. Lying he
+    turns, crawls (60 units a second), fires, aims, reloads, changes his weapon, throws and presses E (a vehicle takes him in from there) as standing.
+    The box that is hit is that of a man who crouches. Water to the chest, a ladder, a fall and a vehicle's seat get him up. A blade on guard keeps
+    +alt1 for its throw. The MG42 mounts on the ground as before.
+  * THE STANCE AND THE GUN. The army guns' cone, kick and what each round adds are times 0.75 crouched and 0.55 lying, in full up to 20 units a second
+    and gone at 110; persons and bots alike, aimed or not, and on top of 10.2f's. The crosshair shows it. TS's own guns are as they were.
+  * THE SCREEN: a thin bar on the upper edge of the health panel, only while his breath is not full, red under a fifth. Two hints (15.11) name the keys.
+  * AI SOLDIERS run at 224 to 247 units a second (their models' own run), so that they now keep up with a man who does not sprint.
+  * HOW IT TRAVELS. All of it is worked out in pm_shared, on both sides alike: the sprint is bit 0x1000000 of iuser4, lying is TS's own two bits (0x24), the
+    breath and the clock are the player's fuser2 and fuser3, which H9XASH\ts\delta.lst sends finer than before. A game without this client.dll plays, but
+    its prediction knows neither the sprint nor lying down.
+  * Tests: soldier_test (reTS), rcbot-patch\test\test_bot_march.cpp.
 
 
 11. RESPAWNING
@@ -3221,8 +3283,11 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     tickets a side: 14:31, 15:26, 15:55, 19:31, 20:27, 20:52, 21:38, 23:14 and 23:18, the winner with 5 to 103 tickets left. The code
     changed between them, so they are not eleven tries of one thing.
   * The NORTH base won 10 of those 11, whichever side had it (three were played with the bases exchanged: north won all three). The
-    cause is not known. The map's drive net, which the AI commander finds its ways by, is not the same turned half round (246 of
-    49,352 links have no partner), and vehicles stood still in the south 27 times against 10 in the north.
+    cause was not found. In the ten whole matches after those, on several builds, the south won 6 and the north 4: no clear side. One
+    fault was found on the way and is mended: of several ways of as many steps the AI took the first in the drive net's order, so that the
+    two sides gathered at places that were not each other's mirror; now it takes the one nearest the goal.
+  * Who holds the key zone wins: in the first 14 whole matches the winner held it longer every time, and only 3 winners were behind in tickets
+    at minute 5.
   * People die at another pace than bots: st_match_tickets_perplayer is the number to change after the first evenings.
   By total victory (st_win_mode 0):
   * Total victory means taking everything: every zone, every node, both bases levelled and the truck
@@ -3241,7 +3306,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   As a match ends every H9 screen has one panel for st_end_time seconds (12 at the least): victory, defeat or a draw, why, each side's tickets
   left, zones held, kills, buildings and vehicles lost, the best three of each side, and the player's own kills, deaths, zones taken
   and place. A zone taken with him in it counts as two kills for the order. It comes after .forfeit too. ts_strategy.sma sum_*, client
-  h9_stsum_v2.h; H9StNote op 22, a head and a part a side (the bytes are listed there). The server's log has "[STRATEGY] summary: ...".
+  h9_stsum_v2.h; H9StNote op 22, a head and a part a side (the bytes are listed there); it stays until the match leaves its end, which
+  a head with no seconds and no sides tells (12 seconds more at most). The server's log has "[STRATEGY] summary: ...".
 
 
 14. COMMANDING THE AI
@@ -3531,6 +3597,10 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     goes on for 1.3. It aims at the chest or, where only that shows, the head of his body as he stands or crouches, and does not fire when the round would
     end in something before him, beyond its gun's reach (10.2a), at a dead one or with nobody there. At a building it has no order to attack it fires
     within 500 units only.
+  * rcbot_st_march 1 (CHANGE 66; with st_move 1, 10.6): with no enemy seen and no hit for 2.5 seconds a bot on its way sprints, from 70% of its breath
+    down to 5%. When it stands to fire at a man 600 units off or more it crouches, if it can still see him from there. Where it has been for 4 seconds
+    within 100 units (posted), against a man 900 off or more, it lies down, but not between two walls (a doorway), nor within 80 units of one of its
+    own, nor where it would not see him; and it gets up when it is to go elsewhere, after 4 quiet seconds, or when it sees nobody from down there.
   * rcbot_st_air 1 (the default; CHANGE 43, not tried in a game): a bot in a Helicopter's or Gunship's armed seat fires its gun at what that gun
     reaches: door guns at men, buggies and Helicopters, the chin gun also at armour and buildings, the pilot's pods at vehicles, buildings and groups.
   * rcbot_st_suppress 1 (the default; CHANGE 51, not tried in a game): when the enemy a bot fought goes out of its sight it fires bursts for 2.6
@@ -4464,6 +4534,9 @@ countdown.
                                       front
   st_ai_tempo                  1      an attack goes on while its men are on their way, the reserve      bots only
                                       stands at the front, a person under fire gets help (3.8)
+  st_ai_retake                 0      1: the key zone, when the enemy holds it, is retaken all together  bots only
+                                      from the side's own nearest zone (3.8); in two matches 3 were
+                                      started and none won it back
   st_ai_walls                  1      walls where its buildings were attacked (3.8)                  not run
   st_ai_muster                 0      1: an attack from far away gathers at the barracks first        live
   st_ai_veh_wait               40     seconds a gunner sits in a standing vehicle, no enemy near;     live
@@ -4609,6 +4682,7 @@ countdown.
   st_veh_abandon               180    seconds before an abandoned vehicle is recycled (0 never)       live
   st_veh_recycle               0.25   refund for a recycled vehicle the side paid for                 live
   st_veh_best_seat             1      E gives a person the wheel, else a gun; 0 the nearest seat      live
+  st_veh_passengers_out        1      AI passengers of a person's vehicle get out at a fight (8.18)   live
   st_veh_respawn               45     seconds until a buggy of the base stands there again (8.2.1)    live
   st_veh_respawn_heavy         180    the same for the others of st_start_vehicles; 0 never           live
   st_veh_pool                  6      the most of the base's own vehicles a side has standing         live
@@ -4684,6 +4758,16 @@ countdown.
   st_aim                       1      attack2 aims the army guns, and running from the hip widens them (10.2f)         live
   st_blast_legs                1      the share of a blast's damage a hit on the legs does, 0 to 1; 0.5 TS's (10.2l)  live
   st_aim_bots                  1      the share of a running person's wider cone a running bot has (10.2f)            live
+  st_move                      0      the infantry's own movement: no stunts, a sprint, lying down (10.6); 0: TS's       live
+  st_move_run                  260    units a second of a man of class speed 1.00                     live
+  st_move_sprint               365    the same, sprinting                                             live
+  st_move_stamina              7      seconds a full breath lasts; 0: nobody sprints                  live
+  st_move_rest                 8      seconds until all of it is back                                 live
+  st_move_crawl                60     units a second, lying                                           live
+  st_move_pause                1.2    seconds from getting up until he can lie down again             live
+  st_move_crouch               0.75   times an army gun's cone, kick and growth, crouched and still   live
+  st_move_prone                0.55   the same, lying                                                 live
+  st_reach                     1      sniper rifles carry 32768 units, rifles 16384; 0: TS's 8192 (10.2m)             live
   st_hitmark                   1      a person's hits on the enemy are told to his game (10.2c)       live
   st_callouts                  1      the side's voice tells its persons what matters (15.12)         live
   st_zone_spawns               1      1: an AI commander's bots may come back at a held zone (3.8);      live
@@ -4918,6 +5002,7 @@ countdown.
                                       for a person. Never during an AI against AI test. 0: never
   rcbot_st_aim_error           0.5    (RCBot's) degrees a bot's hand is off a man when it first sees him (14.16)     bots only
   rcbot_st_halt                1      (RCBot's) bots stand for up to 2.4 seconds to fire at a man 450 units off or more (14.16)   bots only
+  rcbot_st_march               1      (RCBot's) with st_move 1 bots sprint, crouch to fire and lie down where they are posted (14.16)   bots only
   rcbot_st_detour              1      (RCBot's) bots walk round buildings and parked vehicles in their way (14.16)   bots only
   rcbot_st_aim                 1      (RCBot's) bots fire once their view is on the target, and lead a moving one; 0: as soon as they see it  live
   While st_bots fills a Strategy map it also holds tsm_halt_humans at 0: a person leaving does not halt the others' match over the

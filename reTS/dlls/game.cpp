@@ -323,6 +323,7 @@ void H9QuickThrow_Init(); // h9_quickthrow.cpp: the cvar h9_grenade_enemiesonly
 void H9Vehicle_Init(); // h9_vehicle.cpp: Strategy's vehicles, the commands h9_veh_board, _leave, _repair, _remove, _deploy, _list
 void H9TowerMan_Init(); // h9_towerman.cpp: Strategy's MG Tower, st_tower_man_hp
 void TSGun_AimInit(); // ts_gun.cpp: aiming with Strategy's army guns, st_aim
+void H9Soldier_Init(); // h9_soldier.cpp: Strategy's infantry movement, st_move and its numbers
 void H9Para_Init(); // h9_parachute.cpp: Strategy's parachute, st_parachute, _height, _speed
 extern void H9BlastLegs_Register();
 
@@ -346,6 +347,7 @@ void GameDLLInit()
 	H9Vehicle_Init();
 	H9TowerMan_Init();
 	H9Para_Init();
+	H9Soldier_Init();
 	H9BlastLegs_Register(); // H9 Strategy: st_blast_legs (player.cpp)
 	TSGun_AimInit();
 	// @0xb5aa0: the server commands first, then the engine cvar pointers, then the cvars

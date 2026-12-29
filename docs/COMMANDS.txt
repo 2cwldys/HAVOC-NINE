@@ -5808,6 +5808,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  vehicle the seat's number key, 1 to 8)
  st_botsout  /  .botsout         every bot and soldier out of your vehicle
  st_crew  /  .crew               call the idle bots near to its free seats
+ st_passengers  /  .passengers   the AI passengers out, or in again: T in the
+                                 seat, for the driver or the first person
+                                 behind him
 
  Helicopters: the pilot's G drops flares (st_heli_flares,
  st_heli_flare_time).
@@ -8944,6 +8947,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       way to it, the reserve stands at the
                                       front, persons under fire get help first;
                                       0: as before
+ st_ai_retake              0          1: the key zone, when the enemy holds it, is
+                                      retaken all together from the side's own
+                                      nearest zone; 0: as any other attack. Not
+                                      shown to win it back: 3 tries, none did
  st_ai_muster              0          1: an attack from far away gathers at the
                                       barracks first
  st_ai_veh_wait            40         seconds a gunner sits in a standing
@@ -9726,6 +9733,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       stands for up to 2.4 seconds to fire, then
                                       goes on; 0: it fires as it runs
                                       (rcbot_mm.dll)
+ rcbot_st_march            1          1: on Strategy's maps, with st_move 1, bots
+                                      sprint with nobody near, crouch to fire
+                                      from 600 units off and lie down where they
+                                      are posted; 0: they run and stand. No
+                                      stunts either way (rcbot_mm.dll)
  rcbot_st_detour           1          1: on Strategy's maps bots walk round
                                       buildings and parked vehicles that stand
                                       in their way; 0: straight on, as before
@@ -9957,6 +9969,9 @@ st_side4_picture          ""         the same, side 4
                                       gun, else a place, and a bot in a better
                                       seat changes places with him; 0: the
                                       nearest free seat
+ st_veh_passengers_out     1          1: the AI passengers of a vehicle a person
+                                      is in get out where it stops for a
+                                      fight; 0: only when told (T in the seat)
  st_veh_take_bot_seat      1          1: a person may take the seat a bot or
                                       soldier holds (st_seats.amxx,
                                       docs\STRATEGY.txt 8.18)
@@ -10044,6 +10059,29 @@ st_side4_picture          ""         the same, side 4
                                       their cone; 0: attack2 is TS's
  st_aim_bots               1          the share of that wider cone a running bot
                                       has (it never aims); 0: none
+ st_reach                  1          Strategy: 1: sniper rifles' rounds carry
+                                      32768 units, rifles' and machine guns'
+                                      16384; 0: TS's 8192 (docs\STRATEGY.txt
+                                      10.2m)
+
+ THE INFANTRY'S MOVEMENT  (mp.dll; configs\ts_strategy.cfg;
+ docs\STRATEGY.txt 10.6)
+
+ st_move                   0          1: on a Strategy map nobody wall jumps,
+                                      climbs walls, dives, cartwheels or
+                                      superjumps; +speed sprints, +alt1 lies
+                                      down; 0: TS's movement
+ st_move_run               260        units a second, class speed 1.00
+ st_move_sprint            365        the same, sprinting
+ st_move_stamina           7          seconds a full breath lasts; 0: no sprint
+ st_move_rest              8          seconds until all of it is back
+ st_move_crawl             60         units a second, lying
+ st_move_pause             1.2        seconds from getting up until he can lie
+                                      down again
+ st_move_crouch            0.75       times an army gun's cone and kick,
+                                      crouched and still
+ st_move_prone             0.55       times an army gun's cone and kick,
+                                      lying and still
 
  THE VEHICLES' SHOT EFFECTS  (st_vfx.amxx; configs\ts_strategy.cfg;
  docs\STRATEGY.txt 8.12)

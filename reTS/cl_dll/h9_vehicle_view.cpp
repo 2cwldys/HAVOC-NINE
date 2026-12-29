@@ -800,6 +800,9 @@ public:
 			hint("F", s_s.group == GROUP_BOTH ? "both guns" : "one gun");
 		if (v.flares >= 0 && me.role != ROLE_PASSENGER)
 			hint("G", t.drive == DRIVE_AIR ? "flares" : "smoke");
+		for (int i = 1, said = 0; i < KeySeats(t) && !said; i++)
+			if (t.seats[i].role == ROLE_PASSENGER)
+				hint("T", "men out/in"), said = 1;
 		hint("R", "camera");
 		hint("E", "out");
 		p.Draw(v, flash);
@@ -1536,6 +1539,13 @@ bool H9Veh_KeyInput(bool down, int keynum, const char* binding)
 		// G: smoke round a ground vehicle that carries it, a helicopter's flares (h9_vehicle.cpp Decoy)
 		if (down)
 			ServerCmd("h9_veh_act decoy");
+		return true;
+	}
+	if (0 == strcmp(binding, "drop"))
+	{
+		// T (throwing the gun away does nothing in a seat): the AI passengers out, or in again (st_seats.amxx)
+		if (down)
+			ServerCmd("st_passengers");
 		return true;
 	}
 	if (0 == strcmp(binding, "+reload"))
