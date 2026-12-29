@@ -458,6 +458,12 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     AI driver goes on with his job; the AI leaves alone a vehicle a person drives and a crew he called. One that should drive and stands has its own
     men beside it step aside. A PERSON UNDER FIRE comes before every other call for help: one enemy within 1500 units of him
     is enough when he is alone, up to five free men within 3500 go to him, and in every phase up to four are kept for it.
+    RETAKING THE KEY ZONE (st_ai_retake, OFF by default: it has not been shown to win the zone back). Set to 1, an attack on the key zone (13.0) while the enemy holds
+    it gathers a little before the side's own nearest zone (or the base) instead of 3000 units from the target, and leaves together: no second
+    group and no flank meanwhile, 75 seconds of patience, and after 150 only with five men or more. A failure does not make the AI look
+    elsewhere. Its side reads "Retaking Furnace Nine: gather at Pumpworks." Why: in 14 whole matches with AI commanders the zone changed
+    hands at most twice after its first capture, never after 12:10, and of 20 tries by the side that lost (in 15 matches) 5 came to an attack.
+    Tried in two whole matches with AI commanders (2026-12-29): 3 retakes started, 2 of them left together, none took the zone.
     WHERE GUARDS STAND (st_ai_posts 1; compiled and its rules tested, not tried in a game): for each manned guard post (a held zone, a far barracks,
     depot, factory or refinery) four spots are found within 500 units: behind something low he can see over (sandbags, a wreck, a low wall), or beside a
     wall, with 400 units of free view the way the enemy comes; never on its own vehicles' ways. The men stand on those, not in a ring round the
@@ -3228,8 +3234,11 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     tickets a side: 14:31, 15:26, 15:55, 19:31, 20:27, 20:52, 21:38, 23:14 and 23:18, the winner with 5 to 103 tickets left. The code
     changed between them, so they are not eleven tries of one thing.
   * The NORTH base won 10 of those 11, whichever side had it (three were played with the bases exchanged: north won all three). The
-    cause is not known. The map's drive net, which the AI commander finds its ways by, is not the same turned half round (246 of
-    49,352 links have no partner), and vehicles stood still in the south 27 times against 10 in the north.
+    cause was not found. In the ten whole matches after those, on several builds, the south won 6 and the north 4: no clear side. One
+    fault was found on the way and is mended: of several ways of as many steps the AI took the first in the drive net's order, so that the
+    two sides gathered at places that were not each other's mirror; now it takes the one nearest the goal.
+  * Who holds the key zone wins: in the first 14 whole matches the winner held it longer every time, and only 3 winners were behind in tickets
+    at minute 5.
   * People die at another pace than bots: st_match_tickets_perplayer is the number to change after the first evenings.
   By total victory (st_win_mode 0):
   * Total victory means taking everything: every zone, every node, both bases levelled and the truck
@@ -4472,6 +4481,9 @@ countdown.
                                       front
   st_ai_tempo                  1      an attack goes on while its men are on their way, the reserve      bots only
                                       stands at the front, a person under fire gets help (3.8)
+  st_ai_retake                 0      1: the key zone, when the enemy holds it, is retaken all together  bots only
+                                      from the side's own nearest zone (3.8); in two matches 3 were
+                                      started and none won it back
   st_ai_walls                  1      walls where its buildings were attacked (3.8)                  not run
   st_ai_muster                 0      1: an attack from far away gathers at the barracks first        live
   st_ai_veh_wait               40     seconds a gunner sits in a standing vehicle, no enemy near;     live
