@@ -615,7 +615,7 @@ public:
 		Column rest = col;
 		if (KillFeedOwned())
 		{
-			const int kh = ui ? V2(*ui, m).KillRows(s_kills, col, now, LocalName()) : p.KillRows(s_kills, col, now);
+			const int kh = ui ? V2(*ui, m).KillRows(s_kills, col, now, LocalName(), H9StHud_KillPicture) : p.KillRows(s_kills, col, now);
 			rest.y += kh;
 			rest.ok = col.ok && rest.Room() >= ToastH(m, 1, true);
 		}
