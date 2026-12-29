@@ -199,7 +199,7 @@ inline bool TS_IsHeldTool(int t) { return TS_IsStrategyTool(t) || t == TSW_ENTMO
 inline bool TS_IsPlacedKit(int t) { return t == TSW_SENTRYKIT || t == TSW_SATCHEL || t == TSW_TELEPORTER; } // counted, and its buttons are a plugin's
 // The Combat Engineer's two kits, the turret's and the pad's: on the match mode's maps too, when ts_matchmode asks for them (h9_matchkits)
 inline bool TS_IsEngineerKit(int t) { return t == TSW_SENTRYKIT || t == TSW_TELEPORTER; }
-// The army guns (ids from TSW_HALCYON on): H9's own weapons for the two sides of Strategy, in place of TS's (docs/STRATEGY.txt 10.2c). Real
+// The army guns (ids from TSW_HALCYON on): H9's own weapons for the two sides of Strategy, in place of TS's (docs/STRATEGY.txt 10.2a). Real
 // guns, not tools, handed out by the plugin st_loadout. Like the tools they are only on a Strategy map: no other mode pays for their models.
 // (the weapon ids fill 64-bit masks here, in the script engine and in st_loadout: one more needs those widened first)
 inline bool TS_IsArmyGun(int t) { return t >= TSW_HALCYON && t < TSW_COUNT; }

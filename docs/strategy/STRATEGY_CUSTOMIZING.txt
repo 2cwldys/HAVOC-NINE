@@ -87,7 +87,7 @@ The haze follows the limit by itself (VIEW_DISTANCE.txt).
   Winning     st_win_nodes, st_win_truck, st_win_zones, st_win_buildings, st_win_hold, st_win_wipe
   Bots        st_bots (63; -1 leaves tsm_bots to you), st_bots_free, st_bot_classes, st_empty_reset
   World       st_neutral_defenders / _kind / _respawn, st_mutants, st_mutant_max, st_mutant_every
-  Fire        st_vehicle_ff (0: vehicle weapons spare the own side)
+  Fire        st_vehicle_ff (0: vehicle weapons spare the own side), st_hitmark (0: no hit markers)
   Seats       st_veh_take_bot_seat, st_veh_call, st_veh_call_radius, st_veh_call_cooldown
 
 On by default since 22 Dec 2026, not tried in a game (0 turns them off):
