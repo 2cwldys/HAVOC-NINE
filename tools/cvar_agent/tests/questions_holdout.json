@@ -1,0 +1,20 @@
+{
+ "about": "A second set, written before the search code and never used to tune it: the unbiased score.",
+ "questions": [
+  ["can bots count as ready before a match", ["tsm_bot_ready"]],
+  ["gas mask voices are muffled too much", ["cl_h9_tts_muffle"]],
+  ["how far can I see on the roleplay radar", ["h9_arp_radar_range"]],
+  ["I want to skip ready up so the match just starts", ["tsm_live_gate"]],
+  ["make players shove harder", ["shove_force"]],
+  ["how long does a dead monster's body stay on the ground", ["msscript_bodytime"]],
+  ["turn off the kill messages at the top of the screen", ["arp_murder_deathmsg"]],
+  ["can monsters see a cloaked player", ["msscript_cloak_unseen"]],
+  ["how many radio channels does roleplay have", ["arp_radio_channels"]],
+  ["get rid of thirst", ["arp_thirst_enabled"]],
+  ["switch the match mode off completely on my server", ["tsm_enabled"]],
+  ["I want the old text HUD in roleplay instead of the panels", ["cl_h9_arphud"]],
+  ["hide the countdown to the next respawn wave", ["cl_h9_show_reinforce", "tsm_show_reinforce"]],
+  ["how loud is the siege alarm siren", ["tsm_alarm_vol"]],
+  ["turn off the breath you see in cold weather", ["cl_h9_breath"]]
+ ]
+}
