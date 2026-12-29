@@ -33,13 +33,17 @@ export function statusText(status) {
   return STATUS_TEXT[status] || "Error";
 }
 
+// A game's request (its link token, or the engine's User-Agent). Its reader takes an answer of a known length: one that Caddy or Cloudflare
+// compresses comes in chunks, and releases up to 1.75b lose a long one when a chunk's head is cut between two packets.
+const isGame = (req) => !!req && (/^Bearer /.test(String(req.headers.authorization || "")) || /xash/i.test(String(req.headers["user-agent"] || "")));
+
 export function sendJson(res, status, body, headers = {}) {
   if (res.headersSent) return;
   const text = JSON.stringify(body);
   res.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
     "Content-Length": Buffer.byteLength(text),
-    "Cache-Control": "no-store",
+    "Cache-Control": isGame(res.req) ? "no-store, no-transform" : "no-store",
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
     "Cross-Origin-Resource-Policy": "same-origin",

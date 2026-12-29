@@ -58,7 +58,7 @@ describe("linking a game", () => {
     assert.equal(r.json.interval, 5);
     assert.equal(r.json.expiresIn, 600);
     assert.equal(r.json.linkUrl, "https://havoc9.test/link/?code=" + r.json.userCode);
-    assert.equal(r.headers["cache-control"], "no-store");
+    assert.match(r.headers["cache-control"], /^no-store\b/);
     const p = await poll(t, r.json.deviceCode);
     assert.deepEqual(p.json, { status: "pending" });
   });
@@ -259,7 +259,7 @@ describe("linking a game", () => {
     const r = await profile(t, id);
     assert.equal(r.status, 302);
     assert.equal(r.headers.location, "/forum/user/?u=Neo");
-    assert.equal(r.headers["cache-control"], "no-store", "a rename sends it elsewhere");
+    assert.match(r.headers["cache-control"], /^no-store\b/, "a rename sends it elsewhere");
     assert.equal(r.text, "");
     await signup(t.base, "Mr.Smith-2");
     const smith = await profile(t, t.app.accounts.getByUsername("Mr.Smith-2").id);
