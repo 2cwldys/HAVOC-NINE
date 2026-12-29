@@ -10633,6 +10633,12 @@ st_side4_picture          ""         the same, side 4
  h9_blade_arc              120        degrees in front of him a guard covers
  h9_blade_perfect          0.2        a guard raised no longer ago than this
                                       blocks for h9_blade_cost_perfect
+ h9_blade_mirror           0          1: in the Duel mode the opposite guard blocks
+                                      too, and is a perfect block when it is just
+                                      in time: a cut from above or below is stopped
+                                      up or down, one from a side left or right.
+                                      0: only the side the cut comes from. Works
+                                      at once
  h9_blade_cost_quick       8          stamina (of 100) a quick cut costs
  h9_blade_cost_charged     15         stamina a held cut costs
  h9_blade_cost_guard       3          stamina raising the guard costs

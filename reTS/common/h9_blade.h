@@ -87,6 +87,7 @@ struct Numbers // what the client's prediction needs of the server's cvars
 	float strike, quick, full;
 	bool marks = true;  // the players' games may show the directions (h9_duel_indicators)
 	bool bound = false; // what he holds stays with him (an Adventure item's stand-in): no throw
+	bool either = false; // a guard stops a cut from the opposite side too: up for down, left for right (GuardStops)
 	float walk = 1.0f, run = 1.0f; // times the stamina comes back while he walks or stands, and while he runs (Refill)
 	bool rests = false; // his katana does not strike and does not guard: the Duel mode, while he is in no duel (H9BLADE_REST_KEY)
 };
@@ -121,12 +122,12 @@ inline bool IsDir(int d) { return d > DIR_NONE && d < DIR_COUNT; }
 
 inline int Mirror(int d) { return d == DIR_LEFT ? (int)DIR_RIGHT : d == DIR_RIGHT ? (int)DIR_LEFT : d; }
 
+inline int Opposite(int d) { return d == DIR_LEFT ? (int)DIR_RIGHT : d == DIR_RIGHT ? (int)DIR_LEFT : d == DIR_OVER ? (int)DIR_THRUST : d == DIR_THRUST ? (int)DIR_OVER : d; }
+
 // The direction a cut gets when "d" was stopped last time
 inline int Allowed(int d, int refused)
 {
-	if (d != refused || !IsDir(d))
-		return d;
-	return d == DIR_LEFT ? (int)DIR_RIGHT : d == DIR_RIGHT ? (int)DIR_LEFT : d == DIR_OVER ? (int)DIR_THRUST : (int)DIR_OVER;
+	return d == refused ? Opposite(d) : d;
 }
 
 inline int WishDir(int wish)
@@ -227,7 +228,11 @@ inline bool InFront(float yaw, float dx, float dy, float arc)
 	return (cosf(a) * dx + sinf(a) * dy) / len >= cosf(arc * 0.5f * 0.017453293f) - 0.0001f;
 }
 
-inline bool GuardStops(int guard, int cut) { return IsDir(guard) && guard == Mirror(cut); }
+// "either" (h9_blade_mirror 1): the opposite side does as well, so left and right are one, and so are above and below
+inline bool GuardStops(int guard, int cut, bool either = false)
+{
+	return IsDir(guard) && (guard == Mirror(cut) || (either && guard == Opposite(Mirror(cut))));
+}
 
 // Two cuts that meet: how long each is out of it, by how hard they were (0 for a quick one, else its charge)
 inline void ClashTimes(int mine, int his, float& me, float& him)
@@ -298,14 +303,14 @@ inline void WriteKey(char* out, int size, const Numbers& n)
 {
 	snprintf(out, size, "%d,%d,%d,%d,%d", (int)(n.strike * 1000 + 0.5f), (int)(n.quick * 1000 + 0.5f), (int)(n.full * 1000 + 0.5f), n.marks ? 1 : 0, n.bound ? 1 : 0);
 	const int used = (int)strlen(out);
-	if (n.walk != 1.0f || n.run != 1.0f)
-		snprintf(out + used, size - used, ",%d,%d", (int)(n.walk * 100 + 0.5f), (int)(n.run * 100 + 0.5f));
+	if (n.walk != 1.0f || n.run != 1.0f || n.either)
+		snprintf(out + used, size - used, n.either ? ",%d,%d,1" : ",%d,%d", (int)(n.walk * 100 + 0.5f), (int)(n.run * 100 + 0.5f));
 }
 
 inline bool ReadKey(const char* text, Numbers& n)
 {
-	int a = 0, b = 0, c = 0, marks = 1, bound = 0, walk = 100, run = 100;
-	if (text == nullptr || text[0] == 0 || sscanf(text, "%d,%d,%d,%d,%d,%d,%d", &a, &b, &c, &marks, &bound, &walk, &run) < 3 || a < 0 || b < 0 || c < 0)
+	int a = 0, b = 0, c = 0, marks = 1, bound = 0, walk = 100, run = 100, either = 0;
+	if (text == nullptr || text[0] == 0 || sscanf(text, "%d,%d,%d,%d,%d,%d,%d,%d", &a, &b, &c, &marks, &bound, &walk, &run, &either) < 3 || a < 0 || b < 0 || c < 0)
 		return false;
 	n.strike = a * 0.001f;
 	n.quick = b * 0.001f;
@@ -314,6 +319,7 @@ inline bool ReadKey(const char* text, Numbers& n)
 	n.bound = bound != 0;
 	n.walk = walk * 0.01f;
 	n.run = run * 0.01f;
+	n.either = either != 0;
 	return true;
 }
 

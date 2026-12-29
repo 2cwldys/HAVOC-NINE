@@ -408,6 +408,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_blade_full` | `0.6` | seconds the key is held for the hardest cut | server library |
 | `h9_blade_kick_wait` | `3` | seconds from one jump kick that hits to the next, with a katana or a knife in the hands and h9_blade 1. | server library |
 | `h9_blade_log` | `0` | 1: every cut, block, clash and disarm in the server console | server library |
+| `h9_blade_mirror` | `0` | 1: in the Duel mode the opposite guard blocks too, and is a perfect block when it is just in time: a cut from above or below is stopped up or down, one from a side left or right. | server library |
 | `h9_blade_perfect` | `0.2` | a guard raised no longer ago than this blocks for h9_blade_cost_perfect | server library |
 | `h9_blade_quick` | `0.2` | held no longer than this it is a quick cut | server library |
 | `h9_blade_quick_damage` | `0.3` | times the katana's damage a quick cut does; it grows from there with the time held | server library |

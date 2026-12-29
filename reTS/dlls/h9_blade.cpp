@@ -35,6 +35,7 @@ static cvar_t h9_blade_quick_damage = {"h9_blade_quick_damage", "0.3"}; // times
 static cvar_t h9_blade_charge = {"h9_blade_charge", "1.6"};           // times the katana's damage at full charge
 static cvar_t h9_blade_arc = {"h9_blade_arc", "120"};                 // degrees a guard covers
 static cvar_t h9_blade_perfect = {"h9_blade_perfect", "0.2"};         // a guard not older than this blocks for h9_blade_cost_perfect
+static cvar_t h9_blade_mirror = {"h9_blade_mirror", "0"};             // 1: in the Duel mode a guard on the opposite side blocks as well, just in time too: up for down, left for right
 static cvar_t h9_blade_cost_quick = {"h9_blade_cost_quick", "8"};     // stamina (of 100): a quick cut
 static cvar_t h9_blade_cost_charged = {"h9_blade_cost_charged", "15"};
 static cvar_t h9_blade_cost_guard = {"h9_blade_cost_guard", "3"};     // raising the guard
@@ -58,7 +59,7 @@ static cvar_t h9_blade_bot_windup = {"h9_blade_bot_windup", "0.3"};   // seconds
 static cvar_t h9_duel_indicators = {"h9_duel_indicators", "1"};       // 0: no player's game shows the directions of cuts and guards, his own or an enemy's
 static cvar_t h9_blade_log = {"h9_blade_log", "0"};                   // 1: every cut, block, clash and disarm in the console
 
-static cvar_t* const s_cvars[] = {&h9_blade, &h9_blade_walk, &h9_blade_refill_walk, &h9_blade_refill_run, &h9_blade_kick_wait, &h9_blade_bot_throw, &h9_blade_bot_catch, &h9_blade_strike, &h9_blade_quick, &h9_blade_full, &h9_blade_quick_damage, &h9_duel_indicators, &h9_blade_charge, &h9_blade_arc, &h9_blade_perfect,
+static cvar_t* const s_cvars[] = {&h9_blade, &h9_blade_mirror, &h9_blade_walk, &h9_blade_refill_walk, &h9_blade_refill_run, &h9_blade_kick_wait, &h9_blade_bot_throw, &h9_blade_bot_catch, &h9_blade_strike, &h9_blade_quick, &h9_blade_full, &h9_blade_quick_damage, &h9_duel_indicators, &h9_blade_charge, &h9_blade_arc, &h9_blade_perfect,
 	&h9_blade_cost_quick, &h9_blade_cost_charged, &h9_blade_cost_guard, &h9_blade_cost_hold, &h9_blade_cost_feint, &h9_blade_cost_block,
 	&h9_blade_cost_block_charged, &h9_blade_cost_perfect, &h9_blade_cost_auto, &h9_blade_cost_blocked, &h9_blade_cost_clash, &h9_blade_rest, &h9_blade_bot_parry, &h9_blade_bot_windup, &h9_blade_log};
 
@@ -475,6 +476,13 @@ float H9Blade_ChargeMost()
 	return h9_blade_charge.value;
 }
 
+// Whether his guard also stops what comes from the opposite side (h9_blade_mirror; the key is the Duel mode's)
+static bool Either(CBasePlayer* pPlayer)
+{
+	const char* rests = h9_blade_mirror.value > 0.0f ? g_engfuncs.pfnGetPhysicsKeyValue(pPlayer->edict(), H9BLADE_REST_KEY) : nullptr;
+	return rests != nullptr && rests[0] != 0;
+}
+
 bool H9Blade_Numbers(CBasePlayer* pPlayer, Numbers& n)
 {
 	if (!H9Blade_Here())
@@ -490,6 +498,7 @@ bool H9Blade_Numbers(CBasePlayer* pPlayer, Numbers& n)
 		n.walk = V_min(V_max(h9_blade_refill_walk.value, 0.0f), 10.0f);
 		n.run = V_min(V_max(h9_blade_refill_run.value, 0.0f), 10.0f);
 	}
+	n.either = Either(pPlayer);
 	const CTSGun* g = GetPlayerTSGun(pPlayer);
 	n.bound = Of(pPlayer).heavy > 0.0f || TSWeaponBound(pPlayer, g != nullptr && Fights(g->m_weaponType) ? g->m_weaponType : TSW_KATANA); // an Adventure item's stand-in would be handed straight back
 	return true;
@@ -681,7 +690,7 @@ float H9Blade_PastKnife(CBasePlayer* pVictim, CBaseEntity* pStriker, float damag
 	if (!OnGuard(pVictim, g) || !Small(g->m_weaponType) || !Faces(pVictim, pStriker))
 		return damage;
 	CTSGun* a = pStriker->IsPlayer() ? Katana((CBasePlayer*)pStriker) : nullptr;
-	if (a != nullptr && !GuardStops(g->Blade().dir, a->Blade().dir))
+	if (a != nullptr && !GuardStops(g->Blade().dir, a->Blade().dir, Either(pVictim)))
 		return damage;
 	const float his = get_weapon_info(TSW_KATANA)->flDamage > 0.0f ? get_weapon_info(TSW_KATANA)->flDamage : 45.0f;
 	const float left = damage * V_min(V_max(1.0f - get_weapon_info((tsweapon_t)g->m_weaponType)->flDamage / his, 0.25f), 0.9f);
@@ -763,7 +772,7 @@ bool H9Blade_Hold(CBasePlayer* pAttacker, CBasePlayer* pVictim)
 		}
 		return true;
 	}
-	if (!OnGuard(pVictim, v) || Small(v->m_weaponType) || !Faces(pVictim, pAttacker) || !GuardStops(his.dir, mine.dir))
+	if (!OnGuard(pVictim, v) || Small(v->m_weaponType) || !Faces(pVictim, pAttacker) || !GuardStops(his.dir, mine.dir, Either(pVictim)))
 		return false; // a knife only takes its share off it: H9Blade_PastKnife
 	Blocked(pAttacker, a, pVictim, v, mine.charged);
 	return true;

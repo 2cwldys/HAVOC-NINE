@@ -267,7 +267,9 @@ private:
 		if (blow != 0)
 		{
 			const Seen& s = s_seen[blow];
-			const bool covered = s_state.phase == PHASE_GUARD && GuardStops(s_state.dir, Mirror(s.mark.dir));
+			Numbers n;
+			ReadKey(gEngfuncs.PhysInfo_ValueForKey(H9BLADE_KEY), n);
+			const bool covered = s_state.phase == PHASE_GUARD && GuardStops(s_state.dir, Mirror(s.mark.dir), n.either);
 			cmdui::Ui& ui = H9CmdUi_Frame();
 			DrawIncoming(ui, ScreenWidth * 0.5f, ScreenHeight * 0.5f, ui.S(118), s.mark.dir, s.mark.alpha, 1.0f - soonest / kReach, covered);
 		}

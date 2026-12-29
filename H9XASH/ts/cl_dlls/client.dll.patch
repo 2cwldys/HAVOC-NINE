@@ -3711,3 +3711,9 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    physics key h9bl (common/h9_blade.h).
    BUILT 2026-12-28 (4803072 bytes): client.dll SHA256
    FEE23AA33D55BB32A60670F510235CA18B2BCCE600B52EC18D9B69613EDE65D1.
+
+400. The mirrored block of the Duel mode (2026-12-28; branch tester-fixes; with mp.dll item 184)
+   h9_blade_hud.cpp: with h9_blade_mirror 1 on the server (the last number of the physics key h9bl, common/h9_blade.h) the arrow around the
+   crosshair turns green for the opposite guard too.
+   BUILT 2026-12-28 (4803072 bytes): client.dll SHA256
+   AB7B56E44D074D75A942CB9EBA7C40E3BB80F2CB794A9C50CF6A3E62D650ED7B.

@@ -64,6 +64,8 @@ rows.
     Turning it        while you hold it, choose another side at any time. Bringing your aim back after a flick does not turn it.
     The right side    a guard stops only what comes from the side it faces. The purple arrow around the crosshair shows where your opponent's
                       cut comes from: block to that side and it turns green. Only the one you fight is shown, and nothing while you watch.
+                      With h9_blade_mirror 1 the opposite side does as well: up or down against a cut from above or below, left or right
+                      against one from a side.
     Perfect block     raise the guard on the right side within 0.2 seconds before the blow lands. It gives you a little stamina back. If the
                       attacker had no stamina left for that cut, it knocks the katana out of his hands.
     Thrown blades     a perfect block, facing it, strikes a thrown knife or katana down: it lies on the floor, and either of you can pick it up
@@ -124,6 +126,7 @@ rows.
   duel_bounds         (0)       1: who leaves the square brings both duellists back to their marks. 0: they may go anywhere
   duel_bot_scores     (0)       1: duels with bots go on the scoreboard too. 0: only those between two players
   duel_powerups       (0)       1: players may use powerups and slow motion. Bots never do
+  h9_blade_mirror     (0)       1: the opposite guard blocks too, perfect blocks included: up for down, left for right
   h9_blade_walk       (1)       stamina comes back faster at a walk, not at a run. 0: always 15 a second. 2: in every mode
   h9_duel_indicators  (1)       0: no arrows and no guard marks
   h9_blade            (1)       0: The Specialists' own katana and knives

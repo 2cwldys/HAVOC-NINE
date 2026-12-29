@@ -85,6 +85,11 @@ static void Guards()
 			CHECK(GuardStops(guard, cut) == want);
 		}
 	CHECK(!GuardStops(DIR_NONE, DIR_NONE));
+	// h9_blade_mirror: left and right are one, above and below are one, and neither pair stops the other
+	for (int guard = DIR_NONE; guard < DIR_COUNT; guard++)
+		for (int cut = DIR_LEFT; cut < DIR_COUNT; cut++)
+			CHECK(GuardStops(guard, cut, true) == (guard != DIR_NONE && (guard <= DIR_RIGHT) == (cut <= DIR_RIGHT)));
+	CHECK(!GuardStops(DIR_NONE, DIR_NONE, true));
 
 	State s = Fresh();
 	CHECK(Step(s, In(false, true, DIR_LEFT), N) == EVENT_GUARD && s.dir == DIR_LEFT);
@@ -224,7 +229,13 @@ static void Wire()
 	CHECK(Refill(m, 0, 270) == 2.0f && Refill(m, 81, 270) == 2.0f && Refill(m, 135, 270) == 2.0f && Refill(m, 189, 270) == 0.0f && Refill(m, 270, 270) == 0.0f && Refill(m, 270, 0) == 0.0f);
 	n.strike = 1.0f, n.quick = 2.0f, n.full = 5.0f, n.walk = n.run = 10.0f;
 	WriteKey(longest, sizeof(longest), n);
-	CHECK(ReadKey(longest, m) && m.run == 10.0f && m.full == 5.0f);
+	CHECK(ReadKey(longest, m) && m.run == 10.0f && m.full == 5.0f && !m.either);
+	n.either = true;
+	WriteKey(longest, sizeof(longest), n);
+	CHECK(ReadKey(longest, m) && m.either && m.run == 10.0f);
+	n.walk = n.run = 1.0f;
+	WriteKey(longest, sizeof(longest), n);
+	CHECK(ReadKey(longest, m) && m.either && m.walk == 1.0f && m.run == 1.0f);
 	CHECK(!ReadKey("", n) && !ReadKey(nullptr, n) && !ReadKey("x", n) && !ReadKey("1,2", n) && !ReadKey("-1,2,3", n));
 }
 
