@@ -152,6 +152,10 @@ test("the AI: when it goes for his base", () => {
   assert.equal(go({ own: 9, foes: 5 }), false);
   assert.equal(go({ own: 20, foes: 30 }), false);
   assert.equal(go({ danger: 60 }), false, "its own base first");
+  assert.equal(A.StAp_AssaultWalks(0, 20, 20, 300), true, "still on their way after five minutes");
+  assert.equal(A.StAp_AssaultWalks(5, 20, 20, 300), false, "they were there: the usual rules");
+  assert.equal(A.StAp_AssaultWalks(0, 6, 20, 300), false, "two of three are gone");
+  assert.equal(A.StAp_AssaultWalks(0, 20, 20, 430), false, "they do not get there");
   const w = A.StAp_AssaultWorth;
   assert.ok(w(true, false, 500) > w(false, true, 500) && w(false, true, 500) > w(false, true, 15000));
   assert.ok(w(false, false, 0) < -600, "a refinery wins nothing");

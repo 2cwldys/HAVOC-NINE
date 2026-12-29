@@ -335,6 +335,7 @@ new g_late[ST_SIDES + 1], Float:g_lateat[ST_SIDES + 1];  // men waiting to follo
 new g_sc[ST_SIDES + 1], g_scveh[ST_SIDES + 1], g_scplace[ST_SIDES + 1], Float:g_scpos[ST_SIDES + 1][3], g_schp[ST_SIDES + 1];   // its scout (st_ai_scout): who, his buggy, where to, his health as he set out
 new Float:g_scat[ST_SIDES + 1], Float:g_scnext[ST_SIDES + 1], g_scskip[ST_SIDES + 1], g_scn[ST_SIDES + 1][ST_SO_GONE + 1];   // since when, when the next goes, a place left out next time, how the trips ended (0: how many)
 new g_cry[ST_SIDES + 1], g_crymore[ST_SIDES + 1], Float:g_cryend[ST_SIDES + 1], g_crynext[ST_SIDES + 1], g_cries[ST_SIDES + 1];   // who is under fire (st_ai_help), how many too many, until when, who is looked at next
+new Float:g_aslog[ST_SIDES + 1];                          // when the log says next where the men of an assault are
 new Float:g_asnext[ST_SIDES + 1];                         // when it looks again whether to go for the enemy's base
 new g_joined[ST_SIDES + 1];                               // men and vehicles who joined an attack under way
 new g_count[ST_SIDES + 1][8];                 // for amx_st_ai: buildings, research, squads, vehicles, operations, won, lost, stalls
@@ -5787,6 +5788,33 @@ bool:assaults(side, own, Float:now)
 	return go;
 }
 
+/// Where the men of an assault are, for the log: their steps to the target, nearest, middle and last, and how many have an enemy near them.
+assault_where(side)
+{
+	new steps[SA_UNITS], n = 0, fights = 0, walks = 0;
+	for (new i = 0; i < g_un[side]; i++)
+	{
+		new e = g_ul[side][i];
+		if ((g_role[e] != SA_R_OP && g_role[e] != SA_R_FLANK) || g_rop[e] != g_oser[side] || !pev_valid(e))
+		{
+			continue;
+		}
+		new Float:o[3], Float:pt[3], s, order, groups;
+		pev(e, pev_origin, o);
+		fights += foes_near(side, o, 1600.0) > 0 ? 1 : 0;
+		walks += (st_unit_info(e, s, order, pt, groups) && (order == ST_ORDER_ATTACKMOVE || order == ST_ORDER_ATTACK) && flat(o, pt) > 400.0) ? 1 : 0;
+		new k = n++;
+		while (k > 0 && steps[k - 1] > g_mst[e])
+		{
+			steps[k] = steps[k - 1];
+			k--;
+		}
+		steps[k] = g_mst[e];
+	}
+	ailog(side, "assault %s: %d men, %d to %d steps from the target, half of them within %d, the rally point %d; %d walk, %d have enemies near", g_opname[g_op[side]], n, n ? steps[0] : 0, n ? steps[n - 1] : 0,
+		n ? steps[n / 2] : 0, way_steps(SA_F_OP + side - 1, g_orally[side], g_oat[side]), walks, fights);
+}
+
 /// Looks every ten seconds while no attack is under way, and begins it: an attack that only gathers for a zone makes way for it.
 assault_job(side, Float:now)
 {
@@ -6528,6 +6556,11 @@ op_job(side, Float:now)
 		return;
 	}
 	op_measure(side);
+	if (assaulting(side) && (now >= g_aslog[side] || g_aslog[side] > now + 60.0))
+	{
+		g_aslog[side] = now + 30.0;
+		assault_where(side);
+	}
 	if (g_op[side] == ST_AIO_GO && g_okind[side] == ST_AIT_ZONE)
 	{
 		new ent, bars = st_zone_barring(g_oid[side], side, 0, ent);
@@ -6586,6 +6619,10 @@ op_job(side, Float:now)
 	{
 		next = ST_AIO_GO;
 		g_osince[side] = floatmax(g_osince[side], now - 140.0);   // it gets on: those who come back go after the others
+	}
+	if (assaulting(side) && g_op[side] == ST_AIO_GO && next == ST_AIO_BACK && StAp_AssaultWalks(g_acame[side], g_ohave[side], g_ostart[side], waited))
+	{
+		next = ST_AIO_GO;            // his base is a walk of minutes: they are on their way
 	}
 	if ((g_push[side] || assaulting(side)) && g_op[side] == ST_AIO_GATHER && next == ST_AIO_NONE && near >= 3)
 	{
@@ -6849,7 +6886,9 @@ op_begin(side)
 			}
 		}
 	}
-	new keep = g_okind[side] == ST_AIT_ZONE ? 8 : (assaulting(side) ? 22 : 11);   // so many steps short of the target; an assault gathers outside his base
+	// so many steps short of the target; an assault gathers on its own ground, a little before its foremost zone: two minutes further on, outside his
+	// base, not one of 26 men came in five and a half minutes, because the enemy's zones lie between
+	new keep = g_okind[side] == ST_AIT_ZONE ? 8 : (assaulting(side) ? max(best - 4, 22) : 11);
 	if (g_fready[f])
 	{
 		new n = node_near(from);
@@ -8866,7 +8905,7 @@ bool:order_one(side, e, i, Float:now, const Float:home[3], const Float:front[3])
 /// true: that has the say now.
 bool:marches(side, e, const Float:o[3], Float:now)
 {
-	if (!marching(side) || g_mser[e] != g_oser[side] || storms(side))
+	if (!marching(side) || g_mser[e] != g_oser[side] || (storms(side) && !assaulting(side)))
 	{
 		return false;
 	}

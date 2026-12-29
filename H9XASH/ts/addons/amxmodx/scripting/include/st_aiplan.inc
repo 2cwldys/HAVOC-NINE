@@ -1409,3 +1409,10 @@ stock StAp_AssaultWorth(bool:truck, bool:barracks, dist)
 	}
 	return (truck ? 120 : 60) - StAp_Min((dist) / 100, 200);
 }
+
+/// Whether an assault that has been going in for `waited` seconds goes on although nobody (or hardly anybody) came yet: it walks for minutes, and
+/// what stops any other attack after four of them is not meant for it. Not when two of three are gone.
+stock bool:StAp_AssaultWalks(came, have, start, waited)
+{
+	return came < 3 && have >= 3 && have * 100 >= start * 35 && waited < 420;
+}
