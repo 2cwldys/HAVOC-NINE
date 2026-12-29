@@ -1,0 +1,337 @@
+{
+ "version": "1.76",
+ "title": "A radar and a radio for Roleplay, people you meet as strangers, and a better war in Strategy",
+ "date": "",
+ "lines": [
+  {
+   "id": 1,
+   "section": "Strategy",
+   "text": "An Armory's menu opens only when you press E on it, and it opens on the Loadout page when you join a side."
+  },
+  {
+   "id": 2,
+   "section": "Strategy",
+   "text": "Look at a teammate to see name, class, health and armour, or at an enemy to see name, class and side. Command trucks are labelled as such."
+  },
+  {
+   "id": 3,
+   "section": "Strategy",
+   "text": "Soldiers carry out the commander's orders: they walk round buildings, reach their point and do not get lost in fights on the way."
+  },
+  {
+   "id": 4,
+   "section": "Strategy",
+   "text": "MG Towers shoot at armoured vehicles, and E gets you down from an MG Tower's or Anti-Tank Gun's gun. Enemies fight every crewed vehicle."
+  },
+  {
+   "id": 5,
+   "section": "Strategy",
+   "text": "The commander's research window has pages, with More research leading to the rest."
+  },
+  {
+   "id": 6,
+   "section": "Strategy",
+   "text": "Bots build and repair with the Sapper's Torch and shoot at enemies who are exposed in vehicles or at tower guns."
+  },
+  {
+   "id": 7,
+   "section": "Roleplay and Adventure",
+   "text": "On the central servers you play with a character of your havoc9.org account; link your game and your characters come up without a reconnect."
+  },
+  {
+   "id": 8,
+   "section": "Roleplay and Adventure",
+   "text": "The name of a character who died for good can't be used again unless an admin releases it."
+  },
+  {
+   "id": 9,
+   "section": "Roleplay and Adventure",
+   "text": "In Roleplay, others are Strangers until you greet each other (press E and choose Greet). Members of your faction are known without it."
+  },
+  {
+   "id": 10,
+   "section": "Roleplay and Adventure",
+   "text": "A stranger's affiliation is hidden unless they wear their faction's uniform."
+  },
+  {
+   "id": 11,
+   "section": "Roleplay and Adventure",
+   "text": "Roleplay has a radio you can buy, with any channel from 100.0 to 999.9 and an encrypted channel for each faction."
+  },
+  {
+   "id": 12,
+   "section": "Roleplay and Adventure",
+   "text": "Shouting shows your words in yellow over your head, and local out of character talk (//) shows there too, marked (LOOC)."
+  },
+  {
+   "id": 13,
+   "section": "Roleplay and Adventure",
+   "text": "A radar shows the map's picture floor by floor, and you can turn it off or move it."
+  },
+  {
+   "id": 14,
+   "section": "Roleplay and Adventure",
+   "text": "Faction turrets are placed by hand like an Engineer's, with a menu on E to pick up, switch off or destroy them."
+  },
+  {
+   "id": 15,
+   "section": "Roleplay and Adventure",
+   "text": "Killing a Proletarian who hit you first, or a bot that attacks you after a shove, no longer costs reputation or brings stars."
+  },
+  {
+   "id": 16,
+   "section": "Roleplay and Adventure",
+   "text": "One accidental light hit on a peaceful bot, citizen, trader or guard is let be, and one shove only pushes a roaming bot."
+  },
+  {
+   "id": 17,
+   "section": "Weapons and combat",
+   "text": "Katana fights: quick cuts do half the damage they did, clashes cost no stamina and blocks cost half as much."
+  },
+  {
+   "id": 18,
+   "section": "Weapons and combat",
+   "text": "Katana duels: a kill refills your stamina, it comes back twice as fast at a walk and not at a run, feints cost more, perfect blocks give more back, and a cut held too long weakens."
+  },
+  {
+   "id": 19,
+   "section": "Weapons and combat",
+   "text": "Duel: servers can now let the opposite guard block too, such as a guard up against a cut from below."
+  },
+  {
+   "id": 20,
+   "section": "Weapons and combat",
+   "text": "Duel: leaving the square no longer sends you back, unless the server turns the bounds on."
+  },
+  {
+   "id": 21,
+   "section": "Bots",
+   "text": "Bots with bare hands no longer walk about blocking and shouting."
+  },
+  {
+   "id": 22,
+   "section": "Menus and screen",
+   "text": "A Press E to use line beside the crosshair shows what your use key does with doors, buttons, ATMs and more."
+  },
+  {
+   "id": 23,
+   "section": "Menus and screen",
+   "text": "The main menu asks signed-in players whether to download the HD textures."
+  },
+  {
+   "id": 24,
+   "section": "Menus and screen",
+   "text": "Browse Content tries again by itself when a list does not arrive, and has buttons to try again or refresh."
+  },
+  {
+   "id": 25,
+   "section": "Fixes",
+   "text": "The game has all its keys at the first start, and your volume and HUD colours stay as you set them."
+  },
+  {
+   "id": 26,
+   "section": "Fixes",
+   "text": "Opening the inventory with a tiered item in it no longer ends the game."
+  },
+  {
+   "id": 27,
+   "section": "Fixes",
+   "text": "In Roleplay the game's own weapon menu no longer hands out guns for free."
+  },
+  {
+   "id": 28,
+   "section": "Fixes",
+   "text": "You can eat as soon as you are hungry at all; before, a steak was refused until you were very hungry."
+  },
+  {
+   "id": 29,
+   "section": "Fixes",
+   "text": "Using /stuck no longer makes others who share your connection wait."
+  },
+  {
+   "id": 30,
+   "section": "Fixes",
+   "text": "Monsters' footsteps are no longer heard across the whole map, and human NPCs bleed red."
+  },
+  {
+   "id": 31,
+   "section": "Fixes",
+   "text": "In Duel and Roleplay, bots no longer leave and join without end after a map change."
+  },
+  {
+   "id": 32,
+   "section": "Fixes",
+   "text": "Installing models from the goldmine no longer stops with the message that havoc9.org did not answer."
+  },
+  {
+   "id": 33,
+   "section": "Fixes",
+   "text": "Browse Content shows the terms in the game again."
+  },
+  {
+   "id": 34,
+   "section": "Website",
+   "text": "New models in the Model Goldmine show up by themselves again, on the site and in the game."
+  },
+  {
+   "id": 35,
+   "section": "Website",
+   "text": "New goldmine models stand among the others in alphabetical order."
+  },
+  {
+   "id": 36,
+   "section": "Website",
+   "text": "Signing in and linking a game no longer fail during the few seconds the site takes to restart."
+  },
+  {
+   "id": 37,
+   "section": "Strategy",
+   "text": "Shells, rockets and bullets hit refineries, barracks and the other buildings instead of going through them."
+  },
+  {
+   "id": 38,
+   "section": "Strategy",
+   "text": "Helicopters no longer sink through the ground at take-off."
+  },
+  {
+   "id": 39,
+   "section": "Strategy",
+   "text": "The buggy takes a passenger beside the driver, and getting out of a vehicle puts your last weapon back in your hands."
+  },
+  {
+   "id": 40,
+   "section": "Strategy",
+   "text": "The AI commander's vehicles drive to the front instead of waiting at the base, and bots walk round their own side's buildings."
+  },
+  {
+   "id": 41,
+   "section": "Roleplay and Adventure",
+   "text": "New characters start with a Combat Knife and a Flashlight, and no guns."
+  },
+  {
+   "id": 42,
+   "section": "Roleplay and Adventure",
+   "text": "Your body stays where you fell when a character dies for good."
+  },
+  {
+   "id": 43,
+   "section": "Roleplay and Adventure",
+   "text": "Both recruiters sell a Faction Transporter: two pads carry your faction from one to the other."
+  },
+  {
+   "id": 44,
+   "section": "Roleplay and Adventure",
+   "text": "The Lord Commander has a uniform of their own."
+  },
+  {
+   "id": 45,
+   "section": "Roleplay and Adventure",
+   "text": "Cloning Insurance costs 75000 credits instead of 250000."
+  },
+  {
+   "id": 46,
+   "section": "Roleplay and Adventure",
+   "text": "A weapon that needs more free slots than you have is refused before its item is used up."
+  },
+  {
+   "id": 47,
+   "section": "Menus and screen",
+   "text": "One click picks in menus, N frees the mouse in Roleplay and Adventure, and the HUD options minimize or restore every window at once."
+  },
+  {
+   "id": 48,
+   "section": "Menus and screen",
+   "text": "Chat over a player's head has its box in Duel, Strategy and the match modes too."
+  },
+  {
+   "id": 49,
+   "section": "Fixes",
+   "text": "A rocket that hurts a player no longer ends the server."
+  },
+  {
+   "id": 50,
+   "section": "Fixes",
+   "text": "Ships finish their landing whoever stands under them."
+  },
+  {
+   "id": 51,
+   "section": "Fixes",
+   "text": "The Adventure Gate's Random works again, and no longer stops shops and the inventory until the map changes."
+  },
+  {
+   "id": 52,
+   "section": "Fixes",
+   "text": "The server's music no longer changes your music volume, and tsm_music 0 keeps it silent."
+  },
+  {
+   "id": 53,
+   "section": "Fixes",
+   "text": "Guards and the Proletarian Miner hold their weapons again after they come back, and fallen soldiers keep their own look."
+  }
+ ],
+ "commits": {
+  "df11dbe0c8": 0,
+  "7a29000089": 0,
+  "2cc5a95048": 0,
+  "47b3c83aaf": 0,
+  "9a06425fab": 0,
+  "81a41a97ea": 0,
+  "2d66487512": 0,
+  "c097c53a03": 0,
+  "0cc4952a20": 0,
+  "266c5c35d3": 0,
+  "dbdfb70810": 0,
+  "850d389c0a": 0,
+  "e8e138f344": 0,
+  "d74cf3adfd": 0,
+  "188efc79ab": 0,
+  "eb2a84df5e": 0,
+  "92deb073ee": 0,
+  "10694577e3": 0,
+  "6771de984c": 0,
+  "fb35620da5": 0,
+  "319e8bd6ee": 0,
+  "843e2de06c": 0,
+  "0a15d6fa71": 1,
+  "4e8ae7cd22": 2,
+  "bdf3baf644": 3,
+  "f5753dabb1": 4,
+  "43610bb861": 5,
+  "611b6818bc": 6,
+  "bbe70a912f": 6,
+  "1d124383b8": 7,
+  "b251f6dd44": 8,
+  "4c6035ef3b": 9,
+  "613a06aafc": 9,
+  "a01888f552": 10,
+  "2420c774a5": 11,
+  "da0255a6db": 12,
+  "ba5a43315e": 13,
+  "092bf47858": 14,
+  "310aa1a791": 15,
+  "13229b9310": 16,
+  "4bec779844": 17,
+  "2277b612f5": 18,
+  "a1378403f9": 19,
+  "cccb089d93": 20,
+  "6b7ec43618": 21,
+  "27cd96f303": 22,
+  "71a3c2d16e": 22,
+  "0a28d57ecb": 22,
+  "21e688cdfe": 23,
+  "dd12b8647d": 24,
+  "e1dfbd3d36": 25,
+  "fc8da30d1c": 26,
+  "17e595d1fb": 27,
+  "6f226303cc": 28,
+  "68e1a1af85": 29,
+  "59dc10b80a": 30,
+  "b605473698": 31,
+  "f9c0da7db1": 32,
+  "7c03ac9cb3": 33,
+  "5c1c2f8835": 34,
+  "27a2364c4f": 35,
+  "3b26f24e1a": 36,
+  "fa9581c53d": 0
+ }
+}
