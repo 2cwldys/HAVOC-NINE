@@ -46,6 +46,9 @@ native ARP_GetUserZone(id,zone[],len)
 // (the Republic, the Insurrection, one faction of players) the bounty with the own side stays, with arp_h9_mining_ffa_teamkill 1 (stock). Crimes other than hurting and killing, the law's
 // searches and fines stay as they are. Who comes to such a map is told once.
 //
+// SELF-DEFENCE (arp_h9_selfdefence 1). Whoever kills a Proletarian that struck him first, or a roaming one that went for him because he shoved it (tsrp_roambots' tsrp_roambots_fights), has
+// killed no innocent: no reputation lost, no unlawful kill (innocent_kill), no stars (civil_kill). The first blow decides, a shove is none; hitting somebody until he hits back is no defence.
+//
 // PROLETARIANS ON ADVENTURE MAPS (arp_h9_adventure_prole_kills 1). An adventure map has no towns, so no innocent dies there by the town's rule; with this a Proletarian player whom no
 // side wants, killed there by a member of the Republic or the Insurrection, is an innocent for ARP_H9Ranks (H9Rank_Kill, innocent 2), on a mining map too.
 // With arp_h9_adventure_prole_stars 1 the Republic is the law of an adventure map, a mining map too, as a town's holder is in a town: who kills a Proletarian bot, or a
@@ -87,6 +90,7 @@ new g_Side[MAX_PLAYERS + 1][W_SIDES]
 new g_Bounty[MAX_PLAYERS + 1][W_SIDES]
 new g_Paid[MAX_PLAYERS + 1][W_PAID],g_PaidDay[MAX_PLAYERS + 1][W_PAID]   // who was paid for killing him (killer_of) and the day, the newest first; 0: none
 new Float:g_HitAt[MAX_PLAYERS + 1]
+new bool:g_First[MAX_PLAYERS + 1][MAX_PLAYERS + 1]   // [a][b]: a struck b before b struck him, since both last came to life
 new g_CrimeKey[MAX_PLAYERS + 1][W_CRIMES],Float:g_CrimeAt[MAX_PLAYERS + 1][W_CRIMES]
 new Float:g_ToldAt[MAX_PLAYERS + 1]
 new Float:g_Joined[MAX_PLAYERS + 1]
@@ -97,6 +101,7 @@ new bool:g_Looked[MAX_PLAYERS + 1]              // the first look since he joine
 new Float:g_Health
 new g_SinkIn = W_SINK_EVERY
 new g_ForNow[512],g_SpareNow[512]
+new p_Defence                      // arp_h9_selfdefence
 new p_AdvProle                     // arp_h9_adventure_prole_kills
 new p_AdvStars                     // arp_h9_adventure_prole_stars
 new bool:g_FfaTold[MAX_PLAYERS + 1] // told this map that it is a mining map, free for all
@@ -183,6 +188,8 @@ public plugin_init()
 	// the sides whose members still pay for an innocent on a mining map (ARP_H9Ranks: reputation, a strike, a demotion): msr, ins, f (a faction of players), space between
 	register_cvar("arp_h9_mining_ffa_ranks","msr")
 	// 1: a Proletarian player whom no side wants, killed on an adventure map by a member of the Republic or the Insurrection, is an innocent (ARP_H9Ranks)
+	// 1: a Proletarian who struck first, or fought for a shove, is no innocent to whom he struck
+	p_Defence = register_cvar("arp_h9_selfdefence","1")
 	p_AdvProle = register_cvar("arp_h9_adventure_prole_kills","0")
 	// 1: on an adventure map (a mining map too) the Republic is the law for the Proletarians: who kills one and is not of the Republic has arp_h9_wanted_civil with it
 	p_AdvStars = register_cvar("arp_h9_adventure_prole_stars","0")
@@ -210,6 +217,7 @@ public plugin_init()
 	RegisterHam(Ham_TakeDamage,"player","HurtBefore")
 	RegisterHam(Ham_TakeDamage,"player","HurtAfter",1)
 	register_event("DeathMsg","EventDeath","a")
+	RegisterHam(Ham_Spawn,"player","SpawnAfter",1)
 
 	set_task(1.0,"wanted_tick",W_TASK,_,_,"b")
 }
@@ -650,6 +658,7 @@ public HurtAfter(id,inflictor,by,Float:damage,bits)
 	by = striker(by)
 	if(now < g_Health)
 	{
+		first_blow(by,id)
 		guards_hurt(id,by)
 		blow(id,by)
 	}
@@ -668,7 +677,40 @@ guards_hurt(id,by)
 // ARP_H9Shielding: a player's combat shielding took a blow of another's, which cost him no health or less
 public ARP_H9_ShieldTook(id,by)
 	if(get_pcvar_num(p_On))
+	{
+		by = striker(by)
+		first_blow(by,id)
 		blow(id,by)
+	}
+
+// by struck id: the first of the two to do so in this life of both is kept (SELF-DEFENCE)
+first_blow(by,id)
+	if(by && by != id && by <= MAX_PLAYERS && id <= MAX_PLAYERS && !g_First[id][by])
+		g_First[by][id] = true
+
+// a new life: nobody has struck him yet, and he nobody
+public SpawnAfter(id)
+	if(id >= 1 && id <= MAX_PLAYERS && is_user_alive(id))
+		for(new i = 1;i <= MAX_PLAYERS;i++)
+		{
+			g_First[id][i] = false
+			g_First[i][id] = false
+		}
+
+// whether by, who kills id, only defended himself: id struck first, or is a roaming bot that went for him because he shoved it
+bool:defended(by,id)
+{
+	if(!get_pcvar_num(p_Defence))
+		return false
+	if(g_First[id][by])
+		return true
+	if(!is_user_bot(id) || !runs("tsrp_roambots.amxx") || callfunc_begin("tsrp_roambots_fights","tsrp_roambots.amxx") != 1)
+		return false
+	callfunc_push_int(id)
+	callfunc_push_int(by)
+
+	return callfunc_end() > 0
+}
 
 // a player was struck by another: at most one a second counts. Nobody is blamed for striking one whom his own faction wants, as nobody is for killing him (EventDeath)
 blow(id,by)
@@ -776,7 +818,7 @@ reward(by,id)
 civil_kill(by,id,bool:was_wanted,bool:free)
 {
 	new amount = get_pcvar_num(p_Civil),town[16]
-	if(amount < 1 || ARP_H9_SideOf(id) != ARP_H9_TEAM_PROLETARIAN || (!is_user_bot(id) && (was_wanted || !get_pcvar_num(p_CivilPeople))))
+	if(amount < 1 || ARP_H9_SideOf(id) != ARP_H9_TEAM_PROLETARIAN || (!is_user_bot(id) && (was_wanted || !get_pcvar_num(p_CivilPeople))) || defended(by,id))
 		return
 	if(get_pcvar_num(p_AdvStars) && adventure_map())
 	{
@@ -918,7 +960,7 @@ bool:wanted_any(id)
 innocent_kill(by,id)
 {
 	new town[16],side = ARP_H9_SideOf(by)
-	if(side < 1 || side == ARP_H9_TEAM_PROLETARIAN || ARP_H9_SideOf(id) != ARP_H9_TEAM_PROLETARIAN || (person(id) && wanted_any(id)))
+	if(side < 1 || side == ARP_H9_TEAM_PROLETARIAN || ARP_H9_SideOf(id) != ARP_H9_TEAM_PROLETARIAN || (person(id) && wanted_any(id)) || defended(by,id))
 		return 0
 	if((town_at(id,town,15) || town_at(by,town,15)) && !ARP_H9_SiegeOn(town) && !get_cvar_num("tsrp_roambots_insurgency") && ARP_H9_TownHolder(town) == side)
 		return 1

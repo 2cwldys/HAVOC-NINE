@@ -593,6 +593,7 @@ new g_n_finished;
 #define RB_LAW_CUFF 3
 new g_cv_targets, g_cv_follow, g_cv_walkup, g_cv_shove, g_cv_halt, g_cv_halt_range, g_cv_halt_time, g_cv_halt_again, g_cv_seize, g_cv_seize_range;
 new g_target[RB_SLOTS];
+new bool:g_for_shove[RB_SLOTS]; // ... because he shoved it, and had not hurt it before (tsrp_roambots_fights)
 new bool:g_by_wanted[RB_SLOTS];   // set on its target by WANTED ON SIGHT: let off him when he is wanted no more
 new g_cv_wanted;
 new g_target_side[RB_SLOTS];		// the side of the player a bot is set on, a disguise aside, at the last look
@@ -5711,6 +5712,7 @@ target_set(bot, player)
 	if (g_target[bot] != player)
 	{
 		g_target[bot] = player;
+		g_for_shove[bot] = false;
 		g_target_side[bot] = side_real(player);
 		g_n_targets++;
 		if (get_pcvar_num(g_cv_debug))
@@ -5807,8 +5809,19 @@ public tsrp_roambots_shoved(bot, player)
 	{
 		return 0;
 	}
+	new bool:already = g_target[bot] == player;
 	target_set(bot, player);
+	if (!already)
+	{
+		g_for_shove[bot] = g_host_hurt[bot][player] <= 0.0;
+	}
 	return 1;
+}
+
+/// ARP_H9Wanted asks as a bot dies: whether it fought this player because he had shoved it, who had not hurt it before (arp_h9_selfdefence).
+public tsrp_roambots_fights(bot, player)
+{
+	return g_active && bot >= 1 && bot <= g_maxplayers && player >= 1 && g_citizen[bot] && g_target[bot] == player && g_for_shove[bot];
 }
 
 /// The three lists RCBot reads, "<bot>:<player>" with a space between: whom each bot is set on, to whom one is on its way, and with whom it goes. Written when

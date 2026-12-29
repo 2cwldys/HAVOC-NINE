@@ -151,6 +151,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `_h9browse_ask` | (empty) | H9: what the mods page asks the player for: remove &lt;number&gt;; h9_browse yes or no answers (set by the engine) | `engine-h9-mods.patch` |
 | `_h9browse_terms` | `0` | H9: the version of the mods pages' terms this game's account has agreed to, terms_seen.ini (set by the engine) | `engine-h9-mods.patch` |
 | `_h9browse_text` | (empty) | H9: why the mods page cannot be shown (set by the engine) | `engine-h9-mods.patch` |
+| `_h9hd` | `0` | H9: 1 the main menu offers the HD textures, once: not installed here and not declined for good, 2 the same because h9_hdoffer show asked (set by the engine, cl_h9update.c) | `engine-h9-hdoffer.patch` |
 | `_h9idl` | `0` | H9: 1 in a game that answers its own listen server's h9_idlisten (set by the engine, cl_h9listen.c) | `engine-h9-listen.patch` |
 | `_h9idv` | `0` | H9: 1 while this game can answer the presence ID proof (set by the engine, cl_idproof.c) | `engine-h9-idproof.patch` |
 | `_h9join` | `0` | H9: 1 while the join screen is up (set by the engine) | `engine-h9-joinscreen.patch` |
@@ -506,6 +507,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_ship_devtrip` | `0` | a development tool: 1, the local ship trip works (h9_ship_undock, h9_ship_dock, h9_ship_board, h9_ship_leave); never on a dedicated server | server library |
 | `h9_smartpistol` | `1` | the same for the smart pistol (weapon 43) | server library |
 | `h9_smartsmg` | `1` | the same for the smart SMG (weapon 44). | server library |
+| `h9_story_jumpkick` | `0` | 0: on a roleplay or adventure map a jump alone kicks no player, bot or NPC, and neither does a back flip (jump twice, standing); with an attack button held as | server library |
 | `h9_teleporter` | `0` | the same for the teleporter in the hands (weapon 53): h9_st_ maps, and the match mode's (h9_matchkits), 1 while its three models are on the server. | server library |
 | `h9_usehint` | `1` | 1: the games are told what the use key does with a map's own doors and buttons, chargers, mounted guns and weapons on the ground ("Press E to use"). | server library |
 | `h9_veh_ai_gunner` | `1` | its wheel whose turret nobody lays lays and fires it itself; AI artillery deploys and fires on its side's marks, never near its own side (STRATEGY.txt 8.10.10) | server library |
@@ -2771,7 +2773,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Wanted
 
-`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Wanted.sma`. Config: `arp.cfg`. 41 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Wanted.sma`. Config: `arp.cfg`. 42 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -2797,6 +2799,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_mining_ffa` | `0` | 1: the maps of configs\arp\mining_maps.ini are free for all (section 1, MINING MAPS); arp.cfg has 1 |
 | `arp_h9_mining_ffa_ranks` | `msr` | the sides whose members still pay for innocents there: msr, ins, f, space between; "" none |
 | `arp_h9_mining_ffa_teamkill` | `1` | 1: on a mining map a blow or a kill within one side (the Republic, the Insurrection, one faction of players) keeps its rules: the bounty with the own side, and the question whether the victim forgives a team kill ... |
+| `arp_h9_selfdefence` | `1` | 1: killing a Proletarian that struck first, or that fights for a shove, costs nothing (section 1); 0: as any other |
 | `arp_h9_town_law` | `0` | 1: the faction that holds a town is the law there (section 1); arp.cfg has 1 |
 | `arp_h9_wanted` | `0` | 1: the factions keep bounties |
 | `arp_h9_wanted_again` | `7` | the days until the same killer is paid for the same player again; 0: every time |

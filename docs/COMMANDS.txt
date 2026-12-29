@@ -4630,6 +4630,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
        ARP_H9Wanted. 1: on an adventure map (adv_, a mining map too, free for all or not) the Republic is the law for the Proletarians, as a town's holder is in the hive: who kills
        a Proletarian bot, or a Proletarian player whom nobody wants (arp_h9_wanted_civil_people), and is not of the Republic has arp_h9_wanted_civil with the Republic, a faction at
        war with it too. A member of the Republic gets no stars (arp_h9_adventure_prole_kills minds him); one of the Insurrection gets both. 0: no stars for it there. Live.
+   arp_h9_selfdefence  (cvar, default 1; configs\arp\arp.cfg)
+       ARP_H9Wanted. 1: who kills a Proletarian (a bot or a player) that struck him first, or a bot that went for him because he shoved it (tsrp_roambots_shove), loses no reputation,
+       has no unlawful kill and gets no stars for it. The first blow decides, a shove is none. 0: such a kill counts as any other. Live.
    /rank  (chat)
        Your rank, your reputation with your side and what the next rank needs.
    arp_h9_pay_percent  (cvar, plugin default 100; configs\arp\arp.cfg ships 100)
@@ -6197,6 +6200,17 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  the game again. With neither in the folder
                                  it starts nothing and the menu says so in
                                  red for a few seconds
+ h9_hdoffer yes|never|shown|show the main menu's question about the HD
+                                 textures, asked once at a start by a linked
+                                 game that has none. yes: installs them and
+                                 sets host_allow_materials 1; never: Don't
+                                 show again, needs_hd.ini in the game folder;
+                                 shown: not again in this run (the menu runs
+                                 it); show: asks now, also when they are
+                                 installed (docs\HD_TEXTURES.txt)
+ _h9hd                           1 the menu is to ask, 2 h9_hdoffer show
+                                 asked for it, 0 not. Set by the engine,
+                                 read-only
  _h9upd, _h9upd_build, _h9upd_have, _h9upd_msg, _h9upd_msgn
                                  the update check for the main menu: empty
                                  not asked, 0 up to date, 1 an update is out,
@@ -10674,6 +10688,14 @@ st_side4_picture          ""         the same, side 4
                                       next, with a katana or a knife in the hands
                                       and h9_blade 1. 0: The Specialists' own 0.7.
                                       Kicks with bare hands and jumps are as ever
+ h9_story_jumpkick         0          0: on a roleplay or adventure map a jump
+                                      alone kicks no player, bot or NPC, and
+                                      neither does a back flip (jump twice,
+                                      standing); with an attack button held as
+                                      well it does. 1: The Specialists' own:
+                                      whoever holds jump with a weapon in his
+                                      hands kicks who is in front of him, as on
+                                      every other map
  h9_blade_bot_parry        50         percent of the blades raised at a bot
                                       that it guards against on the right side,
                                       when it guards
