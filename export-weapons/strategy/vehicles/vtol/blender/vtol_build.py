@@ -327,7 +327,7 @@ def rig(objs):
     H = lambda n, at, axis: {"name": n, "bone": "hull", "local": loc("hull", at), "at": [round(c, 3) for c in at], "axis": axis, "radius": 1.05, "length": 5.8, "modelled": True}
     hold = []
     for name, (x, y, z), _ in SEATS:
-        hold += [H(f"{name}_stick", (x + 10.8, 0, z + 7.4), [-0.1, 0, 1]), H(f"{name}_collective", (x + 0.8, 11.4, z + 8.5), [0.53, 0, 0.85])]
+        hold += [H(f"{name}_stick", (x + 10.8, 0, z + 7.4), [-0.1, 0, 1]), H(f"{name}_collective", (x + 0.1, 11.4, z + 7.4), [0.53, 0, 0.85])]
     names = [o.name for o in objs]
     gone = lambda n: n in ("hull__canopy", "hull__antenna", "hull__pitot", "hull__nose_wheel_l", "hull__nose_wheel_r", "hull__nose_axle", "hull__main_wheel_r", "hull__main_axle_r", "hull__fin_r", "hull__fin_cap_r", "nacelle_l__lamp", "nacelle_r__lamp",
                                 "fan_r__blade1", "fan_r__tip1", "fan_r__blade2", "fan_r__tip2", "fan_l__blade3", "fan_l__tip3", "fan_l__tip0")
