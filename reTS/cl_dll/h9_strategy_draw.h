@@ -22,6 +22,8 @@ struct Canvas
 	virtual void Icon(int frame, int cx, int cy, int side, int r, int g, int b, int a) = 0;
 	// the map's overview laid under the radar's disc b for view v (15.9): true when it was drawn (a map with no overview draws nothing)
 	virtual bool Backdrop(const RadarBox& b, const View& v) { (void)b; (void)v; return false; }
+	// a filled triangle as it is, three corners x, y: false when this canvas only has rectangles (the shape is then drawn by rows of pixels)
+	virtual bool Tri(const float* xy, int r, int g, int b, int a) { (void)xy; (void)r; (void)g; (void)b; (void)a; return false; }
 	virtual int Width() = 0;
 	virtual int Height() = 0;
 };
@@ -81,8 +83,53 @@ struct Painter
 		Fill(x0, y, x1 - x0 + 1, 1, c, a);
 	}
 
+	// All of a circle is inside the clip disc: it needs no cutting.
+	bool Inside(float cx, float cy, float r) const
+	{
+		const float dx = cx - clipX, dy = cy - clipY, room = clipR - r;
+		return clipR <= 0 || (room >= 0.0f && dx * dx + dy * dy <= room * room);
+	}
+
+	// The cosine of k 64ths of a turn (the sine: 48 further on).
+	static float Turn(int k)
+	{
+		static float t[64];
+		static bool have = false;
+		if (!have)
+		{
+			for (int i = 0; i < 64; i++)
+				t[i] = cosf(i * 6.2831853f / 64);
+			have = true;
+		}
+		return t[k & 63];
+	}
+
+	// A ring (ri 0: a disc) in triangles, where the canvas has them: hundreds of rows a frame cost more than the rest of the screen.
+	bool Round(float cx, float cy, float ri, float r, const Rgb& c, int a)
+	{
+		if (a <= 0 || !Inside(cx, cy, r))
+			return false;
+		const int al = a > 255 ? 255 : a, n = r > 40.0f ? 64 : (r > 8.0f ? 32 : 16);
+		float px = cx + r, py = cy, qx = cx + ri, qy = cy;
+		for (int i = 1; i <= n; i++)
+		{
+			const float co = Turn(i * (64 / n)), si = Turn(i * (64 / n) + 48);
+			const float nx = cx + co * r, ny = cy + si * r, mx = cx + co * ri, my = cy + si * ri;
+			const float one[6] = {qx, qy, px, py, nx, ny}, two[6] = {qx, qy, nx, ny, mx, my};
+			if (!cv.Tri(one, c.r, c.g, c.b, al))
+				return false; // at the first one: nothing was drawn
+			if (ri > 0.0f)
+				cv.Tri(two, c.r, c.g, c.b, al);
+			px = nx, py = ny, qx = mx, qy = my;
+		}
+		rects++;
+		return true;
+	}
+
 	void Disc(float cx, float cy, float r, const Rgb& c, int a)
 	{
+		if (Round(cx, cy, 0.0f, r, c, a))
+			return;
 		const int y0 = (int)floorf(cy - r), y1 = (int)ceilf(cy + r);
 		for (int y = y0; y <= y1; y++)
 		{
@@ -98,6 +145,8 @@ struct Painter
 	void Ring(float cx, float cy, float r, float thick, const Rgb& c, int a)
 	{
 		const float ri = r - thick > 0.0f ? r - thick : 0.0f;
+		if (Round(cx, cy, ri, r, c, a))
+			return;
 		const int y0 = (int)floorf(cy - r), y1 = (int)ceilf(cy + r);
 		for (int y = y0; y <= y1; y++)
 		{
@@ -119,6 +168,14 @@ struct Painter
 	// A filled triangle, by rows.
 	void Tri(float ax, float ay, float bx, float by, float qx, float qy, const Rgb& c, int a)
 	{
+		if (a <= 0)
+			return;
+		const float xy[6] = {ax, ay, bx, by, qx, qy};
+		if (Inside(ax, ay, 0.0f) && Inside(bx, by, 0.0f) && Inside(qx, qy, 0.0f) && cv.Tri(xy, c.r, c.g, c.b, a > 255 ? 255 : a))
+		{
+			rects++;
+			return;
+		}
 		const float xs[3] = {ax, bx, qx}, ys[3] = {ay, by, qy};
 		const int y0 = (int)floorf(fminf(ay, fminf(by, qy))), y1 = (int)ceilf(fmaxf(ay, fmaxf(by, qy)));
 		for (int y = y0; y <= y1; y++)
@@ -169,6 +226,11 @@ struct Painter
 	void Square(float cx, float cy, float half, const Rgb& c, int a)
 	{
 		const int x0 = RoundI(cx - half), x1 = RoundI(cx + half) - 1;
+		if (Inside(cx, cy, half * 1.5f + 1.0f))
+		{
+			Fill(x0, RoundI(cy - half), x1 - x0 + 1, RoundI(cy + half) - RoundI(cy - half), c, a);
+			return;
+		}
 		for (int y = RoundI(cy - half); y < RoundI(cy + half); y++)
 			Span(y, x0, x1, c, a);
 	}
@@ -203,11 +265,15 @@ struct Painter
 					for (int col = 0; col < 5; col++)
 						if (g[row] & (0x10 >> col))
 						{
+							int run = 1; // the dots side by side in one rectangle
+							while (col + run < 5 && (g[row] & (0x10 >> (col + run))))
+								run++;
 							const int px = x + col * scale - o, py = y0 + row * scale - o;
 							if (pass == 0)
-								Fill(px, py, scale + 2 * o, scale + 2 * o, look.dark, a * 3 / 4);
+								Fill(px, py, run * scale + 2 * o, scale + 2 * o, look.dark, a * 3 / 4);
 							else
-								Fill(px, py, scale, scale, c, a);
+								Fill(px, py, run * scale, scale, c, a);
+							col += run;
 						}
 				x += 6 * scale;
 			}
@@ -235,8 +301,7 @@ struct Painter
 		clipR = b.radius;
 		Ring((float)b.cx, (float)b.cy, b.radius * 0.5f, 1.0f, look.rail, 70);
 		Span(b.cy, b.cx - b.radius, b.cx + b.radius, look.rail, 45);
-		for (int y = b.cy - b.radius; y <= b.cy + b.radius; y++)
-			Span(y, b.cx, b.cx, look.rail, 45);
+		Fill(b.cx, b.cy - b.radius, 1, 2 * b.radius + 1, look.rail, 45);
 
 		// the zones: a ring at their size in the holder's colour (amber, flashing, while one is being taken), the letter in the middle
 		for (int i = 1; i <= MAX_ZONES; i++)

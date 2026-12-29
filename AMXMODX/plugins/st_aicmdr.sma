@@ -3865,7 +3865,18 @@ bool:candidate(side, w, try, Float:at[3], &Float:yaw)
 		node_at(g_fw[side][random(g_fwn[side])], at);
 		at[0] += random_float(-off, off);
 		at[1] += random_float(-off, off);
-		at[2] += zones ? 48.0 : 0.0;
+		if (zones)
+		{
+			// the ground there: the rules look for it only 64 below the point they are given
+			new Float:up[3], Float:down[3];
+			up = at;
+			down = at;
+			up[2] += 80.0;
+			down[2] -= 400.0;
+			engfunc(EngFunc_TraceLine, up, down, IGNORE_MONSTERS, 0, 0);
+			get_tr2(0, TR_vecEndPos, down);
+			at[2] = down[2] + 2.0;
+		}
 		new Float:front[3], zn[4], Float:zr, Float:zh, zb, zs, f = SA_F_BASE + foe_of(side) - 1, a, b;
 		if (!g_front[side] || !st_zone_info(g_front[side], zn, charsmax(zn), front, zr, zh, zb, zs) || !(a = node_near(at)) || !(b = node_near(front)) || (g_field[f][a] < g_field[f][b] - 2 && !(zones && in_own_zone(side, at, f, g_field[f][a])))
 			|| foes_near(side, at, 2500.0) > (zones ? 1 : 0) || bad_place(side, at, now))

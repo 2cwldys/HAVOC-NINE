@@ -304,7 +304,16 @@ void CH9TowerMan::Use(CBaseEntity* pActivator, CBaseEntity* pCaller, USE_TYPE us
 		return;
 	}
 	if (useType == USE_SET && value == 2)
-		return; // every frame at the gun
+	{
+		// every frame at the gun (PostThink). The player code never sees E here, ItemPostFrame goes back at once while m_pTank is set: read as
+		// h9_car.cpp does. The press is used up, or its release beside the tower would be the tap that takes the gun again
+		if (Gunner() == pPlayer && (pPlayer->m_afButtonPressed & IN_USE) != 0)
+		{
+			pPlayer->m_afButtonPressed &= ~IN_USE;
+			Leave(false);
+		}
+		return;
+	}
 	if (!Up() || !ForPlayers(Gun()) || !pPlayer->IsAlive() || pPlayer->m_pTank != NULL || Gunner() == pPlayer)
 		return;
 	if (pPlayer->pev->team != pev->team)

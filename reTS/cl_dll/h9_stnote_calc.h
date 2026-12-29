@@ -399,6 +399,8 @@ struct Feed
 				if (at < 0)
 					at = (int)(v - t);
 			}
+			else if (Live(now) >= maxShown)
+				at = -1; // as many alerts as may show: no line about the rest on top of them
 		}
 		if (at < 0)
 			return; // every slot is an alert: the history has it all
@@ -729,7 +731,7 @@ inline bool RouteLine(const char* text, bool centre, Note& n)
 	if (!text)
 		return false;
 	char clean[DETAIL_LEN * 2];
-	int o = 0;
+	int o = 0, first = 0; // first: where a centre text's second line begins
 	bool space = true;
 	for (const char* p = text; *p && o < (int)sizeof(clean) - 1; p++)
 	{
@@ -740,6 +742,8 @@ inline bool RouteLine(const char* text, bool centre, Note& n)
 			{
 				clean[o++] = ' ';
 				space = true;
+				if (c == '\n' && !first)
+					first = o;
 			}
 			continue;
 		}
@@ -769,9 +773,17 @@ inline bool RouteLine(const char* text, bool centre, Note& n)
 	}
 	if (!body[0])
 		body = clean;
+	char head[TITLE_LEN] = "";
+	if (centre && !tag[0] && first > 1 && first <= 17 && clean[first])
+	{
+		// "MG Tower\nattack fires, the mouse aims": the first line is its heading
+		memcpy(head, clean, first - 1);
+		head[first - 1] = 0;
+		body = clean + first;
+	}
 	n.kind = K_INFO;
 	n.flags = LEVEL_INFO | (centre ? F_PERSONAL : 0);
-	const char* title = centre ? "Notice" : "Server";
+	const char* title = head[0] ? head : (centre ? "Notice" : "Server");
 	auto is = [&](const char* t) {
 		for (int i = 0;; i++)
 		{

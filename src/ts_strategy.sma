@@ -124,6 +124,7 @@
 #include <amxmodx>
 #include <amxmisc>
 #include <fakemeta>
+#include <hamsandwich>
 #include <tsm_api>
 #define ST_CORE
 #include <st_api>
@@ -186,6 +187,7 @@ new g_cv_win_mode, g_cv_sc_base, g_cv_sc_per, g_cv_sc_death, g_cv_sc_bleed, g_cv
 new g_cv_resp_wave, g_cv_resp_mode, g_cv_resp_cost, g_cv_base_respawn, g_cv_foes, g_cv_hud;
 new g_cv_def_count, g_cv_def_kind, g_cv_def_respawn, g_cv_def_model, g_cv_storm_every, g_cv_storm_for, g_cv_storm_first;
 new g_cv_def_gun;                               // st_neutral_gun
+new g_cv_infolines; // st_info_lines: AMXX's timed information line on Strategy maps too
 new g_cv_viewdist; // st_viewdist: the farthest a Strategy map is seen (apply_view_distance)
 new Float:g_map_zmax;      // the map's own sv_zmax before st_viewdist (apply_view_distance)
 new Float:g_viewdist_was;  // the st_viewdist last applied
@@ -480,10 +482,11 @@ public plugin_natives()
 // st_vehicles' and st_command's (st_api.inc keeps them from the core): asked by stuck_update only, 0 where the plugin is not loaded
 native st_vehicle_seat(id, &seat = 0);
 native bool:st_in_command_view(id);
+native rtv_vote_running();   // ts_rtv: the map vote is up or about to be; 0 without it
 
 public native_filter(const name[], index, trap)
 {
-	if (!trap || equal(name, "st_menu_", 8) || equal(name, "st_vehicle_seat") || equal(name, "st_in_command_view"))
+	if (!trap || equal(name, "rtv_", 4) || equal(name, "st_menu_", 8) || equal(name, "st_vehicle_seat") || equal(name, "st_in_command_view"))
 	{
 		return PLUGIN_HANDLED;   // st_menu missing: the vote and mutiny menus stand (every call is behind st_menu_live); the other two: nobody sits or looks down
 	}
@@ -640,6 +643,7 @@ public plugin_init()
 	g_cv_storm_for      = register_cvar("st_sandstorm_for",          "4");
 	g_cv_storm_first    = register_cvar("st_sandstorm_first",        "3");
 	g_cv_viewdist       = register_cvar("st_viewdist",               "60000"); // units; 0: the map's own far clip (apply_view_distance)
+	g_cv_infolines      = register_cvar("st_info_lines",             "0");     // 1: AMXX's timed information line (amx_imessage) also on Strategy maps
 	g_cv_acid_every     = register_cvar("st_acidrain_every",         "0");
 	g_cv_acid_for       = register_cvar("st_acidrain_for",           "3");
 	g_cv_mutants        = register_cvar("st_mutants",                "1");
@@ -680,6 +684,7 @@ public plugin_init()
 	register_concmd("amx_st_status",    "cmd_status",   ADMIN_CFG, " - the Strategy mode's whole state");
 	register_concmd("amx_st_commander", "cmd_set_cmdr", ADMIN_CFG, " <player|0|ai> [1|2] - make a player the commander of the player's side (0 and a side: empty that chair; ai and a side: the AI commander)");
 	register_concmd("amx_st_credits",   "cmd_credits",  ADMIN_CFG, " <1|2> <amount> - add credits to a side's pool (negative takes away)");
+	RegisterHam(Ham_TakeDamage, "player", "fw_end_damage", 0);
 	register_concmd("amx_st_end",       "cmd_end",      ADMIN_CFG, " <0|1|2> - end the match: that side wins, 0 a draw");
 	register_concmd("amx_st_score",     "cmd_score",    ADMIN_CFG, " <1|2> <amount> - add match tickets to a side (negative takes away; st_win_mode 1)");
 	register_concmd("amx_st_start",     "cmd_start",    ADMIN_CFG, " - cut the lobby short: the match begins now");
@@ -1056,6 +1061,11 @@ public task_claim()
 		set_pcvar_num(plg, 1);
 	}
 	register_clcmd("respawn", "cmd_respawn_click");
+	if (!get_pcvar_num(g_cv_infolines))
+	{
+		// AMXX's timed line ("Welcome to ...", amx_imessage in amxx.cfg) came up in the middle of the battle. The next map loads it again.
+		pause("ac", "imessage.amxx");
+	}
 	apply_view_distance();
 	// arp_h9_guard_foes is Apollo RP's (ARP_H9Guards, paused here): made only on a Strategy map, and only when it is not there
 	g_cv_foes_out = get_cvar_pointer("arp_h9_guard_foes");
@@ -3969,7 +3979,7 @@ score_why(winner, reasons, out[], len)
 	}
 	else
 	{
-		copy(out, len, "decided by an admin");
+		copy(out, len, "the match was ended by the server");
 	}
 }
 
@@ -4173,7 +4183,8 @@ finish(winner, reasons)
 		strtoupper(who);
 		// each side its own news: the winners' victory, the losers' defeat; anyone else the line
 		new line[192];
-		formatex(line, charsmax(line), g_rules == ST_RULES_SCORE ? "%s WINS: %s." : "%s HOLDS THE WASTELAND: %s.", who, why);
+		formatex(line, charsmax(line), g_rules == ST_RULES_SCORE ? "%s %s: %s." : "%s %s THE WASTELAND: %s.", who,
+			g_rules == ST_RULES_SCORE ? (plural_name(who) ? "WIN" : "WINS") : (plural_name(who) ? "HOLD" : "HOLDS"), why);
 		new maxp = get_maxplayers();
 		for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
 		{
@@ -4231,6 +4242,19 @@ public task_end_hold()
 	}
 }
 
+/// Whether a side's name is a plural (Insurrectionists WIN, MSR WINS): it ends in a single s.
+bool:plural_name(const who[])
+{
+	new n = strlen(who);
+	return n > 2 && (who[n - 1] == 'S' || who[n - 1] == 's') && who[n - 2] != 'S' && who[n - 2] != 's';
+}
+
+/// Nobody is hurt any more once the match is decided: the panel covers the screen, and the round itself runs on for st_end_time.
+public fw_end_damage(id)
+{
+	return (g_active && g_phase == ST_PHASE_END) ? HAM_SUPERCEDE : HAM_IGNORED;
+}
+
 /// The hold's count on the match bar: who won, and when the match ends.
 end_count(Float:now)
 {
@@ -4249,7 +4273,7 @@ end_count(Float:now)
 		{
 			how[0] = EOS;   // the bar's line is 63 characters, and it ends with the seconds
 		}
-		formatex(text, charsmax(text), "%s WINS%s -- MATCH ENDS IN {s}", who, how);
+		formatex(text, charsmax(text), "%s %s%s -- MATCH ENDS IN {s}", who, plural_name(who) ? "WIN" : "WINS", how);
 	}
 	else
 	{
@@ -4298,6 +4322,13 @@ lobby_tick(Float:now)
 		left = soon;
 		g_lobby_end = now + float(soon);   // who comes in later finds it as short
 	}
+	// the vote for the next map comes first: its menu stood over the commander vote and the first minute of a match that then changed map
+	new bool:voting = rtv_vote_running() != 0;
+	if (voting && left < 5)
+	{
+		left = 5;
+		g_lobby_end = now + 5.0;
+	}
 	new wait = St_LobbyWait(left, humans[1], bots[1], humans[2], bots[2], min);
 	new short_side = wait == ST_LOBBY_SIDE1 ? 1 : 2;
 	if (St_Sides() > 2)
@@ -4327,7 +4358,14 @@ lobby_tick(Float:now)
 		}
 		case ST_LOBBY_TIME:
 		{
-			formatex(line, charsmax(line), "THE MATCH BEGINS IN %d s", left);
+			if (voting)
+			{
+				copy(line, charsmax(line), "VOTE FOR THE NEXT MAP FIRST");
+			}
+			else
+			{
+				formatex(line, charsmax(line), "THE MATCH BEGINS IN %d s", left);
+			}
 		}
 		case ST_LOBBY_HUMAN:
 		{
@@ -4463,7 +4501,7 @@ reasons_text(reasons, out[], len)
 	}
 	else
 	{
-		copy(out, len, "decided by an admin");
+		copy(out, len, "the match was ended by the server");
 	}
 }
 
@@ -6251,10 +6289,11 @@ sides_tick(Float:now)
 		sig += (out * 8 + holding) * 104729;
 	}
 	// the tickets rules: every side's match tickets, who bleeds, the seconds left (a client counts those down between two messages)
-	new bool:score = g_rules == ST_RULES_SCORE && g_phase == ST_PHASE_PLAY, bleeds = 0;
+	// decided, it keeps the last ones (the bar showed zones in their place), with no clock and nobody bleeding
+	new bool:ended = g_phase == ST_PHASE_END, bool:score = g_rules == ST_RULES_SCORE && (g_phase == ST_PHASE_PLAY || ended), bleeds = 0;
 	for (new s = 1; s <= sides && score; s++)
 	{
-		bleeds |= g_score_rate[s] > 0 ? 1 << (s - 1) : 0;
+		bleeds |= (!ended && g_score_rate[s] > 0) ? 1 << (s - 1) : 0;
 		sig = sig * 31 + g_score[s];
 	}
 	sig = (sig * 17 + bleeds) * 37 + g_key_zone;
@@ -6292,7 +6331,7 @@ sides_tick(Float:now)
 		if (score)
 		{
 			write_byte(ST_RULES_SCORE);
-			w_note_short(g_score_left);
+			w_note_short(ended ? -1 : g_score_left);
 			write_byte(bleeds);
 			for (new s = 1; s <= sides; s++)
 			{
