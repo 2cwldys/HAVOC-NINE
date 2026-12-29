@@ -2,7 +2,7 @@
 
 It is not a model: it shows that the program around the model does its part. What it does depends on words in the question:
 "ragdoll" asks for get_cvar first and then answers; "invent" names a cvar that does not exist; "please change" proposes a change;
-anything else answers with the first cvar it was shown. ASCII only.
+a long message about a roof becomes "fall damage"; anything else answers with the first cvar it was shown. ASCII only.
 """
 from __future__ import annotations
 
@@ -24,6 +24,9 @@ def say(text: str) -> dict:
 
 def reply(body: dict) -> dict:
     messages = body["messages"]
+    if "search phrases" in messages[0]["content"]:                 # a long message to be put in short phrases
+        said = messages[-1]["content"].lower()
+        return say("1. fall damage\n- realistic falling\n" if "roof" in said else "NONE")
     user = next(m["content"] for m in messages if m["role"] == "user")
     question = user.rsplit("QUESTION: ", 1)[-1].lower()
     results = [m["content"] for m in messages if m["role"] == "tool"]

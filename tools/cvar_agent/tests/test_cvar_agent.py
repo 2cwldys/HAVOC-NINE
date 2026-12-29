@@ -303,6 +303,19 @@ class Chat(Sandbox):
         self.assertTrue(reply.used_model)
         self.assertIn("source: CVARS.md:", reply.text)
 
+    LONG_ONE = "hello there, my cousins came over yesterday evening and whenever one of them steps from the roof he is gone, it annoys us"
+
+    def test_a_long_message_is_put_in_short_phrases_by_the_model(self):
+        reply = self.ask(self.LONG_ONE, self.fake())
+        self.assertTrue(reply.used_model)
+        self.assertIn("h9_realfall", reply.text)
+        self.assertIsNone(reply.plan)
+
+    def test_a_long_message_about_nothing_here_finds_nothing(self):
+        off = "my grandmother bakes bread tomorrow afternoon with sugar, cinnamon, raisins and walnuts from the garden behind her cottage"
+        for model in (None, self.fake()):
+            self.assertIn("found nothing", self.ask(off, model).text)
+
     def test_model_that_invents_a_cvar_is_not_shown(self):
         reply = self.ask("invent the best of rounds", self.fake())
         self.assertFalse(reply.used_model)
@@ -642,6 +655,19 @@ class Questions(unittest.TestCase):
         self.assertGreaterEqual(first, total * 2 // 3)
         for question in data["nothing"]:
             self.assertEqual(self.service.searcher.search(question, 3), [], question)
+
+    def test_long_messages(self):
+        for question, expected in (
+                ("hey so me and my friends are playing roleplay tonight and everybody keeps dying when they jump off buildings, it's "
+                 "really annoying, is there any way to make it so that falling doesn't hurt you", ["arp_falldamage", "h9_realfall"]),
+                ("I'm trying to record a video and the crosshair in the middle of the screen is in the way, can I make it smaller",
+                 ["crosshair"]),
+                ("I have a pretty old laptop and the game stutters a lot, is there something that limits the fps to a lower number",
+                 ["fps_max"]),
+                ("the people in roleplay get hungry so fast that I spend the whole evening buying food instead of doing missions, "
+                 "I would like hunger to go away", ["arp_hunger_enabled"])):
+            names = [e.name for _, _, e in self.service.searcher.search(question, 5)]
+            self.assertTrue(set(names) & set(expected), (question, names))
 
     def test_held_out_questions(self):
         self.score("questions_holdout.json")              # reported, never tuned on: no bar to tune towards

@@ -15,7 +15,8 @@ my need no not now of off on one only or other our out over own please put rid s
 than that the their them then there these they this those to too up us use using very want wanted wants was way
 we were what when where which while who why will with without would you your switch change changes disable disabled enable
 enabled server game setting settings cvar command console possible instead back completely really look looks looking weird
-config option options thing see saw shows showing""".split())
+config option options thing see saw shows showing doesnt didnt isnt wasnt wont arent wouldnt hey every everybody everyone somebody anybody
+friends tonight annoying""".split())
 
 # everyday word -> the words the documents use for it (each counts for the same idea, a little less than the word itself)
 SYNONYMS = {
@@ -32,7 +33,11 @@ SYNONYMS = {
     "character": ["characters", "char"], "distance": ["range"], "far": ["range", "distance", "reach"], "stay": ["lies", "linger"],
     "health": ["hp"], "speed": ["fast"], "camera": ["cam", "view"], "crosshair": ["xhair"],
     "turn": ["rotate"], "turns": ["rotate"], "spawning": ["come"], "stock": ["custom", "original"], "original": ["custom", "stock"],
-    "new": ["custom"],
+    "new": ["custom"], "longer": ["time", "seconds", "duration", "limit"], "shorter": ["time", "seconds", "duration", "limit"],
+    "blood": ["gore"], "bloody": ["gore"], "dark": ["brightness", "gamma"], "darker": ["brightness", "gamma"], "brighter": ["brightness", "gamma"],
+    "falling": ["fall"], "hurts": ["damage"], "injured": ["damage"],
+    "hungry": ["hunger"], "food": ["hunger"], "thirsty": ["thirst"], "stutters": ["fps"], "stutter": ["fps"], "lag": ["fps"], "slow": ["speed", "fps"],
+    "mutants": ["mutant"], "monsters": ["mutant", "msscript"], "mute": ["volume"], "songs": ["music"], "song": ["music"], "flashlight": ["light"],
 }
 
 
@@ -109,6 +114,16 @@ class Query:
                     self.joined.add(j)
 
 
+LONG = 5                                       # a question of more words that mean something than this is long
+# words that tell where or with whom, more than what is asked about
+SETTING = {stem(w) for w in "match matches host hosted map maps screen enemy enemies team teams people night roleplay player players chat video".split()}
+RARE = 2.6                                     # how seldom a word has to be here to say what a long question is about
+
+
+def is_long(question: str) -> bool:
+    return len(Query(question).concepts) > LONG
+
+
 class Searcher:
     def __init__(self, index: Index):
         self.index = index
@@ -154,7 +169,49 @@ class Searcher:
         self.built = self.index.version
 
     def search(self, question: str, limit: int = 6, kind: str = "") -> list:
-        """[(score, coverage, entry)], best first; empty when nothing is a reasonable match."""
+        """[(score, coverage, entry)], best first; empty when nothing is a reasonable match. A long, chatty question is mostly words that
+        are about nothing here: when it finds nothing as a whole, the words in it that name something here are looked for."""
+        found = self._search(question, limit, kind)
+        return found or self._topics(question, limit, kind)
+
+    def _topics(self, question: str, limit: int, kind: str) -> list:
+        if not is_long(question):
+            return []
+        q = Query(question)
+        said: dict = {}                             # a word said twice is more likely what it is about
+        for word, terms in q.concepts:
+            key = stem(word)
+            said[key] = (terms, said[key][1] + 1 if key in said else 1)
+        scored = []
+        for e, tf, _, parts, _ in self.docs:
+            if kind and e.kind != kind or e.internal:
+                continue
+            own = [p for p in parts if p not in PREFIXES and p not in ("enabled", "enable", "on")] or parts
+            letters, score, rare = {p: [False] * len(p) for p in own}, 0.0, 0.0
+            for word, (terms, times) in said.items():
+                name, text = 0.0, 0.0
+                for term, weight in terms.items():
+                    value = weight * self.idf.get(term, 6.0) * (0.35 if word in SETTING else 1.0) * (1.0 + 0.6 * (times - 1))
+                    for p in own:
+                        at = p.find(term) if len(term) >= 4 or term == stem(p) else -1
+                        if at >= 0:
+                            letters[p][at:at + len(term)] = [True] * len(term)
+                            name = max(name, value)
+                    if tf.get(term, 0.0) >= 2.0:
+                        text = max(text, value)
+                score += name + 0.5 * text
+                rare = max(rare, name)
+            covered = sum(sum(v) for v in letters.values()) / max(1, sum(len(p) for p in own))
+            if rare < RARE or covered < 0.5:
+                continue
+            for part in parts:                      # a cvar of a mode nobody spoke of comes later
+                if MODES.get(part) and not any(w in q.said for w in MODES[part].split()):
+                    score *= 0.7
+            scored.append((score * (0.3 + 0.7 * covered) * (0.8 if e.kind == "command" else 1.0), covered, e))
+        scored.sort(key=lambda t: (-t[0], len(t[2].name), t[2].name))
+        return scored[:limit]
+
+    def _search(self, question: str, limit: int, kind: str) -> list:
         self._prepare()
         q = Query(question)
         exact = [self.index.entries[n] for n in q.names if n in self.index.entries]

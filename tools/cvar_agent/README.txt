@@ -88,6 +88,9 @@ GOOD TO KNOW
 ------------
 * No index to update: it is read again by itself when a document or config changes.
 * remove.cmd deletes only what install made. Your settings, logs and config backups stay in the data folder.
+* Without the model it does not understand sentences: it looks for the words that name something in the game. A short question
+  ("turn off fall damage") works best; in a long story it finds the setting less often. With the model running, a long message
+  is first put into short search phrases by the model.
 * If a question finds nothing, try the game's own words (round, respawn, renderer, roleplay), or part of a cvar name.
 * MCP clients (AI programs) can use the same tools: see AGENTS.md.
 

@@ -11,6 +11,7 @@ import re
 
 from core import configs
 from core.paths import home, read_json
+from core.search import is_long
 from core.service import Service, short
 
 SYSTEM = (
@@ -18,6 +19,14 @@ SYSTEM = (
     "return. Name the cvar exactly as written there, say what value answers the question, and give its source (file:line). If nothing "
     "there answers the question, say that you found nothing. Never make up a cvar, a command or a value. Call propose_change only when "
     "the user asks to change something. Answer in at most five short sentences.")
+
+REPHRASE = (
+    "You turn a player's message about the game HAVOC 9 into search phrases for its list of settings. Read the whole message and decide what "
+    "the player wants changed or explained; leave the story around it out. Write one to three phrases, one on each line, of two to four plain "
+    "English words each, the most likely first. No sentences, no numbering, no names of cvars. If the message is not about a video game or "
+    "its settings, write NONE.\n"
+    "Example message: my friends keep dying when they jump off roofs and it annoys us, can that stop\n"
+    "Example answer:\nfall damage\nrealistic falling")
 
 TOOL_SPECS = [
     ("search_cvars", "Search the cvars and commands again with other words.", {"question": "string"}),
@@ -211,6 +220,33 @@ class Agent:
             answer += "\n\nFrom the documents:\n" + "\n".join(s.brief(e) for e in named[:4])
         return Reply(answer.encode("ascii", "replace").decode("ascii"), plan, True)
 
+    def phrases(self, model: Model, question: str) -> list:
+        """What a long message is about, in the model's words: up to three short search phrases; empty when it is about nothing here."""
+        got = (model.chat([{"role": "system", "content": REPHRASE}, {"role": "user", "content": question}], []).get("content") or "")
+        out = []
+        for line in got.splitlines():
+            line = re.sub(r"^[\s\-*\d.)]+", "", line).strip(" \"'.")
+            if line.upper() == "NONE":
+                break
+            if line and len(line) <= 60 and len(line.split()) <= 6 and line not in out:
+                out.append(line)
+        return out[:3]
+
+    def widen(self, model: Model, question: str, hits: list, passages: list) -> tuple:
+        """The hits of the question itself and of the model's phrases for it, taken in turns, each entry once."""
+        lists, texts = [], list(passages)
+        for phrase in self.phrases(model, question):
+            lists.append(self.service.search_hits(phrase, 4))
+            texts += [p for p in self.service.searcher.passages(phrase, 1) if p[1:3] not in [t[1:3] for t in texts]]
+        lists.append(hits)
+        out, names = [], set()
+        for i in range(max(len(x) for x in lists)):
+            for found in lists:
+                if i < len(found) and found[i][2].name not in names:
+                    names.add(found[i][2].name)
+                    out.append(found[i])
+        return out[:6], texts[:3]
+
     def ask(self, question: str) -> Reply:
         s = self.service
         question = " ".join(question.split())[:600] if not SET_RE.match(question) and not BARE_RE.match(question) else question[:600]
@@ -223,7 +259,15 @@ class Agent:
             return done
         hits = s.search_hits(question, 6)
         passages = s.searcher.passages(question, 2)
-        model = self.model_of() if (hits or passages) else None
+        long = is_long(question)
+        model = self.model_of() if (hits or passages or long) else None
+        if model is not None and long:
+            try:
+                hits, passages = self.widen(model, question, hits, passages)
+            except (OSError, ValueError, KeyError, IndexError, TypeError, http.client.HTTPException):
+                pass                                # the search's own answer stands
+            if not hits and not passages:
+                return Reply(self.plain_answer(hits, passages))
         if model is None:
             text = self.plain_answer(hits, passages)
             if hits or passages:
