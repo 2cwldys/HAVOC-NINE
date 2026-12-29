@@ -473,9 +473,16 @@ static void TestSides()
 		CHECK(!h9stsum::Parse(early, sizeof(early), 5.0f, u)); // a side's best before the head
 		const unsigned char head[] = {22, 0, 2, 1, 1, 15, 0x5D, 0x06, 2, 0, 0, 3, 61, 0, 4, 5, 88, 0, 6, 70, 0, 2, 5, 7, 1, 3, 2, 24, 'w', 'h', 'y', 0};
 		CHECK(h9stsum::Parse(head, sizeof(head), 5.0f, u) && u.winner == 2 && u.own == 1 && u.score && u.secs == 1629 && u.side[2].tickets == 88 && u.side[2].kills == 70 && u.side[1].buildings == 4);
-		CHECK(u.me.kills == 7 && u.me.zones == 3 && u.place == 2 && u.of == 24 && 0 == strcmp(u.why, "why") && u.Shown(6.0f) && !u.Shown(20.5f) && !u.Shown(4.0f));
+		CHECK(u.me.kills == 7 && u.me.zones == 3 && u.place == 2 && u.of == 24 && 0 == strcmp(u.why, "why") && u.Shown(6.0f) && !u.Shown(4.0f));
 		const unsigned char best[] = {22, 2, 2, 9, 1, 2, 0, 'A', 0, 8, 2, 1, 1, 'B', 'c', 0};
 		CHECK(h9stsum::Parse(best, sizeof(best), 5.0f, u) && u.n[2] == 2 && u.best[2][1].me && 0 == strcmp(u.best[2][1].name, "Bc") && u.n[1] == 0);
+		const int hold = u.hold;
+		CHECK(u.Shown(5.0f) && u.Shown(5.0f + hold + h9stsum::TAIL - 0.1f) && !u.Shown(5.0f + hold + h9stsum::TAIL)); // on past its seconds, not for ever
+		{
+			h9stsum::Summary over = u;
+			const unsigned char gone[] = {22, 0, 0, 0, 1, 0, 0, 0, 0};
+			CHECK(h9stsum::Parse(gone, sizeof(gone), 9.0f, over) && over.winner == 2 && over.Shown(5.0f + hold - 0.1f) && !over.Shown(5.0f + hold)); // the match left its end
+		}
 		CHECK(!h9stsum::Parse(best, sizeof(best) - 1, 5.0f, u) && !h9stsum::Parse(head, sizeof(head) - 1, 5.0f, u) && u.winner == 2);
 	}
 	s.at = 10.0f;

@@ -9,7 +9,29 @@
 
 #define ST_SEATS_CALL_SECS   25   // a called bot that has not boarded by then gives up
 #define ST_SEATS_HOLD_SECS   20   // a bot put out of a seat does not come back for this long
+#define ST_SEATS_FIGHT_SECS  45   // passengers who got out of a person's vehicle are left to fight there for so long
 #define ST_SEATS_MARK_SECS   15   // how long the arrow stands over a vehicle that wants a crew
+
+/**
+ * Whether the AI passengers of a vehicle a person is in get out by themselves: it has stood for two seconds (halves: half seconds) beside a place
+ * worth fighting for, or with enemies near. Never in their own base; not again where the person ordered them in, until it has driven on (kept).
+ */
+stock bool:St_SeatsEmpty(halves, bool:place, foes, bool:home, bool:kept)
+{
+	return halves >= 4 && !home && !kept && (place || foes > 0);
+}
+
+/** Whether a zone is what a vehicle has come to: not its side's own, and it stands in it or a short walk before it. */
+stock bool:St_SeatsZone(owner, side, dist, radius)
+{
+	return owner != side && dist <= radius + 1200;
+}
+
+/** Whether a person gives the passengers their orders: the wheel is his, or no person sits in a seat before his (persons: a bit a seat). */
+stock bool:St_SeatsBoss(seat, persons)
+{
+	return seat == 1 || (seat > 1 && (persons & ((1 << (seat - 1)) - 1)) == 0);
+}
 
 /** Whether a person may take the seat a bot or soldier holds: the command truck's wheel is the commander's. */
 stock bool:St_SeatMayTake(bool:on, bool:truck, seat, bool:commander)

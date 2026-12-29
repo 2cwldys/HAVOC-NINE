@@ -1641,6 +1641,27 @@ vehicle_near(const Float:at[3], side)
 	return best;
 }
 
+/// It stands at a vehicle that does not let it in: after three seconds of that it is a free man again. true: its order is over.
+bool:no_entry(u)
+{
+	static Float:first[SU_MAX_UNITS], Float:last[SU_MAX_UNITS], of[SU_MAX_UNITS];
+	new Float:now = get_gametime();
+	if (of[u] != g_ent[u] || now - last[u] > 1.5 || now < last[u])
+	{
+		of[u] = g_ent[u];
+		first[u] = now;
+	}
+	last[u] = now;
+	if (now - first[u] < 3.0)
+	{
+		return false;
+	}
+	log_amx("[STRATEGY] unit %d gets no seat in vehicle %d (type %d, seats %d): on foot.", g_ent[u], g_target[u], pev(g_target[u], pev_iuser1), pev(g_target[u], pev_iuser2));
+	of[u] = 0;
+	release_unit(u, ST_END_LOST);
+	return true;
+}
+
 /// A boarding bot this tick: the walk follows the vehicle; at its box it is seated. true when the order is over (seated or lost).
 bool:board_step(u)
 {
@@ -1692,6 +1713,10 @@ bool:board_step(u)
 		if (want > 0 && st_vehicle_board(ent, veh, want))
 		{
 			order_done(u, ST_END_DONE);
+			return true;
+		}
+		if (no_entry(u))
+		{
 			return true;
 		}
 	}
@@ -2358,6 +2383,10 @@ bool:drive_step(u)
 				return true;
 			}
 			server_cmd("h9_veh_pilot %d stop", veh);
+			return true;
+		}
+		if (no_entry(u))
+		{
 			return true;
 		}
 	}

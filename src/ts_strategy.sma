@@ -1214,6 +1214,10 @@ set_phase(phase)
 	{
 		remove_task(ST_TASK_ENDHOLD);
 	}
+	if (old == ST_PHASE_END)
+	{
+		sum_over();
+	}
 	if (phase == ST_PHASE_VOTE || phase <= ST_PHASE_LOBBY)
 	{
 		for (new s = 1; s <= St_Sides(); s++)
@@ -4085,6 +4089,29 @@ sum_rank(id)
 	return rank;
 }
 
+/// The match's end is over: a summary still up goes (its head with no seconds and no sides).
+sum_over()
+{
+	new maxp = get_maxplayers();
+	for (new id = 1; id <= maxp; id++)
+	{
+		if (!note_has(id))
+		{
+			continue;
+		}
+		engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg_note, Float:{0.0, 0.0, 0.0}, id);
+		write_byte(NOTE_OP_SUMMARY);
+		write_byte(0);
+		write_byte(0);
+		write_byte(0);
+		write_byte(g_rules);
+		write_byte(0);
+		w_note_short(0);
+		write_byte(0);
+		message_end();
+	}
+}
+
 /// To every H9 screen, once a match: who won and why, each side's numbers, his own, and the best three of each side.
 sum_send(winner, const why[])
 {
@@ -4738,6 +4765,7 @@ public tsm_armed(id)
 			note(id, ST_NK_RESPAWN, ST_NL_WARN | ST_NF_PERSONAL, 0, "Zone closed", "", "Zone %c could not take you: you are at the barracks nearest it.", zone_let(z));
 		}
 	}
+	g_home[id] = side;   // where the wave puts him is his place: home_update has no say in it
 	if (g_sp_stock[h] > 0)
 	{
 		g_sp_stock[h]--;   // at once, so that a whole wave cannot take more than is there

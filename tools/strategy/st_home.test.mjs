@@ -129,3 +129,15 @@ test("one the match mode puts back as play starts is sent again", () => {
   assert.equal(p.look(false), R.ST_HOME_OK);
   assert.equal(p.sent, 2);
 });
+
+test("one a wave puts at a held zone in play is not carried back to the base", () => {
+  const p = player(0); p.side = 1; p.waits = true;
+  p.look(false);
+  assert.equal(p.home, 0, "a hidden body that waits for its wave has no place");
+  p.waits = false;
+  p.home = p.side;   // ts_strategy, tsm_armed: where the wave puts him is his place
+  for (let i = 0; i < 5; i++) assert.equal(p.look(false), R.ST_HOME_WAIT);
+  assert.equal(p.sent, 0);
+  p.side = 2;
+  assert.equal(p.look(false), R.ST_HOME_SEND, "a new side is a new base");
+});

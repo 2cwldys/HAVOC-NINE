@@ -515,6 +515,15 @@ stock bool:StAp_SeatRoom(bots, seated)
 	return seated < StAp_Max((bots) / 5, 2);
 }
 
+#define ST_VEH_LEAVES  12   // seconds a vehicle at the base waits for its gunner and riders once somebody is at its wheel: then it goes with whoever is in
+
+/// Whether a vehicle at the base goes now, whoever is still on his way to it. stood: seconds since its driver got in. The waits for a gunner and for
+/// riders each start again with every man sent, so they need an end of their own.
+stock bool:StAp_VehGoes(bool:base, stood)
+{
+	return base && stood >= ST_VEH_LEAVES;
+}
+
 /// Whether one who only rides gets out now (st_ai_tempo): a transport stops before the fight and is no place to fight from. away: the vehicle's way to
 /// the target; foes: enemies near the vehicle.
 stock bool:StAp_RiderOut(away, foes)

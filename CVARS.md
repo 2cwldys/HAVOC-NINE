@@ -1238,7 +1238,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_seats
 
-`src/st_seats.sma`. Config: `ts_strategy.cfg`. 5 cvars.
+`src/st_seats.sma`. Config: `ts_strategy.cfg`. 6 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1246,6 +1246,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_veh_call` | `1` | 1: "Call a crew" brings bots to the free seats |
 | `st_veh_call_cooldown` | `10` | seconds between two calls of one player |
 | `st_veh_call_radius` | `1500` | how far a bot hears the call |
+| `st_veh_passengers_out` | `1` | 1: the AI passengers of a vehicle a person is in get out where it stops for a fight; 0: only when told (T in the seat) |
 | `st_veh_take_bot_seat` | `1` | 1: a person may take the seat a bot or soldier holds (st_seats.amxx, docs\STRATEGY.txt 8.18) |
 
 #### st_sentry
@@ -2014,7 +2015,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_win_wipe` | `0` | the tickets mode: 1, a side with no tickets and nobody alive loses at once |
 | `st_win_zones` | `1` | goal: every zone held |
 | `st_zone_spawns` | `1` | 1: bots led by an AI commander may come back at a zone their side holds (quiet, held 20 seconds) when it is nearer to the fight; their barracks is needed and pays as ever; |
-| `st_zone_spawns_people` | `1` | 1: people may pick such a zone themselves, on the respawn cards or the Spawn tab (docs\STRATEGY.txt 11.3); 0: bots only |
+| `st_zone_spawns_people` | `1` | 1: people may pick such a zone too (11.3); needs st_zone_spawns 1 live |
 | `st_zone_ticket_tick` | `30` | the tickets mode: seconds between those |
 | `st_zone_tickets` | `1` | the tickets mode: tickets a held zone adds each zone tick |
 | `tsm_team1_tag_h9` | (empty) | Side 1's short tag, which stands where there is no room for its name. |
