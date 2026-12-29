@@ -59,6 +59,8 @@ bool H9SentryKit_Think(CTSGun *gun); // h9_sentrykit.cpp
 #include "h9_blade_srv.h"
 #endif
 #include "h9_parachute.h" // H9 Strategy: a gun fired under a parachute (both libraries have H9Para_Spread)
+#include "../common/h9_soldier.h" // h9move::kRaise
+#include "h9_soldier.h" // H9 Strategy: the stance and the sprint (both libraries have H9Soldier_HandsBusy and _Steady)
 #ifdef CLIENT_DLL
 #include "../cl_dll/ts_recoil.h" // TS_TriggerViewShake and TS_AddViewRecoil (client only)
 extern bool g_runfuncs;          // cl_dll/hl/hl_weapons.cpp: this run of the command is its first
@@ -1241,6 +1243,20 @@ void CTSGun::AimAllow()
 #endif
 }
 
+// H9 Strategy: what his stance does to an army gun (common/h9_soldier.h); 1 for every other gun and with st_move 0
+float CTSGun::StanceScale() const { return TS_IsArmyGun(m_weaponType) ? H9Soldier_Steady(m_pPlayer) : 1.0f; }
+
+// H9 Strategy: sprinting, going down or getting up no gun fires or aims, and it needs a moment to come up again. The attacks' own timers
+// hold it, which are predicted already; blades and bare hands are not held.
+void CTSGun::HandsFrame()
+{
+	if (!H9Soldier_HandsBusy(m_pPlayer))
+		return;
+	const float up = UTIL_WeaponTimeBase() + h9move::kRaise;
+	m_flNextPrimaryAttack = V_max(m_flNextPrimaryAttack, up);
+	m_flNextSecondaryAttack = V_max(m_flNextSecondaryAttack, up);
+}
+
 bool CTSGun::AimFrame()
 {
 	if (!TS_IsArmyGun(m_weaponType))
@@ -1255,7 +1271,7 @@ bool CTSGun::AimFrame()
 #endif
 	// a bash and the draw run attack2's timer as well: no aim until they are over
 	const bool gated = (pl->iuser3 & h9aim::IU3_ON) == 0 && m_flNextSecondaryAttack > UTIL_WeaponTimeBase();
-	const bool busy = gated || m_fInReload || (m_pActiveInfo->iFireType == TSFT_PUMP && m_burstOrPhase != 0);
+	const bool busy = gated || H9Soldier_HandsBusy(m_pPlayer) || m_fInReload || (m_pActiveInfo->iFireType == TSFT_PUMP && m_burstOrPhase != 0);
 	AimSet(can && h9aim::Wants((pl->button & IN_ATTACK2) != 0, busy, stunt, pl->velocity.Length2D()), !busy);
 	return can;
 }
@@ -1454,7 +1470,9 @@ void CTSGun::StandardFire(const s_weapon_info *wi)
 	else if (aim.aims && (m_pPlayer->pev->flags & FL_FAKECLIENT) != 0 && st_aim.value != 0 && TS_StrategyToolsHere())
 		flSpread = h9aim::BotCone(aim, flSpread, m_pPlayer->pev->velocity.Length2D(), st_aim_bots.value);
 #endif
-	const float flGrowth = h9aim::Growth(aim, wi->flRecoil, aimed);
+	const float stance = StanceScale(); // H9 Strategy: crouched steadier, lying steadier still
+	flSpread *= stance;
+	const float flGrowth = h9aim::Growth(aim, wi->flRecoil, aimed) * stance;
 	// Two weapons fire worse on the move (StandardFire 0x8256c-0x82674); every other gun keeps its
 	// standing growth however fast the player goes.
 	// - the Barrett: over 35 u/s the accumulator jumps to 0.3, so even the first shot misses
@@ -1473,7 +1491,7 @@ void CTSGun::StandardFire(const s_weapon_info *wi)
 		ScaleSpread(flSpread, flGrowth, sfSilenced);
 	// the MG42: on its bipod a tenth of the spread and of the kick; a player's unmounted shot far wilder (a bot's is the M60's)
 	const bool mg42Loose = m_weaponType == TSW_MG42 && !m_bHoldPosition && !(m_pPlayer->pev->flags & FL_FAKECLIENT);
-	const float mountScale = MG42Mounted() ? MG42_MOUNTED_SCALE : mg42Loose ? MG42_UNMOUNTED_KICK : h9aim::Kick(aim, 1.0f, aimed);
+	const float mountScale = MG42Mounted() ? MG42_MOUNTED_SCALE : mg42Loose ? MG42_UNMOUNTED_KICK : h9aim::Kick(aim, 1.0f, aimed) * stance;
 	flSpread *= MG42Mounted() ? MG42_MOUNTED_SCALE : mg42Loose ? MG42_UNMOUNTED_SPREAD : 1.0f;
 	flSpread *= H9Para_Spread(m_pPlayer);
 

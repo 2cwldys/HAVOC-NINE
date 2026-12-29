@@ -234,6 +234,7 @@ target_sources(client PRIVATE
 	h9_stplates.cpp
 	h9_vehcrew.cpp
 	h9_parachute_view.cpp
+	h9_soldier_view.cpp
 	h9_vehicle_view.cpp
 	h9_vehicle_pred.cpp
 	h9_teamchat.cpp
@@ -372,6 +373,7 @@ target_sources(client PRIVATE
 	../pm_shared/TS_pm_shared.cpp
 	../pm_shared/pm_shared.cpp
 	../pm_shared/h9_rally.cpp
+	../pm_shared/h9_soldiermove.cpp
 
 	../public/interface.cpp
 
@@ -486,6 +488,7 @@ target_sources(client PRIVATE
 	h9_stmix.h
 	h9_stmix_calc.h
 	h9_aimview.h
+	h9_soldier_view.h
 	h9_bonenames.h
 	h9_fieldgear.h
 	h9_gunmotion.h
@@ -991,6 +994,13 @@ add_executable(aim_test EXCLUDE_FROM_ALL
 	tests/aim_test.cpp
 	../common/h9_aim.h)
 set_target_properties(aim_test PROPERTIES CXX_STANDARD 17)
+
+# How Strategy's infantry moves (common/h9_soldier.h): the key, the sprint and its breath, lying down and getting up, the stance and the gun.
+#   cmake --build <dir> --target soldier_test --config Release, then run soldier_test
+add_executable(soldier_test EXCLUDE_FROM_ALL
+	tests/soldier_test.cpp
+	../common/h9_soldier.h)
+set_target_properties(soldier_test PROPERTIES CXX_STANDARD 17)
 
 # How the army guns move in the hands (h9_gunmotion.h): the same at any frame rate, small, back to rest, all but still while aimed.
 #   cmake --build <dir> --target gunmotion_test --config Release, then run gunmotion_test

@@ -548,6 +548,15 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `st_aim` | `1` | 1: attack2 held aims the side's own guns (not the sniper rifles, which have scopes), and running from the hip widens their cone; 0: attack2 is TS's | server library |
 | `st_aim_bots` | `1` | the share of that wider cone a running bot has (it never aims); 0: none | server library |
 | `st_blast_legs` | `1` | Strategy: the share of a blast's damage that a hit on the legs does (0 to 1); 0.5 is TS's rule (docs\STRATEGY.txt 10.2l) | server library |
+| `st_move` | `0` | 1: on a Strategy map nobody wall jumps, climbs walls, dives, cartwheels or superjumps; +speed sprints, +alt1 lies down; 0: TS's movement | server library |
+| `st_move_crawl` | `60` | units a second, lying | server library |
+| `st_move_crouch` | `0.75` | times an army gun's cone and kick, crouched and still | server library |
+| `st_move_pause` | `1.2` | seconds from getting up until he can lie down again | server library |
+| `st_move_prone` | `0.55` | (no description yet) | server library |
+| `st_move_rest` | `8` | seconds until all of it is back | server library |
+| `st_move_run` | `260` | units a second, class speed 1.00 | server library |
+| `st_move_sprint` | `365` | the same, sprinting | server library |
+| `st_move_stamina` | `7` | seconds a full breath lasts; 0: no sprint | server library |
 | `st_parachute` | `1` | 0: no parachutes (docs\STRATEGY.txt 8.24) | server library |
 | `st_parachute_height` | `400` | units under the feet it needs to open | server library |
 | `st_parachute_speed` | `200` | units a second one falls under it | server library |

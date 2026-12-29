@@ -36,6 +36,7 @@
 #include "h9_vehicle_pred.h" // H9 Strategy: H9VehPred_CreateMove, the driver's commands carry a tag
 #include "h9_blade_hud.h" // H9: the katana's directional fight
 #include "h9_aimview.h" // H9 Strategy: aiming with its guns
+#include "h9_soldier_view.h" // H9 Strategy: +speed sprints
 
 
 extern bool g_iAlive;
@@ -839,7 +840,7 @@ void DLLEXPORT CL_CreateMove(float frametime, struct usercmd_s* cmd, int active)
 				}
 
 				// adjust for speed key
-				if ((in_speed.state & 1) != 0)
+				if ((in_speed.state & 1) != 0 && !H9Soldier_SprintKey()) // H9: on a Strategy map it is the sprint (below)
 				{
 					cmd->forwardmove *= cl_movespeedkey->value;
 					cmd->sidemove *= cl_movespeedkey->value;
@@ -900,6 +901,8 @@ void DLLEXPORT CL_CreateMove(float frametime, struct usercmd_s* cmd, int active)
 	// set button and flag bits
 	//
 	cmd->buttons = CL_ButtonBits(true);
+	if ((in_speed.state & 1) != 0 && g_iAlive && H9Soldier_SprintKey())
+		cmd->buttons |= IN_RUN; // H9 Strategy: the sprint (pm_shared/h9_soldiermove.cpp)
 	H9Aim_Command(cmd); // H9 Strategy: cl_h9_st_aim_toggle holds attack2 for him (h9_aimview.cpp)
 	cmd->impact_index = H9Blade_CreateMove(frametime, cmd); // H9: the direction asked of the katana (h9_blade_hud.cpp)
 	// H9 Strategy: in a vehicle's seat he does not move (the vehicle holds him); the buttons go, for the vehicle reads them (h9_vehicle_view.cpp)
