@@ -993,8 +993,9 @@ guesses.
     (further than 1500), a type other than the buggy after st_veh_respawn_heavy (180); 0 never. At most st_veh_pool (6) of them stand a side, at
     the base and in the field together, and never past st_veh_max: a side that leaves its buggies about gets the next when one is lost or taken
     back (8.2, Abandoned). Tanks and artillery are the factory's, as before, unless a host lists them.
-  * KEPT FOR PEOPLE: while people play on a side, st_veh_keep (2) of the buggies that stand empty at its base, and one more for each three people past
-    the first three, are driven off by no bot (h9_veh_driver <vehicle> -2). Without people, or st_veh_keep 0, the bots take all.
+  * KEPT FOR PEOPLE: while people play on a side, st_veh_keep (1) of the buggies that stand empty at its base, and one more for each three people past
+    the first three, are driven off by no bot (h9_veh_driver <vehicle> -2), and the pool is that many larger: with the whole pool in the bots' hands
+    a person still finds his. Without people, or st_veh_keep 0, the bots take all.
   * AIRCRAFT: st_start_air ("heli" in the preset: the transport; also gunship, up to 2) stands at the base after st_start_air_time (480) seconds of play, and
     again as long after it was lost. It needs no Helipad and no research, but is not given with st_tech_heli (st_tech_gunship) 0 or where
     the map does not allow it. It is kept for people as the buggies are. The Helipad (8.11) still makes the rest, and only it rearms them.
@@ -4341,7 +4342,7 @@ countdown.
   st_veh_respawn               45     seconds until a buggy of the base stands there again (8.2.1)    live
   st_veh_respawn_heavy         180    the same for the others of st_start_vehicles; 0 never           live
   st_veh_pool                  6      the most of the base's own vehicles a side has standing         live
-  st_veh_keep                  2      buggies at the base kept from the bots for people               live
+  st_veh_keep                  1      buggies at the base kept from the bots for people               live
   st_start_air                 ""     aircraft at the base (the preset: heli)                         live
   st_start_air_time            480    seconds of play until it stands there, and again                live
   st_veh_custom                1      vehicle designs on; 0 = stock designs only (8.9)                live

@@ -245,7 +245,7 @@ public plugin_init()
 	g_cv_back        = register_cvar("st_veh_respawn",         "45");
 	g_cv_back_heavy  = register_cvar("st_veh_respawn_heavy",   "180");
 	g_cv_pool        = register_cvar("st_veh_pool",            "6");
-	g_cv_keep        = register_cvar("st_veh_keep",            "2");     // buggies at the base no bot drives off while people play on the side
+	g_cv_keep        = register_cvar("st_veh_keep",            "1");     // buggies at the base no bot drives off while people play on the side
 	g_cv_air         = register_cvar("st_start_air",           "");      // the same for aircraft: words of heli, gunship, up to 2; "" none
 	g_cv_air_time    = register_cvar("st_start_air_time",      "480");   // seconds of play before the first stands there, and before one lost comes again
 	g_cv_abandon     = register_cvar("st_veh_abandon",         "180");   // seconds an empty vehicle stands far from everybody before it is taken back; 0 never
@@ -2377,7 +2377,12 @@ fleet_tick()
 		{
 			continue;
 		}
-		new standing = 0;
+		// (past the pool by as many as are kept for people: bots with the whole pool in the field leave him one all the same)
+		new standing = 0, most = get_pcvar_num(g_cv_pool);
+		if (most > 0)
+		{
+			most += St_KeptForPeople(people_of(side), get_pcvar_num(g_cv_keep), SF_GROUND);
+		}
 		for (new b = 0; b < SF_BUILT; b++)
 		{
 			standing += (g_bv_ent[b] && g_bv_side[b] == side && g_bv_free[b] && !g_bv_dead[b] && !St_TypeFlies(St_ChassisType(g_bv_d[b][ST_DES_CHASSIS]))) ? 1 : 0;
@@ -2409,7 +2414,7 @@ fleet_tick()
 			new d[ST_DES_CELLS];
 			St_StockDesign(n, d);
 			new wait = get_pcvar_num(air ? g_cv_air_time : (d[ST_DES_CHASSIS] == ST_CH_BUGGY ? g_cv_back : g_cv_back_heavy));
-			if (!St_FleetDue(g_fl_had[side][i], home, floatround(now - g_fl_seen[side][i]), wait, air ? wait : 0, air ? 0 : standing, get_pcvar_num(g_cv_pool))
+			if (!St_FleetDue(g_fl_had[side][i], home, floatround(now - g_fl_seen[side][i]), wait, air ? wait : 0, air ? 0 : standing, most)
 				|| (air && !chassis_offered(side, d[ST_DES_CHASSIS])) || !cap_ok(side, d[ST_DES_CHASSIS]))
 			{
 				continue;
@@ -2437,14 +2442,21 @@ fleet_tick()
 	}
 }
 
+/// How many people play on a side.
+people_of(side)
+{
+	new n = 0;
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		n += (is_user_connected(p) && !is_user_bot(p) && st_side(p) == side) ? 1 : 0;
+	}
+	return n;
+}
+
 /// The empty buggies at the base that no bot may drive off (st_veh_keep), while people play on the side; the aircraft of st_start_air with them.
 keep_tick(side)
 {
-	new people = 0, there = 0;
-	for (new p = 1; p <= g_maxplayers; p++)
-	{
-		people += (is_user_connected(p) && !is_user_bot(p) && st_side(p) == side) ? 1 : 0;
-	}
+	new people = people_of(side), there = 0;
 	new bool:may[SF_BUILT];
 	for (new b = 0; b < SF_BUILT; b++)
 	{

@@ -9519,7 +9519,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_veh_respawn_heavy      180        the same for the other types
  st_veh_pool               6          the most of them a side has standing, at
                                       the base and in the field; 0 no limit
- st_veh_keep               2          buggies at the base no bot drives off
+ st_veh_keep               1          buggies at the base no bot drives off
                                       while people play on the side
  st_start_air              ""         aircraft that stand at the base later:
                                       words of heli, gunship, up to 2; the

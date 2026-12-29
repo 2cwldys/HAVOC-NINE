@@ -170,7 +170,7 @@ VEHICLES AND THE LANCE
   st_vehicles 1 (0: no vehicles), st_factory 1, st_veh_custom 1 (0: stock designs only), st_veh_max 12, st_veh_scale 4,
   st_veh_queue 3, st_veh_steal 0, st_veh_crew_dies 1, st_veh_wreck 60, st_veh_abandon 180, st_veh_request_time 120
   free at the base: st_start_vehicles "buggy buggy apc", again after st_veh_respawn 45 (buggies) and st_veh_respawn_heavy 180, at most st_veh_pool 6 a side;
-  st_veh_keep 2 buggies kept from the bots for people; st_start_air "heli" after st_start_air_time 480 seconds. st_veh_best_seat 1: E gives a person the wheel
+  st_veh_keep 1 buggy (more with more people) kept from the bots for people; st_start_air "heli" after st_start_air_time 480 seconds. st_veh_best_seat 1: E gives a person the wheel
   who buys: st_factory_who 0 (anyone of a side orders a library design at his factory; 1: the commander alone, the others .request),
   st_factory_per_player 1, st_factory_cooldown 45, st_factory_reach 400, st_factory_custom_approve 1, st_factory_refit_approve 1
   (1: the commander approves a custom design / a dearer refit; 0: the player orders it himself)
