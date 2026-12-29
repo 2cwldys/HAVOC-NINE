@@ -60,6 +60,7 @@ struct Map : World
 	std::vector<Block> blocks;
 	std::vector<h9veh::Other> others; // ground vehicles and wrecks, met hull against hull (mp.dll change 140)
 	int lines = 0, boxes = 0;
+	float steep = 0.25f; // the slope
 
 	explicit Map(V3 at = Make(0, 0, 0)) : base(at)
 	{
@@ -129,7 +130,7 @@ struct Map : World
 			best = f, normal = Make(0, 0, 1);
 		else if (inside)
 			tr.startSolid = true;
-		const V3 sn = Norm(Make(0, -0.25f, 1));
+		const V3 sn = Norm(Make(0, -steep, 1));
 		const float sd = Dot(Make(0, 6000, 0), sn) + grow * (fabsf(sn.y) + fabsf(sn.z));
 		if (Plane(from, to, sn, sd, f, inside))
 		{
@@ -424,6 +425,23 @@ static void TestCushion()
 	const V3 was = slope.b.origin;
 	slope.Fly(5, 0, -1, false);
 	Expect(Len(Sub(slope.b.origin, was)) < 1, "and does not slide down it");
+	// from a hover, crouch held, whichever way the nose points: down on its skids near where it came down, no slide
+	for (int i = 0; i < 24; i++)
+	{
+		map.steep = i < 8 ? 0.25f : (i < 16 ? 0.384f : 0.5f); // 14, 21 and 27 degrees
+		Pilot down(&map, Make(0, 7000, 900));
+		down.Hover(900);
+		down.b.origin = Add(map.base, Make(0, 7000, 900));
+		down.b.yaw = i * 45.0f;
+		const V3 from = down.b.origin;
+		down.Fly(6, BTN_DUCK, down.b.yaw);
+		const V3 off = Sub(down.b.origin, from);
+		const float slid = Len(Make(off.x, off.y, 0));
+		const float still = Len(down.b.vel);
+		printf("  from a hover to a slope of %.2f, nose at %3d: %s, %.0f from above it, %.0f a second\n", map.steep, i % 8 * 45, down.b.grounded ? "down" : "NOT DOWN", slid, still);
+		Expect(down.b.grounded && still < 5 && slid < 120, "landed on the slope from a hover it stands where it came down");
+	}
+	map.steep = 0.25f;
 }
 
 static void TestLimits()

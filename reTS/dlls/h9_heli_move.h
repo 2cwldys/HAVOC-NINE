@@ -113,6 +113,8 @@ struct Spec
 	float landSafe = 300.0f;       // units a second down onto its skids it takes unhurt
 	float landScale = 1.4f;        // damage for each unit a second over it
 	float landFatal = 800.0f;      // and from here it is destroyed
+	float settleHeight = 60.0f;    // and this high over the ground it touched it still comes to rest
+	float landingSpeed = 200.0f;   // set down no faster than this over the ground, its nose or boom may touch first
 	float uprightCos = 0.82f;      // the skids take it only this upright (35 degrees): else the ground is a wall
 	float levelCos = 0.99f;        // the nose's or the boom's box on ground is the body lying on it only this level (8 degrees): a
 	                               // belly on a roof's edge stands there; a nose that comes down first has struck
@@ -349,15 +351,22 @@ inline float HeightOver(const Spec& s, World& w, const Body& b, V3& normal, floa
 }
 
 // Whether ground met by box `which` is ground the body stands on: the middle's (the skids) up to uprightCos off it; the nose's or
-// the boom's only when the body lies level on it. Else it has struck it.
-inline bool Stands(const Spec& s, int which, const V3& up, const V3& n)
+// the boom's only when the body lies level on it, or as the skids' when it is being set down slowly (`landing`: on a hillside the nose
+// or the boom is what meets the ground first; it then takes the ground's tilt). Else it has struck it.
+inline bool Stands(const Spec& s, int which, const V3& up, const V3& n, bool landing)
 {
-	return n.z >= s.floorNormal && Dot(up, n) >= (which == 0 ? s.uprightCos : s.levelCos);
+	return n.z >= s.floorNormal && Dot(up, n) >= (which == 0 || landing ? s.uprightCos : s.levelCos);
+}
+
+// Whether it is being set down: crouch held, no other key, and slow over the ground.
+inline bool Landing(const Spec& s, const Body& b, const Input& in)
+{
+	return in.up < 0 && in.ahead == 0 && in.left == 0 && Len(Make(b.vel.x, b.vel.y, 0)) < s.landingSpeed;
 }
 
 // The travel: the body's boxes swept along the move, up to what they meet and then along it (three times at most). A probe that
 // starts in something is left out of that sweep, so that a body turned into a wall can leave it.
-inline void Travel(const Spec& s, World& w, Body& b, float dt, Events& ev, bool& floorHit, V3& floorNormal, const Near* near)
+inline void Travel(const Spec& s, World& w, Body& b, float dt, Events& ev, bool& floorHit, V3& floorNormal, const Near* near, bool landing)
 {
 	floorHit = false;
 	V3 left = Mul(b.vel, dt);
@@ -412,7 +421,7 @@ inline void Travel(const Spec& s, World& w, Body& b, float dt, Events& ev, bool&
 		e.ent = hit.ent;
 		// a landing is the skids on ground, upright, or the body come down level on its belly; a nose or a boom that meets the
 		// ground first is a strike
-		const bool floor = Stands(s, which, up, n);
+		const bool floor = Stands(s, which, up, n, landing);
 		if (floor)
 		{
 			// onto its skids: nothing comes back
@@ -519,7 +528,12 @@ inline void FlyPart(const Spec& s, const Env& env, World& w, Body& b, const Inpu
 
 	// the attitude asked: the keys' lean, or with no key on an axis a lean against the drift along it; a bank into a turn at speed
 	float wantPitch, wantRoll;
-	if (b.grounded && in.up <= 0)
+	const float hover = s.hoverCollective * (1 + s.loadShare * Clamp(env.load, 0, 1));
+	const bool landing = Landing(s, b, in);
+	// on its skids with no climb asked; or just off the ground it touched as it was set down (the touch dropped its blades): it is
+	// still coming to rest there, and does not lift off to try again
+	const bool resting = in.up <= 0 && (b.grounded || (landing && least >= 0 && least < s.settleHeight && b.collective < hover * 0.3f));
+	if (resting)
 	{
 		// on its skids with no climb asked: the ground's own tilt (it stays down until jump)
 		wantPitch = atan2f(-Dot(ground, ahead), Max(ground.z, 0.1f)) / RAD;
@@ -556,7 +570,7 @@ inline void FlyPart(const Spec& s, const Env& env, World& w, Body& b, const Inpu
 		Follow(b.pitch, b.pitchRate, wantPitch, hold, dt);
 		Follow(b.roll, b.rollRate, wantRoll, hold, dt);
 		// the nose after his look, no faster than yawRate (the spring is led by no more than gives that rate)
-		if (in.look && power > 0 && !(b.grounded && in.up <= 0))
+		if (in.look && power > 0)
 		{
 			const float follow = s.yawFollow * (0.35f + 0.65f * power);
 			const float lead = s.yawRate * 2 / s.yawFollow; // a spring led by a constant L settles at omega L / 2
@@ -575,12 +589,11 @@ inline void FlyPart(const Spec& s, const Env& env, World& w, Body& b, const Inpu
 	const Mat rot = Rotation(b.pitch, b.yaw, b.roll);
 	const V3 up = Apply(rot, Make(0, 0, 1)), fwd = Apply(rot, Make(1, 0, 0)), lft = Apply(rot, Make(0, 1, 0));
 	const float air = AirLift(s, env, b, up, height);
-	const float hover = s.hoverCollective * (1 + s.loadShare * Clamp(env.load, 0, 1));
 
 	// the collective asked: what holds the vertical speed asked, through the tilt and the air as they are; on its skids with no
 	// climb asked the blades lie flat
 	float want = 0;
-	if (in.engine && !(b.grounded && in.up <= 0))
+	if (in.engine && !resting)
 	{
 		float vz = in.up > 0 ? s.climb : (in.up < 0 ? -s.sink : 0);
 		if (in.up < 0 && least >= 0 && least < s.cushionHeight)
@@ -624,10 +637,10 @@ inline void FlyPart(const Spec& s, const Env& env, World& w, Body& b, const Inpu
 	Fenced(s, env, b, ev);
 	bool floorHit = false;
 	V3 floorNormal = Make(0, 0, 1);
-	Travel(s, w, b, dt, ev, floorHit, floorNormal, near);
+	Travel(s, w, b, dt, ev, floorHit, floorNormal, near, landing);
 	Tips(s, w, b, dt, ev);
 	if (floorHit && in.up <= 0)
-		b.collective = b.collective < hover * 0.5f ? b.collective : hover * 0.5f; // down: the blades are dropped, so that it stays down
+		b.collective = b.collective < hover * 0.15f ? b.collective : hover * 0.15f; // down: the blades are dropped, so that it stays down
 	// standing: a move too short to reach the ground it rests on meets nothing, so near the ground each box is tried a little
 	// way down (the middle's first: the skids)
 	if (!floorHit && least >= 0 && least < 48 && b.vel.z <= 1)
@@ -639,7 +652,7 @@ inline void FlyPart(const Spec& s, const Env& env, World& w, Body& b, const Inpu
 			const V3 from = Add(b.origin, Apply(now, s.probes[i]));
 			Trace tr;
 			w.Box(from, Add(from, Make(0, 0, -1.5f)), tr);
-			if (tr.startSolid || tr.allSolid || tr.fraction >= 1 || !Stands(s, i, over, tr.normal))
+			if (tr.startSolid || tr.allSolid || tr.fraction >= 1 || !Stands(s, i, over, tr.normal, landing))
 				continue;
 			const float into = -Dot(b.vel, tr.normal);
 			if (into < s.standSpeed) // (faster than that it is still coming down: the travel's to meet, and to tell)
@@ -655,7 +668,7 @@ inline void FlyPart(const Spec& s, const Env& env, World& w, Body& b, const Inpu
 	{
 		const float roof = RoofUnder(s, b.origin, near);
 		const V3 over = Apply(Rotation(b.pitch, b.yaw, b.roll), Make(0, 0, 1));
-		if (roof >= 0 && roof < 1.5f + SKIN && Stands(s, 0, over, Make(0, 0, 1)) && -b.vel.z < s.standSpeed)
+		if (roof >= 0 && roof < 1.5f + SKIN && Stands(s, 0, over, Make(0, 0, 1), landing) && -b.vel.z < s.standSpeed)
 		{
 			floorHit = true;
 			if (b.vel.z < 0)

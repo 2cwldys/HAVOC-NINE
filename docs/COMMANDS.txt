@@ -6649,10 +6649,20 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  cl_h9_st_notices_state          what the notices have received, merged and
                                  held back, and the history, in the console.
                                  H9's client.dll
- cl_h9_veh_chase 0|1             Strategy's vehicles: 0 your view from your
-                                 seat's eye, 1 from behind the vehicle (R in a
-                                 vehicle switches it). H9's client.dll; saved
-                                 (docs\STRATEGY.txt 8.10)
+ cl_h9_veh_chase 0|1             Strategy's vehicles, in a seat that lays a
+                                 gun: 0 the view is its sight, 1 from behind
+                                 the vehicle (R in such a seat switches it).
+                                 H9's client.dll; saved (docs\STRATEGY.txt
+                                 8.10)
+ cl_h9_veh_chase_drive 0|1       the same for the driver and the passengers: 1
+                                 (the default) from behind the vehicle, 0 the
+                                 seat's eye. H9's client.dll; saved
+ cl_h9_veh_follow 0|1            1: the driver's and passengers' view turns
+                                 with the vehicle, and comes round behind it
+                                 when the mouse is left alone; 0 it stays
+                                 where it looked. H9's client.dll; saved
+ cl_h9_veh_sens 0.2..3           the mouse at a vehicle's gun, times (1 as on
+                                 foot). H9's client.dll; saved
  cl_h9_st_hitmark 0|1            Strategy: a marker at the crosshair and a
                                  quiet sound when your shot hurts an enemy:
                                  white a man, gold his head, amber corners a
@@ -9354,6 +9364,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       Engineer st_build_eng_rate times as fast
  st_arty_deploy            6          seconds the artillery takes to deploy
                                       its legs, and to pack them up (8.4)
+ st_veh_ai_men_reach       2000       how far an AI gunner's machine gun on a
+                                      vehicle shoots at men on foot (3500 at
+                                      vehicles and buildings; 0: men as well)
+ st_arty_drive_pack        1          1: a person at its wheel who holds W or S
+                                      packs it up (not with a person at the gun)
  st_arty_min               2000       the artillery's least range
  st_arty_max               10000      the artillery's greatest range
  st_arty_damage            300        an artillery shell's damage
@@ -9541,6 +9556,24 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       when the match goes into play, free:
                                       design names with spaces between; the
                                       Strategy preset has "buggy buggy apc"
+ st_veh_respawn            45         seconds until one of them stands there
+                                      again after it was destroyed or driven
+                                      off (buggies); 0 never
+ st_veh_respawn_heavy      180        the same for the other types
+ st_veh_pool               6          the most of them a side has standing, at
+                                      the base and in the field; 0 no limit
+ st_veh_keep               1          buggies at the base no bot drives off
+                                      while people play on the side
+ st_start_air              ""         aircraft that stand at the base later:
+                                      words of heli, gunship, up to 2; the
+                                      Strategy preset has "heli"
+ st_start_air_time         480        seconds of play until then, and until a
+                                      lost one comes again
+ st_veh_abandon            180        seconds an empty vehicle stands far from
+                                      everybody of its side before it is taken
+                                      back; 0 never
+ st_veh_recycle            0.25       the share of its price the pool gets
+                                      (one the side paid for)
  st_factory_who            0          0: anyone of a side orders a library
                                       design at his factory, paid from the
                                       pool; 1: the commander alone
@@ -9702,6 +9735,10 @@ st_side4_picture          ""         the same, side 4
  st_veh_looks_apc          ""         looks the designer offers for the apc
  st_veh_looks_truck        ""         looks the designer offers for the truck
  st_veh_looks_buggy        ""         looks the designer offers for the buggy
+ st_veh_best_seat          1          1: E gives a person the wheel, else a
+                                      gun, else a place, and a bot in a better
+                                      seat changes places with him; 0: the
+                                      nearest free seat
  st_veh_take_bot_seat      1          1: a person may take the seat a bot or
                                       soldier holds (st_seats.amxx,
                                       docs\STRATEGY.txt 8.18)
