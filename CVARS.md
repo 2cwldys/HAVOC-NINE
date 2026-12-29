@@ -782,7 +782,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_aicmdr
 
-`src/st_aicmdr.sma`. Config: `ts_strategy.cfg`. 35 cvars.
+`src/st_aicmdr.sma`. Config: `ts_strategy.cfg`. 36 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -812,6 +812,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_ai_pack` | `1` | 1: the men of an attack walk in fives, it goes with 8 or more when the side has them, a fifth of the side builds at the most, and a crew leaves a vehicle that |
 | `st_ai_posts` | `1` | 1: men on guard stand behind cover and face the enemy, far refineries get a guard; 0: they do not |
 | `st_ai_push` | `1` | 1: ahead, or late in a match, everything that can move goes in waves until the enemy has nothing left; 0: single attacks |
+| `st_ai_retake` | `0` | 1: the key zone, when the enemy holds it, is retaken all together from the side's own nearest zone; 0: as any other attack. |
 | `st_ai_scout` | `1` | 1: it sends one man or a buggy to look where nobody of its side has looked for two minutes (needs st_duty 1); 0: it does not |
 | `st_ai_shells` | `1` | 1: it marks targets for its artillery |
 | `st_ai_smoke` | `1` | 1: its crews use smoke when hit and driving off and a flare on a lock; its tanks carry smoke; 0: flares against a missile only |
@@ -2015,7 +2016,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_win_wipe` | `0` | the tickets mode: 1, a side with no tickets and nobody alive loses at once |
 | `st_win_zones` | `1` | goal: every zone held |
 | `st_zone_spawns` | `1` | 1: bots led by an AI commander may come back at a zone their side holds (quiet, held 20 seconds) when it is nearer to the fight; their barracks is needed and pays as ever; |
-| `st_zone_spawns_people` | `1` | 1: people may pick such a zone too (11.3); needs st_zone_spawns 1 live |
+| `st_zone_spawns_people` | `1` | 1: people may pick such a zone themselves, on the respawn cards or the Spawn tab (docs\STRATEGY.txt 11.3); 0: bots only |
 | `st_zone_ticket_tick` | `30` | the tickets mode: seconds between those |
 | `st_zone_tickets` | `1` | the tickets mode: tickets a held zone adds each zone tick |
 | `tsm_team1_tag_h9` | (empty) | Side 1's short tag, which stands where there is no room for its name. |

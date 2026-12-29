@@ -1458,6 +1458,15 @@ stock StAp_KeyZone(bool:his)
 	return his ? 160 : 120;
 }
 
+/// The men at the gathering point without whom a retake (st_ai_retake) does not leave at all: fewer would walk into the zone one by one.
+#define ST_RETAKE_MEN 5
+
+/// How many steps short of the key zone a retake gathers: a little before the side's own nearest place, `best` steps from it, never nearer than any attack.
+stock StAp_RetakeKeep(best)
+{
+	return (best - 3 > 8) ? best - 3 : 8;
+}
+
 /**
  * Whether the side goes for his base with everybody now, long before the final push: a base is two to four minutes' walk away, so an attack on it that
  * begins only when the match is nearly over comes too late.
