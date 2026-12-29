@@ -741,6 +741,13 @@ native st_unit_person(unit);
 /** As st_unit_order, given by a player (who has the say over it until it is done or released). */
 native st_unit_order_by(id, unit, kind, const Float:origin[3], target = 0);
 
+/** A bot that follows a player (ST_ORDER_FOLLOW) stands at this floor point instead of anywhere near him (has false: anywhere again), and shoots
+ *  first at foe, an entity it sees (0 none). Say it again as he moves: at most once a second is read. 1 taken. Needs rcbot's CHANGE 65. */
+native st_unit_spot(unit, bool:has, const Float:spot[3], foe = 0);
+
+/** The player whose Officer a bot follows (.follow), 0 none. */
+native st_unit_officer(unit);
+
 /**
  * A player's order to the AI near (STRATEGY.txt 14.13), at most st_ai_own_orders (4), within 1200: what is ST_NEAR_FOLLOW, _HOLD, _ATTACK (what the player
  * looks at: an enemy building, a zone, else the ground there), _BUILD (the nearest unfinished building), _BOARD (into the player's vehicle), _OUT (out of
@@ -824,6 +831,8 @@ native st_seat_bots_out(id, ent, &bots = 0);
 native st_seat_call(id, ent);
 /** The same for the vehicle id sits in, stands beside or left last nearby, at most `most`; why: a line for the player when nobody comes. */
 native st_seat_call_near(id, most, why[], len, &bots = 0);
+/** The bots of his own squad (st_party) near the vehicle he sits in take its free seats; nobody else is asked or told. Returns how many come. */
+native st_seat_call_party(id, ent);
 /** A bot called to a vehicle or just put out of one: leave it alone. */
 native st_seat_busy(bot);
 

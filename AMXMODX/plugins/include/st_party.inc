@@ -91,3 +91,53 @@ stock bool:St_PartyBotFree(bool:alive, bool:same_side, bool:seated, bool:busy, b
 {
 	return alive && same_side && !seated && !busy && !others && (!ordered || ai_commands);
 }
+
+/* ---- where a bot of a squad stands about its leader --------------------------------------------------------------------------- */
+
+#define ST_PARTY_NEAR   130   // nearer his leader than this he is in the way
+#define ST_PARTY_FAR    420   // farther than this he is not with him
+#define ST_PARTY_APART  110   // between two of a squad
+#define ST_PARTY_FRONT  60    // degrees either side of where the leader looks: his field of fire
+
+/**
+ * What a place costs a bot, less is better; -1: nobody stands there. dist: from the leader; off: degrees off where he looks (0 before him, 180
+ * behind); apart: to the nearest place another of the squad has; walk: from where the bot is; narrow: a doorway or a gap.
+ * In his field of fire or on top of another is no place at all; a narrow one only when there is no other.
+ */
+stock St_PartySpotCost(dist, off, apart, walk, bool:narrow)
+{
+	if (dist < ST_PARTY_NEAR || dist > ST_PARTY_FAR || off < ST_PARTY_FRONT || apart < ST_PARTY_APART)
+	{
+		return -1;
+	}
+	return walk + (narrow ? 1000 : 0);
+}
+
+/** Whether he may stay on the place he has: a little more is allowed than for a new one, so that a leader who looks about sets nobody running. */
+stock bool:St_PartySpotKeep(dist, off, apart, bool:narrow)
+{
+	return dist >= ST_PARTY_NEAR - 30 && dist <= ST_PARTY_FAR + 60 && off >= ST_PARTY_FRONT - 20 && apart >= ST_PARTY_APART - 30 && !narrow;
+}
+
+/** Whether a gap is a doorway: a wall on both sides, left and right units away (-1: none near). */
+stock bool:St_PartyNarrow(left, right)
+{
+	return left >= 0 && right >= 0 && left + right < 150;
+}
+
+/**
+ * Whether a bot under his leader's squad is told to follow now. seated: it sits in a vehicle; lead_rides: the leader does; called: it is on its way
+ * to a seat or fights where it got out; his: it has an order of the leader's own that is no follow. On foot he wants them back from a fight.
+ */
+stock bool:St_PartyFollows(bool:seated, bool:lead_rides, bool:called, bool:his, dist)
+{
+	if (his || (seated && lead_rides))
+	{
+		return false;
+	}
+	if (lead_rides)
+	{
+		return !called && dist <= 3000;
+	}
+	return true;
+}

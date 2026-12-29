@@ -1040,6 +1040,10 @@ namespace objplan
 	constexpr float ORDER_FOLLOW_NEAR = 300.0f; // a follower stays within this of its player (STRATEGY.txt 14.3: 150 to 300 behind)
 	constexpr float ORDER_FOLLOW_FAR = 450.0f;  // and walks after him when he is farther
 
+	// a follower with a place of its own (fuser1 set; CHANGE 65): the order's point is that place, and it stands on it rather than anywhere near
+	constexpr float ORDER_SPOT_NEAR = 48.0f;
+	constexpr float ORDER_SPOT_FAR = 100.0f;
+
 	struct Order
 	{
 		int slot = 0;             // the bot's edict index (iuser1)
@@ -1048,8 +1052,8 @@ namespace objplan
 		int serial = 0;           // iuser4
 		int side = 0;             // team
 		float x = 0.0f, y = 0.0f, z = 0.0f;   // origin: the point
-		float radius = 0.0f;      // fuser1: a zone's radius (capture, attack-move to a zone); 0 a point
-		float leash = 0.0f;       // fuser2: how far from the point it chases (defend); 0 the kind's own
+		float radius = 0.0f;      // fuser1: a zone's radius (capture, attack-move to a zone); 0 a point. follow: not 0, the point is its own place
+		float leash = 0.0f;       // fuser2: how far from the point it chases (defend); 0 the kind's own. follow: the edict index of whom its leader shoots at
 	};
 
 	// Whether a bot plays an order of this kind: board, unload and build wait for Strategy's M3, release is no order.
@@ -1076,6 +1080,17 @@ namespace objplan
 		}
 
 		return best;
+	}
+
+	// Whether a follower has a place of its own, and whom its leader shoots at (an edict index, 0 nobody) (CHANGE 65)
+	inline bool orderHasSpot(const Order& o)
+	{
+		return o.kind == O_FOLLOW && o.radius > 0.0f;
+	}
+
+	inline int orderHelps(const Order& o)
+	{
+		return o.kind == O_FOLLOW && o.leash >= 1.0f ? static_cast<int>(o.leash + 0.5f) : 0;
 	}
 
 	// How a bot plays its order.

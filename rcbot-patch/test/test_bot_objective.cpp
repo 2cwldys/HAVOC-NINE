@@ -801,6 +801,15 @@ static void orderCases()
 		s = orderShape(order(1, 1, O_FOLLOW, 1));
 		CHECK(!s.hold && s.track && s.here == ORDER_FOLLOW_NEAR && ORDER_FOLLOW_FAR > ORDER_FOLLOW_NEAR);
 	}
+	{   // a follower with a place of its own, and whom its leader shoots at (CHANGE 65)
+		Order o = order(1, 1, O_FOLLOW, 1);
+		CHECK(!orderHasSpot(o) && orderHelps(o) == 0);
+		o.radius = 1.0f;
+		o.leash = 57.0f;
+		CHECK(orderHasSpot(o) && orderHelps(o) == 57 && ORDER_SPOT_FAR > ORDER_SPOT_NEAR);
+		o.kind = O_DEFEND;
+		CHECK(!orderHasSpot(o) && orderHelps(o) == 0);   // a defender's radius and leash stay what they were
+	}
 	{   // in every other mode the links are not read: a zone keeps 3, and Assault's plan is as it was
 		Obj o;
 		CHECK(o.links == 3);

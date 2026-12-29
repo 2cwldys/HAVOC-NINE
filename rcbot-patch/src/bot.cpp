@@ -1203,6 +1203,20 @@ namespace
 		return StratBuildingIsEnemy(pEnt, o.side, true) ? pEnt : nullptr;
 	}
 
+	// Whom the player it follows shoots at (CHANGE 65): its own first target once it sees him; nullptr for nobody
+	const edict_t* CmdHelp(const int iIndex)
+	{
+		const objplan::Order* pCmd = CmdOf(iIndex);
+		const int iFoe = pCmd != nullptr ? objplan::orderHelps(*pCmd) : 0;
+
+		if (iFoe < 1 || iFoe >= gpGlobals->maxEntities)
+			return nullptr;
+
+		const edict_t* pFoe = INDEXENT(iFoe);
+
+		return pFoe != nullptr && !pFoe->free ? pFoe : nullptr;
+	}
+
 	// Whether a bot on its way under a move order looks for no fight: until it is there, or hurt lately
 	bool CmdQuiet(const edict_t* pBot)
 	{
@@ -8327,11 +8341,21 @@ void CBot::ObjRunTask(bool& bDone)
 			}
 			else
 			{
-				vMark = pLeader->v.origin;
 				bTrack = true;
 				bStay = true;
-				fStayNear = objplan::ORDER_FOLLOW_NEAR;
-				fStayFar = objplan::ORDER_FOLLOW_FAR;
+
+				// its own place about him, which the plugin moves as he goes (CHANGE 65); vMark is that point already
+				if (objplan::orderHasSpot(c))
+				{
+					fStayNear = objplan::ORDER_SPOT_NEAR;
+					fStayFar = objplan::ORDER_SPOT_FAR;
+				}
+				else
+				{
+					vMark = pLeader->v.origin;
+					fStayNear = objplan::ORDER_FOLLOW_NEAR;
+					fStayFar = objplan::ORDER_FOLLOW_FAR;
+				}
 			}
 		}
 	}
@@ -13977,6 +14001,7 @@ edict_t* CBot::FindEnemy()
 		edict_t* pVehicle = nullptr;
 		float fVehicle = 0.0f;
 		const edict_t* pOrdered = bStrat ? StratAttackTarget(ENTINDEX(m_pEdict)) : nullptr;
+		const edict_t* pHelp = bStrat ? CmdHelp(ENTINDEX(m_pEdict)) : nullptr;   // whom its leader shoots at (CHANGE 65)
 		edict_t* pGunner = nullptr;   // the nearest vehicle with somebody who can be shot: before any building (CHANGE 60)
 		float fGunner = 0.0f;
 
@@ -13992,7 +14017,7 @@ edict_t* CBot::FindEnemy()
 
 					// with a gun: a building it was sent for, one that shoots, a vehicle; another only near by (CHANGE 63)
 					if (fight::worthRounds(fDistance, bRocket) && (bRocket || fDistance <= fight::BUILDING_NEAR || StratIsVehicle(pEntity) ||
-						pEntity == pOrdered) && (pBuilding == nullptr || fDistance < fBuilding))
+						pEntity == pOrdered || pEntity == pHelp) && (pBuilding == nullptr || fDistance < fBuilding))
 					{
 						pBuilding = pEntity;
 						fBuilding = fDistance;
@@ -14016,7 +14041,7 @@ edict_t* CBot::FindEnemy()
 				continue;
 			}
 
-			if (pEntity == pOldEnemy)
+			if (pEntity == pOldEnemy && pEntity != pHelp)
 				continue;
 
 			// a man or a soldier farther off than the gun in its hand fights (bot_fight.h)
@@ -14119,6 +14144,16 @@ edict_t* CBot::FindEnemy()
 						break;*/
 				default:
 					break;
+				}
+
+				// whom its leader shoots at comes before anybody else (CHANGE 65)
+				if (pEntity == pHelp)
+				{
+					m_pEnemy = pEntity;
+					m_pEnemyRep = pRep;
+					fBestFitness = -1.0f;
+					iBestPriority = 100000;
+					continue;
 				}
 
 				if (iPriority >= iBestPriority && (!m_pEnemy || fFitness < fBestFitness))

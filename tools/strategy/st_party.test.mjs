@@ -83,3 +83,37 @@ test("which bots a squad may take", () => {
   assert.equal(ask({ ai: false }), true);
   for (const no of [{ alive: false }, { side: false }, { seated: true }, { busy: true }, { others: true }]) assert.equal(ask(no), false, JSON.stringify(no));
 });
+
+test("a place about the leader: out of his field of fire, apart, no doorway while there is another", () => {
+  const cost = (o) => { const v = { dist: 200, off: 120, apart: 300, walk: 150, narrow: false, ...o }; return R.St_PartySpotCost(v.dist, v.off, v.apart, v.walk, v.narrow); };
+  assert.equal(cost({}), 150);
+  assert.equal(cost({ narrow: true }), 1150, "only when there is no other");
+  for (const no of [{ dist: 100 }, { dist: 500 }, { off: 0 }, { off: 59 }, { apart: 90 }]) assert.equal(cost(no), -1, JSON.stringify(no));
+  assert.equal(cost({ off: 60 }), 150);
+});
+
+test("a place is kept a little longer than it would be taken", () => {
+  assert.equal(R.St_PartySpotKeep(200, 45, 300, false), true, "he looks about: nobody runs");
+  assert.equal(R.St_PartySpotKeep(200, 30, 300, false), false, "he aims past it");
+  assert.equal(R.St_PartySpotKeep(470, 120, 300, false), true);
+  assert.equal(R.St_PartySpotKeep(500, 120, 300, false), false);
+  assert.equal(R.St_PartySpotKeep(80, 120, 300, false), false);
+});
+
+test("a doorway has a wall on both sides", () => {
+  assert.equal(R.St_PartyNarrow(40, 40), true);
+  assert.equal(R.St_PartyNarrow(90, 90), false);
+  assert.equal(R.St_PartyNarrow(10, -1), false, "along one wall");
+});
+
+test("when a bot follows", () => {
+  const f = R.St_PartyFollows;   // seated, lead_rides, called, his, dist
+  assert.equal(f(false, false, false, false, 9000), true, "on foot: always");
+  assert.equal(f(false, false, true, false, 200), true, "he got out: back from the fight");
+  assert.equal(f(true, true, false, false, 0), false, "both ride");
+  assert.equal(f(true, false, false, false, 100), true, "he got out: so does it");
+  assert.equal(f(false, true, false, false, 2000), true, "no seat: beside his vehicle");
+  assert.equal(f(false, true, false, false, 4000), false, "he drove off");
+  assert.equal(f(false, true, true, false, 100), false, "on its way to a seat");
+  assert.equal(f(false, false, false, true, 100), false, "his own order stands");
+});

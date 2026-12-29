@@ -3548,6 +3548,13 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     order of a commander who is a person. A bot another player takes leaves its squad.
   * THE LEADER is a person, the one who came into the squad first; when he leaves the squad, his side or the game, the next one leads. A squad
     with no person in it is gone.
+  * HIS BOTS STAY WITH HIM (not run in a game yet). They have his follow order (14.3), so the AI commander leaves them alone (14.4). Each has a place
+    of its own, 130 to 420 units from him, more than 60 degrees off where he looks, 110 from the next one's, in no doorway while there is another
+    place, on a floor in the open from him; it is kept while it is good, so that a leader who looks about sets nobody running. Whom he shoots at
+    they take first once they see him. (Needs rcbot's CHANGE 65; an older one lets them stand anywhere within 300 units, as .follow does.)
+  * IN A VEHICLE he sits in they take the free seats, before anybody else who is called; those without a seat stay near it, and more than 3000
+    away they are the commander's until he is on foot. Out again they come back to him. An order of his own to them (14.13) stands before all this.
+  * When he comes back from the dead, those more than 3000 from him give their places to the nearest free ones. While he is dead they are the commander's.
   * .party opens the Team tab's page with the squad (.party leave, .party join [n], .party lead: a squad of his own). Who leaves stays alone
     until he asks for a squad again. On his first life in play one line says who is with him.
 

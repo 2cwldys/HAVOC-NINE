@@ -86,6 +86,7 @@ with this install -- with additive changes:
  31. Round a building, not at it: in Strategy a bot walks round a building or a parked vehicle in its way and never jumps at one (see CHANGE 58)
  32. min_bots -1 and max_bots -1 leave the bots to the plugin, also after a map change; max_bots -1 kicks nobody as a player joins (see CHANGE 59)
  33. Strategy: bots walk round buildings, stand to fire at the body they see, and burst by the army guns' spread (see CHANGE 63)
+ 34. Strategy: a bot of a player's squad stands at a place of its own about him and shoots first at whom he shoots at (see CHANGE 65)
 
 Win32, MetaMod Release, MSVC v145.
 
@@ -1877,6 +1878,16 @@ an Anti-Tank Gun's gun. The one at a gun first, then the driver, then a passenge
 How far a bot misses goes with the size of what it aims at, and that was the whole vehicle: it sprayed the tank and hit nobody. It is a man's size now.
 With an mp.dll from before it, CHANGE 60 stays as it was.
 
+CHANGE 65: STRATEGY -- WITH THE LEADER OF ITS SQUAD (rcbot-ts-squad.patch)
+===============================================================================
+
+    objplan::orderHasSpot, orderHelps, ORDER_SPOT_NEAR, ORDER_SPOT_FAR (bot_objective.h); CmdHelp, CBot::ObjRunTask, CBot::FindEnemy (bot.cpp)
+
+A follow order (CHANGE 30) let a bot stand anywhere within 300 units of its player: before his gun, or two in one doorway. The plugin (st_party.sma) now
+may give each follower a place: fuser1 of its st_order entity not 0, the entity's origin that place, moved as the player goes. The bot walks to it and
+stands within 48 units of it (100 before it walks again). fuser2 is the edict index of whom the player shoots at: a bot that sees him takes him before
+any other enemy. Both 0: as before. Built; the golden cases (test_bot_objective.cpp) pass; not run in a game yet. The shipped DLL is without it.
+
 CHANGE 62: STRATEGY -- ITS OWN GUNS, AND AIM BEFORE FIRE (rcbot-ts-armyguns.patch)
 ========================================================================
 ===============================================================================
@@ -1940,6 +1951,7 @@ REBUILDING
     git apply rcbot-ts-hatch.patch
     git apply rcbot-ts-exposed.patch
     git apply rcbot-ts-armyguns.patch
+    git apply rcbot-ts-squad.patch          (CHANGE 65; not in the shipped DLL yet)
     MSBuild dlls\HPB_bot.vcxproj /t:Rebuild /p:Configuration="MetaMod Release" /p:Platform=Win32
 
 In this order. The fifty-three together give, file for file, the source in src\;
