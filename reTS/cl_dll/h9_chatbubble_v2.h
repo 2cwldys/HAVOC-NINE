@@ -1,4 +1,4 @@
-// ---- H9 chat bubbles in the new look (cl_h9_arp_ui 1) -------------------------------------------------------------------------------------
+// ---- H9 chat bubbles in the new look (every mode that has it) -------------------------------------------------------------------------------------
 // The box over a speaker's head (h9_chatbubble.cpp) with the command UI's pieces: the name, when it is shown, in the speaker's team colour over its
 // line, then the words, red for an action, yellow for a shout. Whose words show, where the box stands and for how long is h9_chatbubble.cpp's. Pure, as h9_cmdui.h.
 #pragma once

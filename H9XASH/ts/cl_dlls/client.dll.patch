@@ -3717,3 +3717,11 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    crosshair turns green for the opposite guard too.
    BUILT 2026-12-28 (4803072 bytes): client.dll SHA256
    AB7B56E44D074D75A942CB9EBA7C40E3BB80F2CB794A9C50CF6A3E62D650ED7B.
+
+401. The words over a head have their box in every mode, and a cut held too long (2026-12-28; branch tester-fixes; with mp.dll item 185)
+   h9_chatbubble.cpp: where the panels have the new look (CH9Surface::V2: the match modes, the Duel mode and Strategy as well as Roleplay and
+   Adventure) the box over a speaker's head is drawn in it. Before, only Roleplay and Adventure drew it, and elsewhere the old box was left out
+   and the bare words were shown.
+   h9_blade_hud.cpp, common/h9_blade.h ChargeAt: the arrow of the player's own cut fades as a cut held too long loses its charge.
+   BUILT 2026-12-28 (4803072 bytes): client.dll SHA256
+   9F8BD97306FB87EE78062BD2D8E374E2756A39A9C6159244ED0475AFB44D314F.

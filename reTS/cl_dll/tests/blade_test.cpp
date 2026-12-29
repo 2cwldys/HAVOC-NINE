@@ -236,6 +236,29 @@ static void Wire()
 	n.walk = n.run = 1.0f;
 	WriteKey(longest, sizeof(longest), n);
 	CHECK(ReadKey(longest, m) && m.either && m.walk == 1.0f && m.run == 1.0f);
+	// held too long: as hard as it gets until then, down to a quick cut a second later
+	n = N;
+	n.tires = 1.5f;
+	WriteKey(longest, sizeof(longest), n);
+	CHECK(ReadKey(longest, m) && m.tires == 1.5f && !m.either && m.walk == 1.0f && m.bound == n.bound);
+	CHECK(ChargeAt(0.1f, m) == 0.0f && fabsf(ChargeAt(0.3f, m) - 0.5f) < 0.01f && ChargeAt(0.6f, m) == 1.0f && ChargeAt(1.5f, m) == 1.0f && fabsf(ChargeAt(2.0f, m) - 0.5f) < 0.01f && ChargeAt(2.5f, m) == 0.0f);
+	CHECK(ChargeAt(9.0f, N) == 1.0f);
+	const float holds[] = {0.1f, 0.4f, 1.0f, 2.0f, 3.0f};
+	const bool charged[] = {false, true, true, true, false};
+	for (int i = 0; i < 5; i++)
+	{
+		State s = Fresh();
+		Input in = {true, false, false, true, true, 0, 0.0f};
+		Step(s, in, m);
+		in.dt = holds[i];
+		Step(s, in, m);
+		CHECK(Tires(s, m) == (holds[i] > 1.5f) && !Tires(s, N));
+		in.attack = false, in.dt = 0.0f;
+		CHECK(Step(s, in, m) == EVENT_RELEASE && s.charged == charged[i] && s.charge == (int)(ChargeAt(holds[i], m) * 100.0f));
+	}
+	n.strike = 1.0f, n.quick = 2.0f, n.full = 5.0f, n.walk = n.run = 10.0f, n.either = true, n.tires = 10.0f, n.bound = true;
+	WriteKey(longest, sizeof(longest), n);
+	CHECK(strlen(longest) < sizeof(longest) - 1 && ReadKey(longest, m) && m.tires == 10.0f && m.either && m.run == 10.0f);
 	CHECK(!ReadKey("", n) && !ReadKey(nullptr, n) && !ReadKey("x", n) && !ReadKey("1,2", n) && !ReadKey("-1,2,3", n));
 }
 

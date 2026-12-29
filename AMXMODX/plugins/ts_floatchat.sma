@@ -1347,6 +1347,14 @@ take_slot(id, const text[], lines, width, bool:shout = false)
 
 /* ---- the words for a client that draws them ------------------------------ */
 
+/// Two players of different instances (the Duel mode, reTS dlls/h9_instance.h): neither sees the other, so neither gets the other's words.
+/// Bit 30 is nobody's group: whoever has it is by himself.
+bool:fc_apart(a, b)
+{
+	new ga = pev(a, pev_groupinfo), gb = pev(b, pev_groupinfo);
+	return a != b && ga != 0 && gb != 0 && (ga & gb & ~(1 << 30)) == 0;
+}
+
 /// Whether this viewer is sent a talker's line as H9Say: his game draws the words itself, he has float chat on, he is
 /// alive, and the line is not a team line of the other side (h9_floatchat_bubble_team). His own line only when
 /// wants_own says so (fc_self, or his game asked).
@@ -1359,6 +1367,14 @@ bool:bubble_viewer(viewer, talker, bool:team_line, team)
 	if (viewer == talker)
 	{
 		return wants_own(viewer);
+	}
+	if (fc_apart(viewer, talker))
+	{
+		return false;
+	}
+	if (pev(talker, pev_groupinfo) != 0)
+	{
+		return true; // with instances a team line is for whoever is in the same one, as the game's own chat has it
 	}
 	return !(team_line && get_pcvar_num(g_cv_bubble_team) && get_user_team(viewer) != team);
 }
@@ -1543,6 +1559,7 @@ place_bubble(id, Float:now)
 	new Float:org[3];
 	bubble_anchor(id, org);
 	engfunc(EngFunc_SetOrigin, ent, org);
+	set_pev(ent, pev_groupinfo, pev(id, pev_groupinfo)); // seen by whoever sees him (the Duel mode's instances)
 
 	set_pev(ent, pev_scale, get_pcvar_float(g_cv_scale));
 	// Four frames at ten ticks a second is a dot every two ticks, which reads as typing
@@ -1577,6 +1594,10 @@ draw_for(viewer, talker, slot)
 
 	// One whose game draws the words itself was sent them as H9Say when they were said.
 	if (g_bubble_cli[viewer] && get_pcvar_num(g_cv_bubble))
+	{
+		return;
+	}
+	if (fc_apart(viewer, talker))
 	{
 		return;
 	}

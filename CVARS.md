@@ -400,13 +400,15 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_blade_cost_blocked` | `33` | to him whose cut was blocked, instead of the cut's own price | server library |
 | `h9_blade_cost_charged` | `15` | stamina a held cut costs | server library |
 | `h9_blade_cost_clash` | `10` | to each of two whose cuts met, instead of the cut's own price | server library |
-| `h9_blade_cost_feint` | `12` | turning a raised cut into a guard | server library |
+| `h9_blade_cost_feint` | `20` | turning a raised cut into a guard | server library |
 | `h9_blade_cost_guard` | `3` | stamina raising the guard costs | server library |
 | `h9_blade_cost_hold` | `5` | holding it, for each second | server library |
-| `h9_blade_cost_perfect` | `-8` | blocking just in time; below 0 it gives stamina back | server library |
+| `h9_blade_cost_perfect` | `-25` | blocking just in time; below 0 it gives stamina back | server library |
 | `h9_blade_cost_quick` | `8` | stamina (of 100) a quick cut costs | server library |
+| `h9_blade_cost_tire` | `15` | holding a cut too long (h9_blade_tire), for each second | server library |
 | `h9_blade_full` | `0.6` | seconds the key is held for the hardest cut | server library |
 | `h9_blade_kick_wait` | `3` | seconds from one jump kick that hits to the next, with a katana or a knife in the hands and h9_blade 1. | server library |
+| `h9_blade_kill` | `100` | stamina a kill gives back in the Duel mode, at most up to full. | server library |
 | `h9_blade_log` | `0` | 1: every cut, block, clash and disarm in the server console | server library |
 | `h9_blade_mirror` | `0` | 1: in the Duel mode the opposite guard blocks too, and is a perfect block when it is just in time: a cut from above or below is stopped up or down, one from a side left or right. | server library |
 | `h9_blade_perfect` | `0.2` | a guard raised no longer ago than this blocks for h9_blade_cost_perfect | server library |
@@ -416,6 +418,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_blade_refill_walk` | `2` | times the 15 a second while he walks | server library |
 | `h9_blade_rest` | `0.6` | seconds after a cut before the stamina refills (15 a second, TS's own) | server library |
 | `h9_blade_strike` | `0.15` | seconds from letting go of the attack key to the hit; two who cut within it of each other clash and neither is hurt | server library |
+| `h9_blade_tire` | `1.5` | seconds a cut can be held at its hardest. | server library |
 | `h9_blade_walk` | `1` | stamina comes back faster to whoever walks, stands or crouches, and not at all to whoever runs or jumps: 1 in the Duel mode, 2 in every mode, 0 never | server library |
 | `h9_buildkit` | `1` | the same for Strategy's construction kit (weapon 48): h9_st_ maps only; st_loadout gives it to the commander and the Combat Engineers (st_kit_weapon). | server library |
 | `h9_corpse` | `15` | the same on every other map (TS's own was 10); at least 1. | server library |

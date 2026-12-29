@@ -42,7 +42,7 @@
 #include "h9_chatbubble.h"
 #include "h9_strategy_hud.h" // H9Strategy_TeamColour
 #include "h9_cmdui_engine.h"
-#include "h9_chatbubble_v2.h" // the new look on Roleplay and Adventure (cl_h9_arp_ui)
+#include "h9_chatbubble_v2.h" // the new look, wherever the panels have it
 #include "h9_theme.h"
 
 #include <string.h>
@@ -909,9 +909,9 @@ NewBubble s_New[MAX_SHOWN];
 
 void DrawNew(int count)
 {
-	if (count <= 0 || !H9PanelV2_Arp())
+	if (count <= 0 || !CH9Surface::V2())
 		return;
-	cmdui::Ui& ui = H9PanelV2_ArpFrame();
+	cmdui::Ui& ui = H9PanelV2_Frame();
 	for (int k = 0; k < count; k++)
 	{
 		const NewBubble& n = s_New[k];
@@ -1009,14 +1009,14 @@ bool Show(int k, int slot, const Probe* pr, const BubbleStyle& st, float now, Rc
 		name = heading;
 	}
 	CH9BubblePanel* box = s_pBox[k];
-	const bool look = H9PanelV2_Arp();
+	const bool look = CH9Surface::V2(); // wherever the panels have it (h9_vgui.cpp): there a panel's own box is not painted
 	int bw, bh;
 	if (look)
 	{
 		static const float steps[4] = {1.0f, 0.85f, 0.73f, 0.62f};
 		const bool large = st.fontKind == H9V_FONT_FLASH;
 		const float maxW = (float)Min(ScreenWidth * (large ? 40 : 30) / 100, Max(64, ScreenWidth - 16));
-		bubble2::Fit(H9PanelV2_ArpFrame(), name, line.text, st.lines, large ? 1.45f : steps[Clamp(st.fontStep, 0, 3)], st.box, maxW, s_New[k].look);
+		bubble2::Fit(H9PanelV2_Frame(), name, line.text, st.lines, large ? 1.45f : steps[Clamp(st.fontStep, 0, 3)], st.box, maxW, s_New[k].look);
 		bw = s_New[k].look.w;
 		bh = s_New[k].look.h;
 	}

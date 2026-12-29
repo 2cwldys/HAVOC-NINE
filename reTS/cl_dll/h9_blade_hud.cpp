@@ -177,7 +177,7 @@ private:
 			s_own.at = now;
 			m.dir = s_state.dir;
 			m.guard = s_state.phase == PHASE_GUARD;
-			m.charge = s_state.phase == PHASE_CHARGE ? (s_state.t < n.quick || n.full <= 0.0f ? 0.0f : s_state.t / n.full) : s_state.charge * 0.01f;
+			m.charge = s_state.phase == PHASE_CHARGE ? ChargeAt(s_state.t, n) : s_state.charge * 0.01f;
 		}
 		Age(s_own, now);
 		m.rest = 0.45f;

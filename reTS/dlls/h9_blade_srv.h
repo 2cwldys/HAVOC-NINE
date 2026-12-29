@@ -22,6 +22,7 @@ int H9Blade_Shown(CBasePlayer* pPlayer);    // the raise or the guard the others
 bool H9Blade_Guards(CBasePlayer* pPlayer);  // his guard is up: +alt1 throws the katana, he does not dive
 bool H9Blade_Spent(CBasePlayer* pPlayer);   // his stamina is gone: the next blow takes the katana from him
 void H9Blade_Struck(CBasePlayer* pPlayer);  // a blow got through to him
+void H9Blade_Killed(CBasePlayer* pKiller);  // he killed another player: h9_blade_kill
 void H9Blade_Emptied(CBasePlayer* pPlayer); // his stamina just ran out
 bool H9Blade_Stamina(CBasePlayer* pPlayer, float dt); // PreThink: a held guard's price; true while the bar does not refill
 float H9Blade_Refill(CBasePlayer* pPlayer);  // times 15 a second that it refills now (h9_blade_walk)

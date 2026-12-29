@@ -31,6 +31,7 @@ static cvar_t h9_blade = {"h9_blade", "1", FCVAR_SERVER}; // 1: the katana cuts 
 static cvar_t h9_blade_strike = {"h9_blade_strike", "0.15"};          // seconds from letting go to the hit: the window of a clash too
 static cvar_t h9_blade_quick = {"h9_blade_quick", "0.2"};             // held no longer than this it is a quick cut
 static cvar_t h9_blade_full = {"h9_blade_full", "0.6"};               // held this long it is as hard as it gets
+static cvar_t h9_blade_tire = {"h9_blade_tire", "1.5"};               // held longer than this it gets weaker again, down to a quick cut a second later, and costs h9_blade_cost_tire; 0 never
 static cvar_t h9_blade_quick_damage = {"h9_blade_quick_damage", "0.3"}; // times the katana's damage of a quick cut; it grows from there with the time held
 static cvar_t h9_blade_charge = {"h9_blade_charge", "1.6"};           // times the katana's damage at full charge
 static cvar_t h9_blade_arc = {"h9_blade_arc", "120"};                 // degrees a guard covers
@@ -40,10 +41,12 @@ static cvar_t h9_blade_cost_quick = {"h9_blade_cost_quick", "8"};     // stamina
 static cvar_t h9_blade_cost_charged = {"h9_blade_cost_charged", "15"};
 static cvar_t h9_blade_cost_guard = {"h9_blade_cost_guard", "3"};     // raising the guard
 static cvar_t h9_blade_cost_hold = {"h9_blade_cost_hold", "5"};      // holding it, a second
-static cvar_t h9_blade_cost_feint = {"h9_blade_cost_feint", "12"};
+static cvar_t h9_blade_cost_tire = {"h9_blade_cost_tire", "15"};     // a raised cut held too long, a second
+static cvar_t h9_blade_cost_feint = {"h9_blade_cost_feint", "20"};   // a raised cut turned into a guard: dearer than a cut, so that doing it over and over empties him
 static cvar_t h9_blade_cost_block = {"h9_blade_cost_block", "8"};    // blocking a quick cut or a knife
 static cvar_t h9_blade_cost_block_charged = {"h9_blade_cost_block_charged", "14"};
-static cvar_t h9_blade_cost_perfect = {"h9_blade_cost_perfect", "-8"};
+static cvar_t h9_blade_cost_perfect = {"h9_blade_cost_perfect", "-25"}; // below 0 it gives stamina back
+static cvar_t h9_blade_kill = {"h9_blade_kill", "100"};              // stamina that a kill gives back in the Duel mode, 0 none
 static cvar_t h9_blade_cost_auto = {"h9_blade_cost_auto", "1.5"};     // times the price of a block whose side the player's own game picked (cl_h9_blade_block 3)
 static cvar_t h9_blade_cost_blocked = {"h9_blade_cost_blocked", "33"}; // a cut that was blocked, instead of the cut's own price
 static cvar_t h9_blade_cost_clash = {"h9_blade_cost_clash", "10"};    // each, instead of the cut's own price
@@ -59,7 +62,7 @@ static cvar_t h9_blade_bot_windup = {"h9_blade_bot_windup", "0.3"};   // seconds
 static cvar_t h9_duel_indicators = {"h9_duel_indicators", "1"};       // 0: no player's game shows the directions of cuts and guards, his own or an enemy's
 static cvar_t h9_blade_log = {"h9_blade_log", "0"};                   // 1: every cut, block, clash and disarm in the console
 
-static cvar_t* const s_cvars[] = {&h9_blade, &h9_blade_mirror, &h9_blade_walk, &h9_blade_refill_walk, &h9_blade_refill_run, &h9_blade_kick_wait, &h9_blade_bot_throw, &h9_blade_bot_catch, &h9_blade_strike, &h9_blade_quick, &h9_blade_full, &h9_blade_quick_damage, &h9_duel_indicators, &h9_blade_charge, &h9_blade_arc, &h9_blade_perfect,
+static cvar_t* const s_cvars[] = {&h9_blade, &h9_blade_mirror, &h9_blade_kill, &h9_blade_tire, &h9_blade_cost_tire, &h9_blade_walk, &h9_blade_refill_walk, &h9_blade_refill_run, &h9_blade_kick_wait, &h9_blade_bot_throw, &h9_blade_bot_catch, &h9_blade_strike, &h9_blade_quick, &h9_blade_full, &h9_blade_quick_damage, &h9_duel_indicators, &h9_blade_charge, &h9_blade_arc, &h9_blade_perfect,
 	&h9_blade_cost_quick, &h9_blade_cost_charged, &h9_blade_cost_guard, &h9_blade_cost_hold, &h9_blade_cost_feint, &h9_blade_cost_block,
 	&h9_blade_cost_block_charged, &h9_blade_cost_perfect, &h9_blade_cost_auto, &h9_blade_cost_blocked, &h9_blade_cost_clash, &h9_blade_rest, &h9_blade_bot_parry, &h9_blade_bot_windup, &h9_blade_log};
 
@@ -74,6 +77,7 @@ struct Slot
 	bool spent;
 	bool rested;   // the bar was told after the last pause
 	float rest;    // seconds until it refills
+	float killed;  // game time of a kill that gave him his stamina back: the cut that did it costs nothing more
 	float send;
 	float kick;    // game time from which he may jump kick again
 	float heavy;   // times the stamina all of it costs him, by the weapon he holds as the katana (Adventure); 0 is 1
@@ -189,7 +193,7 @@ void H9Blade_Spawned(CBasePlayer* pPlayer)
 {
 	Slot& t = Of(pPlayer);
 	t.spent = false;
-	t.rest = t.kick = 0.0f;
+	t.rest = t.kick = t.killed = 0.0f;
 	t.threat = 0;
 	if (CTSGun* g = GetPlayerTSGun(pPlayer))
 		g->SetBlade(Fresh());
@@ -476,11 +480,17 @@ float H9Blade_ChargeMost()
 	return h9_blade_charge.value;
 }
 
-// Whether his guard also stops what comes from the opposite side (h9_blade_mirror; the key is the Duel mode's)
+// He plays the Duel mode: the key is that mode's
+static bool Duels(CBasePlayer* pPlayer)
+{
+	const char* rests = g_engfuncs.pfnGetPhysicsKeyValue(pPlayer->edict(), H9BLADE_REST_KEY);
+	return rests != nullptr && rests[0] != 0;
+}
+
+// Whether his guard also stops what comes from the opposite side
 static bool Either(CBasePlayer* pPlayer)
 {
-	const char* rests = h9_blade_mirror.value > 0.0f ? g_engfuncs.pfnGetPhysicsKeyValue(pPlayer->edict(), H9BLADE_REST_KEY) : nullptr;
-	return rests != nullptr && rests[0] != 0;
+	return h9_blade_mirror.value > 0.0f && Duels(pPlayer);
 }
 
 bool H9Blade_Numbers(CBasePlayer* pPlayer, Numbers& n)
@@ -492,6 +502,7 @@ bool H9Blade_Numbers(CBasePlayer* pPlayer, Numbers& n)
 	n.strike = V_min(V_max(h9_blade_strike.value, 0.0f), 1.0f);
 	n.quick = V_min(V_max(h9_blade_quick.value, 0.0f), 2.0f);
 	n.full = V_min(V_max(h9_blade_full.value, 0.0f), 5.0f);
+	n.tires = h9_blade_tire.value > 0.0f ? V_min(V_max(h9_blade_tire.value, V_max(n.quick, n.full)), 10.0f) : 0.0f; // never before it is full
 	n.marks = h9_duel_indicators.value != 0.0f;
 	if (h9_blade_walk.value >= 2.0f || (h9_blade_walk.value >= 1.0f && rests != nullptr && rests[0] != 0)) // the key is the Duel mode's
 	{
@@ -547,8 +558,25 @@ void H9Blade_Struck(CBasePlayer* pPlayer)
 		Disarm(pPlayer);
 }
 
+// He killed somebody in the Duel mode: his stamina is back, and his grip, before the next one comes
+void H9Blade_Killed(CBasePlayer* pKiller)
+{
+	if (!H9Blade_Here() || h9_blade_kill.value <= 0.0f || !pKiller->IsAlive() || !Duels(pKiller))
+		return;
+	Slot& t = Of(pKiller);
+	if (pKiller->m_flMeleeBar < 0.01f)
+		pKiller->m_flNextAttack = 0.0f; // the pause of an empty bar
+	pKiller->m_flMeleeBar = V_min(V_max(pKiller->m_flMeleeBar, 0.0f) + h9_blade_kill.value, 100.0f);
+	pKiller->UpdateMeleeBar(0.0f);
+	if (pKiller->m_flMeleeBar >= SPENT_UNTIL)
+		t.spent = false;
+	t.killed = gpGlobals->time;
+}
+
 void H9Blade_Pay(CBasePlayer* pPlayer, int ev, bool charged)
 {
+	if (ev == EVENT_LAND && Of(pPlayer).killed > 0.0f && Of(pPlayer).killed == gpGlobals->time)
+		return;
 	switch (ev)
 	{
 	case EVENT_GUARD: Drain(pPlayer, h9_blade_cost_guard.value); break;
@@ -598,6 +626,17 @@ bool H9Blade_Stamina(CBasePlayer* p, float dt)
 	{
 		t.rest = h9_blade_rest.value;
 		t.rested = false;
+		Numbers n;
+		if (s.phase == PHASE_CHARGE && p->m_flMeleeBar >= 0.01f && H9Blade_Numbers(p, n) && Tires(s, n))
+		{
+			t.send -= dt;
+			p->m_flMeleeBar -= V_max(h9_blade_cost_tire.value, 0.0f) * Heavy(p) * dt;
+			if (p->m_flMeleeBar < 0.01f || t.send <= 0.0f)
+			{
+				t.send = SEND_EVERY;
+				p->UpdateMeleeBar(0.0f); // empty: the lockout, and the blade falls
+			}
+		}
 		return true;
 	}
 	if (t.rest > 0.0f)

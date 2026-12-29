@@ -82,12 +82,15 @@ const int WISH_AUTO = 16; // his game picks the guard's side for him (cl_h9_blad
 
 const float SETTLE = 0.15f; // how long after the blade went up a flick still turns the cut
 
+const float FADE = 1.0f;   // seconds in which a cut held too long goes from a full charge to none (Numbers::tires)
+
 struct Numbers // what the client's prediction needs of the server's cvars
 {
 	float strike, quick, full;
 	bool marks = true;  // the players' games may show the directions (h9_duel_indicators)
 	bool bound = false; // what he holds stays with him (an Adventure item's stand-in): no throw
 	bool either = false; // a guard stops a cut from the opposite side too: up for down, left for right (GuardStops)
+	float tires = 0.0f;  // held longer than this a raised cut loses its charge again, over FADE seconds, and costs stamina; 0 never
 	float walk = 1.0f, run = 1.0f; // times the stamina comes back while he walks or stands, and while he runs (Refill)
 	bool rests = false; // his katana does not strike and does not guard: the Duel mode, while he is in no duel (H9BLADE_REST_KEY)
 };
@@ -149,6 +152,19 @@ inline void Go(State& s, int phase)
 	s.t = 0.0f;
 }
 
+// He holds a raised cut longer than his arms like it
+inline bool Tires(const State& s, const Numbers& n) { return s.phase == PHASE_CHARGE && n.tires > 0.0f && s.t > n.tires; }
+
+// How far a cut held for t seconds is charged, 0..1: up to full, for a while as hard as it gets, and down again
+inline float ChargeAt(float t, const Numbers& n)
+{
+	if (t < n.quick)
+		return 0.0f;
+	if (n.tires > 0.0f && t > n.tires)
+		return t >= n.tires + FADE ? 0.0f : 1.0f - (t - n.tires) / FADE;
+	return n.full <= 0.0f || t >= n.full ? 1.0f : t / n.full;
+}
+
 // One command of one player who holds the blade
 inline int Step(State& s, const Input& in, const Numbers& n)
 {
@@ -167,8 +183,8 @@ inline int Step(State& s, const Input& in, const Numbers& n)
 			Aim(s, in.wish);
 		if (in.attack)
 			return EVENT_NONE;
-		s.charged = s.t >= n.quick;
-		s.charge = !s.charged ? 0 : (n.full <= 0.0f || s.t >= n.full ? 100 : (int)(s.t / n.full * 100.0f));
+		s.charge = (int)(ChargeAt(s.t, n) * 100.0f);
+		s.charged = s.t >= n.quick && (s.charge > 0 || n.tires <= 0.0f || s.t <= n.tires); // held until nothing was left of it: a quick one
 		Go(s, PHASE_STRIKE);
 		return EVENT_RELEASE;
 	case PHASE_STRIKE:
@@ -303,14 +319,17 @@ inline void WriteKey(char* out, int size, const Numbers& n)
 {
 	snprintf(out, size, "%d,%d,%d,%d,%d", (int)(n.strike * 1000 + 0.5f), (int)(n.quick * 1000 + 0.5f), (int)(n.full * 1000 + 0.5f), n.marks ? 1 : 0, n.bound ? 1 : 0);
 	const int used = (int)strlen(out);
-	if (n.walk != 1.0f || n.run != 1.0f || n.either)
-		snprintf(out + used, size - used, n.either ? ",%d,%d,1" : ",%d,%d", (int)(n.walk * 100 + 0.5f), (int)(n.run * 100 + 0.5f));
+	const int walk = (int)(n.walk * 100 + 0.5f), run = (int)(n.run * 100 + 0.5f);
+	if (n.tires > 0.0f)
+		snprintf(out + used, size - used, ",%d,%d,%d,%d", walk, run, n.either ? 1 : 0, (int)(n.tires * 100 + 0.5f));
+	else if (n.walk != 1.0f || n.run != 1.0f || n.either)
+		snprintf(out + used, size - used, n.either ? ",%d,%d,1" : ",%d,%d", walk, run);
 }
 
 inline bool ReadKey(const char* text, Numbers& n)
 {
-	int a = 0, b = 0, c = 0, marks = 1, bound = 0, walk = 100, run = 100, either = 0;
-	if (text == nullptr || text[0] == 0 || sscanf(text, "%d,%d,%d,%d,%d,%d,%d,%d", &a, &b, &c, &marks, &bound, &walk, &run, &either) < 3 || a < 0 || b < 0 || c < 0)
+	int a = 0, b = 0, c = 0, marks = 1, bound = 0, walk = 100, run = 100, either = 0, tires = 0;
+	if (text == nullptr || text[0] == 0 || sscanf(text, "%d,%d,%d,%d,%d,%d,%d,%d,%d", &a, &b, &c, &marks, &bound, &walk, &run, &either, &tires) < 3 || a < 0 || b < 0 || c < 0)
 		return false;
 	n.strike = a * 0.001f;
 	n.quick = b * 0.001f;
@@ -320,6 +339,7 @@ inline bool ReadKey(const char* text, Numbers& n)
 	n.walk = walk * 0.01f;
 	n.run = run * 0.01f;
 	n.either = either != 0;
+	n.tires = tires > 0 ? tires * 0.01f : 0.0f;
 	return true;
 }
 

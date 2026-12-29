@@ -37,6 +37,7 @@
 #include "ts_gamerules.h" // g_theOneMode
 #include "ts_slowmotionpoint.h" // a spectacular kill's slow-motion bubble
 #include "h9_vehicle.h" // H9Vehicle_KillName
+#include "h9_blade_srv.h" // H9Blade_Killed
 
 char GetWeaponType(tsweapon_t w);   // ts_gun.cpp
 
@@ -920,6 +921,9 @@ void CHalfLifeMultiplay::PlayerKilled(CBasePlayer* pVictim, entvars_t* pKiller, 
 	s_szKillLogTags[0] = '\0';
 
 	pVictim->m_iDeaths += 1;
+
+	if (peKiller && peKiller != pVictim)
+		H9Blade_Killed(peKiller); // H9: a kill in the Duel mode gives the stamina back
 
 	FireTargets("game_playerdie", pVictim, pVictim, USE_TOGGLE, 0);
 

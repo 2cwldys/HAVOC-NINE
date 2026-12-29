@@ -78,6 +78,10 @@
  held there. The hudmessage path has no team test: it shows a team line to
  everyone in sight.
 
+ WHO SEES THEM IN THE DUEL MODE. Only those in the same duel or in the group
+ room, the typing sprite as well as the words, and a team line is for the same
+ people. Its box is the one of every mode with H9's new panels.
+
  THE OWN LINE. A player's own line is a box over his own head, as anyone's
  is, so he sees it while his view is in third person (in first person his
  head is not in the view). It is sent to him
