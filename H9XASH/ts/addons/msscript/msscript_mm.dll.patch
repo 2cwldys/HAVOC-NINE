@@ -945,3 +945,11 @@ History
     With st_units.amxx: a group sent to one point spreads out there.
 
     msscript_mm.dll MD5 : 7280712ce4397bd864b0b7cbc6471cb2
+
+93. A stray blow at somebody peaceful does not count (2026-12-29; branch tester-fixes)
+    plugin\accident.cpp, accident_calc.h (new; test\accident.cpp), guards.cpp MSGuards_Fights, tsgame.cpp, plugin.cpp
+    A player's first light blow at a citizen, trader or guard who fights nobody does no damage and wakes nobody; the wanted system is told, and
+    tells the player. The next one within a minute counts, as does any over arp_h9_accident_most (60) and any explosion.
+    arp_h9_accident 0: every blow counts, as before. The same rule for the roleplay bots is in ARP_H9Wanted.amxx.
+
+    msscript_mm.dll MD5 : 138d1a51b54a3dbf55f54722763990df

@@ -3608,6 +3608,27 @@ bool MSCivilians_Is(CMSMonster *pMonster); // civilians.cpp
 // A precached model of the side's list (PickModel), for civilians.cpp's citizens
 std::string MSGuards_Model(int Side) { return PickModel(Side, ""); }
 
+// Whether this soldier has the player idx for a foe now: his target, a hunter's man, on Apollo RP's list for his side, or who struck him of late
+bool MSGuards_Fights(CMSMonster *pMonster, int idx)
+{
+	if (idx < 1 || idx > MAXPLAYERS)
+		return false;
+	for (std::vector<soldier_t> *pList : {&s_Men, &s_Free})
+		for (soldier_t &S : *pList)
+		{
+			if ((CBaseEntity *)S.Body != pMonster)
+				continue;
+			if (S.Target == idx || S.Hunted == idx || (S.StruckAt[idx] && gpGlobals->time - S.StruckAt[idx] < GD_STRUCK))
+				return true;
+			int Ids[GD_FOES], n = MSGuard_Foes(CvarText("arp_h9_guard_foes", ""), S.Side, Ids, GD_FOES);
+			for (int i = 0; i < n; i++)
+				if (Ids[i] == idx)
+					return true;
+			return false;
+		}
+	return false;
+}
+
 bool MSGuards_IsSoldier(CMSMonster *pMonster)
 {
 	if (!pMonster)

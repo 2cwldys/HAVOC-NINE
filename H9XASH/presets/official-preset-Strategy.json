@@ -485,7 +485,7 @@
     {
       "kind": "amxx",
       "file": "tsrp_roambots.amxx",
-      "sha256": "e5bd9e8fa66c97ea513eeb1bd1b0162606a076db9827aead75188b22fdf1d415",
+      "sha256": "651e9a2ccaec48a540b57faa36b058b616fb6dd4e762bd710f80ffcc2d7d7491",
       "note": "build 1.75"
     },
     {
@@ -521,7 +521,7 @@
     {
       "kind": "meta",
       "file": "msscript_mm.dll",
-      "sha256": "62134d75f9a79af635d7a1798325d70f9fb1a691f900b874eef2d2ccadbe59cd",
+      "sha256": "dd57be37c194c7f4f34b60f91c754b08097aa60b14b78ee060b77e4025140543",
       "note": "build 1.75"
     },
     {

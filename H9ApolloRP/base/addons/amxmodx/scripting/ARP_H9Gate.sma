@@ -1286,13 +1286,14 @@ go(id)
 
 	ArrayClear(g_AdvOpen[id])
 	ArrayClear(g_AdvOwn[id])
+	new people = 1 + with_count(id) // before the call is opened: it asks other plugins by callfunc itself, and one opened inside another is never closed
 	if(is_plugin_loaded("ARP_H9Central.amxx",true) >= 0 && callfunc_begin("H9Central_Adventures","ARP_H9Central.amxx") == 1)
 	{
 		g_Asking[id] = true
 		g_FindAt[id] = 0.0
 		finding(id)
 		callfunc_push_int(id)
-		callfunc_push_int(1 + with_count(id))
+		callfunc_push_int(people)
 		callfunc_push_int(0)
 		callfunc_end()
 		return

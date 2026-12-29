@@ -1975,7 +1975,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### tsrp_roambots
 
-`src/tsrp_roambots.sma`. Config: `tsrp_roambots.cfg`. 58 cvars.
+`src/tsrp_roambots.sma`. Config: `tsrp_roambots.cfg`. 59 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -2026,6 +2026,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsrp_roambots_seize` | `0` | 1: a bot of the Republic that sees a Proletarian hold a weapon he has no licence for walks up, cuffs him, takes it, fines him and lets him go [cfg 1] |
 | `tsrp_roambots_seize_range` | `700` | how far off a bot of the Republic sees an unlicensed weapon in a Proletarian's hands, in units |
 | `tsrp_roambots_shove` | `0` | 1: a bot you shove attacks you, unless it is of your own faction; two Proletarians count as strangers; 0: never [cfg 1] |
+| `tsrp_roambots_shoves` | `2` | so many shoves of the same player within a minute until it attacks him; those before only push it. |
 | `tsrp_roambots_sides` | (empty) | set by the plugin, not by hand: the side of everybody on the player-made factions' team, "slot:side" (RCBot reads it) |
 | `tsrp_roambots_speed` | `120` | the walk, units a second (RCBot reads it) |
 | `tsrp_roambots_talk` | `40` | percent chance that two citizens who meet stop to talk; 0: never |
@@ -2775,10 +2776,12 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_H9Wanted
 
-`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Wanted.sma`. Config: `arp.cfg`. 42 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Wanted.sma`. Config: `arp.cfg`. 44 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
+| `arp_h9_accident` | `1` | 1: a player's first light blow at a bot, a citizen, a trader or a guard who is no enemy of his does nothing: no harm, no fight, no bounty, and he is told. |
+| `arp_h9_accident_most` | `60` | 1: a player's first light blow at a bot, a citizen, a trader or a guard who is no enemy of his does nothing: no harm, no fight, no bounty, and he is told. |
 | `arp_h9_adventure_prole_kills` | `0` | 1: a Proletarian player killed on an adventure map by the Republic or the Insurrection is an innocent (section 1); arp.cfg has 1 |
 | `arp_h9_adventure_prole_stars` | `0` | 1: on an adventure map the Republic puts arp_h9_wanted_civil on whoever else kills a Proletarian (section 1); arp.cfg has 1 |
 | `arp_h9_follow` | `0` | 1: .follow, .unfollow and .unstick command the soldiers of one's own faction; arp.cfg has 1 |

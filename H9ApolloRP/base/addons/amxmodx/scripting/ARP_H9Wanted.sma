@@ -49,11 +49,19 @@ native ARP_GetUserZone(id,zone[],len)
 // SELF-DEFENCE (arp_h9_selfdefence 1). Whoever kills a Proletarian that struck him first, or a roaming one that went for him because he shoved it (tsrp_roambots' tsrp_roambots_fights), has
 // killed no innocent: no reputation lost, no unlawful kill (innocent_kill), no stars (civil_kill). The first blow decides, a shove is none; hitting somebody until he hits back is no defence.
 //
+// ACCIDENTS (arp_h9_accident 1). A stray blow of a player's at a bot that is not his enemy and does not fight him does nothing: no harm, no fight, no bounty, and he is told. Whoever hits
+// the same one again within W_ACC_AGAIN seconds means it: that blow counts, and all after it. What lands within W_ACC_BURST seconds of the first is the same accident (a shotgun's pellets).
+// More than arp_h9_accident_most damage at once, an explosion and a thrown thing are no accident. msscript's citizens, guards and traders have the same rule (msscript's accident.cpp, which
+// says arp_h9_accident_told <player> <npc>).
+//
 // PROLETARIANS ON ADVENTURE MAPS (arp_h9_adventure_prole_kills 1). An adventure map has no towns, so no innocent dies there by the town's rule; with this a Proletarian player whom no
 // side wants, killed there by a member of the Republic or the Insurrection, is an innocent for ARP_H9Ranks (H9Rank_Kill, innocent 2), on a mining map too.
 // With arp_h9_adventure_prole_stars 1 the Republic is the law of an adventure map, a mining map too, as a town's holder is in a town: who kills a Proletarian bot, or a
 // Proletarian player whom nobody wants (arp_h9_wanted_civil_people), and is not of the Republic, has arp_h9_wanted_civil with the Republic, a faction at war with it too.
 
+#define W_ACC_BURST 0.4             // ACCIDENTS: seconds in which what lands is still the first blow
+#define W_ACC_AGAIN 60.0            // a second blow within so many seconds is meant
+#define W_ACC_KEEP 30.0             // and so is every one until so many seconds after the last
 #define W_SIDES      8           // the factions that can have a bounty on one player at a time; a ninth takes the place of the smallest
 #define W_TASK       5471
 #define W_SETTLE     5.0         // after a join, before ARP_JailMod is asked about him: his class is loading
@@ -90,6 +98,8 @@ new g_Side[MAX_PLAYERS + 1][W_SIDES]
 new g_Bounty[MAX_PLAYERS + 1][W_SIDES]
 new g_Paid[MAX_PLAYERS + 1][W_PAID],g_PaidDay[MAX_PLAYERS + 1][W_PAID]   // who was paid for killing him (killer_of) and the day, the newest first; 0: none
 new Float:g_HitAt[MAX_PLAYERS + 1]
+new Float:g_BumpAt[MAX_PLAYERS + 1][MAX_PLAYERS + 1]    // [a][b]: when a first struck the bot b by accident (ACCIDENTS), 0.0 never
+new Float:g_MeantTo[MAX_PLAYERS + 1][MAX_PLAYERS + 1]   // [a][b]: until then a's blows at b are meant
 new bool:g_First[MAX_PLAYERS + 1][MAX_PLAYERS + 1]   // [a][b]: a struck b before b struck him, since both last came to life
 new g_CrimeKey[MAX_PLAYERS + 1][W_CRIMES],Float:g_CrimeAt[MAX_PLAYERS + 1][W_CRIMES]
 new Float:g_ToldAt[MAX_PLAYERS + 1]
@@ -102,6 +112,7 @@ new Float:g_Health
 new g_SinkIn = W_SINK_EVERY
 new g_ForNow[512],g_SpareNow[512]
 new p_Defence                      // arp_h9_selfdefence
+new p_Accident,p_AccMost           // arp_h9_accident, arp_h9_accident_most
 new p_AdvProle                     // arp_h9_adventure_prole_kills
 new p_AdvStars                     // arp_h9_adventure_prole_stars
 new bool:g_FfaTold[MAX_PLAYERS + 1] // told this map that it is a mining map, free for all
@@ -190,6 +201,10 @@ public plugin_init()
 	// 1: a Proletarian player whom no side wants, killed on an adventure map by a member of the Republic or the Insurrection, is an innocent (ARP_H9Ranks)
 	// 1: a Proletarian who struck first, or fought for a shove, is no innocent to whom he struck
 	p_Defence = register_cvar("arp_h9_selfdefence","1")
+	// 1: the first light blow at a bot or an NPC that is no enemy does nothing, a second one counts; the damage from which on the first counts too
+	p_Accident = register_cvar("arp_h9_accident","1")
+	p_AccMost = register_cvar("arp_h9_accident_most","60")
+	register_srvcmd("arp_h9_accident_told","CmdAccidentTold",-1,"<player> <npc entity> - msscript's word that a stray blow of his at one of its people did nothing (arp_h9_accident)")
 	p_AdvProle = register_cvar("arp_h9_adventure_prole_kills","0")
 	// 1: on an adventure map (a mining map too) the Republic is the law for the Proletarians: who kills one and is not of the Republic has arp_h9_wanted_civil with it
 	p_AdvStars = register_cvar("arp_h9_adventure_prole_stars","0")
@@ -627,6 +642,9 @@ public HurtBefore(id,inflictor,by,Float:damage,bits)
 		return HAM_SUPERCEDE
 	}
 
+	if(friend && accident(id,friend,inflictor,damage,bits))
+		return HAM_SUPERCEDE
+
 	if(!get_pcvar_num(p_On) || !g_Held[id])
 		return HAM_IGNORED
 
@@ -695,7 +713,85 @@ public SpawnAfter(id)
 		{
 			g_First[id][i] = false
 			g_First[i][id] = false
+			g_BumpAt[id][i] = g_BumpAt[i][id] = 0.0
+			g_MeantTo[id][i] = g_MeantTo[i][id] = 0.0
 		}
+
+// ACCIDENTS: whether this blow of by's at the bot id was none he meant, and does nothing
+bool:accident(id,by,inflictor,Float:damage,bits)
+{
+	if(!get_pcvar_num(p_Accident) || id == by || !is_user_bot(id) || is_user_bot(by) || (bits & DMG_BLAST) || (inflictor > MaxClients && inflictor != by)
+		|| damage > get_pcvar_float(p_AccMost) || !is_user_alive(id))
+		return false
+
+	new Float:now = get_gametime()
+	if(now < g_MeantTo[by][id])
+	{
+		g_MeantTo[by][id] = now + W_ACC_KEEP
+		return false
+	}
+	// it struck him first, or fights him, or they are enemies: he only fights
+	if(g_First[id][by] || roambot_asks("tsrp_roambots_onhim",id,by) || h9_mining_free(ARP_H9_SideOf(by),ARP_H9_SideOf(id)) || foes(by,id))
+		return false
+
+	new Float:since = now - g_BumpAt[by][id]
+	if(g_BumpAt[by][id] > 0.0 && since < W_ACC_BURST)
+		return true
+	if(g_BumpAt[by][id] > 0.0 && since < W_ACC_AGAIN)
+	{
+		g_MeantTo[by][id] = now + W_ACC_KEEP
+		return false
+	}
+
+	new name[33]
+	g_BumpAt[by][id] = now
+	get_user_name(id,name,32)
+	accident_told(by,name)
+	return true
+}
+
+accident_told(by,const name[])
+	client_print(by,print_chat,"[ARP] You hit %s by accident: it does not count. Hit again and it does.",name)
+
+public CmdAccidentTold()
+{
+	new arg[12],name[33]
+	read_argv(1,arg,11)
+	new by = str_to_num(arg)
+	read_argv(2,arg,11)
+	new npc = str_to_num(arg)
+	if(by < 1 || by > MaxClients || !is_user_connected(by) || npc <= MaxClients || !pev_valid(npc))
+		return PLUGIN_HANDLED
+	pev(npc,pev_noise2,name,32)
+	accident_told(by,name[0] ? name : "somebody")
+
+	return PLUGIN_HANDLED
+}
+
+// a yes or no of the roaming bots' plugin on a bot and a player; no without it
+bool:roambot_asks(const func[],bot,player)
+{
+	if(!runs("tsrp_roambots.amxx") || callfunc_begin(func,"tsrp_roambots.amxx") != 1)
+		return false
+	callfunc_push_int(bot)
+	callfunc_push_int(player)
+
+	return callfunc_end() > 0
+}
+
+// enemies by the marks' rule (ARP_FactionMarks), as the radar has it
+bool:foes(one,two)
+{
+	new a = ARP_H9_SideOf(one),b = ARP_H9_SideOf(two)
+	if(!runs("ARP_FactionMarks.amxx") || callfunc_begin("H9Marks_Hostile","ARP_FactionMarks.amxx") != 1)
+		return (a == ARP_H9_TEAM_MSR && b == ARP_H9_TEAM_INSURRECTION) || (a == ARP_H9_TEAM_INSURRECTION && b == ARP_H9_TEAM_MSR)
+	callfunc_push_int(one)
+	callfunc_push_int(two)
+	callfunc_push_int(a)
+	callfunc_push_int(b)
+
+	return callfunc_end() > 0
+}
 
 // whether by, who kills id, only defended himself: id struck first, or is a roaming bot that went for him because he shoved it
 bool:defended(by,id)
@@ -704,12 +800,7 @@ bool:defended(by,id)
 		return false
 	if(g_First[id][by])
 		return true
-	if(!is_user_bot(id) || !runs("tsrp_roambots.amxx") || callfunc_begin("tsrp_roambots_fights","tsrp_roambots.amxx") != 1)
-		return false
-	callfunc_push_int(id)
-	callfunc_push_int(by)
-
-	return callfunc_end() > 0
+	return is_user_bot(id) && roambot_asks("tsrp_roambots_fights",id,by)
 }
 
 // a player was struck by another: at most one a second counts. Nobody is blamed for striking one whom his own faction wants, as nobody is for killing him (EventDeath)
@@ -980,13 +1071,15 @@ bool:adventure_map()
 // ARP_H9Ranks (callfunc) hears of it while the bounties are still there
 rank_kill(by,id)
 {
+	// asked before the call is opened: innocent_kill asks tsrp_roambots by callfunc itself, and one opened inside another is never closed
+	new wanted = person(id) && bounty_of(id,ARP_H9_SideOf(by)) > 0 ? 1 : 0,innocent = innocent_kill(by,id)
 	if(!runs("ARP_H9Ranks.amxx") || callfunc_begin("H9Rank_Kill","ARP_H9Ranks.amxx") != 1)
 		return
 
 	callfunc_push_int(by)
 	callfunc_push_int(id)
-	callfunc_push_int(person(id) && bounty_of(id,ARP_H9_SideOf(by)) > 0)
-	callfunc_push_int(innocent_kill(by,id))
+	callfunc_push_int(wanted)
+	callfunc_push_int(innocent)
 	callfunc_end()
 }
 

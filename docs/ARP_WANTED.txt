@@ -92,6 +92,11 @@ lost, no unlawful kill, no stars, in a town and on an adventure map alike. So it
 it (SHOVING, below), from the shove on, though he had the first blow of the fight. A shove is no blow. Hitting somebody until he hits back is
 no defence. It lasts for the life of both. msscript's citizens and salesmen never fight, they run, so killing one costs as before.
 
+ACCIDENTS (arp_h9_accident 1). Your first light blow at somebody peaceful does nothing: a roaming bot, a citizen, a trader, a guard who is no enemy
+of yours and does not fight you. No harm, no fight, no bounty, and the chat tells you. Your next one at the same within a minute is meant and counts,
+and so does every one after it, until half a minute without any. What lands with the first (a shotgun's pellets) is part of it. An explosion
+and more than arp_h9_accident_most (60) damage at once count at once, and so does a thing thrown at a bot. Other players and enemies have nothing of this.
+
 So a Republic killer loses rank and gets no stars, an Insurrection killer gets both, and anyone else gets the stars alone. Neither rule is a
 town's: nothing of it waits for a siege, a town or its holder.
 
@@ -160,7 +165,7 @@ there. In a town a player-made faction holds no soldier stops anybody.
    does not help, and what else he may not have goes too. Nothing is fined twice.
  * What a patrol says is in the chat at once. With h9_tts_npcs 1 (h9_tts.cfg) it is spoken too, a line after the other; one that is out of
    date by then is not.
- * SHOVING (tsrp_roambots_shove). A bot you shove attacks you until one of you dies, when you are of another side than it, or when you are
+ * SHOVING (tsrp_roambots_shove). One shove only pushes a bot. A bot you shove again within a minute (tsrp_roambots_shoves 2) attacks you until one of you dies, when you are of another side than it, or when you are
    both Proletarians. A bot of your own faction is only pushed. Killing a Proletarian one that fights you for it costs no reputation and no
    stars (SELF-DEFENCE, section 1). Jumping about near a bot starts no fight: a jump kicks people only with an attack button held
    (h9_story_jumpkick 0).

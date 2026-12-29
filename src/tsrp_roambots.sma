@@ -591,6 +591,7 @@ new g_n_finished;
 #define RB_LAW_HALT 1
 #define RB_LAW_GO 2
 #define RB_LAW_CUFF 3
+new g_cv_shoves, Float:g_pushed_at[RB_SLOTS], g_pushed_by[RB_SLOTS]; // tsrp_roambots_shoves: who pushed it last, and when
 new g_cv_targets, g_cv_follow, g_cv_walkup, g_cv_shove, g_cv_halt, g_cv_halt_range, g_cv_halt_time, g_cv_halt_again, g_cv_seize, g_cv_seize_range;
 new g_target[RB_SLOTS];
 new bool:g_for_shove[RB_SLOTS]; // ... because he shoved it, and had not hurt it before (tsrp_roambots_fights)
@@ -964,6 +965,7 @@ public plugin_init()
 	g_cv_msr_name     = register_cvar("tsrp_roambots_msr_name",    "");
 	g_cv_ins_name     = register_cvar("tsrp_roambots_ins_name",    "");
 	g_cv_shove        = register_cvar("tsrp_roambots_shove",       "0");
+	g_cv_shoves = register_cvar("tsrp_roambots_shoves", "2"); // shoves of the same player within a minute until it attacks him; 1: the first
 	g_cv_halt         = register_cvar("tsrp_roambots_halt",        "0");
 	g_cv_halt_range   = register_cvar("tsrp_roambots_halt_range",  "220");
 	g_cv_halt_time    = register_cvar("tsrp_roambots_halt_time",   "5");
@@ -5810,12 +5812,27 @@ public tsrp_roambots_shoved(bot, player)
 		return 0;
 	}
 	new bool:already = g_target[bot] == player;
+	// one shove is only a push (tsrp_roambots_shoves 2): the same player's next one within a minute is an attack
+	new Float:now = get_gametime();
+	if (!already && get_pcvar_num(g_cv_shoves) > 1 && (g_pushed_by[bot] != get_user_userid(player) || now - g_pushed_at[bot] > 60.0))
+	{
+		g_pushed_by[bot] = get_user_userid(player);
+		g_pushed_at[bot] = now;
+		return 0;
+	}
+	g_pushed_by[bot] = 0;
 	target_set(bot, player);
 	if (!already)
 	{
 		g_for_shove[bot] = g_host_hurt[bot][player] <= 0.0;
 	}
 	return 1;
+}
+
+/// ARP_H9Wanted asks as a player strikes a bot (arp_h9_accident): whether it fights him already.
+public tsrp_roambots_onhim(bot, player)
+{
+	return g_active && bot >= 1 && bot <= g_maxplayers && player >= 1 && player <= g_maxplayers && (g_target[bot] == player || g_host_hurt[bot][player] > 0.0);
 }
 
 /// ARP_H9Wanted asks as a bot dies: whether it fought this player because he had shoved it, who had not hurt it before (arp_h9_selfdefence).
