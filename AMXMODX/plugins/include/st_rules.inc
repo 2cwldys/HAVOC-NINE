@@ -711,3 +711,20 @@ stock St_ScoreLeader(leader, tickets1, tickets2, by)
 	}
 	return leader;
 }
+
+/// What a side's zones count for the bleeding: the key zone (st_key_zone) counts for `weight` of them, so that two sides with as many zones each still
+/// have one that loses tickets. With no key zone, or a weight below 2, one is one.
+stock St_ZoneWeight(zones, bool:key, weight)
+{
+	if (key && weight > 1)
+	{
+		return zones + weight - 1;
+	}
+	return zones;
+}
+
+/// A player's place in the match's summary: a zone taken with him in it is worth two kills.
+stock St_SummaryPoints(kills, taken)
+{
+	return kills + taken * 2;
+}

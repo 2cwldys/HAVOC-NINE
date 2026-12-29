@@ -657,6 +657,11 @@ void H9Strategy_SetTopDown(bool on)
 	s_bTopDown = on;
 }
 
+void H9Strategy_SetKeyZone(int zone)
+{
+	s_m.keyZone = zone >= 1 && zone <= MAX_ZONES ? zone : 0;
+}
+
 const h9st::Model& H9Strategy_Model()
 {
 	return s_m;

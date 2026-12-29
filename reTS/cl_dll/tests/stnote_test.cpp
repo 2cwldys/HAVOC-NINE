@@ -3,6 +3,7 @@
 // the radar, the crosshair, the panels at the top right, the Strategy window and the commander's view, at 800x600 to 2560x1440.
 //   cl /std:c++17 /EHsc /I.. stnote_test.cpp && stnote_test.exe
 #include "../h9_stnote_calc.h"
+#include "../h9_stsum_v2.h"
 #include "../h9_stnote_draw.h"
 #include "../h9_commander_calc.h"
 
@@ -462,6 +463,21 @@ static void TestSides()
 	// a match won by tickets: after the two sides' own, or after the four's
 	const unsigned char by2[] = {OP_SIDES, 128, 0, 3, 4, 1, 1, 2, 1, 0x08, 0x07, 1, 0x2C, 0x01, 20, 0};
 	CHECK(ParseSides(by2, sizeof(by2), s) && s.score && s.left == 1800 && s.bleeds == 1 && s.tickets[1] == 300 && s.tickets[2] == 20 && s.commander[3] == 0 && s.running);
+	const unsigned char key[] = {OP_SIDES, 128, 0, 3, 4, 1, 1, 2, 1, 0x08, 0x07, 1, 0x2C, 0x01, 20, 0, 5};
+	CHECK(s.key == 0 && ParseSides(key, sizeof(key), s) && s.key == 5 && s.tickets[2] == 20 && s.left == 1800);
+	CHECK(ParseSides(by2, sizeof(by2), s) && s.key == 0);
+	{
+		// the match's summary: its head, then a side's best
+		h9stsum::Summary u;
+		const unsigned char early[] = {22, 1, 0};
+		CHECK(!h9stsum::Parse(early, sizeof(early), 5.0f, u)); // a side's best before the head
+		const unsigned char head[] = {22, 0, 2, 1, 1, 15, 0x5D, 0x06, 2, 0, 0, 3, 61, 0, 4, 5, 88, 0, 6, 70, 0, 2, 5, 7, 1, 3, 2, 24, 'w', 'h', 'y', 0};
+		CHECK(h9stsum::Parse(head, sizeof(head), 5.0f, u) && u.winner == 2 && u.own == 1 && u.score && u.secs == 1629 && u.side[2].tickets == 88 && u.side[2].kills == 70 && u.side[1].buildings == 4);
+		CHECK(u.me.kills == 7 && u.me.zones == 3 && u.place == 2 && u.of == 24 && 0 == strcmp(u.why, "why") && u.Shown(6.0f) && !u.Shown(20.5f) && !u.Shown(4.0f));
+		const unsigned char best[] = {22, 2, 2, 9, 1, 2, 0, 'A', 0, 8, 2, 1, 1, 'B', 'c', 0};
+		CHECK(h9stsum::Parse(best, sizeof(best), 5.0f, u) && u.n[2] == 2 && u.best[2][1].me && 0 == strcmp(u.best[2][1].name, "Bc") && u.n[1] == 0);
+		CHECK(!h9stsum::Parse(best, sizeof(best) - 1, 5.0f, u) && !h9stsum::Parse(head, sizeof(head) - 1, 5.0f, u) && u.winner == 2);
+	}
 	s.at = 10.0f;
 	CHECK(s.Left(10.0f) == 1800 && s.Left(15.5f) == 1795 && s.Left(5000.0f) == 0);
 	CHECK(!ParseSides(by2, sizeof(by2) - 1, s) && s.tickets[1] == 300);

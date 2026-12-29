@@ -28,6 +28,7 @@
 #include "h9_sthud_v2.h"       // OP_SHIELD
 #include "h9_stgoal_v2.h"      // his next goal and the hints
 #include "h9_vote_v2.h"
+#include "h9_stsum_v2.h"       // the match's summary
 #include "h9_force_v2.h"
 #include "h9_fullmap.h"
 #include "h9_farfire.h"
@@ -160,6 +161,7 @@ void CheckLevel()
 	s_kills.Clear();
 	s_goal = h9goal::Goal();
 	s_cards = h9goal::Cards();
+	H9StHud_SummaryGone();
 	s_bGoals = false;
 	s_bTabOpen = false;
 	s_flListUntil = -1.0f;
@@ -322,6 +324,12 @@ int MsgNote(const char* pszName, int iSize, void* pbuf)
 			s_feed.refused++;
 		return 1;
 	}
+	if (first == h9stsum::OP_SUMMARY)
+	{
+		if (!H9StHud_SummaryMsg(pbuf, iSize))
+			s_feed.refused++;
+		return 1;
+	}
 	if (first == h9sthud::OP_SHIELD)
 	{
 		if (!H9StHud_ShieldMsg(pbuf, iSize))
@@ -333,7 +341,7 @@ int MsgNote(const char* pszName, int iSize, void* pbuf)
 		if (!ParseSides(pbuf, iSize, s_sides))
 			s_feed.refused++;
 		else
-			s_sides.at = now;
+			s_sides.at = now, H9Strategy_SetKeyZone(s_sides.key);
 		return 1;
 	}
 	if (first == OP_PROGRESS)

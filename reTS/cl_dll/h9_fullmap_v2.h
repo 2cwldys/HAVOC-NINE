@@ -433,7 +433,7 @@ struct Painter
 					continue;
 				const bool taking = Taking(zn);
 				char t[40];
-				snprintf(t, sizeof(t), taking && zn.progress > 0 ? "%s  %d%%" : "%s", sc.names->Of(zn.letter), zn.progress);
+				snprintf(t, sizeof(t), taking && zn.progress > 0 ? "%s  %d%%" : (i == m.keyZone ? "%s  x2" : "%s"), sc.names->Of(zn.letter), zn.progress);
 				if (!t[0])
 					continue;
 				const float w = ui.TextW(t, cmdui::F_BODY_BOLD, 19) + ui.S(14), px = h9st::ClampF(x - w / 2, q.x + 2, q.x + q.s - w - 2);
@@ -567,6 +567,8 @@ struct Painter
 			if (!q.Has(x, y, ui.S(tab ? 16.0f : 24.0f)))
 				continue;
 			Diamond(x, y, ui.S(20 * z), cmdui::SideCol(zn.owner), zn.owner ? 80 : 30, fmaxf(1.5f, ui.S(2)));
+			if (i == sc.m->keyZone)
+				Diamond(x, y, ui.S(27 * z), cmdui::WARN, 0, fmaxf(1.5f, ui.S(2.5f)));
 			const char t[2] = {zn.letter, 0};
 			ui.Text(x, y, t, cmdui::F_DISPLAY, tab ? 14.0f : 18.0f, cmdui::TEXT, 255, cmdui::AL_CENTRE, 0, true, false);
 			if (Taking(zn))
@@ -745,6 +747,8 @@ struct Painter
 			const char* n = sc.names ? sc.names->Of(zn.letter) : "";
 			snprintf(t, sizeof(t), n[0] ? "Zone %c: %s" : "Zone %c", zn.letter, n);
 			title(t);
+			if (i == m.keyZone)
+				add("The key zone: it counts double.");
 			if (zn.base)
 				add(m.side ? (zn.base == m.side ? "Your home base." : "The enemy's home base.") : "A home base.");
 			if (!zn.owner)

@@ -235,6 +235,9 @@ native st_base_barracks(side);
 /** How near a side's base is to that end: 0 not near, 1 its truck is gone and only barracks keep it alive, 2 the last barracks fell and only the truck does. */
 native st_base_edge(side);
 
+/** The key zone of a match by tickets (st_key_zone, 13.0), which counts st_key_zone_weight times for the bleeding; 0 none. */
+native st_key_zone();
+
 /* ---- natives: the map's objects (zones, resource nodes) ------------------------------------ */
 
 /*
