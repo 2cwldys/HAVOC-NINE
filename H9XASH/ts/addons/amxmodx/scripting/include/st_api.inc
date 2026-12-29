@@ -232,6 +232,9 @@ native st_score_left();
 /** A side's finished barracks that stand: with none, and no command truck (st_truck_alive), its base is destroyed. */
 native st_base_barracks(side);
 
+/** How near a side's base is to that end: 0 not near, 1 its truck is gone and only barracks keep it alive, 2 the last barracks fell and only the truck does. */
+native st_base_edge(side);
+
 /* ---- natives: the map's objects (zones, resource nodes) ------------------------------------ */
 
 /*

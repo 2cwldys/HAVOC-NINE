@@ -603,18 +603,23 @@ stock bool:St_BaseLost(bool:truck_placed, bool:truck_alive, barracks)
 	return truck_placed && !truck_alive && barracks <= 0;
 }
 
-/// How near its base is to that: 0 not near, 1 the truck is gone and only barracks keep it alive, 2 the truck stands and no barracks does.
-stock St_BaseEdge(bool:truck_placed, bool:truck_alive, barracks)
+/// How near its base is to that: 0 not near, 1 the truck is gone and only barracks keep it alive, 2 the truck stands and no barracks does. A side that
+/// has not built its first barracks yet (had) is not near anything: the match has only begun.
+stock St_BaseEdge(bool:truck_placed, bool:truck_alive, barracks, bool:had)
 {
 	if (!truck_placed || (truck_alive && barracks > 0))
 	{
 		return 0;
 	}
-	if (truck_alive)
+	if (!truck_alive)
+	{
+		return 1;
+	}
+	if (had)
 	{
 		return 2;
 	}
-	return 1;
+	return 0;
 }
 
 /// Who has won when sides fall out (out[side], sides 1 to n): the one side left, 0 while two or more are left, -1 when none is (settled by St_ScoreBetter).

@@ -49,7 +49,7 @@ test("the base is destroyed when the truck and every finished barracks are gone,
   assert.equal(R.St_BaseLost(true, false, 1), false, "a barracks brings them back");
   assert.equal(R.St_BaseLost(true, true, 0), false, "the truck can build a new one");
   assert.equal(R.St_BaseLost(false, false, 0), false, "no truck was ever placed: before the base stands");
-  assert.deepEqual([[true, true, 1], [true, false, 2], [true, false, 1], [true, true, 0], [false, false, 0]].map((a) => R.St_BaseEdge(...a)), [0, 1, 1, 2, 0]);
+  assert.deepEqual([[true, true, 1, true], [true, false, 2, true], [true, false, 1, true], [true, true, 0, true], [true, true, 0, false], [false, false, 0, false]].map((a) => R.St_BaseEdge(...a)), [0, 1, 1, 2, 0, 0]);
 });
 
 test("the last side in wins; out together, or at the time limit: tickets, zones, value, else a draw", () => {

@@ -1963,7 +1963,7 @@ bool:by_tickets()
 /// By tickets: whether that enemy's base is one step from its end, his truck gone or no barracks left. Both sides are told so, whoever sees it.
 bool:foe_falls(foe)
 {
-	return by_tickets() && (!st_truck_alive(foe) || st_base_barracks(foe) < 1);
+	return by_tickets() && st_base_edge(foe) != 0;
 }
 
 sense_assets(side, Float:now)

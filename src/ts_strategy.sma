@@ -254,6 +254,7 @@ new g_score_total, g_score_left;          // seconds: st_match_time, and what is
 new Float:g_line_next;                    // when the match bar's line is said again (score_line)
 new g_score_lead, Float:g_lead_told;      // who leads, and when that was last said
 new bool:g_bled[ST_SIDES + 1], Float:g_bled_told[ST_SIDES + 1], g_bled_for[ST_SIDES + 1];   // the bleeding last said to the side; how long it has been otherwise
+new bool:g_had_barracks[ST_SIDES + 1];    // it has had one in this match
 new g_edge[ST_SIDES + 1], g_edge_for[ST_SIDES + 1];   // how near its base is to the end, as last said (score_edge)
 new Float:g_edge_told[ST_SIDES + 1];
 #define ST_BLEED_SETTLES  4               // seconds a change of the bleeding lasts before it is said: a zone in the balance goes to and fro
@@ -415,6 +416,7 @@ public plugin_natives()
 	register_native("st_score_bleed",       "nat_score_bleed");
 	register_native("st_score_left",        "nat_score_left");
 	register_native("st_base_barracks",     "nat_base_barracks");
+	register_native("st_base_edge",         "nat_base_edge");
 	register_native("st_zone_register",     "nat_zone_register");
 	register_native("st_zone_report",       "nat_zone_report");
 	register_native("st_zone_owner",        "nat_zone_owner");
@@ -3573,6 +3575,7 @@ score_begin()
 		g_score_debt[s] = g_score_rate[s] = 0;
 		g_out[s] = false;
 		g_bled[s] = false;
+		g_had_barracks[s] = false;
 		g_bled_told[s] = g_edge_told[s] = 0.0;
 		g_bled_for[s] = g_edge[s] = g_edge_for[s] = 0;
 	}
@@ -3642,8 +3645,9 @@ score_tick(Float:now)
 		{
 			continue;
 		}
-		new why = 0;
-		if (St_BaseLost(g_truck_placed[s], g_truck_alive[s], barracks_up(s)))
+		new why = 0, n = barracks_up(s);
+		g_had_barracks[s] = g_had_barracks[s] || n > 0;
+		if (St_BaseLost(g_truck_placed[s], g_truck_alive[s], n))
 		{
 			why = ST_WIN_BASE;
 		}
@@ -3772,7 +3776,7 @@ score_bleeding(side, Float:now)
 /// A side's base one step from the end: the truck gone, or no barracks. Said to both sides as it comes to that, and to the side again while enemies stand there.
 score_edge(side, Float:now)
 {
-	new n = barracks_up(side), how = St_BaseEdge(g_truck_placed[side], g_truck_alive[side], n);
+	new n = barracks_up(side), how = St_BaseEdge(g_truck_placed[side], g_truck_alive[side], n, g_had_barracks[side]);
 	new edge = how == 1 ? 100 + n : how * 100;   // 100 and the barracks left, or 200
 	if (edge != g_edge[side])
 	{
@@ -6525,6 +6529,12 @@ public nat_base_barracks(plugin, params)
 {
 	new side = get_param(1);
 	return valid_side(side) ? barracks_up(side) : 0;
+}
+
+public nat_base_edge(plugin, params)
+{
+	new side = get_param(1);
+	return valid_side(side) ? St_BaseEdge(g_truck_placed[side], g_truck_alive[side], barracks_up(side), g_had_barracks[side]) : 0;
 }
 
 public nat_tickets_get(plugin, params)
