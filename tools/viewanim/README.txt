@@ -66,7 +66,7 @@ WHAT WAS LEARNT ON THE HALCYON (it holds for all)
   - A hand that comes back from the far side of a half turn flips the forearm over in one frame (judge says so): give a key between,
     turned the way it should go.
   - cut.mjs that says CUT in every frame, the idle too: look at the model before the clip. A prism (blocks.py) whose bevel is half its thickness
-    or more comes out inside out, and is drawn as a hole. Warden, Meridian, Breaker and Monsoon had one each; the bevel must be under half.
+    or more comes out inside out, and is drawn as a hole. Warden, Breaker and Monsoon had one each; the bevel must be under half.
   - A belt that a shot feeds: move every round to the next one's place, then put it back between two frames, where it looks the same.
   - The client blends 0.2 s between two sequences, so short ones that follow each other (the Breaker's shot, rack and inserts, 0.2 to 0.3 s)
     show about half of a key at 0.1 s: key them twice as long, and look at them blended.
