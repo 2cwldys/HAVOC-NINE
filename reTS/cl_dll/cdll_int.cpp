@@ -310,6 +310,8 @@ void DLLEXPORT HUD_Frame(double time)
 		extern void H9Snd_Frame();
 		if (h9InGame)
 			H9Snd_Frame(); // H9: bubbles behind grenades sinking in water (h9_watersounds.cpp, cl_h9_watertrails)
+		extern void H9Mix_Frame();
+		H9Mix_Frame(); // H9 Strategy: the mix, on its maps (h9_stmix.cpp)
 		extern void H9Far_Frame();
 		if (h9InGame)
 			H9Far_Frame(); // H9 Strategy: the far reports that have arrived (h9_farfire.cpp)
