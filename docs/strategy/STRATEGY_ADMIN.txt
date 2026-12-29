@@ -69,7 +69,7 @@ Where each setting lives, from lowest to highest priority:
   configs\strategy\<map>.ini         one map's bases, nodes and zones, overriding the map's own entities
 Note: build.bat copies configs\ts_strategy.cfg over the one in the game's configs folder on every build: edit the SOURCE copy.
 
-Rustwater's mapconfig changes: no round clock (tsm_roundtime 0, st_timelimit 0), respawns on and paid in credits, 2500 starting
+Rustwater's mapconfig changes: no round clock (tsm_roundtime 0; st_match_time is the match's clock), respawns on and paid in credits, 2500 starting
 credits (st_start_credits), barricade reach 2600, a sandstorm every 15 minutes for 4, and the bots of st_bots (63, one slot left to join).
 
 
@@ -235,7 +235,9 @@ ZONES AND WINNING
   st_zone_radius 512, st_zone_time 30, st_zone_speedup 0.5, st_zone_maxcap 6, st_zone_links 1, st_zone_score 5
   st_zone_soldiers 1 (AI soldiers of a side capture too)
   st_neutral_defenders 6, st_neutral_gun "ak47 m16 aug m4", st_neutral_kind soldiers (soldiers | mutants | mixed), st_neutral_respawn 0, st_neutral_model
-  Goals: st_win_nodes 1, st_win_truck 1, st_win_zones 1, st_win_buildings 1, st_win_hold 60, st_timelimit 0 (minutes)
+  st_win_mode 1 (by tickets; 0 total victory): st_match_tickets 60, st_match_tickets_perplayer 3, st_match_death 1,
+  st_match_bleed 2 (a minute for each zone behind), st_match_bleed_after 180 seconds, st_match_time 30 minutes
+  Total victory only (st_win_mode 0): st_win_nodes 1, st_win_truck 1, st_win_zones 1, st_win_buildings 1, st_win_hold 60, st_timelimit 0 (minutes)
 
 AI, MUTANTS AND THE SCREEN
   st_units 1, st_select_max 32, st_order_timeout 180, st_ai_leash 600, st_ai_drivers 8, h9_veh_ai_gunner 1
@@ -249,8 +251,9 @@ AI, MUTANTS AND THE SCREEN
 Client cvars (each player's): cl_h9_st_ui (the new look), cl_h9_st_uiscale, cl_h9_st_markers, cl_h9_st_radar, cl_h9_st_radar_range, cl_h9_teamchat_global, cl_h9_st_cam_*,
 cl_h9_sttab, cl_h9_veh_chase, cl_h9_heli_chase, cl_h9_veh_predict, cl_h9_veh_lerp.
 
-Choose a win condition for your crowd. All four goals together make a long match (90 minutes to 3 hours between even sides).
-Public servers should consider st_timelimit about 120. Switching goals off shortens it: st_win_nodes 0 and st_win_zones 0 make
+Choose a win condition for your crowd. By tickets (st_win_mode 1, the default) a match ends within st_match_time minutes; more
+tickets, or a smaller st_match_bleed, make it longer. The four goals of st_win_mode 0 together make a long match (90 minutes to 3
+hours between even sides): public servers should consider st_timelimit about 120 with it. Switching goals off shortens it: st_win_nodes 0 and st_win_zones 0 make
 it "destroy the truck and every building".
 
 
@@ -266,6 +269,7 @@ Strategy status and control
   amx_st_ai_match [n] [economy] [min]    AI against AI, n matches with nobody on the server, income times economy, a draw after so many
                                          minutes; "stop" ends it. Log and summaries: logs\st_ai. Two free slots are needed (ADMIN_CFG)
   amx_st_credits <1|2> <amount>          add credits to a pool (negative takes away), for tests
+  amx_st_score <1|2> <amount>            add match tickets (negative takes away; st_win_mode 1), for tests
   amx_st_end <0|1|2>                     end the match now; that side wins, 0 a draw
   amx_st_research <1|2> <item 1-20|all> [1|0]   mark research finished or not
   amx_st_kit [player]                    kits, research, class time, spawn pick

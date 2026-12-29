@@ -324,8 +324,9 @@ RADAR, MARKERS, DOTS AND PINGS
    like arrive as HUD lines and chat lines today. Most also show as popups under the radar, three at a time (cl_h9_st_notices 0 turns
    the popups off).
 
-The HUD strip at the top shows the zone letters in their holders' colours, credits, net income a minute and refineries
-paying ("2,840 cr +612/min Ref 4/5"), the goals line, "CMDR <name>", a clock if the server set a time limit, and any vote.
+The bar at the top shows both sides' TICKETS in large figures (red and beating: that side is losing some because it holds
+fewer zones), the zone letters in their holders' colours, and the time left. Run the enemy out of tickets, or destroy their
+command truck and every barracks. Dying costs your side a ticket, so a live soldier in a zone is worth more than a dead hero.
 
 
 THE COMMANDER AND YOU

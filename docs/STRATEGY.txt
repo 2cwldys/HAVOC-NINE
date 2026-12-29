@@ -60,9 +60,10 @@ pools and a dry riverbed. Each side has:
   * vehicles bought by the commander: buggies, APCs, tanks, artillery, the Mech walker and two helicopters.
 
 The map is split into CONTROL ZONES, which are taken by standing in them, as in Assault. Nodes sit inside
-zones. A match has no clock by default. It ends in TOTAL VICTORY when one side has met EVERY enabled goal
-at once (SETTLED, section 13): every node refined and held, the enemy truck destroyed, every zone held,
-and every enemy building gone. Expect long matches (13.3).
+zones. A match is won BY TICKETS (st_win_mode 1, section 13.0): a side loses when its match tickets run out,
+or at once when its base (the command truck and every barracks) is destroyed; after 30 minutes the side with
+more tickets wins. With st_win_mode 0 it ends in TOTAL VICTORY when one side has met EVERY enabled goal
+at once (SETTLED, section 13.1), with no clock, in 90 minutes to 3 hours (13.3).
 
 Players: 64 slots by default (both sides together), up to 128 once the 128-slot test passes
 (docs\PLAYER_LIMIT_128.txt). Bots and msscript soldiers fill the slots the humans leave.
@@ -145,7 +146,10 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * The win conditions are checked once a second (section 13).
 
 2.5 END
-  * The winner is shown with how the match was won:
+  * By tickets (13.0) the winner is shown with the reason and both sides' tickets: "<SIDE> WINS: the other side
+    ran out of tickets (142 to 0)", "... the other side's base is destroyed (tickets 142 to 88)", "... time is
+    up, 142 tickets to 88", or "A draw: ..."; the match bar counts "<SIDE> WINS ON TICKETS -- MATCH ENDS IN 12"
+    (BY THEIR BASE, ON TIME). By total victory (13.1) it is shown with how the match was won:
       - all four goals on and met: "TOTAL VICTORY -- <SIDE> HOLDS THE WASTELAND";
       - some goals switched off: "<SIDE> WINS -- <the goals that were on, e.g. TRUCK, BUILDINGS>";
       - at the time limit: "<SIDE> WINS ON TIME -- <the tie-break that decided it>" (13.2), or "DRAW";
@@ -241,7 +245,7 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     vote.
   * DISCONNECTING, or moving to spectators or the other side, removes him at once and starts a replacement
     vote.
-  * TRUCK DESTROYED. With st_win_truck 1 the match ends (section 13). With st_win_truck 0 he stays
+  * TRUCK DESTROYED. By tickets the side loses once its barracks are gone too (13.0). With st_win_truck 0 he stays
     commander, but has no powers until a new truck is bought and deployed (8.8).
 
 3.6 Voting out the commander: the MUTINY vote (SETTLED: a majority of the side's humans removes him)
@@ -1040,7 +1044,9 @@ guesses.
     driver from his seat) or standing within st_truck_deploy_reach (300) units of it, never from across the
     map (the Strategy window's and the menus' Deploy refuse him: "Go to the command truck first").
   * DESTROYED:
-      - With st_win_truck 1 (the default), the side loses (section 13).
+      - By tickets (st_win_mode 1) the side fights on without building, and has lost once it has no finished
+        barracks either (13.0).
+      - By total victory, with st_win_truck 1 (the default), one of the enemy's goals is met for good (13.1).
       - With st_win_truck 0, the side can buy a new one at a finished Vehicle Factory for
         st_truck_rebuild_cost (2000) credits, taking st_truck_rebuild_time (120) seconds. The commander
         cannot spend from the pool while he has no truck, so this one purchase is the exception: he can
@@ -2792,7 +2798,48 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
 13. WINNING
 -----------
 
-13.1 Total victory: EVERY enabled goal at once (SETTLED)
+13.0 By tickets (st_win_mode 1, what ts_strategy.cfg sets; ts_strategy.sma score_*, include\st_rules.inc St_Score*)
+  In one line, as the match says it: "Run them out of tickets, or destroy their command truck and every barracks."
+  * MATCH TICKETS. Both sides begin with the same number: st_match_tickets (60) and st_match_tickets_perplayer (3)
+    for each player of the fuller side, bots too (32 a side: 156), counted at the countdown and until 90 seconds of
+    play, since people still come in then: whoever comes raises both sides alike. From then on they only go down:
+      - every death of a player or bot in play costs st_match_death (1), however he died; AI soldiers cost none;
+      - from st_match_bleed_after (180) seconds of play a side that holds fewer zones than the other BLEEDS
+        st_match_bleed (2) a minute for each zone it is behind (3 zones to 6: 6 a minute).
+    A side with none left has lost.
+  * They are a score and nothing else. Credits, refineries, the respawn's price and st_respawn_mode work as before
+    under both rules; in st_respawn_mode tickets a side has its respawn tickets (4.4) as well, which zones and
+    refineries add to. The match tickets are kept apart from those because a pool with an income can stand still
+    for ever, and then the match has no end.
+  * THE BASE. A side whose command truck is destroyed AND which has no finished barracks left has lost at once. Why
+    these two: without the truck a side can place nothing (3.3, 8.8), and without a barracks nobody of it comes
+    back (11.0). One of the two alone can be made good (the truck builds a barracks, a barracks sends people to
+    fight on); with both gone nothing can, so the match is over in fact and the rule only says so. A forward
+    barracks counts, a frame does not, and no other building matters: labs, factories and refineries are worth
+    destroying for what they do.
+  * THE CLOCK. After st_match_time (30; 0 none) minutes of play: more match tickets, then more zones, then more value
+    in buildings standing, else a draw. st_timelimit, the goals and st_win_hold belong to 13.1 and are not read.
+  * Both sides out in the same second: the same order decides.
+  * THREE AND FOUR SIDES. Each has its tickets; all but the side with the most zones bleed. A side that is out
+    respawns nobody any more (the match bar strikes it through) and the last one in wins.
+  * WHAT IS SAID (st_notify): at the countdown what a ticket is, at the start how to win; to a side when it begins
+    to bleed and when that ends, at most once a minute; when the lead changes hands (by a twentieth of the start,
+    once a minute at the most); at 100, 50 and 20 tickets, to both sides; when the truck or the last barracks falls,
+    to both sides, and while enemies stand at the last thing that keeps a base alive every 45 seconds; at 10, 5 and
+    1 minutes left; and at the end why. The server's log has the same lines ("[STRATEGY] score: ...").
+  * THE SCREEN. The match bar at the top (h9_sthud_v2.h) has each side's tickets in large figures where total victory has the
+    zones it holds, red and beating while it bleeds, and what is left of the clock under the zones. They come at the end
+    of H9StNote op 6 (SIDES): where two play byte 2, then byte 1, short seconds left (-1 no limit), byte the sides
+    that bleed (1 side 1, 2 side 2, 4, 8), and a short a side. An older game stops reading before them. A spectator and a
+    game without the H9 look read them in the match mode's line ("TICKETS MSR 142 - 120 INS, 12 MIN LEFT").
+  * THE AI COMMANDER (st_aicmdr; include\st_aiplan.inc StAp_Score*) goes for zones while it holds fewer than the enemy or as
+    many; sees an enemy at its last barracks, or at its truck when it has no barracks, as a greater threat; prefers the truck
+    and the barracks to every other building; goes all in when one of the two has fallen; and, far behind on tickets
+    or behind as the time runs out, goes for the base, the one way left to win.
+  * .forfeit, amx_st_end, mutiny, spectators and ranking work as under 13.1. amx_st_status prints the score, amx_st_score
+    <side> <amount> changes it for a test. Natives: st_win_rules, st_score, st_score_bleed, st_score_left, st_base_barracks, st_base_edge.
+
+13.1 Total victory (st_win_mode 0): EVERY enabled goal at once (SETTLED)
   A side wins when it has met ALL of the goals that are switched on, at the same time. Each goal is a cvar,
   and all four are on by default. A goal that is switched off does not count. With all four on, the win
   is TOTAL VICTORY. The goals are checked once a second.
@@ -2825,7 +2872,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
       - Tickets mode only: st_win_wipe (0). With it on, a side at 0 tickets with nobody alive outside the
         truck loses at once, whatever the goals say. It is never used in credits or free mode.
 
-13.2 Optional time limit
+13.2 Optional time limit (st_win_mode 0)
   * st_timelimit (0) is in minutes. 0 means no limit, the default.
   * When the time runs out, the tie-break is, in order:
       1. more enabled goals met at that moment;
@@ -2836,6 +2883,12 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * The HUD shows the clock only when a limit is set.
 
 13.3 How long a match will take -- an honest note
+  * By tickets (st_win_mode 1): st_match_time is the ceiling. Measured with AI commanders and 24 and 23 bots a side on
+    Rustwater (2026-12-29): 132 tickets a side, two changes of the lead, won on tickets after 27:00 with 15 to 0. The deaths
+    are 1 to 2 a minute a side in the first ten minutes and 4 to 6 later, so few tickets go early. With the older rules the
+    same sides stood at 4 zones to 4 after 20 minutes, no goal of either near. People die at another pace than bots:
+    st_match_tickets_perplayer is the number to change after the first evenings.
+  By total victory (st_win_mode 0):
   * Total victory means taking everything: every zone, every node, both bases levelled and the truck
     dead. With two even sides of 32 on a 16,000 to 24,000 unit map, expect 90 minutes to 3 hours.
   * A clearly stronger side should finish in 30 to 60 minutes, because the barracks cut-off makes a
@@ -3142,9 +3195,10 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   It shows, in order:
   * the zone letters in their holders' colours;
   * credits, net income a minute and refineries (4.6), plus tickets in tickets mode;
-  * the goals line (13.1), for both sides;
+  * by tickets (13.0): each side's match tickets and the time left;
+  * the goals line (13.1), for both sides (st_win_mode 0);
   * "CMDR <name>" ("CMDR --" when the chair is empty);
-  * the clock, only when st_timelimit is set;
+  * the clock: by tickets the time left, else how long the match has run;
   * the vote or mutiny bar while one runs.
   WHAT HE CARRIES (client.dll h9_sthud_v2.h DrawCarried): while the weapon bar is shut a row of the carried weapons' pictures stands
   over the weapon's box at the bottom right, in the bar's order with the columns' keys, a line of the clip under a gun, red when it is
@@ -4263,6 +4317,14 @@ countdown.
   st_win_wipe                  0      1: a side at 0 tickets with nobody alive loses at once          live
 
 18.9 Winning
+  st_win_mode                  1      1 by tickets (13.0), 0 total victory (13.1); the plugin's own is 0  next
+  st_match_tickets             60     match tickets each side begins with                              next
+  st_match_tickets_perplayer   3      plus this for each player of the fuller side                     next
+  st_match_death               1      match tickets a death costs                                      live
+  st_match_bleed               2      match tickets a minute lost for each zone behind                 live
+  st_match_bleed_after         180    seconds of play before that begins                               live
+  st_match_time                30     minutes, then more tickets wins; 0 = no limit                    next
+  The rest is read with st_win_mode 0 only.
   (SETTLED: a side must meet ALL the goals that are on, at once; a goal set to 0 does not count)
   st_win_nodes                 1      goal: every node refined by the side and held                   live
   st_win_truck                 1      goal: the enemy truck destroyed                                 live
@@ -4554,7 +4616,7 @@ loads if it can.
   Answered by the owner (SETTLED, and written into the sheet):
   Q3  The engineer's sentry stays, as Strategy's own copy of the match mode's turret: the Engineer's kits,
       E to repair, pick up or scrap (5.1, 2026-12-21).
-  Q1  Win rule: a side must meet ALL enabled goals at once, which is total victory with all four on (13).
+  Q1  Win rule (now st_win_mode 0; 13.0 has the tickets rules that ship): a side must meet ALL enabled goals at once, which is total victory with all four on (13).
   Q2  Respawns cost credits from the commander's pool (st_respawn_mode credits). Tickets and free stay
       as options (4.4, 11.4).
   Q5  The commander buys every vehicle. Players' requests are approved in one click (8.2).
