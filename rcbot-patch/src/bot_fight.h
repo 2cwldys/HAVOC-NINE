@@ -135,8 +135,8 @@ namespace fight
 	// A bot pulled the trigger as soon as it had an enemy, its view still on the way to him. Measured in matches on h9_st_rustwater: half of the rounds
 	// left 1.5 to 11 degrees beside a man who takes up one, and beside a running player always behind him (8 degrees in the middle), because the view
 	// went a share of the way every frame, a twelfth, however long the frame was.
-	constexpr float SETTLE_SPARE = 10.0f;    // units beside him that still count as on him
-	constexpr float SETTLE_LEAST = 0.7f, SETTLE_WIDEST = 14.0f;   // degrees
+	constexpr float SETTLE_SPARE = 3.0f;     // units beside him that still count as on him (CHANGE 58: 10 let every second round go past him)
+	constexpr float SETTLE_LEAST = 0.4f, SETTLE_WIDEST = 14.0f;   // degrees
 	constexpr float FRAME_WAS = 0.01f;       // the frame the share a frame was made for
 	constexpr float LEAD_MOST = 0.2f;
 
@@ -164,6 +164,55 @@ namespace fight
 	{
 		return std::min(std::max(divisor - 1.0f, 0.0f) * FRAME_WAS, LEAD_MOST);
 	}
+
+	// ---- deliberate fire (CHANGE 58) ----
+	// Three rounds in four at soldiers behind sandbags went into the sandbags: seen by his head alone he was aimed at in the middle. And bots fired at
+	// 1000 units and more while they ran, their view always behind their own steps.
+	constexpr float HEAD_HALF = 5.0f;        // half as wide as what shows of a man over his cover
+	constexpr float CHEST = 0.11f;           // of his height over his middle: where he is widest
+	constexpr float HALT_FROM = 450.0f;      // from here on it stands to fire
+	constexpr float HALT_FOR = 2.4f, HALT_REST = 1.3f, HALT_HIT = 0.6f;
+	constexpr float REACH_MORE = 1.15f;      // it lets go of a man this much farther off than its gun fights
+	constexpr float BUILDING_NEAR = 500.0f;  // a building it was not sent for is worth a gun's rounds only from here
+	constexpr float SHORT_OF = 40.0f;        // rounds that end so much before him do not meet him
+
+	// How much of its aiming error is left after so long with him in sight.
+	inline float steadies(const float seenFor)
+	{
+		return std::min(std::max(1.15f - 0.4f * seenFor, 0.45f), 1.15f);
+	}
+
+	// Stands to fire, goes on for a moment, stands again; hit while it stands it goes on sooner.
+	struct Halt
+	{
+		float from = 0.0f, until = 0.0f, rest = 0.0f;
+
+		bool step(const bool want, const bool hit, const float now)
+		{
+			if (until > now + HALT_FOR + 1.0f || rest > now + HALT_FOR + HALT_REST + 1.0f)
+				*this = Halt();              // a new map's clock
+
+			if (now < until)
+			{
+				if (hit && until > now + HALT_HIT)
+				{
+					until = now + HALT_HIT;
+					rest = until + HALT_REST;
+				}
+				if (!want)
+					until = now;
+				return want;
+			}
+
+			if (!want || now < rest)
+				return false;
+
+			from = now;
+			until = now + HALT_FOR;
+			rest = until + HALT_REST;
+			return true;
+		}
+	};
 
 	// ---- how far a gun fights ----
 	// On Strategy's wide maps a bot saw a man 4000 units off, stopped and fired at him with whatever it held. From farther than this it goes on with its
@@ -230,6 +279,8 @@ namespace fight
 		float turnTo = 0.0f;                  // it looks where it was hit from until then
 		float from[3] = {};
 		float health = 0.0f;
+		Halt halt;                            // CHANGE 58
+		float halted = 0.0f;                  // its health when it last looked whether to stand
 	};
 }
 #endif

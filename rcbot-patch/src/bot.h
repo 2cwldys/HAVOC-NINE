@@ -64,6 +64,7 @@
 #include "bot_frag.h"
 #include "bot_cover.h"
 #include "bot_fight.h"
+#include "bot_detour.h"
 #include "bot_client.h"
 #include "megahal.h"
 #include "bot_ga.h"
@@ -3292,13 +3293,24 @@ public:
 	bool BurstHold(float fDist);
 	bool AimSettled(float fDist);   // CHANGE 57: its view is on what it fights
 	bool StratAims() const;
+	Vector StratAimAt(const edict_t* pEnemy, float fLead);   // CHANGE 58: what shows of him, led by his way and its own
+	void FireMove();                        // CHANGE 58: it stands to fire, and fires only what can meet its enemy
+	bool FireLine(const edict_t* pEnemy, float fDist) const;
 	Vector m_vStratAim = Vector(0, 0, 0);   // where it aims
+	Vector m_vStratErr = Vector(0, 0, 0);   // its hand's error: -1 to 1 each way
+	float m_fStratErr = 0.0f;               // the next one from then
+	bool m_bStratHead = false;              // only his head shows
 	float m_fStratAimed = 0.0f;             // and when it last turned to it
 	void FightThink();
 	void DodgeThink();
 	void DodgeMove();
 
 	fight::State m_Fight;
+
+	// Round what was built in the way on Strategy's maps (rcbot-patch CHANGE 58, bot.cpp, DETOURS; bot_detour.h has the rule)
+	Vector Detour(const Vector& vTo);
+
+	detour::State m_Detour;
 
 	// Objective play (rcbot-patch CHANGE 11, bot.cpp, BOT OBJECTIVES): while tsm_bot_objectives is 1 on a map that
 	// ts_assault, ts_uplink or ts_ctf runs, a bot goes to the capture points, fetches and carries the uplink and the

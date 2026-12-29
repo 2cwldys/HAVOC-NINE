@@ -71,7 +71,17 @@ extern "C" int run()
 	is(!fight::worthRounds(1201.0f, false) && !fight::worthRounds(3500.0f, false), "none far off with a gun");
 	is(fight::worthRounds(3500.0f, true), "a rocket goes farther");
 	// the aim: on him before a shot, and as fast at 12 frames a second as at 100
-	is(fight::settleWithin(16.0f, 1000.0f) > 1.3f && fight::settleWithin(16.0f, 1000.0f) < 1.6f, "a man at 1000 units: a degree and a half");
+	is(fight::settleWithin(16.0f, 1000.0f) > 0.9f && fight::settleWithin(16.0f, 1000.0f) < 1.2f, "a man at 1000 units: a degree");
+	is(fight::settleWithin(fight::HEAD_HALF, 1000.0f) < 0.6f, "a head over a wall: half a degree");
+	is(fight::steadies(0.0f) > 1.1f && fight::steadies(1.0f) < 0.8f && fight::steadies(60.0f) > 0.4f, "its hand gets steadier, never quite still");
+	{
+		fight::Halt h;
+		is(!h.step(false, false, 10.0f) && h.step(true, false, 10.1f) && h.step(true, false, 12.0f), "it stands to fire");
+		is(!h.step(true, false, 12.6f) && !h.step(true, false, 13.5f) && h.step(true, false, 14.0f), "goes on a little, stands again");
+		is(h.step(true, true, 14.5f) && h.step(true, false, 15.0f) && !h.step(true, false, 15.2f), "hit: it goes on sooner");
+		is(!h.step(false, false, 20.0f) && h.step(true, false, 20.1f) && !h.step(false, false, 20.2f), "nobody there any more: it goes on at once");
+		is(h.step(true, false, 1.0f), "a new map's clock");
+	}
 	is(fight::settleWithin(16.0f, 40.0f) == fight::SETTLE_WIDEST && fight::settleWithin(16.0f, 8000.0f) == fight::SETTLE_LEAST, "within bounds");
 	for (const float d : { 2.0f, 7.5f, 12.0f })
 	{
