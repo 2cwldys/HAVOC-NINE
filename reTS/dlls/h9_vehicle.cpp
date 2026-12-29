@@ -2189,6 +2189,16 @@ static CH9Vehicle* RiddenBy(CBaseEntity* pEntity)
 
 bool H9Veh_Rides(CBaseEntity* pEntity) { return RiddenBy(pEntity) != NULL; }
 
+int H9Veh_Kind(CBaseEntity* pEntity)
+{
+	for (int i = 0; pEntity && i < s_nVehList; i++)
+	{
+		if (static_cast<CBaseEntity*>(s_vehList[i]) == pEntity)
+			return static_cast<CH9Vehicle*>(pEntity)->Kind() == TYPE_TANK ? 2 : 1;
+	}
+	return 0;
+}
+
 // Whoever watches a man in a vehicle follows the vehicle: the man himself is hidden, so his place is not sent. H9VehSpec: the vehicle (0: his
 // target sits in none), its type and the seat, and the way the target looks, twenty times a second.
 void H9Veh_Spectate(CBasePlayer* pPlayer)

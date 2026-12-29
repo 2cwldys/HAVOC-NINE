@@ -2282,7 +2282,7 @@ guesses.
   * Both are taken at the side's Armory (E on it, or st_take_satchel / st_take_rocket beside it), paid from the pool, never into the
     respawn reserve. No research, any class. Lost at death.
   * CLASS KIT, free, at every spawn and class change, once a life: a Combat Engineer has st_satchel_kit (1) satchels; a Heavy has
-    the light launcher with 1 rocket loaded and 1 spare (st_rocket_light_kit 1), or, once Anti-Armour Rockets is researched, the
+    the light launcher with 1 rocket loaded and 2 spare (st_rocket_light_kit 1, st_rocket_light_kit_spare 2), or, once Anti-Armour Rockets is researched, the
     four-rocket launcher with 4 spare in its place, never both. A second satchel and the light launcher's full spares are bought at
     the Armory, as is either by a man of any other class. No item while st_satchel / st_rocket_light is 0. A re-arm at the Armory
     gives the launcher again (as it refills every gun). A bot Engineer carries his satchel unseen and sticks it on an enemy vehicle
@@ -2292,7 +2292,10 @@ guesses.
     within 96 units, else throws it a short way. Off after 12 s, or at st_satchel_fire. 700 to a vehicle, 400 to a building, 200 to men
     close by. It beeps and blinks; the crew is told, bots aboard get out (not from the air). An enemy Combat Engineer takes it off with
     st_satchel (3 s). The kill feed says "Satchel". Own side's: only with st_vehicle_ff 1.
-  * LIGHT ROCKET (st_rocket_light 1): 100 credits, one loaded and 2 spare, 400 a rocket, 8 s to reload, filled for 40, no lock-on.
+  * LIGHT ROCKET (st_rocket_light 1): 100 credits, one loaded and 2 spare, 500 a rocket, 8 s to reload, filled for 40, no lock-on.
+    A vehicle it strikes takes the 500 whole (before 29 Dec 2026: 400 less what the blast loses to the vehicle's middle, about 350 on an
+    armoured carrier): a carrier dies to 3 from a side or behind and 4 from the front, so a Heavy's three can stop one. A tank takes
+    st_rocket_light_tank (400) by the distance, as before.
     Offered only while mp.dll has the cvar h9_rocket_light_has; the command "h9_rocket_light <player> <0|1>" gives him the launcher (1 again fills
     it, 0 takes it). It is never dropped, and not given beside the big launcher or a Barrett, whose rounds it shares.
   * IN THE HAND (weapon 51 of mp.dll and client.dll, group 1 of the weapon bar): a carried satchel is a weapon of its own. Attack

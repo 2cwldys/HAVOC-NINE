@@ -132,6 +132,23 @@ static void TestDamage()
 	Expect(HitFacing(Make(0.2f, 0, 1), false) == FACE_FRONT, "a bullet from high ahead is not splash: by its yaw");
 	Expect(HitFacing(Make(0, 0, 1), false) == FACE_REAR && HitFacing(Make(0, 0, -1), true) == FACE_REAR, "straight up or down: the rear");
 
+	{	// 8.23: light rockets an armoured carrier and a tank take, by the side they come from (nothing else hurting it)
+		const auto hits = [](int type, int facing, float damage) {
+			Health v;
+			HealthInit(v, TypeOf(type).hull, TypeOf(type).plates, TypeOf(type).plateArmour);
+			int n = 0;
+			while (v.hull > 0 && n < 99)
+			{
+				ApplyHit(v, facing, damage);
+				n++;
+			}
+			return n;
+		};
+		Expect(hits(TYPE_APC, FACE_REAR, 500) == 3 && hits(TYPE_APC, FACE_LEFT, 500) == 3 && hits(TYPE_APC, FACE_RIGHT, 500) == 3 && hits(TYPE_APC, FACE_FRONT, 500) == 4,
+			"light rockets of 500: a carrier dies to 3 from the rear or a side, 4 from the front");
+		Expect(hits(TYPE_TANK, FACE_REAR, 400) == 6 && hits(TYPE_TANK, FACE_LEFT, 400) == 7 && hits(TYPE_TANK, FACE_FRONT, 400) == 7, "a tank takes 400 of each: 6, 7 and 7 as before");
+	}
+
 	// armour first, then the hull
 	Health h;
 	const Type& tank = TypeOf(TYPE_TANK);
