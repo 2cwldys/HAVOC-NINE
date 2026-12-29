@@ -145,6 +145,13 @@ DESCRIPTION INFO_OPTIONS
 		{ "1" }
 	}
 
+	"cl_h9_st_sidemark"
+	{
+		"Strategy: side marks on soldiers"
+		{ BOOL }
+		{ "1" }
+	}
+
 	"mp_decals"
 	{
 		"Decals Limit (0 - 4096)"

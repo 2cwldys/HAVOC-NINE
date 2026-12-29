@@ -1,5 +1,5 @@
 // The guns of Strategy's flying machines for the bots in their seats (CHANGE 43): the Helicopter's two door guns, the Gunship's chin gun, door
-// guns and rocket pods. No game and no HL SDK in here: rcbot-patch/test/test_bot_air.cpp checks it against the game library's own tables and sums
+// guns and rocket pods, and the VTOL gunship's rocket pods and nose cannon (CHANGE 67). No game and no HL SDK in here: rcbot-patch/test/test_bot_air.cpp checks it against the game library's own tables and sums
 // (reTS dlls/h9_vehicle_calc.h: TypeOf, Swivel, SwivelWant, AimPoint), so a seat or an arc changed there shows up in the test.
 //
 // Angles are the vehicle's own (pev angles: pitch nose up, yaw, roll); a gun's yaw is + to the left of the way it faces at rest, its pitch + up.
@@ -69,8 +69,10 @@ namespace air
 
 	// ---- the seats' guns ----
 
-	enum : int { TYPE_HELI = 6, TYPE_GUNSHIP = 8 };
-	enum : int { GUN_DOOR = 1, GUN_CHIN = 2, GUN_PODS = 3 };
+	enum : int { TYPE_HELI = 6, TYPE_GUNSHIP = 8, TYPE_VTOL = 10 };
+	enum : int { GUN_DOOR = 1, GUN_CHIN = 2, GUN_PODS = 3, GUN_NOSE = 4 };   // nose: a cannon, its shells burst
+
+	inline bool flies(const int type) { return type == TYPE_HELI || type == TYPE_GUNSHIP || type == TYPE_VTOL; }
 
 	struct Gun
 	{
@@ -95,6 +97,8 @@ namespace air
 			{ TYPE_GUNSHIP, 2, GUN_CHIN, 1, 300, 0.0f, { 120, 0, 10 }, { 120, 0, 20.5f }, { 160, 0, 20.5f }, false, 90, -50, 5, -1, 90, -50, 5 },
 			{ TYPE_GUNSHIP, 3, GUN_DOOR, 2, 300, 90.0f, { 16, 9.5f, 68.3f }, { 16, 26.5f, 54 }, { 16, 71.7f, 57.4f }, true, 60, -45, 20, 0, 65, -50, 30 },
 			{ TYPE_GUNSHIP, 4, GUN_DOOR, 3, 300, -90.0f, { 16, -9.5f, 68.3f }, { 16, -26.5f, 54 }, { 16, -71.7f, 57.4f }, true, 60, -45, 20, 2, 65, -50, 30 },
+			{ TYPE_VTOL, 1, GUN_PODS, 0, 24, 0.0f, { 49, 0, 87 }, { 75, 0, 42 }, { 75, 0, 42 }, false, 10, -25, 12, -2, 0, 0, 0 },
+			{ TYPE_VTOL, 2, GUN_NOSE, 1, 150, 0.0f, { 126, 0, 10 }, { 126, 0, 20.5f }, { 166, 0, 20.5f }, false, 90, -50, 5, -1, 90, -50, 5 },
 		};
 
 		for (const Gun& g : s_guns)
@@ -171,6 +175,8 @@ namespace air
 
 	constexpr float ROCKET_SPEED = 2400.0f;     // the pods' (reTS MakeGunship), on top of the machine's own movement
 	constexpr float ROCKET_FALL = 64.0f;        // 0.08 of 800
+	constexpr float NOSE_SPEED = 4500.0f;       // the VTOL's nose cannon (reTS MakeVtol)
+	constexpr float NOSE_FALL = 80.0f;          // 0.1 of 800
 
 	// A round is there at once, but the gun is laid a frame after the bot looked, and by then both have moved.
 	inline Vec leadShot(const Vec& target, const Vec& moves, const Vec& own, const float late)
@@ -193,6 +199,27 @@ namespace air
 
 		flight = t;
 		return from + off + rel * t + Vec{ 0.0f, 0.0f, 0.5f * ROCKET_FALL * t * t };
+	}
+
+	// A shell of the nose cannon goes along the barrel in the world however the machine flies (reTS AlongSight), the quicker the faster the machine
+	// goes that way: only the target's movement is led.
+	inline Vec leadNose(const Vec& from, const Vec& target, const Vec& moves, const Vec& own, const float late, float& flight)
+	{
+		const Vec off = target + (moves - own) * late - from;
+		Vec at = off;
+
+		flight = 0.0f;
+
+		for (int i = 0; i < 6; i++)
+		{
+			const Vec way = unit(at), across = own - way * dot(own, way);
+			const float speed = std::sqrt(std::max(NOSE_SPEED * NOSE_SPEED - dot(across, across), 0.0f)) + dot(own, way);
+
+			flight = std::min(len(at) / std::max(speed, 1000.0f), 4.0f);
+			at = off + moves * flight + Vec{ 0.0f, 0.0f, 0.5f * NOSE_FALL * flight * flight };
+		}
+
+		return from + at;
 	}
 
 	// ---- the view ----
@@ -273,6 +300,9 @@ namespace air
 
 	constexpr float DOOR_RANGE = 2500.0f;
 	constexpr float CHIN_RANGE = 3500.0f;
+	constexpr float NOSE_RANGE = 3500.0f;
+	constexpr float NOSE_NEAREST = 350.0f;      // nearer, its shells burst (90 round) by the machine itself
+	constexpr float NOSE_CLEAR = 170.0f;        // nobody of its own side this near where a shell lands
 	constexpr float PODS_RANGE = 3200.0f;
 	constexpr float PODS_NEAREST = 700.0f;      // nearer, the machine flies through its own blasts
 	constexpr float PODS_CLEAR = 340.0f;        // nobody of its own side this near where they land (they burst over 200, a salvo is a string of them)
@@ -280,15 +310,18 @@ namespace air
 
 	inline float rangeOf(const int kind)
 	{
-		return kind == GUN_PODS ? PODS_RANGE : (kind == GUN_CHIN ? CHIN_RANGE : DOOR_RANGE);
+		return kind == GUN_PODS ? PODS_RANGE : (kind == GUN_NOSE ? NOSE_RANGE : (kind == GUN_CHIN ? CHIN_RANGE : DOOR_RANGE));
 	}
 
 	// Whether it is worth the gun's ammunition: 300 rounds last half a minute and are filled up on the Helipad alone. A door gun does nothing to
 	// armour or a building; the heavier chin gun fires at them while it has more than half its load. The pods are for vehicles and buildings.
+	// The nose cannon's shells do to all.
 	inline bool worth(const int kind, const int target, const int ammo, const int load, const int menTogether)
 	{
 		if (ammo <= 0)
 			return false;
+		if (kind == GUN_NOSE)
+			return true;
 		if (kind == GUN_PODS)
 			return target != T_MAN || menTogether >= PODS_MEN;
 		if (target == T_MAN || target == T_LIGHT)
@@ -301,7 +334,7 @@ namespace air
 	{
 		if (kind == GUN_PODS)
 			return distance * (target == T_ARMOUR ? 0.5f : (target == T_MAN ? 0.9f : 0.7f));
-		return distance * (target == T_MAN ? 0.6f : (target == T_LIGHT ? 0.8f : 1.5f));
+		return distance * (target == T_MAN ? 0.6f : (target == T_LIGHT || (target == T_ARMOUR && kind == GUN_NOSE) ? 0.8f : 1.5f));
 	}
 
 	constexpr float SETTLE = 0.3f;              // he sees somebody this long before he fires

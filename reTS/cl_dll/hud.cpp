@@ -80,6 +80,7 @@
 #include "h9_racehud.h"     // H9 race HUD: H9RaceHud_Init, the race mode's HUD
 #include "h9_strategy_hud.h" // H9 Strategy: H9Strategy_Init, the radar and the world markers
 #include "h9_stplates.h"
+#include "h9_sidemark.h"
 #include "h9_commander_view.h" // H9 Strategy: H9Commander_Init, the commander's top-down view
 #include "h9_stfx.h"         // H9 Strategy: H9StFx_Init, the Orbital Lance and the map's pings
 #include "h9_vehicle_view.h" // H9 Strategy: H9Veh_Init, H9Veh_VidInit, the vehicles' seats and their HUD
@@ -553,6 +554,7 @@ void CHud::Init()
 	H9Weather_Init(); // H9: the weather under the open sky, H9Weather, cl_h9_weather*, cl_h9_breath and the userinfo key _h9wx (h9_weather.cpp)
 	H9RaceHud_Init(); // H9: the race mode's HUD, the H9R* messages, cl_h9_racehud and the userinfo key _h9race (h9_racehud.cpp)
 	H9StPlates_Init(); // H9: Strategy's name plates and the commander's star, cl_h9_st_plates (h9_stplates.cpp); before the radar, which is drawn over them
+	H9SideMark_Init(); // H9: the side mark on Strategy's soldiers, cl_h9_st_sidemark (h9_sidemark.cpp)
 	H9Strategy_Init(); // H9: Strategy's radar and world markers, H9StRadar, cl_h9_st_radar*, cl_h9_st_markers and the userinfo key _h9st (h9_strategy_hud.cpp)
 	H9Commander_Init(); // H9: Strategy's commander's top-down view, H9StCmd, cl_h9_st_cam_* (h9_commander_view.cpp); after the radar, so that it is drawn over its markers
 	H9StFx_Init(); // H9: Strategy's Orbital Lance and the map's pings, H9StLance and H9StPing (h9_stfx.cpp); after the view, its banner over it

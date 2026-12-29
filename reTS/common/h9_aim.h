@@ -1,4 +1,4 @@
-// H9 Strategy: aiming with the ten army guns (st_aim; docs/STRATEGY.txt 10.2f), as the game library, the client's prediction and pm_shared all
+// H9 Strategy: aiming with the ten army guns and its rocket launcher (st_aim; docs/STRATEGY.txt 10.2f), as the game library, the client's prediction and pm_shared all
 // work it out. No engine in here: plain functions of what is given, tested by cl_dll/tests/aim_test.cpp. tools/strategy/gun_handling.mjs reads
 // the table below (keep one gun a line) and works out what it does to a fight.
 //
@@ -15,6 +15,7 @@ namespace h9aim
 enum { IU3_CAN = 2, IU3_ON = 4, IU3_BITS = 6 };
 
 const int kFirst = 54, kCount = 10; // TSW_HALCYON and the nine after it
+const int kLauncher = 41;            // TSW_MECHROCKET: Strategy's own launcher, where the server says it is that (ts_mechrocket.h)
 const float kSettle = 0.2f;         // seconds from the hip to the full aim
 const float kWalk = 0.6f;           // the share of his speed he keeps
 const float kStill = 60.0f;         // units a second: up to this he counts as standing
@@ -48,6 +49,10 @@ inline const Gun& Of(int weapon)
 		{true, false, 0.006f, 0.75f, 0.8f, 0.8f, 1.2f, 4.8f, 1.7f, 2.0f, 0.35f},    // Warden
 		{true, false, 0.004f, 0.94f, 1.0f, 0.85f, 1.15f, 5.75f, 1.4f, -2.0f, 0.7f},   // Breaker
 	};
+	// the S-4 Quarrel: to the middle and a little closer; a rocket flies where he looks either way, so nothing else changes
+	static const Gun kTube = {true, false, 0, 1, 1, 1, 1.25f, 3.65f, 1.2f, 2.0f, 0.5f};
+	if (weapon == kLauncher)
+		return kTube;
 	return weapon >= kFirst && weapon < kFirst + kCount ? kGuns[weapon - kFirst] : kNone;
 }
 

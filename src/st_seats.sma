@@ -23,8 +23,8 @@
 
 #define ST_PEOPLE  129     // player ids 1..128
 
-new const g_count[]  = { 0, 3, 8, 4, 3, 2, 6, 1, 6, 2 };   // seats of a type, as st_menu
-new const g_names[][] = { "", "Tank", "APC", "Truck", "Buggy", "Artillery", "Helicopter", "Mech walker", "Gunship", "Supply truck" };
+new const g_count[]  = { 0, 3, 8, 4, 3, 2, 6, 1, 6, 2, 2 };   // seats of a type, as st_menu
+new const g_names[][] = { "", "Tank", "APC", "Truck", "Buggy", "Artillery", "Helicopter", "Mech walker", "Gunship", "Supply truck", "VTOL gunship" };
 
 new g_cv_take, g_cv_call, g_cv_radius, g_cv_cool;
 new g_maxplayers;
@@ -79,13 +79,14 @@ public plugin_natives()
 	register_native("st_seat_bots_out", "nat_out");
 	register_native("st_seat_call", "nat_call");
 	register_native("st_seat_call_near", "nat_call_near");
+	register_native("st_seat_call_party", "nat_call_party");
 	register_native("st_seat_busy", "nat_busy");
 	set_native_filter("native_filter");
 }
 
 public native_filter(const name[], index, trap)
 {
-	return (equal(name, "st_", 3) && !trap) ? PLUGIN_HANDLED : PLUGIN_CONTINUE;
+	return (equal(name, "st_party_", 9) || (equal(name, "st_", 3) && !trap)) ? PLUGIN_HANDLED : PLUGIN_CONTINUE;   // no st_party: nobody has a squad
 }
 
 public plugin_init()
@@ -268,7 +269,7 @@ release(unit)
 
 bool:flyer(type)
 {
-	return type == ST_VEH_HELI || type == ST_VEH_GUNSHIP;
+	return type == ST_VEH_HELI || type == ST_VEH_GUNSHIP || type == ST_VEH_VTOL;
 }
 
 /// A bot or soldier leaves its seat: to a free seat behind the wheel, else out beside the vehicle. 0 when it cannot.
@@ -318,9 +319,15 @@ bool:soldiers_off(ent, side)
 
 /* ---- taking a seat ------------------------------------------------------------------------------------------------------------ */
 
+new bool:g_quiet;   // his squad's call (st_party): nothing is said
+
 refuse(id, const why[])
 {
 	copy(g_why, charsmax(g_why), why);
+	if (g_quiet)
+	{
+		return 0;
+	}
 	st_notify(id, ST_NK_DENIED, ST_NL_INFO | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "No seat", "", "%s", why);
 	return 0;
 }
@@ -663,7 +670,7 @@ bool:may_come(id, p, side, const Float:at[3], radius, &dist)
 
 /// Calls the AI near to the free seats, at most `most`: bots to the guns first, then a soldier to the turret's gun, then bots and soldiers, whoever is
 /// nearer, as passengers. How many come; g_why: what to tell when nobody does.
-call_crew(id, ent, most = ST_VEH_SEATS)
+call_crew(id, ent, most = ST_VEH_SEATS, bool:party = false)
 {
 	new crew;
 	g_why[0] = 0;
@@ -674,7 +681,7 @@ call_crew(id, ent, most = ST_VEH_SEATS)
 		return refuse(id, "No vehicle of yours to crew here.");
 	}
 	new Float:now = get_gametime();
-	if (now < g_next_call[id])
+	if (!party && now < g_next_call[id])
 	{
 		return refuse(id, "You called just now.");
 	}
@@ -685,23 +692,42 @@ call_crew(id, ent, most = ST_VEH_SEATS)
 	}
 	ride -= st_riders(ent);
 	want = min(want, most);
+	for (new p = 1; party && p <= g_maxplayers; p++)
+	{
+		want -= g_call_veh[p] == ent ? 1 : 0;   // on their way already (his squad's calls repeat)
+	}
 	if (want <= 0)
 	{
 		return refuse(id, "No free seat.");
 	}
-	g_next_call[id] = now + floatmax(get_pcvar_float(g_cv_cool), 0.0);
+	if (!party)
+	{
+		g_next_call[id] = now + floatmax(get_pcvar_float(g_cv_cool), 0.0);
+	}
 	new side = st_side(id), radius = get_pcvar_num(g_cv_radius), seat;
 	new Float:at[3];
 	pev(ent, pev_origin, at);
 	new n = 0, guns = St_SeatsWanted(g_count[type], crew) - st_riders(ent) - ride, soldiers[96];
 	new gun = (guns > 0 && st_gun_free(ent)) ? (flyer(type) ? guns : 1) : 0;   // the turret's gun, or the door guns, which a soldier can man too
-	new count = (ride > 0 || gun > 0) ? st_units_list(side, soldiers, sizeof soldiers, ST_UNIT_SOLDIER) : 0;
+	new count = (!party && (ride > 0 || gun > 0)) ? st_units_list(side, soldiers, sizeof soldiers, ST_UNIT_SOLDIER) : 0;
 	while (n < want)
 	{
 		new best = 0, bestd = 0, dist;
 		for (new p = 1; p <= g_maxplayers; p++)
 		{
-			if (p != id && may_come(id, p, side, at, radius, dist) && (!best || dist < bestd))
+			if (p == id || !may_come(id, p, side, at, radius, dist))
+			{
+				continue;
+			}
+			if (st_party_leader(p) == id)
+			{
+				dist -= 100000;   // his own squad first
+			}
+			else if (party)
+			{
+				continue;
+			}
+			if (!best || dist < bestd)
 			{
 				best = p;
 				bestd = dist;
@@ -752,6 +778,10 @@ call_crew(id, ent, most = ST_VEH_SEATS)
 		g_call_from[best] = at;
 		g_n_bots++;
 		n++;
+	}
+	if (party)
+	{
+		return n;
 	}
 	new name[32];
 	get_user_name(id, name, charsmax(name));
@@ -1255,6 +1285,20 @@ public nat_call_near(plugin, params)
 public nat_call(plugin, params)
 {
 	return call_crew(get_param(1), get_param(2));
+}
+
+/// st_seat_call_party(id, ent): his own squad's bots to the free seats, without a word to anybody.
+public nat_call_party(plugin, params)
+{
+	new id = get_param(1), ent = get_param(2);
+	if (id < 1 || id > g_maxplayers || !is_user_connected(id) || !pev_valid(ent))
+	{
+		return 0;
+	}
+	g_quiet = true;
+	new n = call_crew(id, ent, ST_VEH_SEATS, true);
+	g_quiet = false;
+	return n;
 }
 
 /// st_seat_busy(bot): called to a vehicle, or just put out of one. The AI commander leaves it alone.

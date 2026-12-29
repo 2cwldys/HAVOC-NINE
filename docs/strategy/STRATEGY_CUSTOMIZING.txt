@@ -38,7 +38,7 @@ Details: STRATEGY_ADMIN.txt, WHAT THE SIDES ARE CALLED AND WEAR.
 3. VEHICLES
 -----------
 
-  Which a map offers    st_veh_allow "all", or words of: buggy apc light tank heavy artillery transport gunship walker.
+  Which a map offers    st_veh_allow "all", or words of: buggy apc light tank heavy artillery transport gunship walker vtol.
                         st_veh_allow1 / st_veh_allow2 replace it for one side
   Price                 st_veh_cost_scale, and st_veh_cost_<word> for each
   Most of a kind        st_veh_max_<word> (0 the game's cap, -1 no cap), st_veh_max_tanks
@@ -48,7 +48,8 @@ Details: STRATEGY_ADMIN.txt, WHAT THE SIDES ARE CALLED AND WEAR.
                         _custom_approve, _refit_approve
 
 A model must have what mp.dll moves (turret, guns, seats) where mp.dll expects it, or it is refused at the map's start and
-the stock one stays: STRATEGY_VEHICLE_MODELS.txt. The gunship (amx type "gunship") is on with st_gunship 1.
+the stock one stays: STRATEGY_VEHICLE_MODELS.txt. The gunship (amx type "gunship") is on with st_gunship 1,
+the VTOL gunship ("vtol") with st_vtol 1.
 
 
 4. WEATHER

@@ -356,8 +356,8 @@ void AskCarried(h9hg::Baker& b)
 		if (wi == nullptr || wi->pszViewModel == nullptr || !StartsWith(wi->pszViewModel, root))
 			continue;
 		std::string copy = std::string("models/matchmode/default/") + (wi->pszViewModel + strlen(root));
-		// Strategy's own frag, sword and knife (h9_fieldgear): the server's row, not this one, has their names
-		if (const char* own = t == TSW_M61 ? "h9/v_frag.mdl" : t == TSW_KATANA ? "h9/v_saber.mdl" : t == TSW_KNIFE ? "h9/v_trenchknife.mdl" : nullptr)
+		// Strategy's own frag, sword, knife and launcher (h9_fieldgear): the server's row, not this one, has their names
+		if (const char* own = t == TSW_M61 ? "h9/v_frag.mdl" : t == TSW_KATANA ? "h9/v_saber.mdl" : t == TSW_KNIFE ? "h9/v_trenchknife.mdl" : t == TSW_MECHROCKET ? "h9/v_quarrel.mdl" : nullptr)
 		{
 			const std::string path = std::string("models/matchmode/default/") + own;
 			if (gEngfuncs.pEventAPI->EV_FindModelIndex(path.c_str()) > 0)

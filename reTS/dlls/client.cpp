@@ -1670,6 +1670,9 @@ int AddToFullPack(struct entity_state_s* state, int e, edict_t* ent, edict_t* ho
 		state->playerclass = ent->v.playerclass;
 		// H9 Strategy: a vehicle's or building's side when its model has no skin of it (h9_sentside.h; mp.dll change 166)
 		state->colormap = h9sentside::ToSend(ent->v.team, STRING(ent->v.model), ent->v.colormap);
+		// and a living AI soldier's, for the mark he wears
+		if ((ent->v.flags & FL_MONSTER) != 0 && ent->v.deadflag == DEAD_NO && ent->v.health > 0 && TS_StrategyToolsHere())
+			state->colormap = h9sentside::SoldierToSend(ent->v.team, STRING(ent->v.model), ent->v.colormap);
 	}
 
 	// Special stuff for players only

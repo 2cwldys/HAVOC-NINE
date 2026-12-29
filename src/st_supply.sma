@@ -138,6 +138,7 @@ public plugin_init()
 	g_cv_price[ST_VEH_HELI]    = register_cvar("st_supply_veh_heli",    "20");
 	g_cv_price[ST_VEH_WALKER]  = register_cvar("st_supply_veh_walker",  "15");
 	g_cv_price[ST_VEH_GUNSHIP] = register_cvar("st_supply_veh_gunship", "25");
+	g_cv_price[ST_VEH_VTOL]    = register_cvar("st_supply_veh_vtol",    "30");
 	g_cv_drop_pct      = register_cvar("st_supply_drop_pct",           "50");    // percent of a destroyed truck's load left as crates
 	g_cv_drop_secs     = register_cvar("st_supply_drop_secs",          "120");   // seconds the crates lie
 	g_cv_crate_fetch   = register_cvar("st_supply_crate_fetch",        "2500");  // an empty AI truck goes for a safe crate this near (0 never)

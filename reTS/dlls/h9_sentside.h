@@ -18,4 +18,18 @@ inline int ToSend(int team, const char* model, int colormap)
 }
 // The side a colormap says, 3 or 4; else 0.
 inline int Side(int colormap) { return colormap == (MARK | 3) ? 3 : colormap == (MARK | 4) ? 4 : 0; }
+
+// The side of an AI soldier in play, in a player's model: the client puts the side's mark on him (cl_dll/h9_sidemark.cpp). `post`: 1 to 4 a side, 99 a zone's
+// neutral defenders (msscript's guards.cpp), sent as 5. A man of no side, a dead one and one with colours of his own are sent as they are.
+const char PEOPLE[] = "models/player/";
+const int MARK_MAN = 0x5400;
+inline int SoldierToSend(int post, const char* model, int colormap)
+{
+	const int side = post >= 1 && post <= 4 ? post : post == 99 ? 5 : 0;
+	return side != 0 && colormap == 0 && model && 0 == strncmp(model, PEOPLE, sizeof(PEOPLE) - 1) ? MARK_MAN | side : colormap;
+}
+// The side such a colormap says, 1 to 4, 5 neutral; else 0.
+inline int Soldier(int colormap) { return (colormap & ~7) == MARK_MAN && (colormap & 7) <= 5 ? colormap & 7 : 0; }
+// The colours of a colormap: a soldier's mark is none.
+inline int Colours(int colormap) { return (colormap & ~7) == MARK_MAN ? 0 : colormap; }
 } // namespace h9sentside

@@ -232,6 +232,7 @@ target_sources(client PRIVATE
 	h9_commander_view.cpp
 	h9_stfx.cpp
 	h9_stplates.cpp
+	h9_sidemark.cpp
 	h9_vehcrew.cpp
 	h9_parachute_view.cpp
 	h9_soldier_view.cpp
@@ -586,6 +587,8 @@ target_sources(client PRIVATE
 	h9_implantfx_calc.h
 	h9_medpack_fx.h
 	h9_stplates.h
+	h9_sidemark.h
+	h9_sidemark_calc.h
 	h9_stplates_v2.h
 	h9_medpack_calc.h
 	h9_rage.h
@@ -1015,6 +1018,14 @@ add_executable(gunmotion_test EXCLUDE_FROM_ALL
 	tests/gunmotion_test.cpp
 	h9_gunmotion.h)
 set_target_properties(gunmotion_test PROPERTIES CXX_STANDARD 17)
+
+# The side mark on Strategy's soldiers (h9_sidemark_calc.h, dlls/h9_sentside.h): where it lies, who wears it.
+#   cmake --build <dir> --target sidemark_test --config Release, then run sidemark_test
+add_executable(sidemark_test EXCLUDE_FROM_ALL
+	tests/sidemark_test.cpp
+	h9_sidemark_calc.h)
+target_include_directories(sidemark_test PRIVATE . ../dlls)
+set_target_properties(sidemark_test PROPERTIES CXX_STANDARD 17)
 
 # A place past 4096 units from the map's middle in a message of the game's own (common/h9_farspot.h).
 #   cmake --build <dir> --target farspot_test --config Release, then run farspot_test

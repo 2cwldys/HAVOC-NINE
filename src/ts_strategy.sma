@@ -132,7 +132,8 @@
 #include <h9_presence>   // whose havoc9.org account is an admin's (st_dev_access)
 #include <st_dev>
 #include <st_home>   // who is sent to his own side's base, and when
-#include <st_menu>   // the Strategy window's Team tab (st_menu.amxx, docs\STRATEGY.txt 15.8)
+#include <st_menu>
+#include <st_party>   // the Strategy window's Team tab (st_menu.amxx, docs\STRATEGY.txt 15.8)
 #include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
 #include <h9_vgui>  // the warmup bar's status slot, "tsm.bar" (lobby_bar)
 
@@ -260,6 +261,7 @@ new bool:g_key_told;                      // the players were told of the key zo
 new g_key_zone;                           // the key zone (st_key_zone), 0 none: it counts st_key_zone_weight zones for the bleeding
 // The match's summary (13.4): counted while it is played, sent as it ends.
 new g_sum_kills[ST_SLOTS], g_sum_deaths[ST_SLOTS], g_sum_zones[ST_SLOTS];
+new g_back_n[ST_SIDES + 1][4];   // how a side's people came back in this match (back_log)
 new g_sum_skills[ST_SIDES + 1], g_sum_blds[ST_SIDES + 1], g_sum_vehs[ST_SIDES + 1];   // a side's kills, and its buildings and vehicles lost
 new bool:g_sum_sent;
 new g_score_total, g_score_left;          // seconds: st_match_time, and what is left of it (-1 no limit)
@@ -487,6 +489,7 @@ public plugin_natives()
 
 // st_vehicles' and st_command's (st_api.inc keeps them from the core): asked by stuck_update only, 0 where the plugin is not loaded
 native st_vehicle_seat(id, &seat = 0);
+native st_vehicle_board(id, ent, seat = 0);
 native bool:st_in_command_view(id);
 // st_aicmdr's: the held zone a dead bot is wanted at (st_zone_spawns), 0 where the plugin is not loaded
 native st_ai_zone(id);
@@ -494,7 +497,7 @@ native rtv_vote_running();   // ts_rtv: the map vote is up or about to be; 0 wit
 
 public native_filter(const name[], index, trap)
 {
-	if (!trap || equal(name, "rtv_", 4) || equal(name, "st_menu_", 8) || equal(name, "st_vehicle_seat") || equal(name, "st_in_command_view") || equal(name, "st_ai_zone"))
+	if (!trap || equal(name, "rtv_", 4) || equal(name, "st_menu_", 8) || equal(name, "st_vehicle_", 11) || equal(name, "st_party_", 9) || equal(name, "st_in_command_view") || equal(name, "st_ai_zone"))
 	{
 		return PLUGIN_HANDLED;   // st_menu missing: the vote and mutiny menus stand (every call is behind st_menu_live); the others: nobody sits, looks down or comes back at a zone
 	}
@@ -1209,6 +1212,10 @@ set_phase(phase)
 	if (phase == ST_PHASE_LOBBY)
 	{
 		g_lobby_end = get_gametime() + float(max(get_pcvar_num(g_cv_lobby_time), 0));   // st_lobby_time is read as the lobby starts
+	}
+	if (old == ST_PHASE_PLAY)
+	{
+		back_log();
 	}
 	if (phase != ST_PHASE_END)
 	{
@@ -4026,6 +4033,20 @@ public cmd_score(id, level, cid)
 
 /* ---- the match's summary (13.4) ------------------------------------------------------------------------------------------------- */
 
+/// Where a side's people came back in the match (log): at a point of the side, a held zone, beside the squad's leader, beside a bot of the squad.
+back_log()
+{
+	for (new s = 1; s <= ST_SIDES; s++)
+	{
+		if (g_back_n[s][0] + g_back_n[s][1] + g_back_n[s][2] + g_back_n[s][3])
+		{
+			log_amx("[STRATEGY] side %d, its people came back: %d at a point, %d at a zone, %d beside their squad's leader, %d beside a bot of their squad.",
+				s, g_back_n[s][0], g_back_n[s][1], g_back_n[s][2], g_back_n[s][3]);
+		}
+		arrayset(g_back_n[s], 0, 4);
+	}
+}
+
 sum_begin()
 {
 	g_sum_sent = g_key_told = false;
@@ -4602,14 +4623,19 @@ choice_zone(c)
 }
 
 /// Whether a person of a side may pick handle h now: a usable spawn point, or a zone that is open.
-bool:pick_usable(h, side)
+bool:pick_usable(id, h, side)
 {
+	if (h == ST_SPAWN_LEADER)
+	{
+		new lead;
+		return st_party_back(id, lead) == ST_PBK_OPEN;
+	}
 	new z = choice_zone(h);
 	return z ? (zone_why(z, side) == ST_ZSW_OPEN) : spawn_usable(h, side);
 }
 
-/// The ready barracks with supplies nearest a zone: it pays for who comes back there, and takes him when the zone cannot. 0 none.
-zone_barracks(z, side)
+/// The ready barracks with supplies nearest a place: it pays for who comes back there, and takes him when the place cannot. 0 none.
+barracks_near(const Float:at[3], side)
 {
 	new best = 0, Float:near = 0.0;
 	for (new h = 1; h <= ST_MAX_SPAWNS; h++)
@@ -4618,7 +4644,7 @@ zone_barracks(z, side)
 		{
 			continue;
 		}
-		new Float:d = get_distance_f(g_sp_org[h], g_zone_org[z]);
+		new Float:d = get_distance_f(g_sp_org[h], at);
 		if (!best || d < near)
 		{
 			best = h;
@@ -4634,7 +4660,14 @@ spawn_for(id, side)
 	new c = g_spawn_choice[id];
 	if (choice_zone(c))
 	{
-		return zone_barracks(choice_zone(c), side);
+		return barracks_near(g_zone_org[choice_zone(c)], side);
+	}
+	new lead;
+	if (c == ST_SPAWN_LEADER && st_party_back(id, lead) == ST_PBK_OPEN)
+	{
+		new Float:at[3];
+		pev(lead, pev_origin, at);
+		return barracks_near(at, side);
 	}
 	if (c && spawn_usable(c, side))
 	{
@@ -4756,14 +4789,26 @@ public tsm_armed(id)
 	{
 		pool_change(side, -cost);
 	}
+	new lead = 0, bool:beside = !is_user_bot(id) && g_spawn_choice[id] == ST_SPAWN_LEADER;
+	if (beside && !(st_party_back(id, lead) == ST_PBK_OPEN && place_at_leader(id, lead)))
+	{
+		beside = false;
+		note(id, ST_NK_RESPAWN, ST_NL_WARN | ST_NF_PERSONAL, 0, "Not at your squad", "", "It could not take you just now: you are at the barracks.");
+	}
 	new bool:bot = bool:is_user_bot(id), z = bot ? st_ai_zone(id) : choice_zone(g_spawn_choice[id]);
-	if (!z || !(bot ? zone_opens(z, side) : (zone_why(z, side) == ST_ZSW_OPEN)) || !place_at_zone(id, z))
+	new way = beside ? (is_user_bot(lead) ? 3 : 2) : (z ? 1 : 0);
+	if (!beside && (!z || !(bot ? zone_opens(z, side) : (zone_why(z, side) == ST_ZSW_OPEN)) || !place_at_zone(id, z)))
 	{
 		place_player(id, h);
+		way = 0;
 		if (z && !bot)
 		{
 			note(id, ST_NK_RESPAWN, ST_NL_WARN | ST_NF_PERSONAL, 0, "Zone closed", "", "Zone %c could not take you: you are at the barracks nearest it.", zone_let(z));
 		}
+	}
+	if (!bot && St_IsSide(side))
+	{
+		g_back_n[side][way]++;
 	}
 	g_home[id] = side;   // where the wave puts him is his place: home_update has no say in it
 	if (g_sp_stock[h] > 0)
@@ -4965,6 +5010,32 @@ bool:place_at_zone(id, z)
 	return true;
 }
 
+/// A man comes back at his squad's leader: a free seat of his vehicle, else in the rings round him, looking where he looks. false: no room there.
+bool:place_at_leader(id, lead)
+{
+	new seat, veh = st_vehicle_seat(lead, seat), Float:at[3], Float:pos[3], Float:ang[3], Float:still[3];
+	if (veh)
+	{
+		new was = pev(id, pev_owner);
+		return st_vehicle_board(id, veh) && pev(id, pev_owner) != was;
+	}
+	pev(lead, pev_origin, at);
+	if (!stand_near(id, at, pos, 5, 2))
+	{
+		return false;
+	}
+	engfunc(EngFunc_SetOrigin, id, pos);
+	set_pev(id, pev_velocity, still);
+	pev(lead, pev_v_angle, ang);
+	ang[0] = 0.0;
+	ang[1] = open_yaw(id, pos, ang[1]);
+	ang[2] = 0.0;
+	set_pev(id, pev_angles, ang);
+	set_pev(id, pev_v_angle, ang);
+	set_pev(id, pev_fixangle, 1);
+	return true;
+}
+
 /// Puts a player on a spawn point or beside it (stand_near); with no room there on a free spot of his side's base.
 place_player(id, h)
 {
@@ -5047,6 +5118,13 @@ public cmd_spawn(id)
 		num_to_str(ST_SPAWN_ZONES + z, info, charsmax(info));
 		menu_additem(menu, text, info);
 	}
+	new lead;
+	if (st_party_back(id, lead) == ST_PBK_OPEN)
+	{
+		formatex(text, charsmax(text), "%s%s", is_user_bot(lead) ? "Your squad" : "Your squad's leader", g_spawn_choice[id] == ST_SPAWN_LEADER ? " \y<" : "");
+		num_to_str(ST_SPAWN_LEADER, info, charsmax(info));
+		menu_additem(menu, text, info);
+	}
 	menu_display(id, menu, 0);
 	return PLUGIN_HANDLED;
 }
@@ -5074,12 +5152,17 @@ bool:choose_spawn(id, h)
 		note(id, ST_NK_RESPAWN, ST_NF_PERSONAL, 0, "Respawn point", "", "You respawn at your side's first barracks.");
 		return true;
 	}
-	if (!pick_usable(h, side))
+	if (!pick_usable(id, h, side))
 	{
 		note(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Respawn point", "", "Spawn point %d is not one of your side's, or cannot take anybody now.", h);
 		return false;
 	}
 	g_spawn_choice[id] = h;
+	if (h == ST_SPAWN_LEADER)
+	{
+		note(id, ST_NK_RESPAWN, ST_NF_PERSONAL, 0, "Respawn point", "", "You respawn at your squad while it is quiet about it.");
+		return true;
+	}
 	if (choice_zone(h))
 	{
 		note(id, ST_NK_RESPAWN, ST_NF_PERSONAL, 0, "Respawn point", "", "You respawn at zone %c while it is quiet.", zone_let(choice_zone(h)));
@@ -5171,6 +5254,7 @@ public cmd_respawn_click(id)
 
 public plugin_end()
 {
+	back_log();
 	if (g_livegate_was >= 0)
 	{
 		new plg = get_cvar_pointer("tsm_live_gate");
@@ -7744,7 +7828,7 @@ public nat_spawn_choose(plugin, params)
 		return 0;
 	}
 	new h = get_param(2);
-	if (h != 0 && !pick_usable(h, side_of(id)))
+	if (h != 0 && !pick_usable(id, h, side_of(id)))
 	{
 		return 0;
 	}

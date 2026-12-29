@@ -989,7 +989,7 @@ stick(i, target, const Float:at[3], bool:vehicle)
 		return;
 	}
 	new type = pev(target, pev_iuser1);
-	new bool:flies = type == ST_VEH_HELI || type == ST_VEH_GUNSHIP;
+	new bool:flies = type == ST_VEH_HELI || type == ST_VEH_GUNSHIP || type == ST_VEH_VTOL;
 	for (new id = 1; id <= g_maxplayers; id++)
 	{
 		if (!is_user_alive(id) || pev(id, pev_owner) != target)

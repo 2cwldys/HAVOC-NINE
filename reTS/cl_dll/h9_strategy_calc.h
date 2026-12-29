@@ -89,6 +89,14 @@ enum
 	COND_RAZING,
 	COND_WRECK
 };
+// Players by their number, 1 to 128.
+struct PlayerSet
+{
+	unsigned b[4];
+	bool Add(int p) { return p >= 1 && p <= 128 && ((b[(p - 1) >> 5] |= 1u << ((p - 1) & 31)) != 0); }
+	bool Has(int p) const { return p >= 1 && p <= 128 && (b[(p - 1) >> 5] >> ((p - 1) & 31) & 1u) != 0; }
+	bool Any() const { return (b[0] | b[1] | b[2] | b[3]) != 0; }
+};
 const int UNIT_TYPE = 200; // a vehicle's player byte: this and its type (st_api.inc ST_VEH_*); 0 from an older server
 enum
 {
@@ -113,7 +121,11 @@ enum
 	MARK_DEFEND,     // defend here
 	MARK_ORDER,      // the player's own order
 	MARK_RALLY,      // the commander's rally point (M2; an older client reads it as a move mark)
+	MARK_SQUAD_ATTACK, // his squad leader's order (H9StNote op 23, never in MARKS): the squad's colour
+	MARK_SQUAD_DEFEND,
+	MARK_SQUAD_MOVE,
 };
+inline bool MarkOfSquad(int kind) { return kind >= MARK_SQUAD_ATTACK && kind <= MARK_SQUAD_MOVE; }
 enum
 {
 	NODE_STANDING = 0,
@@ -248,6 +260,7 @@ struct Model
 	char sideTag[MAX_SIDES + 1][8];   // and their short forms
 	SideLook look[MAX_SIDES + 1];
 	int sides; // how many play: 2 until LOOK says more
+	PlayerSet squad; // the others of his squad: put in by who draws it (PutSquad), the feed says nothing of it
 	int msgs, bad; // read whole, and refused or cut short
 };
 
@@ -945,6 +958,7 @@ const Rgb MARK_GREEN = {90, 220, 110};
 const Rgb MARK_BLUE = {90, 160, 255};
 const Rgb MARK_WHITE = {245, 245, 250};
 const Rgb SELF = {245, 245, 250};    // the player's own arrow
+const Rgb SQUAD = {201, 107, 255};   // his squad: cmdui::PURPLE, no side's and not the goal's
 
 inline Rgb SideColour(int side)
 {
@@ -968,9 +982,68 @@ inline Rgb MarkColour(int kind)
 		return MARK_BLUE;
 	case MARK_RALLY:
 		return MARK_WHITE;
+	case MARK_SQUAD_ATTACK:
+	case MARK_SQUAD_DEFEND:
+	case MARK_SQUAD_MOVE:
+		return SQUAD;
 	default:
 		return MARK;
 	}
+}
+
+// ---- his squad (docs\STRATEGY.txt 14.17; st_party.amxx) --------------------------------------------------------------------------------------
+// H9StNote op 23: byte n, n x byte player (the others of his squad), byte leader (0 none), byte order (0 none, 1 attack, 2 defend, 3 go
+// there), and with an order short x, short y, short z. Sent as it changes and every three seconds; not heard for SQUAD_LIFE it is over.
+const int OP_SQUAD = 23, SQUAD_MATES = 8, SQUAD_MARK_ID = 254;
+const float SQUAD_LIFE = 8.0f;
+struct Squad
+{
+	PlayerSet mates;
+	int leader, order;
+	float x, y, z, at;
+	Squad() { memset(this, 0, sizeof(*this)); }
+	bool Shown(float now) const { return leader != 0 && now >= at && now - at < SQUAD_LIFE; }
+};
+inline bool ParseSquad(const void* data, int size, Squad& s)
+{
+	Reader r(data, size);
+	Squad q;
+	if (r.Byte() != OP_SQUAD)
+		return false;
+	const int n = r.Byte();
+	if (n > SQUAD_MATES)
+		return false;
+	for (int i = 0; i < n; i++)
+	{
+		const int p = r.Byte();
+		if (!q.mates.Add(p))
+			return false;
+	}
+	q.leader = r.Byte();
+	q.order = r.Byte();
+	if (q.order)
+		q.x = (float)r.Short(), q.y = (float)r.Short(), q.z = (float)r.Short();
+	if (r.bad || q.leader > 128 || q.order > 3 || (!q.leader && (n || q.order)))
+		return false;
+	s = q;
+	return true;
+}
+inline bool OfSquad(const Model& m, const Unit& u) { return !UnitSpotted(u.kind) && m.squad.Has(u.player); }
+// Into a copy of the model that is about to be drawn: who is of his squad, and the leader's order as a mark (the last place is kept for it).
+inline void PutSquad(Model& m, const Squad& s, float now)
+{
+	m.squad = PlayerSet();
+	if (!s.Shown(now))
+		return;
+	m.squad = s.mates;
+	if (!s.order)
+		return;
+	if (m.nMarks >= MAX_MARKS)
+		m.nMarks = MAX_MARKS - 1;
+	Mark& k = m.marks[m.nMarks++];
+	k.id = SQUAD_MARK_ID;
+	k.kind = s.order == 1 ? MARK_SQUAD_ATTACK : (s.order == 2 ? MARK_SQUAD_DEFEND : MARK_SQUAD_MOVE);
+	k.x = s.x, k.y = s.y, k.z = s.z;
 }
 
 // ---- the team chat window -------------------------------------------------------------------------------------------------------------

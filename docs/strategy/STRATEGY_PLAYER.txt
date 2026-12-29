@@ -229,6 +229,8 @@ The enemy can never enter your side's vehicles. The full table is STRATEGY_VEHIC
  * HELICOPTER. Ordered at your side's Helipad after Rotor Flight research (the gunship: Gunship Armament). Assist controls: mouse looks, W/S nose down/up, A/D bank, jump up, duck
    down, E out. One transport and one gunship a side, six seats each; the pilot's G drops flares against missiles. The
    transport has two door gunners; the gunship adds rocket pods for the pilot and a chin gun. Bots in a gun seat fire it.
+ * VTOL GUNSHIP. The fastest and dearest aircraft, one a side, at the Helipad after Gunship Armament. Flown as a helicopter: hold W
+   and its fans tilt ahead and carry it off, S brakes it. The pilot fires rocket pods, the gunner the nose cannon.
  * SUPPLY TRUCK. On a server with supplies on (see SUPPLIES below): a driver and one beside him, no weapons.
  * BOTS IN YOUR VEHICLE. .ai or F4, "Get in my vehicle", calls the AI near you; .botsout puts them out, .takeseat takes a
    bot's seat.
@@ -318,6 +320,8 @@ RADAR, MARKERS, DOTS AND PINGS
    cl_h9_st_markers: 1 glow and icons, 2 icons only, 0 off.
  * NAME PLATES. Teammates and your side's vehicles carry a name and a health bar; aim at one for more. A star in your side's colour
    stands over your commander, on the radar too. The enemy sees neither. cl_h9_st_plates 0 turns the plates off.
+ * WHOSE IS HE. Every soldier wears a cloth in his side's colour: the first side a band on each upper arm, the second a sash across the
+   body, a zone's neutral defenders a pale belt. The dead and the cloaked wear none. cl_h9_st_sidemark 0 turns it off.
  * OBJECTIVE DOTS. Small coloured dots with a distance: your own order or the nearest commander mark; zones being taken or
    lost; buildings under attack; frames waiting to be built (Engineers); designator marks. At most 8 at once. The server
    sends every dot.

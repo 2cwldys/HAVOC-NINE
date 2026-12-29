@@ -51,7 +51,7 @@ stock bool:St_SmokeHides(const Float:a[3], const Float:b[3])
 		for (new i = 0; i < n && g_smoke_n < ST_SMOKE_MAX; i++)
 		{
 			new type = pev(list[i], pev_iuser1);
-			if (type == ST_VEH_HELI || type == ST_VEH_GUNSHIP || type == ST_VEH_WALKER)
+			if (type == ST_VEH_HELI || type == ST_VEH_GUNSHIP || type == ST_VEH_VTOL || type == ST_VEH_WALKER)
 			{
 				continue;
 			}

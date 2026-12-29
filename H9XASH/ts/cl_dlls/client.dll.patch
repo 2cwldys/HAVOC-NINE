@@ -3780,3 +3780,11 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    h9_handsbracer.h: the MSR's forearm guard is darker.
    BUILT 2026-12-29 (4911616 bytes): client.dll SHA256 :
    FCB111D1C0B3ABBB681A63BB72C88DD08F5172E101821D852E4DBBB6913EF679.
+
+409. Strategy: squads; branch rustwater-pr2 (with mp.dll item 197)
+   The squad's marks and the Squad card on the respawn screen (st_party.amxx).
+   The VTOL gunship drawn, with its crew and its place in the HUD.
+   The S-4 Quarrel in hand and in the kill feed, and its place when aimed.
+   h9_sidemark.cpp: each side's mark on its soldiers, by bone (cl_h9_st_sidemark, 1).
+   BUILT 2026-12-29 (4957184 bytes): client.dll SHA256 :
+   7D97E4568CCE810B6F3953BE4C8143B9C22CA56A8D662F665B02F50C9E940668.

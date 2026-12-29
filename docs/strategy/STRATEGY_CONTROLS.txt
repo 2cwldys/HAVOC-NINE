@@ -164,6 +164,8 @@ CHAT AND CONSOLE COMMANDS (typed in chat with a dot, or in the console)
   .deploy  .undeploy        the command truck's deploy / pack up
   .units                    the AI units text menu
   .squad                    order a squad of AI soldiers
+  .party                    your squad of up to five: .party leave, .party join <n>, .party lead;
+                            its leader: .party attack, .party defend, .party go (where he looks), .party back
   .lance  (st_lance)        fire the Orbital Lance at your aim
   st_cmd_mark <kind>        put a mark at your aim (out of the view)
   st_order_all attack       ALL ATTACK at your aim: every AI of your side goes (give it twice)
@@ -176,6 +178,7 @@ CLIENT CVARS (each player's own)
 
   cl_h9_st_markers 1        world markers: 1 glow and icons, 2 icons only, 0 off
   cl_h9_st_plates 1         names, class icons and health over your side; 0 the old green names
+  cl_h9_st_sidemark 1       the side's cloth on every soldier; 0 none
   cl_showequipment 1        what you carry, over the weapon box: 1 faint, 2, 3 full, 0 none
   cl_h9_ui_opacity 1        how solid the panels are (0.3 to 1)
   cl_h9_heli_sounds 1       the helicopters' full sound

@@ -86,8 +86,11 @@ with this install -- with additive changes:
  31. Round a building, not at it: in Strategy a bot walks round a building or a parked vehicle in its way and never jumps at one (see CHANGE 58)
  32. min_bots -1 and max_bots -1 leave the bots to the plugin, also after a map change; max_bots -1 kicks nobody as a player joins (see CHANGE 59)
  33. Strategy: bots walk round buildings, stand to fire at the body they see, and burst by the army guns' spread (see CHANGE 63)
- 34. Strategy with the infantry's own movement (st_move 1): no stunts; a sprint on the way, a crouch to fire, lying down at a post (see CHANGE 66)
- 35. Strategy: a vehicle that moves is not walked round as a parked one, and no bot jumps at a building on its way round it (see CHANGE 64)
+ 34. Strategy: a bot of a player's squad stands at a place of its own about him and shoots first at whom he shoots at (see CHANGE 65)
+ 35. Strategy with the infantry's own movement (st_move 1): no stunts; a sprint on the way, a crouch to fire, lying down at a post (see CHANGE 66)
+ 36. Strategy: a vehicle that moves is not walked round as a parked one, and no bot jumps at a building on its way round it (see CHANGE 64)
+ 37. Strategy: bots hit the head of a neutral defender when only his head shows (see CHANGE 68)
+ 38. Strategy: a bot in the VTOL gunship fires its nose cannon, or its rocket pods from the pilot's seat (see CHANGE 67)
 
 Win32, MetaMod Release, MSVC v145.
 
@@ -1826,6 +1829,19 @@ where it is posted, from 900. What gets it up again, and where it does not lie d
 Tested: test_bot_march.cpp (22 checks, 0 failed).
 
 ===============================================================================
+CHANGE 67: STRATEGY -- THE VTOL GUNSHIP'S GUNS (in src\ alone, no .patch of its own yet)
+===============================================================================
+
+    bot_air.h (the two rows, GUN_NOSE, leadNose, flies); bot.cpp (AirGunThink, the seat's branch, what stands in a bot's way)
+
+CHANGE 43 knows the Helicopter and the Gunship. A bot in the VTOL gunship (mp.dll type 10) sat at a gun it did not know and never fired. The pilot's pods
+are the Gunship's. The gunner's gun is a cannon: its shells fly 4500 units a second along the barrel, whatever the machine's own speed (mp.dll's
+AlongSight), so the target's movement alone is led; they burst, so it fires at nothing nearer than 350 units nor with one of its own side within 170 of
+the target; and they do harm to men, vehicles and buildings alike, so it fires at all three.
+
+Tested: test_bot_air.cpp, against mp.dll's own table and sums.
+
+===============================================================================
 CHANGE 57: BARE HANDS ARE NOT RELOADED (rcbot-ts-barehands.patch)
 ===============================================================================
 
@@ -1897,6 +1913,29 @@ How far a bot misses goes with the size of what it aims at, and that was the who
 With an mp.dll from before it, CHANGE 60 stays as it was.
 
 ===============================================================================
+CHANGE 65: STRATEGY -- WITH THE LEADER OF ITS SQUAD (rcbot-ts-squad.patch)
+===============================================================================
+
+    objplan::orderHasSpot, orderHelps, ORDER_SPOT_NEAR, ORDER_SPOT_FAR (bot_objective.h); CmdHelp, CBot::ObjRunTask, CBot::FindEnemy (bot.cpp)
+
+A follow order (CHANGE 30) let a bot stand anywhere within 300 units of its player: before his gun, or two in one doorway. The plugin (st_party.sma) now
+may give each follower a place: fuser1 of its st_order entity not 0, the entity's origin that place, moved as the player goes. The bot walks to it and
+stands within 48 units of it (100 before it walks again). fuser2 is the edict index of whom the player shoots at: a bot that sees him takes him before
+any other enemy. Both 0: as before. The shipped DLL is without it.
+Later, in src\ alone and not in the .patch: one with a place of its own goes after an enemy it lost sight of no farther than 700 from that place
+(ORDER_SPOT_LEASH; a follow order had no leash, so a follower ran after anybody); in a fight it steps away from another of its squad, or the player,
+nearer than 120 until there are 160 between them, still firing (bot_fight.h Apart, CBot::ApartMove, rcbot_st_apart 1); rcbot_st_follow_log writes what
+one far from its player is doing. A path is given up when it no longer leads to the player, or belongs to the order before (objplan::followPathStale,
+ObjUpkeep): paths were walked to their end first, so a follower passed his player at 230 units and ran on 4300 to where he had been.
+A path no order of its own asked for is cut too (CBot::FollowUpkeep), and one that led it 600 farther from its place by its own steps
+(objplan::Away): it walks straight then, looking for drops, and where that gets nowhere asks again. The next path may lead 1800 away, the third as far
+as it likes, so it cannot drop and ask for ever round a building. rcbot_st_follow_log writes the path's own goal and each cut,
+and what a bot its leader sent somewhere does on the way. With no waypoint in reach (CHANGE 36) a follower does not go back to one more than 150
+farther from its place than it is: it walks straight, round buildings and drops, and goes back only where that is blocked (objplan::offWaypointHelps).
+A bot lets go of a man or a soldier farther off than 1.15 times the reach of the gun in its hand (fight::beyondReach): the reach was asked only
+where it looks for an enemy, not of the one it has. A rifleman stood looking at a soldier 4200 off; it probably took him as one it saw kill somebody.
+
+===============================================================================
 CHANGE 64: STRATEGY -- A VEHICLE'S SPEED, AND NO JUMP ON THE WAY ROUND (rcbot-ts-ways.patch)
 ===============================================================================
 
@@ -1912,6 +1951,23 @@ All on Strategy's maps alone, and 2 only while rcbot_st_detour is on.
 Tested: test_bot_detour.cpp (319 checks), 0 failed. One match each of 48 bots on h9_st_rustwater, 7 minutes, before and after: 297 and 87 times
 a bot did not get on beside a building or a parked vehicle; before, each was a jump, after, none (by the code; the matches differ in other changes
 too). Not tried with real players.
+
+===============================================================================
+CHANGE 68: STRATEGY -- A GUARD'S HEAD IS NOT WHERE HE LOOKS FROM (rcbot-ts-guardaim.patch)
+===============================================================================
+
+    bot.cpp (BodyPart, StratAimAt)
+
+Where only the head of a man shows, a bot aims at it (CHANGE 63). The model of the neutral defenders (models\player\soldier) has no hit groups, so its head
+was not found and the place he looks from was taken: 109 units over his feet, 47 over his head. Every such round went over him. In two matches those
+were 51 of 378 rounds at defenders: 2 met one, against 251 of the 327 at the chest. (They do not crouch: they stand behind their sandbags.)
+
+The head and the chest of a model without hit groups are found by the names of its bones now. Where that fails too the aim is never over the box.
+
+Tested: h9_st_rustwater, bots of one side set 700 to 1300 units from the defenders, every second one where only a head shows, the aim changed over
+every 20 seconds in the same run, three runs: at the head 0 of 70 rounds met one before and 34 of 52 after, at the
+chest 99 of 124 and 292 of 349. Counted along the view as the round left, without the gun's spread. In half of the first run the defenders were put into a
+crouched pose by the test. Not tried with real players.
 
 ===============================================================================
 REBUILDING
@@ -1975,14 +2031,17 @@ REBUILDING
     git apply rcbot-ts-exposed.patch
     git apply rcbot-ts-armyguns.patch
     git apply rcbot-ts-ways.patch
+    git apply rcbot-ts-guardaim.patch
+    git apply rcbot-ts-squad.patch          (CHANGE 65's first part; made before CHANGE 64)
     MSBuild dlls\HPB_bot.vcxproj /t:Rebuild /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The fifty-four together give, file for file, the source in src\ but for CHANGE 66;
+In this order. The fifty-five without rcbot-ts-squad.patch give, file for file, the source in src\ but for CHANGES 65, 66 and 67
+(src\ is what the shipped DLL is built from);
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
-apply those to the working tree, without --index (all fifty-four applied to the working
+apply those to the working tree, without --index (all fifty-five applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of all fifty-four, CHANGE 64 included.
+the build of src\, CHANGES 65 to 68 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).

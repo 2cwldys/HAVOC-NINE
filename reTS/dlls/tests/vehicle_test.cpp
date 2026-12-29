@@ -901,6 +901,27 @@ static void TestPlatingDecoys()
 	}
 	Expect(nearest < SEEK_FUSE, "a missile meets a helicopter that flies straight on");
 	Near(sqrtf(vel.x * vel.x + vel.y * vel.y + vel.z * vel.z), SEEK_SPEED, 5, "it keeps its speed");
+	// flares half a second after the launch: in time from 1700 units, flying or hovering, too late from 700
+	for (int k = 0; k < 6; k++)
+	{
+		const bool far_ = k % 2 == 0;
+		const V3 own = Make(0, k < 2 ? 0.0f : k < 4 ? 500.0f : 1000.0f, 0);
+		V3 m = Make(0, 0, 0), h = far_ ? Make(1600, 0, 550) : Make(600, 0, 360), mv = SeekTurn(Make(SEEK_SPEED, 0, 0), h, own, 1), flare = {};
+		float past = 1e9f, burst = -1, drawn = -1;
+		for (float clock = 0; clock < 4 && burst < 0; clock += 0.02f)
+		{
+			const V3 mid = Make(h.x, h.y, h.z + 62), to = drawn < 0 ? Sub(mid, m) : Sub(FlareAt(flare, clock - drawn), m);
+			past = fminf(past, sqrtf(Dot(Sub(mid, m), Sub(mid, m))));
+			if (sqrtf(Dot(to, to)) < SEEK_FUSE + SEEK_SPEED * 0.01f)
+				burst = sqrtf(Dot(Sub(mid, m), Sub(mid, m)));
+			else if (drawn < 0 && clock >= 0.5f && SeekDecoyed(sqrtf(Dot(to, to))))
+				drawn = clock, flare = h;
+			else
+				mv = SeekTurn(mv, to, drawn < 0 ? own : Make(0, 0, -FLARE_FALL), 0.02f);
+			m = Add(m, Mul(mv, 0.02f)), h = Add(h, Mul(own, 0.02f));
+		}
+		Expect(far_ ? past > 200 : burst >= 0 && burst < SEEK_FUSE + 20, far_ ? "flares in time draw it off" : "flares too late do not");
+	}
 	// the gunship: four crew guns and two seats more; a design's three slots are its pods, its nose and the pair of doors
 	const Type& gs = TypeOf(TYPE_GUNSHIP);
 	Expect(TypeByName("gunship") == TYPE_GUNSHIP && TypeByName("-") == TYPE_NONE && TypeByClassname("h9_veh_gunship") == TYPE_GUNSHIP && !HasRow(TYPE_WALKER), "the gunship's row");
@@ -1078,7 +1099,7 @@ static void TestRiders()
 #else
 	Expect(!ExposedOf(TYPE_TANK, 2) && !ExposedOf(TYPE_APC, 1) && !ExposedOf(TYPE_ARTY, 1) && !ExposedOf(TYPE_HELI, 2), "nobody can be shot where nobody is drawn");
 #endif
-	for (int type = 1; type <= TYPE_GUNSHIP; type++)
+	for (int type = 1; type <= TYPE_VTOL; type++)
 		for (int s = 0; HasRow(type) && s < TypeOf(type).nSeats; s++)
 			if (const Exposed* x = ExposedOf(type, s))
 				Expect(RiderChest(*x).z > x->rim && RiderChest(*x).z < x->high.z, "a rider's chest is over his hatch's rim");
@@ -1086,9 +1107,10 @@ static void TestRiders()
 	Expect(!Struck(TYPE_TRUCK, 1, Make(1000, 0, 132), Make(-1000, 0, 132)) && Struck(TYPE_TRUCK, 1, Make(1000, -13, 132), Make(-1000, -13, 132), 90), "the truck gunner's shield is where his gun points");
 	// the doors
 	Expect(!Struck(TYPE_GUNSHIP, 2, Make(900, 10, 60), Make(-900, 10, 60)), "the gunship's door gunner: not through the nose");
+	Expect(!ExposedOf(TYPE_VTOL, 0) && !ExposedOf(TYPE_VTOL, 1) && !TypeOf(TYPE_VTOL).seats[0].open && !TypeOf(TYPE_VTOL).seats[1].open, "the VTOL's two sit under a closed canopy: nobody to shoot at");
 	Expect(Struck(TYPE_BUGGY, 0, Make(800, 16, 50), Make(-800, 16, 50)), "the buggy's driver from ahead");
 	Expect(Struck(TYPE_BUGGY, 2, Make(800, -16, 50), Make(-800, -16, 50)) && !Struck(TYPE_BUGGY, 2, Make(800, 16, 50), Make(-800, 16, 50)), "and its passenger beside him");
-	for (int type = 1; type <= TYPE_GUNSHIP; type++)
+	for (int type = 1; type <= TYPE_VTOL; type++)
 		for (int s = 0; HasRow(type) && s < TypeOf(type).nSeats; s++)
 			if (TypeOf(type).seats[s].open)
 				Expect(ExposedOf(type, s) != nullptr, "every open seat has what shows of its rider");
@@ -1098,6 +1120,13 @@ static void TestRiders()
 // reaches, nor with the hull 15 degrees nose up or down.
 static void TestGunnerSees()
 {
+	// a shell from a gun under an aircraft's nose goes along the sight, however it flies
+	for (int yaw = 0; yaw < 360; yaw += 30)
+		for (float down = 0; down <= 50; down += 10)
+		{
+			const V3 sight = GunDir((float)yaw, -down), own = Make(1100, 300, -80), v = Add(Mul(AlongSight(sight, own, 4500), 4500), own);
+			Expect(Dot(v, sight) / sqrtf(Dot(v, v)) > 0.99999f && Dot(v, sight) > 3000, "a shell from a moving aircraft goes where its gunner looks");
+		}
 	// the Anti-Tank Gun's eye is before its sight's lens (export-weapons/strategy/buildings/atgun/shape.mjs: 12.1 ahead, 53.6 up, 2.3 round) however
 	// the gun is laid, and over the shield's lower wings
 	const TowerGun& at = *TowerGunOf(TOWER_AT);

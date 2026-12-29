@@ -422,6 +422,8 @@ struct Painter
 					Disc(px, py, 1.0f * ps, SELF, a);
 				break;
 			}
+			if (OfSquad(m, u))
+				Chevron(px, py - 8.0f * ps, 4.0f * ps, (float)ps + 1, SQUAD, a);
 		}
 
 		// the commander's marks and the player's order: at the rim when outside the range
@@ -441,6 +443,12 @@ struct Painter
 				break;
 			case MARK_DEFEND:
 				Outline(px, py, s, (float)ps, MARK, 255);
+				break;
+			case MARK_SQUAD_ATTACK:
+			case MARK_SQUAD_DEFEND:
+			case MARK_SQUAD_MOVE:
+				Chevron(px, py - 2.0f * ps, 5.0f * ps, (float)ps + 1, SQUAD, 255);
+				Chevron(px, py + 2.0f * ps, 5.0f * ps, (float)ps + 1, SQUAD, 255);
 				break;
 			case MARK_ORDER:
 				Diamond(px, py, s + ps, MARK, 255);
@@ -500,6 +508,15 @@ struct Painter
 		}
 	}
 
+	// The squad's sign: a chevron, half as high as it is wide; r: half its width.
+	void Chevron(float cx, float cy, float r, float t, const Rgb& c, int a)
+	{
+		Line(cx - r, cy + r * 0.5f, cx, cy - r * 0.5f, t + 2, look.dark, a * 3 / 4);
+		Line(cx, cy - r * 0.5f, cx + r, cy + r * 0.5f, t + 2, look.dark, a * 3 / 4);
+		Line(cx - r, cy + r * 0.5f, cx, cy - r * 0.5f, t, c, a);
+		Line(cx, cy - r * 0.5f, cx + r, cy + r * 0.5f, t, c, a);
+	}
+
 	// ---- the marks on the world (STRATEGY.txt 15.5): a dot in the mark's colour with its shape in it, and the distance under it ---------------
 
 	// A mark's dot at (cx, cy), `side` pixels across; dist: units away (-1: none written). Through walls, as the objective dots are.
@@ -516,10 +533,12 @@ struct Painter
 		const float s = r * 0.45f;
 		switch (kind)
 		{
+		case MARK_SQUAD_ATTACK:
 		case MARK_ATTACK: // a cross
 			Line(cx - s, cy - s, cx + s, cy + s, r * 0.22f, col, a);
 			Line(cx - s, cy + s, cx + s, cy - s, r * 0.22f, col, a);
 			break;
+		case MARK_SQUAD_DEFEND:
 		case MARK_DEFEND: // a shield: a square
 			Square((float)cx, (float)cy, s, col, a);
 			break;

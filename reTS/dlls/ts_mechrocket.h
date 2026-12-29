@@ -39,4 +39,9 @@ void TSLightRocket_NewMap();
 bool TSLightRocket_Has(CBasePlayer *pPlayer);
 void TSLightRocket_Turn(CBasePlayer *pPlayer); // before anything of his runs: PlayerPreThink, ClientCommand
 
+// Strategy's own rocket launcher, the S-4 Quarrel (h9_fieldgear; docs\STRATEGY.txt 10.2a): the look, the name and the launch's sound of weapon 41
+// in a man's hands on a Strategy map. A Mech keeps its arm's launcher and the light one its own. The numbers are the same.
+bool TSMechRocket_Field(CBasePlayer *pPlayer);  // what he has, or would have, is it
+void TSMechRocket_RowFor(CBasePlayer *pPlayer); // the row as his, out of his turn (what he drops when somebody kills him)
+
 #endif // TS_MECHROCKET_H

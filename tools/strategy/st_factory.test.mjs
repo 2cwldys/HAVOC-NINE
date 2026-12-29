@@ -65,7 +65,7 @@ test("the stock designs price, weigh and run as 8.9.7 says", () => {
   const rows = [
     [R.ST_STOCK_BUGGY, 136, 2], [R.ST_STOCK_APC, 410, 9], [R.ST_STOCK_LIGHT, 620, 13], [R.ST_STOCK_TANK, 826, 18],
     [R.ST_STOCK_HEAVY, 1100, 26], [R.ST_STOCK_ARTILLERY, 700, 14], [R.ST_STOCK_TRANSPORT, 790, 5], [R.ST_STOCK_GUNSHIP, 1120, 11],
-    [R.ST_STOCK_WALKER, 530, 0],
+    [R.ST_STOCK_WALKER, 530, 0], [R.ST_STOCK_VTOL, 1490, 12],
   ];
   for (const [n, cost, wt] of rows) {
     const d = stock(n);
@@ -119,6 +119,8 @@ test("a design's checks (8.9.1 to 8.9.4, 8.9.8): weight, plates, slots, research
   assert.equal(R.St_DesignCheck(stock(R.ST_STOCK_GUNSHIP), ALL, true, true), R.ST_DCHK_OK, "the gunship is built at the Helipad");
   assert.equal(R.St_DesignCheck(stock(R.ST_STOCK_TRANSPORT), ALL, true, true), R.ST_DCHK_OK, "the transport too");
   assert.equal(R.St_DesignCheck(stock(R.ST_STOCK_GUNSHIP), 0, true, true), R.ST_DCHK_RESEARCH, "and needs its research");
+  assert.equal(R.St_DesignCheck(stock(R.ST_STOCK_VTOL), ALL, true, true), R.ST_DCHK_OK, "the VTOL is built at the Helipad");
+  assert.equal(R.St_DesignCheck(stock(R.ST_STOCK_VTOL), 0, true, true), R.ST_DCHK_RESEARCH, "after Gunship Armament");
   const heavy = design(R.ST_CH_APC, R.ST_EN_STANDARD, 4, 4, 4, R.ST_WP_GL, R.ST_WP_HMG);
   assert.equal(R.St_DesignWeight(heavy), 21, "16 plates and 2.5 t of guns: 10.5 t");
   assert.equal(R.St_DesignCheck(heavy, ALL, true, false), R.ST_DCHK_WEIGHT, "over the APC's 10 t");
@@ -209,7 +211,7 @@ test("the queue (8.2): one on the line and st_veh_queue waiting", () => {
 const cells = (s) => [...s].map((c) => c.charCodeAt(0)).concat(0);
 test("which vehicles a map offers (st_veh_allow): stock keys in any case, split by space, comma or semicolon; empty or all offers every chassis", () => {
   const A = (list, c) => R.St_VehListAllows(cells(list), c);
-  for (const c of [R.ST_CH_BUGGY, R.ST_CH_APC, R.ST_CH_LIGHT, R.ST_CH_MEDIUM, R.ST_CH_HEAVY, R.ST_CH_ARTILLERY, R.ST_CH_WALKER, R.ST_CH_TRANSPORT, R.ST_CH_GUNSHIP]) {
+  for (const c of [R.ST_CH_BUGGY, R.ST_CH_APC, R.ST_CH_LIGHT, R.ST_CH_MEDIUM, R.ST_CH_HEAVY, R.ST_CH_ARTILLERY, R.ST_CH_WALKER, R.ST_CH_TRANSPORT, R.ST_CH_GUNSHIP, R.ST_CH_VTOL]) {
     assert.equal(A("", c), true, "an empty list offers all");
     assert.equal(A("   ", c), true, "so does one of blanks");
     assert.equal(A("all", c), true);
@@ -228,6 +230,8 @@ test("which vehicles a map offers (st_veh_allow): stock keys in any case, split 
   assert.equal(A("arty mech heli", R.ST_CH_TRANSPORT), true);
   assert.equal(A("gunship", R.ST_CH_GUNSHIP), true);
   assert.equal(A("gunship", R.ST_CH_TRANSPORT), false);
+  assert.equal(A("gunship", R.ST_CH_VTOL), false, "the VTOL has its own word");
+  assert.equal(A("vtol", R.ST_CH_VTOL), true);
   assert.equal(A("nonsense", R.ST_CH_BUGGY), false, "a list of words that are no key offers nothing");
   assert.equal(A("nonsense buggy", R.ST_CH_BUGGY), true, "an unknown word does not spoil the others");
   assert.equal(A("walkers", R.ST_CH_WALKER), false, "keys are whole words");
@@ -401,6 +405,19 @@ test("the gunship's seats (8.16): pilot, chin gunner, two door guns, two who rid
     [R.ST_ROLE_DRIVER, R.ST_ROLE_GUNNER, R.ST_ROLE_GUN, R.ST_ROLE_GUN, R.ST_ROLE_PASSENGER, R.ST_ROLE_PASSENGER]);
   assert.deepEqual([0, 0b10, 0b110, 0b1110, 0b11110].map((t) => R.St_AiSeat(G, t, 0, false)), [2, 3, 4, 5, 6], "the AI takes the guns first, then it rides");
   assert.equal(R.St_AiSeat(G, 0b111110, 0, false), 0, "never the pilot's");
+});
+
+test("the VTOL gunship (8.11.9): it flies, one a side, a pilot and a gunner", () => {
+  const V = R.ST_FVEH_VTOL;
+  assert.equal(R.St_ChassisType(R.ST_CH_VTOL), V);
+  assert.equal(R.St_TypeFlies(V), true);
+  assert.equal(R.St_ChassisCap(R.ST_CH_VTOL), 1);
+  assert.equal(R.St_VehSeats(V), 2);
+  assert.deepEqual([1, 2].map((s) => R.St_VehSeatRole(V, s)), [R.ST_ROLE_DRIVER, R.ST_ROLE_GUNNER]);
+  assert.equal(R.St_AiSeat(V, 0, 0, false), 2, "the AI takes the gun");
+  assert.equal(R.St_AiSeat(V, 0b10, 0, false), 0, "never the pilot's seat");
+  assert.ok(R.St_ChassisTop(R.ST_CH_VTOL) > R.St_ChassisTop(R.ST_CH_GUNSHIP), "faster than the gunship");
+  assert.ok(R.St_ChassisHull(R.ST_CH_VTOL) < R.St_ChassisHull(R.ST_CH_GUNSHIP), "with less hull");
 });
 
 test("the helicopter's seats (8.11): pilot, co-pilot who rides, two door guns, two who ride; the AI takes the guns first", () => {

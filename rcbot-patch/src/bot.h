@@ -3296,6 +3296,8 @@ public:
 	bool StratAims() const;
 	Vector StratAimAt(const edict_t* pEnemy, float fLead);   // CHANGE 63: what shows of him, led by his way and its own
 	void FireMove();                        // CHANGE 63: it stands to fire, and fires only what can meet its enemy
+	void ApartMove();                       // CHANGE 65: in a fight it keeps off the others of its squad
+	void FollowLog();                       // rcbot_st_follow_log
 	void MarchMove();                       // CHANGE 66: no stunts with Strategy's own movement; the sprint, the crouch and lying down
 	march::State m_March;
 	bool FireLine(const edict_t* pEnemy, float fDist) const;
@@ -3324,6 +3326,7 @@ public:
 	int ObjSide() const;
 	bool ObjLookForNewTasks(int iSchedule);
 	void ObjUpkeep();
+	bool FollowUpkeep(bool bOrderRuns);     // CHANGE 65: a follower off its way
 	void ObjRunTask(bool& bDone);
 	bool ObjCarrierRuns() const;
 

@@ -226,6 +226,8 @@ public plugin_natives()
 	register_native("st_order_dot",      "nat_order_dot");
 	register_native("st_order_all_attack", "nat_order_all_attack");
 	register_native("st_unit_order_by",  "nat_unit_order_by");
+	register_native("st_unit_spot",      "nat_unit_spot");
+	register_native("st_unit_officer",   "nat_unit_officer");
 	register_native("st_near_order",     "nat_near_order");
 	register_native("st_near_count",     "nat_near_count");
 	register_native("st_riders",         "nat_riders");
@@ -1751,7 +1753,7 @@ bool:gun_free(veh)
 		return pilots_fly() && get_cvar_num("h9_veh_soldier_gun") > 0 && St_AiGunSeat(type, pev(veh, pev_iuser2)) > 0;
 	}
 	return St_SoldierGun(cvar_exists("h9_veh_soldier_gun") && get_cvar_num("h9_veh_soldier_gun") > 0, St_VehSeatRole(type, 2) == ST_ROLE_GUNNER,
-		type == ST_VEH_HELI || type == ST_VEH_GUNSHIP, pev(veh, pev_iuser2), pev(veh, pev_playerclass));
+		type == ST_VEH_HELI || type == ST_VEH_GUNSHIP || type == ST_VEH_VTOL, pev(veh, pev_iuser2), pev(veh, pev_playerclass));
 }
 
 /// A soldier that rides goes to the gun. true when it has it.
@@ -2141,7 +2143,7 @@ fly_go(u, veh)
 	{
 		pad = pad_for(g_side[u], veh, to, float(ST_AIR_PAD), at) > 0;
 	}
-	new mode = St_FlyMode(kind, pev(veh, pev_iuser1) == ST_VEH_GUNSHIP, dx * dx + dy * dy < 700.0 * 700.0, pad);
+	new mode = St_FlyMode(kind, pev(veh, pev_iuser1) == ST_VEH_GUNSHIP || pev(veh, pev_iuser1) == ST_VEH_VTOL, dx * dx + dy * dy < 700.0 * 700.0, pad);
 	if (mode != ST_FLY_STAY && !off_ground(veh))
 	{
 		if (g_airwait[u] <= 0.0)
@@ -2254,7 +2256,7 @@ bool:fly_step(u, veh)
 	new hull = most > 0.0 ? floatround(hp * 100.0 / most) : 100, rounds = floatround(shots[0] + shots[1] + shots[2] + rest[0]);
 	if (!g_home[u])
 	{
-		if (now < g_homeat[u] || !St_FlyHome(hull, get_pcvar_num(g_cv_home), pev(veh, pev_iuser1) == ST_VEH_GUNSHIP ? floatround(shots[0]) : -1))
+		if (now < g_homeat[u] || !St_FlyHome(hull, get_pcvar_num(g_cv_home), (pev(veh, pev_iuser1) == ST_VEH_GUNSHIP || pev(veh, pev_iuser1) == ST_VEH_VTOL) ? floatround(shots[0]) : -1))
 		{
 			return false;
 		}
@@ -3597,6 +3599,33 @@ public nat_unit_order_by(plugin, params)
 	new got = order_unit(u, get_param(3), at, get_param(5));
 	g_by = 0;
 	return got;
+}
+
+/// st_unit_spot(unit, has, spot, foe): where a bot that follows a player stands (st_party), and whom that player shoots at. The bot's post carries
+/// it: rcbot reads it once a second and keeps its path (CHANGE 65).
+public nat_unit_spot(plugin, params)
+{
+	new u = active() ? unit_of(get_param(1)) : -1;
+	if (u < 0 || g_kind[u] != ST_UNIT_BOT || g_order[u] != ST_ORDER_FOLLOW || !g_post[u] || !pev_valid(g_post[u]))
+	{
+		return 0;
+	}
+	new Float:at[3], bool:has = get_param(2) != 0;
+	get_array_f(3, at, 3);
+	set_pev(g_post[u], pev_fuser1, has ? 1.0 : 0.0);
+	set_pev(g_post[u], pev_fuser2, float(max(get_param(4), 0)));
+	if (has)
+	{
+		engfunc(EngFunc_SetOrigin, g_post[u], at);
+	}
+	return 1;
+}
+
+/// st_unit_officer(unit): the player whose Officer a bot follows (.follow), 0 none.
+public nat_unit_officer(plugin, params)
+{
+	new u = active() ? unit_of(get_param(1)) : -1;
+	return (u >= 0 && officers_man(u)) ? g_officer[g_ent[u]] : 0;
 }
 
 /// st_gun_free(veh), st_gun_man(veh): its turret's gun and the AI soldier at it.

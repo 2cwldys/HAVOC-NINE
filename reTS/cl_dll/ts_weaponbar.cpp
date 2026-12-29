@@ -236,12 +236,16 @@ void CHudTSWeaponBar::Think()
 	// (key 0 / cancelselect) — there is no timer-based close (FUN_1004f220 / FUN_1004d2cf).
 }
 
+extern bool EV_ShooterIsMech(int idx); // ev_ts.cpp
+
 static const int GEAR[3] = {TSW_M61, TSW_KNIFE, TSW_KATANA};
 
 const HSPRITE* CHudTSWeaponBar::Icons()
 {
 	// one id for two launchers: the server tells whoever has the light one that it holds a single rocket (ts_mechrocket.cpp)
-	m_hIcon[TSW_MECHROCKET] = m_hLauncher[m_hLauncher[1] != 0 && get_weapon_info(TSW_MECHROCKET)->iClip == 1 ? 1 : 0];
+	const cl_entity_t* self = gEngfuncs.GetLocalPlayer();
+	const int tube = get_weapon_info(TSW_MECHROCKET)->iClip == 1 ? 1 : H9FieldGear_Tube() && (self == nullptr || !EV_ShooterIsMech(self->index)) ? 2 : 0;
+	m_hIcon[TSW_MECHROCKET] = m_hLauncher[m_hLauncher[tube] != 0 ? tube : 0];
 	const bool own = H9FieldGear_Here();
 	for (int i = 0; i < 3; i++)
 		m_hIcon[GEAR[i]] = own && m_hGear[i] != 0 ? m_hGear[i] : m_hGearTS[i];
@@ -276,6 +280,7 @@ bool CHudTSWeaponBar::VidInit()
 	}
 	m_hLauncher[0] = m_hIcon[TSW_MECHROCKET];
 	m_hLauncher[1] = SPR_Load("sprites/weapons/lightrocket.spr");
+	m_hLauncher[2] = SPR_Load("sprites/weapons/quarrel.spr");
 	return true;
 }
 

@@ -22,6 +22,9 @@ const h9note::Sides& H9StNote_Sides();
 // What he is to do next (h9_stgoal_v2.h, docs\STRATEGY.txt 15.11), kind 0 while the server names nothing.
 namespace h9goal { struct Goal; }
 const h9goal::Goal& H9StGoal_Get();
+// His squad and its leader's order (h9_strategy_calc.h, docs\STRATEGY.txt 14.17), as the server said last: Squad::Shown says whether it holds.
+namespace h9st { struct Squad; }
+const h9st::Squad& H9StSquad_Get();
 // The distance to it in units, -1 where it has no place; at: where it is now (a man or a vehicle in sight is followed).
 float H9StGoal_Dist(float* at);
 // Whether the kill feed or the notices stood over that place of the screen in the last frame; left: their left edge.

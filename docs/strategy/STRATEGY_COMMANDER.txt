@@ -186,7 +186,7 @@ opens the factory: the queue with progress, the oldest player request (approve o
  * THE DEPOT repairs vehicles on its pad for free, 50 hp a second.
  * ABANDONED vehicles (nobody aboard, 2000+ units from any teammate for 3 minutes) are recycled for 25% of their cost.
 
-The transport helicopter and gunship are ordered at a Helipad (Rotor Flight, Gunship Armament). One of each a side. Artillery needs
+The transport helicopter, the gunship and the VTOL gunship are ordered at a Helipad (Rotor Flight, Gunship Armament). One of each a side. Artillery needs
 Ballistics and the Mech walker the Walker Program, both after Heavy Chassis (STRATEGY_RESEARCH.txt). Admins can grant research.
 The ORDER window says how many credits you are short; cancelling an order asks twice.
 

@@ -928,7 +928,7 @@ guesses.
   7   Ballistics              Self-propelled artillery                                     600   120  6
   8   Walker Program          The Mech walker                                              800   150  6
   9   Rotor Flight            The Helipad and the transport helicopter                     900   150  Vehicle Factory
-  10  Gunship Armament        The gunship                                                  900   150  9
+  10  Gunship Armament        The gunship, the VTOL                                        900   150  9
   11  Energy Weapons          The Heavy's Red Laser MG42 (42); the laser rifle (40) for
                               the Assault and the Recon                                     600   120  2
   12  Orbital Lance           The commander's laser barrage (section 9)                   1200   180  11 (not the Radar Mast)
@@ -985,6 +985,8 @@ guesses.
   helicopter                                           passengers (8 seats)                                        Helipad
   Gunship          Air attack                          pilot (rocket pods, 8 of 150     2400   1300  1200    75    1  Gunship Armament
                                                        a salvo); gunner (chaingun)                                 + Helipad
+  VTOL gunship     Fast air attack (8.11.9)            pilot (rocket pods); gunner      2050   1550  1490    90    1  Gunship Armament
+                                                       (nose cannon)                                               + Helipad
   Command Truck    The HQ on wheels (8.8)              driver = the commander;          8000    350  free     --    1  --
                                                        gunner (MG); 2 passengers
 
@@ -1152,6 +1154,7 @@ guesses.
   Walker (Mech)   350   (8.5)   --       198     2 arms (8.9.4)       --      1       --       30   2          Walker Program
   Transport heli  600   1400    8 t     1200     S                     2      8      14/s      50   1          Rotor Flight (M4)
   Gunship         700   1600   10 t     1300     M, M                  3      2      14/s      60   1          Gunship Armament (M4)
+  VTOL gunship    950   1300   10 t     1550     M, M                  3      2      14/s      84   1          Gunship Armament
   Command truck   not customisable (8.8)
 
   * Build time is the chassis's, plus st_veh_build_slot (3) seconds for each filled weapon slot.
@@ -1244,6 +1247,8 @@ guesses.
   Transport      Transport + Standard     MG (door gunner)                   1/1/1         2.5/8 t     790    900
   Gunship        Gunship + Standard       Rocket pod (pilot), Heavy MG       2/1/1         5.5/10 t   1120   1200
                                           (gunner)
+  VTOL gunship   VTOL + Standard          Rocket pod (pilot), Light cannon   2/1/1         6.0/10 t   1490   1500
+                                          (gunner; in the nose a quick one)
 
   * The economy still fits. The first tank is Heavy Chassis 700 + the stock Tank 826, about 1,530, so it
     still comes at about minute 9 to 11. The most a full heavy tank can cost is about 1,500 (Performance
@@ -1381,7 +1386,7 @@ guesses.
   where the rounds go (h9_vehcrew_calc.h SwivelEye; test: vehcrew_test). A gun that cannot follow the look any farther (its highest,
   lowest or widest angle) turns the sight red with GUN AT ITS LIMIT.
   The tank's gunner looks from the front of his sight's box, over the turret roof's front edge: free down to 27 degrees ahead (it was 12, from
-  behind the roof, which then filled the lower half of the picture). The gunship's gunner looks from under his gun, free to the gun's 50 degrees
+  behind the roof, which then filled the lower half of the picture). The gunship's and the VTOL's gunners look from under their guns, free to the gun's 50 degrees
   down (in the cockpit the dash hid what is lower than 15); the man on the command truck's bed over its cab.
   The artillery's driver looks from his windscreen plate's edge, so the cab does not fill his view with the nose up a slope.
 
@@ -1858,8 +1863,8 @@ guesses.
     own natives route walkers to them. ARP's mech (ARP_H9Mech.sma) is untouched: st_mech does nothing off h9_st_ maps.
 
 8.10.12 As built: which vehicles a map offers, their price, caps and models
-  * OFFERED: st_veh_allow is a list of words (buggy apc light tank heavy artillery transport gunship walker; "all" or empty:
-    every type); st_veh_allow1 / st_veh_allow2, when not empty, replace it for that side. A type not listed is hidden from the
+  * OFFERED: st_veh_allow is a list of words (buggy apc light tank heavy artillery transport gunship walker vtol; "all" or
+    empty: every type); st_veh_allow1 / st_veh_allow2, when not empty, replace it for that side. A type not listed is hidden from the
     factory's lists, the Designer and requests; a saved design of it shows as unavailable and stays in the library.
   * PRICE: every design's price times st_veh_cost_scale times st_veh_cost_<type> (the same words). Refits are priced from the
     same numbers.
@@ -2060,7 +2065,7 @@ guesses.
   HOW HE FLIES: he climbs over the highest thing ahead of him, five lanes wide and as far ahead as he needs to stop, stays under the
   ceiling, goes round what is too high to cross, keeps his height apart from other aircraft's and turns away from one that comes near.
   At a landing place he looks at the ground again on the way down and goes up again if somebody stands there.
-  FLARES: half a second after a missile is on its way to him he drops one.
+  FLARES: half a second after a missile is on its way to him he drops one: in time for one fired from about 1500 units and more.
   THE DOOR GUNS AND THE CHIN GUN: h9_veh_aigunner <vehicle> <soldier> <seat 1..> puts an AI soldier at them (h9_veh_soldier_gun 1). He
   fires at what he sees within the gun's arc and reach (doors 2,500, chin 3,500), never with one of his side in the line, and no
   farther than the weather lets a player see. Door guns: men, buggies, helicopters; the chin gun armour and buildings too while more
@@ -2091,21 +2096,23 @@ guesses.
   Tests: dlls\tests\heli_pilot_test.cpp, with the real flight model: base to zone over hills and past towers and back to the pad, round
   what is too high, a landing place among walls, none at all, a pad that is taken, the circle and its attack runs, two that meet, a
   hundred random towns (all hundred landed whole).
-8.11.9 PROPOSAL, not built: a VTOL gunship for a crew (as Battlefield 2142's)
-  * WHAT IT IS: two tilting fans in place of the rotor; a pilot, two side gunners, two riders. A team's machine, not the pilot's: slower to turn than the
-    gunship, harder, and worth most with its gunners aboard.
-  * FLIGHT: h9_heli_move.h as it is, with a third Spec beside SpecOf and GunshipSpec: the assist, the wire, the prediction and the AI pilot do not change.
-    About 1.3 times the drag up and down, half the lean (tiltForward 15), more speed at the same lean (a term along the nose while W is held:
-    the fans' tilt, one new number in the Spec, 0 for the others), yawRate two thirds. No tail rotor: no loss of yaw with the engine out.
-    The disc against walls (Tips) becomes two small ones at the fans: a list of hubs in the Spec, about 15 lines. Work: 2 to 3 days with its tests.
-  * GUNS: the pilot a nose gun with little splash; the side gunners the door guns' code with a heavier gun (Swivel rows, two more seats that lay a gun);
-    H9VehHud and the seat list carry it as they do the gunship's five guns.
-  * MODEL: one body of 6,000 to 7,000 triangles and its wreck in the vehicles' library (vehlib's paints, three sides x three damages), 2 fan bones
-    driven by the sequence, the 2 side guns on the four controllers, an open bay whose riders are seen (rig.json's eyes, exits). 3 to 4 days;
-    a rotor sound of its own (two fans) 1 day.
-  * COST IN PLAY: 1500 credits, 90 s, one a side, on the Helipad after Gunship Armament; 3200 health, armour of the APC; the same answers on the ground
-    (missiles, flares). It would also be a spawn for its own squad while hovering low: the rule 8.1 names for the transport.
-  * FIRST: the transport and the gunship must have been flown by people for some evenings; what they find goes into the same model.
+8.11.9 As built: the VTOL gunship (mp.dll and client.dll: h9_veh_vtol; the plugins' vehicle type 10)
+  * WHAT IT IS: a gunship on two ducted fans that tilt, for a pilot and a gunner. The fastest machine of a side and the dearest; its hull is
+    the gunship's less a fifth. It carries nobody else.
+  * ORDERED at the Helipad after Gunship Armament, as the gunship is: 1490 credits, 30 supplies, 90 seconds, one a side. st_vtol 0: none is
+    made, offered or ordered. In the Designer it is a chassis as the others (two M slots, 3 plates a facing, 10 t). A test: amx_st_vehicle vtol.
+  * FLIGHT: h9_heli_move.h with a third Spec (VtolSpec). The fans' tilt follows from the nose and the speed (TiltOf), so nothing was added to
+    the wire, and the assist, the prediction and the AI pilot are the helicopter's. Nose level and slow, the fans stand up and it hovers. Nose down,
+    they tilt ahead and push; from there the wings carry up to 0.62 of its weight, so that it keeps its height through the change. Nose up
+    tilts them back and brakes it. It leans less than a helicopter does.
+    Measured by heli_test: 0 to 1101 units a second in 3 s (gunship 831), level top about 1475 (gunship 1216), aside 533, back 644.
+  * GUNS: the pilot's two pods, salvos of 8 rockets, 24 rounds, as the gunship's. The gunner's nose cannon: 70 a shell with a splash of 90, one
+    every 0.3 s, 150 shells; it follows his look. A shell goes along his sight however the machine flies (AlongSight, for any gun
+    that turns on its own and fires shells), and a soldier at it leads what moves. Flares as the other helicopters'. Missiles, locks and the Anti-Air Tower treat it as a gunship:
+    two missiles bring it down, bare or with its stock plates (a gunship: two bare, three with its plates).
+  * THE AI: soldiers take the gun, bots and soldiers fly it where they fly the gunship. The AI commander orders one only while its pool holds 3000.
+  * MODEL: export-weapons/strategy/vehicles/vtol (st_vtol.mdl 6,135 triangles and its wreck). Controllers 0 and 1 are the fans, -20 to 90
+    degrees; the nose cannon's two bones follow the gunner's look. Its sound is sound\h9\vehicles\vtol_fans.wav.
 
 8.12 As built: the vehicles' shot effects (st_vfx.amxx)
   The owner: "Can the mech m60 trails also be applied to all vehicle MG trails in strategy mode, and can there be a trail from tank
@@ -2185,9 +2192,13 @@ guesses.
 
 8.15 As built: anti-air (st_aa.amxx, mp.dll; research 19)
   * THE ROCKET LAUNCHER (the Heavy's): with the research, the sight held on an enemy helicopter within 6000 units for 1.5 seconds locks.
-    The rocket fired then follows it. The pilot hears and sees the lock. Looking away, losing sight of it or its flares end the lock.
+    The next rocket fired follows it, and that rocket spends the lock: the others of the salvo fly straight, until the sight has been held on it
+    for as long again. The pilot hears and sees the lock. Looking away, losing sight of it or its flares end the lock.
+    mp.dll tells the plugin of it (h9_rocket_spent <player>), so it holds with clips that never empty too.
   * A missile does 800: two bring down a transport, three a gunship. It turns 126 degrees a second, so a hard turn close by sheds it.
-  * FLARES: every helicopter carries 2 charges (G in the pilot's seat), one back every 20 seconds.
+  * FLARES: every helicopter carries 2 charges (G in the pilot's seat), one back every 20 seconds. A missile on its way goes
+    after the flares and bursts there, under and behind the machine. With the missile nearer than 450 units they come too late: it stays on the
+    machine. The same for every aircraft and for both missiles, the tower's and the launcher's.
   * mp.dll has the missile for the Anti-Air Tower too (h9_veh_missile). The Mech's launcher has no lock.
 
 8.16 The gunship (mp.dll and client.dll: h9_veh_gunship)
@@ -2244,7 +2255,7 @@ guesses.
     there. The spawn screen shows the stock in place of the price. No respawn reserve (st_respawn_reserve) is held back while
     supplies pay.
   * VEHICLES cost their credits AND supplies at the factory or helipad that builds them (st_supply_vehicles 1): tank 20, APC 10,
-    buggy 5, artillery 15, helicopter 20, walker 15, gunship 25 (st_supply_veh_*). The command truck and the supply truck cost none.
+    buggy 5, artillery 15, helicopter 20, walker 15, gunship 25, VTOL 30 (st_supply_veh_*). The command truck and the supply truck cost none.
     The factory's window shows both; a refusal says what is needed and what is in stock; a stocked factory is picked first. A
     cancelled order, or a lost factory, gives them back.
   * THE TRUCK (st_supply_truck_type "supply"; the command truck's body while mp.dll has no such type): one a side free at home, again
@@ -2317,7 +2328,7 @@ guesses.
     (Gunship Armament as well, one a side) is ordered at the side's finished Helipad alone, from the same vehicle list as the rest;
     without one the row reads "Needs a Helipad". Credits and supplies as for every design. It has its own queue, is made on the
     deck when it is free and waits while a machine stands there. The pad's E menu has "Order helicopter" and "Order
-    gunship" (Request.. for a player who may only ask), with the price or why not; .request transport / gunship stay. A Helipad destroyed with orders open gives their price back; machines
+    gunship" and "Order VTOL gunship" (Request.. for a player who may only ask), with the price or why not; .request transport / gunship / vtol stay. A Helipad destroyed with orders open gives their price back; machines
     in the air fly on.
   * ON THE DECK (landed, still): repaired at st_depot_repair hp a second with a bar for the pilot, and rearmed as on a factory's pad.
     A flying machine is repaired, rearmed and refitted nowhere else.
@@ -2628,7 +2639,13 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * THE FRAG, THE KATANA AND THE KNIFE (24, 34, 25) keep TS's numbers but wear H9's own models here, and the frag has its own pin,
     lever and bounce (export-weapons/fieldgear). h9_fieldgear 0 gives TS's back at the next map; no other map ever has these.
     They are called Frag Grenade, Field Saber and Trench Knife then (kills, the weapon bar, the kit) and have pictures of their own.
-    A frag goes off anywhere on the map (cbase.cpp IsInWorld). TS took anything past 4096 units from the map's middle for lost, so out there
+  * THE ROCKET LAUNCHER (41) in a man's hands is the S-4 QUARREL (export-weapons/quarrel; the same cvar): one design for both sides, four
+    tubes on the shoulder fed by a cassette from below, with its own animations, hands' sounds, launch, name and pictures. Damage, clip,
+    salvo, speed and reload are the h9_mechrocket_* numbers as before. A Mech keeps its arm's launcher ("Mech Rocket"), the light
+    launcher (8.23) its own, and every other map has 41 as it was. Its rockets leave from the right shoulder, 5 units off the eye, where
+    the Mech's leave from the left arm (h9_mechrocket_side). The row of weapon 41 is one for the whole server, so
+    ts_mechrocket.cpp puts it as the player's whose turn it is, which it did for the light one already. It can be aimed (10.2f).
+  * A frag goes off anywhere on the map (cbase.cpp IsInWorld). TS took anything past 4096 units from the map's middle for lost, so out there
     its grenade only vanished when the fuse ran out: on most of Rustwater.
   * PLACES FAR FROM THE MIDDLE: a coordinate in a message of the game's own holds 4096 units. Farther out the blast of a grenade, a shell or a
     rocket, blood, gore, broken glass, a big gun's dust and a smart round's curve were drawn (and heard) somewhere else on the map. Such a message now
@@ -2705,6 +2722,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * How it travels: two bits of iuser3 (2 it can be, the server's word; 4 he does), beside the MG42's. The client predicts it from his own
     button, pm_shared slows him on both sides alike.
   * A BOT does not aim. From the hip on the move its cone opens as a person's does, times st_aim_bots.
+  * THE S-4 QUARREL (41, 10.2a) aims too: the sight's window comes to the middle, 1.25 closer, and he walks. A rocket goes where he looks
+    either way, so nothing else changes. The Mech's and the light launcher do not aim. Attack2 did nothing on it before.
   * A SHOT, AIMED: the Breaker's and the Warden's own shot animations lift the gun in front of the target; while its owner aims he is shown
     0.3 and 0.65 of that movement (the table's last column, calm; drawn so by the client, the model is as it was).
   * THE OTHERS SEE IT: who aims stands with the gun at the shoulder (two hands: the pose shoot_twohanded ends in, as the launcher's, for the
@@ -3041,6 +3060,10 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
                                             nobody taking it and no enemy within 2000 (St_ZoneSpawnWhy, the
                                             rule the AI-led bots have, 3.8); only while a ready barracks of
                                             the side has supplies.
+  His squad's leader       that squad's     st_party_back 2 (14.17): beside him, or in a free seat of his vehicle,
+                           people           while it is quiet about him; paid like a held zone.
+  A bot of his squad       that squad's     st_party_back 2: the same, beside one bot of it.
+                           leader
 
 11.3 Choosing where (SETTLED: the player picks before respawning)
   * At death, the SPAWN AND LOADOUT SCREEN opens. This is one H9 VGUI window: the kit on one side (10.1),
@@ -3614,6 +3637,46 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     publishes a design's guns): a grenade in its arc and no farther than it goes, a missile led to the target until it lands. With one gun empty
     the gunner uses the other.
 
+14.17 The players' squads (st_party.amxx; include\st_party.inc)
+  * Up to st_party_size (5) of a side play together. A person is put in his side's first squad with a place, else in a new one, which he leads.
+    These are not the commander's bought soldiers (14.7); the code calls them parties, the screen "squad".
+  * BOTS fill the places people leave (st_party_bots): the free one nearest the leader first, the smallest squad first. All squads of a side
+    together have at most st_party_share (50) percent of its bots, rounded up, so the commander keeps the others: with eight a side, one
+    person has a full squad of four bots and three are left; four people in one squad have one bot, and three are left. A person takes a
+    bot's place at once. A bot that died gives its place up as it comes back, and the nearest free one takes it.
+  * Never taken: a bot in a vehicle, called to one, on a duty (14.14), with another player's order, behind an Officer (.follow), or with an
+    order of a commander who is a person. A bot another player takes leaves its squad.
+  * THE LEADER is a person, the one who came into the squad first; when he leaves the squad, his side or the game, the next one leads. A squad
+    with no person in it is gone.
+  * HIS BOTS STAY WITH HIM (not run in a game yet). They have his follow order (14.3), so the AI commander leaves them alone (14.4). Each has a place
+    of its own, 130 to 420 units from him, more than 60 degrees off where he looks, 110 from the next one's, in no doorway while there is another
+    place, on a floor in the open from him; it is kept while it is good, so that a leader who looks about sets nobody running. Whom he shoots at
+    they take first once they see him. (Needs rcbot's CHANGE 65; an older one lets them stand anywhere within 300 units, as .follow does.)
+  * IN A VEHICLE he sits in they take the free seats, before anybody else who is called; those without a seat stay near it, and more than 3000
+    away they are the commander's until he is on foot. Out again they come back to him. An order of his own to them (14.13) stands before all this.
+  * When he comes back from the dead, those more than 3000 from him give their places to the nearest free ones. While he is dead they are the commander's.
+  * .party opens the Team tab's page with the squad (.party leave, .party join [n], .party lead: a squad of his own). Who leaves stays alone
+    until he asks for a squad again. On his first life in play one line says who is with him.
+  * A BOT THAT DOES NOT COME (15 seconds more than 1200 from a leader on foot, and not getting nearer) gives its place to a nearer one and is
+    in no squad for 30 seconds (st_party.inc St_PartyComes).
+  * THE LEADER'S ORDER (st_party_order 1; defend run in a game, attack and go not): attack, defend or go to the place he looks at, from the last rows of the
+    NEARBY AI menu (15.8), .party attack, .party defend, .party go, or st_party_do on a key. His bots on foot do it, each at a spot of its own; an enemy
+    building he looks at is attacked itself. Attack and go end 12 seconds after the last bot is there, or after two minutes; a defence stands
+    until .party back ("Squad: back to me"). A bot that takes a dead one's place gets the order too, and his own death does not end it. Another leader ends it.
+  * COMING BACK AT THE LEADER (st_party_back 1 or 2): a person of a squad another person leads has him on the respawn cards and the
+    Spawn tab. He is taken when the leader is alive, on the ground or in a vehicle with a free seat, was not hit and shot at no enemy for 6
+    seconds, has no enemy player or soldier within 1200, stands in no zone that is neutral, the enemy's or being taken, and is 4000 or more from an enemy base
+    or barracks (St_PartyBack, St_PBK_*). Shut, the card says why; the pick stays, and until it opens he comes back at the point nearest the
+    front. The ready barracks with supplies nearest the leader pays, in the same wave. What counts is the moment he comes in. Handle
+    ST_SPAWN_LEADER (200). Never for bots.
+  * AT A BOT OF HIS SQUAD (st_party_back 2, the default): one who leads has one card, "Squad", by the same rules, price and wave: of
+    his living bots that can take him the one nearest the squad's order, without an order nearest the front, kept while it can take him. All dead: shut until one lives. The
+    server's log says at a match's end how often a side's people came back at a point, a zone, their leader and a bot of their squad.
+  * AI match umpires (st_aitest) are in no squad and lead none.
+  * ON THE SCREEN: the others of his squad have a purple chevron over them on the radar and both maps, bots too, on foot (one in a vehicle is the
+    vehicle's mark). The order's place is a purple mark on the world, the radar and the maps, for the squad alone. client.dll h9_strategy_calc.h
+    ParseSquad, PutSquad. WIRE: H9StNote op 23, to a game with _h9stn 2 or more, as it changes and every 3 seconds; one that hears nothing for 8 forgets it.
+
 
 15. THE SCREEN
 --------------
@@ -3659,6 +3722,21 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     the vehicle's plate. An AI commander has no body, so no star. st_cmd_star 0: none.
   * The other side gets none of it: the server sends health and who commands to one's own side only (delta.lst: health).
   * cl_h9_st_plates 1; 0: TS's green names and dots, and the server's line under the crosshair.
+
+15.2c The side mark on soldiers (client.dll h9_sidemark.cpp, h9_sidemark_calc.h; dlls\h9_sentside.h; cl_h9_st_sidemark)
+  * Players, bots and AI soldiers wear a cloth in their side's colour, each side in another place of the body, so that nobody has to tell
+    the colours apart: side 1 a band round each upper arm, side 2 a sash from the left shoulder to the right hip, before and behind, side 3
+    a band round the head, side 4 a band round each thigh, the zones' neutral defenders a pale belt round the chest.
+  * It is cut out of the model's own triangles as it is first seen (h9_bonenames.h: English and Italian bones), so it fits every uniform and
+    needs no new model; farther than 400 units a ring of 24 or 32 triangles a piece stands in for it. A model without the bones wears none.
+  * It gives nobody away: it is drawn with the solid things and hidden by whatever hides him, in the light he stands in (none in the
+    dark) and in the map's fog; who is cloaked, or the faint body of a scan, wears none. The dead wear none: a mark is a living man. Nobody
+    sees his own in first person. People in vehicles' seats wear it, the AI figures there do not.
+  * The server says an AI soldier's side in his colormap (as 15.10j does for buildings), on h9_st_ maps, while he lives and has no colours
+    of his own. With an older server AI soldiers have no mark; players and bots do.
+  * cl_h9_st_sidemark 1; 0: none. With 64 marked men in view it costs about 0.8 ms of a 13.4 ms frame (measured on
+    Rustwater). The map's name is asked for once a frame: asked for every man (H9Strategy_OnMap) it cost 2 ms by itself.
+  * Tests: sidemark_test, tools\strategy\st_sidemark.test.mjs.
 
 15.3 The radar (top right) (SETTLED in intent)
   * A round radar at the top right of the screen, turning with the player. It shows a radius of
@@ -4659,6 +4737,7 @@ countdown.
                                       all, 2 not to a game with hints (st_guide sets it), 0 none
   h9_veh_hatch_open            1      mp.dll: hatch and door gunners can be shot (8.1); 0: not    live
   h9_veh_crew_bodies           1      mp.dll: a destroyed vehicle's crew are bodies (8.1)             live
+  st_vtol                      1      0: no VTOL gunship is made, offered or ordered (8.11.9)         live
   st_veh_max                   12     vehicles per side, before player tiers (0 no total)             live
   st_veh_scale                 4      more vehicles for each player tier                              live
   st_veh_queue                 3      orders a factory holds besides the one it builds (0 no limit)   live
@@ -4707,7 +4786,7 @@ countdown.
   st_vdmg_bullet_armour        0.10   bullet damage to armoured vehicles                              live
   st_vdmg_bullet_light         0.5    bullet damage to the buggy and transport helicopter             live
   st_arty_deploy               6      seconds to deploy the artillery                                 live
-  st_veh_mg_men                0.6    share of its damage a vehicle's machine gun does to men         live
+  st_veh_mg_men                0.45   share of its damage a vehicle's machine gun does to men         live
   st_veh_ai_men_reach          2000   how far an AI gunner's MG shoots at men (3500 at the rest)      live
   st_arty_drive_pack           1      W or S held by a person at the wheel packs it up                live
   st_arty_min                  2000   artillery minimum range                                         live
@@ -4933,6 +5012,7 @@ countdown.
 18.10a Client cvars (each player's own, saved in his config)
   cl_h9_st_markers             1      world markers: 1 glow and icons, 2 icons only, 0 off (15.2)
   cl_h9_st_plates              1      name plates over one's side (15.2b)
+  cl_h9_st_sidemark            1      the side's cloth on soldiers (15.2c)
   cl_h9_st_teamcolors          1      vehicles and buildings in their team's own colour (15.10j); 0 as shipped
   cl_h9_ui_opacity             1      how solid the panels are, 0.3 to 1; text and bars stay solid
   cl_h9_heli_sounds            1      the helicopters' turbine, hurt engine and warning tone (8.25)
@@ -4982,6 +5062,12 @@ countdown.
   st_bots                      63     bots a Strategy map is filled with, slots allowing; -1: tsm_bots is left alone
   st_bots_free                 1      slots kept empty for people to join
   st_bots_join_gap             0.2    seconds between bots put on their sides (tsm_bot_flow_interval here); 0: its own
+  st_party                     1      the people of a side play in squads (14.17); 0 none                         live
+  st_party_size                5      places a squad has (2 to 5)                                                 live
+  st_party_bots                1      bots fill the places people leave free                                      live
+  st_party_share               50     percent of a side's bots all its squads may have together                   live
+  st_party_order               1      a leader sends his squad where he looks: attack, defend, go (14.17)         run (defend)
+  st_party_back                2      coming back at 1 the squad's leader, 2 also a squad bot                     run
   st_duty                      1      bot Medics go to the wounded, bot Engineers to what is damaged (14.14)       live
   st_duty_scout                1      with st_duty 1: bot Recons scout (14.14)                                     live
   st_duty_lay                  1      with st_duty 1: bot Engineers lay mines and stand sentries (14.14)           live

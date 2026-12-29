@@ -37,6 +37,8 @@
 #include "../dlls/ts_weapon_info.h" // H9: which view models are the army guns' (ArmyGunShot)
 #include "h9_aimview.h" // H9: H9Aim_Calm
 #include "h9_bonenames.h"
+#include "h9_sentside.h"
+#include "h9_sidemark.h"
 #include "h9_strategy_hud.h" // H9Strategy_OnMap
 #include "parsemsg.h"
 
@@ -1100,6 +1102,8 @@ static bool ArmyGunShot(const model_t* model, const char* label)
 {
 	if (model == nullptr || strstr(label, "shoot") == nullptr)
 		return false;
+	if (strstr(model->name, "/v_quarrel.mdl") != nullptr) // and its rocket launcher
+		return true;
 	const size_t len = strlen(model->name);
 	for (int i = TSW_HALCYON; TS_IsArmyGun(i); i++)
 	{
@@ -1765,14 +1769,17 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 
 		IEngineStudio.StudioEntityLight(&lighting);
 		H9Para_Tint(m_pCurrentEntity, &lighting);
+		if (h9Creature)
+			H9SideMark_Note(m_pCurrentEntity, m_pStudioHeader, m_pCurrentEntity->curstate.body, *m_pbonetransform, &lighting, H9SideMark_OfSoldier(m_pCurrentEntity), m_nFrameCount); // H9 Strategy: his side's mark
 
 		// model and frame independant
 		IEngineStudio.StudioSetupLighting(&lighting);
 
 		// get remap colors
 
-		m_nTopColor = m_pCurrentEntity->curstate.colormap & 0xFF;
-		m_nBottomColor = (m_pCurrentEntity->curstate.colormap & 0xFF00) >> 8;
+		const int h9Colours = h9sentside::Colours(m_pCurrentEntity->curstate.colormap); // H9 Strategy: a soldier's side is no colour
+		m_nTopColor = h9Colours & 0xFF;
+		m_nBottomColor = (h9Colours & 0xFF00) >> 8;
 
 
 		IEngineStudio.StudioSetRemapColors(m_nTopColor, m_nBottomColor);
@@ -2287,6 +2294,8 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 		const bool h9OwnEyes = m_bH9Body || (s_bodyLook == NULL && h9Me != NULL && m_pCurrentEntity->index == h9Me->index && !CL_IsThirdPerson());
 		if (!h9OwnEyes)
 			H9Gore_Pose(m_pCurrentEntity, m_pRenderModel, m_pStudioHeader, *m_pbonetransform, m_nPlayerIndex + 1, s_bodyLook != NULL, m_nTopColor, m_nBottomColor);
+		if (h9Ctx && !h9OwnEyes)
+			H9SideMark_Note(m_pCurrentEntity, m_pStudioHeader, m_pCurrentEntity->curstate.body, *m_pbonetransform, &lighting, H9SideMark_OfPlayer(m_nPlayerIndex + 1), m_nFrameCount); // H9 Strategy: his side's mark
 		if (h9Ctx)
 			H9CtxAnim_FistBegin(m_pStudioHeader);
 		StudioRenderModel();

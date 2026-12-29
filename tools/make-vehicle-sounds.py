@@ -33,6 +33,7 @@ The files, and what each is for:
   engine_catch.wav      1.6 s        the same, and the engine catches and roars up (a restart that worked)
   heat_warn.wav         0.5 s        the crew's heat warning: two short tones, high then low
   overheat.wav          2.0 s        a vehicle overheating: steam venting, a valve's ping, the engine cutting out
+  vtol_fans.wav         2.0 s loop   the VTOL gunship's two ducted fans: a steady tone in a rush of air
   heli_rotor.wav        2.0 s loop   the helicopter's rotor and turbine: the blades' beat, their swish, a thin whine (reTS plays it by the rotor's speed)
 
 Loops are periodic by construction: every tone is a whole number of cycles in the loop, the noise is generated on the loop's own
@@ -479,6 +480,25 @@ def heli_rotor(rng):
     return x * (1.0 + 0.05 * np.sin(2 * np.pi * snap(1.5, T) * t))
 
 
+def vtol_fans(rng):
+    """The VTOL's two ducted fans from near by: a steady blade tone and its overtones, the two fans a little apart so that it breathes, in a
+    broad rush of air; no beat of blades. reTS plays it from pitch 45 (starting) to 113."""
+    T = 2.0
+    n = int(round(T * SR))
+    t = times(n)
+    x = np.zeros(n)
+    for hz in (snap(176, T), snap(178.5, T)):
+        for k, a in ((1, 0.34), (2, 0.22), (3, 0.15), (4, 0.07), (6, 0.04)):
+            x += a * np.sin(2 * np.pi * hz * k * t + 0.7 * k)
+    breath = 1.0 + 0.10 * np.sin(2 * np.pi * snap(2.5, T) * t)
+    x += 0.55 * band_noise(n, 90, 420, rng) * breath                    # the air in the ducts
+    x += 0.42 * band_noise(n, 420, 2400, rng)                            # and out of them
+    x += 0.12 * band_noise(n, 2400, 7000, rng)
+    for hz, a in ((snap(1330, T), 0.05), (snap(2510, T), 0.03), (snap(66, T), 0.16)):
+        x += a * np.sin(2 * np.pi * hz * t)                              # the turbines and the shafts
+    return x * breath
+
+
 SOUNDS = (
     ('tank_idle', tank_idle, True),
     ('tank_rev', tank_rev, True),
@@ -510,6 +530,7 @@ SOUNDS = (
     ('heat_warn', heat_warn, False),
     ('overheat', overheat, False),
     ('heli_rotor', heli_rotor, True),
+    ('vtol_fans', vtol_fans, True),
 )
 
 SEEDS = {name: 9000 + i for i, (name, _, _) in enumerate(SOUNDS)}
@@ -549,9 +570,11 @@ def db(v):
     return 20 * np.log10(v) if v > 0 else float('-inf')
 
 
-def main(out_dir):
+def main(out_dir, only=()):
     os.makedirs(out_dir, exist_ok=True)
     for name, make, is_loop in SOUNDS:
+        if only and name not in only:
+            continue
         rng = np.random.default_rng(SEEDS[name])
         x = make(rng)
         x = x / np.max(np.abs(x)) * PEAK                  # peak at -1 dBFS
@@ -571,4 +594,4 @@ def main(out_dir):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1] if len(sys.argv) > 1 else DEFAULT_OUT)
+    main(sys.argv[1] if len(sys.argv) > 1 else DEFAULT_OUT, sys.argv[2:])   # <folder> <names...>: those alone

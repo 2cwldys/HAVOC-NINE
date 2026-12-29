@@ -347,6 +347,8 @@ bool TS_IsArmyGunModel(const model_t* m)
 {
 	if (!m || 0 != strncmp(m->name, "models/h9/p_", 12))
 		return false;
+	if (0 == strcmp(m->name, "models/h9/p_quarrel.mdl")) // Strategy's own launcher
+		return true;
 	for (int t = TSW_HALCYON; t < TSW_COUNT; t++)
 	{
 		const char* name = TS_IsArmyGun(t) ? get_weapon_info((tsweapon_t)t)->pszPlayerModel : nullptr;

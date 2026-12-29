@@ -380,6 +380,7 @@ public:
 	bool m_bGuided = false; // a missile: it turns to where the gun that fired it points
 	bool m_bRocket = false; // a missile or a rocket pod's: reactive and cage armour work on it
 	EHANDLE m_hSeek;        // an anti-air missile: the helicopter it is after (H9VehSeek)
+	SeekFlare m_flare;      //   ... or the flares that drew it off
 	float m_flDie = 0;
 	Vector m_vecLast;
 	float m_flLast = 0;
@@ -481,7 +482,6 @@ void CH9VehShell::ArcFly()
 
 static bool GunPoint(CBaseEntity* pVehicle, Vector& at); // below CH9Vehicle
 static bool SmokedNear(CBaseEntity* pFrom); // the gun points at a vehicle in its own smoke
-bool H9VehSeek(EHANDLE& target, const Vector& at, Vector& vel, float dt, bool& close_);
 static const float MISSILE_TURN = 1.6f;                  // radians a second a guided missile turns
 
 void CH9VehShell::Fly()
@@ -519,12 +519,12 @@ void CH9VehShell::Fly()
 		if (angle > 0.001f && angle < 1.6f) // past it already: straight on
 			pev->velocity = (now + (to - now) * Clamp(MISSILE_TURN * dt / angle, 0, 1)).Normalize() * speed;
 	}
-	if (m_hSeek != 0)
+	if (m_hSeek != 0 || m_flare.since > 0)
 	{
 		bool near_ = false;
 		Vector vel = pev->velocity;
 		CBaseEntity* pTarget = m_hSeek;
-		if (H9VehSeek(m_hSeek, pev->origin, vel, dt, near_) && near_)
+		if (H9VehSeek(m_hSeek, m_flare, pev->origin, vel, dt, near_) && near_)
 		{
 			Detonate(pev->origin, Vector(0, 0, 1), pTarget);
 			return;
@@ -930,6 +930,7 @@ LINK_ENTITY_TO_CLASS(h9_veh_buggy, CH9Vehicle);
 LINK_ENTITY_TO_CLASS(h9_veh_arty, CH9Vehicle);
 LINK_ENTITY_TO_CLASS(h9_veh_heli, CH9Vehicle);
 LINK_ENTITY_TO_CLASS(h9_veh_gunship, CH9Vehicle);
+LINK_ENTITY_TO_CLASS(h9_veh_vtol, CH9Vehicle);
 LINK_ENTITY_TO_CLASS(h9_veh_supply, CH9Vehicle);
 
 static CH9Vehicle* VehicleOf(CBaseEntity* pEntity)
@@ -2521,19 +2522,35 @@ void CH9Vehicle::Threaten(bool missile, float share)
 	}
 }
 
-// An anti-air missile's turn: its velocity led to where the vehicle will be. False, and no target any more: the vehicle is gone, a wreck or in its
-// flares, so the missile flies straight on. close_: near enough to go off.
-bool H9VehSeek(EHANDLE& target, const Vector& at, Vector& vel, float dt, bool& close_)
+// An anti-air missile's turn: its velocity led to where the vehicle will be, or to the flares it dropped in time (SeekDecoyed). False, and no target
+// any more: the vehicle is gone or a wreck, or the flares are burnt out, so the missile flies straight on. close_: near enough to go off.
+bool H9VehSeek(EHANDLE& target, SeekFlare& flare, const Vector& at, Vector& vel, float dt, bool& close_)
 {
 	CH9Vehicle* v = VehicleOf(target);
 	close_ = false;
-	if (!v || v->IsWreck() || v->Smoked())
+	const Vector mid = v ? v->pev->origin + Vector(0, 0, v->T().height * 0.5f) : at;
+	if (v && !v->IsWreck() && v->Smoked() && SeekDecoyed((mid - at).Length()))
+	{
+		flare.at = v->pev->origin;
+		flare.since = gpGlobals->time;
+		v = NULL;
+	}
+	if (!v || v->IsWreck())
 	{
 		target = NULL;
-		return false;
+		const float age = gpGlobals->time - flare.since;
+		if (flare.since <= 0 || age > FLARE_BURN)
+		{
+			flare.since = 0;
+			return false;
+		}
+		const Vector burns = V(FlareAt(W(flare.at), age));
+		close_ = (burns - at).Length() < SEEK_FUSE + vel.Length() * dt * 0.5f;
+		if (!close_)
+			vel = V(SeekTurn(W(vel), W(burns - at), Make(0, 0, -FLARE_FALL), dt));
+		return true;
 	}
 	v->Threaten(true, 1);
-	const Vector mid = v->pev->origin + Vector(0, 0, v->T().height * 0.5f);
 	const float speed = vel.Length();
 	if ((mid - at).Length() < SEEK_FUSE + speed * dt * 0.5f)
 	{
@@ -3991,13 +4008,15 @@ void CH9Vehicle::FireCannon(const Weapon& w, const Vector& muzzle, const Vector&
 	const bool rocket = w.guided || w.salvo > 1, light = !rocket && w.damage < 300; // light: the light cannon and the grenade launcher
 	const Vector right = CrossProduct(dir, Vector(0, 0, 1)).Normalize();
 	const float row = w.apart > 0 ? w.apart : 7, step = w.salvo > 4 ? 0.05f : 0.09f;
+	// a gun that turns on its own (an aircraft's, under the nose): its shells go where its sight is, however the machine flies
+	const Vector leave = SwivelOfGun(w) ? V(AlongSight(W(dir), W(Velocity()), w.speed)) : dir;
 	for (int k = 0; k < w.salvo; k++)
 	{
 		CH9VehShell* pShell = GetClassPtr((CH9VehShell*)NULL);
 		if (!pShell)
 			break;
 		// a salvo leaves two abreast, one pair over the other, a little apart in speed and aim: it lands as a string of blasts
-		Vector from = muzzle, way = dir;
+		Vector from = muzzle, way = leave;
 		if (w.salvo > 1)
 			from = from + right * ((k & 1) ? row : -row) + Vector(0, 0, (k & 2) ? -5 : 5);
 		const float spread = w.spread * m_flWild + (m_flWild - 1) * 0.008f; // (a gun that shoots true has something to grow by)
@@ -4012,6 +4031,7 @@ void CH9Vehicle::FireCannon(const Weapon& w, const Vector& muzzle, const Vector&
 		pShell->pev->owner = edict();
 		pShell->pev->team = pev->team; // its side, for friendly fire (mp.dll change 97)
 		pShell->m_hVehicle = this;
+		pShell->pev->iuser2 = T().drive == DRIVE_AIR ? m_iType : 0; // the kill is named after the aircraft (H9Vehicle_KillName)
 		pShell->m_hAttacker = pShooter;
 		pShell->m_flDamage = w.damage;
 		pShell->m_flRadius = w.radius;
@@ -4074,7 +4094,7 @@ void CH9Vehicle::FireMg(const Weapon& w, const Vector& muzzle, const Vector& dir
 		// at a man its round does a share of what it does to a machine: at 1 he was dead in 0.7 s from 1200 units, half a hand gun's time from nearer
 		const bool man = pHit->IsPlayer() || (pHit->pev->flags & FL_MONSTER) != 0;
 		ClearMultiDamage();
-		pHit->TraceAttack(pevBy, man ? w.damage * V_max(0.0f, StCvar("st_veh_mg_men", 0.6f)) : w.damage, dir, &tr, DMG_BULLET | DMG_NEVERGIB);
+		pHit->TraceAttack(pevBy, man ? w.damage * V_max(0.0f, StCvar("st_veh_mg_men", 0.45f)) : w.damage, dir, &tr, DMG_BULLET | DMG_NEVERGIB);
 		ApplyMultiDamage(pev, pevBy);
 		if (pHit->IsBSPModel() || pHit->edict() == ENT(0))
 			UTIL_GunshotDecalTrace(&tr, DECAL_GUNSHOT1 + RANDOM_LONG(0, 4));
@@ -4508,7 +4528,7 @@ const char* H9Vehicle_KillName(const char* classname, const entvars_t* pevInflic
 	if (strcmp(classname, "h9_veh_artyshell") == 0)
 		return "Artillery";
 	if (strcmp(classname, "h9_veh_shell") == 0)
-		return "Tank Cannon";
+		return pevInflictor && pevInflictor->iuser2 > TYPE_NONE && pevInflictor->iuser2 < TYPE_COUNT ? TypeOf(pevInflictor->iuser2).title : "Tank Cannon";
 	const int type = TypeByClassname(classname);
 	return type != TYPE_NONE ? TypeOf(type).title : NULL;
 }
@@ -4763,11 +4783,13 @@ static void CmdShot()
 	GroundBlast(pentFrom, at, way, 0.7f);
 }
 
-// h9_rocket_seek <player> <vehicle|0>: his rocket launcher has a lock on it: a rocket he fires within half a second goes after it.
+// h9_rocket_seek <player> <vehicle|0>: his rocket launcher has a lock on it: the next rocket he fires within half a second goes after it, and no other
+// until the lock was let go (0) and made again.
 static struct
 {
 	EHANDLE target;
 	float until;
+	bool spent; // a rocket has gone with it
 } s_seek[MAX_PLAYERS + 2];
 static void CmdSeek()
 {
@@ -4775,15 +4797,29 @@ static void CmdSeek()
 	if (!p)
 		return;
 	CH9Vehicle* v = ArgVehicle(2);
-	s_seek[p->entindex()].target = v;
-	s_seek[p->entindex()].until = gpGlobals->time + 0.5f;
+	auto& s = s_seek[p->entindex()];
+	if (!v)
+		s.spent = false;
+	else if (s.spent && gpGlobals->time <= s.until && s.until <= gpGlobals->time + 1)
+		v = NULL;
+	else
+		s.spent = false;
+	s.target = v;
+	s.until = gpGlobals->time + 0.5f;
 }
 CBaseEntity* H9VehSeekOf(CBaseEntity* pPlayer)
 {
 	const int i = pPlayer ? pPlayer->entindex() : 0;
 	if (i < 1 || i > MAX_PLAYERS || gpGlobals->time > s_seek[i].until || s_seek[i].until > gpGlobals->time + 1)
 		return NULL;
-	return s_seek[i].target;
+	CBaseEntity* v = s_seek[i].target;
+	s_seek[i].target = NULL;
+	if (v)
+	{
+		s_seek[i].spent = true;
+		SERVER_COMMAND(UTIL_VarArgs("h9_rocket_spent %d\n", i)); // st_aa.amxx: he locks again from here
+	}
+	return v;
 }
 float H9VehSeekDamage() { return Clamp(StCvar("st_aa_damage", SEEK_DAMAGE), 0, 10000); }
 
