@@ -186,6 +186,7 @@ target_sources(client PRIVATE
 	h9_vehflash.cpp
 	h9_hitmark.cpp
 	h9_farfire.cpp
+	h9_aimview.cpp
 	h9_screencopy.cpp
 	h9_arphud.cpp
 	h9_arpctx.cpp
@@ -462,6 +463,8 @@ target_sources(client PRIVATE
 	h9_hitmark.h
 	h9_hitmark_calc.h
 	h9_farfire.h
+	h9_aimview.h
+	../common/h9_aim.h
 	h9_farfire_calc.h
 	h9_screencopy.h
 	h9_weather_body.inl
@@ -935,6 +938,13 @@ add_executable(farfire_test EXCLUDE_FROM_ALL
 	h9_farfire_calc.h)
 target_include_directories(farfire_test PRIVATE .)
 set_target_properties(farfire_test PROPERTIES CXX_STANDARD 17)
+
+# Aiming with Strategy's guns (common/h9_aim.h): the table's bounds, the cone by speed and aim, when the aim ends.
+#   cmake --build <dir> --target aim_test --config Release, then run aim_test
+add_executable(aim_test EXCLUDE_FROM_ALL
+	tests/aim_test.cpp
+	../common/h9_aim.h)
+set_target_properties(aim_test PROPERTIES CXX_STANDARD 17)
 
 # The hit marker (h9_hitmark_calc.h): its message, shapes and times; given a fonts folder and a file it draws every kind.
 #   cmake --build <dir> --target hitmark_test --config Release, then run hitmark_test [<fonts folder> <out.ppm>]

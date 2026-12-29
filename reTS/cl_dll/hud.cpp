@@ -47,6 +47,7 @@
 #include "h9_vehdes.h"
 #include "h9_sttab.h"       // H9 Strategy tablet: H9StTab_Init, the Strategy menu on the menu key
 #include "h9_farfire.h"     // H9 Strategy: H9Far_Init, gunfire from far away
+#include "h9_aimview.h"     // H9 Strategy: H9Aim_Init, aiming
 #include "h9_hitmark.h"     // H9 Strategy: H9Hitmark_Init, the hit marker
 #include "h9_stnote.h"      // H9 Strategy notices: H9StNote_Init, the toasts under the radar and their history
 #include "h9_strategy_hud.h" // H9Strategy_TeamColour
@@ -552,6 +553,7 @@ void CHud::Init()
 	H9StNote_Init(); // H9 Strategy: the notices as toasts under the radar, H9StNote, cl_h9_st_notices*, _h9stn, st_notices (h9_stnote.cpp); after the window
 	H9Vgui_InitV2(); // H9: the server's menus, notices and panels in the UI v2 look (h9_vgui.cpp, h9_panel_v2.h); under the team select window
 	H9Far_Init(); // H9 Strategy: gunfire and explosions from far away, cl_h9_st_farfire (h9_farfire.cpp)
+	H9Aim_Init(); // H9 Strategy: aiming with its guns, cl_h9_st_aim_toggle, cl_h9_st_aim_sens (h9_aimview.cpp)
 	H9Hitmark_Init(); // H9 Strategy: the hit marker at the crosshair, cl_h9_st_hitmark, cl_h9_st_hitmark_volume (h9_hitmark.cpp)
 	H9Respawn_Init(); // H9: a dead player's respawn screen and the watcher's strip on a Strategy map (h9_respawn.cpp)
 	H9FullMap_Init(); // H9 Strategy: the full-screen map, N, h9_st_map (h9_fullmap.cpp)

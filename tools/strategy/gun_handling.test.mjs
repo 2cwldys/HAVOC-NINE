@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DIST, best, bloom, guns, kill } from "./gun_handling.mjs";
+import { DIST, aims, best, bloom, guns, kill, stance } from "./gun_handling.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const G = guns(readFileSync(join(ROOT, "reTS/dlls/ts_weapon_info.cpp"), "utf8"));
@@ -42,4 +42,37 @@ test("each role has its distance", () => {
   assert.ok(t("Breaker", 300) < 0.6 && t("Breaker", 1500) > 3, "the shotgun is for rooms");
   assert.ok(G.Meridian.damage < 100 && G.Vulture.damage < 100, "no rifle kills a healthy man with one round in the body");
   assert.ok(G.Meridian.damage * 2 > 100 && G.Vulture.damage * 2 > 100, "in the head it does");
+});
+
+const A = aims();
+const at = (n, how, d) => best(stance(G[n], A[n], how), d)[0];
+
+test("aiming (h9_aim.h): every gun has its row, the sniper rifles none of it", () => {
+  assert.deepEqual(Object.keys(A).sort(), Object.keys(G).sort());
+  assert.deepEqual(Object.keys(A).filter((n) => !A[n].aims), ["Meridian", "Vulture"]);
+});
+
+test("aimed is worth it at long range and no better in a room, running from the hip costs", () => {
+  for (const n of ["Halcyon", "Ripsaw", "Kestrel", "Jackal", "Monsoon", "Mauler", "Warden"]) {
+    assert.ok(at(n, "aim", 1500) < 0.85 * at(n, "hip", 1500), `${n} aimed at 1500`);
+    assert.ok(at(n, "hip", 300) - at(n, "aim", 300) < 0.05, `${n} aimed at 300`);
+    assert.ok(at(n, "run", 1500) > 1.7 * at(n, "hip", 1500), `${n} running at 1500`);
+    assert.ok(at(n, "run", 300) < at(n, "hip", 300) + 0.1, `${n} running at 300`);
+  }
+});
+
+test("aimed, and running, the two sides stay within 0.35 s or 45% of each other, and each role keeps its distance", () => {
+  for (const [msr, ins] of [["Halcyon", "Ripsaw"], ["Kestrel", "Jackal"], ["Monsoon", "Mauler"]])
+    for (const how of ["aim", "run"])
+      for (const d of DIST) {
+        const a = at(msr, how, d), b = at(ins, how, d);
+        assert.ok(Math.abs(a - b) <= Math.max(0.35, 0.45 * Math.min(a, b)), `${how}: ${msr} ${a.toFixed(2)} against ${ins} ${b.toFixed(2)} at ${d}`);
+      }
+  assert.ok(at("Kestrel", "aim", 2500) > 3 * at("Halcyon", "aim", 2500), "an aimed submachine gun is still no rifle");
+  assert.ok(at("Halcyon", "aim", 2500) < at("Monsoon", "aim", 2500), "nor a machine gun");
+});
+
+test("the designator knows the aim's bit", () => {
+  const on = /IU3_ON = (\d+)/.exec(readFileSync(join(ROOT, "reTS/common/h9_aim.h"), "utf8"))[1];
+  assert.equal(/#define DS_AIMING\s+(\d+)/.exec(readFileSync(join(ROOT, "src/st_designator.sma"), "utf8"))[1], on);
 });

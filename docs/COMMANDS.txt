@@ -6631,6 +6631,13 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  (docs\STRATEGY.txt 10.2c)
  cl_h9_st_hitmark_volume 0..1    how loud that sound is (0.7); 0 the marker
                                  alone. H9's client.dll; saved
+ cl_h9_st_aim_toggle 0|1         Strategy, aiming its own guns: 0 hold
+                                 attack2, 1 press it to aim and again to
+                                 stop. H9's client.dll; saved
+                                 (docs\STRATEGY.txt 10.2f)
+ cl_h9_st_aim_sens 0.05..        the mouse while aiming: 1 slowed as much as
+                                 the view is closer, less slower. H9's
+                                 client.dll; saved
  cl_h9_st_farfire 0..2           Strategy: guns and explosions far away have
                                  a dull, late sound of their own: its volume
                                  (1), 0 off. H9's client.dll; saved
@@ -9667,6 +9674,14 @@ st_side4_picture          ""         the same, side 4
  st_hitmark                1          1: a person's hits on the enemy are told
                                       to his game, which draws a marker
                                       (cl_h9_st_hitmark); 0: not
+
+ AIMING WITH THE ARMY GUNS  (mp.dll; configs\ts_strategy.cfg;
+ docs\STRATEGY.txt 10.2f)
+
+ st_aim                    1          1: attack2 held aims the side's own guns
+                                      (not the sniper rifles, which have
+                                      scopes), and running from the hip widens
+                                      their cone; 0: attack2 is TS's
 
  THE VEHICLES' SHOT EFFECTS  (st_vfx.amxx; configs\ts_strategy.cfg;
  docs\STRATEGY.txt 8.12)

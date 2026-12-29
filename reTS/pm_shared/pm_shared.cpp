@@ -27,6 +27,7 @@
 #include "pm_debug.h"
 #include "TS_pm_shared.h"
 #include "h9_rally.h"
+#include "../common/h9_aim.h" // H9 Strategy: aiming with the army guns
 #include "h9_parachute.h" // H9 Strategy: the parachute (docs\STRATEGY.txt 8.24)
 #include <stdio.h>	// NULL
 #include <string.h> // strcpy
@@ -2197,8 +2198,8 @@ void PM_Duck()
 	if (pmove->iuser4 & TSPM_STUNT_MASK)
 		return;
 
-	// Prevent ducking if the iuser3 variable is set (a living player's MG42 bits do not count)
-	if (0 != (pmove->iuser3 & ~TSPM_MG42_BITS) || 0 != pmove->dead)
+	// Prevent ducking if the iuser3 variable is set (a living player's MG42 and aim bits do not count)
+	if (0 != (pmove->iuser3 & ~(TSPM_MG42_BITS | h9aim::IU3_BITS)) || 0 != pmove->dead)
 	{
 		// Try to unduck
 		if ((pmove->flags & FL_DUCKING) != 0)
@@ -3081,6 +3082,14 @@ void PM_CheckParamters()
 		pmove->cmd.forwardmove *= fRatio;
 		pmove->cmd.sidemove *= fRatio;
 		pmove->cmd.upmove *= fRatio;
+	}
+
+	// H9 Strategy: whoever aims an army gun walks (common/h9_aim.h; the bit is set and predicted by dlls/ts_gun.cpp CTSGun::AimFrame)
+	if ((pmove->iuser3 & h9aim::IU3_ON) != 0 && 0 == pmove->dead && 0 == pmove->spectator && spd > pmove->maxspeed * h9aim::kWalk)
+	{
+		const float keep = pmove->maxspeed * h9aim::kWalk / V_min(spd, pmove->maxspeed);
+		pmove->cmd.forwardmove *= keep;
+		pmove->cmd.sidemove *= keep;
 	}
 
 	// TS SUPER-JUMP flight — VARIABLE JUMP HEIGHT (RE PM_CheckParamters @0xe9c94). While the superjump is
