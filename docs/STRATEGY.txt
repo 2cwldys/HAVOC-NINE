@@ -3004,7 +3004,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     20 s. It is never the default. The nearest ready barracks with supplies pays, in credits and supplies, and the wave is the same. A pick
     that shuts STAYS picked: he is told once, comes back at the open spawn point nearest it, and at the zone again once it is open. What
     counts is the moment he comes in; if the zone is shut or full then, he stands at the barracks that paid and is told. The core knows a
-    zone by the handle ST_SPAWN_ZONES (100) + its number (.spawn 103). st_zone_spawns_people 0 (ts_strategy.cfg, until it is proven in a game): bots only; st_zone_spawns 0: nobody.
+    zone by the handle ST_SPAWN_ZONES (100) + its number (.spawn 103). st_zone_spawns_people 0: bots only; st_zone_spawns 0: nobody.
 
 11.3b The commander's forced respawn wave (st_forcewave.amxx; the owner, 2026-12-21)
   * .forcewave: the commander brings everybody of his side who is waiting back at once, at the side's spawn points
@@ -4714,7 +4714,7 @@ countdown.
   st_callouts                  1      the side's voice tells its persons what matters (15.12)         live
   st_zone_spawns               1      1: an AI commander's bots may come back at a held zone (3.8);      live
                                       0: only at spawn points
-  st_zone_spawns_people        0      1: people may pick such a zone too (11.3); needs st_zone_spawns 1     live
+  st_zone_spawns_people        1      1: people may pick such a zone too (11.3); needs st_zone_spawns 1     live
   st_ticket_tick               1      each ticket lost while few are left is heard (10.2i)            live
   st_respawn_wave              25     seconds between waves                                           live
   st_forcewave                 1      the commander's forced wave (11.3b); 0 off                      live
