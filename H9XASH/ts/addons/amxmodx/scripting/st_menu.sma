@@ -387,6 +387,16 @@ public client_putinserver(id)
 	}
 }
 
+/// st_vehicles: he has taken a seat. The vehicle's menu he opened from beside it is done with: it stood over his view for a minute.
+public st_vehicle_crew(ent, id, seat, bool:in)
+{
+	#pragma unused seat
+	if (in && id >= 1 && id < SM_SLOTS && g_mode[id] == MODE_CTX && g_ctx_ent[id] == ent)
+	{
+		ctx_close(id, CTXC_DONE);
+	}
+}
+
 public client_disconnected(id)
 {
 	if (id >= 1 && id < SM_SLOTS)

@@ -137,7 +137,7 @@ static void WithPictures(const char* fonts, const std::string& out, const char* 
 		cmdui::SideCols().Reset();
 		Model m;
 		snprintf(m.sub, sizeof(m.sub), "STRATEGY  /  RUSTWATER");
-		snprintf(m.foot, sizeof(m.foot), "You can change side until the match starts.  .team opens this again.");
+		snprintf(m.foot, sizeof(m.foot), "You can change side until the match starts: say .team.");
 		m.gap = 1, m.sides = shot == 0 || shot >= 4 ? 2 : (shot == 1 ? 3 : 4);
 		Fill(m, 1, "MSR", "Middle Sea Republic", 9, 4, "Hale", {"Hale", "Ortega", "Lindqvist", "Falk"});
 		Fill(m, 2, "INS", "Insurrectionists", shot == 2 ? 9 : 11, 5, "Voss", {"Voss", "Kane", "Reyes", "Mori", "Pike"});
@@ -209,7 +209,7 @@ int main(int argc, char** argv)
 		ui.Begin(FitScale(W, H, 1.0f));
 		Model m;
 		snprintf(m.sub, sizeof(m.sub), "STRATEGY  /  RUSTWATER");
-		snprintf(m.foot, sizeof(m.foot), "You can change side until the match starts.  .team opens this again.");
+		snprintf(m.foot, sizeof(m.foot), "You can change side until the match starts: say .team.");
 		m.gap = 1;
 		if (shot == 0)
 		{

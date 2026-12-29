@@ -236,7 +236,7 @@ bool CHudSayText::Draw(float flTime)
 	{
 		int left, top;
 		if (H9StHud_ChatFloor(left, top)) // and over the new look's vitals, a shield's bar on them and the say: line
-			top -= TypingRoom(ChatUi().Si(16));
+			top = V_min(top, MSEventLog_Top()) - TypingRoom(ChatUi().Si(16)); // the log stands on the vitals too
 		else
 			top = MSEventLog_Top();
 		const int over = Y_START + LinesFilled() * line_height - (top - 4);

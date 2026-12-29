@@ -178,6 +178,7 @@ public:
 	                              //   without it we fell through to the stock CBasePlayerWeapon::Holster)
 	void HolsterWeapon();         // @HolsterWeapon @0x85698 — park state + reset to bare hands (kungfu draw)
 	void SelectWeapon(int type);  // @SelectWeapon — wield an owned type (HolsterWeapon->deploy)
+	bool Unstow(); // H9: the weapon a seat or a tower put away (Holster), back in his hands
 	void GetBetterWeapon(int exclude);// @GetBetterWeapon — auto-select next owned by priority
 	void DropWeapon(int type, bool fThrow); // @DropWeapon__6CTSGun — drop an owned item from the arsenal
 	bool MultiplyClips();             // infinite-clip powerup: multiply the held reserve
@@ -200,6 +201,7 @@ public:
 	const s_weapon_info *m_pActiveInfo = nullptr; // +0xd0 — the active weapon's static template
 	int m_ammoReserve[TS_NUM_CALIBERS] = {};   // spare rounds PER CALIBER (gun+0xd4 in the .so)
 	int m_lastType = TSW_MELEE; // previously-wielded type (for the `lastinv` toggle, player+0xa1c)
+	int m_iStowed = 0; // H9: the weapon in his hands when Holster put it away
 	int m_fireMode = TSFM_SEMI; // ACTIVE fire-mode (= m_arsenalMode[m_active])
 	bool m_bHoldPosition = false; // ACTIVE weapon's hold-position stance (= m_pActiveItem+0x2c); see SecondaryAttack
 	float m_flMG42Yaw = 0;        // the view's yaw when the MG42 was mounted: the middle of its turn limit

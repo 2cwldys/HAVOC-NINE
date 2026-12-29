@@ -56,8 +56,20 @@ inline void Expand(const char* in, char* out, int cap, Look look, void* user)
 		out[o] = 0;
 }
 
-// F4 gives orders to nearby AI on a Strategy map while the player has neither bound F4 nor given the command another key.
-inline bool DefaultNearby(const char* f4Binding, const char* nearbyKey) { return !(f4Binding && f4Binding[0]) && !(nearbyKey && nearbyKey[0]); }
+// The commands that have a key of their own on a Strategy map, for as long as the player has bound neither that key nor the command: F4 gives
+// orders to nearby AI, F3 puts a target designator's mark down.
+struct Own
+{
+	int f; // F1 is 1
+	const char *name, *cmd;
+};
+inline const Own* Owns(int& count)
+{
+	static const Own k[] = {{4, "F4", "st_nearby"}, {3, "F3", "st_designate"}};
+	count = 2;
+	return k;
+}
+inline bool IsDefault(const char* keyBinding, const char* cmdKey) { return !(keyBinding && keyBinding[0]) && !(cmdKey && cmdKey[0]); }
 } // namespace h9keys
 
 bool H9StKeys_Event(bool down, int keynum, const char* binding); // h9_stnote.cpp: true when the key was taken

@@ -87,7 +87,7 @@ MODE AND FLOW
   st_gamedesc "Strategy"  the browser and Discord name
   st_sides 2              sides a match may have, 2 to 4, with a base on the map for each; read as the map loads. See "Three and four sides"
                           below. st_sides_play is written by the plugin: the sides in play. Do not set it
-  st_lobby_time 90, st_lobby_min_side 1, st_vote_time 30, st_vote_draft_time 15, st_vote_majority 0.5, st_countdown 10,
+  st_lobby_time 90, st_lobby_soon 20, st_lobby_min_side 1, st_vote_time 30, st_vote_alone 12, st_vote_draft_time 15, st_vote_majority 0.5, st_countdown 10,
   st_end_time 15
 
 COMMANDER AND MUTINY

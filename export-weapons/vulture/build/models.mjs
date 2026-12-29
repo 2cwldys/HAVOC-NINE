@@ -13,6 +13,7 @@ const facts = buildGun(
     name: "vulture",
     donor: "m82",
     root: "m82",
+    pPart: { match: /mag/i, scale: [0.85, 0.8, 1], shift: [-0.7, -0.2, 0] }, // in a player's hands: clear of the left sleeve
     textures: { main: ["vulture.png", "vulture.bmp", 0], glow: ["vulture_glow.png", "vulture_glow.bmp", 4] },
     pTextures: { main: ["vulture_p.png", "vulture_p.bmp", 0], glow: ["vulture_p_glow.png", "vulture_p_glow.bmp", 4] },
   },

@@ -5469,7 +5469,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      Sent by the game from a click on the map: a ping for your side.
  st_designate                    (player, Marksman and Recon)
       Marks the point you look at for your side's artillery for 30 seconds (the target designator), as holding attack2 on it for a
-      second does. For a key of your own: bind <key> st_designate.
+      second does. F3 sends it while neither F3 nor the
+      command has a bind (controls menu, STRATEGY, or bind <key> st_designate).
  amx_st_duty [side <0|1|2>]      (admin, ADMIN_KICK; side: ADMIN_CFG)
       The bots that are out to heal, to repair or for rounds (st_duty.amxx), and the map's numbers. side 1 or 2: a test, only that side's bots
       have duties until the map ends; 0: both.
@@ -6620,6 +6621,15 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  saved (docs\STRATEGY.txt 15.11)
  cl_h9_st_hints_seen "<digits>"  how often you have seen each hint; the game
                                  keeps it. "" shows them all anew. Saved
+ cl_h9_st_hitlines 0|1          Strategy maps: "You hit the ... for 21
+                                 damage" and "... hits you" at the bottom left
+                                 (1), or not (0; the hit marker says it).
+                                 H9's client.dll; saved
+ cl_h9_st_motd 0|1               Strategy maps: the server's welcome text
+                                 comes by itself at a join, before the
+                                 window to pick a side (1), or not (0; the
+                                 motd command shows it any time). H9's
+                                 client.dll; saved
  cl_h9_st_simple 0|1             a plain soldier's screen (1): no next wave
                                  clock while you live, no dots for the AI
                                  units' ways, only the ore nodes near you,
@@ -8638,9 +8648,14 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       it begins once this is up, each side has
                                       its players and a human is on a side
                                       (.ready does not start it)
+ st_lobby_soon             20         seconds of it left at the most once every
+                                      human on the server has a side; 0 never
+                                      cut short
  st_lobby_min_side         1          players each side needs to end the lobby,
                                       its bots counting as fill; never below 1
  st_vote_time              30         seconds of the commander vote
+ st_vote_alone             12         the most of it on a side where only the AI
+                                      commander stands; 0 = the whole of it
  st_vote_draft_time        15         seconds of the draft when nobody stood;
                                       0: no draft, the chair stays empty
  st_vote_majority          0.5        more than this share of the side's
@@ -9768,6 +9783,8 @@ st_side4_picture          ""         the same, side 4
                                       (not the sniper rifles, which have
                                       scopes), and running from the hip widens
                                       their cone; 0: attack2 is TS's
+ st_aim_bots               1          the share of that wider cone a running bot
+                                      has (it never aims); 0: none
 
  THE VEHICLES' SHOT EFFECTS  (st_vfx.amxx; configs\ts_strategy.cfg;
  docs\STRATEGY.txt 8.12)

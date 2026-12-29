@@ -146,7 +146,10 @@ stock bool:St_GoalLinked(links, held)
 #define ST_HINT_CHAIR    15   // he commands
 #define ST_HINT_FRAME    16
 #define ST_HINT_BARRED   17   // enemy buildings keep the zone
-#define ST_HINT_KINDS    17
+#define ST_HINT_WIN      18   // how a match by tickets is won
+#define ST_HINT_AIM      19   // his gun aims on attack2
+#define ST_HINT_MARK     20   // his class has the target designator
+#define ST_HINT_KINDS    20
 
 #define ST_HINT_GAP      14   // seconds between two cards
 #define ST_HINT_AGAIN    90   // and before the same one comes again
@@ -159,7 +162,7 @@ stock St_HintMost(hint)
 	{
 		return 4;
 	}
-	if (hint == ST_HINT_GOAL || hint == ST_HINT_MENU || hint == ST_HINT_WHEELS || hint == ST_HINT_FRAME || hint == ST_HINT_ARTY || hint == ST_HINT_RIDER)
+	if (hint == ST_HINT_GOAL || hint == ST_HINT_MENU || hint == ST_HINT_WHEELS || hint == ST_HINT_FRAME || hint == ST_HINT_ARTY || hint == ST_HINT_RIDER || hint == ST_HINT_WIN)
 	{
 		return 2;
 	}
