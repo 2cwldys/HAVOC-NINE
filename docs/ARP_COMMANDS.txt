@@ -381,6 +381,8 @@
                 without a hit before it does); arp_h9_shielding_fall 0 (1: falls too); arp_h9_shielding_price 20000 (The green one at the recruiters). /shield, chat, and
                 arp_shield, console: on or off. arp_h9_shield_list, the server's console: The kinds, and who has one on.
                 arp_h9_shield_ev, the server's console: the game library's word to the plugin, not for people. docs\ARP_SHIELDING.txt.
+   Greeting     arp_h9_greet 1 (ARP_H9Greet: a character is a "Stranger" until he has been greeted and has greeted back: Greet in the menu of the use key; one's own faction is known
+                without it; docs\ARP_GREET.txt).
    Turrets      arp_h9_turrets 1 (Faction turrets and transporters (ARP_H9Turrets): the recruiters sell their members a sentry turret and transporter pads; use the item to take it in your hands, click to set it
                 down; E on it: pick it up, switch the turret off, destroy it; .pickup packs it up too); arp_h9_turret_price 10000 (the turret's price); arp_h9_turret_pad_price 5000 (one pad's; two make a pair).
    Guards       arp_h9_guards 1 (Faction guards (ARP_H9Guards): msscript's soldiers guard the recruiting offices and the posts of guards.ini for the side that holds the place);

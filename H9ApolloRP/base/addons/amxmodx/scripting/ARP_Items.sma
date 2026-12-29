@@ -12,6 +12,7 @@
 #include <ApolloRP_H9Cfg>
 #include <ApolloRP_H9Teams>
 #include <ApolloRP_H9Wanted>
+#include <ApolloRP_H9Cover>
 
 #define ALCOHOL_MULTIPLE 10
 
@@ -426,12 +427,12 @@ public _Heal(id,ItemId)
 	emit_sound(id,CHAN_AUTO,g_HealSound,1.0,ATTN_NORM,0,PITCH_NORM)
 	
 	new Name[33]
-	get_user_name(id,Name,32)
+	h9_name_for(Index,id,Name,32)
 	
 	if(Index != id)
 		client_print(Index,print_chat,"[ARP] You have been healed by %s.",Name)
 	
-	get_user_name(Index,Name,32)
+	h9_name_for(id,Index,Name,32)
 	client_print(id,print_chat,"[ARP] You have healed %s.",Index == id ? "yourself" : Name)
 	
 	ARP_SetUserItemNum(id,ItemId,ARP_GetUserItemNum(id,ItemId) - 1)
@@ -1427,9 +1428,9 @@ public _Tape(id,ItemId)
 	ARP_H9Gag(Index,1)
 	ARP_SetUserItemNum(id,ItemId,ARP_GetUserItemNum(id,ItemId) - 1)
 
-	get_user_name(Index,Name,32)
+	h9_name_for(id,Index,Name,32)
 	client_print(id,print_chat,"[ARP] You taped %s's mouth.",Name)
-	get_user_name(id,Name,32)
+	h9_name_for(Index,id,Name,32)
 	client_print(Index,print_chat,"[ARP] %s taped your mouth: you cannot talk.",Name)
 	H9_RestraintLog("taped the mouth of",id,Index)
 	h9_crime(id,Index,H9_CRIME_TIE)
@@ -1449,9 +1450,9 @@ H9_RemoveTape(id)
 	ARP_H9Gag(Index,0)
 
 	new Name[33]
-	get_user_name(Index,Name,32)
+	h9_name_for(id,Index,Name,32)
 	client_print(id,print_chat,"[ARP] You took the tape off %s's mouth.",Name)
-	get_user_name(id,Name,32)
+	h9_name_for(Index,id,Name,32)
 	client_print(Index,print_chat,"[ARP] %s took the tape off your mouth.",Name)
 	H9_RestraintLog("took the tape off",id,Index)
 }
@@ -1496,9 +1497,9 @@ public _Rope(id,ItemId)
 	g_RopedBy[Index] = id
 	g_RopeHeld[id] = Index
 
-	get_user_name(Index,Name,32)
+	h9_name_for(id,Index,Name,32)
 	client_print(id,print_chat,"[ARP] You tied %s with a rope.",Name)
-	get_user_name(id,Name,32)
+	h9_name_for(Index,id,Name,32)
 	client_print(Index,print_chat,"[ARP] %s tied you with a rope: you are pulled along behind him.",Name)
 	H9_RestraintLog("tied with a rope",id,Index)
 	h9_crime(id,Index,H9_CRIME_TIE)
@@ -1516,9 +1517,9 @@ H9_Untie(id)
 	}
 
 	new Name[33]
-	get_user_name(Index,Name,32)
+	h9_name_for(id,Index,Name,32)
 	client_print(id,print_chat,"[ARP] You freed %s from the rope.",Name)
-	get_user_name(id,Name,32)
+	h9_name_for(Index,id,Name,32)
 	client_print(Index,print_chat,"[ARP] %s freed you from the rope.",Name)
 	H9_RestraintLog("freed from a rope",id,Index)
 	H9_DropRope(Index)

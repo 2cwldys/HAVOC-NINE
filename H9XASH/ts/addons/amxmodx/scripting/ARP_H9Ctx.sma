@@ -29,6 +29,8 @@
 // 10, has the byte layout. Switches: arp_h9_ctxmenu, arp_h9_ctx_range, arp_h9_ctx_cuff, arp_h9_ctx_fine, arp_h9_ctx_give, arp_h9_ctx_fine_amounts and
 // arp_h9_ctx_give_amounts.
 //
+// Greet stands first on a stranger (arp_h9_greet, ARP_H9Greet): he is asked, and when he greets back both know each other's names from then on.
+//
 // Heal (arp_h9_heal) is an offer: the other player is asked and says yes or no. Somebody with a medical job (arp_medical_access) heals without any item and as
 // much as arp_h9_heal_medic says. Everybody else uses up one First Aid Kit, which does what it does when it is used: it helps a little, and not somebody who is
 // badly wounded.
@@ -917,6 +919,28 @@ stock ctx_e_heal(id,target)
 	ctx_add("heal","Heal",why,0,ARP_IsMed(id) ? "medic" : "uses a First Aid Kit")
 }
 
+// ARP_H9Greet (callfunc): one of its publics about these two; 0 without it
+stock greet_ask(const func[],id,target)
+{
+	if(callfunc_begin(func,"ARP_H9Greet.amxx") != 1)
+		return 0
+
+	callfunc_push_int(id)
+	callfunc_push_int(target)
+
+	return callfunc_end()
+}
+
+// a stranger can be greeted (arp_h9_greet): once he greets back, both know each other's names
+stock ctx_e_greet(id,target)
+{
+	new asked = greet_ask("H9Greet_Why",id,target)
+	if(!asked)
+		return
+
+	ctx_add("greet","Greet",asked == 2 ? "Waiting for an answer" : ctx_rope(id) & ROPE_TAPED ? "Your mouth is taped" : "",0,"learn each other's names")
+}
+
 // the other is asked; a bot says yes
 stock heal_offer(id,target)
 {
@@ -931,11 +955,11 @@ stock heal_offer(id,target)
 	g_HealTill[target] = get_gametime() + float(HEAL_ASK)
 
 	new name[33],text[160]
-	h9_seen_name(id,name,32)
+	h9_name_for(target,id,name,32)
 	formatex(text,159,"Medical help^n^n%s offers to treat your wounds.^n^n1. Accept^n2. Decline",name)
 	arpvgui_show_menu(target,MENU_KEY_1|MENU_KEY_2,text,HEAL_ASK,g_HealMenu,"arpctx.heal","Medical help")
 
-	h9_seen_name(target,name,32)
+	h9_name_for(id,target,name,32)
 	client_print(id,print_chat,"[ARP] You offer to treat %s.",name)
 }
 
@@ -957,7 +981,7 @@ public HealAnswer(id,key)
 	if(key)
 	{
 		new name[33]
-		h9_seen_name(id,name,32)
+		h9_name_for(by,id,name,32)
 		client_print(by,print_chat,"[ARP] %s does not want to be treated.",name)
 
 		return PLUGIN_HANDLED
@@ -981,9 +1005,9 @@ stock heal_do(id,target)
 
 	if(why[0])
 	{
-		h9_seen_name(target,name,32)
+		h9_name_for(id,target,name,32)
 		client_print(id,print_chat,"[ARP] You cannot treat %s: %s.",name,why)
-		h9_seen_name(id,name,32)
+		h9_name_for(target,id,name,32)
 		client_print(target,print_chat,"[ARP] %s cannot treat you now.",name)
 
 		return
@@ -1004,9 +1028,9 @@ stock heal_do(id,target)
 	set_pev(target,pev_health,health > full ? full : float(floatround(health)))
 	emit_sound(target,CHAN_AUTO,g_HealSound,1.0,ATTN_NORM,0,PITCH_NORM)
 
-	h9_seen_name(id,name,32)
+	h9_name_for(target,id,name,32)
 	client_print(target,print_chat,"[ARP] %s has treated your wounds.",name)
-	h9_seen_name(target,name,32)
+	h9_name_for(id,target,name,32)
 	client_print(id,print_chat,"[ARP] You have treated %s%s.",name,med ? "" : " with a First Aid Kit")
 }
 
@@ -1239,7 +1263,7 @@ stock ctx_page_amounts(id,target,page)
 		ctx_give_why(id,target,why,CTX_NOTE_LEN - 1)
 	}
 
-	h9_seen_name(target,text,23)
+	h9_name_for(id,target,text,23)
 	ctx_clean(text,g_BSub,CTX_NAME_LEN)
 
 	for(new i;i < n;i++)
@@ -1269,7 +1293,7 @@ stock ctx_page_show(id,target)
 	new kinds[CTX_DOCS_MAX],n = ctx_docs(id,kinds),why[CTX_NOTE_LEN],name[33],key[CTX_KEY_LEN]
 
 	copy(g_BTitle,CTX_NAME_LEN,"SHOW")
-	h9_seen_name(target,name,32)
+	h9_name_for(id,target,name,32)
 	ctx_clean(name,g_BSub,CTX_NAME_LEN)
 
 	ctx_inv_why(id,target,CTXW_SHOW,why,CTX_NOTE_LEN - 1)
@@ -1464,9 +1488,10 @@ stock ctx_build(id,target,page)
 		default:
 		{
 			new name[CTX_NAME_LEN]
-			h9_seen_name(target,name,CTX_NAME_LEN - 1)
+			h9_name_for(id,target,name,CTX_NAME_LEN - 1)
 			ctx_clean(name,g_BTitle,CTX_NAME_LEN)
 
+			ctx_e_greet(id,target)
 			ctx_e_trade(id,target)
 			ctx_e_heal(id,target)
 			ctx_e_search(id,target)
@@ -2516,6 +2541,13 @@ stock ctx_run(id,target,r)
 	if(equal(key,"heal"))
 	{
 		heal_offer(id,target)
+
+		return 1
+	}
+
+	if(equal(key,"greet"))
+	{
+		greet_ask("H9Greet_Do",id,target)
 
 		return 1
 	}

@@ -1901,6 +1901,11 @@ apply_character(id, EzJSON:ch)
 		ezjson_object_get_string(data, "piecepay", piece, charsmax(piece))
 	piece_load(id, piece)
 
+	g_guns[0] = 0
+	if (data != EzInvalid_JSON && ezjson_object_has_value(data, "known", EzJSONString))
+		ezjson_object_get_string(data, "known", g_guns, charsmax(g_guns))
+	greet_load(id, g_guns)
+
 	new fled[16]
 	if (data != EzInvalid_JSON && ezjson_object_has_value(data, "fled", EzJSONString))
 		ezjson_object_get_string(data, "fled", fled, charsmax(fled))
@@ -2176,6 +2181,37 @@ piece_get(id, text[], len)
 piece_drop(id)
 {
 	if (!runs("ARP_H9PiecePay.amxx") || callfunc_begin("H9Central_PieceDrop", "ARP_H9PiecePay.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_end()
+}
+
+// ARP_H9Greet: whom the character has greeted, by their characters' numbers (callfunc)
+greet_load(id, const text[])
+{
+	if (!runs("ARP_H9Greet.amxx") || callfunc_begin("H9Greet_Load", "ARP_H9Greet.amxx") != 1)
+		return
+	callfunc_push_int(id)
+	callfunc_push_str(g_member[id], false)
+	callfunc_push_str(text, false)
+	callfunc_end()
+}
+
+greet_get(id, text[], len)
+{
+	text[0] = 0
+	if (!runs("ARP_H9Greet.amxx") || callfunc_begin("H9Greet_Get", "ARP_H9Greet.amxx") != 1)
+		return -1
+	callfunc_push_int(id)
+	callfunc_push_array(text, len + 1, true)
+	callfunc_push_int(len)
+	return callfunc_end()
+}
+
+// ... the central character is no longer in play: the local one's is read
+greet_drop(id)
+{
+	if (!runs("ARP_H9Greet.amxx") || callfunc_begin("H9Greet_Drop", "ARP_H9Greet.amxx") != 1)
 		return
 	callfunc_push_int(id)
 	callfunc_end()
@@ -2932,6 +2968,8 @@ app_save_fields(id, bool:adventure)
 	app_field("addiction", has, text)
 	has = piece_get(id, text, charsmax(text))
 	app_field("piecepay", has, text)
+	has = greet_get(id, g_guns, charsmax(g_guns))
+	app_field("known", has, g_guns)
 	app_spot(id)
 	if (g_starter[id])
 		app_raw(",^"starter^":null")
@@ -5918,6 +5956,7 @@ go_local()
 			fled_load(p, "")
 			addict_drop(p)
 			piece_drop(p)
+			greet_drop(p)
 			uniform_load(p, "", "")
 			faction_load(p, 0, "")
 			model_set(p, "")

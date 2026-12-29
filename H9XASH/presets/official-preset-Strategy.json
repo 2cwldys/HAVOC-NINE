@@ -47,7 +47,7 @@
     {
       "kind": "amxx",
       "file": "ARP_Commands.amxx",
-      "sha256": "9cbaab80151f04d20c59b5fa1d81339dac90a96063225acc9e2101a14980e986",
+      "sha256": "86d407bfadd4bdddaaf7fd6910b9858bc883ce9d42f6380cfd1ad38e433322db",
       "note": "build 1.75"
     },
     {
@@ -59,7 +59,7 @@
     {
       "kind": "amxx",
       "file": "ARP_Core.amxx",
-      "sha256": "8b6a220051b4ead8aa5a67e7aa03878e7c651ceabb77d3270574c8db126ae856",
+      "sha256": "ef2f60bd65d93d06c21cea5ea3395f40f0fdfb28215fdb0a0df02660941eb3c1",
       "note": "build 1.75"
     },
     {
@@ -83,13 +83,13 @@
     {
       "kind": "amxx",
       "file": "ARP_Items.amxx",
-      "sha256": "5654bb761ab200f057660d6ced8b0749f36f10105139fefdbb011ac57cf60054",
+      "sha256": "cac92860b3be46b48cc73fe3ae135169e10e4dcb00c6da31e372c38eb250ec62",
       "note": "build 1.75"
     },
     {
       "kind": "amxx",
       "file": "ARP_JailMod.amxx",
-      "sha256": "47e863e466797628d42abb1bbbc562e7076bc2519e873fa21aac5ff4edb4ff09",
+      "sha256": "f8a508ce6f99873f5b369aeb3a657208774f2a175e18ec7e1e00700953f6a514",
       "note": "build 1.75"
     },
     {
@@ -107,7 +107,7 @@
     {
       "kind": "amxx",
       "file": "ARP_TalkArea.amxx",
-      "sha256": "0298d7514c77bd63eb7135820858b511a4306e5e276f7e6465580caaebb8c4c1",
+      "sha256": "f2dd94404643efce8f3a1fc0fbe2304daac5d0371095a042c97dcd80a5877acd",
       "note": "build 1.75"
     },
     {

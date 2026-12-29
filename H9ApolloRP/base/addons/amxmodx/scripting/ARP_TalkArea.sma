@@ -1193,8 +1193,20 @@ Message(sender,reciever,Float:Dist,const Msg[])
 	entity_get_vector(reciever,EV_VEC_origin,RcvOrigin)
 	entity_get_vector(sender,EV_VEC_origin,SndOrigin)	
 	
-	if(get_distance_f(RcvOrigin,SndOrigin) <= Dist)
-		ARP_ChatMessage(sender,reciever,Msg)
+	if(get_distance_f(RcvOrigin,SndOrigin) > Dist)
+		return
+
+	// H9: a stranger's words come without his name (ARP_H9Greet)
+	if(h9_stranger(reciever,sender))
+	{
+		static Name[33],Shown[512]
+		get_user_name(sender,Name,32)
+		copy(Shown,511,Msg)
+		replace(Shown,511,Name,H9_STRANGER)
+		ARP_ChatMessage(sender,reciever,Shown)
+		return
+	}
+	ARP_ChatMessage(sender,reciever,Msg)
 }
 
 GetPhonePlayers(Players[MAX_PLAYERS],&Playersnum,Player)
@@ -1232,7 +1244,7 @@ public _Bug(id,ItemId)
 	g_Bugged[Index][id] = 1
 	
 	new Name[33]
-	get_user_name(Index,Name,32)
+	h9_name_for(id,Index,Name,32)
 	
 	return client_print(id,print_chat,"[ARP] You have bugged %s.",Name)
 }
@@ -1254,10 +1266,10 @@ public _Scanner(id,ItemId)
 	else
 	{
 		new Name[33]
-		get_user_name(id,Name,32)
+		h9_name_for(Index,id,Name,32)
 		client_print(Index,print_chat,"[ARP] %s is scanning you for bugs.",Name)
 		
-		get_user_name(Index,Name,32)
+		h9_name_for(id,Index,Name,32)
 		client_print(id,print_chat,"[ARP] You are scanning %s for bugs.",Name)
 	}
 	
@@ -1285,10 +1297,10 @@ public Scan(Params[2])
 		else
 		{
 			new Name[33]
-			get_user_name(id,Name,32)
+			h9_name_for(Index,id,Name,32)
 			client_print(Index,print_chat,"[ARP] %s scanned you and found %d bugs, which were removed.",Name,Bugsnum)
 			
-			get_user_name(Index,Name,32)
+			h9_name_for(id,Index,Name,32)
 			client_print(id,print_chat,"[ARP] You scanned %s and found %d bugs which you removed.",Name,Bugsnum)
 		}
 	}
@@ -1301,10 +1313,10 @@ public Scan(Params[2])
 		else
 		{
 			new Name[33]
-			get_user_name(id,Name,32)
+			h9_name_for(Index,id,Name,32)
 			client_print(Index,print_chat,"[ARP] %s scanned you and found no bugs.",Name)
 			
-			get_user_name(Index,Name,32)
+			h9_name_for(id,Index,Name,32)
 			client_print(id,print_chat,"[ARP] You scanned %s and found no bugs.",Name)
 		}
 	}

@@ -656,6 +656,8 @@ document applies to it: docs\LEGACY_ROLEPLAY.txt is its guide.
     ARP_HungerMod: the Water Bottle                  arp_h9_water (0; arp.cfg 1)            0: there is no such item
     ARP_H9Shielding: items that take damage before   arp_h9_shielding (0; arp.cfg 1)        0: no such items; what players have stays saved
     armour and health (docs\ARP_SHIELDING.txt)
+    ARP_H9Greet: nobody knows a stranger's name      arp_h9_greet (0; arp.cfg 1)            0: every name is known
+    until they have greeted (docs\ARP_GREET.txt)
     ARP_H9Turrets: a sentry turret and transporter   arp_h9_turrets (0; arp.cfg 1),         0: none sold; the items do nothing
     pads the recruiters sell their members, set      arp_h9_turret_price (10000),
     down with a click; E on one opens its menu       arp_h9_turret_pad_price (5000)

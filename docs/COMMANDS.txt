@@ -4386,6 +4386,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
        Heal in that menu: 1 lets a player offer to treat the one he looks at, who accepts or declines. Somebody with a medical job (arp_medical_access: the doctors and the
        enforcers of the Medical Division) needs no item. Everybody else uses up a First Aid Kit, which gives 15 percent and is of no use to somebody below half of his health;
        without one the entry is grey. 0: the entry is not listed. The plugin's own default is 0.
+   arp_h9_greet  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       Strangers (ARP_H9Greet; docs\ARP_GREET.txt). 1: a character is a "Stranger" to everybody he has not met: no name, job or level in the window of who is looked at, no name in the
+       talk around him, the menus, an exchange, a search, a voice label. The menu of the use key on him has Greet; he is asked, and when he greets back both know each other from
+       then on, on every server when the character is a central one. Members of one faction know each other without it. 0: every name is known, as in stock ARP. Live.
    arp_h9_heal_medic  (cvar, default 100; configs\arp\arp.cfg)
        How much of the full health a medic gives back at a time, in percent.
    arp_h9_guns  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")

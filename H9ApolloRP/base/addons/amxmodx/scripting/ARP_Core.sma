@@ -1444,7 +1444,7 @@ bool:H9_AdventureMap()
 // ARP_H9PiecePay stays for the mining's pay alone (the work "mine"; it pays no other work there), paid at the payday as on a roleplay map: no salary.
 new const g_H9AdventurePlugins[][] = {"ARP_Siege.amxx","ARP_H9Wanted.amxx","ARP_Commands.amxx","ARP_HUD.amxx","ARP_Items.amxx","ARP_TalkArea.amxx","ARP_Inventory.amxx","ARP_H9Ctx.amxx","ARP_ForceModel.amxx","ARP_Uniforms.amxx","ARP_H9Switch.amxx","ARP_H9Ships.amxx","ARP_H9Factions.amxx","ARP_H9Central.amxx","ARP_H9Anim.amxx","ARP_H9Chars.amxx","ARP_H9Trash.amxx","ARP_HungerMod.amxx","ARP_TS.amxx","ARP_JailMod.amxx","ARP_H9Menu.amxx","ARP_NPCs.amxx",
 	"ARP_H9Travel.amxx","ARP_H9Stories.amxx","ARP_H9Shielding.amxx","ARP_H9Cloak.amxx","ARP_H9SpawnGuard.amxx","ARP_H9Ranks.amxx","ARP_H9Fountains.amxx","ARP_H9NpcVoices.amxx","ARP_H9CombatLog.amxx","ARP_H9Vault.amxx","ARP_H9Beam.amxx","ARP_H9Gate.amxx","ARP_H9Tags.amxx","ARP_H9Mech.amxx",
-	"ARP_FactionMarks.amxx","ARP_H9Logout.amxx","ARP_H9Stuck.amxx","ARP_H9Admin.amxx","ARP_H9Sit.amxx","ARP_H9Turrets.amxx","ARP_H9Craft.amxx","ARP_H9Air.amxx","ARP_H9Transporter.amxx","ARP_H9Mining.amxx","ARP_H9Carry.amxx",
+	"ARP_FactionMarks.amxx","ARP_H9Logout.amxx","ARP_H9Stuck.amxx","ARP_H9Admin.amxx","ARP_H9Sit.amxx","ARP_H9Turrets.amxx","ARP_H9Greet.amxx","ARP_H9Craft.amxx","ARP_H9Air.amxx","ARP_H9Transporter.amxx","ARP_H9Mining.amxx","ARP_H9Carry.amxx",
 	"ARP_H9PiecePay.amxx"}
 
 // H9: an adventure map with its own configs\arp\maps\<map>\guards.ini (adv_space_safeasteroid, the MSR's mining base) keeps ARP_H9Guards as well:
@@ -2962,8 +2962,8 @@ H9_UserGive(id,Index,ItemId,Num,Quiet)
 		return ARP_ITEM_VETOED
 
 	new Names[2][33],ItemName[33]
-	get_user_name(id,Names[0],32)
-	get_user_name(Index,Names[1],32)
+	h9_name_for(Index,id,Names[0],32)
+	h9_name_for(id,Index,Names[1],32)
 
 	// H9: all of it or none: the other player's inventory must have room for all of it (arp_h9_inv_slots)
 	if(H9_InvRoom(Index,ItemId,Num) < Num)
@@ -3051,8 +3051,8 @@ H9_UserShow(id,Index,ItemId,Quiet)
 		return ARP_ITEM_VETOED
 
 	new Names[2][33],ItemName[33]
-	get_user_name(id,Names[0],32)
-	get_user_name(Index,Names[1],32)
+	h9_name_for(Index,id,Names[0],32)
+	h9_name_for(id,Index,Names[1],32)
 
 	UTIL_ARP_GetItemName(ItemId,ItemName,32)
 
@@ -4195,7 +4195,11 @@ H9_PlaquePlayer(Viewer,Index)
 
 	// in a disguise he has its name and faction, and no job
 	new Cover = h9_cover(Index,Name,32)
-	if(Cover)
+	// a stranger (ARP_H9Greet) has no name, no job and no level; his clothes show his affiliation
+	new bool:Stranger = h9_stranger(Viewer,Index)
+	if(Stranger)
+		copy(Name,32,H9_STRANGER)
+	if(Cover || Stranger)
 		JobName[0] = 0
 
 	g_PlaqueNum = 0
@@ -4205,7 +4209,7 @@ H9_PlaquePlayer(Viewer,Index)
 		H9_PlaqueAdd(HUDK_PLAQUE_ROW,"Job: %s",JobName)
 
 	// in a disguise too: it is the player's own
-	if(g_H9Level[Index] >= 0 && get_pcvar_num(p_H9PlaqueLevel))
+	if(!Stranger && g_H9Level[Index] >= 0 && get_pcvar_num(p_H9PlaqueLevel))
 		H9_PlaqueAdd(HUDK_PLAQUE_ROW,"Level: %d %s",g_H9Level[Index],g_H9LevelTitle[Index])
 
 	// a medic (a job with the medical letter) sees how he is: his health, and whether he needs healing
@@ -4983,6 +4987,11 @@ GetMsg(id,Index)
 			H9_BotJob(Index,JobName,63)
 
 			new Cover = h9_cover(Index,Name,32)
+			if(h9_stranger(id,Index))
+			{
+				copy(Name,32,H9_STRANGER)
+				copy(JobName,63,"Unknown")
+			}
 			if(Cover)
 				JobName[0] = 0
 
@@ -8731,6 +8740,16 @@ public client_putinserver(id)
 	
 	format(g_Query,4095,"SELECT m2.authid FROM %s m1,%s m2 WHERE m1.authid='%s' AND m2.acct=m1.acct ORDER BY m2.id LIMIT 1",g_IdsTable,g_IdsTable,Quoted)
 	UTIL_ARP_CleverQuery(g_Plugin,g_SqlHandle,"FetchClientKey",g_Query,Data,1)
+}
+
+// H9: the key of the character in play in ARP's tables, empty while none is loaded (callfunc, ARP_H9Greet)
+public H9_CharKeyOf(id,Out[],Len)
+{
+	Out[0] = 0
+	if(id >= 1 && id <= MAX_PLAYERS)
+		copy(Out,Len,g_CharKey[id])
+
+	return Out[0] ? 1 : 0
 }
 
 // H9: the character under another key takes the place of the one in play, which is saved first (callfunc, ARP_H9Central). An empty key: his own again.

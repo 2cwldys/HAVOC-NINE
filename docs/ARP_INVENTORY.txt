@@ -539,6 +539,9 @@ The menu is built again every half second while it is up (a change is sent to th
 and enabled, whatever the client sent. An index that is not a row, a serial that is not the menu's, a menu that is not up, a closed switch, a target out of range or dead, and more than ten h9ctx commands in a
 second do nothing.
 
+GREET (arp_h9_greet 1, ARP_H9Greet; docs\ARP_GREET.txt). On a character he does not know the heading is "Stranger" and the first entry is Greet: the other is asked, and when he greets back both know
+each other's names. It is grey while the other has not answered, and gone once they know each other.
+
 IT CLOSES (the player is sent CLOSE with the reason, looked at every half second): 0 the switch went off, or his game cannot draw the menu any more; 1 the player the menu is about is gone or dead; 2 he went
 beyond arp_h9_ctx_range (150; 0 is no limit but each action's own reach); 3 a choice was carried out; 4 the player died or was cuffed. The player closes it himself with the client command
 h9ctx close <serial> (ESC, a right click, a click outside the menu). A page of the menu that has been up for 90 seconds is closed by the client, which tells the server.

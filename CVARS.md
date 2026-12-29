@@ -2302,7 +2302,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_ctx_give_amounts` | `10 50 100 500 1000` | "10 50 100 500 1000" live |
 | `arp_h9_ctx_npc` | `0` | The menu of the use key on msscript's NPCs (ARP_H9Ctx; docs\ARP_INVENTORY.txt, 10), for the same players (it needs arp_h9_ctxmenu 1): Speak, Heal, Shove and a free faction soldier's orders. `arp.cfg` ships 1. 0: the use key on them is what it was. |
 | `arp_h9_ctx_range` | `150` | The distance, in units, beyond which the menu closes by itself. |
-| `arp_h9_ctxmenu` | `0` | The context menu of the use key on a player (ARP_H9Ctx; docs\ARP_INVENTORY.txt, 10). |
+| `arp_h9_ctxmenu` | `0` | the menu that Greet is in |
 | `arp_h9_heal` | `0` | Heal in that menu: 1 lets a player offer to treat the one he looks at, who accepts or declines. |
 | `arp_h9_heal_medic` | `100` | How much of the full health a medic gives back at a time, in percent. |
 
@@ -2340,6 +2340,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_gate_home` | (empty) | the hive server of the gate's "Return to the hive" when havoc9.org lists none open: an IPv4 address and port (a.b.c.d:port) that havoc9.org authenticates. |
 | `arp_h9_gate_wait` | `10` | seconds to stand still before the game leaves |
 | `arp_h9_logoff_spot` | `0` | 1: a character that logs off alive comes back on the same map where it stood (7 days; the gate's arrival and a ship come first), in the frame it comes into the world, never where it cannot stand. |
+
+#### ARP_H9Greet
+
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_H9Greet.sma`. Config: `arp.cfg`. 1 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `arp_h9_greet` | `0` | 0: every name is known, as in stock Apollo RP. |
 
 #### ARP_H9Guards
 

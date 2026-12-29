@@ -1,0 +1,38 @@
+ARP GREET: STRANGERS
+====================
+
+Nobody knows whom he is talking to until they have greeted each other (the plugin ARP_H9Greet, arp_h9_greet 1; roleplay and adventure maps).
+
+IN THE GAME
+  Look at somebody and press the use key (E): the first entry of the menu on a stranger is Greet. He is asked:
+
+      A stranger greets you.                1. Greet back    2. Ignore
+
+  When he greets back, both know each other's names from then on. He has 15 seconds; two who greet each other need no answer. A bot always greets back.
+  MEMBERS OF ONE FACTION know each other without a greeting: the Republic, the Insurrection, or the same faction made by players. That lasts as long as both are in it.
+  The Proletarians are no faction: citizens greet each other.
+  Who knows whom belongs to the CHARACTER. A new character knows nobody and nobody knows it.
+
+WHAT A STRANGER LOOKS LIKE
+  Where                                             What is written
+  the window of who is looked at                    "Stranger", no job, no level; his affiliation stays (his clothes show it), and a medic sees his health
+  talk, /shout, /quiet and /me around him           "Stranger: words", in a city and on an adventure map
+  the menu of the use key, a trade, a search,       "Stranger"
+  a show, gifts, cuffs, ropes, a jailing
+  a voice label, a chat bubble's heading,           "Stranger"
+  the inventory's list of who is near
+  Unchanged, with the name: out of character chat, phones, the police radio, squads and tags, the scoreboard, the kill feed, the logs, and what an admin is told.
+  A disguise (docs\ARP_UNIFORMS.txt) goes before it: a disguised player has the name of his disguise, and neither greets nor is greeted.
+
+SETTINGS (configs\arp\arp.cfg)
+  arp_h9_greet 1      0: every name is known, as in stock Apollo RP. Live. The plugin's own default is 0
+  arp_h9_ctxmenu 1    the menu that Greet is in
+
+HOW IT IS KEPT
+  A central character's list is the field "known" of its data at havoc9.org: the numbers of the characters it has met, a comma between them, the latest 150. ARP_H9Central reads and
+  saves it (H9Greet_Load, H9Greet_Get, H9Greet_Drop), so it goes along to every server. A local character's is in the server's vault arp_h9_known. With a bot it lasts until one of them leaves.
+
+FOR A PLUGIN
+  include\ApolloRP_H9Cover.inc: h9_name_for(viewer,id,name,len) is the name viewer knows him by, h9_stranger(viewer,id) whether he is a stranger. Whatever shows one player to another asks one of
+  them. h9_seen_name(id,...) is without the viewer: his own name or his disguise's.
+  A player's game gets the user message H9Known when it changes: 16 bytes, bit (n - 1) set while player n is a stranger to him (client.dll, h9_known.cpp; an older client writes the names).
