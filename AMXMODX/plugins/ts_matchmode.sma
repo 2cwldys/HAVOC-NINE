@@ -504,8 +504,9 @@ new Float:g_own_next[MAXPL];          // the next look at what the menu says
  * TSM_HAND_INDEX is Xash3D's protocol MAX_MODELS (12 model bits): a model index past
  * it cannot be mapped, and the stock hand is left in place instead.
  */
-#define TSM_HANDS           60
-#define TSM_HANDS_ARMY      50      // the first of Strategy's own guns in g_hand_files (weapon 54), the last ten
+#define TSM_HANDS           63
+#define TSM_HANDS_ARMY      50      // the first of Strategy's own guns in g_hand_files (weapon 54), ten of them
+#define TSM_HANDS_GEAR      60      // the first of Strategy's own frag, sword and knife (h9_fieldgear), the last three
 #define TSM_HAND_INDEX      4096
 #define TSM_HAND_SETS       8
 #define TSM_HAND_MSR        0
@@ -4992,7 +4993,10 @@ new const g_hand_files[TSM_HANDS][] =
 	"h9/v_meridian.mdl",
 	"h9/v_vulture.mdl",
 	"h9/v_warden.mdl",
-	"h9/v_breaker.mdl"
+	"h9/v_breaker.mdl",
+	"h9/v_frag.mdl",
+	"h9/v_saber.mdl",
+	"h9/v_trenchknife.mdl"
 };
 
 // The sets: their folders under models/matchmode/, in the order of TSM_HAND_MSR, TSM_HAND_INSURGENT, TSM_HAND_DEFAULT,
@@ -5098,7 +5102,14 @@ precache_hands()
 		}
 		// the Engineer's kits: on a match map alone (on a Strategy map st_tools has their copies)
 		// Strategy's own guns: where the game library has them, on a Strategy map alone
-		if (i >= TSM_HANDS_ARMY && !custom_present(TSW_HALCYON + i - TSM_HANDS_ARMY))
+		if (i >= TSM_HANDS_GEAR)
+		{
+			if (!cvar_exists("h9_fieldgear") || !get_cvar_num("h9_fieldgear") || !equali(g_mapname, "h9_st_", 6))
+			{
+				continue;
+			}
+		}
+		else if (i >= TSM_HANDS_ARMY && !custom_present(TSW_HALCYON + i - TSM_HANDS_ARMY))
 		{
 			continue;
 		}

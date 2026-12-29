@@ -669,7 +669,8 @@ player_in(id)
 	load_kit(id);
 }
 
-/// The stored kits: "v2:<last class>:<32 digits, the option of each slot of classes 1 to 8>"; a "v1" one is read as the same weapons (St_KitFromV1).
+/// The stored kits: "v3:<last class>:<32 digits, the option of each slot of classes 1 to 8>"; a "v1" or "v2" one is read as the same weapons
+/// where the lists still have them (St_KitFromV1, St_KitFromV2).
 load_kit(id)
 {
 	if (g_vault == INVALID_HANDLE || !g_key[id][0])
@@ -682,7 +683,8 @@ load_kit(id)
 		return;
 	}
 	new bool:v1 = equal(data, "v1:", 3) != 0;
-	if ((!v1 && !equal(data, "v2:", 3)) || data[4] != ':' || strlen(data) < 5 + ST_KIT_CLASSES * ST_SLOT_COUNT)
+	new bool:v2 = equal(data, "v2:", 3) != 0;
+	if ((!v1 && !v2 && !equal(data, "v3:", 3)) || data[4] != ':' || strlen(data) < 5 + ST_KIT_CLASSES * ST_SLOT_COUNT)
 	{
 		return;
 	}
@@ -697,6 +699,10 @@ load_kit(id)
 			{
 				d = St_KitFromV1(c, s, d);
 			}
+			if (v1 || v2)
+			{
+				d = St_KitFromV2(c, s, d);
+			}
 			g_want[id][c][s] = (d >= 0 && d < ST_KIT_MAXOPT) ? d : 0;
 		}
 	}
@@ -709,7 +715,7 @@ save_kit(id)
 		return;
 	}
 	new data[64], p;
-	p = formatex(data, charsmax(data), "v2:%d:", clamp(g_last_cls[id], 0, ST_KIT_CLASSES));
+	p = formatex(data, charsmax(data), "v3:%d:", clamp(g_last_cls[id], 0, ST_KIT_CLASSES));
 	for (new c = 1; c <= ST_KIT_CLASSES; c++)
 	{
 		for (new s = 1; s <= ST_SLOT_COUNT; s++)
@@ -755,11 +761,6 @@ kit_row(id, cls, slot)
 		if (slot == ST_SLOT_PRIMARY || slot == ST_SLOT_SECONDARY)
 		{
 			opt = St_KitBotPick(cls, slot, id, mask);
-			// an army gun of H9's own (54 and up) opens its side's list: the bots of that side carry it, not a TS gun picked by their number
-			if (St_KitWeapon(St_KitRow(cls, slot, 0), side) >= 54)
-			{
-				opt = 0;
-			}
 		}
 		if (slot == ST_SLOT_GADGET && g_bot_shield[id])
 		{

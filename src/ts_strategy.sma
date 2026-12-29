@@ -93,7 +93,7 @@
  * mixed (half and half, rounded towards soldiers). The mutants are msscript_monster_at ST_DEF_MUTANT, tagged with the zone's
  * number and leashed to its radius plus ST_DEF_LEASH; msscript_monster_at_end sends them off. The soldiers wear st_neutral_model
  * (the green soldier, models/player/soldier), and fight both teams' players and soldiers from the foes line. Each post carries
- * one rifle of st_neutral_gun, the posts taking them in turn; the map's guards.ini must name every one (gun <name>).
+ * one rifle of st_neutral_gun, the posts taking them in turn; the map's guards.ini must name every one of TS's (gun <name>), not H9's own.
  *
  * ROAMING MUTANTS (16). st_mutants 1: msscript's match mutants, st_mutant_max alive at once (at most 32), one about every
  * st_mutant_every seconds; this map's values are put back as it ends (roaming_mutants).
@@ -157,6 +157,7 @@
 #define ST_NEUTRAL        99        // the side of a post of no faction (Apollo RP's side neutral, msscript's GD_SIDE_NEUTRAL)
 #define ST_DEF_MUTANT     "mutant"  // the neutral mutant defenders' monster, as msscript_monster_at names it (the adventure's Mutant)
 #define ST_DEF_LEASH      256.0     // how far past its zone's edge a mutant defender chases (12.5)
+#define ST_DEF_GUNS "ripsaw halcyon jackal kestrel"   // st_neutral_gun: the defenders' rifles, H9's own
 #define ST_DEF_AT_MAX     48        // msscript's AT_MAX: monsters at a point alive at once (place.cpp)
 #define ST_LURK_MAX       32        // msscript's LURK_MAX: roaming mutants alive at once (lurkers.cpp)
 #define DK_SOLDIERS       0
@@ -600,7 +601,7 @@ public plugin_init()
 	g_cv_foes           = register_cvar("st_foes",                   "1");
 	g_cv_hud            = register_cvar("st_hud",                    "1");
 	g_cv_def_count      = register_cvar("st_neutral_defenders",      "6");
-	g_cv_def_gun        = register_cvar("st_neutral_gun",            "ak47 m16 aug m4");
+	g_cv_def_gun        = register_cvar("st_neutral_gun",            ST_DEF_GUNS);
 	g_cv_def_kind       = register_cvar("st_neutral_kind",           "soldiers");
 	g_cv_def_respawn    = register_cvar("st_neutral_respawn",        "0");
 	g_cv_def_model      = register_cvar("st_neutral_model",          "soldier");
@@ -5040,6 +5041,12 @@ neutral_gun(n, out[], len)
 {
 	new text[96], word[6][16];
 	get_pcvar_string(g_cv_def_gun, text, charsmax(text));
+	// the default names H9's own guns: TS's rifles with a game library that has none, or with them off
+	if (equali(text, ST_DEF_GUNS) && (!cvar_exists("h9_armyguns") || get_cvar_num("h9_armyguns") < 57 ||
+		(cvar_exists("h9_customweapons") && !get_cvar_num("h9_customweapons"))))
+	{
+		copy(text, charsmax(text), "ak47 m16 aug m4");
+	}
 	new count = parse(text, word[0], 15, word[1], 15, word[2], 15, word[3], 15, word[4], 15, word[5], 15);
 	if (count <= 0 || !word[0][0])
 	{

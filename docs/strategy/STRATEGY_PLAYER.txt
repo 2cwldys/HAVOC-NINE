@@ -31,24 +31,26 @@ each class is remembered on that server.
 
   Class            Health  Speed  Perk / role                       Default primary
   ---------------  ------  -----  --------------------------------  -------------------------
-  Assault          100     1.00   all-rounder, no cap               M4A1 (MSR) / AK47 (Ins)
-  Combat Engineer  100     1.00   builds and repairs faster;        UMP (MSR) / PPSh-41 (Ins)
+  Assault          100     1.00   all-rounder, no cap               Halcyon (MSR) / Ripsaw (Ins)
+  Combat Engineer  100     1.00   builds and repairs faster;        Kestrel (MSR) / Jackal (Ins)
                                   defences
-  Marksman         85      1.00   target designator                 Barrett M82A1
-  Heavy            200     0.60   armour 50, regeneration           M60E3
-  Breacher         125     1.00   demolition charges                Benelli M3
-  Medic            100     1.00   the medpack                       Glock-20C (and the medpack)
+  Marksman         85      1.00   target designator                 Meridian (MSR) / Vulture (Ins)
+  Heavy            200     0.60   armour 50, regeneration           Monsoon (MSR) / Mauler (Ins)
+  Breacher         125     1.00   demolition charges                Breaker
+  Medic            100     1.00   the medpack                       Kestrel / Jackal (and the medpack)
   Officer          100     1.00   respawn radio, .follow bots       Laser Rifle
-  Recon            75      1.20   cloak, target designator          STEYR-AUG
+  Recon            75      1.20   cloak, target designator          Kestrel (MSR) / Jackal (Ins)
 
 Better weapons and gadgets unlock with research on the commander's side (see STRATEGY_RESEARCH.txt): Field Armour gives the
 Kevlar slot, Improved Arms more primaries (Engineer, Marksman, Medic), Anti-Armour Rockets the Heavy's launcher, Demolitions
 more charges and frags, Energy Weapons the laser rifle (Assault, Recon) and the Heavy's Red Laser MG42.
 
 Open from the start:
-  Assault    your side's rifle first, then the other side's (M4A1, AK47), M16A4, STEYR-AUG; a choice of eight pistols
-  Heavy      M60E3 (the Red Laser MG42 and the rocket launcher need research)
-  Breacher   Benelli M3, SPAS-12, Mossberg 500, USAS-12
+  Assault    your side's rifle (Halcyon, Ripsaw), AK47 or M4A1; the Warden, Five-seveN or Desert Eagle
+  Heavy      Monsoon or Mauler (the Red Laser MG42 and the rocket launcher need research)
+  Breacher   Breaker, SPAS-12, USAS-12
+  Recon      Kestrel or Jackal, and the MP5SD, the one silent gun
+Every class has the S-9 Warden as its sidearm; the Medic may take the knife, the Officer and the Recon carry a katana too.
 
 COMBAT SHIELDING (not yet run live). Once your side has researched it, every class may carry it as the gadget, in place of the
 frags, turret, designator or charges. Each spawn with it costs your side 75 credits; when the pool is short you spawn without it.

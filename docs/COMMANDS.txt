@@ -3758,6 +3758,7 @@
        The weapons of the soldiers of the Republic, the Insurrection and any other side, as TS's weapon numbers ("5,22", or the bots'
        "5:3,22:2"), at most 4, the first in their hands. "": the bots' own (tsrp_roambots_msr_weapons, tsrp_roambots_insurgent_weapons). Read
        when a map starts. A soldier fires each with its own sound, burst and stance, one-handed or two-handed.
+       On a Strategy map ("" for the two sides, "22" for the others): the Halcyon, the Ripsaw and the Warden ("54,62", "55,62", "62").
    msscript_soldier_melee  (msscript cvar, default 25)
        The melee weapon a soldier takes after its guns, as TS's number (25 the combat knife, 34 the katana, 35 the seal knife), when its
        loadout has none. 0: its fists. Each gun carries its magazine (TS's) times one plus the loadout's spare magazines ("5:3": the M4A1
@@ -8058,6 +8059,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       word proletarian): the brown hand
  tsm_rp_hands_prolefem     prole_     the same for the dark glove of prole_fem and
                                       prole_bfem
+ h9_fieldgear              1          Strategy's maps: the frag, the katana and
+                                      the knife wear H9's own models; 0: TS's.
+                                      Read as a map starts
  h9_armyguns               63         the highest weapon id of Strategy's own guns
                                       the game library has (54 to 63); set by
                                       the library, read by the plugins: leave it
@@ -8823,7 +8827,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       refineries, value standing; 0: no limit
  st_neutral_defenders      6          neutral defenders holding each field zone
                                       at the countdown; 0: none
- st_neutral_gun            ak47 m16 aug m4  their rifles, one a post in turn
+ st_neutral_gun            ripsaw halcyon jackal kestrel  their rifles, one a post in turn
  st_neutral_kind           soldiers   soldiers, mutants or mixed (half and half,
                                       rounded towards soldiers)
  st_neutral_respawn        0          0: cleared defenders never come back;
