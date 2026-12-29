@@ -2556,6 +2556,18 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
 
   * Tests: aim_test (reTS), tools\strategy\gun_handling.test.mjs. tools\strategy\aim_pose.mjs draws the eight guns as they stand aimed.
 
+10.2g Rounds that strike and rounds that pass (client.dll h9_stimpact.cpp; common\h9_stmaterial.h; cl_h9_st_impacts; not yet heard in a game)
+  * Before: sound\materials.txt knows none of the map's textures (and the game reads its first 512 lines only), so the whole of Rustwater was
+    concrete: sand and mud threw grey chips and sparks, footsteps were on stone, and every round on anything played one of five ricochets. A
+    round on a vehicle, a building or a sentry showed nothing, being taken for a man.
+  * The st_ textures now say by their names what they are (dust, sand, gravel, mud, ash, slag, a track or a dry bed: dirt; iron, steel, rust,
+    corrugated: metal; sleepers: wood; lamps: glass; rock, concrete, brick: stone), in both libraries, for whatever asks: footsteps, chips, dust.
+  * On an h9_st_ map a round has the sound of what it strikes, h9\imp\*.wav (tools\strategy\impact_sounds.py): earth takes it with a thump, metal
+    rings, wood knocks, stone cracks; a ricochet follows on 22 in a hundred on stone, 30 on metal, none on earth or wood. Machines and buildings
+    throw sparks (sandbags dust, slabs chips); a vehicle's ring stays the server's.
+  * NEAR MISSES. What there was: a whizz within 64 units, and the crack of the muzzle when somebody closer than 768 fires at you. New: a round
+    fired from 700 units or more away that passes within 180 snaps, louder the nearer, at the point where it passes.
+  * Test: stimpact_test.
 
 10.3 New gadgets
   * TARGET DESIGNATOR (Marksman, Recon): it replaces the zoom key's second use. Holding attack2 for 1
@@ -4415,6 +4427,7 @@ countdown.
   cl_h9_st_aim_toggle          0      aiming (10.2f): 0 hold attack2, 1 press it on and off
   cl_h9_st_aim_sens            1      the mouse while aiming, times what the closer view asks for
   cl_h9_st_farfire             1      guns and explosions far away have their own dull, late sound: its volume, 0 off (10.2d)
+  cl_h9_st_impacts             1      rounds sound like what they strike, spark on machines, snap past (10.2g)
   cl_h9_st_gunfx               1      the ten guns' larger flash and tracers (10.2e)
   cl_h9_veh_dust               2      what the wheels throw up (8.12)
   cl_h9_veh_flash              1      the fire and smoke at the vehicles' guns (8.12)

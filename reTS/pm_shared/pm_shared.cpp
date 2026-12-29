@@ -27,6 +27,7 @@
 #include "pm_debug.h"
 #include "TS_pm_shared.h"
 #include "h9_rally.h"
+#include "../common/h9_stmaterial.h"
 #include "../common/h9_aim.h" // H9 Strategy: aiming with the army guns
 #include "h9_parachute.h" // H9 Strategy: the parachute (docs\STRATEGY.txt 8.24)
 #include <stdio.h>	// NULL
@@ -290,7 +291,8 @@ char PM_FindTextureType(const char* name)
 		}
 	}
 
-	return CHAR_TEX_CONCRETE;
+	const char own = H9St_Material(name); // H9: the Strategy maps' own textures say it by their names
+	return own != 0 ? own : CHAR_TEX_CONCRETE;
 }
 
 void PM_PlayStepSound(int step, float fvol)

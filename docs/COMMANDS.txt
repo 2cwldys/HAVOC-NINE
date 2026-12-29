@@ -6642,6 +6642,12 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  a dull, late sound of their own: its volume
                                  (1), 0 off. H9's client.dll; saved
                                  (docs\STRATEGY.txt 10.2d)
+ cl_h9_st_impacts 0|1            Strategy: a round sounds like what it
+                                 strikes (earth, stone, metal, wood), sparks
+                                 on machines and buildings, and snaps past
+                                 when it was fired from afar: 1 on, 0 as TS.
+                                 H9's client.dll; saved
+                                 (docs\STRATEGY.txt 10.2g)
  cl_h9_st_gunfx 0|1              Strategy's own ten guns: a larger muzzle
                                  flash, and tracers: 1 on, 0 as TS's guns.
                                  H9's client.dll; saved
