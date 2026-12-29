@@ -41,6 +41,7 @@
 
 #include "PlatformHeaders.h"
 #include "h9_blade_hud.h" // H9: the katana's directional fight
+#include "h9_aimview.h" // H9 Strategy: aiming with its guns
 
 #include <cmath>
 
@@ -613,8 +614,9 @@ void IN_ScaleMouse(int ix, int iy, float* x, float* y)
 		ay = m_accelmax->value;
 	*y += (iy > 0 ? 1.0f : -1.0f) * ay;
 
-	*x *= sensitivity->value;
-	*y *= sensitivity->value;
+	const float aim = H9Aim_MouseScale(); // H9 Strategy: slower while a gun is aimed (h9_aimview.cpp)
+	*x *= sensitivity->value * aim;
+	*y *= sensitivity->value * aim;
 }
 
 /*

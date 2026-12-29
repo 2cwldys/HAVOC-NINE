@@ -186,6 +186,7 @@ OTHER GADGETS
  * ANTI-TANK MINE (Combat Engineer, once Mines is researched): .mine or the Build tab. Stand still for 2.5 seconds; 60 credits, 10 a
    side. An enemy vehicle over it takes 400 to the belly. The other side sees it from 300 units; an Engineer lifts it the same way.
  * TARGET DESIGNATOR (Marksman, Recon): hold attack2 for 1 second on a point within 8000 to put a mark there for 30 seconds.
+   (With a gun that aims on attack2 in hand, use a key bound to st_designate.)
    The side sees it as a dot, and artillery and the Orbital Lance can fire on it. One mark each. UNTESTED.
  * DEMOLITION CHARGE (Breacher): .demo plants a charge on the enemy building, frame or barricade you aim at; it goes off 8
    seconds later for 600 to buildings. In this build it is planted by the .demo command; holding E and the enemy disarm are
@@ -328,8 +329,9 @@ RADAR, MARKERS, DOTS AND PINGS
    like arrive as HUD lines and chat lines today. Most also show as popups under the radar, three at a time (cl_h9_st_notices 0 turns
    the popups off).
 
-The HUD strip at the top shows the zone letters in their holders' colours, credits, net income a minute and refineries
-paying ("2,840 cr +612/min Ref 4/5"), the goals line, "CMDR <name>", a clock if the server set a time limit, and any vote.
+The bar at the top shows both sides' TICKETS in large figures (red and beating: that side is losing some because it holds
+fewer zones), the zone letters in their holders' colours, and the time left. Run the enemy out of tickets, or destroy their
+command truck and every barracks. Dying costs your side a ticket, so a live soldier in a zone is worth more than a dead hero.
 
 
 THE COMMANDER AND YOU

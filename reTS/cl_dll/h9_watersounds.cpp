@@ -43,6 +43,7 @@ tools/gensounds.py from noise and sines). Each sound played prints a developer l
 #include "pmtrace.h"
 
 #include "h9_watersounds.h"
+#include "h9_stimpact.h" // H9 Strategy: a round from far off snaps past
 
 #include <string.h>
 #include <stdio.h>
@@ -297,6 +298,9 @@ bool H9Snd_ShotPath(int idx, const float* srcp, const float* hitp, const float* 
 
 	if (!nearmiss)
 		return false; // TS's own whizz, as before
+
+	if (t > 0.0f && t < 1.0f)
+		H9Imp_Snap(pt, miss, (src - ear).Length());
 
 	// in the air: a round that passes within 64 units and goes on past the listener
 	if (miss < 64.0f && t > 0.0f && t < 1.0f && (hit - src).Length() > 100.0f && Due(s_lastWhizz, 0.1f))

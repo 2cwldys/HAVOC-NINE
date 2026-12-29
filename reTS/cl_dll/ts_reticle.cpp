@@ -30,6 +30,7 @@
 
 #include <math.h>
 #include "h9_racehud.h" // H9: H9RaceHud_Driving
+#include "h9_aimview.h" // H9 Strategy: aiming with its guns
 
 extern "C" int CL_IsThirdPerson(); // in_camera.cpp (engine export, C linkage)
 
@@ -362,8 +363,9 @@ void CHudTSReticle::DrawCrosshair()
 		{
 			extern float g_flTSSpreadAdd;
 			// H9: Strategy's own guns show the spread a burst has gathered at its real size on the screen, so that one sees when to let go
-			const float scale = TS_IsArmyGun(type) ? ScreenWidth * 0.5f / tanf(V_max(gHUD.m_iFOV, 40) * 0.00872665f) : 160.0f;
-			gap = (int)(g_flTSSpreadAdd * scale + (laser ? 0x0c : 0x16));
+			const float scale = TS_IsArmyGun(type) ? ScreenWidth * 0.5f / tanf(V_max(H9Aim_Fov(gHUD.m_iFOV), 40.0f) * 0.00872665f) : 160.0f;
+			// (and what running from the hip opens and aiming closes, h9_aimview.cpp)
+			gap = V_max(6, (int)((g_flTSSpreadAdd + H9Aim_Cross(type)) * scale + (laser ? 0x0c : 0x16)));
 		}
 		if (g_iTSAimTarget == 1)
 		{

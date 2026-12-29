@@ -1227,3 +1227,83 @@ stock StAp_ZoneOf(bool:foe, bool:lives)
 	}
 	return foe ? 70 : 45;
 }
+
+/* ---- the tickets rules (13.0, st_win_mode 1): zones stop the bleeding, the truck and the barracks are the base -------------------------------- */
+
+/// What a zone is worth more for the tickets' sake: behind, every zone slows its own bleeding; level, one more makes the enemy bleed; one taken from
+/// him (his) counts twice. Ahead: nothing more, what it has is enough.
+stock StAp_ScoreZone(ours, theirs, bool:his)
+{
+	if (ours > theirs)
+	{
+		return 0;
+	}
+	return 50 + StAp_Min(theirs - ours, 4) * 25 + (his ? 40 : 0);
+}
+
+/// What a target in his base is worth more: his truck and his barracks are what he lives by, the last of them above everything; the rest wins nothing.
+///   truck, barracks   what the target is       stands   his truck stands       left   his finished barracks
+stock StAp_ScoreBase(bool:truck, bool:barracks, bool:stands, left)
+{
+	if (!truck && !barracks)
+	{
+		return -60;
+	}
+	if ((truck && left < 1) || (barracks && !stands && left <= 1))
+	{
+		return 400;                // it falls and the match is won
+	}
+	if (barracks && !stands)
+	{
+		return 200;
+	}
+	return truck ? 60 : 40;
+}
+
+/// How much more enemies count (StAp threat, men) at a thing of its own that is all that keeps its base alive.
+stock StAp_ScoreGuard(foes, bool:last)
+{
+	return (foes > 0 && last) ? 5 : 0;
+}
+
+/// Its stance under these rules: with fewer zones than he has it goes for zones, whatever else it would do, unless it defends or recovers, or one more
+/// blow at his base wins the match (near).
+stock StAp_ScoreStance(stance, ours, theirs, bool:near)
+{
+	if (stance == ST_AIS_BUILD || stance == ST_AIS_ATTACK || stance == ST_AIS_EXPAND)
+	{
+		if (near)
+		{
+			return ST_AIS_ATTACK;
+		}
+		return ours < theirs ? ST_AIS_EXPAND : stance;
+	}
+	return stance;
+}
+
+/**
+ * Whether everybody goes for his base now, besides StAp_Pushes: his truck or his last barracks is gone, so that the rest is near; or the tickets are being
+ * lost for good and the base is the only way left to win.
+ *   minutes  of play      barracks   its finished ones      danger   0 to 100      own, foes   the forces (StAp_Pushes)
+ *   near     one of the two is gone       mine, his   match tickets       start   what both began with       left   seconds, -1 no limit
+ */
+stock bool:StAp_ScorePushes(minutes, barracks, danger, own, foes, bool:near, mine, his, start, left)
+{
+	if (barracks < 1 || danger >= 70 || own < 6)
+	{
+		return false;
+	}
+	if (near)
+	{
+		return own * 10 >= foes * 7;
+	}
+	if (minutes < 10 || mine >= his)
+	{
+		return false;
+	}
+	if (his - mine > (start) / 4 && mine * 3 < start)
+	{
+		return true;               // a quarter behind with a third left
+	}
+	return left >= 0 && left < 360 && his - mine > (start) / 10;
+}

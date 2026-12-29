@@ -48,9 +48,10 @@ WHAT IT IS, IN ONE PAGE
  * The commander buys vehicles: buggies, APCs, tanks, artillery, the Mech walker, and helicopters at a Helipad
    (see STRATEGY_VEHICLES.txt).
  * The map is split into control zones, taken by standing in them. Nodes sit inside zones.
- * By default there is no clock. A side wins by meeting EVERY goal that is switched on at once: every node refined and
-   held, the enemy truck destroyed, every zone held, every enemy building gone. Expect long matches (30 minutes to a few
-   hours).
+ * HOW TO WIN: run the enemy out of TICKETS, or destroy their command truck and every barracks. Each death costs a side a
+   ticket, and the side that holds fewer zones keeps losing more. After 30 minutes the side with more tickets wins.
+   (A server may play the older rules, st_win_mode 0: every node, every zone, the truck and every building at once, no
+   clock, a few hours.)
 
 
 A MATCH, START TO FINISH
@@ -71,8 +72,8 @@ A MATCH, START TO FINISH
  4. LIVE. Every field zone starts neutral and held by neutral defenders (AI soldiers that shoot BOTH sides).
     Each side pushes out, clears the nearest field zones, takes them, and puts refineries on their nodes. The sides
     usually first meet in the middle after a few minutes of clearing.
- 5. END. The winner is shown with how it was won ("TOTAL VICTORY", or the goals that were on, or "WINS ON TIME", or
-    "FORFEITED"), then an end scoreboard of kills, deaths, captures, building points and the commander's credits spent.
+ 5. END. The winner is shown with how it was won (the other side out of tickets, its base destroyed, more tickets when
+    time was up, or a forfeit), then an end scoreboard of kills, deaths, captures, building points and the commander's credits spent.
     After about 15 seconds the server goes back to the lobby or to the next map; every building, frame and vehicle is
     removed.
 

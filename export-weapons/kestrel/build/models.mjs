@@ -13,6 +13,7 @@ const facts = buildGun(
     name: "kestrel",
     donor: "mp5k",
     root: "mp5",
+    pShift: [0, -0.35, 0], // in a player's hands: off the left sleeve, which the magazine went into
     textures: { main: ["kestrel.png", "kestrel.bmp", 0], glow: ["kestrel_glow.png", "kestrel_glow.bmp", 4] },
     pTextures: { main: ["kestrel_p.png", "kestrel_p.bmp", 0], glow: ["kestrel_p_glow.png", "kestrel_p_glow.bmp", 4] },
   },

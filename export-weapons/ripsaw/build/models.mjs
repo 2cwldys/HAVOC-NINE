@@ -13,6 +13,7 @@ const facts = buildGun(
     name: "ripsaw",
     donor: "ak47",
     root: "ak",
+    pShift: [-2, -0.3, 0], // in a player's hands: back, so that the wide magazine clears the left sleeve
     textures: { main: ["ripsaw.png", "ripsaw.bmp", 0], glow: ["ripsaw_glow.png", "ripsaw_glow.bmp", 4] },
     pTextures: { main: ["ripsaw_p.png", "ripsaw_p.bmp", 0], glow: ["ripsaw_p_glow.png", "ripsaw_p_glow.bmp", 4] },
   },

@@ -7,6 +7,7 @@
 #include "const.h"
 #include "cl_entity.h"
 #include "event_api.h"
+#include "parsemsg.h"
 #include "ts_weapon_info.h"
 
 #include "h9_farfire.h"
@@ -36,7 +37,7 @@ Voices s_voices;
 cvar_t* s_cv;
 float s_flLast;
 
-void Add(int cls, int ent, const float* org, float nearRange, float loud, float slow)
+void Add(int cls, int ent, const float* org, float nearRange, float loud, float slow, float wait = 0)
 {
 	const float dx = org[0] - v_origin[0], dy = org[1] - v_origin[1], dz = org[2] - v_origin[2];
 	const float dist = sqrtf(dx * dx + dy * dy + dz * dz);
@@ -48,7 +49,7 @@ void Add(int cls, int ent, const float* org, float nearRange, float loud, float 
 		if (l.at < 0)
 		{
 			l.cls = cls, l.ent = ent, l.volume = volume > 1 ? 1 : volume;
-			l.at = now + Delay(dist);
+			l.at = now + wait + Delay(dist);
 			l.pitch = Pitch(cls, dist, slow, gEngfuncs.pfnRandomLong(-4, 4));
 			memcpy(l.org, org, sizeof(l.org));
 			return;
@@ -96,6 +97,24 @@ void H9Far_Blast(const float* origin, int magnitude, float slow)
 		return;
 	const float loud = magnitude / 160.0f;
 	Add(BLAST, 0, origin, 1000.0f / BLAST_ATTN, loud < 0.45f ? 0.45f : (loud > 1 ? 1 : loud), slow);
+}
+
+bool H9Far_Msg(int op, void* buf, int size)
+{
+	if (op != OP_FARFIRE)
+		return false;
+	BEGIN_READ(buf, size);
+	READ_BYTE();
+	const int ent = READ_SHORT();
+	float org[3];
+	for (float& o : org)
+		o = READ_COORD();
+	const int shots = READ_BYTE(), rate = READ_BYTE();
+	if (!READ_OK() || !H9Far_On() || shots < 1 || shots > 16 || rate < 1)
+		return true;
+	for (int i = 0; i < shots; i++)
+		Add(HEAVY, ent, org, NEAR_GUN, STATIC_LOUD, 1.0f, (float)i / rate);
+	return true;
 }
 
 void H9Far_Frame()

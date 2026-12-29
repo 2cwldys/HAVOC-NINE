@@ -14,6 +14,7 @@
 #include "weapons.h"
 #include "ts_weapons.h"
 #include "ts_bullet.h"
+#include "../common/h9_aim.h" // Strategy: aiming with the army guns
 #include "ts_player.h" // DoubleFireRate (powerup accessor)
 #ifndef CLIENT_DLL
 #include "ts_gamerules.h" // VictimKatanaHold/VictimKnifeHold (the melee block gates)
@@ -331,7 +332,7 @@ void CTSGun::Reset()
 	m_bHoldPosition = false;
 	m_flMG42MountTime = -1;
 	if (m_pPlayer)
-		m_pPlayer->pev->iuser3 &= ~MG42_IU3_BITS;
+		m_pPlayer->pev->iuser3 &= ~(MG42_IU3_BITS | h9aim::IU3_BITS);
 
 	SetBlade(h9blade::Fresh()); // H9
 	// combo / melee state
@@ -684,7 +685,7 @@ bool CTSGun::Unstow()
 void CTSGun::HolsterWeapon()
 {
 	SyncActiveToItem(); // park the live clip/fire-mode (the original mutates the item in place)
-	m_pPlayer->pev->iuser3 &= ~MG42_IU3_BITS; // the MG42's mount goes with it (LoadActiveFromItem clears the stance)
+	m_pPlayer->pev->iuser3 &= ~(MG42_IU3_BITS | h9aim::IU3_BITS); // the MG42's mount goes with it (LoadActiveFromItem clears the stance)
 	m_pPlayer->pev->viewmodel = 0;
 	m_pPlayer->pev->weaponmodel = 0;
 #ifndef CLIENT_DLL
@@ -919,6 +920,8 @@ bool CTSGun::Deploy()
 	m_pPlayer->m_szAnimOverride[sizeof(m_pPlayer->m_szAnimOverride) - 1] = 0;
 	if (ok)
 		m_pPlayer->m_TSAnim.Animate(m_pPlayer, TSA_DRAW); // 3rd-person draw_<grip>
+	if (ok && TS_IsArmyGun(m_weaponType))
+		AimAllow(); // H9
 
 	// events/draw.sc → EV_TSDraw: seed the CLIENT active-weapon param cache for the predicted
 	// fire/reload handlers (iparam1 = type, iparam2 = active barrel mask: akimbo 2/4/6, else 1).
@@ -1165,6 +1168,80 @@ void CTSGun::MG42Frame()
 #endif
 }
 
+// ---- H9 Strategy: aiming with the army guns (st_aim; common/h9_aim.h; docs/STRATEGY.txt 10.2f) --------------------------------------------
+// Attack2 held. The server says each frame whether it can be done (IU3_CAN: an army gun without a scope, on a Strategy map, st_aim on, not a bot,
+// not in a seat); the rest is worked out alike by the server and the client's prediction, and pm_shared makes who aims walk. A gun whose arms have
+// a raised stance that looks along it (the M4A1's and the AK-47's) plays it: that is TS's hold stance, which attack2 only toggled for its looks;
+// on the others attack2 did nothing or tilted the gun, and the client moves the view model instead. With st_aim 0 all is as TS has it.
+#ifndef CLIENT_DLL
+static cvar_t st_aim = {"st_aim", "1", FCVAR_SERVER}; // Strategy: the army guns' attack2 aims; 0: TS's stance
+void TSGun_AimInit() { CVAR_REGISTER(&st_aim); }
+bool H9Veh_Rides(CBaseEntity *pEntity); // h9_vehicle.cpp
+#else
+extern int g_iTSPredStunt; // hl/hl_weapons.cpp: iuser4 as this command found it
+#endif
+
+bool CTSGun::AimCan() const { return (m_pPlayer->pev->iuser3 & h9aim::IU3_CAN) != 0; }
+
+float CTSGun::Aimed() const
+{
+	// the time it takes to settle runs on attack2's own timer, which nothing else uses meanwhile and which is predicted already
+	return h9aim::Settled((m_pPlayer->pev->iuser3 & h9aim::IU3_ON) != 0, m_flNextSecondaryAttack - UTIL_WeaponTimeBase());
+}
+
+void CTSGun::AimSet(bool on, bool anim)
+{
+	entvars_t *pl = m_pPlayer->pev;
+	if (((pl->iuser3 & h9aim::IU3_ON) != 0) == on)
+		return;
+	pl->iuser3 = on ? pl->iuser3 | h9aim::IU3_ON : pl->iuser3 & ~h9aim::IU3_ON;
+	if (on)
+		m_flNextSecondaryAttack = UTIL_WeaponTimeBase() + h9aim::kSettle;
+	const s_weapon_info *wi = get_weapon_info((tsweapon_t)m_weaponType);
+	if (!h9aim::Of(m_weaponType).stance || wi->iHoldChange < 0)
+		return;
+	m_bHoldPosition = on;
+	m_items[m_weaponType].holdPosition = on;
+	if (!anim)
+		return;
+	SendWeaponAnim(on ? wi->iHoldChange : wi->iHoldRechange, pev->body);
+	m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + 0.4f; // the sequences are 21 frames at 60
+}
+
+// Each frame, and when the gun comes up, so that a client with attack2 already down does not take it for the stance.
+void CTSGun::AimAllow()
+{
+#ifndef CLIENT_DLL
+	entvars_t *pl = m_pPlayer->pev;
+	const bool can = h9aim::Of(m_weaponType).aims && st_aim.value != 0 && TS_StrategyToolsHere() && (pl->flags & FL_FAKECLIENT) == 0
+		&& pl->deadflag == DEAD_NO && !H9Veh_Rides(m_pPlayer);
+	if (can && !AimCan() && m_bHoldPosition)
+	{
+		// st_aim was turned on while he held TS's stance
+		m_bHoldPosition = false;
+		m_items[m_weaponType].holdPosition = false;
+	}
+	pl->iuser3 = can ? pl->iuser3 | h9aim::IU3_CAN : pl->iuser3 & ~h9aim::IU3_CAN;
+#endif
+}
+
+bool CTSGun::AimFrame()
+{
+	if (!TS_IsArmyGun(m_weaponType))
+		return false;
+	entvars_t *pl = m_pPlayer->pev;
+	AimAllow();
+	const bool can = AimCan();
+#ifndef CLIENT_DLL
+	const int stunt = pl->iuser4;
+#else
+	const int stunt = g_iTSPredStunt;
+#endif
+	const bool busy = m_fInReload || (m_pActiveInfo->iFireType == TSFT_PUMP && m_burstOrPhase != 0);
+	AimSet(can && h9aim::Wants((pl->button & IN_ATTACK2) != 0, busy, stunt, pl->velocity.Length2D()), !busy);
+	return can;
+}
+
 // @ PrimaryAttack__6CTSGun -> Fire -> {Standard,Shotgun,Knife,Katana,Grenade,Akimbo}Fire.
 // Faithful dispatch by the weapon's fire-type, using the recovered per-weapon
 // rate/spread (StandardFire reads s_weapon_info+0x18 rate / +0x28 spread / +0x348
@@ -1350,6 +1427,12 @@ void CTSGun::StandardFire(const s_weapon_info *wi)
 	// fold it into this shot's cone, so sustained fire walks the spread out (it recovers in PreThink).
 	// silenced = attach bit0 present and NOT integral (an MP5SD's built-in silencer doesn't count)
 	const bool sfSilenced = (m_items[m_weaponType].attach & 1) != 0 && (wi->attachBuiltin & 1) == 0;
+	// H9 Strategy: from the hip on the move wider, aimed tighter (common/h9_aim.h); not a bot, nor with st_aim 0
+	const h9aim::Gun &aim = h9aim::Of(m_weaponType);
+	const float aimed = AimCan() ? Aimed() : 0.0f;
+	if (AimCan())
+		flSpread = h9aim::Cone(aim, flSpread, m_pPlayer->pev->velocity.Length2D(), aimed);
+	const float flGrowth = h9aim::Growth(aim, wi->flRecoil, aimed);
 	// Two weapons fire worse on the move (StandardFire 0x8256c-0x82674); every other gun keeps its
 	// standing growth however fast the player goes.
 	// - the Barrett: over 35 u/s the accumulator jumps to 0.3, so even the first shot misses
@@ -1363,12 +1446,12 @@ void CTSGun::StandardFire(const s_weapon_info *wi)
 		m_pPlayer->m_flSpreadAccum = 0.3f;
 	// - the M60: over 175 u/s the growth is x5, applied whatever bUsesSpread says
 	if (TS_IsHeavyMG(m_weaponType) && m_pPlayer->pev->velocity.Length() > 175.0f)
-		ScaleSpread(flSpread, (TS_IsArmyGun(m_weaponType) ? 2.0f : 5.0f) * wi->flRecoil, sfSilenced); // H9: Strategy's own two x2, their growth being larger
+		ScaleSpread(flSpread, (TS_IsArmyGun(m_weaponType) ? 2.0f : 5.0f) * flGrowth, sfSilenced); // H9: Strategy's own two x2, their growth being larger
 	else if (wi->bUsesSpread)
-		ScaleSpread(flSpread, wi->flRecoil, sfSilenced);
+		ScaleSpread(flSpread, flGrowth, sfSilenced);
 	// the MG42: on its bipod a tenth of the spread and of the kick; a player's unmounted shot far wilder (a bot's is the M60's)
 	const bool mg42Loose = m_weaponType == TSW_MG42 && !m_bHoldPosition && !(m_pPlayer->pev->flags & FL_FAKECLIENT);
-	const float mountScale = MG42Mounted() ? MG42_MOUNTED_SCALE : mg42Loose ? MG42_UNMOUNTED_KICK : 1.0f;
+	const float mountScale = MG42Mounted() ? MG42_MOUNTED_SCALE : mg42Loose ? MG42_UNMOUNTED_KICK : h9aim::Kick(aim, 1.0f, aimed);
 	flSpread *= MG42Mounted() ? MG42_MOUNTED_SCALE : mg42Loose ? MG42_UNMOUNTED_SPREAD : 1.0f;
 	flSpread *= H9Para_Spread(m_pPlayer);
 
@@ -2224,6 +2307,7 @@ void CTSGun::ColdCock()
 			GrenadeIdle(1);
 		StopReload();
 	}
+	AimSet(false, false); // H9: and the aim
 
 	const float cadence = stunting ? 0.725f * 1.5f : 0.725f;
 #ifndef CLIENT_DLL
@@ -3231,6 +3315,7 @@ int CTSGun::ReloadWeapon(int iClipSize, int iAnim, float flDuration)
 		return 0;
 	m_fInReload = true; // item+0xc — the base ItemPostFrame completes the refill
 	m_pPlayer->m_flNextAttack = UTIL_WeaponTimeBase() + flDuration; // player+0x12c
+	AimSet(false, false); // H9: the reload's own sequence takes the gun down
 	return 1;
 }
 
@@ -3357,6 +3442,7 @@ void CTSGun::ShotgunReload()
 				m_pPlayer->pev->viewmodel = MAKE_STRING(wi->pszViewModel); // scope-hidden restore
 #endif
 			m_burstOrPhase = 1;
+			AimSet(false, false); // H9
 			// EV_TSReload plays block[8] (the open) off fparam1=8
 			PLAYBACK_EVENT_FULL(FEV_NOTHOST, m_pPlayer->edict(), m_usReload, 0.0, g_vecZero,
 				g_vecZero, 8.0, 0.0, m_weaponType, m_pActiveItem->attach, 0, 0);
