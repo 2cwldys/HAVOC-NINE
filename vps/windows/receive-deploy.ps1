@@ -878,6 +878,16 @@ if ($ok -and $newTrees.Count) {
     if (Test-Path -LiteralPath $TreeFile) { $old = Get-Content -Raw -LiteralPath $TreeFile | ConvertFrom-Json; foreach ($pn in $old.PSObject.Properties.Name) { $tr[$pn] = $old.$pn } }
     foreach ($k in $newTrees.Keys) { $tr[$k] = $newTrees[$k] }
     [IO.File]::WriteAllText($TreeFile, ($tr | ConvertTo-Json -Compress), (New-Object Text.ASCIIEncoding))
+    # The fingerprint was taken before this file was written (it is written only once the checks are OK), so its own line in
+    # etc\code-fingerprint.txt is renewed here. Without that the daily code check and start-all.ps1 report it as changed.
+    $print = Join-Path $Root 'etc\code-fingerprint.txt'
+    if ($fingerprinted -and (Test-Path -LiteralPath $print)) {
+        $treeRel = 'site\downloads\.trees.json'
+        $lines = @([IO.File]::ReadAllLines($print) | Where-Object { -not $_.EndsWith("  $treeRel", [StringComparison]::OrdinalIgnoreCase) })
+        $lines += "$(Sha $TreeFile)  $treeRel"
+        [IO.File]::WriteAllLines("$print.new", [string[]]$lines)
+        Move-Item -LiteralPath "$print.new" -Destination $print -Force
+    }
 }
 Stop-Transcript | Out-Null
 if ($ok) { Remove-Item -LiteralPath $in -Recurse -Force; Write-Host '== delivered'; exit 0 }
