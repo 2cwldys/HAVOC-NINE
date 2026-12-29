@@ -434,6 +434,25 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     barracks' last two supplies while another will do. A RESCUE WAVE: when more enemies than its own people stand at a place of its, three or
     more wait and a spawn point is within 5000 of it, it calls the forced wave (11.3b) for it, never below the reserve. A person's own pick of
     spawn point and class is never touched. It is worked out once in a round of its thinking, from distances alone.
+    BACK AT A HELD ZONE (st_zone_spawns 1). The map is 42,000 units long and the barracks stand at its ends, so a dead bot walked for a minute or
+    more before he met anybody. A bot led by an AI commander comes back at a zone his side holds when that is 1500 units or more nearer to what he
+    is needed for (the lines above; with none of these, the enemy's base) than the spawn point he would have got. The barracks rule stays whole: his
+    side needs a ready barracks, it pays, and that barracks gives its supplies. The zone must have been the side's for 20 seconds, nobody may be
+    taking it and no living enemy may stand within 2000 units of it (St_ZoneSpawn); bases do not count. One bot of four comes back at the base while
+    a vehicle there waits for a crew. People come back where they did.
+    THE FIGHT IS KEPT UP (st_ai_tempo 1). An attack whose men have fallen is called off only when more enemies stand there than its men there and
+    on their way together. While nothing threatens the base one of four of the reserve waits there and the others stand at the front, not half and
+    half. Nobody gathers for a neutral zone where at most two enemies were seen: the men go straight to it. THE VANGUARD: while the attack is on a
+    neutral zone nobody fights for, the men it can spare (four to fourteen) go ahead to the zone that opens when it falls, the one that lies most
+    between the bases, so that both sides meet there; when that is the next target, nobody gathers first if four or more are there and no more
+    enemies than they are. The attack prefers a zone the enemy holds, takes or stands at (and goes in there again after a first failure), one
+    where a person of its side is, and most the vanguard's; the second group sees to the free ones. An attack that gathers waits for the walk from
+    the foremost of its places and 15 seconds, 20 to 60, not for the one from the base, and goes then with three or more; one on a zone that fails
+    does not walk back to its rally point. Those late for it, and those ahead of it, wait 10 seconds for the others and not 25. MOST FIGHT ON
+    FOOT: at most one bot of five (two at the least) sits at the wheel or the gun of a ground vehicle; soldiers drive the others, or they wait.
+    Who only rides gets out 2800 units before the target, or as soon as an enemy is near. An APC stops there too in an attack on a zone: it
+    carries men, its gun does not go in with them. A PERSON UNDER FIRE comes before every other call for help: one enemy within 1500 units of him
+    is enough when he is alone, up to five free men within 3500 go to him, and in every phase up to four are kept for it.
     WHERE GUARDS STAND (st_ai_posts 1; compiled and its rules tested, not tried in a game): for each manned guard post (a held zone, a far barracks,
     depot, factory or refinery) four spots are found within 500 units: behind something low he can see over (sandbags, a wreck, a low wall), or beside a
     wall, with 400 units of free view the way the enemy comes; never on its own vehicles' ways. The men stand on those, not in a ring round the
@@ -2964,8 +2983,9 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * So the fight runs: take the zone, then hold it, then build or destroy the refinery.
 
 12.4 What else zones give
-  Barricade reach (6.2), objective dots, and in tickets mode tickets (4.4). Zones are not spawn points: spawns come from
-  barracks, and from radios and APCs while a barracks stands (11.0).
+  Barricade reach (6.2), objective dots, and in tickets mode tickets (4.4). Zones are not spawn points for people: spawns come from
+  barracks, and from radios and APCs while a barracks stands (11.0). An AI commander's bots may come back at a held, quiet zone
+  (st_zone_spawns, 3.8), for the barracks' price and supplies.
 
 12.5 Neutral defenders (SETTLED in intent; the numbers are first guesses)
   * At the countdown, every FIELD zone gets st_neutral_defenders (6) neutral defenders, of the kind
@@ -4347,6 +4367,8 @@ countdown.
                                       stock designs as they are
   st_ai_spawns                 1      its dead bots come back where they are needed (3.8); 0: at the not run
                                       front
+  st_ai_tempo                  1      an attack goes on while its men are on their way, the reserve      bots only
+                                      stands at the front, a person under fire gets help (3.8)
   st_ai_walls                  1      walls where its buildings were attacked (3.8)                  not run
   st_ai_muster                 0      1: an attack from far away gathers at the barracks first        live
   st_ai_veh_wait               40     seconds a gunner sits in a standing vehicle, no enemy near;     live
@@ -4566,6 +4588,8 @@ countdown.
   st_aim_bots                  1      the share of a running person's wider cone a running bot has (10.2f)            live
   st_hitmark                   1      a person's hits on the enemy are told to his game (10.2c)       live
   st_callouts                  1      the side's voice tells its persons what matters (15.12)         live
+  st_zone_spawns               1      1: an AI commander's bots may come back at a held zone (3.8);      bots only
+                                      0: only at spawn points
   st_ticket_tick               1      each ticket lost while few are left is heard (10.2i)            live
   st_respawn_wave              25     seconds between waves                                           live
   st_forcewave                 1      the commander's forced wave (11.3b); 0 off                      live

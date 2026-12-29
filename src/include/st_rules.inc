@@ -392,6 +392,16 @@ stock bool:St_SpawnUsable(kind, bool:ready, barracks_ready)
 	return barracks_ready > 0;
 }
 
+#define ST_ZSP_HELD   20       // seconds a zone is held before anybody comes back at it
+#define ST_ZSP_FOE    2000     // no enemy nearer to it than this
+
+/// Whether men of a side may come back at a zone (st_zone_spawns): its own, not a base's, held for a while, nobody taking it and no enemy near it. A zone
+/// that is fought over is not refilled at its flag: those who come back walk to it from the one behind.
+stock bool:St_ZoneSpawn(bool:own, bool:base, held, bool:taken, foe_dist)
+{
+	return own && !base && held >= ST_ZSP_HELD && !taken && (foe_dist < 0 || foe_dist >= ST_ZSP_FOE);
+}
+
 /*
  * Whether a side's respawns run (its waves on): it has a usable barracks (barracks_ok: St_CanRespawn) and, in the credits mode,
  * its pool pays for the cheapest respawn (price: St_RespawnPrice of weight 1; 0: free). The tickets mode leaves the empty

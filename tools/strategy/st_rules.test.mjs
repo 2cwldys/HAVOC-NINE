@@ -180,6 +180,13 @@ test("respawning: only with a barracks; radios and APCs only while one stands (1
   assert.equal(R.St_SpawnUsable(R.ST_SPAWN_APC, false, 2), false, "an APC not deployed");
 });
 
+test("men come back at a zone of their own that is quiet: held a while, nobody taking it, no enemy near, no base (st_zone_spawns)", () => {
+  const z = (o = {}) => { const a = { own: true, base: false, held: R.ST_ZSP_HELD, taken: false, foe: -1, ...o }; return !!R.St_ZoneSpawn(a.own, a.base, a.held, a.taken, a.foe); };
+  assert.equal(z(), true);
+  assert.equal(z({ foe: R.ST_ZSP_FOE }), true);
+  for (const o of [{ own: false }, { base: true }, { held: R.ST_ZSP_HELD - 1 }, { taken: true }, { foe: R.ST_ZSP_FOE - 1 }]) assert.equal(z(o), false, JSON.stringify(o));
+});
+
 test("respawns cost credits by default (11.4); tickets and free are the other modes", () => {
   const C = R.ST_RESPAWN_CREDITS, T = R.ST_RESPAWN_TICKETS, F = R.ST_RESPAWN_FREE;
   assert.equal(R.St_RespawnPrice(C, 10, 1), 10, "most classes");
