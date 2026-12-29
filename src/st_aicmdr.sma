@@ -6968,6 +6968,15 @@ op_begin(side)
 		g_omus[side] = g_oflank[side] = false;
 		g_count[side][4]++;
 		ailog(side, "%s: nobody gathers first (it is free, or enough men are there)", g_oname[side]);
+		for (new i = 0; i < g_un[side]; i++)
+		{
+			new e = g_ul[side][i];
+			if (g_role[e] == SA_R_OP || g_role[e] == SA_R_FLANK)
+			{
+				g_rop[e] = g_oser[side];   // all of its men, now: nobody is late for it
+				g_onext[e] = 0.0;
+			}
+		}
 		op_measure(side);
 		op_stage(side, ST_AIO_GO);
 		mark(side, SA_M_ATTACK, ST_MARK_ATTACK, g_oat[side]);
