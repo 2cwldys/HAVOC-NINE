@@ -511,7 +511,7 @@ def module_cvars():
     # a registration through a table ("CVAR_CREATE(s_modes[i].cvarName, s_modes[i].defFile, ...)"): the table's rows
     # {"mode", "cvar name", "default", ...} are read, and the cvar name is the row's second string
     member = re.compile(r'CVAR_CREATE\(\s*\w+\[\w+\]\.\w+\s*,')
-    for path in tracked("reTS/cl_dll/*.cpp", "reTS/cl_dll/*.h"):
+    for path in tracked("reTS/cl_dll/*.cpp", "reTS/cl_dll/*.h", "reTS/cl_dll/ms/*.cpp"):
         source = text_of(path)
         rel = path.relative_to(ROOT).as_posix()
         for m in macro_create.finditer(source):
@@ -630,6 +630,19 @@ def msscript_cvars():
     return sorted(rows.values(), key=lambda r: r["name"])
 
 
+# ---- 5. RCBot -------------------------------------------------------------------------------------------------
+# RCBot's own cvars are upstream's; ours are those a patch of rcbot-patch adds, and every rcbot_st_ one (Strategy's). "cvar_t x = { "name", "default", 0 };"
+RC_ROW = re.compile(r'^[ \t]*cvar_t\s+\w+\s*=\s*\{\s*"(rcbot_\w+)"\s*,\s*"([^"]*)"[^}\n]*\}\s*;[ \t]*(?://+[ \t]*([^\n]*))?', re.M)
+
+
+def rcbot_cvars():
+    added = set()
+    for patch in tracked("rcbot-patch/*.patch"):
+        added.update(re.findall(r'^\+[ \t]*cvar_t\s+\w+\s*=\s*\{\s*"(rcbot_\w+)"', text_of(patch), re.M))
+    return sorted((dict(name=n, default=d, desc=c.strip()) for n, d, c in RC_ROW.findall(text_of(ROOT / "rcbot-patch/src/dll.cpp"))
+                   if n in added or n.startswith("rcbot_st_")), key=lambda r: r["name"])
+
+
 # ---- the page -------------------------------------------------------------------------------------------------
 def md_table(head, rows):
     lines = ["| " + " | ".join(head) + " |", "|" + "|".join("---" for _ in head) + "|"]
@@ -642,7 +655,8 @@ def build():
     module = module_cvars()
     plugins = plugin_cvars()
     msscript = msscript_cvars()
-    known = {r["name"] for r in engine + module + msscript} | {r["name"] for p in plugins for r in p["rows"]}
+    rcbot = rcbot_cvars()
+    known = {r["name"] for r in engine + module + msscript + rcbot} | {r["name"] for p in plugins for r in p["rows"]}
     docs = doc_rows(known)
     entries = doc_entries(known)
 
@@ -655,9 +669,9 @@ def build():
         return "(no description yet)"
 
     out = ["# Cvar index", "",
-           "Every cvar HAVOC 9 adds, in four parts: the **engine**, the **module** (the mod's own game and client libraries), the",
-           "**plugins** (the game modes and everything around them, and the Apollo RP roleplay scripts) and **msscript** (the adventure).",
-           "TS's and Half-Life's own cvars are not listed. This file is written by [tools/gen_cvar_index.py](tools/gen_cvar_index.py) from",
+           "Every cvar HAVOC 9 adds, in five parts: the **engine**, the **module** (the mod's own game and client libraries), the",
+           "**plugins** (the game modes and everything around them, and the Apollo RP roleplay scripts), **msscript** (the adventure) and the **bots**.",
+           "TS's, Half-Life's and RCBot's own cvars are not listed. This file is written by [tools/gen_cvar_index.py](tools/gen_cvar_index.py) from",
            "the sources, so it is as current as the last time that was run.", "",
            "> [!IMPORTANT]",
            "> **Normal The Specialists 3.0 stays fully playable.** Everything below has a stock \"off\" or a default that leaves the game as",
@@ -671,7 +685,8 @@ def build():
            "- [Part 1: the engine](#part-1-the-engine)",
            "- [Part 2: the module](#part-2-the-module-the-mods-own-libraries)",
            "- [Part 3: the plugins](#part-3-the-plugins)",
-           "- [Part 4: msscript](#part-4-msscript)", ""]
+           "- [Part 4: msscript](#part-4-msscript)",
+           "- [Part 5: the bots](#part-5-the-bots)", ""]
 
     # 1. engine
     own = [r for r in engine if not (r["name"].startswith("_") or "READ_ONLY" in r["flags"])]
@@ -718,13 +733,20 @@ def build():
                     [[f"`{r['name']}`", f"`{r['default']}`" if r["default"] != "" else "(empty)", cell(describe(r["name"], r["desc"])), f"`{r['file']}`"]
                      for r in msscript])
     out += [""]
-    return plain("\n".join(out)) + "\n", engine, module, plugins, msscript
+
+    # 5. RCBot
+    out += ["## Part 5: the bots", "",
+            "RCBot with H9's changes (`rcbot-patch/`): the cvars those changes add. All of them are server cvars; the `rcbot_st_` ones count on Strategy's maps.", ""]
+    out += md_table(["Cvar", "Default", "What it does"],
+                    [[f"`{r['name']}`", f"`{r['default']}`", cell(describe(r["name"], r["desc"]))] for r in rcbot])
+    out += [""]
+    return plain("\n".join(out)) + "\n", engine, module, plugins, msscript, rcbot
 
 
 def main():
-    page, engine, module, plugins, msscript = build()
+    page, engine, module, plugins, msscript, rcbot = build()
     undescribed = page.count("| (no description yet) |")
-    summary = (f"engine {len(engine)}, module {len(module)}, plugins {sum(len(p['rows']) for p in plugins)} in {len(plugins)} files, msscript {len(msscript)}; "
+    summary = (f"engine {len(engine)}, module {len(module)}, plugins {sum(len(p['rows']) for p in plugins)} in {len(plugins)} files, msscript {len(msscript)}, bots {len(rcbot)}; "
                f"{undescribed} rows without a description")
     if "--check" in sys.argv:
         current = OUT.read_text(encoding="utf-8").replace("\r\n", "\n") if OUT.exists() else ""

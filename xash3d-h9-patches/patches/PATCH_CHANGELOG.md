@@ -185,7 +185,8 @@ about the first kind:
 | 136 | `engine-h9-modretry.patch` | `engine/client/cl_h9modget.c` (`H9Get_Package`, `H9Get_Ask` new), `engine/client/cl_h9browse.c` (`H9B_Ticket`, `H9B_Ask` new, `H9B_Tell`), `engine/common/h9_release.c` (`H9_Version` new) | xash.dll. When havoc9.org does not answer, Browse Content asks twice more by itself; the page hears the version with its patch's letter. After `engine-h9-httpchunks.patch` |
 | 137 | `mainui-h9-modretry.patch` | `menus/CustomGame.cpp` | menu.dll. "Try again" under a mod that did not come. After `mainui-h9-modfiles.patch` |
 | 138 | `engine-h9-hdoffer.patch` | `engine/client/cl_h9update.c` (`H9Upd_HdOffer`, `H9Upd_HdOffer_f`, `H9Upd_IniOff` new) | xash.dll. Whether the main menu offers the HD textures (`_h9hd`), and its answers (`h9_hdoffer`, `needs_hd.ini`). After `engine-h9-updatewait.patch` |
-| 139 | `mainui-h9-hdoffer.patch` | `menus/Main.cpp` (`CMenuH9HdDialog`, `CMenuMain::H9HdOffer` new) | menu.dll. The question itself: Yes, No, Don't show again. After `mainui-h9-letter.patch`. The chain's last link |
+| 139 | `mainui-h9-hdoffer.patch` | `menus/Main.cpp` (`CMenuH9HdDialog`, `CMenuMain::H9HdOffer` new) | menu.dll. The question itself: Yes, No, Don't show again. After `mainui-h9-letter.patch` |
+| 140 | `mainui-h9-alwayswalk.patch` | `menus/AdvancedControls.cpp` | menu.dll. The box Always walk in Adv. Controls (`cl_h9_alwayswalk`, client.dll's). It touches a file no other patch does. The chain's last link |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -4178,3 +4179,8 @@ What changed: see rows 138 and 139.
 - `needs_hd.ini` is the player's: no package, no update and no git has it. `updater.ini` was missing in the list of `stage_h9xash.py` and is there now.
 
 Verified: the engine's part, compiled out of the source: 26 cases of files there, missing, broken and with every answer. NOT verified: in a running game. Linux.
+
+### 2026-12-29 -- mainui-h9-alwayswalk.patch (new): Always walk in Adv. Controls
+What changed: see row 140.
+- The owner asked for a player's choice in the controls: walk all the time and hold the walk key to run, off by default. The rule is client.dll's (`input.cpp`, `H9_Walks`): `cl_h9_alwayswalk` turns round what +speed does.
+- A menu whose client library has no such cvar shows the box empty, and ticking it does nothing.

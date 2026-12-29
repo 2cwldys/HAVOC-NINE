@@ -87,6 +87,7 @@ extern cvar_t* cl_sidespeed;
 extern cvar_t* cl_forwardspeed;
 extern cvar_t* cl_pitchspeed;
 extern cvar_t* cl_movespeedkey;
+bool H9_Walks(); // input.cpp
 
 
 static cvar_t* m_rawinput = nullptr;
@@ -1069,7 +1070,7 @@ void IN_JoyMove(float frametime, usercmd_t* cmd)
 		return;
 	}
 
-	if ((in_speed.state & 1) != 0)
+	if (H9_Walks()) // H9: +speed, or cl_h9_alwayswalk without it
 		speed = cl_movespeedkey->value;
 	else
 		speed = 1;

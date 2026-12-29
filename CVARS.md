@@ -1,8 +1,8 @@
 # Cvar index
 
-Every cvar HAVOC 9 adds, in four parts: the **engine**, the **module** (the mod's own game and client libraries), the
-**plugins** (the game modes and everything around them, and the Apollo RP roleplay scripts) and **msscript** (the adventure).
-TS's and Half-Life's own cvars are not listed. This file is written by [tools/gen_cvar_index.py](tools/gen_cvar_index.py) from
+Every cvar HAVOC 9 adds, in five parts: the **engine**, the **module** (the mod's own game and client libraries), the
+**plugins** (the game modes and everything around them, and the Apollo RP roleplay scripts), **msscript** (the adventure) and the **bots**.
+TS's, Half-Life's and RCBot's own cvars are not listed. This file is written by [tools/gen_cvar_index.py](tools/gen_cvar_index.py) from
 the sources, so it is as current as the last time that was run.
 
 > [!IMPORTANT]
@@ -20,6 +20,7 @@ A preset swaps whole config files. The console and `rcon` set a cvar until the n
 - [Part 2: the module](#part-2-the-module-the-mods-own-libraries)
 - [Part 3: the plugins](#part-3-the-plugins)
 - [Part 4: msscript](#part-4-msscript)
+- [Part 5: the bots](#part-5-the-bots)
 
 ## Part 1: the engine
 
@@ -213,7 +214,9 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `_h9sttab` | `2` | the window's protocol (PROTOCOL), in the userinfo from the connect on | client library |
 | `_h9wx` | `1` | the server sends H9Weather only to a game that says it knows it | client library |
 | `cl_h9_aimplaque` | `1` | the teammate under the crosshair as a plaque (his name, class, health and armour over a bar), with TS's own green name left out, on a server that sends it (tsm_hover_plaque; 1); 0 | client library |
+| `cl_h9_alwayswalk` | `0` | 1: you walk by yourself and hold the walk key (+speed, Shift) to run; 0: you run and the key walks. | client library |
 | `cl_h9_arp_ui` | `1` | the new look of Roleplay's and Adventure's windows, menus, HUD and scoreboard (1); 0: the look of before, with the same buttons. | client library |
+| `cl_h9_arpfeed` | `1` | what Apollo RP tells you (its [ARP] lines) in the event log at the bottom left (1); 0: in the chat. | client library |
 | `cl_h9_arphud` | `1` | Apollo RP's HUD as panels (1); 0: the server's text HUD instead, all of it, and the panels' other switches do nothing. | client library |
 | `cl_h9_arphud_icon` | `1` | the picture of an item lying on the floor, above the notice that names it; 0 leaves the notice as text alone | client library |
 | `cl_h9_arphud_needs` | `1` | the needs (1): the second panel, with hunger as a bar, and the line under it when starving; 0 hides the panel, not as text either. | client library |
@@ -264,8 +267,10 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_heli_sounds` | `1` | Strategy's helicopters: 1 the turbine, a hurt engine and the crew's warning tone, 0 the blades alone. | client library |
 | `cl_h9_implantfx` | `1` | how strong the implants' screen effects are for you (the Sandevistan's green tint and the trail at the screen's edges): 1 full, 0 off, between them fainter | client library |
 | `cl_h9_implantpose` | `1` | H9: the left hand's gesture when an implant is used, mine and the others' (0 off) | client library |
+| `cl_h9_keyhelp` | `1` | 1 (default): that list comes up by itself the first time you play an adventure map, and the first time you play a roleplay map, after the game was started. | client library |
 | `cl_h9_keys_rally` | `rally` | The key layout while driving: the file ts\h9\keys\&lt;name&gt;.txt. | client library |
 | `cl_h9_linkicons` | `1` | the scoreboard's link icons (1): a green chain on a proven havoc9.org account, a red broken one on anyone else, H9's grey helmet on a bot; 0 leaves them out. | client library |
+| `cl_h9_log_keys` | `1` | PgUp and PgDn look back through the event log at the bottom left (1): PgUp shows older lines a page at a time (the first press brings back the newest if they had faded), PgDn newer ones, and PgDn at the | client library |
 | `cl_h9_marks` | `1` | the marks a server shows through the walls (1): Assault's capture points, Capture the Uplink's zones and uplink, Capture the Flag's flags and pads, drawn on the screen | client library |
 | `cl_h9_marks_strip` | `1` | the row of those marks under the top notices (1) | client library |
 | `cl_h9_match_ui` | `1` | the match modes (Team Elimination, Siege, Uplink, Assault, Capture the Flag, Wave Survival, Mech Warrior, every h9_tdm_ map) and the race and rally maps wear the dark | client library |
@@ -328,6 +333,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_st_gunsway` | `1` | Strategy: how much the army guns trail a turn, lean into a sidestep and dip on landing in one's own hands; less while aiming, 0 none. | client library |
 | `cl_h9_st_hints` | `1` | Strategy's hints (1): a card with the keys the first times you take a seat, stand in a zone and so on; 0 none. | client library |
 | `cl_h9_st_hints_seen` | (empty) | how often you have seen each hint; the game keeps it. | client library |
+| `cl_h9_st_hitlines` | `0` | Strategy maps: "You hit the ... for 21 damage" and "... hits you" at the bottom left (1), or not (0; the hit marker says it). | client library |
 | `cl_h9_st_hitmark` | `1` | Strategy: a marker at the crosshair and a quiet sound when your shot hurts an enemy: white a man, gold his head, amber corners a machine, grey nothing done, red the last | client library |
 | `cl_h9_st_hitmark_volume` | `0.7` | how loud that sound is (0.7); 0 the marker alone. | client library |
 | `cl_h9_st_impacts` | `1` | Strategy: a round sounds like what it strikes (earth, stone, metal, wood), sparks on machines and buildings, and snaps past when it was fired from afar: 1 on, 0 as TS. | client library |
@@ -1150,7 +1156,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_medpack_weapon` | (empty) | the medpack every Medic carries outside the kit, likewise; the shipped config sets 49, the medpack (its heals are st_medic's) |
 | `st_shield_bots` | `25` | percent of the bots' spawns that take it once the side has researched it |
 | `st_tool_weapon` | (empty) | the build tool every player carries outside the kit: a weapon id or "id:count"; the shipped config sets 47, the Sapper's Torch |
-| `st_weapon_file` | `weapons_strategy.txt` | How TS's guns handle on a Strategy map: a file in ts\ (letters, digits, _ - . only) with each gun's accuracy, view kick, accuracy kick, damage and price. |
+| `st_weapon_file` | `weapons_strategy.txt` | how TS's guns handle on a Strategy map: a file in ts\ with each gun's accuracy, kick, damage and price; "": TS's own |
 
 #### st_mech
 
@@ -3462,4 +3468,29 @@ server cvars: set them in `server.cfg`. The `ms_` ones are Master Sword Classic'
 | `st_soldier_react` | `-1` | seconds from seeing a person to the first round, up to 0.4 more (-1: the skill's) | `msscript/src/plugin/guards.cpp` |
 | `st_soldier_skill` | `1` | how well msscript's soldiers shoot at people on a Strategy map: 1 easy, 2 the middle, 3 as in Apollo RP (STRATEGY 14.8) | `msscript/src/plugin/guards.cpp` |
 | `st_soldier_steady` | `-1` | seconds until a soldier aims its best (-1: the skill's) | `msscript/src/plugin/guards.cpp` |
+
+## Part 5: the bots
+
+RCBot with H9's changes (`rcbot-patch/`): the cvars those changes add. All of them are server cvars; the `rcbot_st_` ones count on Strategy's maps.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `rcbot_bursts` | `1` | 1: from 768 units on bots fire automatics in short bursts, by how much each gun kicks; 0: they hold the trigger (rcbot_mm.dll) |
+| `rcbot_dodge_grenades` | `1` | 1: bots on foot run from a live grenade near them, behind something if they can; not when ordered to hold; 0: they do not (rcbot_mm.dll) |
+| `rcbot_kit_only` | `0` | 1: rcbot makes a bot no guns of its own choice, it carries its class's kit only. |
+| `rcbot_st_aim` | `1` | 1: on Strategy's maps bots fire once their aim is on the target, and lead a moving one; 0: as soon as they see it |
+| `rcbot_st_aim_error` | `0.5` | degrees a bot's hand is off a man on Strategy's maps when it first sees him; less the longer it does (rcbot_mm.dll) |
+| `rcbot_st_air` | `1` | 1: bots in a Helicopter or Gunship fire their seat's gun; 0: they only ride (rcbot_mm.dll) |
+| `rcbot_st_apart` | `1` | 1: the bots who follow one player keep 120 units off each other and him in a fight; 0: they bunch up (rcbot_mm.dll) |
+| `rcbot_st_cover` | `1` | 1: bots behind something low kneel to load, when hit and between bursts (rcbot_mm.dll); 0: they do not |
+| `rcbot_st_detour` | `1` | 1: on Strategy's maps bots walk round buildings and parked vehicles that stand in their way; 0: straight on, as before (rcbot_mm.dll) |
+| `rcbot_st_follow_log` | `0` | seconds between two lines in the server's log about a bot more than 1200 units from the player it follows; 0: none (rcbot_mm.dll) |
+| `rcbot_st_frags` | `0` | 1: bots throw the frags of their kit on Strategy maps (rcbot_mm.dll) |
+| `rcbot_st_gunners` | `1` | 1: bot gunners of tanks, APCs, trucks and buggies lead what moves and hold fire with their own side in the line; 0: they fire at the target's middle, as before |
+| `rcbot_st_halt` | `1` | 1: on Strategy's maps a bot with a gun and a man in its sights 450 units off or more stands for up to 2.4 seconds to fire, then goes on; 0: it fires as it runs |
+| `rcbot_st_march` | `1` | 1: on Strategy's maps, with st_move 1, bots sprint with nobody near, crouch to fire from 600 units off and lie down where they are posted; 0: they run and stand. |
+| `rcbot_st_rockets` | `1` | 1: bots on foot use the rocket launcher against vehicles and buildings, and st_antiveh gives it to them (rcbot_mm.dll) |
+| `rcbot_st_sight` | `1` | 1: on Strategy maps a bot that stands keeps for 3 to 5 seconds what it saw of things and of its own people that stand too: less work a frame. |
+| `rcbot_st_suppress` | `1` | 1: bots fire bursts where an enemy just went out of their sight, with others of their side near (rcbot_mm.dll); 0: they do not |
+| `rcbot_st_wptfree` | `1` | 1: bots leave out waypoints that a building or a parked vehicle stands on (rcbot_mm.dll) |
 
