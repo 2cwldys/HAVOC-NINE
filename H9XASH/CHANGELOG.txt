@@ -4,6 +4,12 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.76b (2026-12-29)
 ------------------------
+  2026-12-30  4029d5f61  Patch notes and changelog of 1.76b: team chat, the hive's radar and its consoles on Linux
+  2026-12-30  3cc2992c3  Radar maker: up to 32 floors, and the hive's 28 pictures
+  2026-12-30  faa7a777e  Screen elements forget the last map; the radar reads up to 32 floors
+  2026-12-30  6467e5eeb  Hive on Linux: the invisible model by its own name
+  2026-12-30  6566de7e9  Leftover .orig files stay out of git
+  2026-12-30  a6d79432c  Patch notes and changelog of 1.76b: exactly the server's game
   2026-12-30  e99270d94  h9_require_release 3: shadow patches count too, not the letter alone
   2026-12-30  e3199f9d8  Patch notes and changelog of 1.76b: the version's letter
   2026-12-30  0c57e473b  Engine and web client: built again with the letter check

@@ -192,6 +192,21 @@
    "id": 38,
    "section": "Servers and hosting",
    "text": "Servers can ask for exactly their own game, down to the newest update of the same version: h9_require_release 3."
+  },
+  {
+   "id": 39,
+   "section": "Fixes",
+   "text": "Strategy: the team chat of the last match no longer shows when the same map starts again."
+  },
+  {
+   "id": 40,
+   "section": "Roleplay and Adventure",
+   "text": "The radar on the hive shows each of its 28 floors by itself. Before, floors near each other shared a picture."
+  },
+  {
+   "id": 41,
+   "section": "Servers and hosting",
+   "text": "Linux servers: the hive has its treasury consoles, siege claim consoles and bank terminals again."
   }
  ],
  "commits": {
@@ -456,6 +471,11 @@
   "12b89e4857": 38,
   "27e11f874b": 0,
   "4dc06d4a72": 38,
-  "ebd97e3123": 0
+  "ebd97e3123": 0,
+  "4be392a55b": 40,
+  "a2ef8578f9": 39,
+  "164b0b2ac8": 41,
+  "2501c7b75a": 0,
+  "3e05bb4ba4": 0
  }
 }
