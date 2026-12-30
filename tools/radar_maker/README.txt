@@ -153,7 +153,7 @@ map then fills less of it). A .txt without a centre line (h9_st_rustwater's) mea
     - Style Tactical draws flat colours and hard outlines; untick Baked light.
   The radar shows the wrong floor, or two floors in one picture
     - h9radar describe <map> --at x,y,z says which level the tool gives a spot (cl_showpos 1 shows where you stand). A map with more
-      storeys than 8 levels has near ones share one. AGENTS.md, "Known traps".
+      storeys than 32 levels has near ones share one. AGENTS.md, "Known traps".
     - <map>.lvl and the _l<n>.spr are from different runs. Ship them together.
   Only roofs show, not the floors under them
     - Interiors needs the compiled map (.bsp) and a spawn point: the log says "interiors: ...". A building players cannot get into

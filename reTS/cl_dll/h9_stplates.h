@@ -7,6 +7,7 @@
 struct cl_entity_s;
 
 void H9StPlates_Init(); // from CHud::Init, before the radar's: every other element is drawn over them
+void H9StPlates_VidInit(); // from CHud::VidInit: the last map is forgotten
 // The plates stand in for the aim name, the dots and the aim plaque.
 bool H9StPlates_On();
 // From H9Veh_NoteEntity: this vehicle is drawn this frame.

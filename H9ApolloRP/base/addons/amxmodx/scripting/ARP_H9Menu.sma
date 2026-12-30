@@ -20,6 +20,7 @@
 
 new const g_HudMenu[] = "ARP_H9Menu_Hud"
 new const g_TextMenu[] = "ARP_H9Menu_Text"
+new const g_RadarMenu[] = "ARP_H9Menu_Radar"
 
 public plugin_precache()
 	arpvgui_precache()
@@ -29,6 +30,9 @@ public plugin_init()
 	arpvgui_init("arpmenu")
 	register_menucmd(register_menuid(g_HudMenu),MENU_KEY_1|MENU_KEY_2|MENU_KEY_3|MENU_KEY_4|MENU_KEY_5|MENU_KEY_6|MENU_KEY_7|MENU_KEY_8|MENU_KEY_9|MENU_KEY_0,"HudMenuKey")
 	register_menucmd(register_menuid(g_TextMenu),MENU_KEY_1|MENU_KEY_2|MENU_KEY_3|MENU_KEY_0,"TextMenuKey")
+	register_menucmd(register_menuid(g_RadarMenu),MENU_KEY_1|MENU_KEY_2|MENU_KEY_3|MENU_KEY_4|MENU_KEY_5|MENU_KEY_0,"RadarMenuKey")
+	register_clcmd("arp_h9_radarmenu","CmdRadarMenu")
+	register_clcmd("h9_arp_radar_menu","CmdRadarOld")
 }
 
 public ARP_Error(const Reason[])
@@ -104,7 +108,7 @@ public MenuHud(id)
 ShowHudMenu(id)
 {
 	new Text[400]
-	formatex(Text,charsmax(Text),"HUD options^n^n\w1. Minimize all^n2. Restore all^n3. Show closed HUD panels^n4. HUD bigger^n5. HUD smaller^n6. HUD size back to normal^n7. HUD panels on/off^n8. Text size^n9. Radar on/off^n^n0. Close")
+	formatex(Text,charsmax(Text),"HUD options^n^n\w1. Minimize all^n2. Restore all^n3. Show closed HUD panels^n4. HUD bigger^n5. HUD smaller^n6. HUD size back to normal^n7. HUD panels on/off^n8. Text size^n9. Radar^n^n0. Close")
 	arpvgui_show_menu(id,MENU_KEY_1|MENU_KEY_2|MENU_KEY_3|MENU_KEY_4|MENU_KEY_5|MENU_KEY_6|MENU_KEY_7|MENU_KEY_8|MENU_KEY_9|MENU_KEY_0,Text,-1,g_HudMenu,"arpmenu.hud")
 }
 
@@ -120,11 +124,42 @@ public HudMenuKey(id,Key)
 		case 5: client_cmd(id,"h9_hud_scale reset")
 		case 6: client_cmd(id,"h9_hud_toggle")
 		case 7: ShowTextMenu(id)
-		case 8: client_cmd(id,"h9_arp_radar_toggle")
+		case 8: client_cmd(id,"h9_arp_radar_menu")
 	}
 	// the size steps bring the menu back, so they can press again
 	if(Key >= 3 && Key <= 5)
 		ShowHudMenu(id)
+	return PLUGIN_HANDLED
+}
+
+// "Radar": the game is asked whether it shows one (its command h9_arp_radar_menu) and answers with arp_h9_radarmenu 1 or 0, so that the first line
+// says what it does: Hide radar, or Show radar. Every choice asks again, and the menu comes back by its new name.
+public CmdRadarMenu(id)
+{
+	new Arg[4],Text[256]
+	read_argv(1,Arg,3)
+	formatex(Text,charsmax(Text),"Radar^n^n\w1. %s radar^n2. Radar bigger^n3. Radar smaller^n4. Radar size back to normal^n5. Reset radar to defaults^n^n0. Close",str_to_num(Arg) ? "Hide" : "Show")
+	arpvgui_show_menu(id,MENU_KEY_1|MENU_KEY_2|MENU_KEY_3|MENU_KEY_4|MENU_KEY_5|MENU_KEY_0,Text,-1,g_RadarMenu,"arpmenu.radar")
+	return PLUGIN_HANDLED
+}
+
+// An older game does not know the question and hands it on to the server: it can switch its radar, no more
+public CmdRadarOld(id)
+{
+	client_cmd(id,"h9_arp_radar_toggle")
+	return PLUGIN_HANDLED
+}
+
+public RadarMenuKey(id,Key)
+{
+	switch(Key)
+	{
+		case 0: client_cmd(id,"h9_arp_radar_toggle;h9_arp_radar_menu")
+		case 1: client_cmd(id,"h9_arp_radar_scale up;h9_arp_radar_menu")
+		case 2: client_cmd(id,"h9_arp_radar_scale down;h9_arp_radar_menu")
+		case 3: client_cmd(id,"h9_arp_radar_scale reset;h9_arp_radar_menu")
+		case 4: client_cmd(id,"h9_arp_radar_reset;h9_arp_radar_menu")
+	}
 	return PLUGIN_HANDLED
 }
 

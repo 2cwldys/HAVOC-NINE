@@ -17,10 +17,14 @@ WHAT IS ON IT
   name is on it.
 
 FOR A PLAYER
-  M, HUD options, Radar on/off     or h9_arp_radar_toggle, or h9_arp_radar 0
+  M, HUD options, Radar            1 Hide radar (Show radar while it is hidden), 2 Radar bigger, 3 Radar smaller, 4 Radar size back to normal, 5 Reset radar to
+                                   defaults (shown, its size, range, turning and place). In the console: h9_arp_radar_toggle, h9_arp_radar_scale up|down|reset,
+                                   h9_arp_radar_reset
   the mouse                        moves it like H9's other windows, while a window has the cursor or N has freed it (docs\H9_VGUI.txt); it stays where you put
-                                   it, and the weapon bar and the status panel go back to their own places. h9_windows_reset puts it back
-  h9_arp_radar_size 20          percent of the screen's height, 12 to 40
+                                   it, and the weapon bar and the status panel go back to their own places. h9_windows_reset puts it back.
+                                   The corner at its bottom right, three orange strokes, makes it larger and smaller
+  h9_arp_radar_size 20          percent of the screen's height, 12 to 40. Below 1080 lines it takes less by itself (three quarters of that at 480), and so it does on
+                                a screen narrower than 16:9: 216 pixels at 1920x1080, 122 at 1280x720, 112 at 1024x768, 72 at 640x480
   h9_arp_radar_range 1500       units from the middle to the rim, 300 to 8000
   h9_arp_radar_rotate 1         0: north is up
   It is not there with h9_customvgui 0 or 2, cl_h9_vgui 0, cl_h9_arp_ui 0 or cl_h9_arpvgui 0, with Legacy Roleplay (h9_rp_legacy 1), and in the web client.
@@ -35,7 +39,7 @@ FOR A SERVER (configs\arp\arp.cfg; all live)
 
 THE PICTURES (gfx\overviews, made by tools\radar_maker)
   <map>.spr and <map>.txt          the map's one picture and where it lies. Strategy's radar uses the same
-  <map>_l0.spr, <map>_l1.spr ...   one picture for each level, 0 the lowest, at most 8
+  <map>_l0.spr, <map>_l1.spr ...   one picture for each level, 0 the lowest, at most 32
   <map>.lvl                        which level a spot belongs to
   h9radar.py make <map>.bsp --install --floors    makes all of them. A map without a .lvl shows its one picture, a map without a picture a dark disc with
   everybody on it. A map changed by more than a detail needs them made again. tools\radar_maker\AGENTS.md tells how the levels are found and how to check them.

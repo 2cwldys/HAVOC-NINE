@@ -16,6 +16,7 @@
 // From CHud::Init: hooks H9Buy, registers cl_h9_buyauto and the command cl_h9_buywindow, and adds the HUD element that keeps the window
 // in step every frame.
 void H9BuyWindow_Init();
+void H9BuyWindow_VidInit(); // from CHud::VidInit: the last map is forgotten
 
 // True while a buy window is open: the buy key may put the equipment menu up for a player who is alive and playing.
 bool H9BuyWindow_Open();

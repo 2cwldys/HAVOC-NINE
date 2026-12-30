@@ -3,7 +3,7 @@
 // It is there only while that feed comes, so never with Legacy Roleplay, in a match or in Strategy (which has its own, h9_strategy_hud.cpp), and only in the
 // new look (h9_customvgui, cl_h9_vgui, cl_h9_arp_ui). A window of h9_windows.cpp ("radar"): the mouse moves it, and what is in its corner makes room.
 //
-//   h9_arp_radar 1, h9_arp_radar_size 20 (percent of the screen's height), h9_arp_radar_range 1500 (units to the rim), h9_arp_radar_rotate 1
+//   h9_arp_radar 1, h9_arp_radar_size 20 (percent of the screen's height, less of a small screen), h9_arp_radar_range 1500 (units to the rim), h9_arp_radar_rotate 1
 //   gfx/overviews/<map>.spr and .txt: the map's picture; <map>.lvl and <map>_l0.spr up: a picture a level (tools\radar_maker, make --floors)
 #include "hud.h"
 #include "cl_util.h"
@@ -34,6 +34,13 @@ int s_win = -1;
 struct { float at; bool own; int x, y, side; } s_box = {-10.0f, false, 0, 0, 0}; // where it was drawn last; own: in its own corner
 
 float Value(cvar_t* c, float dflt) { return c ? c->value : dflt; }
+
+void SetSize(float percent)
+{
+	char value[16];
+	snprintf(value, sizeof(value), "%.1f", percent);
+	gEngfuncs.Cvar_Set("h9_arp_radar_size", value);
+}
 
 unsigned char* File(const char* path, int& len)
 {
@@ -184,7 +191,13 @@ public:
 			return true;
 		Level();
 
-		const int side = Side(ScreenHeight, Value(s_cvSize, 0));
+		int side = Side(ScreenWidth, ScreenHeight, Value(s_cvSize, 0)), wish = side;
+		const bool sizing = H9Win_Size(s_win, Corner(side), wish);
+		if (sizing && wish != side)
+		{
+			SetSize(SizeFor(ScreenWidth, ScreenHeight, wish));
+			side = Side(ScreenWidth, ScreenHeight, Value(s_cvSize, 0));
+		}
 		int x = MARGIN, y = MARGIN;
 		H9Win_Show(s_win, side, side, x, y);
 		s_box = {now, !H9Win_Placed(s_win), x, y, side};
@@ -219,6 +232,8 @@ public:
 			Map(s_shown.was, inner, v, 0.95f);
 		Map(s_shown.level, inner, v, 0.95f * mix);
 		v2::Front(ui, box, inner, v, live, local->origin[2]);
+		if (H9Win_On() && H9Win_MouseFree())
+			v2::SizeCorner(ui, box, sizing);
 		return true;
 	}
 };
@@ -230,6 +245,38 @@ void CmdToggle()
 	const bool off = Value(s_cvOn, 1) == 0.0f;
 	gEngfuncs.Cvar_Set("h9_arp_radar", off ? "1" : "0");
 	gEngfuncs.Con_Printf("The radar is %s.\n", off ? "on" : "off");
+}
+
+// h9_arp_radar_scale up|down|reset
+void CmdScale()
+{
+	const char* how = gEngfuncs.Cmd_Argc() > 1 ? gEngfuncs.Cmd_Argv(1) : "";
+	const int dir = !strcmp(how, "up") ? 1 : (!strcmp(how, "down") ? -1 : 0);
+	if (!dir && strcmp(how, "reset"))
+	{
+		gEngfuncs.Con_Printf("h9_arp_radar_scale up|down|reset: the radar larger or smaller, or as it comes. h9_arp_radar_size is %.1f.\n", SizeOf(Value(s_cvSize, 0)));
+		return;
+	}
+	SetSize(SizeStep(Value(s_cvSize, 0), dir));
+	gEngfuncs.Con_Printf("h9_arp_radar_size is now %.1f.\n", Value(s_cvSize, 0));
+}
+
+// h9_arp_radar_reset: shown, its size, its range, how it turns and its place
+void CmdReset()
+{
+	gEngfuncs.Cvar_Set("h9_arp_radar", "1");
+	gEngfuncs.Cvar_Set("h9_arp_radar_size", "20");
+	gEngfuncs.Cvar_Set("h9_arp_radar_range", "1500");
+	gEngfuncs.Cvar_Set("h9_arp_radar_rotate", "1");
+	H9Win_Forget(s_win);
+	gEngfuncs.Con_Printf("The radar is as it comes: its size, its range and its place.\n");
+}
+
+// h9_arp_radar_menu: M, HUD options, Radar. A server cannot read a cvar of a game's, so the game says whether the radar is on, and the server's menu
+// names its first line by it (ARP_H9Menu). A game without this command sends it on to the server, which then only switches the radar.
+void CmdMenu()
+{
+	gEngfuncs.pfnServerCmd(Value(s_cvOn, 1) != 0.0f ? "arp_h9_radarmenu 1" : "arp_h9_radarmenu 0");
 }
 
 // Drawn a moment ago in its own corner
@@ -262,6 +309,9 @@ void H9ArpRadar_Init()
 	s_cvRange = CVAR_CREATE("h9_arp_radar_range", "1500", FCVAR_ARCHIVE);
 	s_cvRotate = CVAR_CREATE("h9_arp_radar_rotate", "1", FCVAR_ARCHIVE);
 	gEngfuncs.pfnAddCommand("h9_arp_radar_toggle", CmdToggle);
+	gEngfuncs.pfnAddCommand("h9_arp_radar_scale", CmdScale);
+	gEngfuncs.pfnAddCommand("h9_arp_radar_reset", CmdReset);
+	gEngfuncs.pfnAddCommand("h9_arp_radar_menu", CmdMenu);
 	gEngfuncs.pfnHookUserMsg("H9Radar", __MsgFunc_H9Radar);
 	s_win = H9Win_Add("radar", h9win::PART);
 	s_Hud.Init();

@@ -35,6 +35,7 @@
 #include "h9_teamsel.h" // H9: the team select window takes every click while it is up
 #include "h9_sttab.h"  // H9 Strategy tablet: it takes them before the commander's view
 #include "h9_faction.h" // H9 faction window: it takes them while it is up
+#include "h9_windows.h" // H9Win_Mouse: the freed mouse moves the panels
 #include "h9_vgui.h" // H9 VGUI: the "_" of an ARP menu takes a press before them
 #include "ms/ms_charsel.h" // H9 adventure: the character screen takes them while it is up
 #include "h9_commander_view.h" // H9 Strategy: the commander's top-down view takes the clicks on the map
@@ -539,6 +540,8 @@ void DLLEXPORT IN_MouseEvent(int mstate)
 			H9StTab_HandleMouse(mstate); // H9 Strategy: the Strategy menu (h9_sttab.cpp), over the commander's view
 		else if (H9Commander_IsUp() && !TS_VGUIMenuUp())
 			H9Commander_HandleMouse(mstate); // H9 Strategy: the commander's top-down view (h9_commander_view.cpp)
+		else if (H9Win_MouseFree() && !gHUD.m_TSBuyMenu.IsUp())
+			H9Win_Mouse(mstate); // H9: no window of its own, the mouse was freed (h9_mouse, N) or a menu has it: the panels can still be moved
 
 		// Keep the edge-detect state in sync while the cursor is up. Otherwise mouse_oldbuttonstate stays
 		// frozen, and once the cursor goes the next IN_MouseEvent compares the live button to that stale

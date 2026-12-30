@@ -162,3 +162,26 @@ The inventory itself (CI runs it): reTS\cl_dll\tests\arpinv_names_test.cpp puts 
 
 HOW TO FIND ONE LIKE IT. A crash that makes no sense from the source, a call one place off in a class's functions: delete the build folder,
 build again, and see whether it is gone. Other projects built under Temp (rcbot, modules): always with Rebuild.
+
+
+7. A SCREEN ELEMENT THAT KEEPS THE LAST MAP (2026-12-30; client.dll item 417)
+-----------------------------------------------------------------------------
+
+THE RULE. An H9 element of the HUD that remembers anything of a map gets a line of its own in CHud::VidInit (reTS\cl_dll\hud.cpp). A VidInit
+method alone is never called: CHud::VidInit names the elements one by one and does not walk the list AddHudElem fills. InitHUDData is
+called for all of that list, when a game joins. Ask H9VidInit_Resize() first: a new size of the window comes the same way and forgets nothing.
+
+WHAT IT LOOKED LIKE. "Press E to drink" in a deathmatch after a roleplay map, and the team chat of the last Strategy match in the next one.
+A check on the map's name did not help there: the match began again on the same map.
+
+HOW TO FIND ONE LIKE IT. Fill the element, change to another map and to the same map again, and take a picture after each.
+
+
+8. A FILE NAME IN THE WRONG LETTER CASE (2026-12-30)
+----------------------------------------------------
+
+THE RULE. A model, sound or sprite is named exactly as its file is, capitals too. Windows opens it either way, Linux does not.
+
+WHAT IT LOOKED LIKE. On a Linux server the hive had no treasury consoles, no siege claim consoles and no bank terminals. The log said
+"models/player/Invisible/invisible.mdl is missing: no console is made"; the file is Invisible.mdl. When a file is renamed, search the
+whole repository for the old name (git grep -i).

@@ -70,13 +70,30 @@ static void Rules()
 	const int sw[4] = {640, 800, 1920, 3840}, sh[4] = {480, 600, 1080, 2160};
 	for (int i = 0; i < 4; i++)
 	{
-		const int side = Side(sh[i], 0), shift = BarShift(sw[i], side);
-		Check(side >= 96 && side * 4 <= sh[i], "a fifth of the screen, never tiny");
+		const int side = Side(sw[i], sh[i], 0), shift = BarShift(sw[i], side);
+		Check(side >= SIDE_MIN && side * 5 <= sh[i], "a fifth of the screen at most, never tiny");
 		Check(8 + shift + 5 * 128 <= sw[i] || shift == 0, "the weapon bar stays on the screen");
 		if (sw[i] >= 1920)
 			Check(8 + shift >= MARGIN + side, "and is clear of the radar");
 		Check(Under(12, 300, MARGIN, MARGIN, side) >= MARGIN + side && Under(sw[i] / 2, sw[i], MARGIN, MARGIN, side) == 0, "a panel at the left starts under it, one elsewhere is free");
 	}
+	Check(Side(1920, 1080, 0) == 216 && Side(2560, 1440, 0) == 288 && Side(3840, 2160, 0) == 432 && Side(3440, 1440, 0) == 288, "from 1080 lines up a fifth, as before");
+	const int lw[7] = {640, 800, 1024, 1280, 1366, 1600, 1920}, lh[7] = {480, 600, 768, 720, 768, 900, 1080};
+	for (int i = 0; i < 7; i++)
+	{
+		const int side = Side(lw[i], lh[i], 0);
+		Check(i == 6 || side * 5 < lh[i], "a smaller screen has a smaller share");
+		Check(Side(lw[i], lh[i], 30) > side && Side(lw[i], lh[i], 40) > Side(lw[i], lh[i], 30), "the player's size counts on every screen");
+		for (int d = Side(lw[i], lh[i], PERCENT_MIN); d <= Side(lw[i], lh[i], PERCENT_MAX); d++)
+			if (abs(Side(lw[i], lh[i], floorf(SizeFor(lw[i], lh[i], d) * 10 + 0.5f) / 10) - d) > 1)
+			{
+				Check(false, "a radar drawn to a size has it");
+				break;
+			}
+	}
+	Check(Side(1280, 1024, 0) > Side(1280, 720, 0) && Side(1280, 1024, 0) < Side(1820, 1024, 0), "a narrow screen has a smaller one than a wide one of its height");
+	Check(SizeStep(20, 1) == 22 && SizeStep(20, -1) == 18 && SizeStep(40, 1) == 40 && SizeStep(12, -1) == 12 && SizeStep(33.4f, 0) == PERCENT_DEFAULT && SizeStep(21.4f, 1) == 23, "the menu's steps");
+	Check(SizeFor(1920, 1080, 5) == PERCENT_MIN && SizeFor(1920, 1080, 9999) == PERCENT_MAX, "and the mouse's ends");
 	Check(SizeOf(500) == PERCENT_MAX && SizeOf(1) == PERCENT_MIN && RangeOf(0) == RANGE_DEFAULT && RangeOf(1) == RANGE_MIN, "the cvars are held in their bounds");
 	Check(Floor(150) == 1 && Floor(-150) == -1 && Floor(80) == 0, "a table is no other floor");
 }
@@ -105,7 +122,7 @@ int main(int argc, char** argv)
 		add(KIND_SQUAD, 250, 300, 0, 20), add(KIND_MATE, -500, 200, 0, 200), add(KIND_MATE, -300, 700, 300, 90), add(KIND_MATE, 4000, 1000, 0, 0);
 		add(KIND_SOLDIER, -650, -200, 0, 0), add(KIND_KNOWN, 500, -300, 0, 130), add(KIND_STRANGER, 100, -600, 0, 0), add(KIND_ENEMY, 700, 300, -300, 0);
 		add(KIND_FOE, 850, 100, 0, 0), add(KIND_MONSTER, -200, -900, 0, 0), add(KIND_MONSTER, -900, -500, 400, 0);
-		const int side = Side(H, 0);
+		const int side = getenv("RADAR_SIDE") ? atoi(getenv("RADAR_SIDE")) : Side(W, H, 0);
 		h9st::RadarBox box, inner;
 		box.radius = side / 2, box.cx = box.cy = MARGIN + side / 2;
 		v2::Back(ui, box, inner);
@@ -127,6 +144,8 @@ int main(int argc, char** argv)
 			g.Tris(tex, t.data(), (int)t.size(), false);
 		}
 		v2::Front(ui, box, inner, v, f, z);
+		if (getenv("RADAR_CORNER"))
+			v2::SizeCorner(ui, box, false);
 		Check(g.SavePpm(argv[2]), "the sheet is written");
 	}
 	printf("%d checks, %d failed\n", s_checks, s_bad);

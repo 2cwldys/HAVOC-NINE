@@ -25,14 +25,14 @@ maps/ts_wyndham.bsp
 gfx/env/LMcity_1*.tga
 sound/teahouse/birds9.wav
 sound/teahouse/phone_busy.wav
-sound/teahouse/md-drjekyll.wav
-sound/teahouse/lmd_hb_sadkong.wav
+sound/teahouse/MD-DrJekyll.wav
+sound/teahouse/LMD_HB_sadkong.wav
 sound/teahouse/phone_matrix.wav
 sound/teahouse/phone_fu.wav
 sound/teahouse/phone_flip.wav
 sound/teahouse/phone_slowhack.wav
 sound/teahouse/rain.wav
-sound/teahouse/lmd_hb_wonglosesit.wav
+sound/teahouse/LMD_HB_wonglosesit.wav
 models/teahouse/lmd_singlebooth.mdl
 models/teahouse/lmd_dualbooth.mdl
 sprites/teahouse/steam.spr

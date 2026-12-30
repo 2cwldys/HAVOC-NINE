@@ -41,7 +41,7 @@ under it is another. So one spot (x, y) has at most one floor on each level, and
 
 A level is not "one storey of a house", and not a height. Two levels can overlap in height: a deep street in the west and a high cellar in the east. Do not sort places by z alone. Ask `--at`.
 
-There are at most 8 levels, because each is a picture the game loads. A map with more storeys has a few near ones share a level; the tool chooses those that hurt least.
+There are at most 32 levels, because each is a picture the game loads. A map with more storeys has a few near ones share a level; the tool chooses those that hurt least.
 
 ## Reading the output: Hive City
 
@@ -111,7 +111,7 @@ note                                                   only when something could
 | "no levels can be told" | a `.map` has no player hull; or no spawn point stands on a floor | compile it; check the spawn points |
 | A room is missing | no way leads there: a door that only a plugin opens, a lift driven by a plugin, a room reached by a plugin's teleport | it is still in the map. Look at it with `make --roofs --zmax <height>` |
 | A place is under "where nobody can stand" | its origin is in a wall, over a hole or in such a room | `--at` with nearby spots |
-| Two storeys in one level's picture | more storeys than 8 levels | `--at` lists all floors there with their levels |
+| Two storeys in one level's picture | more storeys than 32 levels | `--at` lists all floors there with their levels |
 | "nothing in this map faces up" | the map is only sky, and its floor is a model loaded beside it | `info_h9_subbsp` is followed by itself (h9_tsrp_space is drawn from its ship). For anything else describe that `.bsp` |
 | Grey or odd colours | the textures' WADs were not found | the log names them; `--wad` |
 | A ladder seems to end in the air | a ladder's box begins above the lower floor and ends under the upper one | trust the two levels named, not the box's own z |

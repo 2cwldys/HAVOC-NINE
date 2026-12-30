@@ -1517,7 +1517,8 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
  drawn goes to the nearest free room: clear of the crosshair, of TS's weapon bar, of the kill lines and of the chat. It goes back to its own place
  when that is free. Nothing is made smaller. Only where the screen has no room for both does Apollo RP's status panel stay hidden under a menu.
 
- BY HAND: while the mouse cursor is up in one of H9's windows (the inventory, the exchange, the search, the faction, the bank, the ranks, the use key's menu),
+ BY HAND: while the mouse cursor is up, in one of H9's windows (the inventory, the exchange, the search, the faction, the bank, the ranks, the use key's menu),
+ by h9_mouse or N, or for a menu that asked for it,
  press the left button on a panel and drag it. It stays there, in the next game too.
    anywhere on it      Apollo RP's status panel ("status"), the needs ("needs"), the bounties ("wanted"), the third HUD ("side"), the notice and
                        the plaque ("notice"); the menus ("menu"); the stack of notices at the top, as one ("notices"), and each notice elsewhere
@@ -1991,12 +1992,17 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
                                               rolled up), and every HUD panel that has a "^" is rolled up to its title row.
                                               A menu is left alone
                       h9_arp_radar_toggle     h9_arp_radar 1 to 0 and back: the radar at the top left (docs\ARP_RADAR.txt), which
-                                              the mouse moves as it does the other panels (4m)
+                                              the mouse moves as it does the other panels (4m), and makes larger and smaller by its corner
+                      h9_arp_radar_scale up|down|reset
+                                              h9_arp_radar_size 2 percent larger or smaller, or 20 again
+                      h9_arp_radar_reset      the radar as it comes: shown, its size, range, turning and place
+                      h9_arp_radar_menu       tells the server whether the radar is shown (arp_h9_radarmenu 1 or 0), which opens its menu
                       h9_restore_all          every minimized window comes back, and all that is rolled up is rolled down. What
                                               an "X" has closed stays closed (h9_hud_reopen)
                     The menu: 1 Minimize all, 2 Restore all, 3 Show closed HUD panels, 4 HUD bigger, 5 HUD smaller, 6 HUD size
                     back to normal, 7 HUD panels on/off, 8 Text size (a menu of its own: 1 Text bigger, 2 Text smaller, 3 Text
-                    size automatic), 9 Radar on/off. It comes back after 4 to 6; the text's comes back a moment after a step, in the new text.
+                    size automatic), 9 Radar (a menu of its own: 1 Hide radar or Show radar, 2 Radar bigger, 3 Radar smaller, 4 Radar size back to
+                    normal, 5 Reset radar to defaults; it comes back after each). It comes back after 4 to 6; the text's comes back a moment after a step, in the new text.
                     A server cannot set a client's cl_ cvars (Xash's cl_filterstuffcmd 1 refuses a stuffed cl_ name), so
                     each option is a command of the client; a stuffed h9_hud_* runs (it has no filtered prefix).
    NO CURSOR        A menu has no cursor of its own: its "_" and "^" work with the mouse only while the cursor is up (the
