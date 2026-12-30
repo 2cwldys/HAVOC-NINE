@@ -207,6 +207,16 @@
    "id": 41,
    "section": "Servers and hosting",
    "text": "Linux servers: the hive has its treasury consoles, siege claim consoles and bank terminals again."
+  },
+  {
+   "id": 42,
+   "section": "Roleplay and Adventure",
+   "text": "The radar takes less room on small screens by itself. Pull its corner with the mouse to change its size, or use M, HUD options, Radar: hide or show it, bigger, smaller, and back to defaults."
+  },
+  {
+   "id": 43,
+   "section": "Fixes",
+   "text": "Roleplay and Adventure: with the mouse freed by N you can move the radar and the other panels. Before, that worked only while the inventory or another window was open."
   }
  ],
  "commits": {
@@ -477,6 +487,9 @@
   "164b0b2ac8": 41,
   "2501c7b75a": 0,
   "3e05bb4ba4": 0,
-  "f8cdc691b0": 0
+  "f8cdc691b0": 0,
+  "be98c66006": 42,
+  "9310299680": 43,
+  "20ee863f63": 0
  }
 }

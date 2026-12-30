@@ -4,7 +4,10 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.76b (2026-12-29)
 ------------------------
-  2026-12-30  452e093fd  ts_wyndham's file list names three sounds as their files are
+  2026-12-30  6dda7d216  Patch notes and changelog of 1.76b: the radar's size and its menu, panels with the freed mouse
+  2026-12-30  31cda3390  Radar: smaller on small screens, sized by the mouse, hidden and shown from the menu
+  2026-12-30  03ced4aab  The mouse freed by N moves the panels; a window can be sized by its corner
+  2026-12-30  3bfabbfae  ts_wyndham's file list names three sounds as their files are
   2026-12-30  0f3e770b3  Patch notes and changelog of 1.76b: team chat, the hive's radar and its consoles on Linux
   2026-12-30  3cc2992c3  Radar maker: up to 32 floors, and the hive's 28 pictures
   2026-12-30  faa7a777e  Screen elements forget the last map; the radar reads up to 32 floors
