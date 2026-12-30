@@ -224,9 +224,9 @@ $SkipPatterns = @('\.bak($|[._-])', '_resolved\.cfg$', '^user_id\.ini', '^device
 # A Wine prefix someone keeps inside H9XASH (its drive_c and dosdevices folders and its
 # registry files), and git's attribute file: never in a package.
 $SkipDirNames += @('drive_c', 'dosdevices')
-# What a server writes about its own ships, prices and central characters.
+# What a server writes about its own ships, prices and central characters, and who went through its gate.
 $SkipDirPaths += @('ts\msscript\central')
-$SkipPatterns += @('^arp_h9_myships\.txt$', '^h9_central_ships\.txt$', '^h9_market_.*\.txt$', '^arp_h9_central_last\.txt$', '^arp_h9_spot\.txt$')
+$SkipPatterns += @('^arp_h9_myships\.txt$', '^h9_central_ships\.txt$', '^h9_market_.*\.txt$', '^arp_h9_central_last\.txt$', '^arp_h9_spot\.txt$', '^arp_h9_gate\.txt$')
 # The first-person hands and legs the game bakes from a player model's own texture (client.dll, cl_h9_body / h9_customhands),
 # cached beside the model as <model>_h9hands_<view>_<size>_<hashes>.bmp and _h9legs_: every game makes its own.
 $SkipPatterns += @('_h9hands_.*\.bmp$', '_h9legs_.*\.bmp$')
