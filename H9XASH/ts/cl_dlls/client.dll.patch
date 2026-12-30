@@ -3800,3 +3800,9 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    The rest is the source of item 410, the lag compensation. The version details say 1.76b.
    BUILT 2026-12-29 (4965376 bytes): client.dll SHA256
    0F5EE3B1B20685C48684801EFE5DD9EAC5C99113D12B4B9760F67CCA92B9D555.
+
+412. Strategy: the command says what his picture showed (st_unlag); branch strategy-lag (with mp.dll item 200)
+   input.cpp: on h9_st_ maps, on foot, impact_position[1] is the moment of the server's clock his last picture showed, [2] how old its packet was.
+   h9_vehicle_move.h: 32 places of a vehicle are kept, from 8, so a listen server's host sees the others' vehicles a tenth of a second behind too.
+   BUILT 2026-12-29 (4957696 bytes): client.dll SHA256 :
+   6324B491FB577A4A57E082276E424724390D545F572620A33CDBE87879557FB3.
