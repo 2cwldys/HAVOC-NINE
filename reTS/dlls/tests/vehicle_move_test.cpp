@@ -1458,7 +1458,7 @@ static void TestTrack()
 	}
 	Expect(reads > 30 && worst < 0.01f, "read back a little late, it is where it was at that time, evenly, whatever the packets' beat");
 	tr.Read(0.5, o, a);
-	Expect(fabsf(o.x - (float)((times[2] - 1.0) * 400)) < 0.01f, "before all it keeps: the oldest");
+	Expect(fabsf(o.x - (float)((times[0] - 1.0) * 400)) < 0.01f, "before all it keeps: the oldest");
 	tr.Read(9.0, o, a);
 	Expect(fabsf(o.x - (float)((times[9] - 1.0) * 400)) < 0.01f, "after all it has: the newest, held");
 	const float zero[3] = {0, 0, 0};
@@ -1467,6 +1467,14 @@ static void TestTrack()
 	Expect(tr.n == 1 && o.x == 5000, "a teleport starts over: nothing is drawn in between");
 	tr.Put(0.5, Make(5000, 0, 0), zero);
 	Expect(tr.n == 1 && tr.Newest() == 0.5, "so does time gone backwards (a new map)");
+	// a host's own game has a packet for every frame of his: a tenth of a second back is among those it keeps
+	tr.Reset();
+	for (int i = 0; i < 100; i++)
+		tr.Put(2.0 + i * 0.004, Make(i * 1.6f, 0, 0), zero);
+	tr.Read(2.0 + 99 * 0.004 - 0.1, o, a);
+	Expect(fabsf(o.x - 74 * 1.6f) < 0.01f, "250 packets a second: still a tenth of a second behind");
+	tr.Read(2.0, o, a);
+	Expect(tr.n == TRACK_KEEP && fabsf(o.x - (100 - TRACK_KEEP) * 1.6f) < 0.01f, "the oldest give way");
 }
 
 static void TestTurret()

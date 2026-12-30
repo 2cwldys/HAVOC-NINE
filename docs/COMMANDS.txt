@@ -10119,6 +10119,12 @@ st_side4_picture          ""         the same, side 4
                                       32768 units, rifles' and machine guns'
                                       16384; 0: TS's 8192 (docs\STRATEGY.txt
                                       10.2m)
+ st_unlag                  1          Strategy: 1: a person's rounds meet
+                                      soldiers, mutants, vehicles and players
+                                      where his screen showed them; 0: the
+                                      engine's way, players alone
+ st_unlag_max              0.4        at most so many seconds back
+                                      (docs\STRATEGY.txt 10.2n)
 
  THE INFANTRY'S MOVEMENT  (mp.dll; configs\ts_strategy.cfg;
  docs\STRATEGY.txt 10.6)

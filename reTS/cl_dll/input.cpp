@@ -37,6 +37,8 @@
 #include "h9_blade_hud.h" // H9: the katana's directional fight
 #include "h9_aimview.h" // H9 Strategy: aiming with its guns
 #include "h9_soldier_view.h" // H9 Strategy: +speed sprints
+#include "h9_strategy_hud.h" // H9Strategy_OnMap
+#include "../common/h9_unlag.h"
 
 
 extern bool g_iAlive;
@@ -915,6 +917,13 @@ void DLLEXPORT CL_CreateMove(float frametime, struct usercmd_s* cmd, int active)
 	cmd->buttons = CL_ButtonBits(true);
 	if ((in_speed.state & 1) != 0 && g_iAlive && H9Soldier_SprintKey())
 		cmd->buttons |= IN_RUN; // H9 Strategy: the sprint (pm_shared/h9_soldiermove.cpp)
+	if (H9Strategy_OnMap() && !H9Veh_InSeat())
+	{
+		// H9 Strategy: the moment his last picture showed and how old its news were (common/h9_unlag.h)
+		cmd->impact_position[1] = h9unlag::ToCmd(gHUD.m_flTime);
+		if (cmd->impact_position[2] == 0)
+			cmd->impact_position[2] = h9unlag::NewsToCmd(gHUD.m_flTime - gHUD.m_flNews);
+	}
 	H9Aim_Command(cmd); // H9 Strategy: cl_h9_st_aim_toggle holds attack2 for him (h9_aimview.cpp)
 	cmd->impact_index = H9Blade_CreateMove(frametime, cmd); // H9: the direction asked of the katana (h9_blade_hud.cpp)
 	// H9 Strategy: in a vehicle's seat he does not move (the vehicle holds him); the buttons go, for the vehicle reads them (h9_vehicle_view.cpp)

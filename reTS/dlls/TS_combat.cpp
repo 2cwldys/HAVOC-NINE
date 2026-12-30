@@ -19,6 +19,7 @@
 #include "h9_smartlink.h" // H9: a smart gun's miss bent to a lock
 #include "ts_weapon_info.h" // TS_StrategyToolsHere
 #include "../common/h9_reach.h"
+#include "h9_unlag.h"
 
 extern cvar_t st_reach; // ts_gun.cpp
 
@@ -82,7 +83,10 @@ Vector CBasePlayer::ShootBulletsPlayer(unsigned char cShots, Vector vecSrc, Vect
 		// surface; falloff on the /30 form regardless of the ammo's range unit.
 		const float flThrough = h9reach::Through(iCaliber, far_); // 4096
 		Vector vecEnd = vecSrc + vecDirShooting * flThrough;
-		UTIL_TraceLine_Expanded(vecSrc, vecEnd, dont_ignore_monsters, ENT(pev), &tr);
+		{
+			H9Unlag back(this, vecSrc, vecEnd);
+			UTIL_TraceLine_Expanded(vecSrc, vecEnd, dont_ignore_monsters, ENT(pev), &tr);
+		}
 		if (tr.flFraction != 1.0f)
 		{
 			CBaseEntity *pEntity = CBaseEntity::Instance(tr.pHit);
@@ -117,7 +121,10 @@ Vector CBasePlayer::ShootBulletsPlayer(unsigned char cShots, Vector vecSrc, Vect
 		if (!rbullet)
 		{
 			// the TS bullet trace (player absboxes inflated +/-32u)
-			UTIL_TraceLine_Expanded(vecSrc, vecEnd, dont_ignore_monsters, ENT(pev), &tr);
+			{
+				H9Unlag back(this, vecSrc, vecEnd); // H9: the others where he saw them, for the trace alone (Strategy)
+				UTIL_TraceLine_Expanded(vecSrc, vecEnd, dont_ignore_monsters, ENT(pev), &tr);
+			}
 			// H9: a smart gun's miss is bent to a Smart Link lock (h9_smartlink.cpp, rets_api v12 SetSmartLocks): vecDir and tr
 			// become the bent shot's and its damage a share of the gun's; the rest of the block runs on them as on any hit
 			float flPelletDamage = flDamage;

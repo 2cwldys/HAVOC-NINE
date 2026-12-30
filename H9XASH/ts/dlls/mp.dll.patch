@@ -2097,3 +2097,9 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    Nothing new in it: the source of item 198, the lag compensation. The version details say 1.76b.
    BUILT 2026-12-29 (1745920 bytes): mp.dll SHA256
    C148FFCFF7D5E04B4EFFB1B1B6B2161620B15DD6EEFCF5E5609B35789EA153F8.
+
+200. Strategy: lag compensation for soldiers, vehicles and players (st_unlag); branch strategy-lag (with client.dll item 412)
+   h9_unlag.cpp, common/h9_unlag.h: a person's round meets soldiers, mutants, vehicles and players where his picture had them, on h9_st_ maps
+   (docs\STRATEGY.txt 10.2n). st_unlag 1 (0: the engine's way), st_unlag_max 0.4. Bots' rounds are not compensated.
+   BUILT 2026-12-29 (1757696 bytes): mp.dll SHA256 :
+   983628720EA5E23858F4501F0C1F99B9EA98C3D74137928CFF29F66A3BDE48A5.

@@ -142,6 +142,8 @@ bool CHud::Redraw(float flTime, bool intermission)
 {
 	m_fOldTime = m_flTime; // save time of previous redraw
 	m_flTime = flTime;
+	const cl_entity_t* const me = gEngfuncs.GetLocalPlayer();
+	m_flNews = me && me->curstate.msg_time > 0 ? (float)me->curstate.msg_time : flTime;
 	m_flTimeDelta = (double)m_flTime - m_fOldTime;
 	static float m_flShotTime = 0;
 

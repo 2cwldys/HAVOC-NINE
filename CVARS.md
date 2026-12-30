@@ -572,6 +572,8 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `st_slowmotion` | `0` | 1: a kill on a Strategy map gives TS's slow motion, blur and streak powers, as in the other modes; 0: the battle runs at one speed | server library |
 | `st_tank_blast` | `1` | how strongly a Strategy tank's or artillery piece's shot lifts what lies on the ground under its muzzle (snow, puddles, sand, dust), drawn by each player's game: 1 as built, up to 2.5, 0 off (then st_vfx_ground's clouds) (docs\STRATEGY.txt 8.12) | server library |
 | `st_tower_man_hp` | `100` | health of the soldier at a tower's gun | server library |
+| `st_unlag` | `1` | Strategy: 1: a person's rounds meet soldiers, mutants, vehicles and players where his screen showed them; 0: the engine's way, players alone | server library |
+| `st_unlag_max` | `0.4` | at most so many seconds back (docs\STRATEGY.txt 10.2n) | server library |
 
 ## Part 3: the plugins
 

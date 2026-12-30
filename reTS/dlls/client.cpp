@@ -70,6 +70,7 @@ int gmsgTSPlayerInfo = 0;
 #include "h9_soldier.h"  // H9Soldier_NoStunts
 #include "h9_towerman.h" // H9TowerMan_Frame
 #include "ts_mechrocket.h" // TSLightRocket_Turn
+#include "h9_unlag.h"
 #include "h9_sentside.h" // H9 Strategy: whose a vehicle or building is
 
 DLL_GLOBAL unsigned int g_ulFrameCount;
@@ -1116,6 +1117,7 @@ void StartFrame()
 	H9CtxAnim_Frame();
 	H9Shielding_Frame();
 	H9TowerMan_Frame(); // H9 Strategy: the men at the MG Towers' guns (h9_towerman.cpp)
+	H9Unlag_Frame(); // H9 Strategy: where everybody is, for a person's shots
 	H9Gore_Frame(); // H9: whether the games show ragdolls (h9_gore.cpp, h9_ragdoll)
 	if (g_pGameRules)
 		g_pGameRules->Think();
@@ -1721,6 +1723,7 @@ int AddToFullPack(struct entity_state_s* state, int e, edict_t* ent, edict_t* ho
 	else
 		state->eflags &= ~EFLAG_FLESH_SOUND;
 
+	H9Unlag_Sent(host, ent, e, state->origin, state->angles, state->animtime); // H9 Strategy: for his shots (h9_unlag.cpp)
 	state->iuser4 = H9Gore_Word(ent, 0 != player); // H9: what a body lacks (h9_gore.cpp); the entity's own iuser4 is never sent
 
 	return 1;
@@ -2331,6 +2334,8 @@ void CmdStart(const edict_t* player, const struct usercmd_s* cmd, unsigned int r
 	H9Blade_CmdStart(pl, cmd); // H9: the direction he asks for (h9_blade.cpp)
 	void H9BotTorch_CmdStart(CBasePlayer*, usercmd_s*); // h9_bottorch.cpp
 	H9BotTorch_CmdStart(pl, const_cast<usercmd_s*>(cmd)); // H9 Strategy: a bot at work turns to it, the torch in its hands
+	void H9Unlag_CmdStart(CBasePlayer*, const usercmd_s*); // h9_unlag.cpp
+	H9Unlag_CmdStart(pl, cmd); // H9 Strategy: the moment his picture showed
 	H9Vehicle_CmdStart(player, cmd); // H9 Strategy: a driver's command steps his vehicle, by its own length (h9_vehicle.cpp)
 }
 
