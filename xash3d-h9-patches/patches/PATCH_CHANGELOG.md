@@ -188,7 +188,14 @@ about the first kind:
 | 139 | `mainui-h9-hdoffer.patch` | `menus/Main.cpp` (`CMenuH9HdDialog`, `CMenuMain::H9HdOffer` new) | menu.dll. The question itself: Yes, No, Don't show again. After `mainui-h9-letter.patch` |
 | 140 | `mainui-h9-alwayswalk.patch` | `menus/AdvancedControls.cpp` | menu.dll. The box Always walk in Adv. Controls (`cl_h9_alwayswalk`, client.dll's). It touches a file no other patch does. |
 | 141 | `engine-h9-updatenow.patch` | `engine/client/cl_h9update.c` (`H9Upd_News`, `H9Upd_Calm`, `H9Upd_Play` new; `H9Upd_Received`, `CL_H9Upd_Frame`) | xash.dll. A game that is played asks havoc9.org every ten minutes, and the menu asks to update when an update came out meanwhile (`_h9upd_new`). After `engine-h9-hdoffer.patch` |
-| 142 | `mainui-h9-updatenow.patch` | `menus/H9UpdateNow.cpp` (new) | menu.dll. The question, alone over the picture the Escape menu has: `menu_h9updatenow`. A file of its own. The chain's last link |
+| 142 | `mainui-h9-updatenow.patch` | `menus/H9UpdateNow.cpp` (new) | menu.dll. The question, alone over the picture the Escape menu has: `menu_h9updatenow`. A file of its own. |
+| 143 | `engine-h9-checklast.patch` | `engine/client/cl_h9update.c` (`H9Upd_ReadFileCheck`, `H9Upd_StartFileCheck`, `H9Upd_Received`) | xash.dll. The menu shows the last file check's good answer at once, for the same published build, while the new check runs. After `engine-h9-updatenow.patch` |
+| 144 | `engine-h9-motdclock.patch` | `engine/client/cl_motd.c` (`H9M_PAGE_WAIT`) | xash.dll. A splash page's time to load begins when the game opens it, not when the server named it, is 20 seconds, and a stall of the game does not count. After `engine-h9-webmotd.patch`. |
+| 145 | `mainui-h9-hdbox.patch` | `menus/Main.cpp` (`CMenuH9UpdateDialog`, `CMenuH9HdDialog`) | menu.dll. The two questions with three and four buttons show each button's own words, in a box their text fits in. After `mainui-h9-hdoffer.patch`. |
+| 146 | `engine-h9-weatherfar.patch` | `ref/gl/gl_newrender.c` (`nr_up_fs`), `ref/gl/gl_nrground.c` (`Ground_ListRoofs`, `Ground_Roofs`, `Ground_ShowRows` new) | ref_gl.dll. Ground under a glass roof or a closed roof door is bare of snow and wet from any distance, and level ground far away takes its light from its own plane. After `engine-h9-bodysand.patch` |
+| 147 | `engine-h9-nrauto.patch` | `ref/gl/gl_nrauto.c`, `gl_nrauto_rules.c`, `gl_nrauto.h`, `engine/client/cl_nrauto.c`, `cl_nrauto.h` (new); `ref/gl/gl_opengl.c`, `engine/client/cl_main.c`, `console.c`, `input/in_keys.c`, `engine/common/host.c` | xash.dll and ref_gl.dll. `h9_newrenderer_mode` auto, on or off: auto turns the new renderer on at the start if the PC suits it, and the player's own choice is kept |
+| 148 | `mainui-h9-nrauto.patch` | `menus/VideoOptions.cpp` | menu.dll. New renderer: Auto, On, Off in the video options. After `mainui-h9-viewdist.patch` |
+| 149 | `engine-h9-sameletter.patch` | `engine/client/cl_main.c` (`CL_H9PacketUserinfo`), `engine/server/sv_client.c` (`SV_H9LetterRefusal` new) | xash.dll. `h9_require_release` 3: a joiner needs the server's letter too, 1.76b and not 1.76a. The chain's last link |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -4181,6 +4188,34 @@ What changed: see rows 138 and 139.
 - `needs_hd.ini` is the player's: no package, no update and no git has it. `updater.ini` was missing in the list of `stage_h9xash.py` and is there now.
 
 Verified: the engine's part, compiled out of the source: 26 cases of files there, missing, broken and with every answer. NOT verified: in a running game. Linux.
+
+### 2026-12-30 -- engine-h9-checklast.patch, engine-h9-motdclock.patch (new): the main menu's check, and the welcome page
+What changed: see rows 143 and 144.
+- "Checking for updates" stood in the menu until the updater had compared every file, 38 seconds on a busy PC. The last answer is kept as `.h9xash-updater/check_last.json` and shown at once when it is of the build and "published" just read and there was nothing to do. An answer that asks for a repair or an update is never remembered.
+- The server names its welcome page while the map still loads, and the ten seconds ran from then on. When the player was in the game only after them, the page was given up in the moment it was opened: "This page could not be shown here."
+- The first frames on a big map can take seconds each, in which the page cannot report. Such a frame counts as half a second.
+
+### 2026-12-30 -- mainui-h9-hdbox.patch (new): the words on the buttons
+What changed: see row 145.
+- A button with a stock picture draws the picture's word, whatever its name is: the HD textures question read "Ok / Cancel / Cancel" for Yes, No and Don't show again, and Update Game "Ok / Ok / Ok / Cancel" for Update the game, HD textures, Both and Cancel. They have no picture now, as in `menus/H9UpdateNow.cpp`.
+- Both texts were longer than the box of a plain yes and no, and ran over the buttons. The box is wider and taller.
+
+### 2026-12-30 -- engine-h9-weatherfar.patch (new): the snow under a roof that went as one walked up
+What changed: see row 146.
+- With the lighting worked out below full resolution (h9_nr_shade_scale 0 from 1920 x 1080 on) the enlarging pass took a texel only when its depth was within 3 percent of the pixel's. On level ground the next row is farther than that from about 3,000 units on (1,400 crouched), so none counted. A texel on the pixel's own plane counts now. It is a strip just under the horizon: pictures of h9_st_rustwater before and after are alike.
+- A roof that is a brush entity was known only within 960 units, so snow lay under it from afar and went as one walked up. The map's roofs are read with the map's grid now and put into its texture; each frame 8 of them are asked whether they are still in their place. Seen in the hive's spaceport: white at the far end of the closed bay before, bare now.
+
+### 2026-12-30 -- engine-h9-nrauto.patch, mainui-h9-nrauto.patch (new): the new renderer by itself
+What changed: see rows 147 and 148.
+- The owner asked for it as the default where the PC is fast enough, with the player's choice respected. A config.cfg from before: a saved 1 is a choice, a saved 0 was only the old default.
+- What counts as the player's choice is what he types or has on a key, and the video menu. A map's config, a server, a script and the command line hold for the session.
+- The card list is judgement from one measured PC (an RTX 5060 Ti); other makes of card were never measured.
+
+### 2026-12-30 -- engine-h9-sameletter.patch (new): a server that wants its own letter too
+What changed: see row 149.
+- The join gate compared the build alone, so 1.76, 1.76a and 1.76b played together whatever `h9_require_release` said. At 3 the letter counts as well; 0, 1 and 2 are as they were.
+- A game sends its version with the letter in the userinfo key `_h9ver` when it joins (`H9_Version`). One from before this patch sends none and is told to update.
+- A patch under the same letter (a shadow patch) is not told apart: the owner wanted the letters and nothing hidden behind them.
 
 ### 2026-12-29 -- engine-h9-updatenow.patch, mainui-h9-updatenow.patch (new): an update that comes out during play
 What changed: see rows 141 and 142.

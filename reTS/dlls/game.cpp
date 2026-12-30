@@ -160,7 +160,7 @@ cvar_t spectacularness = {"spectacularness", "1", FCVAR_SERVER};
 cvar_t respawnnumber = {"respawnnumber", "1", FCVAR_SERVER};
 cvar_t customweapons = {"customweapons", "", FCVAR_SERVER};
 cvar_t banfortk = {"banfortk", "0", FCVAR_SERVER};
-cvar_t h9_story_jumpkick = {"h9_story_jumpkick", "0", FCVAR_SERVER}; // H9: 1: on a roleplay or adventure map a jump alone kicks people too, as TS has it
+cvar_t h9_story_jumpkick = {"h9_story_jumpkick", "1", FCVAR_SERVER}; // H9: 1: jump kicks and flip kicks on a roleplay or adventure map as everywhere; 0: there only with an attack button held
 cvar_t dmgreport = {"dmgreport", "0", FCVAR_SERVER};
 cvar_t botarmor = {"botarmor", "0", FCVAR_SERVER};
 

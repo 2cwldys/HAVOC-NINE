@@ -2103,3 +2103,10 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    (docs\STRATEGY.txt 10.2n). st_unlag 1 (0: the engine's way), st_unlag_max 0.4. Bots' rounds are not compensated.
    BUILT 2026-12-29 (1757696 bytes): mp.dll SHA256 :
    983628720EA5E23858F4501F0C1F99B9EA98C3D74137928CFF29F66A3BDE48A5.
+
+201. Jump and flip kicks on every map, and the guns of a game with 1 player slot (2026-12-30; with client.dll item 413)
+   game.cpp: h9_story_jumpkick is 1 as shipped: jump kicks and flip kicks hit people on roleplay and adventure maps as everywhere (0: there only
+   with an attack button held). That an accidental hit is forgiven there stays (arp_h9_accident).
+   gamerules.cpp: single-player rules set the weapon categories too, so the buy menu has its guns and weaponrestriction works there.
+   BUILT 2026-12-30 (1753088 bytes): mp.dll SHA256
+   0D1A3CD3EEECABE545A83323D61A50F3527227E7FF3FDF482A48B6FB31E0D6EC.

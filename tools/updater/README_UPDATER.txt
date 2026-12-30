@@ -69,6 +69,9 @@ Options (H9XASH-Updater.exe --help lists them all):
                      patch's size beside Update Game, Repair Game when the build is current but files differ, or an
                      update that did not finish. An older updater that does not know the option fails, and the menu
                      goes by the build alone.
+                     Not counted: what the game writes again by itself (ts\user.scr, ts\settings.scr, AMX Mod X's
+                     cmdaccess.ini, RCBot's .rld), unless the release changed it since the last install; and in a source
+                     checkout the files the release writes its own way (CHANGELOG.txt, bot_users.ini, users.ini).
                      Hidden, this and --mods: a console window of their own is hidden at once, a console the command was
                      typed in stays. updater.ini, [window] game_checks = 1, shows them (Windows; updater.ini.example).
   --mods check|install  for the game's Browse Content, started hidden by it with --dir <folder> --mod <number>

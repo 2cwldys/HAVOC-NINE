@@ -16,9 +16,10 @@ Rebuilt 2026-12-23 (evening): mainui-h9-letter.patch: the corner shows the lette
 Rebuilt 2026-12-26: mainui-h9-menurepair.patch: Up to Date and Ahead of Update can be clicked to repair the game, after a warning with YES and NO; the hints of the row are shorter. Built by xash.bat from the whole chain.
 Rebuilt 2026-12-29: mainui-h9-alwayswalk.patch: Adv. Controls has the box Always walk under Raw input (cl_h9_alwayswalk, off as shipped); its header and rows stand a row higher. Built with waf from the whole chain in a folder of its own; the source is those patches.
 Rebuilt 2026-12-29 (evening): mainui-h9-updatenow.patch: the question whether to update now, when an update came out during play (menu_h9updatenow). Built with waf from the whole chain in a folder of its own; the source is those patches. Ship it with the xash.dll of the same build.
-Size          : 1407488 bytes
-SHA256        : 427409A9A271EF596A2B03018FE3FA8E966D5CE86B26495C08DCBB3829F885D4
-MD5           : 1499EBD13CE4BF081F40076D21E4C98E
+Rebuilt 2026-12-30: mainui-h9-hdbox.patch (the HD textures question and Update Game show their own words on the buttons), mainui-h9-nrauto.patch (New renderer: Auto, On, Off in the video options). Built with waf from the whole chain in a folder of its own; the source is those patches.
+Size          : 1409536 bytes
+SHA256        : 932AA4400A6880B260357152ECE412C246BD95ED9AFEF6AC1A0D18C6CB696406
+MD5           : D990985C937C856A9950029DEE83051C
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e. Below is the whole
 source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
@@ -5824,10 +5825,9 @@ index 0000000..630e4bc
 +void UI_H9Ships_Ask( void );
 +const char *UI_H9Ships_Why( void );
 diff --git a/3rdparty/mainui/menus/Main.cpp b/3rdparty/mainui/menus/Main.cpp
-index 4d1a382..73e6dc9 100644
 --- a/3rdparty/mainui/menus/Main.cpp
 +++ b/3rdparty/mainui/menus/Main.cpp
-@@ -30,6 +30,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+@@ -30,6 +30,7 @@
  #include "gameinfo.h"
  #include "AnimatedBanner.h"
  #include "MovieBanner.h"
@@ -5835,7 +5835,7 @@ index 4d1a382..73e6dc9 100644
  
  #define ART_MINIMIZE_N	"gfx/shell/min_n"
  #define ART_MINIMIZE_F	"gfx/shell/min_f"
-@@ -38,9 +39,504 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+@@ -38,9 +39,529 @@
  #define ART_CLOSEBTN_F	"gfx/shell/cls_f"
  #define ART_CLOSEBTN_D	"gfx/shell/cls_d"
  
@@ -6053,9 +6053,10 @@ index 4d1a382..73e6dc9 100644
 +		CMenuYesNoMessageBox::_Init();
 +
 +		hd.szName = L( "HD textures" );
-+		hd.SetPicture( PC_OK );
 +		both.szName = L( "Both" );
-+		both.SetPicture( PC_OK );
++		// the words themselves: the pictures say Ok and Cancel whatever the words are
++		yes.SetPicture( "", 0 );
++		no.SetPicture( "", 0 );
 +		hd.bEnableTransitions = both.bEnableTransitions = false;
 +		hd.onReleased.pExtra = both.onReleased.pExtra = this;
 +		SET_EVENT_MULTI( hd.onReleased,
@@ -6072,11 +6073,22 @@ index 4d1a382..73e6dc9 100644
 +		AddItem( both );
 +
 +		// four in a row: the game, the HD textures, both, cancel
-+		const int w = 140, y = 204;
-+		yes.SetRect( 20, y, w, UI_BUTTONS_HEIGHT );
-+		hd.SetRect( 170, y, w, UI_BUTTONS_HEIGHT );
-+		both.SetRect( 320, y, w, UI_BUTTONS_HEIGHT );
-+		no.SetRect( 470, y, w, UI_BUTTONS_HEIGHT );
++		const int y = 250;
++		dlgMessage1.SetRect( 0, 24, 860, y - 24 );
++		yes.SetRect( 60, y, 240, UI_BUTTONS_HEIGHT );
++		hd.SetRect( 330, y, 190, UI_BUTTONS_HEIGHT );
++		both.SetRect( 550, y, 110, UI_BUTTONS_HEIGHT );
++		no.SetRect( 690, y, 130, UI_BUTTONS_HEIGHT );
++	}
++
++	void _VidInit() override
++	{
++		CMenuYesNoMessageBox::_VidInit();
++		SetRect( DLG_X + 82, 230, 860, 310 ); // room for the words, which the box of a yes and a no has not
++		pos.x += uiStatic.xOffset;
++		pos.y += uiStatic.yOffset;
++		CalcPosition();
++		CalcSizes();
 +	}
 +
 +private:
@@ -6130,7 +6142,9 @@ index 4d1a382..73e6dc9 100644
 +		CMenuYesNoMessageBox::_Init();
 +
 +		never.szName = L( "Don't show again" );
-+		never.SetPicture( PC_CANCEL );
++		// the words themselves: the pictures say Ok and Cancel whatever the words are
++		yes.SetPicture( "", 0 );
++		no.SetPicture( "", 0 );
 +		never.bEnableTransitions = false;
 +		never.onReleased.pExtra = this;
 +		SET_EVENT_MULTI( never.onReleased,
@@ -6141,10 +6155,21 @@ index 4d1a382..73e6dc9 100644
 +		AddItem( never );
 +
 +		// three in a row
-+		const int y = 204;
-+		yes.SetRect( 60, y, 120, UI_BUTTONS_HEIGHT );
-+		no.SetRect( 230, y, 120, UI_BUTTONS_HEIGHT );
-+		never.SetRect( 400, y, 200, UI_BUTTONS_HEIGHT );
++		const int y = 330;
++		dlgMessage1.SetRect( 0, 24, 860, y - 24 );
++		yes.SetRect( 160, y, 120, UI_BUTTONS_HEIGHT );
++		no.SetRect( 330, y, 120, UI_BUTTONS_HEIGHT );
++		never.SetRect( 490, y, 280, UI_BUTTONS_HEIGHT );
++	}
++
++	void _VidInit() override
++	{
++		CMenuYesNoMessageBox::_VidInit();
++		SetRect( DLG_X + 82, 190, 860, 390 ); // room for the words, which the box of a yes and a no has not
++		pos.x += uiStatic.xOffset;
++		pos.y += uiStatic.yOffset;
++		CalcPosition();
++		CalcSizes();
 +	}
 +
 +private:
@@ -6340,7 +6365,7 @@ index 4d1a382..73e6dc9 100644
  	CMenuMain() : CMenuFramework( "CMenuMain" ) { }
  
  	bool KeyDown( int key ) override;
-@@ -51,16 +547,24 @@ private:
+@@ -51,16 +572,24 @@
  	void _Init() override;
  	void _VidInit( ) override;
  	void Think() override;
@@ -6365,7 +6390,7 @@ index 4d1a382..73e6dc9 100644
  
  	CMenuPicButton	console;
  	CMenuPicButton	resumeGame;
-@@ -77,10 +581,41 @@ private:
+@@ -77,9 +606,40 @@
  	// buttons on top right. Maybe should be drawn if fullscreen == 1?
  	CMenuBitmap	minimizeBtn;
  	CMenuBitmap	quitButton;
@@ -6387,7 +6412,7 @@ index 4d1a382..73e6dc9 100644
  
  	// quit dialog
  	CMenuYesNoMessageBox dialog;
- 
++
 +	bool	listsGame = false; // Resume game and Disconnect are there
 +
 +#if !defined( __EMSCRIPTEN__ )
@@ -6403,11 +6428,10 @@ index 4d1a382..73e6dc9 100644
 +	int	h9hdFrom = 0; // uiStatic.realTime this page has been the one in front since, 0 when it is not
 +	void H9HdOffer();
 +#endif
-+
+ 
  	bool bTrainMap;
  	bool bCustomGame;
- };
-@@ -96,10 +631,140 @@ void CMenuMain::QuitDialogCb()
+@@ -96,10 +656,140 @@
  	dialog.Show();
  }
  
@@ -6549,10 +6573,11 @@ index 4d1a382..73e6dc9 100644
  	CalcPosition();
  	CalcSizes();
  	VidInitItems();
-@@ -119,6 +784,65 @@ void CMenuMain::HazardCourseDialogCb()
+@@ -118,6 +808,65 @@
+ 	dialog.SetMessage( L( "StringsList_234" ) );
  	dialog.Show();
  }
- 
++
 +#if !defined( __EMSCRIPTEN__ )
 +// H9: not linked, the link dialog; linked, the question first
 +void CMenuMain::H9LinkCb()
@@ -6611,11 +6636,10 @@ index 4d1a382..73e6dc9 100644
 +		h9update.SetCoord( quit.pos.x, quit.pos.y - ygap * rows );
 +}
 +#endif
-+
+ 
  /*
  =================
- CMenuMain::Key
-@@ -218,7 +942,9 @@ void CMenuMain::_Init( void )
+@@ -218,7 +967,9 @@
  
  	saveRestore.iFlags |= QMF_NOTIFY;
  
@@ -6626,18 +6650,18 @@ index 4d1a382..73e6dc9 100644
  	customGame.SetPicture( PC_CUSTOM_GAME );
  	customGame.iFlags |= QMF_NOTIFY;
  	customGame.onReleased = UI_CustomGame_Menu;
-@@ -269,6 +995,10 @@ void CMenuMain::_Init( void )
+@@ -268,6 +1019,10 @@
+ 		hazardCourse.SetGrayed( true );
  		newGame.SetGrayed( true );
  	}
- 
++
 +	// H9: before every other item, which are drawn over it; it stands over the row Console has with developer 1
 +	h9logo.over = &console;
 +	AddItem( h9logo );
-+
+ 
  	if( FBitSet( gMenu.m_gameinfo.flags, GFL_ANIMATED_TITLE ))
  	{
- 		if( animatedBanner.TryLoad())
-@@ -301,6 +1031,30 @@ void CMenuMain::_Init( void )
+@@ -301,6 +1056,30 @@
  	AddItem( quit );
  	AddItem( minimizeBtn );
  	AddItem( quitButton );
@@ -6668,16 +6692,16 @@ index 4d1a382..73e6dc9 100644
  }
  
  /*
-@@ -312,6 +1066,8 @@ void CMenuMain::VidInit( bool connected )
+@@ -311,6 +1090,8 @@
+ void CMenuMain::VidInit( bool connected )
  {
  	int hoffset = ( 70 / 640.0 ) * 1024.0;
- 
-+	listsGame = connected;
 +
++	listsGame = connected;
+ 
  	// in original menu Previews is located at specific point
  	int previews_voffset = ( 404 / 480.0 ) * 768.0;
- 
-@@ -321,12 +1077,19 @@ void CMenuMain::VidInit( bool connected )
+@@ -321,12 +1102,19 @@
  	// statically positioned items
  	minimizeBtn.SetRect( uiStatic.width - 72, 13, 32, 32 );
  	quitButton.SetRect( uiStatic.width - 36, 13, 32, 32 );
@@ -6698,7 +6722,7 @@ index 4d1a382..73e6dc9 100644
  
  	if( bCustomGame )
  	{
-@@ -339,8 +1102,11 @@ void CMenuMain::VidInit( bool connected )
+@@ -339,8 +1127,11 @@
  
  	bool single = gpGlobals->maxClients < 2;
  
@@ -6712,7 +6736,7 @@ index 4d1a382..73e6dc9 100644
  
  	configuration.SetCoord( hoffset, yoffset );
  	yoffset -= ygap;
-@@ -351,8 +1117,11 @@ void CMenuMain::VidInit( bool connected )
+@@ -351,8 +1142,11 @@
  		yoffset -= ygap;
  	}
  
@@ -6726,7 +6750,7 @@ index 4d1a382..73e6dc9 100644
  
  	if( connected )
  	{
-@@ -371,6 +1140,9 @@ void CMenuMain::VidInit( bool connected )
+@@ -371,6 +1165,9 @@
  
  	// now figure out what's visible
  	resumeGame.SetVisibility( connected );
@@ -6736,15 +6760,16 @@ index 4d1a382..73e6dc9 100644
  	disconnect.SetVisibility( connected && !single );
  
  	if( connected && single )
-@@ -390,10 +1162,40 @@ void CMenuMain::VidInit( bool connected )
+@@ -390,10 +1187,40 @@
  void CMenuMain::_VidInit()
  {
  	VidInit( CL_IsActive() );
+-}
 +#if !defined( __EMSCRIPTEN__ )
 +	H9LinkPlace();
 +#endif
- }
- 
++}
++
 +#if !defined( __EMSCRIPTEN__ )
 +// H9: the offer of the HD textures, when this page has been in front for a second and no game runs
 +void CMenuMain::H9HdOffer()
@@ -6765,7 +6790,7 @@ index 4d1a382..73e6dc9 100644
 +	h9hdDialog.Show();
 +}
 +#endif
-+
+ 
  void CMenuMain::Think()
  {
 +	const bool connected = CL_IsActive();
@@ -6777,7 +6802,7 @@ index 4d1a382..73e6dc9 100644
  	if( gpGlobals->developer )
  	{
  		if( !console.IsVisible( ))
-@@ -405,11 +1207,83 @@ void CMenuMain::Think()
+@@ -405,10 +1232,82 @@
  			console.Hide();
  	}
  
@@ -6848,7 +6873,7 @@ index 4d1a382..73e6dc9 100644
 +}
 +
  ADD_MENU( menu_main, CMenuMain, UI_Main_Menu );
- 
++
 +// H9: the dialog of Link your Account, from another page
 +void UI_H9Link_Open( void )
 +{
@@ -6857,10 +6882,9 @@ index 4d1a382..73e6dc9 100644
 +		menu_main->H9LinkOpenDialog();
 +#endif
 +}
-+
+ 
  /*
  =================
- UI_QuitDialog_f
 diff --git a/3rdparty/mainui/menus/PlayerSetup.cpp b/3rdparty/mainui/menus/PlayerSetup.cpp
 index edcbe50..16cfb70 100644
 --- a/3rdparty/mainui/menus/PlayerSetup.cpp
@@ -7562,10 +7586,18 @@ new file mode 100644
 +
 +ADD_COMMAND( menu_h9updatenow, UI_H9UpdateNow_f );
 diff --git a/3rdparty/mainui/menus/VideoOptions.cpp b/3rdparty/mainui/menus/VideoOptions.cpp
-index 69dd50a..e32fe47 100644
 --- a/3rdparty/mainui/menus/VideoOptions.cpp
 +++ b/3rdparty/mainui/menus/VideoOptions.cpp
-@@ -63,6 +63,17 @@ public:
+@@ -23,6 +23,8 @@
+ #include "PicButton.h"
+ #include "Slider.h"
+ #include "CheckBox.h"
++#include "SpinControl.h"
++#include "StringArrayModel.h"
+ #include "YesNoMessageBox.h"
+ 
+ #define ART_BANNER	  	"gfx/shell/head_vidoptions"
+@@ -63,6 +65,21 @@
  	CMenuCheckBox	filtering;
  	CMenuCheckBox	detailtex;
  	CMenuCheckBox	hudscale;
@@ -7573,6 +7605,10 @@ index 69dd50a..e32fe47 100644
 +	CMenuCheckBox	bloom;  // msr-web: r_bloom
 +	CMenuCheckBox	menusmoke; // H9: ui_menu_smoke and ui_menu_logo, the main menu's (controls/H9MenuLogo.cpp)
 +	CMenuCheckBox	menulogo;
++	// H9: h9_newrenderer_mode (mainui-h9-nrauto.patch): Auto, with what the PC gets by it, On or Off
++	CMenuSpinControl	newrenderer;
++	void NewRendererGet();
++	void NewRendererSet();
 +	// H9: cl_h9_viewdist, the view distance (mainui-h9-viewdist.patch): a slider with its value written beside the bar
 +	class CMenuViewDist : public CMenuSlider
 +	{
@@ -7583,10 +7619,12 @@ index 69dd50a..e32fe47 100644
  	CMenuYesNoMessageBox	msgBox;
  
  	HIMAGE		hTestImage;
-@@ -95,6 +106,56 @@ void CMenuVidOptions::GetConfig( void )
- 	brightness.SetOriginalValue( val2 );
- }
+@@ -93,6 +110,95 @@
  
+ 	gammaIntensity.SetOriginalValue( val1 );
+ 	brightness.SetOriginalValue( val2 );
++}
++
 +/*
 +=================
 +CMenuVidOptions::ViewDistGet / ViewDistSet
@@ -7637,10 +7675,47 @@ index 69dd50a..e32fe47 100644
 +		text, uiColorWhite, m_scChSize, QM_LEFT, ETF_SHADOW | ETF_NOSIZELIMIT );
 +}
 +
++/*
++=================
++CMenuVidOptions::NewRendererGet / NewRendererSet
++
++H9 (mainui-h9-nrauto.patch): the engine's h9_newrenderer_mode, written with OK as the boxes are; the engine then switches the renderer
++at once (cl_nrauto.c). ref_gl's h9_newrenderer_fit begins with what Auto does on this PC; a renderer without it has no choice to offer.
++=================
++*/
++static const char *nr_modes[] = { "auto", "on", "off" };
++static const char *nr_texts[ARRAYSIZE( nr_modes )];
++static CStringArrayModel nr_model( nr_texts, ARRAYSIZE( nr_texts ));
++
++void CMenuVidOptions::NewRendererGet( void )
++{
++	const char *fit = EngFuncs::GetCvarString( "h9_newrenderer_fit" );
++	const char *mode = EngFuncs::GetCvarString( "h9_newrenderer_mode" );
++	int now = 0;
++
++	nr_texts[0] = !fit[0] ? L( "Auto" ) : fit[0] == '1' ? L( "Auto: on" ) : L( "Auto: off" );
++	nr_texts[1] = L( "On" );
++	nr_texts[2] = L( "Off" );
++
++	for( int i = 1; i < (int)ARRAYSIZE( nr_modes ); i++ )
++	{
++		if( !stricmp( mode, nr_modes[i] ))
++			now = i;
++	}
++
++	newrenderer.SetOriginalValue( now );
++	newrenderer.SetGrayed( !fit[0] );
++	newrenderer.SetInactive( !fit[0] );
++}
++
++void CMenuVidOptions::NewRendererSet( void )
++{
++	if( EngFuncs::GetCvarString( "h9_newrenderer_fit" )[0] )
++		EngFuncs::CvarSetString( "h9_newrenderer_mode", nr_modes[bound( 0, (int)newrenderer.CvarValue(), (int)ARRAYSIZE( nr_modes ) - 1 )] );
+ }
+ 
  void CMenuVidOptions::SaveAndPopMenu( void )
- {
- #if LEGACY_VIEWSIZE
-@@ -106,6 +167,10 @@ void CMenuVidOptions::SaveAndPopMenu( void )
+@@ -106,6 +212,11 @@
  	overbright.WriteCvar();
  	filtering.WriteCvar();
  	hudscale.WriteCvar();
@@ -7648,10 +7723,11 @@ index 69dd50a..e32fe47 100644
 +	bloom.WriteCvar();
 +	menusmoke.WriteCvar();
 +	menulogo.WriteCvar();
++	newrenderer.WriteCvar();
  	// gamma and brightness is already written
  
  	CMenuFramework::SaveAndPopMenu();
-@@ -166,10 +231,11 @@ void CMenuVidOptions::_Init( void )
+@@ -166,10 +277,11 @@
  	banner.SetPicture( ART_BANNER );
  
  	testImage.iFlags = QMF_INACTIVE;
@@ -7665,7 +7741,7 @@ index 69dd50a..e32fe47 100644
  
  #if LEGACY_VIEWSIZE
  	screenSize.szName = L( "Screen size" );
-@@ -185,44 +251,66 @@ void CMenuVidOptions::_Init( void )
+@@ -185,44 +297,75 @@
  	gammaIntensity.Setup( 0.0, 1.0, 0.025 );
  	gammaIntensity.onChanged = VoidCb( &CMenuVidOptions::UpdateConfig );
  	gammaIntensity.onCvarGet = VoidCb( &CMenuVidOptions::GetConfig );
@@ -7739,10 +7815,19 @@ index 69dd50a..e32fe47 100644
 +	menulogo.szName = L( "Menu logo" );
 +	menulogo.szStatusText = L( "The helmet and the name in the main menu." );
 +	menulogo.SetCoord( 859, 614 );
++
++	// H9 (mainui-h9-nrauto.patch): beside the test picture, where nothing stood
++	NewRendererGet();
++	newrenderer.szName = L( "New renderer" );
++	newrenderer.szStatusText = L( "Light, shadows and reflections of HAVOC 9. Auto: on if your PC is fast enough." );
++	newrenderer.SetRect( 806, 262, 206, 32 );
++	newrenderer.Setup( &nr_model );
++	newrenderer.onCvarGet = VoidCb( &CMenuVidOptions::NewRendererGet );
++	newrenderer.onCvarWrite = VoidCb( &CMenuVidOptions::NewRendererSet );
  
  	msgBox.SetMessage( L( "^1WARNING: This is an experimental option and turning it on might break mods!^7\n\nReload the game or reconnect to the server to apply the settings."));
  	msgBox.onNegative.pExtra = &hudscale;
-@@ -277,12 +365,17 @@ void CMenuVidOptions::_Init( void )
+@@ -277,12 +420,18 @@
  #endif
  	AddItem( gammaIntensity );
  	AddItem( brightness );
@@ -7757,10 +7842,11 @@ index 69dd50a..e32fe47 100644
 +	AddItem( bloom );
 +	AddItem( menusmoke );
 +	AddItem( menulogo );
++	AddItem( newrenderer );
  	AddItem( testImage );
  
  #if LEGACY_VIEWSIZE
-@@ -298,6 +391,11 @@ void CMenuVidOptions::_Init( void )
+@@ -298,6 +447,12 @@
  	overbright.LinkCvar( "gl_overbright" );
  	// skip filtering.LinkCvar, different names in ref_gl and ref_soft
  	hudscale.LinkCvar( "hud_scale" );
@@ -7769,6 +7855,7 @@ index 69dd50a..e32fe47 100644
 +	menusmoke.LinkCvar( "ui_menu_smoke" );
 +	menulogo.LinkCvar( "ui_menu_logo" );
 +	viewdist.LinkCvar( "cl_h9_viewdist" );
++	newrenderer.LinkCvar( "h9_newrenderer_mode", CMenuEditable::CVAR_VALUE );
  }
  
  void CMenuVidOptions::_VidInit()

@@ -48,6 +48,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `h9_cursor` | `1` | H9: the mouse cursor of HAVOC 9 in menus and windows, from gfx/h9 (0: the system's own) | `engine-h9-cursor.patch` |
 | `h9_hud_fills` | `1` | 1: the settings of the graphics card stay from one filled rectangle of the HUD to the next (the same picture, less work a frame: radars and bars are hundreds of them); 0: set and put back for each, as before | `engine-h9-hudfills.patch` |
 | `h9_newrenderer` | `0` | HAVOC 9's own renderer: per-pixel lighting, materials, reflections and colour (0 the old renderer, 1 the new) | `engine-h9-newrenderer.patch` |
+| `h9_newrenderer_mode` | `auto` | HAVOC 9's own renderer: auto on if the PC suits it, on, off; set by the video menu and by typing h9_newrenderer 1, 0 or auto | `engine-h9-nrauto.patch` |
 | `h9_nr_ao` | `1` | h9_newrenderer: screen-space ambient occlusion in corners and edges (0 off, 1 normal, up to 2) | `engine-h9-newrenderer.patch` |
 | `h9_nr_ao_radius` | `24` | h9_newrenderer: how far ambient occlusion reaches, in map units (4 to 96) | `engine-h9-newrenderer.patch` |
 | `h9_nr_batch` | `1` | h9_newrenderer: 1: models go to the graphics driver in whole meshes and settings it has already are not sent again (less work a frame, not yet tried enough); 0: as before | `engine-h9-nrbatch.patch` |
@@ -194,6 +195,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `_h9upd_msg` | (empty) | H9: why the last h9_update could not start, empty for none (set by the engine, cl_h9update.c) | `engine-h9-update.patch` |
 | `_h9upd_msgn` | `0` | H9: how many times h9_update could not start, for the menu (set by the engine, cl_h9update.c) | `engine-h9-update.patch` |
 | `_h9upd_new` | (empty) | H9: the update that came out while this game runs, for the menu's question (set by the engine, cl_h9update.c) | `engine-h9-updatenow.patch` |
+| `h9_newrenderer_fit` | `0` | what h9_newrenderer_mode auto does on this PC, and why (1 the new renderer, 0 the old; read-only) | `engine-h9-nrauto.patch` |
 
 ## Part 2: the module (the mod's own libraries)
 
@@ -536,7 +538,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_ship_devtrip` | `0` | a development tool: 1, the local ship trip works (h9_ship_undock, h9_ship_dock, h9_ship_board, h9_ship_leave); never on a dedicated server | server library |
 | `h9_smartpistol` | `1` | the same for the smart pistol (weapon 43) | server library |
 | `h9_smartsmg` | `1` | the same for the smart SMG (weapon 44). | server library |
-| `h9_story_jumpkick` | `0` | 0: on a roleplay or adventure map a jump alone kicks no player, bot or NPC, and neither does a back flip (jump twice, standing); with an attack button held as | server library |
+| `h9_story_jumpkick` | `1` | 1: The Specialists' own on every map: whoever holds jump with a weapon in his hands kicks who is in front of him, and a back flip (jump twice, standing) kicks who | server library |
 | `h9_teleporter` | `0` | the same for the teleporter in the hands (weapon 53): h9_st_ maps, and the match mode's (h9_matchkits), 1 while its three models are on the server. | server library |
 | `h9_usehint` | `1` | 1: the games are told what the use key does with a map's own doors and buttons, chargers, mounted guns and weapons on the ground ("Press E to use"). | server library |
 | `h9_veh_ai_gunner` | `1` | its wheel whose turret nobody lays lays and fires it itself; AI artillery deploys and fires on its side's marks, never near its own side (STRATEGY.txt 8.10.10) | server library |

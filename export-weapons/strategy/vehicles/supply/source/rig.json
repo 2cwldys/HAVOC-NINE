@@ -102,39 +102,30 @@
    ]
   },
   {
-   "name": "fx_sparks_cab",
-   "bone": "hull",
-   "at": [
-    150,
-    61,
-    78
-   ]
-  },
-  {
-   "name": "fx_sparks_wheel",
-   "bone": "root",
-   "at": [
-    -84,
-    -62,
-    26
-   ]
-  },
-  {
-   "name": "fx_fire",
-   "bone": "hull",
-   "at": [
-    84,
-    0,
-    92
-   ]
-  },
-  {
    "name": "exhaust",
    "bone": "hull",
    "at": [
     90.0,
     -51.0,
     158.0
+   ]
+  },
+  {
+   "name": "light_l",
+   "bone": "hull",
+   "at": [
+    193,
+    43.5,
+    71
+   ]
+  },
+  {
+   "name": "light_r",
+   "bone": "hull",
+   "at": [
+    193,
+    -43.5,
+    71
    ]
   },
   {
@@ -165,21 +156,30 @@
    ]
   },
   {
-   "name": "light_l",
+   "name": "fx_cab",
    "bone": "hull",
    "at": [
-    193,
-    43.5,
-    71
+    150,
+    61,
+    78
    ]
   },
   {
-   "name": "light_r",
+   "name": "fx_wheel",
+   "bone": "root",
+   "at": [
+    -84,
+    -62,
+    26
+   ]
+  },
+  {
+   "name": "fx_fire",
    "bone": "hull",
    "at": [
-    193,
-    -43.5,
-    71
+    84,
+    0,
+    92
    ]
   },
   {

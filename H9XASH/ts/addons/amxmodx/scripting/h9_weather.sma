@@ -1050,8 +1050,7 @@ read_haze()
 	{
 		return;
 	}
-	fread_blocks(f, header, 3, BLOCK_INT); // the version, where the text begins, how long it is
-	fseek(f, header[1], SEEK_SET);
+	entity_text(f, header);
 	new left = header[2], bool:quoted = false, bool:value = false, n = 0, bool:fog = false, Float:near = 0.0, Float:far = 0.0;
 	static key[32];
 	while (left > 0)
@@ -1744,6 +1743,26 @@ bool:space_sky(const sky[])
 	return equali(sky, "neb", 3) && !isalpha(sky[3]);
 }
 
+/// Goes to the text of a map's entities, in any format the engine loads: 29, 30, BSP2 and the extended 30 have it first, Blue Shift's 30
+/// second, where the others have the planes. header: the version, where the text begins, how long it is.
+entity_text(f, header[3])
+{
+	new second[2];
+	fread_blocks(f, header, 3, BLOCK_INT);
+	fread_blocks(f, second, 2, BLOCK_INT);
+	fseek(f, header[1], SEEK_SET);
+	if (header[0] == 30 && fgetc(f) != '{')
+	{
+		fseek(f, second[0], SEEK_SET);
+		if (fgetc(f) == '{')
+		{
+			header[1] = second[0];
+			header[2] = second[1];
+		}
+	}
+	fseek(f, header[1], SEEK_SET);
+}
+
 /// Reads the entity text of the map's file: the sky's name, the worldspawn key h9_weather, and rain or snow of its own.
 read_entities()
 {
@@ -1754,8 +1773,7 @@ read_entities()
 	{
 		return;
 	}
-	fread_blocks(f, header, 3, BLOCK_INT); // the version, where the text begins, how long it is
-	fseek(f, header[1], SEEK_SET);
+	entity_text(f, header);
 
 	new left = header[2], bool:quoted = false, bool:value = false, n = 0, bool:world = true;
 	static key[32], cls[32], picture[64], sound[64], name[32], asks[32], options[32], script[48], bool:later;

@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <algorithm>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -27,6 +28,45 @@ const float STEP = 18.0f;
 const float JUMP = 63.0f;      // a crouched jump
 const float FAR_AWAY = 32768.0f;
 
+// The map formats the engine loads (mod_bmodel.c): 29 (Quake), 30 (Half-Life), 30 with Xash's extra header, BSP2. All have the same 15 lumps in the
+// same places, but Blue Shift's 30, where the entities and the planes are the other way round.
+inline bool KnownBsp(const unsigned char* d, size_t size, int32_t& version, bool& ext)
+{
+	int32_t extra = 0;
+	if (size < 124)
+		return false;
+	memcpy(&version, d, 4);
+	if (size >= 128)
+		memcpy(&extra, d + 124, 4);
+	ext = version == 30 && extra == 0x48534158; // "XASH"
+	return version == 29 || version == 30 || version == BSP2;
+}
+inline bool HasEntities(const unsigned char* d, size_t size, int32_t at, int32_t len)
+{
+	static const char WORD[] = "\"classname\"";
+	if (at < 0 || len < 0 || (size_t)at + (size_t)len > size)
+		return false;
+	return std::search(d + at, d + at + len, WORD, WORD + sizeof(WORD) - 1) != d + at + len;
+}
+inline bool Swapped(const unsigned char* d, size_t size, int32_t version, bool ext)
+{
+	int32_t v[4];
+	memcpy(v, d + 4, 16);
+	return version == 30 && !ext && !HasEntities(d, size, v[0], v[1]) && HasEntities(d, size, v[2], v[3]);
+}
+// Where the text of the map's entities is, in any of them.
+inline bool EntityText(const unsigned char* d, size_t size, int32_t& at, int32_t& len)
+{
+	int32_t version;
+	bool ext;
+	if (!KnownBsp(d, size, version, ext))
+		return false;
+	const size_t lump = Swapped(d, size, version, ext) ? 12 : 4;
+	memcpy(&at, d + lump, 4);
+	memcpy(&len, d + lump + 4, 4);
+	return at >= 0 && len >= 0 && (size_t)at + (size_t)len <= size;
+}
+
 struct P3
 {
 	float x, y, z;
@@ -39,7 +79,7 @@ struct Result
 	int open = 0;        // of them, under sky
 	bool cut = false;    // the walk stopped at its limit
 	float Share() const { return places > 0 ? (float)open / (float)places : 0.0f; }
-	bool AnySky() const { return !read || places == 0 || open > 0; }
+	bool AnySky() const { return !read || places == 0 || open > 0 || cut; } // cut with none found: a very large map, not known, so open
 };
 
 class Map
@@ -50,7 +90,8 @@ public:
 		m_d = data;
 		m_size = size;
 		int32_t version;
-		if (size < 124 || (memcpy(&version, data, 4), version != 30 && version != 29 && version != BSP2))
+		bool ext;
+		if (!KnownBsp(data, size, version, ext))
 			return false;
 		m_big = version == BSP2;
 		for (int i = 0; i < 15; i++)
@@ -62,9 +103,15 @@ public:
 			m_off[i] = v[0];
 			m_len[i] = v[1];
 		}
+		if (Swapped(data, size, version, ext))
+		{
+			std::swap(m_off[0], m_off[1]);
+			std::swap(m_len[0], m_len[1]);
+		}
+		m_clip32 = m_big || (ext && (m_len[9] % 8 != 0 || m_len[9] / 12 >= 32767)); // as Mod_LoadLump tells it
 		m_numPlanes = m_len[1] / 20;
 		m_numNodes = m_len[5] / (m_big ? 44 : 24);
-		m_numClip = m_len[9] / (m_big ? 12 : 8);
+		m_numClip = m_len[9] / (m_clip32 ? 12 : 8);
 		m_numLeafs = m_len[10] / (m_big ? 44 : 28);
 		m_numModels = m_len[14] / 64;
 		if (m_numModels < 1 || m_numNodes < 1 || m_numClip < 1)
@@ -208,7 +255,7 @@ private:
 
 	const unsigned char* m_d = nullptr;
 	size_t m_size = 0;
-	bool m_big = false;
+	bool m_big = false, m_clip32 = false;
 	int32_t m_off[15] = {}, m_len[15] = {};
 	int m_numPlanes = 0, m_numNodes = 0, m_numClip = 0, m_numLeafs = 0, m_numModels = 0;
 	std::vector<P3> m_spawns;
@@ -253,10 +300,10 @@ private:
 		{
 			if (num >= m_numClip)
 				return false;
-			plane = At<int32_t>(9, (size_t)num * (m_big ? 12 : 8));
+			plane = At<int32_t>(9, (size_t)num * (m_clip32 ? 12 : 8));
 			for (int i = 0; i < 2; i++)
 			{
-				if (m_big)
+				if (m_clip32)
 				{
 					child[i] = At<int32_t>(9, (size_t)num * 12 + 4 + i * 4);
 					continue;

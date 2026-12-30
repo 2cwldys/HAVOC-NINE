@@ -269,3 +269,8 @@ Built:    branch h9 at e8d773ea, Tue 12/29/2026 18:56:32.00 (menu.dll)
           mainui-h9-alwayswalk.patch
 Built:    branch h9 at e8d773ea, Tue 12/29/2026 19:18:41.00 (xash.dll, menu.dll)
           engine-h9-updatenow.patch, mainui-h9-updatenow.patch
+Built:    branch h9 at e8d773ea, Wed 12/30/2026 01:35:07.00 (xash.dll, ref_gl.dll, menu.dll)
+          engine-h9-checklast.patch, engine-h9-motdclock.patch, mainui-h9-hdbox.patch,
+          engine-h9-weatherfar.patch, engine-h9-nrauto.patch, mainui-h9-nrauto.patch
+Built:    branch h9 at e8d773ea, Wed 12/30/2026 05:35:14.00 (xash.dll)
+          engine-h9-sameletter.patch

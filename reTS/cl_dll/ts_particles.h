@@ -133,6 +133,8 @@ void TSP_BulletTrail(const Vector& pos, const Vector& last, float size, float al
 
 // The pool manager, shared with the map emitters (cl_dll/ts_emitter.cpp).
 bool TSP_PoolReady();                                        // DAT_1018bdf0 != 0: allocated
+// reTS: how much of these pictures is in the air round `at`, `range` sideways and up and down: a particle counts 1, a large one (size over 4) more.
+float TSP_InTheAir(const float* at, float range, bool (*named)(const char* sprite));
 TSParticle* TSP_Scratch();                                   // FUN_1004ffe0
 int TSP_RegisterSprite(const char* name, short rendermode);  // FUN_100509d0
 int TSP_Commit(TSParticle* scratch, TSParticleThink think, TSParticleCollide onCollide); // FUN_10050b60

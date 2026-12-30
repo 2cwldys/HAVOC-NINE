@@ -1746,6 +1746,7 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 	{
 		cl_entity_t* ent = gEngfuncs.GetEntityByIndex(m_pCurrentEntity->index);
 		memcpy(ent->attachment, m_pCurrentEntity->attachment, sizeof(Vector) * 4);
+		H9Veh_NoteDrawn(m_pCurrentEntity, m_pStudioHeader->numattachments); // H9 Strategy: where a vehicle's exhaust is
 	}
 	if (m_pCurrentEntity->curstate.movetype == MOVETYPE_FOLLOW && (flags & STUDIO_RENDER) != 0)
 	{

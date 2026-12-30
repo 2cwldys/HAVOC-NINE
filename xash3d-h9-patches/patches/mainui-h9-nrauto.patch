@@ -1,0 +1,109 @@
+diff --git a/menus/VideoOptions.cpp b/menus/VideoOptions.cpp
+--- a/menus/VideoOptions.cpp
++++ b/menus/VideoOptions.cpp
+@@ -23,6 +23,8 @@
+ #include "PicButton.h"
+ #include "Slider.h"
+ #include "CheckBox.h"
++#include "SpinControl.h"
++#include "StringArrayModel.h"
+ #include "YesNoMessageBox.h"
+ 
+ #define ART_BANNER	  	"gfx/shell/head_vidoptions"
+@@ -67,6 +69,10 @@
+ 	CMenuCheckBox	bloom;  // msr-web: r_bloom
+ 	CMenuCheckBox	menusmoke; // H9: ui_menu_smoke and ui_menu_logo, the main menu's (controls/H9MenuLogo.cpp)
+ 	CMenuCheckBox	menulogo;
++	// H9: h9_newrenderer_mode (mainui-h9-nrauto.patch): Auto, with what the PC gets by it, On or Off
++	CMenuSpinControl	newrenderer;
++	void NewRendererGet();
++	void NewRendererSet();
+ 	// H9: cl_h9_viewdist, the view distance (mainui-h9-viewdist.patch): a slider with its value written beside the bar
+ 	class CMenuViewDist : public CMenuSlider
+ 	{
+@@ -154,6 +160,45 @@
+ 
+ 	UI_DrawString( font, m_scPos.x + m_scSize.w + 12 * uiStatic.scaleX, m_scPos.y + ( m_scSize.h - m_scChSize ) / 2, 110 * uiStatic.scaleX, m_scChSize,
+ 		text, uiColorWhite, m_scChSize, QM_LEFT, ETF_SHADOW | ETF_NOSIZELIMIT );
++}
++
++/*
++=================
++CMenuVidOptions::NewRendererGet / NewRendererSet
++
++H9 (mainui-h9-nrauto.patch): the engine's h9_newrenderer_mode, written with OK as the boxes are; the engine then switches the renderer
++at once (cl_nrauto.c). ref_gl's h9_newrenderer_fit begins with what Auto does on this PC; a renderer without it has no choice to offer.
++=================
++*/
++static const char *nr_modes[] = { "auto", "on", "off" };
++static const char *nr_texts[ARRAYSIZE( nr_modes )];
++static CStringArrayModel nr_model( nr_texts, ARRAYSIZE( nr_texts ));
++
++void CMenuVidOptions::NewRendererGet( void )
++{
++	const char *fit = EngFuncs::GetCvarString( "h9_newrenderer_fit" );
++	const char *mode = EngFuncs::GetCvarString( "h9_newrenderer_mode" );
++	int now = 0;
++
++	nr_texts[0] = !fit[0] ? L( "Auto" ) : fit[0] == '1' ? L( "Auto: on" ) : L( "Auto: off" );
++	nr_texts[1] = L( "On" );
++	nr_texts[2] = L( "Off" );
++
++	for( int i = 1; i < (int)ARRAYSIZE( nr_modes ); i++ )
++	{
++		if( !stricmp( mode, nr_modes[i] ))
++			now = i;
++	}
++
++	newrenderer.SetOriginalValue( now );
++	newrenderer.SetGrayed( !fit[0] );
++	newrenderer.SetInactive( !fit[0] );
++}
++
++void CMenuVidOptions::NewRendererSet( void )
++{
++	if( EngFuncs::GetCvarString( "h9_newrenderer_fit" )[0] )
++		EngFuncs::CvarSetString( "h9_newrenderer_mode", nr_modes[bound( 0, (int)newrenderer.CvarValue(), (int)ARRAYSIZE( nr_modes ) - 1 )] );
+ }
+ 
+ void CMenuVidOptions::SaveAndPopMenu( void )
+@@ -171,6 +216,7 @@
+ 	bloom.WriteCvar();
+ 	menusmoke.WriteCvar();
+ 	menulogo.WriteCvar();
++	newrenderer.WriteCvar();
+ 	// gamma and brightness is already written
+ 
+ 	CMenuFramework::SaveAndPopMenu();
+@@ -311,6 +357,15 @@
+ 	menulogo.szName = L( "Menu logo" );
+ 	menulogo.szStatusText = L( "The helmet and the name in the main menu." );
+ 	menulogo.SetCoord( 859, 614 );
++
++	// H9 (mainui-h9-nrauto.patch): beside the test picture, where nothing stood
++	NewRendererGet();
++	newrenderer.szName = L( "New renderer" );
++	newrenderer.szStatusText = L( "Light, shadows and reflections of HAVOC 9. Auto: on if your PC is fast enough." );
++	newrenderer.SetRect( 806, 262, 206, 32 );
++	newrenderer.Setup( &nr_model );
++	newrenderer.onCvarGet = VoidCb( &CMenuVidOptions::NewRendererGet );
++	newrenderer.onCvarWrite = VoidCb( &CMenuVidOptions::NewRendererSet );
+ 
+ 	msgBox.SetMessage( L( "^1WARNING: This is an experimental option and turning it on might break mods!^7\n\nReload the game or reconnect to the server to apply the settings."));
+ 	msgBox.onNegative.pExtra = &hudscale;
+@@ -376,6 +431,7 @@
+ 	AddItem( bloom );
+ 	AddItem( menusmoke );
+ 	AddItem( menulogo );
++	AddItem( newrenderer );
+ 	AddItem( testImage );
+ 
+ #if LEGACY_VIEWSIZE
+@@ -396,6 +452,7 @@
+ 	menusmoke.LinkCvar( "ui_menu_smoke" );
+ 	menulogo.LinkCvar( "ui_menu_logo" );
+ 	viewdist.LinkCvar( "cl_h9_viewdist" );
++	newrenderer.LinkCvar( "h9_newrenderer_mode", CMenuEditable::CVAR_VALUE );
+ }
+ 
+ void CMenuVidOptions::_VidInit()

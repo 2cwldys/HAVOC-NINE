@@ -25,6 +25,7 @@
 #include "kbutton.h"
 #include "ts_hud.h"          // TSHud_PlayerPartsHidden
 #include "h9_buywindow.h"  // H9BuyWindow_Open / _OpenMenu
+#include "h9_matchui.h"    // H9MatchUi_TsMode
 #include "h9_strategy_hud.h" // H9Strategy_Active: no TS buy menu in Strategy
 
 // +alt2 (coldcock) is a BUTTON, not a server command: the original client's +alt2 sets the
@@ -57,7 +58,8 @@ static void IN_Alt2Up()
 }
 
 // `buy` (bound to `b` in the original) opens/closes the buy/config menu — the REAL HUD-drawn cascade
-// (CHudTSBuyMenu), driven by number keys. Only in the spectate-wait (buy) phase, and inside a buy window the
+// (CHudTSBuyMenu), driven by number keys. Only while dead (TS's own modes) or in the spectate-wait (buy) phase, as
+// client.dll's (0x1004fda0: 0x1004c250 dead for the HUD, or 0x1004c280 spectating), and inside a buy window the
 // server has opened (H9Buy, h9_buywindow.cpp) for a player who is alive and playing, so it can't be
 // opened during live play. (The server `buy` handler is a no-op; the menu is client-side, cont.69l.)
 static void TS_Buy()
@@ -66,7 +68,7 @@ static void TS_Buy()
 		gHUD.m_TSBuyMenu.Close();
 	else if (H9Strategy_OnMap())
 		return; // Strategy's weapons come only from the kit (docs\STRATEGY.txt 10.1)
-	else if (gHUD.m_Spectate.IsActive())
+	else if (gHUD.m_Spectate.IsActive() || (gHUD.m_TSStatus.IsDead() && H9MatchUi_TsMode()))
 		gHUD.m_TSBuyMenu.Open();
 	else if (H9BuyWindow_Open() && !TSHud_PlayerPartsHidden())
 		H9BuyWindow_OpenMenu();

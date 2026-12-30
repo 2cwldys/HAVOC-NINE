@@ -15,6 +15,8 @@
 #include "h9_weather.h" // H9: H9Weather_Fog
 #include "h9_strategy_hud.h" // H9: H9Strategy_Active, the fair haze on Strategy maps
 #include "h9_strategy_calc.h" // H9: MapFogOn
+#include "h9_weather_calc.h" // H9: wx::OwnFalls
+#include "h9_weather_sky.h" // H9: wxsky::EntityText
 #include "h9_viewdist_calc.h" // H9: the view distance (client.dll item 340)
 
 #include <stdio.h>
@@ -22,6 +24,7 @@
 #include <string.h>
 #include <ctype.h>
 #include <math.h>
+#include <vector>
 
 extern Vector v_origin;
 extern float g_flClientSlow; // client.dll DAT_100963e8 (ts_powerup_hud.cpp)
@@ -105,6 +108,7 @@ static TSEmitter g_spareEmitter;   // the same for a ts_emitter
 static int g_cutDefs, g_cutEmitters; // how many this level has past TSE_MAX_DEFS / TSE_MAX_EMITTERS
 static char g_level[64];      // 0x10108b38, the level the tables were built for
 static double g_emitterClock; // 0x10189478, the sum of HUD_Frame's frame times since the level loaded
+static wx::OwnFalls g_ownFalls; // reTS: TSEmitter_FallsHere
 static bool g_fogOnThisFrame;
 static bool g_fogHaveView;  // H9: the origin of the view the fog was given for is known
 static float g_fogView[3];
@@ -362,6 +366,8 @@ static void TSE_ProcessEnts(char* text)
 // FUN_1003a960 + FUN_1003a860 (CTS_CL_Emitter::LoadEntityLump): read the level's BSP header, check
 // the version (29 or 30) and hand the entity lump's text to ProcessEnts. client.dll fopens
 // "<gamedir>/<level>"; reTS reads it through the engine filesystem.
+static void TSE_ReadFallSprites(char* data); // below
+
 static void TSE_LoadLevel(const char* level)
 {
 	int length = 0;
@@ -376,7 +382,8 @@ static void TSE_LoadLevel(const char* level)
 	}
 	int header[3];
 	memcpy(header, file, sizeof(header)); // version, entity lump offset, entity lump length
-	if (header[0] != 29 && header[0] != 30)
+	// reTS: every format the engine loads, not 29 and 30 alone: BSP2, for a map too large for 30, had no particles, no fog and no rain of its own
+	if (!wxsky::EntityText(file, (size_t)length, header[1], header[2]) && header[0] != 29 && header[0] != 30 && header[0] != wxsky::BSP2)
 	{
 		gEngfuncs.Con_Printf("CTS_CL_Emitter::LoadEntityLump:  Map [%s] has incorrect BSP version (%i should be %i).\n",
 			level, header[0], 30);
@@ -399,6 +406,7 @@ static void TSE_LoadLevel(const char* level)
 	text[header[2]] = 0;
 	gEngfuncs.COM_FreeFile(file);
 	TSE_ProcessEnts(text);
+	TSE_ReadFallSprites(text);
 	free(text);
 }
 
@@ -625,12 +633,44 @@ static bool TSE_FallsName(const char* name)
 	return false;
 }
 
-// reTS: where the map's own rain or snow is. Of the emitters the game holds whose particle is named for it (the sprite, as the
-// server's h9_weather reads it): -1 none; 0 some, none within `range` of (x, y) sideways of its box (it falls from above, so
-// height does not count); 1 one is. An emitter the tables cut is not known here.
-int TSEmitter_FallsNear(float x, float y, float range)
+// An env_sprite and the like with rain or snow in its picture's name (reTS: only for TSEmitter_FallsHere).
+struct TSFallSprite
 {
-	int found = -1;
+	Vector origin;
+	char picture[TSE_STRING];
+};
+static std::vector<TSFallSprite> g_fallSprites;
+
+static void TSE_FallSpriteKey(TSFallSprite* s, const char* key, const char* value)
+{
+	if (!stricmp(key, "model") || (!stricmp(key, "sprite_name") && s->picture[0] == 0))
+		TSE_Copy(s->picture, value);
+	else if (!stricmp(key, "origin"))
+		TSE_Vec(value, s->origin);
+	else if (!stricmp(key, "classname") && !strnicmp(value, "ts_", 3))
+		s->origin.x = 1e9f; // a ts_particle or a ts_emitter: the tables have them
+}
+
+static void TSE_ReadFallSprites(char* data)
+{
+	char token[1024];
+	bool error = false;
+	g_fallSprites.clear();
+	while ((data = gEngfuncs.COM_ParseFile(data, token)) != NULL && token[0] == '{')
+	{
+		TSFallSprite s;
+		memset(&s, 0, sizeof(s));
+		data = TSE_ReadBlock(data, &s, TSE_FallSpriteKey, &error);
+		if (error)
+			return;
+		if (s.origin.x < 1e8f && TSE_FallsName(s.picture))
+			g_fallSprites.push_back(s);
+	}
+}
+
+// Whether one of the map's own emitters of rain or snow has (x, y) within `range` sideways of its box.
+static bool TSE_FallsNear(float x, float y, float range)
+{
 	for (int i = 0; i < TSE_MAX_EMITTERS; i++)
 	{
 		const TSEmitter* e = &g_emitters[i];
@@ -639,7 +679,6 @@ int TSEmitter_FallsNear(float x, float y, float range)
 		const TSParticleDef* d = &g_defs[e->particle];
 		if (!TSE_FallsName(d->spriteName))
 			continue;
-		found = 0;
 		const float lox = e->origin.x + (e->varianceLow.x < e->varianceHigh.x ? e->varianceLow.x : e->varianceHigh.x);
 		const float hix = e->origin.x + (e->varianceLow.x < e->varianceHigh.x ? e->varianceHigh.x : e->varianceLow.x);
 		const float loy = e->origin.y + (e->varianceLow.y < e->varianceHigh.y ? e->varianceLow.y : e->varianceHigh.y);
@@ -647,9 +686,36 @@ int TSEmitter_FallsNear(float x, float y, float range)
 		const float dx = x < lox ? lox - x : x > hix ? x - hix : 0.0f;
 		const float dy = y < loy ? loy - y : y > hiy ? y - hiy : 0.0f;
 		if (dx * dx + dy * dy <= range * range)
-			return 1;
+			return true;
 	}
-	return found;
+	return false;
+}
+
+// reTS: whether the map's own rain or snow falls where this eye is, so that a second set would be too much. An emitter's box alone does not
+// say so: on a very large map one box can be thousands of units wide and its few drops nowhere to be seen. So what counts is what is in
+// the air: near a box the drops there are counted five times a second (wx::OwnFalls), after the few seconds the first ones need to come down.
+// A picture of rain (an env_sprite) counts within `range` sideways.
+bool TSEmitter_FallsHere(const float* eye, float range)
+{
+	for (const TSFallSprite& s : g_fallSprites)
+	{
+		const float dx = eye[0] - s.origin.x, dy = eye[1] - s.origin.y;
+		if (dx * dx + dy * dy <= range * range)
+			return true;
+	}
+	if (!TSE_FallsNear(eye[0], eye[1], range))
+	{
+		g_ownFalls = wx::OwnFalls();
+		return false;
+	}
+	if (g_emitterClock < 6.0)
+		return true;
+	if (g_ownFalls.next <= g_emitterClock || g_ownFalls.next > g_emitterClock + 1.0)
+	{
+		g_ownFalls.next = g_emitterClock + 0.2;
+		g_ownFalls.Count(TSP_InTheAir(eye, 600.0f, TSE_FallsName) * (float)g_tsFx.divisor);
+	}
+	return g_ownFalls.here;
 }
 
 // FUN_1003ab40: rebuild the tables when the level name changes, then run every emitter whose time has
@@ -667,6 +733,8 @@ void TSEmitter_Frame(double frametime)
 		memset(g_emitters, 0, sizeof(g_emitters));
 		memset(g_defs, 0, sizeof(g_defs));
 		memset(&g_fog, 0, sizeof(g_fog));
+		g_fallSprites.clear();
+		g_ownFalls = wx::OwnFalls();
 		if (g_level[0] == 0)
 			return;
 		TSE_LoadLevel(g_level);

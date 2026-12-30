@@ -31,6 +31,8 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
    longer, thicker and brighter streaks, stronger splashes (some behind the player too), a heavier lens, a louder downpour and a darker fog; the same
    for a storm of acid rain. In a match none of that: the rain is never denser or brighter than it was. cl_h9_weather_rain (0.5 to 1.5, 1) makes the
    streaks brighter and thicker or fainter.
+ * Rain and snow read on the ground too: below the horizon a drop or a flake takes its shade from the ground's own colour, darker on bright sand
+   and brighter on dark streets, so both are seen on wide open maps and at night. How many fall stays the same.
  * The fog has the weather's colour: grey and wet in a storm, white-grey and thick in a blizzard, yellow-orange in a sandstorm, green in acid
    rain, the sky's own greyed for the rest. It is round the player himself, already at his eye, and thickens with the distance, but never
    hides someone close by. Fog: a quarter at the eye, a third at 150 units, two thirds at 700. A storm: a sixth at the eye, a quarter at 200.
@@ -157,12 +159,16 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
  A map with rain or snow of its own (a ts_particle or a sprite with rain or snow in its picture's name) keeps it. It is then always raining, or
  always snowing, whatever is asked for. If the map has an ambient_generic with the sound of rain, the weather adds no second one.
  Whether the weather draws its own drops as well is h9_weather_mapfalls: 0, none anywhere on that map; 1, its own drops too, whatever the map
- has; 2 (the default), none only within about 640 units (sideways) of one of the map's own rain or snow ts_emitters, its own drops everywhere
- else. 2 is for a big map whose emitters are few, local, or more than the game holds (512 ts_particle, 512 ts_emitter; it says so once in the
- console when a map has more, and the rest do not show): there the map's rain does not reach every place, and 0 left a player there with
- none. With 2, a map whose rain is only sprites (no emitter the game can place) still gets no second set. The same by map, which goes before
- the cvar: the word  mapfalls  (0),  ownfalls  (1) or  nearfalls  (2)  in configs\h9_weather_maps.ini or in the worldspawn key h9_weather
- (section 2). A game older than this version has 0.
+ has; 2 (the default), none only where the map's own can be seen: enough drops of its ts_emitters in the air round you, or one of its pictures of
+ rain or snow (an env_sprite) within about 640 units sideways; its own drops everywhere else. An emitter whose box covers a whole large map
+ with a few drops a second is no rain, and the weather's falls there. 2 is for a big map whose emitters are few, local, or more than the game
+ holds (512 ts_particle, 512 ts_emitter; it says so once in the console when a map has more, and the rest do not show): there the map's rain
+ does not reach every place, and 0 left a player there with none. The same by map, which goes before the cvar: the word  mapfalls  (0),
+ ownfalls  (1) or  nearfalls  (2)  in configs\h9_weather_maps.ini or in the worldspawn key h9_weather (section 2). A game older than this
+ version has 0.
+
+ A map's particles, its fog and its own rain work in every format the game loads: 29, 30, the extended 30, Blue Shift's 30 and BSP2, the one
+ for very large maps.
 
  Who goes first when several ask: the host (h9_weather_set, then h9_weather_force), a trigger or script of the map, the worldspawn's list, and
  last the season, with the sandstorms of a sand map. What section 2 says a map can have goes before all of them but the host.

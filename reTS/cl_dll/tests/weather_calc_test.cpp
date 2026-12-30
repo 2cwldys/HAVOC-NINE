@@ -116,19 +116,35 @@ int main()
 {
 
 	printf("the map's own rain (MapFallsHere):\n");
-	Check("no map rain: nothing yields", !MapFallsHere(0, 1) && !MapFallsHere(0, -1));
-	Check("mode 0 (F_MAPFALLS): yields everywhere", MapFallsHere(F_MAPFALLS, 0) && MapFallsHere(F_MAPFALLS, 1) && MapFallsHere(F_MAPFALLS, -1));
-	Check("mode 2 near an emitter: yields", MapFallsHere(F_MAPFALLS | F_MAPNEAR, 1));
-	Check("mode 2 far from known emitters: draws its own", !MapFallsHere(F_MAPFALLS | F_MAPNEAR, 0));
-	Check("mode 2 with no emitter known (sprites): yields", MapFallsHere(F_MAPFALLS | F_MAPNEAR, -1));
-	Check("F_MAPNEAR alone is no map rain", !MapFallsHere(F_MAPNEAR, 1));
+	Check("no map rain: nothing yields", !MapFallsHere(0, true) && !MapFallsHere(0, false));
+	Check("mode 0 (F_MAPFALLS): yields everywhere", MapFallsHere(F_MAPFALLS, false) && MapFallsHere(F_MAPFALLS, true));
+	Check("mode 2 where the map's rain is seen: yields", MapFallsHere(F_MAPFALLS | F_MAPNEAR, true));
+	Check("mode 2 where it is not: draws its own", !MapFallsHere(F_MAPFALLS | F_MAPNEAR, false));
+	{
+		OwnFalls few, many, edge;
+		for (int i = 0; i < 50; i++)
+		{
+			few.Count(12);
+			many.Count(150);
+		}
+		Check("a dozen drops of the map's own round the eye are no rain, 150 are", !few.here && many.here);
+		for (int i = 0; i < 100; i++)
+			edge.Count(60);
+		for (int i = 0; i < 100; i++)
+			edge.Count(30);
+		const bool held = edge.here;
+		for (int i = 0; i < 100; i++)
+			edge.Count(5);
+		Check("at the edge it holds, and lets go when the drops are gone", held && !edge.here);
+	}
+	Check("F_MAPNEAR alone is no map rain", !MapFallsHere(F_MAPNEAR, true));
 	{
 		// the flags past the eighth (F_STORMY) come in a 14th byte; F_MAPNEAR keeps the eighth, and a message of 13 has none past it
 		const unsigned char b14[MSG_BYTES_MORE] = {SANDSTORM, 255, 255, 255, 84, 220, 0, 10, F_MATCH | F_MAPFALLS | F_MAPNEAR, 1, 0, 0, TINT_SAND, F_STORMY >> 8};
 		const Message m14 = Decode(b14, MSG_BYTES_MORE), m13 = Decode(b14, MSG_BYTES);
 		Check("F_STORMY and F_MAPNEAR are distinct bits, F_STORMY past the byte of eight", (F_STORMY & F_MAPNEAR) == 0 && F_STORMY > 255 && F_MAPNEAR < 256);
 		Check("a 14-byte message brings F_STORMY beside F_MAPNEAR", m14.flags == (F_MATCH | F_MAPFALLS | F_MAPNEAR | F_STORMY) && !SandHeld(m14.flags) &&
-			MapFallsHere(m14.flags, 1) && !MapFallsHere(m14.flags, 0));
+			MapFallsHere(m14.flags, true) && !MapFallsHere(m14.flags, false));
 		Check("a 13-byte message (an older plugin) has no F_STORMY", m13.flags == (F_MATCH | F_MAPFALLS | F_MAPNEAR) && SandHeld(m13.flags));
 	}
 	printf("the message\n");
@@ -540,6 +556,25 @@ int main()
 		}
 		printf("  (the sky is covered %.0f%%, %.0f%% and %.0f%% at a cover of 0.1, 0.5 and 1)\n", thin / 40, half / 40, full / 40);
 		Check("more cover, more cloud: nearly none, patches, closed; and soft edges", thin / 4000 < 0.1 && half / 4000 > 0.2 && half / 4000 < 0.75 && full / 4000 > 0.93 && Cloud(1, 1, 0, 3) == 0 && jump < 0.15f);
+	}
+
+	printf("what falls is seen before the sky and before the ground\n");
+	{
+		float least = 1e9f, jump = 0, night = FlakeLum(15);
+		for (int l = 0; l <= 255; l++)
+		{
+			if (l <= 125 || l >= 170) // between them it goes from brighter to darker
+				least = fminf(least, fabsf(Clamp(FlakeLum((float)l), 0, 255) - l));
+			jump = fmaxf(jump, l > 0 ? fabsf(FlakeLum((float)l) - FlakeLum((float)l - 1)) : 0);
+		}
+		Check("a flake is well apart from what is behind it, at night too, and no brighter than a dim grey there", least >= 75 && night >= 90 && night <= 110);
+		Check("its brightness goes over smoothly", jump < 16);
+		Check("over the horizon the sky counts, well under it the ground, and only the sky when the ground is not known",
+			Behind(40, 200, 0.5f) == 40 && Behind(40, 200, -0.5f) == 200 && Behind(40, -1, -0.5f) == 40);
+		Check("a streak is as it was over the horizon and on dark ground, and nearly all its dark tone on bright sand",
+			RainMixBehind(0.3f, 60, 0.5f) == 0.3f && RainMixBehind(0.3f, 60, -0.5f) == 0.3f && fabsf(RainMixBehind(0.3f, 200, -0.5f) - 0.95f) < 1e-5f && RainMixBehind(0.3f, 200, 0.5f) == 0.3f);
+		Check("... and it is less see-through and wider there, nowhere else, and never solid", RainAlphaBehind(0.42f, 200, -0.5f) > 0.7f && RainAlphaBehind(0.42f, 200, 0.5f) == 0.42f &&
+			RainAlphaBehind(0.42f, 60, -0.5f) == 0.42f && RainAlphaBehind(0.8f, 200, -0.5f) == 0.9f && RainWidthBehind(200, -0.5f) > 1.25f && RainWidthBehind(60, -0.5f) == 1.0f);
 	}
 
 	printf("how rain reads\n");

@@ -10,6 +10,8 @@
 void H9MatchUi_Init();
 // This map's HUD is drawn in the new look.
 bool H9MatchUi_On();
+// TS's own deathmatch, team deathmatch or Capture the Briefcase plays here, whatever look it has.
+bool H9MatchUi_TsMode();
 // It is an EntMod map, and drawn so.
 bool H9MatchUi_EntMod();
 // It is one with no sides of its own (a race, an EntMod map, a deathmatch), and drawn so: the scoreboard is one list where nobody plays in teams.

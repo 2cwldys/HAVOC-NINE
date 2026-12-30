@@ -264,6 +264,11 @@ void CHudTSBuyMenu::Reset()
 	// the window takes it down.
 	if (m_active && H9BuyWindow_KeepsMenu())
 		return;
+	// client.dll's reset (0x1004cd60) leaves the menu alone. A joiner gets a second ResetHUD 0.1 s after the one that made him a spectator: the
+	// menu had opened on its random loadout by then, and came back up as "Empty Config" with nothing in it. In TS's own modes it stays up while
+	// he waits to spawn; the weapon bar closes it once he plays.
+	if (m_active && gHUD.m_Spectate.IsActive() && H9MatchUi_TsMode())
+		return;
 	m_active = false;
 	m_level = LVL_CONFIG;
 	m_cat = 0;

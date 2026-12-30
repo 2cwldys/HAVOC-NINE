@@ -171,6 +171,29 @@ TEMPENTITY* Spawn(const float* point, const float* back, float speed, const Puff
 }
 } // namespace
 
+bool H9VehDust_GroundLum(const float* point, float& lum)
+{
+	CheckLevel();
+	float a[3] = {point[0], point[1], point[2]}, b[3] = {point[0], point[1], point[2] - 8192.0f};
+	pmtrace_t tr;
+	gEngfuncs.pEventAPI->EV_SetTraceHull(2);
+	gEngfuncs.pEventAPI->EV_PlayerTrace(a, b, PM_WORLD_ONLY, -1, &tr);
+	if (tr.fraction >= 1.0f || tr.startsolid || tr.allsolid)
+		return false;
+	float e[3] = {tr.endpos[0], tr.endpos[1], tr.endpos[2] - 4.0f};
+	const char* tex = gEngfuncs.pEventAPI->EV_TraceTexture(0, a, e);
+	std::string name(tex ? tex : "");
+	for (char& ch : name)
+		ch = (char)tolower((unsigned char)ch);
+	const auto m = s_mean.find(name);
+	if (m == s_mean.end())
+		return false;
+	float p[3] = {tr.endpos[0], tr.endpos[1], tr.endpos[2] + 12.0f}, light[3] = {200, 200, 200};
+	gEngfuncs.pTriAPI->LightAtPoint(p, light);
+	lum = (0.3f * m->second.r + 0.59f * m->second.g + 0.11f * m->second.b) * Lit((light[0] + light[1] + light[2]) / 3.0f);
+	return true;
+}
+
 void H9VehDust_Init()
 {
 	s_cvDust = CVAR_CREATE("cl_h9_veh_dust", "2", FCVAR_ARCHIVE);

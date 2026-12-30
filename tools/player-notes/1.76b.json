@@ -137,6 +137,61 @@
    "id": 27,
    "section": "Fixes",
    "text": "Roleplay: updating a server no longer puts the release's copy over its own mechs and its list of who went through the gate."
+  },
+  {
+   "id": 28,
+   "section": "Menus and screen",
+   "text": "The new renderer turns itself on if your PC is fast enough for it. Video options has the switch: Auto, On or Off, and your choice is kept."
+  },
+  {
+   "id": 29,
+   "section": "Fixes",
+   "text": "Roleplay and Adventure: jump kicks and flip kicks hit people again. A first accidental blow at somebody peaceful is still forgiven."
+  },
+  {
+   "id": 30,
+   "section": "Fixes",
+   "text": "Snow and wet ground no longer fade away as you walk up to them under a closed roof or hangar door: the ground there is bare from any distance."
+  },
+  {
+   "id": 31,
+   "section": "Fixes",
+   "text": "Deathmatch: the buy menu comes up with its random loadout when you join instead of an empty one, lists its guns with one player slot too, and opens with the buy key as soon as you are dead."
+  },
+  {
+   "id": 32,
+   "section": "Fixes",
+   "text": "\"Press E to drink\" and other roleplay hints no longer stay on the screen when you go on to another map."
+  },
+  {
+   "id": 33,
+   "section": "Fixes",
+   "text": "The main menu says at once whether the game is up to date, and no longer calls a game changed only because it was played."
+  },
+  {
+   "id": 34,
+   "section": "Fixes",
+   "text": "The welcome page opens on slow map loads too, where it said \"This page could not be shown here\"."
+  },
+  {
+   "id": 35,
+   "section": "Fixes",
+   "text": "The questions about HD textures and updating show the right words on their buttons."
+  },
+  {
+   "id": 36,
+   "section": "Fixes",
+   "text": "Rain and snow fall on very large maps too, where only the puddles showed. Such maps also show their own rain, fog and particles now, and snowflakes are easier to see in the dark."
+  },
+  {
+   "id": 37,
+   "section": "Fixes",
+   "text": "Strategy: tanks, trucks and other ground vehicles smoke from their exhaust pipes, not from under the hull."
+  },
+  {
+   "id": 38,
+   "section": "Servers and hosting",
+   "text": "Servers can ask for exactly their own version, letter included: h9_require_release 3 lets 1.76b in and not 1.76a."
   }
  ],
  "commits": {
@@ -391,6 +446,14 @@
   "2367c68768": 0,
   "09c2020e14": 0,
   "4f8dd40773": 27,
-  "6d05a29fff": 0
+  "6d05a29fff": 0,
+  "c3c36a6b14": 28,
+  "50f5bf3c71": 0,
+  "741dd73dc7": 0,
+  "f91ac332f4": 37,
+  "a53c358896": 28,
+  "4501afdf05": 0,
+  "12b89e4857": 38,
+  "27e11f874b": 0
  }
 }

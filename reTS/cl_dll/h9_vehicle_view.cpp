@@ -125,6 +125,8 @@ struct FxState
 {
 	int ent;
 	float nextExhaust;
+	bool hasPipe;        // where its model has the exhausts (H9Veh_NoteDrawn), in the vehicle's own space
+	V3 pipe[2];
 	H9VehWheel wheel[2]; // the dust behind the rear left and right (h9_vehdust.h)
 	bool backwards;      // it reverses
 	float lastSeen;
@@ -386,6 +388,7 @@ FxState* SlotOf(int ent, float now)
 		fx = oldest;
 		fx->ent = ent;
 		fx->nextExhaust = now;
+		fx->hasPipe = false;
 		fx->wheel[0] = fx->wheel[1] = H9VehWheel();
 		fx->backwards = false;
 		fx->track.Reset();
@@ -1641,12 +1644,12 @@ void H9Veh_NoteEntity(struct cl_entity_s* ent, const char* modelname)
 	if (running && now >= fx->nextExhaust)
 	{
 		fx->nextExhaust = now + EXHAUST_GAP * (speed > 200 ? 0.6f : 1.0f);
-		// the exhausts are attachments 1 (and 2 on the tank), where the renderer left them; else the rear deck
-		for (int a = 1; a <= (type == TYPE_TANK ? 2 : 1); a++)
+		// the exhausts are attachments 1 (and 2 on the tank), where the model was last drawn with them; else the rear deck. Not the
+		// entity's own here: the engine sets them to its origin each frame before this (cl_frame.c), so the smoke came from under the hull
+		for (int a = 0; a < (type == TYPE_TANK ? 2 : 1); a++)
 		{
-			V3 p = Make(ent->attachment[a][0], ent->attachment[a][1], ent->attachment[a][2]);
-			if (Len(Sub(p, origin)) > t.length || Len(p) < 1)
-				p = ToWorld(origin, ent->angles[0], ent->angles[1], ent->angles[2], Make(-t.length / 2, 0, t.height * 0.6f));
+			const bool known = fx->hasPipe && Len(fx->pipe[a]) > 1 && Len(fx->pipe[a]) < t.length;
+			const V3 p = ToWorld(origin, ent->angles[0], ent->angles[1], ent->angles[2], known ? fx->pipe[a] : Make(-t.length / 2, 0, t.height * 0.6f));
 			Puff(p, s_iSmoke, gEngfuncs.pfnRandomFloat(0.25f, 0.4f), 0.35f, 1.2f, 35, 64, 62, 58); // a dark exhaust grey
 		}
 	}
@@ -1674,6 +1677,25 @@ void H9Veh_NoteEntity(struct cl_entity_s* ent, const char* modelname)
 			const float at[3] = {p.x, p.y, p.z};
 			H9VehDust_Wheel(fx->wheel[k], at, back, speed, turn, t.drive == DRIVE_TRACKED, (float)t.mass, s_s.seat >= 0 && s_s.ent == ent->index);
 		}
+	}
+}
+
+void H9Veh_NoteDrawn(const struct cl_entity_s* ent, int attachments)
+{
+	if (!ent || ent->index <= 0)
+		return;
+	for (FxState& f : s_fx)
+	{
+		if (f.ent != ent->index)
+			continue;
+		const Mat rot = Rotation(ent->angles[0], ent->angles[1], ent->angles[2]);
+		for (int i = 0; i < 2; i++)
+		{
+			const Vector& at = ent->attachment[i + 1];
+			f.pipe[i] = i + 1 < attachments ? ApplyInverse(rot, Make(at[0] - ent->origin[0], at[1] - ent->origin[1], at[2] - ent->origin[2])) : Make(0, 0, 0);
+		}
+		f.hasPipe = attachments > 1;
+		return;
 	}
 }
 
