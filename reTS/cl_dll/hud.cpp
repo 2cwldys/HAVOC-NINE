@@ -771,6 +771,14 @@ void CHud::VidInit()
 	H9ArpInv_VidInit(); // H9: the inventory window forgets the last map and reads the item pictures; the H9 elements are not members, and this does not walk the list (h9_arpinv.cpp)
 	H9ArpShop_VidInit(); // H9: the shop window goes with the last map; the same bridge (h9_arpshop.cpp)
 	H9UseHint_VidInit(); // H9: the words beside the crosshair, the strangers, the roleplay radar and radio forget the last map; the same bridge (h9_usehint.cpp)
+	{
+		extern void H9BuyWindow_VidInit(), H9RaceHud_VidInit(), H9StPlates_VidInit(), H9TeamChat_VidInit(), H9Tts_VidInit();
+		H9BuyWindow_VidInit(); // H9: these five forget the last map as well; the same bridge (h9_buywindow.cpp, h9_racehud.cpp, h9_stplates.cpp, h9_teamchat.cpp, h9_tts.cpp)
+		H9RaceHud_VidInit();
+		H9StPlates_VidInit();
+		H9TeamChat_VidInit();
+		H9Tts_VidInit();
+	}
 	H9Travel_VidInit(); // H9: another map, no ship is followed any more (h9_travel.cpp)
 	H9HealFx_VidInit(); // H9: the light about a player being healed (h9_healfx.cpp)
 	H9Blade_HudVidInit(); // H9: the same bridge (h9_blade_hud.cpp)

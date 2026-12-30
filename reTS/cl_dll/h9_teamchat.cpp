@@ -17,6 +17,7 @@
 #include "h9_strategy_calc.h"
 #include "h9_strategy_hud.h"
 #include "h9_teamchat.h"
+#include "h9_vidinit.h"
 #include "h9_teamchat_v2.h"     // the chat in Strategy's UI v2 look (client.dll item 256)
 #include "h9_cmdui_engine.h"    // H9CmdUi_On, H9CmdUi_Frame
 #include "h9_commander_view.h"  // H9Commander_IsUp: the commander's own lines
@@ -347,6 +348,8 @@ public:
 	bool VidInit() override
 	{
 		s_bDirty = true;
+		if (!H9VidInit_Resize())
+			s_level[0] = 0; // CheckLevel empties the window, also when the same map begins again
 		return true;
 	}
 	bool Draw(float flTime) override
@@ -564,6 +567,12 @@ bool H9TeamChat_Rect(int& x, int& y, int& w, int& h)
 	s_pPanel->getPos(x, y);
 	s_pPanel->getSize(w, h);
 	return true;
+}
+
+// CHud::VidInit calls this by name (hud.cpp): it does not walk the list the H9 elements are in. The last map's lines stay behind.
+void H9TeamChat_VidInit()
+{
+	s_Hud.VidInit();
 }
 
 void H9TeamChat_Init()

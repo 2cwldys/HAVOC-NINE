@@ -15,6 +15,7 @@
 #include <string.h>
 
 #include "h9_stplates.h"
+#include "h9_vidinit.h"
 #include "h9_stplates_v2.h"
 #include "h9_cmdui_engine.h"
 #include "h9_strategy_calc.h"
@@ -341,6 +342,13 @@ bool H9StPlates_HideIcon(cl_entity_t* ent, const char* modelname)
 void H9StPlates_Aimed(int ent)
 {
 	s_aimed = ent;
+}
+
+// CHud::VidInit calls this by name (hud.cpp): it does not walk the list the H9 elements are in. Nobody's plate goes on to another map.
+void H9StPlates_VidInit()
+{
+	if (!H9VidInit_Resize()) // a new size of the window: the same server goes on
+		s_Hud.VidInit();
 }
 
 void H9StPlates_Init()

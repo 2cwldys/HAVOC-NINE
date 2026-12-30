@@ -17,6 +17,7 @@
 
 // From CHud::Init: hooks the messages, registers cl_h9_racehud and the userinfo key, and adds the HUD element.
 void H9RaceHud_Init();
+void H9RaceHud_VidInit(); // from CHud::VidInit: the last map is forgotten
 
 // True while the race HUD shows the player as a racer (a status came within the last second and a half).
 bool H9RaceHud_Driving();

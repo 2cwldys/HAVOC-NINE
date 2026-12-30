@@ -14,6 +14,7 @@
 
 // From CHud::Init: cl_h9_teamchat, cl_h9_teamchat_global, and the HUD element that places the window.
 void H9TeamChat_Init();
+void H9TeamChat_VidInit(); // from CHud::VidInit: the last map is forgotten
 
 // From CHudSayText::SayTextPrint, after the console has the line: true when the line went to the window and is not to be shown in the chat
 // area as well.

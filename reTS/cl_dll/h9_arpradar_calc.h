@@ -78,7 +78,7 @@ struct Feed
 };
 
 // ---- the levels: <map>.lvl (tools\radar_maker\core\levels.py encode) --------------------------------------------------------------------------
-const int LEVELS_MAX = 8;
+const int LEVELS_MAX = 32; // the tool's MOST
 const int GRID_MAX = 512;
 
 struct Levels

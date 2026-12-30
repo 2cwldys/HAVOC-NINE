@@ -3831,3 +3831,11 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    the exhausts in the vehicle's own space as it is drawn, and the puffs start there. st_supply.mdl has its exhaust as attachment 1 like the others.
    BUILT 2026-12-30 (4974080 bytes): client.dll SHA256
    2CBC1C14604867707D94AE39DC0CCDAD6E0A1712DA8585097084F98CD8FF091A.
+
+417. Strategy: the team chat of the last match, and up to 32 floors on the radar (2026-12-30)
+   h9_teamchat.cpp emptied its window only when the map's name changed, so a match that began again on the same map showed the lines of the one
+   before. CHud::VidInit (hud.cpp) now calls H9TeamChat_VidInit at every map. The same bridge calls the VidInit of h9_buywindow.cpp,
+   h9_racehud.cpp, h9_stplates.cpp and h9_tts.cpp, which nothing called: CHud::VidInit does not walk the list these elements are in.
+   h9_arpradar_calc.h: LEVELS_MAX 32 instead of 8. h9_tsrp_hive has 28 floors, and near ones shared a picture (tools\radar_maker, MOST).
+   BUILT 2026-12-30 (4974592 bytes): client.dll SHA256
+   CA5542240D3842AA2D6CBBE41CCFF5D6935D587890B96435BAD4711D6A1452F4.

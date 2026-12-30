@@ -22,6 +22,7 @@
 #include "cl_util.h"
 #include "parsemsg.h"
 #include "h9_tts.h"
+#include "h9_vidinit.h"
 #include "h9_tts_platform.h"
 
 #include <string.h>
@@ -561,6 +562,13 @@ CHudH9Tts s_Hud;
 } // namespace
 
 // ---- the hooks --------------------------------------------------------------------------------------------------
+
+// CHud::VidInit calls this by name (hud.cpp): it does not walk the list the H9 elements are in. The next map's server asks for the voices itself.
+void H9Tts_VidInit()
+{
+	if (!H9VidInit_Resize()) // a new size of the window: the same server goes on
+		s_Hud.VidInit();
+}
 
 void H9Tts_Init()
 {

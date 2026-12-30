@@ -11,6 +11,7 @@
 
 // From CHud::Init: hooks H9Tts, registers cl_h9_tts, cl_h9_tts_volume and the userinfo key _h9tts.
 void H9Tts_Init();
+void H9Tts_VidInit(); // from CHud::VidInit: the last map is forgotten
 
 // From HUD_Shutdown: stops the speech thread and lets go of the voices.
 void H9Tts_Shutdown();

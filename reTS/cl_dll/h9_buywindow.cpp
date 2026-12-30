@@ -26,6 +26,7 @@
 #include "parsemsg.h"
 #include "ts_hud.h"
 #include "h9_buywindow.h"
+#include "h9_vidinit.h"
 
 #include <string.h>
 #include <stdio.h>
@@ -293,6 +294,13 @@ CHudH9BuyWindow s_Hud;
 } // namespace
 
 // ---- the hooks --------------------------------------------------------------------------------------------------
+
+// CHud::VidInit calls this by name (hud.cpp): it does not walk the list the H9 elements are in. A buy window does not go on to another map.
+void H9BuyWindow_VidInit()
+{
+	if (!H9VidInit_Resize()) // a new size of the window: the same server goes on
+		s_Hud.VidInit();
+}
 
 void H9BuyWindow_Init()
 {

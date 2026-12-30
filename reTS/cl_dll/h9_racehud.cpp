@@ -15,6 +15,7 @@
 #include "parsemsg.h"
 #include "h9_theme.h"
 #include "h9_racehud.h"
+#include "h9_vidinit.h"
 #include "h9_racehud_draw.h"
 #include "h9_rallyhud_draw.h" // HL Rally's HUD while the local player is a rally car
 #include "h9_rallyhud.h"      // its sprites and the countdown's numerals
@@ -324,6 +325,8 @@ public:
 	bool VidInit() override
 	{
 		H9RallyHud_Reset(); // sprite handles do not survive a video restart or a map
+		if (!H9VidInit_Resize()) // another map: its race, or none
+			s_m = Model(), s_rm = RallyModel(), s_flMapTall = 0;
 		return true;
 	}
 	bool Draw(float flTime) override
@@ -452,6 +455,12 @@ int H9RaceHud_ChatLeft()
 	if (!H9RaceHud_Driving() || !racehud::MapShown(s_m))
 		return 10;
 	return racehud::MapRight(ScreenWidth, ScreenHeight) + 10;
+}
+
+// CHud::VidInit calls this by name (hud.cpp): it does not walk the list the H9 elements are in. The last map's race stood on the next one.
+void H9RaceHud_VidInit()
+{
+	s_Hud.VidInit();
 }
 
 void H9RaceHud_Init()
