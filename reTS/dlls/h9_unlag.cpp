@@ -221,8 +221,6 @@ H9Unlag::H9Unlag(CBasePlayer* shooter, const Vector& src, const Vector& end)
 		Vector origin, angles;
 		if (!h9unlag::Shown(s_track[t], drawn, s_clock - ago, s_clock - ago - said.news, said.lerp, origin, angles, shooter->entindex() & (h9unlag::kViewers - 1)))
 			continue;
-		if (drawn == h9unlag::PLAYER)
-			angles = e->v.angles; // (which way a player's body turns is the game's to know)
 		if ((origin - e->v.origin).Length() < 0.5f && (angles - e->v.angles).Length() < 0.5f)
 			continue;
 		// on the round's way then, or on it now and not then

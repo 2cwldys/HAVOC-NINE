@@ -2863,11 +2863,12 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     behind (ex_interp). At a run that is 25 to 115 units, at a jeep's speed 60 to 210. The engine makes up for it for players alone.
   * On h9_st_ maps each command of a person on foot carries the moment of the server's clock his last picture showed (usercmd_t::
     impact_position[1]) and how old its newest packet was ([2]). The server keeps what it sent of everybody, when and to whom, draws the picture
-    again by the client's own rules, and stands whoever is near the round's way there for the trace alone: soldiers, mutants, vehicles, players.
+    again by the client's own rules, and stands whoever is near the round's way there, turned as he was, for the trace alone: soldiers, mutants,
+    vehicles, players.
     To whom matters with more than one person on: at cl_updaterate 20 one passes over a soldier's step now and then that another's packet had,
     and his game draws from the step before it.
   * Not made up for: bots' rounds (they see the server's own places), rounds from a seat by that word (his ping is taken), things thrown and
-    rockets, the way a player's body turns (his place alone goes back).
+    rockets.
   * One who is already behind cover can be hit for as long as the shooter still saw him: st_unlag_max and ex_interp's 0.1 at the very most.
   * Measured with a dedicated server, the real client and a relay that delays both ways: the distance between where the picture had the target
     and where the server put it, for the same command; 9 of 10 are under, in units (st_unlag 0 in brackets), all crossing at 250, the jeep at 450:
@@ -2891,6 +2892,10 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
       bot          48,  0        46,  2        47,  0        48,  0
       jeep         48, 48        48, 48        48, 45        48, 10    (broadside, it is longer than the error)
 
+  * The way a player was turned goes back with him. 100 ms each way, one part of a bot aimed at from 900 units while he turns 180 degrees a second:
+    hits of him, with that and with his place alone: his head 38 and 24 of 96, a forearm 37 and 19 of 48 (the arm itself 19 and 5), a calf 31 and
+    25 of 48. His head while he runs across without turning: 11 and 11 of 48.
+  * A listen server's host, 100 frames a second: 0.3 for a soldier, a bot and a jeep, as above; 24 of 24 rounds at a crossing soldier hit, 6 without.
   * Tests: unlag_test.
 
 10.3 New gadgets
