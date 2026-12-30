@@ -4,6 +4,9 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.76b (2026-12-29)
 ------------------------
+  2026-12-30  4056fe93f  Strategy: ground vehicles smoke from their exhaust pipes
+  2026-12-30  8ee1a5209  New renderer: the words on and off count, as auto does
+  2026-12-30  ec3987f4d  Patch notes and changelog of 1.76b: the menu, weather and buy menu fixes
   2026-12-30  1a38aff3f  1.76b: menu, welcome page, weather, kicks and buy menu faults fixed
   2026-12-30  df9858c85  Patch notes and changelog of 1.76b: a server's own files stay
   2026-12-30  8e1bd8b30  Release: the server's own mechs are left out

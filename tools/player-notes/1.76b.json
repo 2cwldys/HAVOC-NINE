@@ -182,6 +182,11 @@
    "id": 36,
    "section": "Fixes",
    "text": "Rain and snow fall on very large maps too, where only the puddles showed. Such maps also show their own rain, fog and particles now, and snowflakes are easier to see in the dark."
+  },
+  {
+   "id": 37,
+   "section": "Fixes",
+   "text": "Strategy: tanks, trucks and other ground vehicles smoke from their exhaust pipes, not from under the hull."
   }
  ],
  "commits": {
@@ -438,6 +443,9 @@
   "4f8dd40773": 27,
   "6d05a29fff": 0,
   "c3c36a6b14": 28,
-  "50f5bf3c71": 0
+  "50f5bf3c71": 0,
+  "741dd73dc7": 0,
+  "f91ac332f4": 37,
+  "a53c358896": 28
  }
 }
