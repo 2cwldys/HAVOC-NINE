@@ -1,0 +1,89 @@
+diff --git a/menus/H9UpdateNow.cpp b/menus/H9UpdateNow.cpp
+new file mode 100644
+--- /dev/null
++++ b/menus/H9UpdateNow.cpp
+@@ -0,0 +1,84 @@
++/*
++H9UpdateNow.cpp - H9: an update came out while the game is played: update now?
++Copyright (C) 2026 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++
++The engine (cl_h9update.c, DURING PLAY) asks havoc9.org every ten minutes while a game is played, and runs menu_h9updatenow when an
++update has come out since the game was started: _h9upd_new names it, _h9upd_info says how big it is. The box stands alone
++over the picture the Escape menu has, or over the main menu. Yes runs h9_update game, as Update Game does; No (and Escape)
++goes back to the game, and this update is not asked about again.
++*/
++#include "Framework.h"
++#include "YesNoMessageBox.h"
++
++class CMenuH9UpdateNow : public CMenuYesNoMessageBox
++{
++public:
++	CMenuH9UpdateNow() : CMenuYesNoMessageBox( false ), m_over( false ) { m_msg[0] = 0; }
++
++	void _Init() override
++	{
++		SetMessage( m_msg );
++		SetPositiveButton( L( "Yes" ), PC_OK );
++		SetNegativeButton( L( "No" ), PC_CANCEL );
++		// without the pictures, which say Ok and Cancel whatever the words are, and without their letters: a key of the game never answers
++		yes.SetPicture( "", 0 );
++		no.SetPicture( "", 0 );
++		SET_EVENT_MULTI( onPositive,
++		{
++			((CMenuH9UpdateNow *)pExtra)->Back();
++			EngFuncs::ClientCmd( false, "h9_update game\n" );
++		});
++		SET_EVENT_MULTI( onNegative, { ((CMenuH9UpdateNow *)pExtra)->Back(); });
++		onPositive.pExtra = onNegative.pExtra = this;
++		CMenuYesNoMessageBox::_Init();
++	}
++
++	void Ask()
++	{
++		const char *update = EngFuncs::GetCvarString( "_h9upd_new" ), *size = EngFuncs::GetCvarString( "_h9upd_info" );
++
++		if( !update[0] )
++			return;
++		// "14 files, 23.1 MB" is the patch's size; other words there are not about it
++		const bool sized = !strncmp( EngFuncs::GetCvarString( "_h9upd" ), "1", 1 ) && size[0];
++		snprintf( m_msg, sizeof( m_msg ), "%s\n\nHAVOC 9 %s%s%s%s\n\n%s\n%s", L( "A NEW UPDATE IS OUT" ), update, sized ? " (" : "", sized ? size : "", sized ? ")" : "",
++			L( "Do you want to update now?" ), L( "The game closes, updates and starts again." ));
++		m_over = !UI_IsVisible();
++		Show();
++		if( m_over )
++			UI_SetActiveMenu( true );
++	}
++
++private:
++	// the box stood alone over the game: the game again, or the main menu when there is none any more
++	void Back()
++	{
++		if( !m_over )
++			return;
++		m_over = false;
++		UI_SetActiveMenu( false );
++		if( !CL_IsActive() )
++			UI_SetActiveMenu( true );
++	}
++
++	char m_msg[320];
++	bool m_over;
++};
++
++static void UI_H9UpdateNow_f()
++{
++	static CMenuH9UpdateNow box;
++	box.Ask();
++}
++
++ADD_COMMAND( menu_h9updatenow, UI_H9UpdateNow_f );

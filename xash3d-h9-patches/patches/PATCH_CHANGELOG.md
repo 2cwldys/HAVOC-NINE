@@ -186,7 +186,9 @@ about the first kind:
 | 137 | `mainui-h9-modretry.patch` | `menus/CustomGame.cpp` | menu.dll. "Try again" under a mod that did not come. After `mainui-h9-modfiles.patch` |
 | 138 | `engine-h9-hdoffer.patch` | `engine/client/cl_h9update.c` (`H9Upd_HdOffer`, `H9Upd_HdOffer_f`, `H9Upd_IniOff` new) | xash.dll. Whether the main menu offers the HD textures (`_h9hd`), and its answers (`h9_hdoffer`, `needs_hd.ini`). After `engine-h9-updatewait.patch` |
 | 139 | `mainui-h9-hdoffer.patch` | `menus/Main.cpp` (`CMenuH9HdDialog`, `CMenuMain::H9HdOffer` new) | menu.dll. The question itself: Yes, No, Don't show again. After `mainui-h9-letter.patch` |
-| 140 | `mainui-h9-alwayswalk.patch` | `menus/AdvancedControls.cpp` | menu.dll. The box Always walk in Adv. Controls (`cl_h9_alwayswalk`, client.dll's). It touches a file no other patch does. The chain's last link |
+| 140 | `mainui-h9-alwayswalk.patch` | `menus/AdvancedControls.cpp` | menu.dll. The box Always walk in Adv. Controls (`cl_h9_alwayswalk`, client.dll's). It touches a file no other patch does. |
+| 141 | `engine-h9-updatenow.patch` | `engine/client/cl_h9update.c` (`H9Upd_News`, `H9Upd_Calm`, `H9Upd_Play` new; `H9Upd_Received`, `CL_H9Upd_Frame`) | xash.dll. A game that is played asks havoc9.org every ten minutes, and the menu asks to update when an update came out meanwhile (`_h9upd_new`). After `engine-h9-hdoffer.patch` |
+| 142 | `mainui-h9-updatenow.patch` | `menus/H9UpdateNow.cpp` (new) | menu.dll. The question, alone over the picture the Escape menu has: `menu_h9updatenow`. A file of its own. The chain's last link |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -4179,6 +4181,13 @@ What changed: see rows 138 and 139.
 - `needs_hd.ini` is the player's: no package, no update and no git has it. `updater.ini` was missing in the list of `stage_h9xash.py` and is there now.
 
 Verified: the engine's part, compiled out of the source: 26 cases of files there, missing, broken and with every answer. NOT verified: in a running game. Linux.
+
+### 2026-12-29 -- engine-h9-updatenow.patch, mainui-h9-updatenow.patch (new): an update that comes out during play
+What changed: see rows 141 and 142.
+- The owner asked for a question in the game when an update comes out while somebody plays, not at a new start. What was published when the game was started, or first asked, is no news; a newer build is, and the same build published again later (a patch with a letter).
+- The question waits until neither key nor mouse was touched for two seconds, so it never takes the keys in a fight. Yes runs `h9_update game`; No goes back to the game, and that update is not asked about again.
+- Without news nothing is compared: during play only `release.json` is read, one small answer in ten minutes. A linked game only, and none with `cl_h9_updatecheck 0`. The browser build has none of it.
+- Tried in the hidden game against a local site: no question for what was out before, none while a key is held, then the question, No, no second one, and the next update again.
 
 ### 2026-12-29 -- mainui-h9-alwayswalk.patch (new): Always walk in Adv. Controls
 What changed: see row 140.

@@ -193,6 +193,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `_h9upd_info` | (empty) | H9: the patch's size, what files differ, or why the site's certificate was refused, for the menu's hint (set by the engine, cl_h9update.c) | `engine-h9-tlsverify.patch` |
 | `_h9upd_msg` | (empty) | H9: why the last h9_update could not start, empty for none (set by the engine, cl_h9update.c) | `engine-h9-update.patch` |
 | `_h9upd_msgn` | `0` | H9: how many times h9_update could not start, for the menu (set by the engine, cl_h9update.c) | `engine-h9-update.patch` |
+| `_h9upd_new` | (empty) | H9: the update that came out while this game runs, for the menu's question (set by the engine, cl_h9update.c) | `engine-h9-updatenow.patch` |
 
 ## Part 2: the module (the mod's own libraries)
 

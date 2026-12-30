@@ -267,3 +267,5 @@ Built:    branch h9 at e8d773ea, Tue 12/29/2026 00:35:44.00 (xash.dll, menu.dll)
           engine-h9-hdoffer.patch, mainui-h9-hdoffer.patch
 Built:    branch h9 at e8d773ea, Tue 12/29/2026 18:56:32.00 (menu.dll)
           mainui-h9-alwayswalk.patch
+Built:    branch h9 at e8d773ea, Tue 12/29/2026 19:18:41.00 (xash.dll, menu.dll)
+          engine-h9-updatenow.patch, mainui-h9-updatenow.patch
