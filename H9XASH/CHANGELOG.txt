@@ -4,7 +4,8 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.76b (2026-12-29)
 ------------------------
-  2026-12-30  6dda7d216  Patch notes and changelog of 1.76b: the radar's size and its menu, panels with the freed mouse
+  2026-12-30  67555aed4  Shadow patch 4 of 1.76b
+  2026-12-30  f70990e9a  Patch notes and changelog of 1.76b: the radar's size and its menu, panels with the freed mouse
   2026-12-30  31cda3390  Radar: smaller on small screens, sized by the mouse, hidden and shown from the menu
   2026-12-30  03ced4aab  The mouse freed by N moves the panels; a window can be sized by its corner
   2026-12-30  3bfabbfae  ts_wyndham's file list names three sounds as their files are
