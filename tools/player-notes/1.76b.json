@@ -190,7 +190,7 @@
   },
   {
    "id": 38,
-   "section": "Servers",
+   "section": "Servers and hosting",
    "text": "Servers can ask for exactly their own version, letter included: h9_require_release 3 lets 1.76b in and not 1.76a."
   }
  ],
@@ -451,6 +451,9 @@
   "50f5bf3c71": 0,
   "741dd73dc7": 0,
   "f91ac332f4": 37,
-  "a53c358896": 28
+  "a53c358896": 28,
+  "4501afdf05": 0,
+  "12b89e4857": 38,
+  "27e11f874b": 0
  }
 }

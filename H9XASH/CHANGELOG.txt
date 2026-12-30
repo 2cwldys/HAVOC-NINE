@@ -4,6 +4,9 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.76b (2026-12-29)
 ------------------------
+  2026-12-30  0c57e473b  Engine and web client: built again with the letter check
+  2026-12-30  9ef232099  h9_require_release 3: the version's letter must match too
+  2026-12-30  d8c1c0e72  Patch notes and changelog of 1.76b: exhausts and the renderer's words
   2026-12-30  4056fe93f  Strategy: ground vehicles smoke from their exhaust pipes
   2026-12-30  8ee1a5209  New renderer: the words on and off count, as auto does
   2026-12-30  ec3987f4d  Patch notes and changelog of 1.76b: the menu, weather and buy menu fixes
