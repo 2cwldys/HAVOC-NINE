@@ -4,6 +4,9 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.76b (2026-12-29)
 ------------------------
+  2026-12-30  8e1bd8b30  Release: the server's own mechs are left out
+  2026-12-30  e4096f335  Release: the server's own list of who went through the gate is left out
+  2026-12-29  953eb851b  Patch notes and changelog of 1.76b: Strategy's lag compensation
   2026-12-29  6fdc0868c  Web client: built again with st_unlag
   2026-12-29  b7da7581b  client.dll and mp.dll built with st_unlag
   2026-12-29  aa4222b13  Strategy: a player is put back turned as the shooter saw him (st_unlag)

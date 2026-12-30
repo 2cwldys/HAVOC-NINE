@@ -132,6 +132,11 @@
    "id": 26,
    "section": "Fixes",
    "text": "Strategy: your shots hit soldiers, mutants, vehicles and players where your screen shows them, even with a high ping. Before, a running soldier was missed though the aim was right. st_unlag 0 on the server turns it off."
+  },
+  {
+   "id": 27,
+   "section": "Fixes",
+   "text": "Roleplay: updating a server no longer puts the release's copy over its own mechs and its list of who went through the gate."
   }
  ],
  "commits": {
@@ -384,6 +389,8 @@
   "50aeac7047": 0,
   "ca9434f3f2": 0,
   "2367c68768": 0,
-  "09c2020e14": 0
+  "09c2020e14": 0,
+  "4f8dd40773": 27,
+  "6d05a29fff": 0
  }
 }
