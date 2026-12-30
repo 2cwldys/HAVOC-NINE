@@ -1723,7 +1723,7 @@ int AddToFullPack(struct entity_state_s* state, int e, edict_t* ent, edict_t* ho
 	else
 		state->eflags &= ~EFLAG_FLESH_SOUND;
 
-	H9Unlag_Sent(ent, e, state->origin, state->angles, state->animtime); // H9 Strategy: for his shots (h9_unlag.cpp)
+	H9Unlag_Sent(host, ent, e, state->origin, state->angles, state->animtime); // H9 Strategy: for his shots (h9_unlag.cpp)
 	state->iuser4 = H9Gore_Word(ent, 0 != player); // H9: what a body lacks (h9_gore.cpp); the entity's own iuser4 is never sent
 
 	return 1;

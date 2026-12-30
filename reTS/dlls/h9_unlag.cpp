@@ -155,8 +155,8 @@ void H9Unlag_Frame()
 	}
 }
 
-// AddToFullPack: a person's packet has `e` at this place, with this animtime
-void H9Unlag_Sent(const edict_t* e, int index, const float* origin, const float* angles, float animtime)
+// AddToFullPack: `viewer`'s packet has `e` at this place, with this animtime
+void H9Unlag_Sent(const edict_t* viewer, const edict_t* e, int index, const float* origin, const float* angles, float animtime)
 {
 	if (st_unlag.value == 0 || s_clock == 0 || index < 1 || index >= EDICTS || !TS_StrategyToolsHere() || !Tracked(e))
 		return;
@@ -174,9 +174,13 @@ void H9Unlag_Sent(const edict_t* e, int index, const float* origin, const float*
 		s_serial[t] = e->serialnumber;
 		s_of[index] = t + 1;
 	}
-	if (s_track[t].seen == s_packet)
-		return; // another's packet of this frame had it
-	h9unlag::Record(s_track[t], s_packet, e->v.movetype == MOVETYPE_NONE ? s_packet : animtime, origin, angles);
+	const int who = ENTINDEX(const_cast<edict_t*>(viewer)) & (h9unlag::kViewers - 1);
+	if (s_track[t].n > 0 && s_track[t].seen == s_packet)
+	{
+		h9unlag::Tell(s_track[t], s_packet, who); // another's packet of this frame had it
+		return;
+	}
+	h9unlag::Record(s_track[t], s_packet, e->v.movetype == MOVETYPE_NONE ? s_packet : animtime, origin, angles, who);
 }
 
 void H9Unlag_CmdStart(CBasePlayer* p, const usercmd_s* cmd)
@@ -215,7 +219,7 @@ H9Unlag::H9Unlag(CBasePlayer* shooter, const Vector& src, const Vector& end)
 		const float radius = half.Length() + 48.0f; // (hitboxes reach past the box)
 		const h9unlag::Drawn drawn = DrawnAs(e);
 		Vector origin, angles;
-		if (!h9unlag::Shown(s_track[t], drawn, s_clock - ago, s_clock - ago - said.news, said.lerp, origin, angles))
+		if (!h9unlag::Shown(s_track[t], drawn, s_clock - ago, s_clock - ago - said.news, said.lerp, origin, angles, shooter->entindex() & (h9unlag::kViewers - 1)))
 			continue;
 		if (drawn == h9unlag::PLAYER)
 			angles = e->v.angles; // (which way a player's body turns is the game's to know)

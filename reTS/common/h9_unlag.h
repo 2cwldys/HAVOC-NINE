@@ -11,8 +11,9 @@
 
 namespace h9unlag
 {
-const int kKeys = 64;
-const float kApart = 0.012f; // seconds between two keys that are kept
+const int kKeys = 96;
+const int kViewers = 128;
+const float kApart = 0.008f; // seconds between two keys that are kept: a key for every frame of a server of 100, whoever's packet went in it
 const float kJump = 100.0f;  // units between two packets: the engine takes it for a teleport (sv_maxvelocity 2000 / 20) and draws nothing between
 const float kVehJump = 400.0f; // the same of a vehicle (h9veh::TRACK_JUMP)
 const float kGone = 0.5f;    // not sent for so long before the picture: he was not in it
@@ -22,6 +23,9 @@ struct Key
 	float t;    // the time the client draws it by: the entity's animtime; a vehicle's is the packet's
 	float sent; // the server's clock in the packet
 	float o[3], a[3]; // origin, angles
+	unsigned who[kViewers / 32]; // whose packets had it: with another cl_updaterate he passed over a soldier's step that others got, and drew from the one before
+
+	bool Told(int viewer) const { return (who[viewer / 32] >> (viewer % 32) & 1) != 0; }
 };
 
 // What was sent of one thing, the oldest overwritten.
@@ -31,22 +35,40 @@ struct Track
 	int n = 0;      // keys held
 	int head = 0;   // where the next goes
 	float seen = 0; // the last packet it was in, whether or not that was a new key
+	float told[kViewers] = {}; // the last of each viewer's
 
 	const Key& Back(int i) const { return k[(head - 1 - i + 2 * kKeys) % kKeys]; } // 0 the newest
 	Key& Last() { return k[(head - 1 + kKeys) % kKeys]; }
 };
 
-// The packet of the clock `sent` has it at `o`, by the time `t`. As in the client, a state with the time of the one before is no new place.
-inline bool Record(Track& r, float sent, float t, const float* o, const float* a)
+// The last key was in `viewer`'s packet of the clock `sent` too.
+inline void Tell(Track& r, float sent, int viewer)
+{
+	r.Last().who[viewer / 32] |= 1u << (viewer % 32);
+	r.told[viewer] = sent;
+}
+
+// `viewer`'s packet of the clock `sent` has it at `o`, by the time `t`. As in the client, a state with the time of the one before is no new place.
+inline bool Record(Track& r, float sent, float t, const float* o, const float* a, int viewer = 0)
 {
 	if (r.n > 0 && sent < r.seen - 1)
 		r.n = r.head = 0; // a clock begun anew
+	if (r.n == 0)
+		for (float& f : r.told)
+			f = -1000;
 	r.seen = sent;
 	if (r.n > 0 && t < r.Back(0).t + 0.0015f)
+	{
+		Tell(r, sent, viewer);
 		return false;
-	if (r.n > 1 && r.Back(0).t - r.Back(1).t < kApart)
-		r.head = (r.head - 1 + kKeys) % kKeys, r.n--; // too near the one before: this one in its place
+	}
+	const bool near = r.n > 1 && r.Back(0).t - r.Back(1).t < kApart;
+	if (near)
+		r.head = (r.head - 1 + kKeys) % kKeys, r.n--; // too near the one before: this one in its place, for those who got that one too
 	Key& k = r.k[r.head];
+	if (!near)
+		for (unsigned& w : k.who)
+			w = 0;
 	k.t = t;
 	k.sent = sent;
 	for (int i = 0; i < 3; i++)
@@ -54,6 +76,7 @@ inline bool Record(Track& r, float sent, float t, const float* o, const float* a
 	r.head = (r.head + 1) % kKeys;
 	if (r.n < kKeys)
 		r.n++;
+	Tell(r, sent, viewer);
 	return true;
 }
 
@@ -75,18 +98,27 @@ inline float Late(Drawn drawn, float lerp)
 }
 
 // Where the picture of the moment `m` had it, drawn by the packets up to the clock `news`. `lerp`: the shooter's ex_interp (the command's lerp_msec,
-// seconds). False: it was not in the picture.
-inline bool Shown(const Track& r, Drawn drawn, float m, float news, float lerp, float* o, float* a)
+// seconds). `viewer`: whose picture; by what was in his packets alone. False: it was not in the picture.
+inline bool Shown(const Track& r, Drawn drawn, float m, float news, float lerp, float* o, float* a, int viewer = 0)
 {
-	if (r.n == 0 || m - r.seen > kGone)
+	if (r.n == 0 || m - r.told[viewer] > kGone)
 		return false;
-	int i = 0;
-	while (i < r.n - 1 && r.Back(i).sent > news + 0.003f) // (the command has both in whole milliseconds)
-		i++;
+	// the key he got before the i-th; i itself where there is none
+	auto older = [&r, viewer](int i) {
+		for (int j = i + 1; j < r.n; j++)
+			if (r.Back(j).Told(viewer))
+				return j;
+		return i;
+	};
+	int i = older(-1);
+	if (i < 0)
+		return false;
+	for (int j; r.Back(i).sent > news + 0.003f && (j = older(i)) != i;) // (the command has both in whole milliseconds)
+		i = j;
 	const float jump = drawn == VEHICLE ? kVehJump : kJump;
 	// the key before the i-th; the i-th itself where there is none or it was put here from afar
-	auto before = [&r, jump](int i) -> const Key& {
-		const Key &k = r.Back(i), &p = i + 1 < r.n ? r.Back(i + 1) : k;
+	auto before = [&r, jump, older](int i) -> const Key& {
+		const Key &k = r.Back(i), &p = r.Back(older(i));
 		const float x = k.o[0] - p.o[0], y = k.o[1] - p.o[1], z = k.o[2] - p.o[2];
 		return x * x + y * y + z * z > jump * jump ? k : p;
 	};
@@ -103,7 +135,7 @@ inline bool Shown(const Track& r, Drawn drawn, float m, float news, float lerp, 
 		const float t = m - Late(drawn, lerp);
 		while (from != to && t <= from->t)
 		{
-			const Key* const next = &before(++i);
+			const Key* const next = &before(i = older(i));
 			to = from;
 			from = next;
 		}

@@ -152,6 +152,48 @@ int main()
 			Expect(Shown(car, VEHICLE, m, m - age, 0.1f, p, q) && Is(p[0], History(gp, 99, 0.1f, false, m), 1), "late news: a vehicle");
 		}
 	}
+	{
+		// two people at once, one with every packet of the frame and one with 12 a second: who passed over a step is drawn from the one before it
+		Track walks, player, car;
+		std::vector<Packet> w[2], pl[2], c[2];
+		float next = 0;
+		int passed = 0;
+		for (int i = 1000; i < 3000; i++)
+		{
+			const float t = i * 0.01f, step = floorf(i * 0.1f) * 0.1f;
+			for (int who = 0; who < 2; who++)
+			{
+				if (who == 1 && t < next)
+					continue;
+				if (who == 1)
+					next = t + 0.082f + i % 7 * 0.01f;
+				o[0] = Way(step), Record(walks, t, step, o, a, who * 40), w[who].push_back({t, step, o[0], 0});
+				o[0] = Way(t), Record(player, t, t, o, a, who * 40), Record(car, t, t, o, a, who * 40), pl[who].push_back({t, t, o[0], 0}), c[who].push_back({t, t, o[0], 0});
+			}
+			if (t < 11)
+				continue;
+			const size_t n = w[1].size();
+			if (w[1][n - 1].anim - w[1][n - 2].anim > 0.15f)
+				passed++;
+			for (int who = 0; who < 2; who++)
+				for (float back = 0; back < 0.45f; back += 0.09f)
+				{
+					const float m = t - back;
+					float news = 0;
+					for (const Packet& k : w[who])
+						if (k.sent <= m + 0.003f)
+							news = k.sent;
+					Expect(Shown(walks, GLIDES, m, news, 0.1f, p, q, who * 40) && Is(p[0], Steps(w[who], news, m), 1), "each by his own packets: a soldier");
+					Expect(Shown(player, PLAYER, m, news, 0.1f, p, q, who * 40) && Is(p[0], History(pl[who], news, 0.1f, true, m), 1), "each by his own packets: a player");
+					Expect(Shown(car, VEHICLE, m, news, 0.1f, p, q, who * 40) && Is(p[0], History(c[who], news, 0.1f, false, m), 1), "each by his own packets: a vehicle");
+				}
+		}
+		Expect(passed > 50, "(steps were passed over)");
+		Expect(!Shown(walks, GLIDES, 29.9f, 29.9f, 0.1f, p, q, 3), "a third, who was sent nothing of it");
+		for (int i = 3000; i < 3100; i++)
+			Record(walks, i * 0.01f, i * 0.01f, o, a, 0);
+		Expect(Shown(walks, GLIDES, 30.9f, 30.9f, 0.1f, p, q, 0) && !Shown(walks, GLIDES, 30.9f, 30.9f, 0.1f, p, q, 40), "out of one's sight, in the other's");
+	}
 	Expect(NewsOfCmd(0) == 0 && NewsOfCmd(1024) == 0 && NewsOfCmd(-3000) == 0 && NewsOfCmd(NewsToCmd(5)) == 1, "no word about the news, or a seat's aim there");
 	float ago = -1;
 	for (float clock = 0.3f; clock < 5000; clock = clock * 1.37f + 0.111f)

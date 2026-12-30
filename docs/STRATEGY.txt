@@ -2862,8 +2862,10 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * What a person sees is late: by his connection, by the time between two packets, and by the tenth of a second players and vehicles are drawn
     behind (ex_interp). At a run that is 25 to 115 units, at a jeep's speed 60 to 210. The engine makes up for it for players alone.
   * On h9_st_ maps each command of a person on foot carries the moment of the server's clock his last picture showed (usercmd_t::
-    impact_position[1]) and how old its newest packet was ([2]). The server keeps what it sent of everybody and when, draws the picture again by
-    the client's own rules, and stands whoever is near the round's way there for the trace alone: soldiers, mutants, vehicles, players.
+    impact_position[1]) and how old its newest packet was ([2]). The server keeps what it sent of everybody, when and to whom, draws the picture
+    again by the client's own rules, and stands whoever is near the round's way there for the trace alone: soldiers, mutants, vehicles, players.
+    To whom matters with more than one person on: at cl_updaterate 20 one passes over a soldier's step now and then that another's packet had,
+    and his game draws from the step before it.
   * Not made up for: bots' rounds (they see the server's own places), rounds from a seat by that word (his ping is taken), things thrown and
     rockets, the way a player's body turns (his place alone goes back).
   * One who is already behind cover can be hit for as long as the shooter still saw him: st_unlag_max and ex_interp's 0.1 at the very most.
@@ -2875,6 +2877,12 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
       bot          3.2  (38)      2.7  (65)      2.7  (90)      2.7 (117)      2.8  (71)
       jeep         0.3  (69)      0.3 (117)      0.3 (163)      0.3 (211)      0.3 (128)
 
+  * Two people at once, cl_updaterate 20 and 60, the engine's compensation on as well (it moves the players alone, before; st_unlag puts everybody
+    back where the engine had him): the first's soldiers are under 0.5 to 1.0 up to 150 ms each way, his bots under 2.8, his vehicles 0.3. With
+    2 of 100 packets lost 2.5, 3.1 and 0.4, with 5 of 100 7 to 12, 2.7 and 0.8: a packet that was sent and lost the server takes for one he got.
+  * It fails where the picture is older than st_unlag_max. That happens to a client that draws fewer frames a second than it is sent packets: a
+    packet too big for one datagram comes in pieces, and the engine (NET_GetLong) stops reading for that frame at each piece but the last. At
+    cl_updaterate 60 and 25 frames a second the picture was whole seconds behind and did not recover while the frames stayed so few.
   * Rounds of the Halcyon, aimed at the middle of what the client drew, from 900 units (the jeep 1300), st_unlag changed after each round: hits
     of 48, st_unlag 1 and 0:
 
