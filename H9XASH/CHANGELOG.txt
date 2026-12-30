@@ -4,6 +4,17 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.76b (2026-12-29)
 ------------------------
+  2026-12-29  6fdc0868c  Web client: built again with st_unlag
+  2026-12-29  b7da7581b  client.dll and mp.dll built with st_unlag
+  2026-12-29  aa4222b13  Strategy: a player is put back turned as the shooter saw him (st_unlag)
+  2026-12-29  507e23e56  Vehicles: a host sees the others' a tenth of a second behind, as everybody does
+  2026-12-29  4f5f50e68  Strategy: presets, CVARS.md and commands.cfg with st_unlag
+  2026-12-29  8b9211b8a  Strategy: st_unlag_max 0.4
+  2026-12-29  1af992f67  Strategy: st_unlag keeps for each person what his own packets had
+  2026-12-29  c2104e36f  Strategy: a person's round meets exactly what his picture showed (st_unlag)
+  2026-12-29  91d571ac4  Strategy: lag compensation for AI soldiers, vehicles and players (st_unlag), first form
+  2026-12-29  9cde62596  Web client: built again for 1.76b
+  2026-12-29  156a8b322  Patch notes and changelog of 1.76b: the update question
   2026-12-29  7e1fce041  Update question: an update that comes out during play is offered at once
   2026-12-29  183136273  Version 1.76b: the game libraries, the menu and the notes
   2026-12-29  ab1d179fa  CVARS.md lists the bots' settings and the four it had missed

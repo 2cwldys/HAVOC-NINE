@@ -127,9 +127,15 @@
    "id": 25,
    "section": "Fixes",
    "text": "A hit by certain map objects no longer stops the server."
+  },
+  {
+   "id": 26,
+   "section": "Fixes",
+   "text": "Strategy: your shots hit soldiers, mutants, vehicles and players where your screen shows them, even with a high ping. Before, a running soldier was missed though the aim was right. st_unlag 0 on the server turns it off."
   }
  ],
  "commits": {
+  "1115536326": 18,
   "6688e8d314": 3,
   "c8ee2b140f": 12,
   "e5fb7ce3b8": 1,
@@ -229,7 +235,6 @@
   "50941a2316": 18,
   "62d9233590": 3,
   "7c9f375e35": 12,
-  "1115536326": 18,
   "68c5e997b9": 1,
   "771d960bfd": 12,
   "f257e7e918": 18,
@@ -368,6 +373,16 @@
   "bfbddbf281": 0,
   "5e97d9584c": 20,
   "e8f04124a8": 0,
-  "30c5a24fd0": 0
+  "30c5a24fd0": 0,
+  "3ccc59221b": 26,
+  "0cc80945a7": 26,
+  "12dffdded0": 26,
+  "f2592f4820": 26,
+  "5df0d77e7e": 26,
+  "aa922917c7": 26,
+  "5ba4173be0": 0,
+  "50aeac7047": 0,
+  "ca9434f3f2": 0,
+  "2367c68768": 0
  }
 }
