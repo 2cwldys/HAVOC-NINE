@@ -1108,6 +1108,7 @@ void ParmsChangeLevel()
 //
 // GLOBALS ASSUMED SET:  g_ulFrameCount
 //
+void H9Unlag_Frame(); // h9_unlag.cpp
 void H9ShipTrip_Frame(); // h9_shiptrip.cpp: does nothing unless h9_ship_devtrip is 1
 
 void StartFrame()
@@ -1116,6 +1117,7 @@ void StartFrame()
 	H9CtxAnim_Frame();
 	H9Shielding_Frame();
 	H9TowerMan_Frame(); // H9 Strategy: the men at the MG Towers' guns (h9_towerman.cpp)
+	H9Unlag_Frame(); // H9 Strategy: where everybody is, for a person's shots
 	H9Gore_Frame(); // H9: whether the games show ragdolls (h9_gore.cpp, h9_ragdoll)
 	if (g_pGameRules)
 		g_pGameRules->Think();
@@ -2331,6 +2333,8 @@ void CmdStart(const edict_t* player, const struct usercmd_s* cmd, unsigned int r
 	H9Blade_CmdStart(pl, cmd); // H9: the direction he asks for (h9_blade.cpp)
 	void H9BotTorch_CmdStart(CBasePlayer*, usercmd_s*); // h9_bottorch.cpp
 	H9BotTorch_CmdStart(pl, const_cast<usercmd_s*>(cmd)); // H9 Strategy: a bot at work turns to it, the torch in its hands
+	void H9Unlag_CmdStart(CBasePlayer*, const usercmd_s*); // h9_unlag.cpp
+	H9Unlag_CmdStart(pl, cmd); // H9 Strategy: the moment his picture showed
 	H9Vehicle_CmdStart(player, cmd); // H9 Strategy: a driver's command steps his vehicle, by its own length (h9_vehicle.cpp)
 }
 

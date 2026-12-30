@@ -4846,6 +4846,8 @@ countdown.
   st_move_crouch               0.75   times an army gun's cone, kick and growth, crouched and still   live
   st_move_prone                0.55   the same, lying                                                 live
   st_reach                     1      sniper rifles carry 32768 units, rifles 16384; 0: TS's 8192 (10.2m)             live
+  st_unlag                     1      a person's rounds meet what his screen showed; 0: the engine's way              live
+  st_unlag_max                 0.5    at most so many seconds back                                                    live
   st_hitmark                   1      a person's hits on the enemy are told to his game (10.2c)       live
   st_callouts                  1      the side's voice tells its persons what matters (15.12)         live
   st_zone_spawns               1      1: an AI commander's bots may come back at a held zone (3.8);      live

@@ -88,6 +88,8 @@ target_sources(hl PRIVATE
 	h9_parachute.cpp
 	h9_soldier.cpp
 	h9_towerman.cpp
+	h9_unlag.cpp
+	h9_unlag.h
 	h9_towerman.h
 	h9_usehint.cpp
 	h9_parachute.h

@@ -1012,6 +1012,13 @@ add_executable(reach_test EXCLUDE_FROM_ALL
 	../common/h9_reach.h)
 set_target_properties(reach_test PROPERTIES CXX_STANDARD 17)
 
+# Where a soldier or a vehicle was a moment ago (common/h9_unlag.h).
+#   cmake --build <dir> --target unlag_test --config Release, then run unlag_test
+add_executable(unlag_test EXCLUDE_FROM_ALL
+	tests/unlag_test.cpp
+	../common/h9_unlag.h)
+set_target_properties(unlag_test PROPERTIES CXX_STANDARD 17)
+
 # How the army guns move in the hands (h9_gunmotion.h): the same at any frame rate, small, back to rest, all but still while aimed.
 #   cmake --build <dir> --target gunmotion_test --config Release, then run gunmotion_test
 add_executable(gunmotion_test EXCLUDE_FROM_ALL
