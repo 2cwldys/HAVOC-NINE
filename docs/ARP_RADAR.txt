@@ -35,7 +35,7 @@ FOR A SERVER (configs\arp\arp.cfg; all live)
 
 THE PICTURES (gfx\overviews, made by tools\radar_maker)
   <map>.spr and <map>.txt          the map's one picture and where it lies. Strategy's radar uses the same
-  <map>_l0.spr, <map>_l1.spr ...   one picture for each level, 0 the lowest, at most 8
+  <map>_l0.spr, <map>_l1.spr ...   one picture for each level, 0 the lowest, at most 32
   <map>.lvl                        which level a spot belongs to
   h9radar.py make <map>.bsp --install --floors    makes all of them. A map without a .lvl shows its one picture, a map without a picture a dark disc with
   everybody on it. A map changed by more than a detail needs them made again. tools\radar_maker\AGENTS.md tells how the levels are found and how to check them.

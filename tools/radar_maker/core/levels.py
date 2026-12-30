@@ -30,7 +30,7 @@ import numpy as np
 
 from core import raster
 
-MOST = 8              # levels at most: one sprite each, and what the game reads
+MOST = 32             # levels at most: one sprite each, and what the game reads (h9_arpradar_calc.h LEVELS_MAX)
 SAME = 96             # floors of one cell closer than this are one
 SLAB = 64
 ALIKE = 160           # groups with no way between them are one level when their mean heights differ by less

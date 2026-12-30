@@ -27,7 +27,7 @@ OPTIONS
     --interiors           the cutaway (the default for a .bsp): the highest floor players reach under a roof, walls as dark lines,
                           roofs as a light veil with their edges
     --roofs               the map as from the sky
-    --floors              also one picture per level, 0 the lowest, at most 8: <map>_l0.spr, _l1.spr ... with <map>.lvl for the
+    --floors              also one picture per level, 0 the lowest, at most 32: <map>_l0.spr, _l1.spr ... with <map>.lvl for the
                           game, <map>_level0.png, _level1.png ... to look at
     --level <n>           the sprite shows level n instead of the cutaway
     --edge <units>        half the square's side (default: the map's extent and a margin)
