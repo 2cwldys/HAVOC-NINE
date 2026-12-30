@@ -64,7 +64,7 @@
 
 new const g_EndWord[][] = {"", "arp_h9_claim 0", "gone", "the siege is over", "died", "let go", "restrained", "out of reach", "changed team", "full"}
 
-new g_BodyModel[] = "models/player/Invisible/invisible.mdl"
+new g_BodyModel[] = "models/player/Invisible/Invisible.mdl"
 new g_PropModel[] = "models/tsm_uplink.mdl"
 new g_RingModel[] = "sprites/h9_claim_ring.spr"
 new g_Handler[] = "ClaimUse"

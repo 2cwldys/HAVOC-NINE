@@ -328,7 +328,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
 
   Bank Teller (bank): Withdraw/Deposit (say /withdraw <amount> or /deposit <amount> facing him, or /withdraw with a Debit Card anywhere),
   Buy ATM Card $10, Buy Debit Card $100. ATM Droid (atm): needs an ATM Card in /items; withdraws or deposits $10 to $1000.
-  Bank Terminal (bank) is that teller with no body: its model is the invisible one (models/player/Invisible/invisible.mdl), so there is nothing to see, only a name and a plaque to look at; it stands before the screen
+  Bank Terminal (bank) is that teller with no body: its model is the invisible one (models/player/Invisible/Invisible.mdl), so there is nothing to see, only a name and a plaque to look at; it stands before the screen
   of a BANK kiosk, under the floating BANK sign (section 6).
 
   The recruiting offices (MSR Recruiting Office, Insurrection Recruiting Office; the hive only) sell their members, besides the job, Writ of Cassus Belli $100000, Faction Turret $10000, Faction Transporter $5000 (one pad), Combat Shielding (Green) $20000: paid from the wallet, then the bank.
@@ -586,7 +586,7 @@ ARP CONTENT ON HAVOC 9 -- the jobs, items, shops and NPCs of h9_tsrp_hive and h9
   item list); buy "Item_Name price" has him buy the item for that price (arp_h9_shopbuy; the item's full name; it may be an item he does not sell); heal "price" is a doctor's; addgun "Gun_Name price 0|1|2" is a gun shop's; property "<internal name>" is the property a shop or a gun shop earns its share of every sale for (section 6):
   ARP_NPCs reads ANY line that holds the word property as that line (unless it holds name, type, model, angle, origin, sell, heal, addgun or zone, which win), so no other line of the block may hold the
   word, and the property's name must hold none of those nine words.
-  A terminal with nothing to see (a Bank Terminal) is an NPC of type bank whose model is models/player/Invisible/invisible.mdl: its box is still 32 by 32 by 72, so it stops a player and the crosshair finds it
+  A terminal with nothing to see (a Bank Terminal) is an NPC of type bank whose model is models/player/Invisible/Invisible.mdl: its box is still 32 by 32 by 72, so it stops a player and the crosshair finds it
   (a bank's name must hold the word bank).
   A new KIND of item (a Ministry ID, a ration pack) needs a plugin: ARP_RegisterItem in ARP_Items.sma or one of its siblings, with a
   handler. A shop can only stock what is registered.

@@ -93,7 +93,7 @@ new const g_Each[] = {100,500,1000}               // and of the bonus, each
 new const g_KindName[H9TR_KINDS][] = {"Sales tax","Stall tax","Pay tax"}
 new const g_KindWord[H9TR_KINDS][] = {"sales","stall","pay"}
 
-new g_BodyModel[] = "models/player/Invisible/invisible.mdl"
+new g_BodyModel[] = "models/player/Invisible/Invisible.mdl"
 new g_PropModel[] = "models/arp/treasury.mdl"
 new g_PropClass[] = "h9_treasury"
 new g_MenuName[] = "ARP_TreasuryMenu"

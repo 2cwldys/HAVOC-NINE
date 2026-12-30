@@ -8097,7 +8097,7 @@ public _ARP_RegisterNpc(Plugin,Params)
 	//entity_set_model(Ent,Model)
 	entity_set_model(Ent,Model)
 	entity_set_origin(Ent,Origin)
-	// H9: an invisible terminal (the bank kiosks, models/player/Invisible/invisible.mdl) is SOLID_NOT so players pass through it; the use key still
+	// H9: an invisible terminal (the bank kiosks, models/player/Invisible/Invisible.mdl) is SOLID_NOT so players pass through it; the use key still
 	// reaches it by distance in client_PreThink (the invisible-NPC loop), the same way a zone NPC is used.
 	// The solid type is set before the size: setting the size links the NPC into the world's collision lists, and an NPC
 	// linked while SOLID_NOT stays passable when drop_to_floor below finds no floor and does not link it again.
