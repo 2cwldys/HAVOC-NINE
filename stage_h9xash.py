@@ -128,7 +128,7 @@ SKIP_PATTERNS = [re.compile(p, re.IGNORECASE) for p in (
     r'\.bak($|[._-])', r'_resolved\.cfg$', r'^user_id\.ini', r'^device_id\.ini',
     r'^h9_presence.*\.(key|cfg\.bak.*)$', r'downloadstsm', r'\.(sq3|sqlite3?|db)(-journal|-wal|-shm)?$',
     # what a server writes about its own ships, prices, central characters and where each player logged off
-    r'^arp_h9_myships\.txt$', r'^h9_central_ships\.txt$', r'^h9_market_.*\.txt$', r'^arp_h9_central_last\.txt$', r'^arp_h9_spot\.txt$', r'^arp_h9_gate\.txt$')]
+    r'^arp_h9_myships\.txt$', r'^h9_central_ships\.txt$', r'^h9_market_.*\.txt$', r'^arp_h9_central_last\.txt$', r'^arp_h9_spot\.txt$', r'^arp_h9_gate\.txt$', r'^arp_h9_mech(_cd)?\.txt$')]
 
 # Files a new player gets from a stock source instead. 'at' is relative to H9XASH, 'sources' are the
 # candidates relative to the folder H9XASH sits in.
