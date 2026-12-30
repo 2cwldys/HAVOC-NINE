@@ -101,25 +101,31 @@
   {
    "id": 20,
    "section": "Fixes",
-   "text": "Strategy: vehicles no longer hold their crew at the base, and helicopters stand still on a hillside instead of sliding off."
+   "text": "Shots at players land where you see them again, even with a high ping: the server once more makes up for the delay. This had been missing since 1.75, in every mode."
   },
   {
    "id": 21,
    "section": "Fixes",
-   "text": "Strategy: gunners of tanks, gunships and anti-tank guns see over their own machine, their shots go where they look, and grenades work on the whole map."
+   "text": "Strategy: vehicles no longer hold their crew at the base, and helicopters stand still on a hillside instead of sliding off."
   },
   {
    "id": 22,
    "section": "Fixes",
-   "text": "Mech rockets pass through each other instead of blowing up at the muzzle."
+   "text": "Strategy: gunners of tanks, gunships and anti-tank guns see over their own machine, their shots go where they look, and grenades work on the whole map."
   },
   {
    "id": 23,
+   "section": "Fixes",
+   "text": "Mech rockets pass through each other instead of blowing up at the muzzle."
+  },
+  {
+   "id": 24,
    "section": "Fixes",
    "text": "A hit by certain map objects no longer stops the server."
   }
  ],
  "commits": {
+  "1115536326": 18,
   "6688e8d314": 3,
   "c8ee2b140f": 12,
   "e5fb7ce3b8": 1,
@@ -183,7 +189,7 @@
   "fe50314b01": 3,
   "1cd5b9ea85": 12,
   "45a29b303f": 0,
-  "7ccc984880": 20,
+  "7ccc984880": 21,
   "f00add8a31": 0,
   "d34924ebb8": 16,
   "d67492e6d6": 4,
@@ -196,9 +202,9 @@
   "f9631397ec": 0,
   "e6bf4ed1b7": 1,
   "0f17c3d5e7": 15,
-  "1f2f80cf6e": 23,
+  "1f2f80cf6e": 24,
   "8100937296": 1,
-  "28c1d47fe5": 23,
+  "28c1d47fe5": 24,
   "e1938e2aca": 18,
   "0a6afb1467": 18,
   "f80a77c8d5": 11,
@@ -219,7 +225,6 @@
   "50941a2316": 18,
   "62d9233590": 3,
   "7c9f375e35": 12,
-  "1115536326": 18,
   "68c5e997b9": 1,
   "771d960bfd": 12,
   "f257e7e918": 18,
@@ -267,11 +272,11 @@
   "e208b61c17": 9,
   "d81a781793": 0,
   "a2f6ba3935": 15,
-  "b49f33437a": 21,
+  "b49f33437a": 22,
   "e2339c6e9c": 3,
-  "48bc577e69": 21,
+  "48bc577e69": 22,
   "888c74f007": 12,
-  "8532eac620": 21,
+  "8532eac620": 22,
   "1a9d7f1889": 3,
   "c244e6ddb8": 12,
   "4217676f61": 0,
@@ -280,7 +285,7 @@
   "8bb4d98c94": 6,
   "fa7b18b98f": 0,
   "551a53df33": 15,
-  "85412e3ff9": 21,
+  "85412e3ff9": 22,
   "7e1a8097ea": 0,
   "9beec2fd05": 9,
   "380b109774": 0,
@@ -310,7 +315,7 @@
   "5adebcb0d5": 7,
   "39a6c5b054": 8,
   "868c194877": 0,
-  "47e64272a2": 21,
+  "47e64272a2": 22,
   "da944467dd": 0,
   "b7102a903c": 8,
   "6ea674268c": 0,
@@ -345,11 +350,15 @@
   "d1bfd7433e": 13,
   "23d61beba4": 0,
   "461935cdc1": 10,
-  "e12ea59e93": 22,
+  "e12ea59e93": 23,
   "eb82a042ea": 14,
   "951f649c0c": 0,
   "6acb3dcb00": 0,
   "cb893e1e5f": 0,
-  "c5572f476e": 19
+  "f36ec61bff": 20,
+  "35d2c3dec7": 20,
+  "c5572f476e": 19,
+  "c6591716f8": 0,
+  "dcd81bc6e7": 0
  }
 }

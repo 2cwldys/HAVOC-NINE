@@ -4184,3 +4184,4 @@ Verified: the engine's part, compiled out of the source: 26 cases of files there
 What changed: see row 140.
 - The owner asked for a player's choice in the controls: walk all the time and hold the walk key to run, off by default. The rule is client.dll's (`input.cpp`, `H9_Walks`): `cl_h9_alwayswalk` turns round what +speed does.
 - A menu whose client library has no such cvar shows the box empty, and ticking it does nothing.
+- It stands under Raw input. The page was full, so the header (`banner.SetCoord( 72, 22 )`) and the rows above it stand 50 higher than upstream's.

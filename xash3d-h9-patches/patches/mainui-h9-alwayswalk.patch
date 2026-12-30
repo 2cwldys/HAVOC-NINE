@@ -1,7 +1,7 @@
 diff --git a/menus/AdvancedControls.cpp b/menus/AdvancedControls.cpp
 --- a/menus/AdvancedControls.cpp
 +++ b/menus/AdvancedControls.cpp
-@@ -54,6 +54,7 @@ private:
+@@ -54,6 +54,7 @@
  	CMenuCheckBox	lookFilter;
  	CMenuCheckBox	autoaim;
  	CMenuCheckBox	rawinput;
@@ -9,7 +9,7 @@ diff --git a/menus/AdvancedControls.cpp b/menus/AdvancedControls.cpp
  	CMenuSlider	sensitivity;
  };
  
-@@ -90,6 +91,7 @@ void CAdvancedControls::GetConfig( )
+@@ -90,6 +91,7 @@
  
  	autoaim.LinkCvar( "sv_aim" );
  	rawinput.LinkCvar( "m_rawinput" );
@@ -17,7 +17,7 @@ diff --git a/menus/AdvancedControls.cpp b/menus/AdvancedControls.cpp
  	sensitivity.LinkCvar( "sensitivity" );
  
  	ToggleLookCheckboxes( false );
-@@ -130,6 +132,7 @@ void CAdvancedControls::SaveAndPopMenu()
+@@ -130,6 +132,7 @@
  		EngFuncs::CvarSetValue( "m_filter", lookFilter.bChecked );
  	autoaim.WriteCvar();
  	rawinput.WriteCvar();
@@ -25,19 +25,76 @@ diff --git a/menus/AdvancedControls.cpp b/menus/AdvancedControls.cpp
  	sensitivity.WriteCvar();
  
  	ToggleLookCheckboxes( true );
-@@ -186,6 +189,11 @@ void CAdvancedControls::_Init( void )
- 	rawinput.iFlags |= QMF_NOTIFY;
- 	rawinput.SetCoord( 72, 610 );
+@@ -145,6 +148,7 @@
+ void CAdvancedControls::_Init( void )
+ {
+ 	banner.SetPicture( ART_BANNER );
++	banner.SetCoord( 72, 22 );
  
-+	// H9: he walks by himself, and the walk key makes him run. Beside the first box: the column under it is full
+ 	done.szName = L( "Done" );
+ 	done.SetPicture( PC_DONE );
+@@ -153,38 +157,43 @@
+ 
+ 	crosshair.SetNameAndStatus( L( "Crosshair" ), L( "Enable the weapon aiming crosshair" ) );
+ 	crosshair.iFlags |= QMF_NOTIFY;
+-	crosshair.SetCoord( 72, 260 );
++	crosshair.SetCoord( 72, 210 );
+ 
+ 	invertMouse.SetNameAndStatus( L( "GameUI_ReverseMouse" ), L( "GameUI_ReverseMouseLabel" ) );
+ 	invertMouse.iFlags |= QMF_NOTIFY;
+ 	invertMouse.onChanged = VoidCb( &CAdvancedControls::PitchInvert );
+-	invertMouse.SetCoord( 72, 310 );
++	invertMouse.SetCoord( 72, 260 );
+ 
+ 	mouseLook.SetNameAndStatus( L( "GameUI_MouseLook" ), L( "GameUI_MouseLookLabel" ) );
+ 	mouseLook.iFlags |= QMF_NOTIFY;
+ 	SET_EVENT( mouseLook.onChanged,
+ 		((CAdvancedControls*)pSelf->Parent())->ToggleLookCheckboxes( true ) );
+-	mouseLook.SetCoord( 72, 360 );
++	mouseLook.SetCoord( 72, 310 );
+ 
+ 	lookSpring.SetNameAndStatus( L( "Look spring" ), L( "Causes the screen to 'spring' back to looking straight ahead when you move forward" ) );
+ 	lookSpring.iFlags |= QMF_NOTIFY;
+-	lookSpring.SetCoord( 72, 410 );
++	lookSpring.SetCoord( 72, 360 );
+ 
+ 	lookStrafe.SetNameAndStatus( L( "Look strafe" ), L( "In combination with your mouse look modifier, causes left-right movements to strafe instead of turn" ) );
+ 	lookStrafe.iFlags |= QMF_NOTIFY;
+-	lookStrafe.SetCoord( 72, 460 );
++	lookStrafe.SetCoord( 72, 410 );
+ 
+ 	lookFilter.SetNameAndStatus( L( "GameUI_MouseFilter" ), L( "GameUI_MouseFilterLabel" ) );
+ 	lookFilter.iFlags |= QMF_NOTIFY;
+-	lookFilter.SetCoord( 72, 510 );
++	lookFilter.SetCoord( 72, 460 );
+ 
+ 	autoaim.SetNameAndStatus( L( "GameUI_AutoAim" ), L( "GameUI_AutoaimLabel" ) );
+ 	autoaim.iFlags |= QMF_NOTIFY;
+-	autoaim.SetCoord( 72, 560 );
++	autoaim.SetCoord( 72, 510 );
+ 	
+ 	rawinput.SetNameAndStatus( L( "GameUI_RawInput" ), L( "GameUI_RawInputLabel" ) );
+ 	rawinput.iFlags |= QMF_NOTIFY;
+-	rawinput.SetCoord( 72, 610 );
++	rawinput.SetCoord( 72, 560 );
++
++	// H9: he walks by himself, and the walk key makes him run. The header and the rows stand a row higher, to make room for it
 +	alwaysWalk.SetNameAndStatus( L( "Always walk" ), L( "Walk all the time and hold the walk key (Shift) to run" ) );
 +	alwaysWalk.iFlags |= QMF_NOTIFY;
-+	alwaysWalk.SetCoord( 460, 260 );
-+
++	alwaysWalk.SetCoord( 72, 610 );
+ 
  	sensitivity.szName = L( "GameUI_MouseSensitivity" );
  	sensitivity.Setup( 0.0, 20.0f, 0.1 );
- 	sensitivity.SetCoord( 72, 690 );
-@@ -208,6 +216,7 @@ void CAdvancedControls::_Init( void )
+@@ -195,7 +204,7 @@
+ 	inputDev.iFlags |= QMF_NOTIFY;
+ 	if( CL_IsActive() && !EngFuncs::GetCvarFloat( "host_serverstate" ))
+ 		inputDev.SetGrayed( true );
+-	inputDev.SetCoord( 72, 210 );
++	inputDev.SetCoord( 72, 160 );
+ 
+ 	AddItem( banner );
+ 	AddItem( done );
+@@ -208,6 +217,7 @@
  	AddItem( lookFilter );
  	AddItem( autoaim );
  	AddItem( rawinput );

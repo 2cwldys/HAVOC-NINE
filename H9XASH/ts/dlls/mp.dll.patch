@@ -2092,3 +2092,8 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    with 0 where he stands, so since the name plates (a4ed911bd) no shot at a player was compensated, in any mode, but at one's own side in Strategy.
    BUILT 2026-12-29 (1750528 bytes): mp.dll SHA256 :
    77CE12D21DD05FC0A0838958CEC672D8EB47CF437AFCEBAFA744821AD6AA70C2.
+
+199. Built for 1.76b (2026-12-29; branch main)
+   Nothing new in it: the source of item 198, the lag compensation. The version details say 1.76b.
+   BUILT 2026-12-29 (1745920 bytes): mp.dll SHA256
+   C148FFCFF7D5E04B4EFFB1B1B6B2161620B15DD6EEFCF5E5609B35789EA153F8.

@@ -2,8 +2,242 @@ HAVOC 9 -- changes by build
 
 Newest first. Each line is one change: its date, its commit and what it did. Written from the project's git history by tools\changelog.mjs.
 
+Build 1.76b (2026-12-30)
+------------------------
+  2026-12-29  ab1d179fa  CVARS.md lists the bots' settings and the four it had missed
+  2026-12-29  3f7dbade4  Patch notes of 1.76b
+  2026-12-29  07b3dac9a  Always walk: a choice in the controls to walk and hold Shift to run
+  2026-12-29  d3138f2c7  client.dll and mp.dll built with the engine's lag compensation for players
+  2026-12-29  a21cb7a40  Players: the engine's lag compensation works again (sv_unlag)
+  2026-12-29  3d60177ae  Deploy: the server's code check no longer reports the downloads' index as changed
+  2026-12-29  08de31553  commands.cfg made again
+  2026-12-29  da484cdc4  Strategy: the binaries, plugins, presets and notes of squads, the VTOL gunship, the Quarrel and the side mark; st_veh_mg_men 0.45
+  2026-12-29  a87a1a92c  Strategy: a side mark on the soldiers
+  2026-12-29  2f98b7eec  The launcher's rockets pass through each other: on a slow server frame the guided one went off on the next at the muzzle; it turns by the frame's real length, and mp.dll tells st_aa that the lock was spent, for clips that never empty
+  2026-12-29  ec05e374a  S-4 Quarrel: aimed, the crosshair in the middle of its sight (from pictures of the game); its rockets leave from the right shoulder
+  2026-12-29  8f8329615  rcbot-patch README: CHANGE 67 is in src alone too
+  2026-12-29  21f398055  Flares dropped in time draw a missile after them (450 units and nearer: too late), and one lock guides one rocket of the launcher, for every aircraft
+  2026-12-29  3a4aaa150  STRATEGY.txt, COMMANDS.txt: the S-4 Quarrel
+  2026-12-29  101aa0afa  ts_matchmode, st_loadout: the S-4 Quarrel's hands and name
+  2026-12-29  fd51fd2ab  Strategy: weapon 41 in a man's hands is the S-4 Quarrel (h9_fieldgear), and attack2 aims it; a Mech and the light launcher keep theirs
+  2026-12-29  741f34b8d  S-4 Quarrel: its files in the game's folders, with the team hands
+  2026-12-29  2b68d97c4  S-4 Quarrel: the Strategy maps' own rocket launcher (model, animations, sounds, picture and what makes them)
+  2026-12-29  21146e362  RCBot: a follower off the waypoints does not walk back to one, and a bot lets go of a man beyond its gun's reach
+  2026-12-29  40a95f7e3  CVARS.md written anew (gen_cvar_index.py)
+  2026-12-29  b201751ee  rcbot-ts-armyguns.patch without CHANGE 64, which rcbot-ts-ways.patch holds
+  2026-12-29  de9967094  RCBot: a follower drops a path no order asked for or one that leads it away; st_party: the leader's order goes before a duty
+  2026-12-29  68eada920  The VTOL crew's left fists hold their levers a little lower, on the model's handle, where every player model's arm folds that far
+  2026-12-29  162799e9d  The base's own aircraft and buggies are not kept for the umpires of an AI match: the AI flies them there; the missiles a VTOL takes, measured, in the docs
+  2026-12-29  21b0a37e1  RCBot CHANGE 68: Strategy's bots hit a neutral defender's head when only that shows
+  2026-12-29  e8ef90eea  ORIGIN.txt: the entry numbered as the others
+  2026-12-29  cbecd0155  Notes: AMX Mod X's get_user_ip (source only), Apollo RP's weapon tables to 64, the binaries' SHA256 as the check reads them
+  2026-12-29  30fbf79c0  Strategy: the binaries, plugins and presets of the long shots, the movement (off), the vehicle fix and the darker guard
+  2026-12-29  10fb60270  RCBot: a follower gives up a path that no longer leads to its player, chases 700 at most, and keeps off its squad in a fight (rcbot_st_apart)
+  2026-12-29  cf405f781  st_party: player slots to 128 (the plugin stopped on servers with more than 32), the client's squad marks too
+  2026-12-29  c58bc8f35  Strategy: no vehicle holds its crew at the base; RCBot CHANGE 64
+  2026-12-29  1e2e4bd50  rcbot CHANGE 67: a bot in the VTOL gunship fires its nose cannon, or its rocket pods from the pilot's seat; the bot tests know the VTOL
+  2026-12-29  a21921a90  Strategy: the MSR's forearm guard is gunmetal with a smaller, dimmer light, to go with its soldiers
+  2026-12-29  cfd2cee81  st_party: the Squad card keeps its bot while it can take him; a bot that does not come to its leader gives its place up
+  2026-12-29  96fa9448f  The VTOL's crew reach their levers: the hand points moved where every player model's left arm gets to them (vehcrew_test)
+  2026-12-29  76e71490a  st_party: a leader comes back at one bot of his squad (st_party_back 2, the default), the "Squad" card; how people came back in the log
+  2026-12-29  148ec7283  Strategy: a person may come back beside his squad's leader
+  2026-12-29  3342fc36d  Strategy: the umpires of an AI match are in no squad
+  2026-12-29  22c16a517  Strategy: st_reach in the config and the documents, with its measurements
+  2026-12-29  96b771876  Strategy: a squad's leader sends it, and the squad sees itself on the map
+  2026-12-29  1ec28d684  Strategy: st_ai_retake in the preset, CVARS.md and commands.cfg; a comment back at its function
+  2026-12-29  5d84ce98c  STRATEGY.txt, COMMANDS.txt, ts_strategy.cfg: st_ai_retake is off and has not won the key zone back; the bases' tally, the way-finding fault
+  2026-12-29  3e0a81963  Strategy: a death closes the Loadout window, so the respawn cards and the wait are seen
+  2026-12-29  093335cae  the kill feed names an aircraft's shells and rockets after the aircraft, not Tank Cannon
+  2026-12-29  7318ad70e  a shell from an aircraft's own turning gun goes where its gunner looks (it was up to 11 degrees beside, by the machine's own speed), and a soldier at it leads his target
+  2026-12-29  7d98604e2  CVARS.md and commands.cfg: st_zone_spawns_people 1
+  2026-12-29  30f9ebeea  Strategy: people may come back at a zone their side holds (st_zone_spawns_people 1), seen in a game
+  2026-12-29  b3feb5a0f  Strategy: a squad's bots that st_seats has sent out of their leader's vehicle, or to a seat, stay his
+  2026-12-29  244bdf1ff  The Strategy preset has the new switches; CVARS.md and commands.cfg after them
+  2026-12-29  6b8206c49  Strategy: a squad's bots stay with their leader, take his vehicle's seats and shoot first at whom he shoots at
+  2026-12-29  dc00ec27a  CVARS.md and commands.cfg after the switch of st_zone_spawns_people
+  2026-12-29  2aa518467  Strategy: st_zone_spawns_people 0 in the configuration until a person is seen to come back at a zone
+  2026-12-29  385455c5e  Strategy: the players' squads (st_party), their rules, commands and the Team tab's page
+  2026-12-29  a13e8de97  h9_cmdui: a kept drawing is laid out again within a second, before its font picture can be given away
+  2026-12-29  ea2a1dcd8  Strategy: "You respawn at Zone D", without "the" before a zone's name
+  2026-12-29  95498060f  h9_stnote: no hint card under the match's summary
+  2026-12-29  3314800c1  Strategy: passengers stay in while a person drives (a vehicle's velocity is always 0: judged by its way)
+  2026-12-29  e22208d35  Strategy: st_zone_spawns_people in the mode's configuration, beside st_zone_spawns
+  2026-12-29  3e78fe8aa  st_guide: no hint cards for a man at a mounted gun
+  2026-12-29  cb63ebdc2  Strategy: the 12 s limit at the base sits on top of the waits for a gunner and riders; an AI driver goes on with his job when a person only rides with him
+  2026-12-29  ef924324f  Strategy HUD: the match's end finished, fewer draws, the kit menu at a mounted gun, the placement ghost
+  2026-12-29  3e1538462  Strategy: rifles, machine guns and sniper rifles reach past 8192 units (st_reach)
+  2026-12-29  6f8580764  Strategy: the AI passengers of a person's vehicle get out at a fight and at his word (T); a vehicle leaves the base 12 s after its driver got in; whom a wave puts at a zone stays there
+  2026-12-29  71a52ccfb  Strategy: people may come back at a held zone, by the bots' rule (st_zone_spawns_people)
+  2026-12-29  852f9e35e  Strategy: a blast is not halved when its trace lands on the legs (st_blast_legs)
+  2026-12-29  b22dd23a6  Docs: the mix's table is simulated; what the real client gave beside it
+  2026-12-29  347a4b321  Strategy's movement: the breath and the lying clock are sent to the client, and the clock is the same to the millisecond on both sides
+  2026-12-29  688ae10df  strategy AI: st_ai_retake (off): the key zone, when the enemy holds it, is retaken all together from the side's own nearest zone
+  2026-12-29  6b30d1437  The mix: the engine's own bound before the gain, a lower budget with the own gun's weight kept, the sentries' guns as guns; the Mauler's aimed place by the mean of its sway
+  2026-12-29  cf4eb78ed  Strategy, a mode of its own: the binaries, plugins and presets of the night's work
+  2026-12-29  47c140e12  Strategy blasts: short fire and thin grey smoke in place of TS's white glow (cl_h9_st_blast)
+  2026-12-29  1ddeb73d0  Strategy preset: the new settings; CVARS.md and commands.cfg made again
+  2026-12-29  97379eb23  the VTOL's gunner looks from under his gun, as the gunship's: his sight and the dash hid what is lower than 6 degrees
+  2026-12-29  45c7e808c  st_veh_mg_men 0.6: a vehicle's machine gun does a share of its damage to men (a man was dead in 0.7 s from 1200 units)
+  2026-12-29  4c608e4ca  the Anti-Tank Gun's gunner looks from before its sight: the sight's housing and the shield covered his crosshair
+  2026-12-29  bcea6629b  Strategy's movement: cvars in the configuration and the documents, two hints (sprint, lying down), the roll out of a hard landing
+  2026-12-29  bef42c39e  STRATEGY.txt: the guns' flash has been seen in the client
+  2026-12-29  13fc57a17  Strategy: explosions, blood, gore, broken glass, gun dust and smart rounds are drawn where they are past 4096 units from the map's middle: on most of Rustwater they were drawn thousands of units away
+  2026-12-29  8dd5a7222  ts_strategy: a comment back over the function it describes
+  2026-12-29  6b3759999  RCBot: bots sprint, crouch to fire and lie down where they are posted, and do no stunts with st_move 1 (CHANGE 59)
+  2026-12-29  31f802905  Strategy: the infantry's own movement (st_move): no stunts, a run and a sprint with breath, lying down, a steadier gun by the stance
+  2026-12-29  743120ec2  The artillery's driver looks over his windscreen plate: his own cab filled the view with the nose up a slope
+  2026-12-29  a71d237de  Strategy: the end of an army gun is looked for in all the parts of its model (the first is empty), so the flash is there at all; the guide says how it is
+  2026-12-29  b10da4218  Strategy: a frag goes off anywhere on the map: past 4096 units from the middle it only vanished when its fuse ran out
+  2026-12-29  020144a0b  Strategy: the kit menu left open is written again at the respawn and goes in a vehicle's seat; a building frame is see-through, not a white glare; a vote's strip and the match cluster stand alone, no match bar under or over them
+  2026-12-29  f4f08f24d  the gunship's gunner looks from under his gun, the man on the command truck's bed over its cab
+  2026-12-29  514a83506  Strategy: the muzzle flash of another man's army gun is at the end of that gun: an AI soldier's was at his waist, a player's at one length for every gun
+  2026-12-29  8eecb5286  the tank's gunner sees over his own turret: his eye stood 3.5 units over its roof, which filled the view from 12 degrees down
+  2026-12-29  1a7900390  strategy AI: of several ways of as many steps it takes the one nearest the goal, not the first in the net's order
+  2026-12-29  e5ee22d55  docs: the matches of round 2, and that the north base won 10 of 11
+  2026-12-29  f0bf23c94  the VTOL's two seats in the seat and menu tables
+  2026-12-29  e2a2952e2  the VTOL gunship at the Helipad after Gunship Armament, one a side (st_vtol 1): plugins, settings and docs
+  2026-12-29  5ae864068  Strategy: an AI soldier's muzzle flash is on the screen in the frame its round is seen, at any frame rate
+  2026-12-29  fc18351bf  strategy AI: it looks wider for a flat place for the forward barracks in a zone
+  2026-12-29  1f8a75cc5  the VTOL gunship flies: two fans that tilt with its nose and speed, wings that carry it, rocket pods and a nose cannon
+  2026-12-29  dc1eeb483  STRATEGY.txt: sixteen more models have English bone names, not eighteen
+  2026-12-29  5884956ef  Strategy: the VTOL gunship's model, its own design: two tilting ducted fans, pilot and gunner in tandem
+  2026-12-29  fc766413d  Strategy: a gun sits in the hand of a body whose bones have English names (the zone defenders'); the flash at the muzzle in place of the glow at the waist
+  2026-12-29  21bd7206a  Strategy: a light rocket does its whole damage to the vehicle it strikes, 500; a Heavy spawns with two spare
+  2026-12-29  153e83029  Strategy preset: the vehicles' settings
+  2026-12-29  d710a55a7  Strategy HUD: quads as quads, a corner's colour and place told only where they change, the radar's letters by runs
+  2026-12-29  04082fc90  strategy AI: its forward barracks may stand in any of its zones, not only behind the one nearest as the crow flies
+  2026-12-29  662106f92  Bots: after a first failure the attack goes at the same contested zone again (st_ai_tempo)
+  2026-12-29  809cf2073  strategy: st_barracks_zones, a barracks may stand in a zone its side holds, and the AI's forward barracks goes there (Rustwater)
+  2026-12-29  f6ada4b85  Strategy: own names and pictures for the frag, sword and knife, weapon pictures in the kill feed; soldiers' guns flash at the muzzle; the army guns move in the hands (cl_h9_st_gunsway); a slim stock on the carried Monsoon and Mauler
+  2026-12-29  ecb5a52a1  Master server bot: the release post links to its malware scan
+  2026-12-29  a2fdb5b7e  ts_matchmode: its two copies
+  2026-12-29  82d6008b8  Strategy HUD: the radar in one draw, one speed of battle, the AI soldiers he kills in the feed, nothing to come back to after the match
+  2026-12-29  58f98c021  strategy AI: an assault never gathers at home
+  2026-12-29  0a7889db0  Aiming: the Monsoon's and the Mauler's places by halcyon's measure; the mix: a frag that lands near is heard
+  2026-12-29  a61c6008e  Strategy preset: tonight's settings (tickets, goals, hints, aiming, callouts, our guns for the defenders)
+  2026-12-29  ab52ff076  Artillery: a bot at the gun does not lower the legs under a person who drives
+  2026-12-29  d0b210c5f  strategy AI: an assault gathers where most of its men are, for a minute and a quarter, and then goes
+  2026-12-29  35b33b065  Strategy: E gets a player off an MG Tower's gun (it did nothing: he was held there), his gun back in his hands; its keys under its own name; no third notice on top of two alerts
+  2026-12-29  2e179ab85  Strategy: a plain soldier has two notices at most, and his goal's marker stands beside them, never behind
+  2026-12-29  053c876c4  Strategy's own frag, sword and knife (h9_fieldgear): models in the look of the army guns, the frag's pin, lever and bounce
+  2026-12-29  f22dcd76f  Bots: an APC stops short of a zone it attacks (st_ai_tempo)
+  2026-12-29  881189f0b  Vehicle AI gunners: machine guns shoot at men from 2000 units at most, not 3500 (st_veh_ai_men_reach)
+  2026-12-29  2fa49e3f3  Strategy: a building's fall, a zone taken, lost and being taken, and the last tickets have their own sounds (match_sounds.py; st_zone_sounds, st_ticket_tick)
+  2026-12-29  60b09bf7a  Strategy: the mix (cl_h9_st_mix): the loud sounds share a budget, the radio gets room, steps stand out; mix_scenes.py measures what a player hears
+  2026-12-29  61b4d262e  Bots: a failed attack on a zone goes on to the next target without walking back (st_ai_tempo)
+  2026-12-29  263186ecb  Breaker and Jackal: the stock's inside is solid, for the near plane cuts it open when they are aimed
+  2026-12-29  e81dec87b  strategy: AI soldiers and zone defenders carry the army guns
+  2026-12-29  2028b8663  strategy kits: H9's own gun first in every class and slot, at most two of TS's after it; bots carry H9's guns alone; saved kits v3
+  2026-12-29  d88f0f6e0  strategy AI: an assault gathers on its own ground, before its foremost zone, and walks on to the enemy's base however long that takes
+  2026-12-29  ea0020d67  Strategy: no flash in the scope while it comes up either
+  2026-12-29  929585370  Aiming: the Jackal's and the Breaker's places, set from pictures of the real client
+  2026-12-29  73260b14a  Bots: every man of an attack that goes straight in belongs to it at once
+  2026-12-29  742a075b2  Artillery: a person at the wheel who holds W or S packs it up (st_arty_drive_pack)
+  2026-12-29  f00faa0a0  Strategy: a person has his gun at once at his first spawn, no "Welcome" line in the battle (st_info_lines); one line, not two, in a zone's ring, said from his side; the respawn cards tell two barracks apart; the next lobby waits for the map vote
+  2026-12-29  1e9c0d928  Bots: an attack gathers for the walk from its foremost place, not from the base (st_ai_tempo)
+  2026-12-29  b3866611e  Bots: most fight on foot (one of five in seats, riders out before the fight) with st_ai_tempo
+  2026-12-29  6df30b5ac  Strategy: the army guns' aimed flash is fainter rather than hidden behind the gun, and clear of the crosshair too
+  2026-12-29  30633b9ca  Bots: shorter waits with st_ai_tempo, the vanguard leaves in the first half minute
+  2026-12-29  f1f11f0e8  strategy: level on zones with the key one counted, its holder still leads by one: 4 zones to 3 and the key one stood still for 17 minutes
+  2026-12-29  965c93a2d  Strategy: the army guns' own muzzle flash has a size on the screen, clear of the crosshair, half as wide aimed, none through a scope
+  2026-12-29  0e4ecdaf4  Bots: the two-side form test's wording in the vanguard rules
+  2026-12-29  a0f78d0dd  Aiming: places of the guns set from pictures of the game, the aim waits for a bash and a draw to end, and comes again at once after a release
+  2026-12-29  73c3ac4be  strategy AI: an assault gathers outside the enemy's base and waits as long as the walk there takes
+  2026-12-29  aaead666d  Strategy: the keys of the seat he changes to are told too
+  2026-12-29  0bcac4397  Bots come back at held zones and keep the fight going: st_zone_spawns, st_ai_tempo (vanguard, no gathering for free ground, help for a person under fire)
+  2026-12-29  b7e6cc88c  Strategy: a vehicle's menu goes when he has taken a seat
+  2026-12-29  84eac8af0  Strategy: no line for each hit over the health panel (cl_h9_st_hitlines brings them back), the event log clear of it; a seat's keys go as he leaves it, and the artillery's gunner is told his own
+  2026-12-29  483cd5bf2  Strategy: the Loadout window the countdown opens goes as the match runs, unless the player is choosing in it
+  2026-12-29  4bccf143b  strategy AI: an assault that looks for the enemy's base goes there, whatever else of his it knows
+  2026-12-29  835c5f277  docs: what a VTOL gunship would need
+  2026-12-29  2b3bc2fe5  strategy: 4 tickets a player, and the AI looks for its chance at the enemy's base every ten seconds
+  2026-12-29  f3163a2f1  Strategy: Enter while waiting on a side no longer brings TS's own team menu, which took every key and stayed; without a side it asks for ours
+  2026-12-29  b5d73a357  Strategy vehicles: one buggy a side kept for people, on top of the pool
+  2026-12-29  e940039d8  RCBot CHANGE 58: what nine matches measured
+  2026-12-29  a925a6188  strategy AI: the assault asks for ten men, not fourteen, and says why it waits
+  2026-12-29  9b74d03be  amxx: engine strings copied into buffers too small for them (tsx's address, get_user_ip), and the note
+  2026-12-29  d628140df  strategy summary: a stopped match says so, and no markers or popups over the panel
+  2026-12-29  e5c0a9fa3  tsx: a hit by an entity with a long class name no longer stops the server (16-byte copy)
+  2026-12-29  621193745  Strategy: the death screen's clock and names in their own letters again (more than 48 face sizes, then the nearest), its goal line says that he comes back by himself; no panel of zeros and no LIVE while the commander is voted for
+  2026-12-29  32e80b9d2  Strategy: a notice's detail goes on in a second row and is not cut; a side where only the AI stands votes 12 s, not 30 (st_vote_alone), with one short line; how to win for whoever joins later
+  2026-12-29  e9b8c7857  docs: the key zone, the base assaults and the match's summary
+  2026-12-29  527acfe8e  Strategy, how to win told once after the goals (tickets, or the truck and every barracks); docs
+  2026-12-29  1b0177c9c  strategy AI: base assaults in force once it is ahead, long before the final push; it values the key zone
+  2026-12-29  574ca1e1a  strategy: a key zone that counts double for the tickets (Furnace Nine on Rustwater), and the match's summary on every screen as it ends (H9StNote op 22)
+  2026-12-29  1ea37142a  Strategy, a newcomer's first minute: the welcome text no longer over PICK A SIDE, Enter picks for him, a short lobby once everybody has a side; the gun comes back after a vehicle or tower; no soldiers before a barracks' door
+  2026-12-29  2377d5c06  Strategy vehicles: E gives a person the wheel from a bot; the base's vehicles come again, some are kept for people, abandoned ones are taken back, a transport helicopter after 8 minutes
+  2026-12-29  96667b61f  Strategy bots: soldiers walk every leg of their way; a place with no waypoint near is reached by path
+  2026-12-29  3ac58593d  Aiming: bots' cone on the move (st_aim_bots), the shoulder pose others see, a calmer Breaker and Warden, F3 marks a target, two hints
+  2026-12-29  c7024bd0e  Radio callouts: all 70 clips at one loudness (-15 LUFS), Golf, the woman's enemy armour and lost zones said so that they are heard
+  2026-12-29  ccc7f7ae2  docs: the second measured match by tickets
+  2026-12-29  91c2b038d  Helicopters: set down on a hillside it takes the ground's tilt and stands, instead of sliding off down it
+  2026-12-29  a6a4894a5  Strategy preset: st_callouts
+  2026-12-29  842cc22d7  Vehicles: a person's best seat, the driver's view goes with the hull and is from behind, handling (buggy grip, tank's turn and turret), who is aboard, hits' direction and fire on the crew's HUD
+  2026-12-29  cc825d501  Monsoon, Mauler, Meridian, Vulture: in another player's hands the box and the magazine no longer go into the left sleeve
+  2026-12-29  b6aa44ea6  smartgun: pPart, some of the parts smaller and moved in the p_ model alone
+  2026-12-29  901a35aec  Strategy: the army guns' hand sounds are precached, read from their view models' own events, so that a player without them downloads them
+  2026-12-29  c69bfd6eb  Aiming: the Warden's and the Monsoon's place follows their new animations
+  2026-12-29  3ed7b04e8  Strategy preset: st_guide
+  2026-12-29  c4a0d3e01  docs: a Strategy match won by tickets (STRATEGY 13.0, 18.9, the guides, COMMANDS, GAME_MODES)
+  2026-12-29  469128579  strategy: ts_strategy.cfg ships st_win_mode 1, a match won by tickets
+  2026-12-29  b9948f245  Strategy: a side's voice on the radio (st_callouts): zones, the base, tickets, enemy armour, the end; st_callout for other plugins
+  2026-12-29  09984e001  viewanim README: the Meridian's plate was only flat, not inside out
+  2026-12-29  232bf3343  viewanim README: parts, the right hand, leftFrom; what the six guns taught
+  2026-12-29  1004e927b  Mauler: its own animations and reload sounds in place of the M60's; the box comes off, the receiver and cover end before the near plane
+  2026-12-29  cac6a5029  Warden, Meridian, Breaker, Monsoon: plates that were inside out put right; no near-plane cut or open elbow left in their and the Vulture's clips
+  2026-12-29  6ccf5f7e1  Strategy: the guide sends (its message id was never found), hint cards clear of the vehicle's cluster, joins go to the history
+  2026-12-29  b03071ced  Strategy bots: no fire into sandbags before a man; an attack goes once its force is there
+  2026-12-29  71892cfff  Ripsaw, Kestrel: in another player's hands the magazine no longer goes into the left sleeve
+  2026-12-29  26f94341d  Strategy: rounds sound like what they strike, spark on machines and snap past; the st_ textures say what they are made of
+  2026-12-29  69ef91b9c  Strategy: sentries' and towers' fire is heard far away too
+  2026-12-29  9648a1ed3  Strategy: attack2 aims the army guns (st_aim): closer view, truer fire, slower walk; running from the hip widens the cone
+  2026-12-29  084e2f7bb  Monsoon: its own animations and reload sounds in place of the M60's; the ammunition box comes off the gun
+  2026-12-29  822a9033a  Strategy: no 0.2 s blend into an army gun's shot, so that the first one kicks at once too
+  2026-12-29  bf3c6e905  Strategy bots: the Heavies' lean fits every number of bots
+  2026-12-29  43e715297  Strategy bots: a few bots keep an Assault whatever they have met
+  2026-12-29  375baa895  Strategy bots: bursts by an army gun's spread, more Heavies once enemy vehicles are met
+  2026-12-29  32aa4e6ae  gun_handling: other lines may stand between the Halcyon's rate and its kick's return
+  2026-12-29  e5ffce136  Jackal: its own animations and reload sounds in place of the UMP's
+  2026-12-29  f1927dcb0  Halcyon: the forearms' open ends no longer show in the reload and the blow
+  2026-12-29  c2222c63a  Kestrel: README
+  2026-12-29  2a03cc3d9  viewanim: the UMP's skeleton (MAX_ARMS), cut.mjs --arms finds a forearm's open end in sight
+  2026-12-29  c3558d09b  Breaker: its own animations and reload sounds in place of the M3's; its rack is heard, each shell has its own click
+  2026-12-29  f157973c9  Strategy's AI commander: attacks walk in packs of five and keep their men (st_ai_pack)
+  2026-12-29  02b92c8f4  Strategy bots: walk round buildings, stand to fire, aim at the body as it crouches (RCBot CHANGE 58)
+  2026-12-29  496ad6a75  Vulture: its own animations and reload sounds in place of the Barrett's; the bolt worked by hand after a shot
+  2026-12-29  3ca749e14  Strategy preset: st_hitmark before st_loadout
+  2026-12-29  e3db2f90d  Hit marker: every player slot (1 to 128), not the first 32
+  2026-12-29  580f14fe9  Meridian: its own animations and reload sounds in place of the Barrett's; the last round leaves the bolt open
+  2026-12-29  6533eb18e  strategy: people who come in during the first 90 seconds raise both sides' match tickets alike; 60 tickets and 3 a player
+  2026-12-29  c53e0f510  Strategy: a goal at a frame or a wreck holds while he works at it, a taken zone opens the next at once
+  2026-12-29  9f166d263  Kestrel: its own animations and reload sounds in place of the MP5K's; one shot sequence for a burst (the Jackal's row too)
+  2026-12-29  8dbb6c819  viewanim: the right hand may leave the grip (a bolt worked by hand)
+  2026-12-29  599aeaf3b  Ripsaw: its own animations and reload sounds in place of the AK-47's
+  2026-12-29  a4ed41bce  viewanim: shapes.mjs (lay, rocked, breath, seenAt); the judge says when a forearm flips over
+  2026-12-29  8dcf0c9eb  Warden: its own animations, held in both hands, and reload sounds in place of the Mk23's; one shot sequence
+  2026-12-29  13ae7e966  Halcyon: half the bolt's travel, the raised stance's reload no longer cut open by the near plane
+  2026-12-29  4b5da41db  viewanim: cut.mjs finds the frames in which the near plane cuts a gun open
+  2026-12-28  08f188cee  Strategy docs: 15.11 what to do next
+  2026-12-28  add2032fa  Strategy, client.dll: the goal's line and marker, the hint card, a plain soldier's screen (cl_h9_st_simple); mp.dll h9_veh_seat_notice; TS's team menu stays off the side window
+  2026-12-28  834a33ab5  Strategy: st_guide picks each player's next goal and the first-time hints (st_goal, st_hints)
+  2026-12-28  f3eaa5aac  viewanim: other moving parts as carriers, chained bones, and a left arm borrowed from another donor
+  2026-12-28  726bc1268  Far gunfire: none from a gun whose barrel is a silencer
+  2026-12-28  f296630d1  Strategy's ten guns: long bursts open, short ones stay true, and the two sides' guns match
+  2026-12-28  c93e051d2  Strategy: hit markers from the real damage, gunfire from far away, and the ten guns' flash and tracers
+  2026-12-28  d66f72159  Strategy's ten guns and the vehicles' guns: as loud as TS's, with an open-air tail
+  2026-12-28  939d052f4  Halcyon: its own animations and reload sounds in place of the M4A1's; one shot sequence for a burst
+  2026-12-28  4b2ac2fc1  viewanim: first-person animations for a gun on TS's arms, keyed in JavaScript, with contact sheets and a sound kit
+  2026-12-28  843aeffbe  strategy: a side that has not built its first barracks yet is not told its base is near its end (st_base_edge)
+  2026-12-28  b78341248  strategy HUD: the match bar shows both sides' tickets, who bleeds and the time left
+  2026-12-28  bf062f342  strategy AI: the commander plays a match won by tickets (zones while bleeding, the last barracks and the truck, all in when behind); the AI match reports the score
+  2026-12-28  4d89ae449  strategy: st_win_mode 1, a match won by tickets, by the enemy's base or at the time limit; st_win_mode 0 is the old total victory
+  2026-12-28  258db7ebf  strategy: the pure rules of a match won by tickets (bleed, base lost, tie-break, marks) and their tests
+  2026-12-28  d396e545b  Strategy: a seat's number key takes the seat a bot holds
+  2026-12-28  436775219  Strategy: ten guns of its own, the sides' forearm guards, and bots that aim, ride and get unstuck
+
 Build 1.76 (2026-12-29)
 -----------------------
+  2026-12-29  afd68e4eb  Changelog of 1.76
   2026-12-29  fe98ac65a  The web client and the updater of 1.76
   2026-12-29  962e686e9  The server's start scripts start the map they are given
   2026-12-29  94525c66d  The notes of xash.dll, menu.dll and msscript_mm.dll name the files that are there
