@@ -26,10 +26,10 @@ Bone controllers, as on the command truck:
 Sequences:  0 idle    31 frames, 15 fps, loop
             1 drive   31 frames, 15 fps, loop: every wheel one turn; pev->framerate = speed / 77
 
-Attachments (the client keeps the first four)
-  0 fx_engine (80, -20, 90) smoke   1 fx_sparks_cab (150, 61, 78)   2 fx_sparks_wheel (-84, -62, 26: the tyre that bursts)
-  3 fx_fire (84, 0, 92) at damage 2   4 exhaust (90, -51, 158)   5 driver_eye (152, 28, 119)   6 driver_seat (146, 28, 88)
-  7 passenger_1 (146, -28, 88)   8 light_l (193, 43.5, 71)   9 light_r (193, -43.5, 71)   10 fx_bed (-70, 0, 96)
+Attachments (the client keeps the first four; the exhaust's smoke comes from number 1)
+  0 fx_engine (80, -20, 90) smoke   1 exhaust (90, -51, 158)   2 light_l (193, 43.5, 71)   3 light_r (193, -43.5, 71)
+  4 driver_eye (152, 28, 119)   5 driver_seat (146, 28, 88)   6 passenger_1 (146, -28, 88)   7 fx_cab (150, 61, 78)
+  8 fx_wheel (-84, -62, 26: the tyre that bursts)   9 fx_fire (84, 0, 92) at damage 2   10 fx_bed (-70, 0, 96)
 source\rig.json: "fx" more smoke and spark points; "crew_points" the wheel (167, 28, 103) and the two seats (hips at 144, +-28, 90)
 for the faction player models, as lib\crewpose.mjs takes them.
 

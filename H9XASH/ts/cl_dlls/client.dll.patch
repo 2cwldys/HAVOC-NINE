@@ -3824,3 +3824,10 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    h9_weather_sky.h: a walk over the map that ends at its limit with no sky found leaves the map open.
    BUILT 2026-12-30 (4973056 bytes): client.dll SHA256
    482B23AB1BCF3B6AEF995B3E69F42F171E05EEBEFE3AC45A92ED96776F7D815D.
+
+416. Strategy: vehicles smoke from their exhaust pipes (2026-12-30)
+   h9_vehicle_view.cpp read the entity's attachments in HUD_AddEntity, where the engine has just set all four to its origin (cl_frame.c): every
+   ground vehicle's exhaust came from the ground under its hull. H9Veh_NoteDrawn (StudioModelRenderer.cpp, after StudioCalcAttachments) keeps
+   the exhausts in the vehicle's own space as it is drawn, and the puffs start there. st_supply.mdl has its exhaust as attachment 1 like the others.
+   BUILT 2026-12-30 (4974080 bytes): client.dll SHA256
+   2CBC1C14604867707D94AE39DC0CCDAD6E0A1712DA8585097084F98CD8FF091A.

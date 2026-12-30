@@ -18,6 +18,8 @@ allowed, after those four: they are the server's alone (seats, eyes, fx points; 
 to the model's count) and the client ignores them. The first four are what client effects read: the muzzle flash, an exhaust, a
 light's lens. tools\studio_attachments_check.py lists every model with more than four and fails when one past the fourth is named
 like a client effect (muzzle, exhaust, flash, lens, light, smoke, flame, tracer, spark, eject).
+An entity's own attachment[] is right only from the moment its model is drawn: the engine sets all four to the origin before
+HUD_AddEntity. An effect made there keeps the points from the last draw (H9Veh_NoteDrawn, reTS\cl_dll\h9_vehicle_view.cpp).
 
 WHAT IT LOOKED LIKE. The game closed the moment a Strategy vehicle came into view, with no message on screen. The SDK's
 CStudioModelRenderer::StudioCalcAttachments (reTS\cl_dll\StudioModelRenderer.cpp) did exit(-1) for any model with more than four

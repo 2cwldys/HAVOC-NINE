@@ -48,6 +48,9 @@ void H9Veh_DrawMarks();
 // From HUD_AddEntity: a vehicle in view, for its exhaust, dust and marks.
 void H9Veh_NoteEntity(struct cl_entity_s* ent, const char* modelname);
 
+// From the studio renderer, as a model is drawn: its attachments are right only now; a vehicle's exhausts (1, and 2 on the tank) are kept.
+void H9Veh_NoteDrawn(const struct cl_entity_s* ent, int attachments);
+
 // From the studio renderer's bone controllers: his own vehicle's turret (when he lays it) and steered wheels (when he drives it) as he
 // sees them this frame, in degrees, in place of the entity's bytes. True when `index` (0 turret, 1 gun, 2 and 3 the wheels) is one of those.
 bool H9Veh_Controller(const struct cl_entity_s* ent, int index, float* degrees);

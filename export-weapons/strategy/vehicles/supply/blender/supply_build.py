@@ -570,17 +570,18 @@ def rig(objs, info):
         {"name": "hull", "parent": "root", "at": list(HULL_PIVOT)},
     ] + [{"name": f"wheel_{tag}{k + 1}", "parent": "root", "at": [x, s_ * WHEEL_Y, round(WHEEL_Z, 3)]}
          for s_, tag in ((1, "l"), (-1, "r")) for k, x in enumerate(WHEEL_X)]
+    # the client keeps the first four and puffs the exhaust's smoke from number 1 (docs/PITFALLS.txt, 1)
     att = [
         {"name": "fx_engine", "bone": "hull", "at": [80, -20, 90]},          # smoke: the engine, behind the cab
-        {"name": "fx_sparks_cab", "bone": "hull", "at": [150, 61, 78]},      # sparks: the cab's left side
-        {"name": "fx_sparks_wheel", "bone": "root", "at": [-84, -62, 26]},   # sparks: the burst tyre (right, third axle)
-        {"name": "fx_fire", "bone": "hull", "at": [84, 0, 92]},              # fire: the last stage
         {"name": "exhaust", "bone": "hull", "at": [EXHAUST_TOP[0], EXHAUST_TOP[1], EXHAUST_TOP[2] + 2]},
+        {"name": "light_l", "bone": "hull", "at": [193, 43.5, 71]},
+        {"name": "light_r", "bone": "hull", "at": [193, -43.5, 71]},
         {"name": "driver_eye", "bone": "hull", "at": [152, 28, 119]},
         {"name": "driver_seat", "bone": "hull", "at": [146, 28, 88]},
         {"name": "passenger_1", "bone": "hull", "at": [146, -28, 88]},
-        {"name": "light_l", "bone": "hull", "at": [193, 43.5, 71]},
-        {"name": "light_r", "bone": "hull", "at": [193, -43.5, 71]},
+        {"name": "fx_cab", "bone": "hull", "at": [150, 61, 78]},      # sparks: the cab's left side
+        {"name": "fx_wheel", "bone": "root", "at": [-84, -62, 26]},   # sparks: the burst tyre (right, third axle)
+        {"name": "fx_fire", "bone": "hull", "at": [84, 0, 92]},              # fire: the last stage
         {"name": "fx_bed", "bone": "hull", "at": [-70, 0, BED_Z + 30]},
     ]
     fx = [
