@@ -1150,7 +1150,7 @@ private:
 
 // A vehicle moves when its driver's commands arrive, not at an even beat, and the engine draws such an entity where the last
 // packet had it. Track keeps the last places with the time each came and gives the place a little earlier, between two of them.
-const int TRACK_KEEP = 8;
+const int TRACK_KEEP = 32; // a tenth of a second of them and more at any rate a host sends his own game (8 were 0.08 s at 100 a second)
 const float TRACK_JUMP = 400.0f; // farther than this between two packets is a teleport: nothing is drawn in between
 
 struct Track
