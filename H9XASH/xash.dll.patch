@@ -14,9 +14,10 @@ Rebuilt 2026-12-26: engine-h9-menurepair.patch: h9_update repair, the updater wi
 Rebuilt 2026-12-29: engine-h9-stockcfg.patch (config.stock.cfg runs when there is no config.cfg), engine-h9-chatinput.patch (h9_chatmax), engine-h9-httpchunks.patch, engine-h9-modretry.patch (long answers and Try again in Browse Content) and engine-h9-hdoffer.patch (the HD textures offered in the menu). Built by xash.bat from the whole chain.
 Rebuilt 2026-12-29 (evening): engine-h9-updatenow.patch: a game that is played asks havoc9.org every ten minutes and has the menu ask to update when an update came out meanwhile. Built with waf from the whole chain in a folder of its own; the source is those patches (xash3d-h9-patches/patches).
 Rebuilt 2026-12-30: engine-h9-checklast.patch (the menu shows the last good file check at once), engine-h9-motdclock.patch (the welcome page has 20 seconds from when it is opened, and a stall of the game does not count), engine-h9-nrauto.patch (h9_newrenderer_mode auto, on, off). Built with waf from the whole chain in a folder of its own; the source is those patches.
-Size          : 4264960 bytes
-SHA256        : 185CEA9B21A86A8DAF5D1D7670BAC9D679132D4C385799C59C50C288255A494E
-MD5           : 15AA8FFC6727A34B7B3FF1AE591E46D2
+Rebuilt 2026-12-30 (later): engine-h9-sameletter.patch: h9_require_release 3, where a joiner needs the letter of the server's version too (userinfo key _h9ver). Built with waf from the whole chain in a folder of its own.
+Size          : 4267008 bytes
+SHA256        : C2FEAFD1AA0EA02879B6FB5E1CBFE54116DB8205C4575AFD49896AA67A4FDB66
+MD5           : 195873F38C2D76567C2B9C24DE917B62
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus uncommitted changes in engine/server (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
@@ -25571,7 +25572,7 @@ index 00000000..539deb9c
 diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
 --- a/engine/client/cl_main.c
 +++ b/engine/client/cl_main.c
-@@ -16,6 +16,9 @@
+@@ -16,6 +16,9 @@ GNU General Public License for more details.
  #include <inttypes.h>
  #include "common.h"
  #include "client.h"
@@ -25581,7 +25582,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  #include "net_encode.h"
  #include "cl_tent.h"
  #include "input.h"
-@@ -24,6 +27,7 @@
+@@ -24,6 +27,7 @@ GNU General Public License for more details.
  #include "vid_common.h"
  #include "pm_local.h"
  #include "multi_emulator.h"
@@ -25589,7 +25590,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  
  #define CL_CONNECTION_TIMEOUT 15.0f
  #define CL_CONNECTION_RETRIES 5
-@@ -36,6 +40,7 @@
+@@ -36,6 +40,7 @@ static CVAR_DEFINE_AUTO( cl_resend, "6.0", 0, "time to resend connect" );
  CVAR_DEFINE( cl_allow_download, "cl_allowdownload", "1", FCVAR_ARCHIVE, "allow to downloading resources from the server" );
  static CVAR_DEFINE( cl_allow_upload, "cl_allowupload", "1", FCVAR_ARCHIVE, "allow to uploading resources to the server" );
  CVAR_DEFINE_AUTO( cl_download_ingame, "1", FCVAR_ARCHIVE, "allow to downloading resources while client is active" );
@@ -25597,7 +25598,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  static CVAR_DEFINE_AUTO( cl_logofile, "lambda", FCVAR_ARCHIVE, "player logo name" );
  static CVAR_DEFINE_AUTO( cl_logocolor, "255 120 24", FCVAR_ARCHIVE, "player logo color" );
  static CVAR_DEFINE_AUTO( cl_logoext, "bmp", FCVAR_ARCHIVE, "temporary cvar to tell engine which logo must be packed" );
-@@ -98,6 +103,7 @@
+@@ -98,6 +103,7 @@ static CVAR_DEFINE_AUTO( bottomcolor, "0", FCVAR_USERINFO|FCVAR_ARCHIVE|FCVAR_FI
  CVAR_DEFINE_AUTO( rate, "25000", FCVAR_USERINFO|FCVAR_ARCHIVE|FCVAR_FILTERABLE, "player network rate" );
  
  CVAR_DEFINE_AUTO( cl_ticket_generator, "revemu2013", FCVAR_ARCHIVE|FCVAR_PRIVILEGED, "you wouldn't steal a car" );
@@ -25605,7 +25606,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  static CVAR_DEFINE_AUTO( cl_advertise_engine_in_name, "1", FCVAR_ARCHIVE|FCVAR_PRIVILEGED, "add [Xash3D] to the nickname when connecting to GoldSrc servers" );
  static CVAR_DEFINE_AUTO( cl_log_outofband, "0", FCVAR_ARCHIVE, "log out of band messages, can be useful for server admins and for engine debugging" );
  static CVAR_DEFINE_AUTO( cl_autorecord, "0", 0, "automatically start recording a demo after joining the server" );
-@@ -231,16 +237,14 @@
+@@ -231,16 +237,14 @@ static void CL_CreateResourceList( void )
  	ClearBits( cl_logoext.flags, FCVAR_CHANGED );
  #endif
  
@@ -25630,12 +25631,10 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  	file_t		*fp = FS_Open( szFileName, "rb", true );
  
  	if( !fp )
-@@ -313,6 +317,98 @@
- 		return;
- 	}
+@@ -315,6 +319,98 @@ static void CL_CheckLogoChanged( void )
  #endif
-+}
-+
+ }
+ 
 +/*
 +==================
 +CL_Spray_f
@@ -25726,10 +25725,12 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
 +			Con_Printf( "  %s\n", list->filenames[i] );
 +		Mem_Free( list );
 +	}
- }
- 
++}
++
  /*
-@@ -352,6 +448,7 @@
+ ===============
+ CL_CheckClientState
+@@ -352,6 +448,7 @@ static void CL_CheckClientState( void )
  		}
  
  		Con_DPrintf( "client connected at %.2f sec\n", Platform_DoubleTime() - cls.timestart );
@@ -25737,7 +25738,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  
  		if( cl_autorecord.value && !cls.demoplayback )
  		{
-@@ -1031,6 +1128,8 @@
+@@ -1031,6 +1128,8 @@ static void CL_WritePacket( void )
  	Netchan_UpdateProgress( &cls.netchan );
  }
  
@@ -25746,7 +25747,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  /*
  =================
  CL_SendCommand
-@@ -1040,6 +1139,8 @@
+@@ -1040,6 +1139,8 @@ Called every frame to builds and sends a command packet to the server.
  */
  static void CL_SendCommand( void )
  {
@@ -25755,7 +25756,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  	// we create commands even if a demo is playing,
  	CL_CreateCmd();
  
-@@ -1122,6 +1223,8 @@
+@@ -1122,6 +1223,8 @@ CL_Quit_f
  */
  void CL_Quit_f( void )
  {
@@ -25764,7 +25765,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  	CL_Disconnect();
  	Sys_Quit( Cmd_Argc() > 1 ? Cmd_Argv( 1 ) : "command" );
  }
-@@ -1143,6 +1246,7 @@
+@@ -1143,6 +1246,7 @@ void CL_RequestQuit( const char *reason )
  		return;
  	}
  
@@ -25772,7 +25773,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  	Sys_Quit( reason );
  }
  
-@@ -1177,7 +1281,41 @@
+@@ -1177,7 +1281,41 @@ static void CL_GetCDKey( char *protinfo, size_t protinfosize )
  	Info_SetValueForKey( protinfo, "cdkey", key, protinfosize );
  }
  
@@ -25815,28 +25816,27 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  {
  	string key;
  	netadr_t adr = { .type = NA_LOOPBACK, }; // goldsrc servers don't get unique key as xashid isn't sent raw to them
-@@ -1190,6 +1328,9 @@
- 		MSG_WriteBytes( send, buf, 512 ); // specifically 512 bytes of zeros
+@@ -1191,6 +1329,9 @@ static void CL_WriteSteamTicket( sizebuf_t *send )
  		return;
  	}
-+
+ 
 +	if( CL_WriteWebTicket( send, challenge ))
 +		return;
- 
++
  	ID_GetMD5ForAddress( key, adr, sizeof( key ));
  	CRC32_Init( &crc );
-@@ -1201,6 +1342,134 @@
- 	// RevEmu2013: pTicket[1] = revHash (low), pTicket[5] = 0x01100001 (high)
- 	*(uint32_t*)cls.steamid = LittleLong( ((uint32_t*)buf)[1] );
+ 	CRC32_ProcessBuffer( &crc, key, Q_strlen( key ));
+@@ -1203,6 +1344,138 @@ static void CL_WriteSteamTicket( sizebuf_t *send )
  	*(uint32_t*)(cls.steamid + 4) = LittleLong( ((uint32_t*)buf)[5] );
-+}
-+
+ }
+ 
 +// H9: a connect packet carries 255 characters of userinfo at most (MAX_INFO_STRING: a stock server refuses more), and a game with the H9 keys has
 +// more than that. cls.userinfo now holds H9_MAX_USERINFO of it; before, the keys that did not fit were refused one by one in the order they were
 +// set, h9_clientid and even _h9rel among them, so a server could neither tie the player to an account nor tell the release (the kick "Your HAVOC 9
 +// is out of date"). The packet gets the keys a server needs to let the player in, then whatever else fits, and the rest goes with setinfo once
 +// connected (CL_H9SendLateUserinfo): an H9 server keeps H9_MAX_USERINFO of each player and takes them, any other refuses them one by one.
 +const char *H9_Release( void );   // common/h9_release.c: the release of this game folder
++const char *H9_Version( void );   // the release with its patch's letter
 +static char cl_h9_late[H9_MAX_USERINFO]; // "\key\value" pairs that did not fit the connect packet
 +static char cl_h9_packetinfo[MAX_INFO_STRING]; // the userinfo a connect packet carries
 +static char cl_h9_fullinfo[H9_MAX_USERINFO]; // cls.userinfo while the GoldSrc packet is made
@@ -25875,6 +25875,9 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
 +
 +		if( !Info_ValueForKey( cls.userinfo, "_h9rel" )[0] )
 +			Info_SetValueForKey( cls.userinfo, "_h9rel", H9_Release(), H9_MAX_USERINFO );
++
++		// with its letter, for a server that wants its own letter too (h9_require_release 3)
++		Info_SetValueForKey( out, "_h9ver", H9_Version(), size );
 +	}
 +
 +	for( i = 0; i < (int)( sizeof( cl_h9_packet_keys ) / sizeof( cl_h9_packet_keys[0] )); i++ )
@@ -25957,10 +25960,12 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
 +		Q_strncpy( value, v, vl + 1 );
 +		CL_UpdateInfo( key, value );
 +	}
- }
- 
++}
++
  void CL_SendGoldSrcConnectPacket( netadr_t adr, int challenge, const void *ticket, size_t ticketlen )
-@@ -1219,13 +1488,18 @@
+ {
+ 	sizebuf_t send;
+@@ -1219,13 +1492,18 @@ void CL_SendGoldSrcConnectPacket( netadr_t adr, int challenge, const void *ticke
  	if( cl_advertise_engine_in_name.value && Q_strnicmp( name, "[Xash3D]", 8 ))
  		Info_SetValueForKeyf( cls.userinfo, "name", sizeof( cls.userinfo ), "[Xash3D]%s", name );
  
@@ -25980,7 +25985,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  	else
  		MSG_WriteBytes( &send, ticket, ticketlen );
  
-@@ -1234,6 +1508,8 @@
+@@ -1234,6 +1512,8 @@ void CL_SendGoldSrcConnectPacket( netadr_t adr, int challenge, const void *ticke
  
  	NET_SendPacket( NS_CLIENT, MSG_GetNumBytesWritten( &send ), MSG_GetData( &send ), adr );
  	Con_Printf( "Trying to connect with GoldSrc 48 protocol\n" );
@@ -25989,7 +25994,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  }
  
  /*
-@@ -1298,7 +1574,7 @@
+@@ -1298,7 +1578,7 @@ static void CL_SendConnectPacket( connprotocol_t proto, int challenge )
  	else
  	{
  		const char *qport = Cvar_VariableString( "net_qport" );
@@ -25998,7 +26003,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  		string key;
  
  		ID_GetMD5ForAddress( key, adr, sizeof( key ));
-@@ -1310,6 +1586,20 @@
+@@ -1310,6 +1590,20 @@ static void CL_SendConnectPacket( connprotocol_t proto, int challenge )
  			Cvar_DirectSetValue( &cl_dlmax, FRAGMENT_DEFAULT_SIZE );
  
  		Info_SetValueForKey( protinfo, "uuid", key, sizeof( protinfo ));
@@ -26019,7 +26024,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  		Info_SetValueForKey( protinfo, "qport", qport, sizeof( protinfo ));
  		Info_SetValueForKeyf( protinfo, "ext", sizeof( protinfo ), "%d", extensions );
  
-@@ -1323,7 +1613,8 @@
+@@ -1323,7 +1617,8 @@ static void CL_SendConnectPacket( connprotocol_t proto, int challenge )
  			Info_SetValueForKeyf( protinfo, "cookie", sizeof( protinfo ), "%016"PRIx64, cls.netchan_pending_cookie );
  		}
  
@@ -26029,7 +26034,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  		Con_Printf( "Trying to connect with modern protocol\n" );
  	}
  
-@@ -1393,6 +1684,7 @@
+@@ -1393,6 +1688,7 @@ static void CL_CheckForResend( void )
  	// if the local server is running and we aren't then connect
  	if( cls.state == ca_disconnected && SV_Active( ))
  	{
@@ -26037,7 +26042,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  		cls.signon = 0;
  		cls.state = ca_connecting;
  		Q_strncpy( cls.servername, "localhost", sizeof( cls.servername ));
-@@ -1426,6 +1718,7 @@
+@@ -1426,6 +1722,7 @@ static void CL_CheckForResend( void )
  
  	if( res == NET_EAI_NONAME )
  	{
@@ -26045,7 +26050,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  		CL_Disconnect();
  		return;
  	}
-@@ -1443,6 +1736,7 @@
+@@ -1443,6 +1740,7 @@ static void CL_CheckForResend( void )
  		if( cls.bandwidth_test.retry >= CL_TEST_RETRIES )
  		{
  			Con_DPrintf( S_ERROR "%s: couldn't connect\n", __func__ );
@@ -26053,7 +26058,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  			CL_Disconnect();
  			return;
  		}
-@@ -1455,11 +1749,13 @@
+@@ -1455,11 +1753,13 @@ static void CL_CheckForResend( void )
  		if( cls.connect_retry >= CL_CONNECTION_RETRIES )
  		{
  			Con_DPrintf( S_ERROR "%s: couldn't connect\n", __func__ );
@@ -26067,7 +26072,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  	}
  
  	cls.serveradr = adr;
-@@ -1512,6 +1808,7 @@
+@@ -1512,6 +1812,7 @@ static void CL_Connect_f( void )
  {
  	string	server;
  	connprotocol_t proto = PROTO_CURRENT;
@@ -26075,27 +26080,26 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  
  	// hint to connect by using legacy protocol
  	if( Cmd_Argc() == 3 && !CL_StringToProtocol( Cmd_Argv( 2 ), &proto ) && Cmd_Argc() != 2 )
-@@ -1521,6 +1818,10 @@
- 	}
+@@ -1522,6 +1823,10 @@ static void CL_Connect_f( void )
  
  	Q_strncpy( server, Cmd_Argv( 1 ), sizeof( server ));
-+
+ 
 +	// H9: the menu's join screen (cl_h9join.c) is up before the game that is on ends, and stays over its end
 +	joinscreen = CL_H9Join_Begin( server );
 +	CL_H9Join_Hold( true );
- 
++
  	// if running a local server, kill it and reissue
  	if( SV_Active( ))
-@@ -1529,10 +1830,15 @@
+ 		SV_Shutdown( "Server was killed due to connection to remote server\n" );
+@@ -1529,10 +1834,15 @@ static void CL_Connect_f( void )
  
  	Con_Printf( "server %s\n", server );
  	CL_Disconnect();
--
++	CL_H9Join_Hold( false );
+ 
 -	// TESTTEST: a see console during connection
 -	UI_SetActiveMenu( false );
 -	Key_SetKeyDest( key_console );
-+	CL_H9Join_Hold( false );
-+
 +	// H9: a demo has no join screen, and is over now; a menu without one gets upstream's console
 +	if( !joinscreen && !CL_H9Join_Begin( server ))
 +	{
@@ -26106,7 +26110,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  
  	cls.state = ca_connecting;
  	cls.net_protocol = proto;
-@@ -1648,6 +1954,7 @@
+@@ -1648,6 +1958,7 @@ void CL_ClearState( void )
  	Cvar_SetValue( "scr_loading", 0.0f );
  	host.allow_console = host.allow_console_init;
  	HTTP_ClearCustomServers();
@@ -26114,7 +26118,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  }
  
  /*
-@@ -1773,10 +2080,18 @@
+@@ -1773,11 +2084,19 @@ Sends a disconnect message to the server
  This is also called on Host_Error, so it shouldn't cause any errors
  =====================
  */
@@ -26126,14 +26130,15 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  {
  	if( cls.state == ca_disconnected )
  		return;
-+
+ 
 +	// H9: the next server says again whether it wants a wait (engine-h9-logout.patch)
 +	Cvar_DirectSet( &cl_h9_logout_wait, "0" );
 +	cl_h9_logout_until = 0.0;
- 
++
  	cls.connect_time = 0;
  	cls.changedemo = false;
-@@ -1798,12 +2113,14 @@
+ 	cls.max_fragment_size = FRAGMENT_MAX_SIZE; // reset fragment size
+@@ -1798,12 +2117,14 @@ void CL_Disconnect( void )
  	IN_LockInputDevices( false ); // unlock input devices
  
  	cls.state = ca_disconnected;
@@ -26148,12 +26153,10 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  
  	// back to menu in non-developer mode
  	if( host_developer.value || cls.key_dest == key_menu )
-@@ -1817,6 +2134,61 @@
- 	if( Host_IsLocalClient( ))
- 		Host_EndGame( true, "disconnected from server\n" );
+@@ -1819,6 +2140,61 @@ void CL_Disconnect_f( void )
  	else CL_Disconnect();
-+}
-+
+ }
+ 
 +/*
 +H9: the wait before leaving a server (engine-h9-logout.patch). A server that wants it (ARP_H9Logout, arp_h9_logout_wait) sets
 +_h9_logout_wait to its seconds when the player comes in. Then "disconnect" typed or picked in the menu does not leave at once:
@@ -26207,10 +26210,12 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
 +	}
 +	if( host.realtime >= cl_h9_logout_until )
 +		CL_H9DisconnectNow_f( );
- }
- 
++}
++
  void CL_Crashed( void )
-@@ -1931,6 +2303,7 @@
+ {
+ 	// already freed
+@@ -1931,6 +2307,7 @@ static void CL_Reconnect_f( void )
  
  	if( cls.state == ca_connected )
  	{
@@ -26218,7 +26223,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  		CL_Reconnect( false );
  		return;
  	}
-@@ -1939,8 +2312,11 @@
+@@ -1939,8 +2316,11 @@ static void CL_Reconnect_f( void )
  	{
  		connprotocol_t proto = cls.net_protocol;
  
@@ -26230,7 +26235,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  
  		cls.connect_time = MAX_HEARTBEAT;	// fire immediately
  		cls.demonum = cls.movienum = -1;	// not in the demo loop now
-@@ -1979,8 +2355,12 @@
+@@ -1979,8 +2359,12 @@ static void CL_Retry_f( void )
  	Con_Printf( "Commencing connection retry to %s\n", cls.servername );
  	CL_Disconnect();
  
@@ -26245,7 +26250,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  
  	cls.state = ca_connecting;
  	cls.connect_time = MAX_HEARTBEAT; // CL_CheckForResend() will fire immediately
-@@ -2092,6 +2472,8 @@
+@@ -2092,6 +2476,8 @@ static void CL_ParseStatusMessage( netadr_t from, sizebuf_t *msg )
  	if( maxcl > MAX_CLIENTS || numcl > MAX_CLIENTS || numcl > maxcl || i != PROTOCOL_VERSION )
  		return;
  
@@ -26254,7 +26259,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  	UI_AddServerToList( from, infostring );
  }
  
-@@ -2135,7 +2517,7 @@
+@@ -2135,7 +2521,7 @@ static void CL_ParseGoldSrcStatusMessage( netadr_t from, sizebuf_t *msg, qboolea
  {
  	static char	s[512+8];
  	int p, numcl, maxcl, password, bots;
@@ -26263,7 +26268,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  
  	// set to beginning but skip header
  	MSG_SeekToBit( msg, (sizeof( uint32_t ) + sizeof( uint8_t )) << 3, SEEK_SET );
-@@ -2153,7 +2535,7 @@
+@@ -2153,7 +2539,7 @@ static void CL_ParseGoldSrcStatusMessage( netadr_t from, sizebuf_t *msg, qboolea
  		Q_strncpy( host, MSG_ReadString( msg ), sizeof( host ));
  		Q_strncpy( map, MSG_ReadString( msg ), sizeof( map ));
  		Q_strncpy( gamedir, MSG_ReadString( msg ), sizeof( gamedir ));
@@ -26272,7 +26277,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  		numcl = MSG_ReadByte( msg );
  		maxcl = MSG_ReadByte( msg );
  		MSG_ReadByte( msg ); // protocol version
-@@ -2185,7 +2567,7 @@
+@@ -2185,7 +2571,7 @@ static void CL_ParseGoldSrcStatusMessage( netadr_t from, sizebuf_t *msg, qboolea
  		Q_strncpy( host, MSG_ReadString( msg ), sizeof( host ));
  		Q_strncpy( map, MSG_ReadString( msg ), sizeof( map ));
  		Q_strncpy( gamedir, MSG_ReadString( msg ), sizeof( gamedir ));
@@ -26281,7 +26286,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  		MSG_ReadShort( msg ); // app id
  		numcl = MSG_ReadByte( msg );
  		maxcl = MSG_ReadByte( msg );
-@@ -2213,10 +2595,15 @@
+@@ -2213,10 +2599,15 @@ static void CL_ParseGoldSrcStatusMessage( netadr_t from, sizebuf_t *msg, qboolea
  	Info_SetValueForKey( s, "dm", "0", sizeof( s )); // obsolete keys
  	Info_SetValueForKey( s, "team", "0", sizeof( s ));
  	Info_SetValueForKey( s, "coop", "0", sizeof( s ));
@@ -26298,7 +26303,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  
  	// write host last so we can try to cut off too long hostnames
  	// TODO: value size limit for infostrings
-@@ -2666,7 +3053,10 @@
+@@ -2666,7 +3057,10 @@ static void CL_ClientConnect( connprotocol_t proto, const char *c, netadr_t from
  	}
  
  	CL_Reconnect( true );
@@ -26310,7 +26315,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  }
  
  static void CL_Print( const char *c, const char *args, netadr_t from, sizebuf_t *msg )
-@@ -2745,6 +3135,7 @@
+@@ -2745,6 +3139,7 @@ static void CL_ErrorMsg( const char *c, const char *args, netadr_t from, sizebuf
  	if( !CL_IsFromConnectingServer( from ))
  		return;
  
@@ -26318,7 +26323,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  	if( msg != NULL && !Q_strcmp( c, S2C_ERRORMSG ))
  	{
  		const char *s = MSG_ReadString( msg );
-@@ -2762,8 +3153,17 @@
+@@ -2762,8 +3157,17 @@ static void CL_ErrorMsg( const char *c, const char *args, netadr_t from, sizebuf
  			Q_snprintf( formatted_msg, sizeof( formatted_msg ), "^3Server message^7\n%s", args + 1 );
  	}
  
@@ -26337,7 +26342,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  		Msg( "%s\n", formatted_msg );
  
  	// don't disconnect, errormsg is a FWGS extension and
-@@ -3139,9 +3539,16 @@
+@@ -3139,9 +3543,16 @@ static void CL_ReadPackets( void )
  	// check timeout
  	if( cls.state >= ca_connected && cls.state != ca_cinematic && !cls.demoplayback )
  	{
@@ -26354,7 +26359,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  			CL_Disconnect();
  			return;
  		}
-@@ -3221,6 +3628,7 @@
+@@ -3221,6 +3632,7 @@ void CL_ProcessFile( qboolean successfully_received, const char *filename )
  	else if( !successfully_received )
  	{
  		Con_Printf( S_ERROR "server failed to transmit file '%s'\n", CL_CleanFileName( filename ));
@@ -26362,7 +26367,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  	}
  
  	for( p = cl.resourcesneeded.pNext; p != &cl.resourcesneeded; p = p->pNext )
-@@ -3298,7 +3706,7 @@
+@@ -3298,7 +3710,7 @@ void CL_ProcessFile( qboolean successfully_received, const char *filename )
  
  			MSG_Init( &msg, "Resource Registration", msg_buf, sizeof( msg_buf ));
  
@@ -26371,7 +26376,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  				CL_RegisterResources( &msg, cls.net_protocol );
  
  			if( MSG_GetNumBytesWritten( &msg ) > 0 )
-@@ -3456,6 +3864,8 @@
+@@ -3456,6 +3868,8 @@ qboolean CL_PrecacheResources( void )
  {
  	resource_t	*pRes;
  
@@ -26380,7 +26385,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  	// if we downloaded new WAD files or any other archives they must be added to searchpath
  	if( CL_ShouldRescanFilesystem( ))
  		FS_Rescan_f();
-@@ -3469,6 +3879,7 @@
+@@ -3469,6 +3883,7 @@ qboolean CL_PrecacheResources( void )
  		if( pRes->type != t_model || pRes->nIndex != WORLD_INDEX )
  			continue;
  
@@ -26388,7 +26393,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  		cl.models[pRes->nIndex] = Mod_LoadWorld( pRes->szFileName, true );
  		SetBits( pRes->ucFlags, RES_PRECACHED );
  		cl.nummodels = 1;
-@@ -3493,6 +3904,7 @@
+@@ -3493,6 +3908,7 @@ qboolean CL_PrecacheResources( void )
  
  				if( FBitSet( pRes->ucFlags, RES_FATALIFMISSING ))
  				{
@@ -26396,7 +26401,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  					CL_Disconnect_f();
  					return false;
  				}
-@@ -3509,6 +3921,12 @@
+@@ -3509,6 +3925,12 @@ qboolean CL_PrecacheResources( void )
  		if( FBitSet( pRes->ucFlags, RES_PRECACHED ))
  			continue;
  
@@ -26409,7 +26414,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  		switch( pRes->type )
  		{
  		case t_sound:
-@@ -3529,6 +3947,7 @@
+@@ -3529,6 +3951,7 @@ qboolean CL_PrecacheResources( void )
  					{
  						if( FBitSet( pRes->ucFlags, RES_FATALIFMISSING ))
  						{
@@ -26417,7 +26422,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  							S_EndRegistration();
  							CL_Disconnect_f();
  							return false;
-@@ -3558,6 +3977,7 @@
+@@ -3558,6 +3981,7 @@ qboolean CL_PrecacheResources( void )
  						{
  							if( FBitSet( pRes->ucFlags, RES_FATALIFMISSING ))
  							{
@@ -26425,7 +26430,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  								S_EndRegistration();
  								CL_Disconnect_f();
  								return false;
-@@ -3675,9 +4095,11 @@
+@@ -3675,9 +4099,11 @@ static void CL_InitLocal( void )
  	cl.resourcesonhand.pNext = cl.resourcesonhand.pPrev = &cl.resourcesonhand;
  
  	Cvar_RegisterVariable( &cl_ticket_generator );
@@ -26437,7 +26442,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  
  	Cvar_RegisterVariable( &showpause );
  	Cvar_RegisterVariable( &mp_decals );
-@@ -3688,9 +4110,11 @@
+@@ -3688,9 +4114,11 @@ static void CL_InitLocal( void )
  	Cvar_RegisterVariable( &cl_download_ingame );
  	Cvar_RegisterVariable( &cl_logofile );
  	Cvar_RegisterVariable( &cl_logocolor );
@@ -26449,7 +26454,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  	Cvar_RegisterVariable( &cl_test_bandwidth );
  	Cvar_RegisterVariable( &cl_require_challenge_echo );
  
-@@ -3708,6 +4132,8 @@
+@@ -3708,6 +4136,8 @@ static void CL_InitLocal( void )
  	Cvar_RegisterVariable( &hud_utf8 );
  
  	Cvar_RegisterVariable( &rcon_address );
@@ -26458,7 +26463,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  
  	Cvar_RegisterVariable( &cl_trace_consistency );
  	Cvar_RegisterVariable( &cl_trace_stufftext );
-@@ -3746,6 +4172,7 @@
+@@ -3746,6 +4176,7 @@ static void CL_InitLocal( void )
  	Cvar_RegisterVariable( &cl_bmodelinterp );
  	Cvar_RegisterVariable( &cl_clockreset );
  	Cvar_RegisterVariable( &cl_fixtimerate );
@@ -26466,7 +26471,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  	Cvar_RegisterVariable( &hud_fontscale );
  	Cvar_RegisterVariable( &hud_fontrender );
  	Cvar_RegisterVariable( &hud_scale );
-@@ -3785,7 +4212,10 @@
+@@ -3785,7 +4216,10 @@ static void CL_InitLocal( void )
  	Cmd_AddRestrictedCommand ("setinfo", CL_SetInfo_f, "examine or change the userinfo string (alias of userinfo)" );
  	Cmd_AddRestrictedCommand ("userinfo", CL_SetInfo_f, "examine or change the userinfo string (alias of setinfo)" );
  	Cmd_AddCommand ("physinfo", CL_Physinfo_f, "print current client physinfo" );
@@ -26478,7 +26483,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  	Cmd_AddRestrictedCommand( "record", CL_Record_f, "record a demo" );
  	Cmd_AddCommand ("playdemo", CL_PlayDemo_f, "play a demo" );
  	Cmd_AddCommand ("timedemo", CL_TimeDemo_f, "demo benchmark" );
-@@ -3825,6 +4255,7 @@
+@@ -3825,6 +4259,7 @@ static void CL_InitLocal( void )
  	Cmd_AddCommand( "richpresence_update", Cmd_Null_f, "compatibility command, does nothing" );
  
  	Cmd_AddCommand( "cl_list_messages", CL_ListMessages_f, "list registered user messages" );
@@ -26486,7 +26491,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  }
  
  //============================================================================
-@@ -3941,6 +4372,18 @@
+@@ -3941,6 +4376,18 @@ void Host_ClientFrame( void )
  	// handle spectator movement
  	CL_MoveSpectatorCamera();
  
@@ -26505,7 +26510,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  	// catch changes video settings
  	VID_CheckChanges();
  
-@@ -3974,6 +4417,7 @@
+@@ -3974,6 +4421,7 @@ void CL_Init( void )
  	CL_InitLocal();
  
  	VID_Init();	// init video
@@ -26513,7 +26518,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  
  	// unreliable buffer. unsed for unreliable commands and voice stream
  	MSG_Init( &cls.datagram, "cls.datagram", cls.datagram_buf, sizeof( cls.datagram_buf ));
-@@ -3981,20 +4425,28 @@
+@@ -3981,20 +4429,28 @@ void CL_Init( void )
  	COM_GetCommonLibraryPath( LIBRARY_CLIENT, libpath, sizeof( libpath ));
  
  	S_Init();	// init sound
@@ -26542,7 +26547,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  }
  
  /*
-@@ -4005,6 +4457,7 @@
+@@ -4005,6 +4461,7 @@ CL_Shutdown
  */
  void CL_Shutdown( void )
  {
@@ -26550,7 +26555,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
  	Con_Printf( "%s()\n", __func__ );
  
  	if( host.status != HOST_CRASHED && cls.initialized )
-@@ -4014,6 +4467,7 @@
+@@ -4014,6 +4471,7 @@ void CL_Shutdown( void )
  		Touch_WriteConfig();
  	}
  
@@ -40031,7 +40036,6 @@ index d61e51bd..dce8dbf7 100644
  
  //
 diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
-index c95ce9a7..ff3e843f 100644
 --- a/engine/server/sv_client.c
 +++ b/engine/server/sv_client.c
 @@ -225,8 +225,8 @@ void SV_RejectConnection( netadr_t from, const char *fmt, ... )
@@ -40056,11 +40060,12 @@ index c95ce9a7..ff3e843f 100644
  	if( sv_lan.value )
  	{
  		if( !NET_IsReservedAdr( from ))
-@@ -344,6 +348,106 @@ SV_ConnectClient
+@@ -344,6 +348,140 @@ SV_ConnectClient
  A connection request that did not come from the master
  ==================
  */
 +const char *H9_Release( void );   // common/h9_release.c: the release of this game folder
++const char *H9_Version( void );   // the release with its patch's letter, "1.76b"
 +
 +/*
 +================
@@ -40109,12 +40114,45 @@ index c95ce9a7..ff3e843f 100644
 +
 +/*
 +================
++SV_H9LetterRefusal
++
++H9: h9_require_release 3: a joiner who has this server's release must have its letter too, 1.76b and not 1.76a (userinfo key _h9ver, H9_Version). A
++game that sends none is older than this check. The letter counts only when the server's game folder is of the release its plugins ask for.
++================
++*/
++static const char *SV_H9LetterRefusal( const char *userinfo, const char *release, char *buf, size_t size )
++{
++	const char	*want = H9_Version();
++	const size_t	n = Q_strlen( release );
++	char		have[33];
++
++	if( Q_strcmp( H9_Release(), release ))
++		return NULL;
++
++	Q_strncpy( have, Info_ValueForKey( userinfo, "_h9ver" ), sizeof( have ));
++
++	if( !Q_strcmp( have, want ))
++		return NULL;
++
++	// the same release, so the texts differ in the letter alone, and none sorts before a
++	if( !have[0] )
++		Q_snprintf( buf, size, "Your HAVOC 9 is out of date (this server runs %s): update it from https://havoc9.org/downloads/\n", want );
++	else if( !Q_strncmp( have, release, n ) && Q_strcmp( have, want ) > 0 )
++		Q_snprintf( buf, size, "This server runs an older HAVOC 9 (%s, yours is %s): ask its admin to update, or play on a server that has\n", want, have );
++	else
++		Q_snprintf( buf, size, "Your HAVOC 9 is out of date (%s, this server runs %s): update it from https://havoc9.org/downloads/\n", have, want );
++
++	return buf;
++}
++
++/*
++================
 +SV_H9ReleaseRefusal
 +
 +H9: what a server that holds its players to one release (h9_require_release, a cvar of h9_presence's) tells a joiner whose game is
 +another, in buf; NULL to let him in. The server's release is h9_plugin_release (its plugins', which h9_presence sets) or, without
 +that, the game folder's (h9_release.txt); a joiner's is his userinfo key _h9rel. 1: a joiner who has H9's game (any userinfo key of
-+H9's: h9_ or _h9) must match, a stock client has none and is not asked; 2: every joiner must. A server that knows no release asks for
++H9's: h9_ or _h9) must match, a stock client has none and is not asked; 2: every joiner must; 3: as 2, and the letter must match too. A server that knows no release asks for
 +none, and the local client is this engine. docs\H9_RELEASE.txt.
 +================
 +*/
@@ -40140,7 +40178,7 @@ index c95ce9a7..ff3e843f 100644
 +	have = mine;
 +
 +	if( !Q_strcmp( have, want ))
-+		return NULL;
++		return mode >= 3 ? SV_H9LetterRefusal( userinfo, want, buf, size ) : NULL;
 +
 +	if( !have[0] )
 +	{
@@ -40163,7 +40201,7 @@ index c95ce9a7..ff3e843f 100644
  static void SV_ConnectClient( netadr_t from )
  {
  	char userinfo[MAX_INFO_STRING];
-@@ -402,6 +506,17 @@ static void SV_ConnectClient( netadr_t from )
+@@ -402,6 +540,17 @@ static void SV_ConnectClient( netadr_t from )
  	qport = Q_atoi( Info_ValueForKey( protinfo, "qport" ));
  	extensions = Q_atoi( Info_ValueForKey( protinfo, "ext" ));
  
@@ -40181,7 +40219,7 @@ index c95ce9a7..ff3e843f 100644
  	if( FBitSet( extensions, NET_EXT_NETCHAN_COOKIE ))
  	{
  		const char *cookie_str = Info_ValueForKey( protinfo, "cookie" );
-@@ -433,6 +548,18 @@ static void SV_ConnectClient( netadr_t from )
+@@ -433,6 +582,18 @@ static void SV_ConnectClient( netadr_t from )
  
  	Q_strncpy( userinfo, s, sizeof( userinfo ));
  
@@ -40200,7 +40238,7 @@ index c95ce9a7..ff3e843f 100644
  	// check connection password (don't verify local client)
  	if( !NET_IsLocalAddress( from ) && SV_HavePassword( ))
  	{
-@@ -508,7 +635,7 @@ static void SV_ConnectClient( netadr_t from )
+@@ -508,7 +669,7 @@ static void SV_ConnectClient( netadr_t from )
  
  	// HACKHACK: can hear all players by default to avoid issues
  	// with server.dll without voice game manager
@@ -40209,7 +40247,7 @@ index c95ce9a7..ff3e843f 100644
  
  	// initailize netchan
  	if( !Host_IsLocalClient( ))
-@@ -650,6 +777,7 @@ void SV_KickPlayer( sv_client_t *cl, const char *fmt, ... )
+@@ -650,6 +811,7 @@ void SV_KickPlayer( sv_client_t *cl, const char *fmt, ... )
  			Netchan_OutOfBandPrint( NS_SERVER, cl->netchan.remote_address, S2C_ERRORMSG"\nYou were kicked from the game\n" );
  	}
  
@@ -40217,7 +40255,7 @@ index c95ce9a7..ff3e843f 100644
  	SV_DropClient( cl, false );
  }
  
-@@ -669,6 +797,8 @@ void SV_DropClient( sv_client_t *cl, qboolean crash )
+@@ -669,6 +831,8 @@ void SV_DropClient( sv_client_t *cl, qboolean crash )
  	if( cl->state == cs_zombie )
  		return;	// already dropped
  
@@ -40226,7 +40264,7 @@ index c95ce9a7..ff3e843f 100644
  	if( !crash )
  	{
  		// add the disconnect
-@@ -684,7 +814,15 @@ void SV_DropClient( sv_client_t *cl, qboolean crash )
+@@ -684,7 +848,15 @@ void SV_DropClient( sv_client_t *cl, qboolean crash )
  
  		if( !FBitSet( cl->flags, FCL_FAKECLIENT ) )
  		{
@@ -40243,7 +40281,7 @@ index c95ce9a7..ff3e843f 100644
  		}
  	}
  
-@@ -711,8 +849,15 @@ void SV_DropClient( sv_client_t *cl, qboolean crash )
+@@ -711,8 +883,15 @@ void SV_DropClient( sv_client_t *cl, qboolean crash )
  	// don't send to other clients
  	cl->edict = NULL;
  
@@ -40261,7 +40299,7 @@ index c95ce9a7..ff3e843f 100644
  
  	// if this was the last client on the server, send a heartbeat
  	// to the master so it is known the server is empty
-@@ -1048,10 +1193,31 @@ static void SV_Info( netadr_t from, int protocolVersion )
+@@ -1048,10 +1227,31 @@ static void SV_Info( netadr_t from, int protocolVersion )
  		Info_SetValueForKey( s, "team", svgame.globals->teamplay ? "1" : "0", sizeof( s ));
  		Info_SetValueForKey( s, "coop", svgame.globals->coop ? "1" : "0", sizeof( s ));
  		Info_SetValueForKeyf( s, "numcl", sizeof( s ), "%i", count );
@@ -40293,7 +40331,7 @@ index c95ce9a7..ff3e843f 100644
  		// write host last so we can try to cut off too long hostnames
  		// TODO: value size limit for infostrings
  		remaining = sizeof( s ) - Q_strlen( s ) - sizeof( "\\host\\" ) - 1;
-@@ -1280,6 +1446,34 @@ static float SV_CalcClientTime( sv_client_t *cl )
+@@ -1280,6 +1480,34 @@ static float SV_CalcClientTime( sv_client_t *cl )
  	return 0.0f;
  }
  
@@ -40328,7 +40366,7 @@ index c95ce9a7..ff3e843f 100644
  /*
  ===================
  SV_FullClientUpdate
-@@ -1289,7 +1483,7 @@ Writes all update values to a bitbuf
+@@ -1289,7 +1517,7 @@ Writes all update values to a bitbuf
  */
  void SV_FullClientUpdate( sv_client_t *cl, sizebuf_t *msg )
  {
@@ -40337,7 +40375,7 @@ index c95ce9a7..ff3e843f 100644
  	char		digest[16];
  	MD5Context_t	ctx;
  
-@@ -1298,8 +1492,18 @@ void SV_FullClientUpdate( sv_client_t *cl, sizebuf_t *msg )
+@@ -1298,8 +1526,18 @@ void SV_FullClientUpdate( sv_client_t *cl, sizebuf_t *msg )
  
  	int i = cl - svs.clients;
  
@@ -40358,7 +40396,7 @@ index c95ce9a7..ff3e843f 100644
  	MSG_WriteLong( msg, cl->userid );
  
  	if( cl->name[0] )
-@@ -1310,6 +1514,11 @@ void SV_FullClientUpdate( sv_client_t *cl, sizebuf_t *msg )
+@@ -1310,6 +1548,11 @@ void SV_FullClientUpdate( sv_client_t *cl, sizebuf_t *msg )
  
  		// remove server passwords, etc.
  		Info_RemovePrefixedKeys( info, '_' );
@@ -40370,7 +40408,7 @@ index c95ce9a7..ff3e843f 100644
  		MSG_WriteString( msg, info );
  
  		MD5Init( &ctx );
-@@ -3662,7 +3871,7 @@ static void SV_ParseVoiceData( sv_client_t *cl, sizebuf_t *msg )
+@@ -3662,7 +3905,7 @@ static void SV_ParseVoiceData( sv_client_t *cl, sizebuf_t *msg )
  			if( cur->state < cs_connected )
  				continue;
  
