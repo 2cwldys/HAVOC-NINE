@@ -19,9 +19,10 @@ Rebuilt 2026-12-23 (later): engine-h9-manylights.patch (new, the chain's last li
 Rebuilt 2026-12-23 (evening): engine-h9-hudshade.patch (new, the chain's last link): the HUD's and the menus' panels that fade from corner to corner are drawn smoothly; before, after a model or a beam was drawn, a diagonal edge went across them. Built with waf from the chain's materialized tree in a folder of its own. The sources are the chain's: xash3d-h9-patches/patches.
 Rebuilt 2026-12-25: engine-h9-nrsheet.patch, engine-h9-worldlist.patch, engine-h9-hudfills.patch and engine-h9-nrslots.patch (new, the chain's last links): the same picture in about half the time a frame on a large open map (h9_nr_sheet, h9_world_list, h9_hud_fills, h9_nr_slots; 0 as before). Built with waf from the chain's materialized tree in a folder of its own, with /d1trimfile and /PDBALTPATH. The sources are the chain's: xash3d-h9-patches/patches.
 Rebuilt 2026-12-25 (evening): engine-h9-texlimit.patch before those four: room for 32768 textures, and lightmap pages of 1024 x 1024 on a map that needs them.
-Size          : 1678336 bytes
-SHA256        : 3ED70092E2F0AFB8A14A2EB05BDC5529F3BE2FEDEDBB8647693952AC4BC3E4E0
-MD5           : F789495C8266C44F2974850E3A06D6B1
+Rebuilt 2026-12-30: engine-h9-weatherfar.patch (ground under roofs of glass and closed roof doors is bare of snow and wet from any distance), engine-h9-nrauto.patch (h9_newrenderer_fit: whether this PC suits the new renderer). Built with waf from the whole chain in a folder of its own; the source is those patches.
+Size          : 1696256 bytes
+SHA256        : 03D51DDBD061FB6F8D1E9E0062FD92299F92069B774CE6252182676D20C0C0D1
+MD5           : 3E758BBD26C128829936402D80A5D384
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus an uncommitted change to ref/gl/gl_studio.c (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
@@ -7306,10 +7307,9 @@ index 1e4d23e9..c46a39e2 100644
  // engine shared convars
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
 new file mode 100644
-index 0000000..36b784c
 --- /dev/null
 +++ b/ref/gl/gl_newrender.c
-@@ -0,0 +1,12328 @@
+@@ -0,0 +1,12343 @@
 +/*
 +gl_newrender.c - h9_newrenderer: HAVOC 9's own lighting, materials, reflections and colour pass for every map
 +Copyright (C) 2026 Project HAVOC 9
@@ -8874,6 +8874,11 @@ index 0000000..36b784c
 +// everywhere and sharper: uP.y 1 takes it (its weights on the middle two of the four). Each texel counts only where its
 +// depth is the pixel's own (an edge takes only what lies on its own side), and where the shading targets hold a value (alpha).
 +// uP.x 1 the multiplier (uScene), 0 what is added (uTex): each pass reads only its own.
++// H9 (engine-h9-weatherfar.patch): "the pixel's own" is also what lies on the same plane. On level ground the next shading row is more
++// than 3 percent farther from about 3,000 units on (1920 x 1080, standing; 1,400 crouched), so no texel counted there and the pixel
++// took what lies next to it, in a strip under the horizon where little of it can be seen. 1 / depth is straight across the screen on
++// any plane, so where it would be at the texel comes from the pixel's neighbours, on each axis from the one it differs less from
++// (the other may lie past an edge).
 +static const char nr_up_fs[] =
 +	"#version 110\n"
 +	"uniform sampler2D uTex;\n"   // added (a: has a value)
@@ -8890,6 +8895,13 @@ index 0000000..36b784c
 +	"	float z = d * 2.0 - 1.0;\n"
 +	"	return 2.0 * uProj.z * uProj.w / (uProj.w + uProj.z - z * (uProj.w - uProj.z));\n"
 +	"}\n"
++	"float slope(float id, vec2 d)\n"
++	"{\n"
++	"	vec2 t = gl_FragCoord.xy * uDstInv;\n"
++	"	float a = id - 1.0 / linz(texture2D(uBloom, t - d).r);\n"
++	"	float b = 1.0 / linz(texture2D(uBloom, t + d).r) - id;\n"
++	"	return abs(a) < abs(b) ? a : b;\n"
++	"}\n"
 +	"vec4 bspline(float f)\n"
 +	"{\n"
 +	"	float f2 = f * f, f3 = f2 * f, g = 1.0 - f;\n"
@@ -8897,12 +8909,13 @@ index 0000000..36b784c
 +	"		return vec4(0.0, g, f, 0.0);\n"
 +	"	return vec4(g * g * g, 3.0 * f3 - 6.0 * f2 + 4.0, -3.0 * f3 + 3.0 * f2 + 3.0 * f + 1.0, f3) * (1.0 / 6.0);\n"
 +	"}\n"
++	"vec4 plane;\n" // 1 / depth at the shading texel (x, y): x * plane.x + y * plane.y + plane.z
 +	"void tap(vec2 cell, float bw, float df, inout vec3 s, inout float sw)\n"
 +	"{\n"
 +	"	vec2 t = (cell + 0.5) * uSrcInv;\n"
 +	"	vec4 c = uP.x > 0.5 ? texture2D(uScene, t) : texture2D(uTex, t);\n"
 +	"	float dl = linz(texture2D(uAOTex, t).r);\n"
-+	"	float w = (bw + 1.0e-4 * step(1.0e-6, bw)) * c.a * (abs(dl - df) < df * 0.03 + 2.0 ? 1.0 : 0.0);\n"
++	"	float w = (bw + 1.0e-4 * step(1.0e-6, bw)) * c.a * (abs(dl - df) < df * 0.03 + 2.0 || abs(dl * (dot(cell, plane.xy) + plane.z) - 1.0) < 0.03 ? 1.0 : 0.0);\n"
 +	"	s += c.rgb * w;\n"
 +	"	sw += w;\n"
 +	"}\n"
@@ -8913,6 +8926,8 @@ index 0000000..36b784c
 +	"	vec2 i0 = floor(p) - 1.0;\n"
 +	"	vec4 wx = bspline(p.x - floor(p.x));\n"
 +	"	vec4 wy = bspline(p.y - floor(p.y));\n"
++	"	plane.xy = vec2(slope(1.0 / df, vec2(uDstInv.x, 0.0)), slope(1.0 / df, vec2(0.0, uDstInv.y))) / uMap.xy;\n"
++	"	plane.z = 1.0 / df - dot(p, plane.xy);\n"
 +	"	vec3 s = vec3(0.0);\n"
 +	"	float sw = 0.0;\n"
 +	"	tap(i0 + vec2(0.0, 0.0), wx.x * wy.x, df, s, sw);\n"
@@ -20830,10 +20845,9 @@ index 00000000..8a4d470e
 +#endif // GL_NRBLOOD_H
 diff --git a/ref/gl/gl_nrground.c b/ref/gl/gl_nrground.c
 new file mode 100644
-index 00000000..a78c481d
 --- /dev/null
 +++ b/ref/gl/gl_nrground.c
-@@ -0,0 +1,802 @@
+@@ -0,0 +1,1160 @@
 +/*
 +gl_nrground.c - h9_newrenderer: snow, water and sand that lie on the ground and on glass
 +Copyright (C) 2026 Project HAVOC 9
@@ -20860,6 +20874,12 @@ index 00000000..a78c481d
 +               one of them, or on its floor. Over water the floor is a little above the water: nothing lies in a pool.
 +               The sky is a leaf of its own or, on maps with the solid right behind it, only a face: the sky's faces are
 +               drawn into the same grid first, and a ceiling at one of them is the sky.
++its roofs      (engine-h9-weatherfar.patch) brush entities that keep the sky off some of that air where the map puts them: a func_wall, glass, a
++               spaceport's roof doors. They come from the map's own list and are found with the grid. In the texture the floor under
++               one that is shut is the roof's top, so the ground is as bare from afar as close by: without it snow lay under such a
++               roof until one came near enough for the cells below, and went as one walked up. A roof that is seen away from its
++               place, or not to be there though its place is in view, is open; out of view it stays as it was last seen. The
++               grid itself (g.data) goes without them.
 +near the view  what is no part of the map (a door, a lift, a hull): GROUND_NEAR_N x GROUND_NEAR_N cells of 32 units that go
 +               along with the view, GROUND_TRACES of them asked again each frame with a trace from the sky down. What
 +               it meets more than GROUND_ROOF units over the floor is a roof, so people and cars are none. Glass is one too. Where a roof
@@ -20898,6 +20918,9 @@ index 00000000..a78c481d
 +#define GROUND_FELL     0.5f
 +#define GROUND_PANES    32       // panes asked in turn
 +#define GROUND_POOL     32.0f    // the floor over water; at least Ground_Under
++#define GROUND_ENTS     128      // entities looked at a frame for the roofs that are brush entities ...
++#define GROUND_ROOFS    8        // ... and roofs asked whether they are still in their place
++#define GROUND_GONE     1.0      // seconds a roof's place is in view without it until it counts as gone
 +
 +extern convar_t h9_newrenderer;
 +
@@ -20922,6 +20945,26 @@ index 00000000..a78c481d
 +	GLint map, near_, box, nearbox, z, gnd;
 +} ground_program_t;
 +
++typedef struct
++{
++	const mnode_t *node;    // its brushes
++	int model;
++	vec3_t org;             // where the map puts it
++	vec3_t mins, maxs;      // there
++	int y0, y1;             // rows of the grid it is over
++	int first, num;         // of roofcells
++	int ent;                // the entity it was seen as, 0 none yet
++	double missed;          // its place is in view without it since then, 0: not so
++	int missedround;        // ... and entround then
++	qboolean shut;
++} ground_roof_t;
++
++typedef struct
++{
++	int at;                 // of data: a stretch's floor
++	word top;
++} ground_roofcell_t;
++
 +static struct
 +{
 +	const model_t *world;
@@ -20935,6 +20978,19 @@ index 00000000..a78c481d
 +	word *data;             // n * n * 4: floor and top, twice; 65535 and 0: none
 +	short *sky;             // n * n * GROUND_SKY heights of sky faces, while the grid is made
 +	int next;               // the next sky face, then the next cell
++
++	word *shown;            // data with the shut roofs' tops for floors, as in the texture; NULL: no roofs, data itself
++	ground_roof_t *roofs;
++	int numroofs;
++	short *roofof;          // per brush model of the map: its roof + 1
++	ground_roofcell_t *roofcells;
++	int numroofcells, maxroofcells;
++	int roofnext, roofrow;  // while the grid is made
++	int entnext, roofturn;
++	int entround;           // how often all the entities were gone through
++	int message;            // the server's last one
++	double messagetime;     // ... and when it came
++	int dirtylo, dirtyhi;   // rows of the texture to make and send again
 +	int skyfaces;           // sky faces gone through; -1: all
 +	int open;               // cells with any open air
 +	qboolean ready;
@@ -20975,6 +21031,10 @@ index 00000000..a78c481d
 +{
 +	if( g.data ) Mem_Free( g.data );
 +	if( g.sky ) Mem_Free( g.sky );
++	if( g.shown ) Mem_Free( g.shown );
++	if( g.roofs ) Mem_Free( g.roofs );
++	if( g.roofof ) Mem_Free( g.roofof );
++	if( g.roofcells ) Mem_Free( g.roofcells );
 +	if( g.tex ) pglDeleteTextures( 1, &g.tex );
 +	if( g.neartex ) pglDeleteTextures( 1, &g.neartex );
 +	memset( &g, 0, sizeof( g ));
@@ -21203,6 +21263,264 @@ index 00000000..a78c481d
 +	Ground_Leaf( c, node->contents, top, bottom );
 +}
 +
++/*
++================
++the map's roofs that are brush entities
++================
++*/
++static qboolean Ground_Visible( int rendermode, int renderamt, int effects )
++{
++	return !FBitSet( effects, EF_NODRAW ) && ( rendermode == kRenderNormal || renderamt >= 16 );
++}
++
++// whether one of this class is solid and where the map puts it before it was ever seen; the others are open until they are seen there
++static qboolean Ground_StartsShut( const char *classname, int flags )
++{
++	if( !Q_strncmp( classname, "func_door", 9 ))
++		return !FBitSet( flags, 1|8 ); // starts open, passable
++	if( !Q_strcmp( classname, "func_wall_toggle" ))
++		return !FBitSet( flags, 1 ); // starts invisible
++	return !Q_strcmp( classname, "func_wall" ) || !Q_strcmp( classname, "func_breakable" ) || !Q_strcmp( classname, "func_conveyor" ) || !Q_strcmp( classname, "func_button" );
++}
++
++// every brush entity of the map's list that may be a roof
++static void Ground_ListRoofs( void )
++{
++	const model_t *world = WORLDMODEL;
++	char *data = world->entities;
++	char token[2048], key[64];
++
++	if( !data || !world->submodels || world->numsubmodels < 2 || world->numsubmodels > 32767 )
++		return;
++
++	g.roofs = Mem_Calloc( r_temppool, sizeof( *g.roofs ) * world->numsubmodels );
++	g.roofof = Mem_Calloc( r_temppool, sizeof( *g.roofof ) * world->numsubmodels );
++
++	while(( data = COM_ParseFile( data, token, sizeof( token ))) != NULL && token[0] == '{' )
++	{
++		char classname[64] = "";
++		int model = 0, mode = kRenderNormal, amt = 0, flags = 0;
++		vec3_t org = { 0.0f, 0.0f, 0.0f };
++
++		while(( data = COM_ParseFile( data, token, sizeof( token ))) != NULL && token[0] != '}' )
++		{
++			Q_strncpy( key, token, sizeof( key ));
++			if( !( data = COM_ParseFile( data, token, sizeof( token ))))
++				break;
++			if( !Q_strcmp( key, "classname" ))
++				Q_strncpy( classname, token, sizeof( classname ));
++			else if( !Q_strcmp( key, "model" ))
++				model = token[0] == '*' ? Q_atoi( token + 1 ) : 0;
++			else if( !Q_strcmp( key, "origin" ))
++				sscanf( token, "%f %f %f", &org[0], &org[1], &org[2] );
++			else if( !Q_strcmp( key, "rendermode" ))
++				mode = Q_atoi( token );
++			else if( !Q_strcmp( key, "renderamt" ))
++				amt = Q_atoi( token );
++			else if( !Q_strcmp( key, "spawnflags" ))
++				flags = Q_atoi( token );
++		}
++		if( !data )
++			break;
++
++		// what nobody ever collides with is no roof near the view either (Ground_AskNear)
++		if( model <= 0 || model >= world->numsubmodels || g.roofof[model] || !Q_strncmp( classname, "trigger_", 8 ) || !Q_strcmp( classname, "func_illusionary" )
++			|| !Q_strcmp( classname, "func_water" ) || !Q_strcmp( classname, "func_ladder" ))
++			continue;
++
++		const dmodel_t *sub = &world->submodels[model];
++		ground_roof_t *r = &g.roofs[g.numroofs];
++
++		if( sub->headnode[0] < 0 || sub->headnode[0] >= world->numnodes )
++			continue;
++
++		r->node = world->nodes + sub->headnode[0];
++		r->model = model;
++		VectorCopy( org, r->org );
++		VectorAdd( sub->mins, org, r->mins );
++		VectorAdd( sub->maxs, org, r->maxs );
++		r->y0 = Q_max( 0, (int)floorf(( r->mins[1] - g.y ) / g.cell ));
++		r->y1 = Q_min( g.n - 1, (int)floorf(( r->maxs[1] - g.y ) / g.cell ));
++		r->shut = Ground_StartsShut( classname, flags ) && Ground_Visible( mode, amt, 0 );
++		g.roofof[model] = ++g.numroofs;
++	}
++}
++
++// the first of these brushes on the way straight down
++static qboolean Ground_Solid( const mnode_t *node, float x, float y, float top, float bottom, float *z )
++{
++	while( node->contents >= 0 )
++	{
++		const mplane_t *p = node->plane;
++		float side = p->normal[0] * x + p->normal[1] * y - p->dist;
++		float d1 = side + p->normal[2] * top, d2 = side + p->normal[2] * bottom;
++
++		if( d1 >= 0.0f && d2 >= 0.0f )
++			node = node_child( node, 0, WORLDMODEL );
++		else if( d1 < 0.0f && d2 < 0.0f )
++			node = node_child( node, 1, WORLDMODEL );
++		else
++		{
++			float mid = top + ( bottom - top ) * ( d1 / ( d1 - d2 ));
++
++			if( Ground_Solid( node_child( node, d1 < 0.0f, WORLDMODEL ), x, y, top, mid, z ))
++				return true;
++			node = node_child( node, d1 >= 0.0f, WORLDMODEL );
++			top = mid;
++		}
++	}
++
++	*z = top;
++	return node->contents == CONTENTS_SOLID;
++}
++
++// one row of cells under this roof: the same question as Ground_AskNear's, of the map alone
++static void Ground_RoofRow( ground_roof_t *r, int cy )
++{
++	const int x0 = Q_max( 0, (int)floorf(( r->mins[0] - g.x ) / g.cell )), x1 = Q_min( g.n - 1, (int)floorf(( r->maxs[0] - g.x ) / g.cell ));
++	const float y = g.y + ( cy + 0.5f ) * g.cell;
++
++	for( int cx = x0; cx <= x1; cx++ )
++	{
++		const float x = g.x + ( cx + 0.5f ) * g.cell;
++
++		for( int k = 0; k < 4; k += 2 )
++		{
++			const int at = ( cy * g.n + cx ) * 4 + k;
++			float from, to, z;
++
++			if( g.data[at] >= g.data[at + 1] )
++				continue;
++			from = Ground_Unpack( g.data[at + 1] ) - 4.0f;
++			to = Ground_Unpack( g.data[at] ) + GROUND_ROOF;
++			if( from <= to || r->mins[2] > from || r->maxs[2] < to )
++				continue;
++			if( !Ground_Solid( r->node, x - r->org[0], y - r->org[1], from - r->org[2], to - r->org[2], &z ) || z + r->org[2] >= from )
++				continue;
++
++			if( g.numroofcells == g.maxroofcells )
++			{
++				g.maxroofcells = Q_max( 1024, g.maxroofcells * 2 );
++				g.roofcells = Mem_Realloc( r_temppool, g.roofcells, sizeof( *g.roofcells ) * g.maxroofcells );
++			}
++			g.roofcells[g.numroofcells].at = at;
++			g.roofcells[g.numroofcells++].top = Ground_Pack( z + r->org[2] );
++			r->num++;
++		}
++	}
++}
++
++// the rows that changed: the grid's floors, and over them the tops of the roofs that are shut
++static void Ground_ShowRows( int lo, int hi )
++{
++	const int from = lo * g.n * 4, to = ( hi + 1 ) * g.n * 4;
++
++	memcpy( g.shown + from, g.data + from, sizeof( word ) * ( to - from ));
++	for( int i = 0; i < g.numroofs; i++ )
++	{
++		const ground_roof_t *r = &g.roofs[i];
++
++		if( !r->shut || r->y1 < lo || r->y0 > hi )
++			continue;
++		for( int k = r->first; k < r->first + r->num; k++ )
++		{
++			const ground_roofcell_t *c = &g.roofcells[k];
++
++			if( c->at >= from && c->at < to )
++				g.shown[c->at] = Q_max( g.shown[c->at], c->top );
++		}
++	}
++}
++
++static void Ground_SetRoof( ground_roof_t *r, qboolean shut )
++{
++	if( r->shut == shut )
++		return;
++	r->shut = shut;
++	g.dirtylo = Q_min( g.dirtylo, r->y0 );
++	g.dirtyhi = Q_max( g.dirtyhi, r->y1 );
++}
++
++// which of them are where the map puts them. Asked of the entities themselves: the physents, which a trace goes by, hold at most 600 less the
++// player slots, and on a map with more brush entities in view (the hive) the last ones, its roof doors, are none of them
++static void Ground_Roofs( void )
++{
++	const cl_entity_t *me = CL_GetEntityByIndex( gp_cl->playernum + 1 );
++
++	if( !g.numroofs || !me )
++		return;
++
++	if( me->curstate.messagenum != g.message )
++	{
++		g.message = me->curstate.messagenum;
++		g.messagetime = g.time;
++	}
++	if( g.time - g.messagetime > 0.5 )
++		return; // paused, or nothing comes from the server: nobody knows
++
++	// which entity each roof is
++	for( int i = 0; i < GROUND_ENTS; i++ )
++	{
++		const cl_entity_t *e = CL_GetEntityByIndex( ++g.entnext );
++		int m;
++
++		if( !e )
++		{
++			g.entnext = 0;
++			g.entround++;
++			break;
++		}
++		if( e->curstate.messagenum != g.message || !e->model || e->model->type != mod_brush || e->model->name[0] != '*' || e->curstate.solid != SOLID_BSP )
++			continue;
++		m = Q_atoi( e->model->name + 1 );
++		if( m > 0 && m < WORLDMODEL->numsubmodels && g.roofof[m] && !g.roofs[g.roofof[m] - 1].ent )
++			g.roofs[g.roofof[m] - 1].ent = g.entnext;
++	}
++
++	for( int i = 0; i < Q_min( GROUND_ROOFS, g.numroofs ); i++ )
++	{
++		ground_roof_t *r = &g.roofs[g.roofturn = ( g.roofturn + 1 ) % g.numroofs];
++		const cl_entity_t *e = r->ent ? CL_GetEntityByIndex( r->ent ) : NULL;
++
++		if( e && e->curstate.messagenum == g.message && e->model && e->model->name[0] == '*' && Q_atoi( e->model->name + 1 ) == r->model )
++		{
++			r->missed = 0.0;
++			Ground_SetRoof( r, e->curstate.solid == SOLID_BSP && Ground_Visible( e->curstate.rendermode, e->curstate.renderamt, e->curstate.effects )
++				&& VectorIsNull( e->curstate.angles ) && fabsf( e->curstate.origin[0] - r->org[0] ) < 2.0f
++				&& fabsf( e->curstate.origin[1] - r->org[1] ) < 2.0f && fabsf( e->curstate.origin[2] - r->org[2] ) < 2.0f );
++		}
++		else if( !gEngfuncs.Mod_BoxVisible( r->mins, r->maxs, Mod_GetCurrentVis( )))
++			r->missed = 0.0;
++		else if( r->missed <= 0.0 )
++		{
++			r->missed = g.time;
++			r->missedround = g.entround;
++		}
++		else if( g.time - r->missed > GROUND_GONE && g.entround - r->missedround >= 2 )
++		{
++			// taken away, or it has another number now
++			Ground_SetRoof( r, false );
++			r->ent = 0;
++			r->missed = 0.0;
++		}
++	}
++}
++
++static void Ground_SendRoofs( void )
++{
++	if( g.dirtyhi < g.dirtylo )
++		return;
++
++	Ground_ShowRows( g.dirtylo, g.dirtyhi );
++	pglActiveTextureARB( GL_TEXTURE0_ARB + GROUND_UNIT );
++	pglBindTexture( GL_TEXTURE_2D, g.tex );
++	pglTexSubImage2D( GL_TEXTURE_2D, 0, 0, g.dirtylo, g.n, g.dirtyhi - g.dirtylo + 1, GL_RGBA, GL_UNSIGNED_SHORT, g.shown + g.dirtylo * g.n * 4 );
++	pglBindTexture( GL_TEXTURE_2D, 0 );
++	pglActiveTextureARB( GL_TEXTURE0_ARB + glState.activeTMU );
++	g.dirtylo = g.n;
++	g.dirtyhi = -1;
++}
++
 +static GLuint Ground_Texture( int size, const word *data, GLenum internal, GLenum format )
 +{
 +	GLuint tex = 0;
@@ -21262,17 +21580,64 @@ index 00000000..a78c481d
 +		}
 +	}
 +
++	if( g.open && !g.roofof )
++		Ground_ListRoofs();
++	while( g.open && g.roofnext < g.numroofs )
++	{
++		ground_roof_t *r = &g.roofs[g.roofnext];
++
++		if( !g.roofrow )
++			r->first = g.numroofcells;
++		if( r->y0 + g.roofrow <= r->y1 )
++			Ground_RoofRow( r, r->y0 + g.roofrow++ );
++		else
++		{
++			g.roofnext++;
++			g.roofrow = 0;
++		}
++		if( gEngfuncs.pfnTime() - start > GROUND_SLICE )
++		{
++			g.took += gEngfuncs.pfnTime() - start;
++			return;
++		}
++	}
++
++	// the ones over no ground are none
++	if( g.numroofs )
++	{
++		int num = 0;
++
++		for( int i = 0; i < g.numroofs; i++ )
++		{
++			const int model = g.roofs[i].model;
++
++			g.roofof[model] = 0;
++			if( !g.roofs[i].num )
++				continue;
++			g.roofs[num++] = g.roofs[i];
++			g.roofof[model] = num;
++		}
++		g.numroofs = num;
++	}
++	g.dirtylo = g.n;
++	g.dirtyhi = -1;
++	if( g.numroofs )
++	{
++		g.shown = Mem_Malloc( r_temppool, sizeof( word ) * g.n * g.n * 4 );
++		Ground_ShowRows( 0, g.n - 1 );
++	}
++
 +	Mem_Free( g.sky );
 +	g.sky = NULL;
 +	if( g.open )
 +	{
-+		g.tex = Ground_Texture( g.n, g.data, GL_RGBA16, GL_RGBA );
++		g.tex = Ground_Texture( g.n, g.shown ? g.shown : g.data, GL_RGBA16, GL_RGBA );
 +		g.neartex = Ground_Texture( GROUND_NEAR_N, &g.near_[0][0], GL_LUMINANCE16_ALPHA16, GL_LUMINANCE_ALPHA );
 +	}
 +	g.ready = true;
 +	g.took += gEngfuncs.pfnTime() - start;
-+	gEngfuncs.Con_Reportf( "h9_nr_ground: %s: %.1f%% of %d x %d cells of %.0f units are under the sky, %.0f ms over the last frames\n", g.name,
-+		100.0f * g.open / ( g.n * g.n ), g.n, g.n, g.cell, g.took * 1000.0 );
++	gEngfuncs.Con_Reportf( "h9_nr_ground: %s: %.1f%% of %d x %d cells of %.0f units are under the sky, %i brush entities are roofs over %i of them, %.0f ms over the last frames\n", g.name,
++		100.0f * g.open / ( g.n * g.n ), g.n, g.n, g.cell, g.numroofs, g.numroofcells, g.took * 1000.0 );
 +}
 +
 +static const word *Ground_Cell( float x, float y )
@@ -21338,7 +21703,7 @@ index 00000000..a78c481d
 +	const physent_t *pe = gEngfuncs.EV_GetPhysent( ent );
 +	const cl_entity_t *e = pe ? CL_GetEntityByIndex( pe->info ) : NULL;
 +
-+	if( !e || FBitSet( e->curstate.effects, EF_NODRAW ) || ( e->curstate.rendermode != kRenderNormal && e->curstate.renderamt < 16 ))
++	if( !e || !Ground_Visible( e->curstate.rendermode, e->curstate.renderamt, e->curstate.effects ))
 +		return false;
 +
 +	*pane = Ground_Glass( e ) ? pe->info : 0;
@@ -21428,6 +21793,11 @@ index 00000000..a78c481d
 +		return;
 +
 +	g.panes[g.panenext] = g.panes[--g.numpanes];
++	for( int i = 0; i < g.numroofs; i++ )
++	{
++		if( g.roofs[i].ent == ent )
++			Ground_SetRoof( &g.roofs[i], false );
++	}
 +	for( int i = 0, left = 256; i < GROUND_NEAR_N * GROUND_NEAR_N && left > 0; i++ )
 +	{
 +		if( g.nearent[i] != ent )
@@ -21511,6 +21881,8 @@ index 00000000..a78c481d
 +	{
 +		if( !R_GroundDebug( 4 ))
 +			Ground_Near();
++		Ground_Roofs();
++		Ground_SendRoofs();
 +		g.fade = Q_min( 1.0f, g.fade + (float)dt * 0.5f );
 +		h9_nr_ground_ready.value = R_GroundDebug( 16 ) ? 0.0f : g.fade;
 +	}
@@ -22171,10 +22543,16 @@ index 00000000..e3607453
 +
 +#endif // GL_NRUNIFORM_H
 diff --git a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
-index f05a3ddf..9171b8f1 100644
 --- a/ref/gl/gl_opengl.c
 +++ b/ref/gl/gl_opengl.c
-@@ -11,6 +11,8 @@ CVAR_DEFINE_AUTO( gl_texture_lodbias, "0.0", FCVAR_GLCONFIG, "LOD bias for mipma
+@@ -1,5 +1,6 @@
+ 
+ #include "gl_local.h"
++#include "gl_nrauto.h"
+ #if XASH_GL4ES
+ #include "gl4es/include/gl4esinit.h"
+ #include "gl4es/include/gl4eshint.h"
+@@ -11,6 +12,8 @@
  CVAR_DEFINE_AUTO( gl_texture_nearest, "0", FCVAR_GLCONFIG, "disable texture filter" );
  CVAR_DEFINE_AUTO( gl_lightmap_nearest, "0", FCVAR_GLCONFIG, "disable lightmap filter" );
  CVAR_DEFINE_AUTO( gl_fbo_nearest, "0", FCVAR_GLCONFIG, "disable filter when upscaling the scene rendered with r_scene_scale" );
@@ -22183,7 +22561,7 @@ index f05a3ddf..9171b8f1 100644
  CVAR_DEFINE_AUTO( gl_keeptjunctions, "1", FCVAR_GLCONFIG, "removing tjuncs causes blinking pixels" );
  CVAR_DEFINE_AUTO( gl_check_errors, "1", FCVAR_GLCONFIG, "ignore video engine errors" );
  CVAR_DEFINE_AUTO( gl_polyoffset, "2", FCVAR_GLCONFIG, "polygon offset for decals" );
-@@ -30,6 +32,16 @@ CVAR_DEFINE_AUTO( r_novis, "0", 0, "ignore vis information (perfomance test)" );
+@@ -30,6 +33,16 @@
  CVAR_DEFINE_AUTO( r_nocull, "0", 0, "ignore frustrum culling (perfomance test)" );
  CVAR_DEFINE_AUTO( r_lockpvs, "0", FCVAR_CHEAT, "lockpvs area at current point (pvs test)" );
  CVAR_DEFINE_AUTO( r_lockfrustum, "0", FCVAR_CHEAT, "lock frustrum area at current point (cull test)" );
@@ -22200,7 +22578,7 @@ index f05a3ddf..9171b8f1 100644
  CVAR_DEFINE_AUTO( r_traceglow, "0", FCVAR_GLCONFIG, "cull flares behind models" );
  CVAR_DEFINE_AUTO( gl_round_down, "2", FCVAR_GLCONFIG|FCVAR_READ_ONLY, "round texture sizes to nearest POT value" );
  CVAR_DEFINE( r_vbo, "gl_vbo", "0", FCVAR_GLCONFIG, "draw world using VBO (known to be glitchy)" );
-@@ -41,6 +53,12 @@ CVAR_DEFINE_AUTO( r_ripple_updatetime, "0.05", FCVAR_GLCONFIG, "how fast ripple
+@@ -41,6 +54,12 @@
  CVAR_DEFINE_AUTO( r_ripple_spawntime, "0.1", FCVAR_GLCONFIG, "how fast new ripples spawn" );
  CVAR_DEFINE_AUTO( r_large_lightmaps, "0", FCVAR_GLCONFIG|FCVAR_LATCH, "enable larger lightmap atlas textures (might break custom renderer mods)" );
  CVAR_DEFINE_AUTO( r_scene_scale, "1.0", FCVAR_GLCONFIG, "render the 3D scene at this fraction of the window resolution (0.1 to 8.0), HUD is unaffected" );
@@ -22213,7 +22591,7 @@ index f05a3ddf..9171b8f1 100644
  
  
  gl_globals_t	tr;
-@@ -793,6 +811,9 @@ static void GL_InitExtensionsGLES( void )
+@@ -793,6 +812,9 @@
  #elif XASH_GLES3COMPAT
  	glConfig.context = CONTEXT_TYPE_GLES_2_X;
  	glConfig.wrapper = GLES_WRAPPER_NONE;
@@ -22223,7 +22601,7 @@ index f05a3ddf..9171b8f1 100644
  #else
  	#error "unknown gles wrapper"
  #endif
-@@ -1231,6 +1252,15 @@ static void GL_InitCommands( void )
+@@ -1231,6 +1253,15 @@
  	gEngfuncs.Cvar_RegisterVariable( &r_detailtextures );
  	gEngfuncs.Cvar_RegisterVariable( &r_lockpvs );
  	gEngfuncs.Cvar_RegisterVariable( &r_lockfrustum );
@@ -22239,7 +22617,7 @@ index f05a3ddf..9171b8f1 100644
  	gEngfuncs.Cvar_RegisterVariable( &r_traceglow );
  	gEngfuncs.Cvar_RegisterVariable( &r_studio_sort_textures );
  	gEngfuncs.Cvar_RegisterVariable( &r_studio_drawelements );
-@@ -1245,11 +1275,19 @@ static void GL_InitCommands( void )
+@@ -1245,11 +1276,19 @@
  	gEngfuncs.Cvar_RegisterVariable( &r_vbo_detail );
  	gEngfuncs.Cvar_RegisterVariable( &r_large_lightmaps );
  	gEngfuncs.Cvar_RegisterVariable( &r_scene_scale );
@@ -22259,15 +22637,16 @@ index f05a3ddf..9171b8f1 100644
  	gEngfuncs.Cvar_RegisterVariable( &gl_check_errors );
  	gEngfuncs.Cvar_RegisterVariable( &gl_texture_anisotropy );
  	gEngfuncs.Cvar_RegisterVariable( &gl_texture_lodbias );
-@@ -1365,6 +1403,7 @@ qboolean R_Init( void )
+@@ -1365,6 +1404,8 @@
  	R_CheckVBO();
  	R_InitImages();
  	R_StudioInit();
 +	R_NewRenderInit();
++	R_NRAutoInit(); // H9: h9_newrenderer_fit, for h9_newrenderer_mode auto (gl_nrauto.c)
  	R_AliasInit();
  	R_ClearDecals();
  	R_ClearScene();
-@@ -1383,7 +1422,11 @@ void R_Shutdown( void )
+@@ -1383,7 +1424,11 @@
  		return;
  
  	GL_RemoveCommands();
@@ -26264,3 +26643,462 @@ index c6503a6a..15208253 100644
  	}
  
  	for k,v in targets.items():
+diff --git a/ref/gl/gl_nrauto.c b/ref/gl/gl_nrauto.c
+new file mode 100644
+--- /dev/null
++++ b/ref/gl/gl_nrauto.c
+@@ -0,0 +1,151 @@
++/*
++gl_nrauto.c - h9_newrenderer: what this PC is, for h9_newrenderer_mode auto
++Copyright (C) 2026 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++
++Asked once, as the renderer starts: the OpenGL driver for the card's name, what it can do and its memory, the system for the processor's
++threads and the RAM. gl_nrauto_rules.c decides. The answer is the read-only cvar h9_newrenderer_fit, "1 <why>" or "0 <why>"; the
++engine (engine/client/cl_nrauto.c) knows what the player chose and sets h9_newrenderer. A renderer without that cvar (OpenGL ES, the
++browser's, software) has no automatic: there h9_newrenderer stays as it is.
++*/
++#if defined( _WIN32 )
++#define WIN32_LEAN_AND_MEAN
++#include <windows.h>
++#else
++#include <unistd.h>
++#endif
++#include "gl_local.h"
++#include "gl_nrauto.h"
++
++#if !XASH_GLES && !XASH_GL_STATIC
++
++static CVAR_DEFINE_AUTO( h9_newrenderer_fit, "0", FCVAR_READ_ONLY, "what h9_newrenderer_mode auto does on this PC, and why (1 the new renderer, 0 the old; read-only)" );
++
++#if defined( _MSC_VER )
++#pragma comment( lib, "advapi32.lib" )
++#endif
++
++#define NRA_DEDICATED_NVX 0x9047 // GL_GPU_MEMORY_INFO_DEDICATED_VIDMEM_NVX, KB
++#define NRA_FREE_ATI      0x87FC // GL_TEXTURE_FREE_MEMORY_ATI, KB: the pool's free part first
++
++#if defined( _WIN32 )
++// what the driver wrote down for the card of this name when it was installed: DXGI tells a 32-bit game 4 GB at most
++static int NRA_RegistryMemory( const char *renderer )
++{
++	for( int i = 0; i < 32; i++ )
++	{
++		char path[128], name[128] = "";
++		DWORD size = sizeof( name ) - 1, bytes = 8, type = 0;
++		unsigned __int64 memory = 0;
++		qboolean found;
++		HKEY key;
++
++		Q_snprintf( path, sizeof( path ), "SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\%04d", i );
++		if( RegOpenKeyExA( HKEY_LOCAL_MACHINE, path, 0, KEY_READ, &key ) != ERROR_SUCCESS )
++			continue;
++
++		found = RegQueryValueExA( key, "DriverDesc", NULL, &type, (BYTE *)name, &size ) == ERROR_SUCCESS && type == REG_SZ && name[0]
++			&& Q_stristr( renderer, name )
++			&& RegQueryValueExA( key, "HardwareInformation.qwMemorySize", NULL, &type, (BYTE *)&memory, &bytes ) == ERROR_SUCCESS && bytes == 8;
++		RegCloseKey( key );
++
++		if( found )
++			return (int)( memory >> 20 );
++	}
++
++	return 0;
++}
++#endif // _WIN32
++
++static int NRA_VideoMemory( void )
++{
++	const char *ext = glConfig.extensions_string ? glConfig.extensions_string : "";
++	GLint kb[4] = { 0, 0, 0, 0 };
++
++	if( Q_strstr( ext, "GL_NVX_gpu_memory_info" ))
++	{
++		pglGetIntegerv( NRA_DEDICATED_NVX, kb );
++		if( kb[0] > 0 )
++			return kb[0] / 1024;
++	}
++
++#if defined( _WIN32 )
++	kb[0] = NRA_RegistryMemory( glConfig.renderer_string );
++	if( kb[0] > 0 )
++		return kb[0];
++#endif
++
++	if( Q_strstr( ext, "GL_ATI_meminfo" ))
++	{
++		pglGetIntegerv( NRA_FREE_ATI, kb );
++		if( kb[0] > 0 )
++			return kb[0] / 1024;
++	}
++
++	return 0;
++}
++
++static void NRA_System( nrauto_pc_t *pc )
++{
++#if defined( _WIN32 )
++	MEMORYSTATUSEX memory;
++	SYSTEM_INFO info;
++
++	GetSystemInfo( &info );
++	pc->threads = (int)info.dwNumberOfProcessors;
++	memory.dwLength = sizeof( memory );
++	if( GlobalMemoryStatusEx( &memory ))
++		pc->ram_mb = (int)( memory.ullTotalPhys >> 20 );
++#elif defined( _SC_PHYS_PAGES )
++	pc->threads = (int)sysconf( _SC_NPROCESSORS_ONLN );
++	pc->ram_mb = (int)( (double)sysconf( _SC_PHYS_PAGES ) * (double)sysconf( _SC_PAGESIZE ) / 1048576.0 );
++#endif
++}
++
++// what NR_Supported (gl_newrender.c) asks for, without its message
++static const char *NRA_Missing( void )
++{
++	if( glConfig.context == CONTEXT_TYPE_GL_CORE )
++		return "a compatibility context";
++	if( !GL_Support( GL_SHADER_OBJECTS_EXT ) || !GL_Support( GL_SHADER_GLSL100_EXT ))
++		return "GLSL shader objects";
++	if( !GL_Support( GL_FRAMEBUFFER_OBJECT_EXT ) || !GL_Support( GL_FRAMEBUFFER_BLIT_EXT ))
++		return "framebuffer objects with blits";
++	if( !GL_Support( GL_TEXTURE_CUBEMAP_EXT ) || !GL_Support( GL_ARB_MULTITEXTURE ) || GL_MaxTextureUnits() < 12 || glConfig.max_texture_coords < 4 )
++		return "cube maps or 12 texture units";
++	return NULL;
++}
++
++void R_NRAutoInit( void )
++{
++	nrauto_pc_t pc = { 0 };
++	char why[224], text[232];
++	int fit;
++
++	pc.vendor = glConfig.vendor_string;
++	pc.renderer = glConfig.renderer_string;
++	pc.missing = NRA_Missing();
++	pc.gl_version = glConfig.version_major * 10 + glConfig.version_minor;
++	pc.video_mb = NRA_VideoMemory();
++	NRA_System( &pc );
++
++	fit = NRAuto_Decide( &pc, why, sizeof( why ));
++	Q_snprintf( text, sizeof( text ), "%d %s", fit, why );
++	gEngfuncs.Cvar_RegisterVariable( &h9_newrenderer_fit );
++	gEngfuncs.Cvar_FullSet( "h9_newrenderer_fit", text, FCVAR_READ_ONLY );
++}
++
++#else
++
++void R_NRAutoInit( void ) { }
++
++#endif
+diff --git a/ref/gl/gl_nrauto.h b/ref/gl/gl_nrauto.h
+new file mode 100644
+--- /dev/null
++++ b/ref/gl/gl_nrauto.h
+@@ -0,0 +1,37 @@
++/*
++gl_nrauto.h - h9_newrenderer on or off by what the PC is (gl_nrauto.c, gl_nrauto_rules.c)
++Copyright (C) 2026 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++*/
++#ifndef GL_NRAUTO_H
++#define GL_NRAUTO_H
++
++#include <stddef.h>
++
++typedef struct
++{
++	const char *vendor;    // GL_VENDOR
++	const char *renderer;  // GL_RENDERER
++	const char *missing;   // what the new renderer needs and this OpenGL lacks, NULL nothing
++	int gl_version;        // major * 10 + minor
++	int video_mb;          // the card's own memory, 0 not known
++	int threads;           // the processor's logical cores
++	int ram_mb;
++} nrauto_pc_t;
++
++// 1 the new renderer suits this PC, 0 not; why: one line for the console. Reads nothing but pc
++int NRAuto_Decide( const nrauto_pc_t *pc, char *why, size_t size );
++
++// at the renderer's start, with an OpenGL context: puts the answer into the read-only cvar h9_newrenderer_fit
++void R_NRAutoInit( void );
++
++#endif // GL_NRAUTO_H
+diff --git a/ref/gl/gl_nrauto_rules.c b/ref/gl/gl_nrauto_rules.c
+new file mode 100644
+--- /dev/null
++++ b/ref/gl/gl_nrauto_rules.c
+@@ -0,0 +1,256 @@
++/*
++gl_nrauto_rules.c - h9_newrenderer: does this PC suit the new renderer (a pure function, tested by itself)
++Copyright (C) 2026 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++
++The answer is no unless everything here says yes: a card nobody knows, or one whose memory the driver does not tell,
++keeps the old renderer. The player can always turn the new one on himself.
++
++Measured (PATCH_CHANGELOG.md, 2026-12-25; one PC, GeForce RTX 5060 Ti and a fast processor, 1920 x 1080): a frame of h9_st_rustwater with bots
++takes 7 to 13 ms, of small maps 2 to 3, of h9_tsrp_newbyzantium's town 29. On a large open map h9_nr_sheet about halves it, and that needs
++cubemap arrays (OpenGL 4.0). No other card was measured, so the list of cards is judgement: one with about a third of that card's speed
++should still draw the 9 ms view in about 30. It starts at GeForce GTX 1070 and 1660, RTX 2060, Radeon RX Vega, 5600 and 6600. Intel Arc is
++not on it: the new renderer was never seen on Intel's OpenGL.
++Memory, threads and RAM are judgement too: shadow atlas, probes, a normal map for each texture and the half-float scene come on top of
++the game's textures, and big maps wait for the processor more than for the card.
++*/
++#include "gl_nrauto.h"
++#include <stdio.h>
++#include <string.h>
++
++#define NRA_GL_VERSION 40    // cubemap arrays, for h9_nr_sheet
++#define NRA_VIDEO_MB   5500  // a 6 GB card; drivers tell a little less
++#define NRA_THREADS    6
++#define NRA_RAM_MB     7000  // 8 GB, less what the hardware keeps
++
++static char NRA_Lower( char c )
++{
++	return c >= 'A' && c <= 'Z' ? (char)( c + 'a' - 'A' ) : c;
++}
++
++static int NRA_Digit( char c )
++{
++	return c >= '0' && c <= '9';
++}
++
++// the text after word in s (both lower case), NULL without it
++static const char *NRA_After( const char *s, const char *word )
++{
++	const char *p = strstr( s, word );
++
++	return p ? p + strlen( word ) : NULL;
++}
++
++// the number s begins with, blanks before it skipped; 0 none
++static int NRA_Number( const char *s )
++{
++	int n = 0;
++
++	while( *s == ' ' )
++		s++;
++	for( ; NRA_Digit( *s ) && n < 100000; s++ )
++		n = n * 10 + ( *s - '0' );
++	return n;
++}
++
++// drawn by the processor, by a virtual machine or through another graphics API: no telling how fast
++static int NRA_NotACard( const char *vendor, const char *gpu )
++{
++	static const char *const words[] =
++	{
++		"llvmpipe", "softpipe", "swrast", "software", "swiftshader", "gdi generic", "basic render", "svga3d", "vmware",
++		"virtualbox", "chromium", "virgl", "virtio", "venus", "parallels", "qemu", "hyper-v", "citrix", "grid", "vgpu", "d3d12", "angle", "zink",
++	};
++
++	for( size_t i = 0; i < sizeof( words ) / sizeof( words[0] ); i++ )
++	{
++		if( strstr( gpu, words[i] ))
++			return 1;
++	}
++
++	return strstr( vendor, "microsoft" ) || strstr( vendor, "vmware" ) || strstr( vendor, "google" ) || strstr( vendor, "parallels" );
++}
++
++// need: more memory than NRA_VIDEO_MB, for a card sold in a slower version with less
++static int NRA_NvidiaCard( const char *gpu, int *need )
++{
++	const int maxq = strstr( gpu, "max-q" ) != NULL;
++	const char *p;
++	int n, tier;
++
++	if( strstr( gpu, "titan" ))
++		return strstr( gpu, "titan rtx" ) || strstr( gpu, "titan v" ) || strstr( gpu, "titan xp" );
++
++	if(( p = NRA_After( gpu, "geforce rtx" )) != NULL )
++	{
++		n = NRA_Number( p );
++		tier = n % 100;
++
++		if( n < 2000 )
++			return 0;
++		if( n == 3050 )
++		{
++			*need = 7500; // the 4 and 6 GB ones are slower cards of the same name
++			return !maxq;
++		}
++		if( maxq )
++			return tier >= 70;
++		return tier >= 60 || ( tier == 50 && n >= 4000 );
++	}
++
++	if(( p = NRA_After( gpu, "geforce gtx" )) != NULL )
++	{
++		n = NRA_Number( p );
++		if( maxq )
++			return n == 1080;
++		return n == 1070 || n == 1080 || n == 1660;
++	}
++
++	if( strstr( gpu, "geforce" ))
++		return 0;
++
++	// workstations: Quadro RTX 4000, RTX A2000, RTX 4000 Ada Generation, RTX PRO 4000 Blackwell
++	if(( p = NRA_After( gpu, "rtx" )) != NULL )
++	{
++		while( *p == ' ' )
++			p++;
++		if( !strncmp( p, "pro", 3 ))
++			p += 3;
++		while( *p == ' ' )
++			p++;
++		if( *p == 'a' )
++			p++;
++		return NRA_Number( p ) >= 2000 && !maxq;
++	}
++
++	return 0;
++}
++
++static int NRA_AmdCard( const char *gpu )
++{
++	const char *p;
++	int n;
++
++	if( strstr( gpu, "radeon vii" ))
++		return 1;
++
++	if(( p = NRA_After( gpu, "rx vega" )) != NULL )
++	{
++		// the card is "Radeon RX Vega", or with 56 or 64; "RX Vega 11 Graphics" is inside a processor
++		n = NRA_Number( p );
++		if( n )
++			return n == 56 || n == 64;
++		return !strstr( p, "graphics" ) && strncmp( p, " m", 2 );
++	}
++
++	if(( p = NRA_After( gpu, "radeon rx" )) == NULL && ( p = NRA_After( gpu, "radeon pro w" )) == NULL )
++		return 0;
++
++	n = NRA_Number( p ); // "Radeon Pro WX 7100" gives none
++
++	if( n >= 9000 && n < 10000 )
++		return n % 100 >= 60;
++	if( n >= 5000 && n < 8000 )
++		return n % 1000 >= 600;
++	return 0;
++}
++
++int NRAuto_Decide( const nrauto_pc_t *pc, char *why, size_t size )
++{
++	char vendor[64], gpu[128], name[72];
++	const char *src[2] = { pc->vendor ? pc->vendor : "", pc->renderer ? pc->renderer : "" };
++	const int have_name = src[1][0] != '\0';
++	int need = NRA_VIDEO_MB, good;
++	size_t i;
++
++	for( i = 0; i + 1 < sizeof( vendor ) && src[0][i]; i++ )
++		vendor[i] = NRA_Lower( src[0][i] );
++	vendor[i] = '\0';
++	for( i = 0; i + 1 < sizeof( gpu ) && src[1][i]; i++ )
++		gpu[i] = NRA_Lower( src[1][i] );
++	gpu[i] = '\0';
++
++	// "Radeon(TM) RX", "Arc(tm)": the marks say nothing
++	for( char *m; ( m = strstr( gpu, "(tm)" )) != NULL || ( m = strstr( gpu, "(r)" )) != NULL; )
++	{
++		const size_t len = m[1] == 't' ? 4 : 3;
++		memmove( m, m + len, strlen( m + len ) + 1 );
++	}
++
++	// for the console: without "/PCIe/SSE2" and Mesa's "(radeonsi, ...)"
++	for( i = 0; i + 1 < sizeof( name ) && src[1][i] && src[1][i] != '/' && strncmp( src[1] + i, " (", 2 ); i++ )
++		name[i] = src[1][i] >= ' ' && src[1][i] <= '~' && src[1][i] != '^' ? src[1][i] : ' ';
++	name[i] = '\0';
++
++	if( !have_name )
++	{
++		snprintf( why, size, "the graphics driver does not name its card" );
++		return 0;
++	}
++
++	if( NRA_NotACard( vendor, gpu ))
++	{
++		snprintf( why, size, "%s is not a graphics card of its own (software, a virtual machine or a translation layer)", name );
++		return 0;
++	}
++
++	if( strstr( vendor, "nvidia" ))
++		good = NRA_NvidiaCard( gpu, &need );
++	else if( strstr( vendor, "ati tech" ) || strstr( vendor, "amd" ) || strstr( vendor, "advanced micro" ) || strstr( vendor, "x.org" ))
++		good = NRA_AmdCard( gpu );
++	else good = 0;
++
++	if( !good )
++	{
++		snprintf( why, size, "%s is not on the list of cards known to be fast enough", name );
++		return 0;
++	}
++
++	if( pc->missing )
++	{
++		snprintf( why, size, "%s: its OpenGL driver lacks %s", name, pc->missing );
++		return 0;
++	}
++
++	if( pc->gl_version < NRA_GL_VERSION )
++	{
++		snprintf( why, size, "%s: OpenGL %d.%d, %d.%d is needed", name, pc->gl_version / 10, pc->gl_version % 10, NRA_GL_VERSION / 10, NRA_GL_VERSION % 10 );
++		return 0;
++	}
++
++	if( pc->video_mb <= 0 )
++	{
++		snprintf( why, size, "%s: the driver does not tell its memory", name );
++		return 0;
++	}
++
++	if( pc->video_mb < need )
++	{
++		snprintf( why, size, "%s has %.1f GB of memory, %d GB is needed", name, pc->video_mb / 1024.0, ( need + 1023 ) / 1024 );
++		return 0;
++	}
++
++	if( pc->threads < NRA_THREADS )
++	{
++		snprintf( why, size, "%s, but the processor runs %d threads, %d are needed", name, pc->threads, NRA_THREADS );
++		return 0;
++	}
++
++	if( pc->ram_mb < NRA_RAM_MB )
++	{
++		snprintf( why, size, "%s, but the PC has %.1f GB of RAM, 8 GB is needed", name, pc->ram_mb / 1024.0 );
++		return 0;
++	}
++
++	snprintf( why, size, "%s, %.1f GB, a processor with %d threads", name, pc->video_mb / 1024.0, pc->threads );
++	return 1;
++}

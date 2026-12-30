@@ -5160,6 +5160,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  decides in place of the name. The full list, and how to set up a map for each
  mode, is docs\GAME_MODES.txt.
 
+ THE BUY KEY in TS's own modes (B, the command "buy") opens and closes the
+ equipment menu while you are dead or waiting to spawn, never while you are
+ alive, as in TS 3.0. Start such a game with maxplayers 2 or more: with 1
+ slot nobody can spawn.
+
  The server log says what each map got:
 
      [TSM] h9_te_neuropolis: an H9 map, the match mode plays, on teamplay rules.
@@ -6211,8 +6216,13 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  answer, Ahead of Update when this
                                  game's build is newer than the published
                                  one, Repair Game when it is the published
-                                 build but files are missing or changed;
+                                 build but files are missing or changed
+                                 (not those the game writes itself, such as
+                                 user.scr and the bots' profiles);
                                  an update's hint says how big the patch is.
+                                 The files are compared at each start; until
+                                 that is done the last answer is shown, when
+                                 it was for the same build and a good one.
                                  Up to Date and Ahead of Update can be
                                  repaired too: a click warns, and YES runs
                                  h9_update repair.
@@ -7259,10 +7269,18 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  view stays still while you type. Live; saved
                                  with the player's config. The engine's
                                  (engine-h9-cursor.patch)
- h9_newrenderer 0|1              HAVOC 9's own renderer: light for each pixel,
+ h9_newrenderer 0|1|auto         HAVOC 9's own renderer: light for each pixel,
                                  shadows, reflections and water (0, TS 3.0's
-                                 picture). Live; saved. Its settings, h9_nr_*,
-                                 are in docs\NEW_RENDERER.txt
+                                 picture). Typed by you it is your choice and
+                                 is kept; auto lets the game decide again.
+                                 Live; saved. Its settings, h9_nr_*, are in
+                                 docs\NEW_RENDERER.txt
+ h9_newrenderer_mode auto|on|off your choice of renderer (auto): auto turns
+                                 h9_newrenderer on at the start if the PC
+                                 suits it. Also in the video options. Live;
+                                 saved. The engine's (engine-h9-nrauto.patch)
+ h9_newrenderer_fit              (read-only) what auto does on this PC, 1 or 0,
+                                 and why. The renderer's
  h9_nr_ships 0 to 1              with h9_newrenderer 1: how far a ship's
                                  outside takes the light of the map it is in,
                                  changing as it moves, with its shade on the
@@ -11067,14 +11085,16 @@ st_side4_picture          ""         the same, side 4
                                       next, with a katana or a knife in the hands
                                       and h9_blade 1. 0: The Specialists' own 0.7.
                                       Kicks with bare hands and jumps are as ever
- h9_story_jumpkick         0          0: on a roleplay or adventure map a jump
-                                      alone kicks no player, bot or NPC, and
-                                      neither does a back flip (jump twice,
-                                      standing); with an attack button held as
-                                      well it does. 1: The Specialists' own:
+ h9_story_jumpkick         1          1: The Specialists' own on every map:
                                       whoever holds jump with a weapon in his
-                                      hands kicks who is in front of him, as on
-                                      every other map
+                                      hands kicks who is in front of him, and a
+                                      back flip (jump twice, standing) kicks who
+                                      is behind him. 0: on a roleplay or
+                                      adventure map neither kicks a player, bot
+                                      or NPC unless an attack button is held as
+                                      well. A stray first hit at somebody
+                                      peaceful is forgiven there either way
+                                      (arp_h9_accident)
  h9_blade_bot_parry        50         percent of the blades raised at a bot
                                       that it guards against on the right side,
                                       when it guards
@@ -11293,9 +11313,10 @@ st_side4_picture          ""         the same, side 4
  h9_weather_breath         1          1: breath is seen in the cold. 0: never
  h9_weather_mapfalls       2          on a map with rain or snow of its own: 0 the game
                                       draws no drops of its own anywhere on it; 1 it
-                                      draws its own too; 2 it draws none only near
-                                      the map's own ts_emitters (within about 640
-                                      units sideways) and its own elsewhere. A map
+                                      draws its own too; 2 it draws none only where
+                                      the map's own can be seen (enough of its drops
+                                      in the air round you, or a picture of rain
+                                      within 640 units) and its own elsewhere. A map
                                       can say mapfalls (0), ownfalls (1) or
                                       nearfalls (2) in h9_weather_maps.ini or the
                                       worldspawn key h9_weather, which goes first

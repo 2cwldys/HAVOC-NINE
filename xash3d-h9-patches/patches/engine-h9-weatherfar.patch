@@ -1,0 +1,500 @@
+diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
+--- a/ref/gl/gl_newrender.c
++++ b/ref/gl/gl_newrender.c
+@@ -1562,6 +1562,11 @@
+ // everywhere and sharper: uP.y 1 takes it (its weights on the middle two of the four). Each texel counts only where its
+ // depth is the pixel's own (an edge takes only what lies on its own side), and where the shading targets hold a value (alpha).
+ // uP.x 1 the multiplier (uScene), 0 what is added (uTex): each pass reads only its own.
++// H9 (engine-h9-weatherfar.patch): "the pixel's own" is also what lies on the same plane. On level ground the next shading row is more
++// than 3 percent farther from about 3,000 units on (1920 x 1080, standing; 1,400 crouched), so no texel counted there and the pixel
++// took what lies next to it, in a strip under the horizon where little of it can be seen. 1 / depth is straight across the screen on
++// any plane, so where it would be at the texel comes from the pixel's neighbours, on each axis from the one it differs less from
++// (the other may lie past an edge).
+ static const char nr_up_fs[] =
+ 	"#version 110\n"
+ 	"uniform sampler2D uTex;\n"   // added (a: has a value)
+@@ -1578,6 +1583,13 @@
+ 	"	float z = d * 2.0 - 1.0;\n"
+ 	"	return 2.0 * uProj.z * uProj.w / (uProj.w + uProj.z - z * (uProj.w - uProj.z));\n"
+ 	"}\n"
++	"float slope(float id, vec2 d)\n"
++	"{\n"
++	"	vec2 t = gl_FragCoord.xy * uDstInv;\n"
++	"	float a = id - 1.0 / linz(texture2D(uBloom, t - d).r);\n"
++	"	float b = 1.0 / linz(texture2D(uBloom, t + d).r) - id;\n"
++	"	return abs(a) < abs(b) ? a : b;\n"
++	"}\n"
+ 	"vec4 bspline(float f)\n"
+ 	"{\n"
+ 	"	float f2 = f * f, f3 = f2 * f, g = 1.0 - f;\n"
+@@ -1585,12 +1597,13 @@
+ 	"		return vec4(0.0, g, f, 0.0);\n"
+ 	"	return vec4(g * g * g, 3.0 * f3 - 6.0 * f2 + 4.0, -3.0 * f3 + 3.0 * f2 + 3.0 * f + 1.0, f3) * (1.0 / 6.0);\n"
+ 	"}\n"
++	"vec4 plane;\n" // 1 / depth at the shading texel (x, y): x * plane.x + y * plane.y + plane.z
+ 	"void tap(vec2 cell, float bw, float df, inout vec3 s, inout float sw)\n"
+ 	"{\n"
+ 	"	vec2 t = (cell + 0.5) * uSrcInv;\n"
+ 	"	vec4 c = uP.x > 0.5 ? texture2D(uScene, t) : texture2D(uTex, t);\n"
+ 	"	float dl = linz(texture2D(uAOTex, t).r);\n"
+-	"	float w = (bw + 1.0e-4 * step(1.0e-6, bw)) * c.a * (abs(dl - df) < df * 0.03 + 2.0 ? 1.0 : 0.0);\n"
++	"	float w = (bw + 1.0e-4 * step(1.0e-6, bw)) * c.a * (abs(dl - df) < df * 0.03 + 2.0 || abs(dl * (dot(cell, plane.xy) + plane.z) - 1.0) < 0.03 ? 1.0 : 0.0);\n"
+ 	"	s += c.rgb * w;\n"
+ 	"	sw += w;\n"
+ 	"}\n"
+@@ -1601,6 +1614,8 @@
+ 	"	vec2 i0 = floor(p) - 1.0;\n"
+ 	"	vec4 wx = bspline(p.x - floor(p.x));\n"
+ 	"	vec4 wy = bspline(p.y - floor(p.y));\n"
++	"	plane.xy = vec2(slope(1.0 / df, vec2(uDstInv.x, 0.0)), slope(1.0 / df, vec2(0.0, uDstInv.y))) / uMap.xy;\n"
++	"	plane.z = 1.0 / df - dot(p, plane.xy);\n"
+ 	"	vec3 s = vec3(0.0);\n"
+ 	"	float sw = 0.0;\n"
+ 	"	tap(i0 + vec2(0.0, 0.0), wx.x * wy.x, df, s, sw);\n"
+diff --git a/ref/gl/gl_nrground.c b/ref/gl/gl_nrground.c
+--- a/ref/gl/gl_nrground.c
++++ b/ref/gl/gl_nrground.c
+@@ -24,6 +24,12 @@
+                one of them, or on its floor. Over water the floor is a little above the water: nothing lies in a pool.
+                The sky is a leaf of its own or, on maps with the solid right behind it, only a face: the sky's faces are
+                drawn into the same grid first, and a ceiling at one of them is the sky.
++its roofs      (engine-h9-weatherfar.patch) brush entities that keep the sky off some of that air where the map puts them: a func_wall, glass, a
++               spaceport's roof doors. They come from the map's own list and are found with the grid. In the texture the floor under
++               one that is shut is the roof's top, so the ground is as bare from afar as close by: without it snow lay under such a
++               roof until one came near enough for the cells below, and went as one walked up. A roof that is seen away from its
++               place, or not to be there though its place is in view, is open; out of view it stays as it was last seen. The
++               grid itself (g.data) goes without them.
+ near the view  what is no part of the map (a door, a lift, a hull): GROUND_NEAR_N x GROUND_NEAR_N cells of 32 units that go
+                along with the view, GROUND_TRACES of them asked again each frame with a trace from the sky down. What
+                it meets more than GROUND_ROOF units over the floor is a roof, so people and cars are none. Glass is one too. Where a roof
+@@ -62,6 +68,9 @@
+ #define GROUND_FELL     0.5f
+ #define GROUND_PANES    32       // panes asked in turn
+ #define GROUND_POOL     32.0f    // the floor over water; at least Ground_Under
++#define GROUND_ENTS     128      // entities looked at a frame for the roofs that are brush entities ...
++#define GROUND_ROOFS    8        // ... and roofs asked whether they are still in their place
++#define GROUND_GONE     1.0      // seconds a roof's place is in view without it until it counts as gone
+ 
+ extern convar_t h9_newrenderer;
+ 
+@@ -85,6 +94,26 @@
+ 	GLhandleARB program;
+ 	GLint map, near_, box, nearbox, z, gnd;
+ } ground_program_t;
++
++typedef struct
++{
++	const mnode_t *node;    // its brushes
++	int model;
++	vec3_t org;             // where the map puts it
++	vec3_t mins, maxs;      // there
++	int y0, y1;             // rows of the grid it is over
++	int first, num;         // of roofcells
++	int ent;                // the entity it was seen as, 0 none yet
++	double missed;          // its place is in view without it since then, 0: not so
++	int missedround;        // ... and entround then
++	qboolean shut;
++} ground_roof_t;
++
++typedef struct
++{
++	int at;                 // of data: a stretch's floor
++	word top;
++} ground_roofcell_t;
+ 
+ static struct
+ {
+@@ -99,6 +128,19 @@
+ 	word *data;             // n * n * 4: floor and top, twice; 65535 and 0: none
+ 	short *sky;             // n * n * GROUND_SKY heights of sky faces, while the grid is made
+ 	int next;               // the next sky face, then the next cell
++
++	word *shown;            // data with the shut roofs' tops for floors, as in the texture; NULL: no roofs, data itself
++	ground_roof_t *roofs;
++	int numroofs;
++	short *roofof;          // per brush model of the map: its roof + 1
++	ground_roofcell_t *roofcells;
++	int numroofcells, maxroofcells;
++	int roofnext, roofrow;  // while the grid is made
++	int entnext, roofturn;
++	int entround;           // how often all the entities were gone through
++	int message;            // the server's last one
++	double messagetime;     // ... and when it came
++	int dirtylo, dirtyhi;   // rows of the texture to make and send again
+ 	int skyfaces;           // sky faces gone through; -1: all
+ 	int open;               // cells with any open air
+ 	qboolean ready;
+@@ -139,6 +181,10 @@
+ {
+ 	if( g.data ) Mem_Free( g.data );
+ 	if( g.sky ) Mem_Free( g.sky );
++	if( g.shown ) Mem_Free( g.shown );
++	if( g.roofs ) Mem_Free( g.roofs );
++	if( g.roofof ) Mem_Free( g.roofof );
++	if( g.roofcells ) Mem_Free( g.roofcells );
+ 	if( g.tex ) pglDeleteTextures( 1, &g.tex );
+ 	if( g.neartex ) pglDeleteTextures( 1, &g.neartex );
+ 	memset( &g, 0, sizeof( g ));
+@@ -367,6 +413,264 @@
+ 	Ground_Leaf( c, node->contents, top, bottom );
+ }
+ 
++/*
++================
++the map's roofs that are brush entities
++================
++*/
++static qboolean Ground_Visible( int rendermode, int renderamt, int effects )
++{
++	return !FBitSet( effects, EF_NODRAW ) && ( rendermode == kRenderNormal || renderamt >= 16 );
++}
++
++// whether one of this class is solid and where the map puts it before it was ever seen; the others are open until they are seen there
++static qboolean Ground_StartsShut( const char *classname, int flags )
++{
++	if( !Q_strncmp( classname, "func_door", 9 ))
++		return !FBitSet( flags, 1|8 ); // starts open, passable
++	if( !Q_strcmp( classname, "func_wall_toggle" ))
++		return !FBitSet( flags, 1 ); // starts invisible
++	return !Q_strcmp( classname, "func_wall" ) || !Q_strcmp( classname, "func_breakable" ) || !Q_strcmp( classname, "func_conveyor" ) || !Q_strcmp( classname, "func_button" );
++}
++
++// every brush entity of the map's list that may be a roof
++static void Ground_ListRoofs( void )
++{
++	const model_t *world = WORLDMODEL;
++	char *data = world->entities;
++	char token[2048], key[64];
++
++	if( !data || !world->submodels || world->numsubmodels < 2 || world->numsubmodels > 32767 )
++		return;
++
++	g.roofs = Mem_Calloc( r_temppool, sizeof( *g.roofs ) * world->numsubmodels );
++	g.roofof = Mem_Calloc( r_temppool, sizeof( *g.roofof ) * world->numsubmodels );
++
++	while(( data = COM_ParseFile( data, token, sizeof( token ))) != NULL && token[0] == '{' )
++	{
++		char classname[64] = "";
++		int model = 0, mode = kRenderNormal, amt = 0, flags = 0;
++		vec3_t org = { 0.0f, 0.0f, 0.0f };
++
++		while(( data = COM_ParseFile( data, token, sizeof( token ))) != NULL && token[0] != '}' )
++		{
++			Q_strncpy( key, token, sizeof( key ));
++			if( !( data = COM_ParseFile( data, token, sizeof( token ))))
++				break;
++			if( !Q_strcmp( key, "classname" ))
++				Q_strncpy( classname, token, sizeof( classname ));
++			else if( !Q_strcmp( key, "model" ))
++				model = token[0] == '*' ? Q_atoi( token + 1 ) : 0;
++			else if( !Q_strcmp( key, "origin" ))
++				sscanf( token, "%f %f %f", &org[0], &org[1], &org[2] );
++			else if( !Q_strcmp( key, "rendermode" ))
++				mode = Q_atoi( token );
++			else if( !Q_strcmp( key, "renderamt" ))
++				amt = Q_atoi( token );
++			else if( !Q_strcmp( key, "spawnflags" ))
++				flags = Q_atoi( token );
++		}
++		if( !data )
++			break;
++
++		// what nobody ever collides with is no roof near the view either (Ground_AskNear)
++		if( model <= 0 || model >= world->numsubmodels || g.roofof[model] || !Q_strncmp( classname, "trigger_", 8 ) || !Q_strcmp( classname, "func_illusionary" )
++			|| !Q_strcmp( classname, "func_water" ) || !Q_strcmp( classname, "func_ladder" ))
++			continue;
++
++		const dmodel_t *sub = &world->submodels[model];
++		ground_roof_t *r = &g.roofs[g.numroofs];
++
++		if( sub->headnode[0] < 0 || sub->headnode[0] >= world->numnodes )
++			continue;
++
++		r->node = world->nodes + sub->headnode[0];
++		r->model = model;
++		VectorCopy( org, r->org );
++		VectorAdd( sub->mins, org, r->mins );
++		VectorAdd( sub->maxs, org, r->maxs );
++		r->y0 = Q_max( 0, (int)floorf(( r->mins[1] - g.y ) / g.cell ));
++		r->y1 = Q_min( g.n - 1, (int)floorf(( r->maxs[1] - g.y ) / g.cell ));
++		r->shut = Ground_StartsShut( classname, flags ) && Ground_Visible( mode, amt, 0 );
++		g.roofof[model] = ++g.numroofs;
++	}
++}
++
++// the first of these brushes on the way straight down
++static qboolean Ground_Solid( const mnode_t *node, float x, float y, float top, float bottom, float *z )
++{
++	while( node->contents >= 0 )
++	{
++		const mplane_t *p = node->plane;
++		float side = p->normal[0] * x + p->normal[1] * y - p->dist;
++		float d1 = side + p->normal[2] * top, d2 = side + p->normal[2] * bottom;
++
++		if( d1 >= 0.0f && d2 >= 0.0f )
++			node = node_child( node, 0, WORLDMODEL );
++		else if( d1 < 0.0f && d2 < 0.0f )
++			node = node_child( node, 1, WORLDMODEL );
++		else
++		{
++			float mid = top + ( bottom - top ) * ( d1 / ( d1 - d2 ));
++
++			if( Ground_Solid( node_child( node, d1 < 0.0f, WORLDMODEL ), x, y, top, mid, z ))
++				return true;
++			node = node_child( node, d1 >= 0.0f, WORLDMODEL );
++			top = mid;
++		}
++	}
++
++	*z = top;
++	return node->contents == CONTENTS_SOLID;
++}
++
++// one row of cells under this roof: the same question as Ground_AskNear's, of the map alone
++static void Ground_RoofRow( ground_roof_t *r, int cy )
++{
++	const int x0 = Q_max( 0, (int)floorf(( r->mins[0] - g.x ) / g.cell )), x1 = Q_min( g.n - 1, (int)floorf(( r->maxs[0] - g.x ) / g.cell ));
++	const float y = g.y + ( cy + 0.5f ) * g.cell;
++
++	for( int cx = x0; cx <= x1; cx++ )
++	{
++		const float x = g.x + ( cx + 0.5f ) * g.cell;
++
++		for( int k = 0; k < 4; k += 2 )
++		{
++			const int at = ( cy * g.n + cx ) * 4 + k;
++			float from, to, z;
++
++			if( g.data[at] >= g.data[at + 1] )
++				continue;
++			from = Ground_Unpack( g.data[at + 1] ) - 4.0f;
++			to = Ground_Unpack( g.data[at] ) + GROUND_ROOF;
++			if( from <= to || r->mins[2] > from || r->maxs[2] < to )
++				continue;
++			if( !Ground_Solid( r->node, x - r->org[0], y - r->org[1], from - r->org[2], to - r->org[2], &z ) || z + r->org[2] >= from )
++				continue;
++
++			if( g.numroofcells == g.maxroofcells )
++			{
++				g.maxroofcells = Q_max( 1024, g.maxroofcells * 2 );
++				g.roofcells = Mem_Realloc( r_temppool, g.roofcells, sizeof( *g.roofcells ) * g.maxroofcells );
++			}
++			g.roofcells[g.numroofcells].at = at;
++			g.roofcells[g.numroofcells++].top = Ground_Pack( z + r->org[2] );
++			r->num++;
++		}
++	}
++}
++
++// the rows that changed: the grid's floors, and over them the tops of the roofs that are shut
++static void Ground_ShowRows( int lo, int hi )
++{
++	const int from = lo * g.n * 4, to = ( hi + 1 ) * g.n * 4;
++
++	memcpy( g.shown + from, g.data + from, sizeof( word ) * ( to - from ));
++	for( int i = 0; i < g.numroofs; i++ )
++	{
++		const ground_roof_t *r = &g.roofs[i];
++
++		if( !r->shut || r->y1 < lo || r->y0 > hi )
++			continue;
++		for( int k = r->first; k < r->first + r->num; k++ )
++		{
++			const ground_roofcell_t *c = &g.roofcells[k];
++
++			if( c->at >= from && c->at < to )
++				g.shown[c->at] = Q_max( g.shown[c->at], c->top );
++		}
++	}
++}
++
++static void Ground_SetRoof( ground_roof_t *r, qboolean shut )
++{
++	if( r->shut == shut )
++		return;
++	r->shut = shut;
++	g.dirtylo = Q_min( g.dirtylo, r->y0 );
++	g.dirtyhi = Q_max( g.dirtyhi, r->y1 );
++}
++
++// which of them are where the map puts them. Asked of the entities themselves: the physents, which a trace goes by, hold at most 600 less the
++// player slots, and on a map with more brush entities in view (the hive) the last ones, its roof doors, are none of them
++static void Ground_Roofs( void )
++{
++	const cl_entity_t *me = CL_GetEntityByIndex( gp_cl->playernum + 1 );
++
++	if( !g.numroofs || !me )
++		return;
++
++	if( me->curstate.messagenum != g.message )
++	{
++		g.message = me->curstate.messagenum;
++		g.messagetime = g.time;
++	}
++	if( g.time - g.messagetime > 0.5 )
++		return; // paused, or nothing comes from the server: nobody knows
++
++	// which entity each roof is
++	for( int i = 0; i < GROUND_ENTS; i++ )
++	{
++		const cl_entity_t *e = CL_GetEntityByIndex( ++g.entnext );
++		int m;
++
++		if( !e )
++		{
++			g.entnext = 0;
++			g.entround++;
++			break;
++		}
++		if( e->curstate.messagenum != g.message || !e->model || e->model->type != mod_brush || e->model->name[0] != '*' || e->curstate.solid != SOLID_BSP )
++			continue;
++		m = Q_atoi( e->model->name + 1 );
++		if( m > 0 && m < WORLDMODEL->numsubmodels && g.roofof[m] && !g.roofs[g.roofof[m] - 1].ent )
++			g.roofs[g.roofof[m] - 1].ent = g.entnext;
++	}
++
++	for( int i = 0; i < Q_min( GROUND_ROOFS, g.numroofs ); i++ )
++	{
++		ground_roof_t *r = &g.roofs[g.roofturn = ( g.roofturn + 1 ) % g.numroofs];
++		const cl_entity_t *e = r->ent ? CL_GetEntityByIndex( r->ent ) : NULL;
++
++		if( e && e->curstate.messagenum == g.message && e->model && e->model->name[0] == '*' && Q_atoi( e->model->name + 1 ) == r->model )
++		{
++			r->missed = 0.0;
++			Ground_SetRoof( r, e->curstate.solid == SOLID_BSP && Ground_Visible( e->curstate.rendermode, e->curstate.renderamt, e->curstate.effects )
++				&& VectorIsNull( e->curstate.angles ) && fabsf( e->curstate.origin[0] - r->org[0] ) < 2.0f
++				&& fabsf( e->curstate.origin[1] - r->org[1] ) < 2.0f && fabsf( e->curstate.origin[2] - r->org[2] ) < 2.0f );
++		}
++		else if( !gEngfuncs.Mod_BoxVisible( r->mins, r->maxs, Mod_GetCurrentVis( )))
++			r->missed = 0.0;
++		else if( r->missed <= 0.0 )
++		{
++			r->missed = g.time;
++			r->missedround = g.entround;
++		}
++		else if( g.time - r->missed > GROUND_GONE && g.entround - r->missedround >= 2 )
++		{
++			// taken away, or it has another number now
++			Ground_SetRoof( r, false );
++			r->ent = 0;
++			r->missed = 0.0;
++		}
++	}
++}
++
++static void Ground_SendRoofs( void )
++{
++	if( g.dirtyhi < g.dirtylo )
++		return;
++
++	Ground_ShowRows( g.dirtylo, g.dirtyhi );
++	pglActiveTextureARB( GL_TEXTURE0_ARB + GROUND_UNIT );
++	pglBindTexture( GL_TEXTURE_2D, g.tex );
++	pglTexSubImage2D( GL_TEXTURE_2D, 0, 0, g.dirtylo, g.n, g.dirtyhi - g.dirtylo + 1, GL_RGBA, GL_UNSIGNED_SHORT, g.shown + g.dirtylo * g.n * 4 );
++	pglBindTexture( GL_TEXTURE_2D, 0 );
++	pglActiveTextureARB( GL_TEXTURE0_ARB + glState.activeTMU );
++	g.dirtylo = g.n;
++	g.dirtyhi = -1;
++}
++
+ static GLuint Ground_Texture( int size, const word *data, GLenum internal, GLenum format )
+ {
+ 	GLuint tex = 0;
+@@ -426,17 +730,64 @@
+ 		}
+ 	}
+ 
++	if( g.open && !g.roofof )
++		Ground_ListRoofs();
++	while( g.open && g.roofnext < g.numroofs )
++	{
++		ground_roof_t *r = &g.roofs[g.roofnext];
++
++		if( !g.roofrow )
++			r->first = g.numroofcells;
++		if( r->y0 + g.roofrow <= r->y1 )
++			Ground_RoofRow( r, r->y0 + g.roofrow++ );
++		else
++		{
++			g.roofnext++;
++			g.roofrow = 0;
++		}
++		if( gEngfuncs.pfnTime() - start > GROUND_SLICE )
++		{
++			g.took += gEngfuncs.pfnTime() - start;
++			return;
++		}
++	}
++
++	// the ones over no ground are none
++	if( g.numroofs )
++	{
++		int num = 0;
++
++		for( int i = 0; i < g.numroofs; i++ )
++		{
++			const int model = g.roofs[i].model;
++
++			g.roofof[model] = 0;
++			if( !g.roofs[i].num )
++				continue;
++			g.roofs[num++] = g.roofs[i];
++			g.roofof[model] = num;
++		}
++		g.numroofs = num;
++	}
++	g.dirtylo = g.n;
++	g.dirtyhi = -1;
++	if( g.numroofs )
++	{
++		g.shown = Mem_Malloc( r_temppool, sizeof( word ) * g.n * g.n * 4 );
++		Ground_ShowRows( 0, g.n - 1 );
++	}
++
+ 	Mem_Free( g.sky );
+ 	g.sky = NULL;
+ 	if( g.open )
+ 	{
+-		g.tex = Ground_Texture( g.n, g.data, GL_RGBA16, GL_RGBA );
++		g.tex = Ground_Texture( g.n, g.shown ? g.shown : g.data, GL_RGBA16, GL_RGBA );
+ 		g.neartex = Ground_Texture( GROUND_NEAR_N, &g.near_[0][0], GL_LUMINANCE16_ALPHA16, GL_LUMINANCE_ALPHA );
+ 	}
+ 	g.ready = true;
+ 	g.took += gEngfuncs.pfnTime() - start;
+-	gEngfuncs.Con_Reportf( "h9_nr_ground: %s: %.1f%% of %d x %d cells of %.0f units are under the sky, %.0f ms over the last frames\n", g.name,
+-		100.0f * g.open / ( g.n * g.n ), g.n, g.n, g.cell, g.took * 1000.0 );
++	gEngfuncs.Con_Reportf( "h9_nr_ground: %s: %.1f%% of %d x %d cells of %.0f units are under the sky, %i brush entities are roofs over %i of them, %.0f ms over the last frames\n", g.name,
++		100.0f * g.open / ( g.n * g.n ), g.n, g.n, g.cell, g.numroofs, g.numroofcells, g.took * 1000.0 );
+ }
+ 
+ static const word *Ground_Cell( float x, float y )
+@@ -502,7 +853,7 @@
+ 	const physent_t *pe = gEngfuncs.EV_GetPhysent( ent );
+ 	const cl_entity_t *e = pe ? CL_GetEntityByIndex( pe->info ) : NULL;
+ 
+-	if( !e || FBitSet( e->curstate.effects, EF_NODRAW ) || ( e->curstate.rendermode != kRenderNormal && e->curstate.renderamt < 16 ))
++	if( !e || !Ground_Visible( e->curstate.rendermode, e->curstate.renderamt, e->curstate.effects ))
+ 		return false;
+ 
+ 	*pane = Ground_Glass( e ) ? pe->info : 0;
+@@ -592,6 +943,11 @@
+ 		return;
+ 
+ 	g.panes[g.panenext] = g.panes[--g.numpanes];
++	for( int i = 0; i < g.numroofs; i++ )
++	{
++		if( g.roofs[i].ent == ent )
++			Ground_SetRoof( &g.roofs[i], false );
++	}
+ 	for( int i = 0, left = 256; i < GROUND_NEAR_N * GROUND_NEAR_N && left > 0; i++ )
+ 	{
+ 		if( g.nearent[i] != ent )
+@@ -675,6 +1031,8 @@
+ 	{
+ 		if( !R_GroundDebug( 4 ))
+ 			Ground_Near();
++		Ground_Roofs();
++		Ground_SendRoofs();
+ 		g.fade = Q_min( 1.0f, g.fade + (float)dt * 0.5f );
+ 		h9_nr_ground_ready.value = R_GroundDebug( 16 ) ? 0.0f : g.fade;
+ 	}

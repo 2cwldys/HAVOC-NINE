@@ -1,0 +1,81 @@
+diff --git a/menus/Main.cpp b/menus/Main.cpp
+--- a/menus/Main.cpp
++++ b/menus/Main.cpp
+@@ -253,9 +253,10 @@
+ 		CMenuYesNoMessageBox::_Init();
+ 
+ 		hd.szName = L( "HD textures" );
+-		hd.SetPicture( PC_OK );
+ 		both.szName = L( "Both" );
+-		both.SetPicture( PC_OK );
++		// the words themselves: the pictures say Ok and Cancel whatever the words are
++		yes.SetPicture( "", 0 );
++		no.SetPicture( "", 0 );
+ 		hd.bEnableTransitions = both.bEnableTransitions = false;
+ 		hd.onReleased.pExtra = both.onReleased.pExtra = this;
+ 		SET_EVENT_MULTI( hd.onReleased,
+@@ -272,11 +273,22 @@
+ 		AddItem( both );
+ 
+ 		// four in a row: the game, the HD textures, both, cancel
+-		const int w = 140, y = 204;
+-		yes.SetRect( 20, y, w, UI_BUTTONS_HEIGHT );
+-		hd.SetRect( 170, y, w, UI_BUTTONS_HEIGHT );
+-		both.SetRect( 320, y, w, UI_BUTTONS_HEIGHT );
+-		no.SetRect( 470, y, w, UI_BUTTONS_HEIGHT );
++		const int y = 250;
++		dlgMessage1.SetRect( 0, 24, 860, y - 24 );
++		yes.SetRect( 60, y, 240, UI_BUTTONS_HEIGHT );
++		hd.SetRect( 330, y, 190, UI_BUTTONS_HEIGHT );
++		both.SetRect( 550, y, 110, UI_BUTTONS_HEIGHT );
++		no.SetRect( 690, y, 130, UI_BUTTONS_HEIGHT );
++	}
++
++	void _VidInit() override
++	{
++		CMenuYesNoMessageBox::_VidInit();
++		SetRect( DLG_X + 82, 230, 860, 310 ); // room for the words, which the box of a yes and a no has not
++		pos.x += uiStatic.xOffset;
++		pos.y += uiStatic.yOffset;
++		CalcPosition();
++		CalcSizes();
+ 	}
+ 
+ private:
+@@ -330,7 +342,9 @@
+ 		CMenuYesNoMessageBox::_Init();
+ 
+ 		never.szName = L( "Don't show again" );
+-		never.SetPicture( PC_CANCEL );
++		// the words themselves: the pictures say Ok and Cancel whatever the words are
++		yes.SetPicture( "", 0 );
++		no.SetPicture( "", 0 );
+ 		never.bEnableTransitions = false;
+ 		never.onReleased.pExtra = this;
+ 		SET_EVENT_MULTI( never.onReleased,
+@@ -341,10 +355,21 @@
+ 		AddItem( never );
+ 
+ 		// three in a row
+-		const int y = 204;
+-		yes.SetRect( 60, y, 120, UI_BUTTONS_HEIGHT );
+-		no.SetRect( 230, y, 120, UI_BUTTONS_HEIGHT );
+-		never.SetRect( 400, y, 200, UI_BUTTONS_HEIGHT );
++		const int y = 330;
++		dlgMessage1.SetRect( 0, 24, 860, y - 24 );
++		yes.SetRect( 160, y, 120, UI_BUTTONS_HEIGHT );
++		no.SetRect( 330, y, 120, UI_BUTTONS_HEIGHT );
++		never.SetRect( 490, y, 280, UI_BUTTONS_HEIGHT );
++	}
++
++	void _VidInit() override
++	{
++		CMenuYesNoMessageBox::_VidInit();
++		SetRect( DLG_X + 82, 190, 860, 390 ); // room for the words, which the box of a yes and a no has not
++		pos.x += uiStatic.xOffset;
++		pos.y += uiStatic.yOffset;
++		CalcPosition();
++		CalcSizes();
+ 	}
+ 
+ private:

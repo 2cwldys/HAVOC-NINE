@@ -10,6 +10,10 @@ void H9VehDust_Muzzle(const float* at, const float* dir, int count, float size, 
 // One puff of smoke in the air, left where it is and taken by the wind: its full size (a scale), opacity 0..1, seconds, rise, colour.
 void H9VehDust_Smoke(const float* at, float scale, float alpha, float life, float rise, const unsigned char rgb[3]);
 
+// How bright the ground straight under this point is, 0 to 255: its texture's mean colour in the light that stands there. False: not known. Only between
+// EV_PushPMStates and EV_PopPMStates.
+bool H9VehDust_GroundLum(const float* point, float& lum);
+
 struct H9VehWheel
 {
 	float next = 0;  // when it lifts the next puff

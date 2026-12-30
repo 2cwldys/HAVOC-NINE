@@ -1,6 +1,6 @@
 H9 web client builds -- what each file in this folder is, and what it was built from
 
-Written by tools/make_webclient_bin.py, 2026-12-30 04:16 UTC.
+Written by tools/make_webclient_bin.py, 2026-12-30 09:03 UTC.
 tools/make_webclient_game.py takes these files from this folder (havoc9.org/webclient/DEPLOY.txt,
 section 3). Only the builds are here: the game's files come from the repository's H9XASH.
 
@@ -8,7 +8,7 @@ Toolchain
     emsdk 6.0.12 (releases-6e9f6885cb17a3d6c8fd488a5cff730f50aba61d-64bit)
 
 Engine: xash3d-fwgs (https://github.com/FWGS/xash3d-fwgs, GPL-3.0), branch HEAD at e8d773ea engine: mod_studio: fix heap overflow on models with broken texture files,
-with the working tree as xash3d-h9-patches\xash.bat leaves it: 139 paths changed or added
+with the working tree as xash3d-h9-patches\xash.bat leaves it: 144 paths changed or added
 (the patches below, and the uncommitted menu-video work), and its submodules:
     3rdparty/freevgui        410c35c platform: xash3d-fwgs: implement new VGUI support API (#2) (working tree: 6 changed)
     3rdparty/mainui          bb47191 wscript: use stb_truetype on PS4 (working tree: 33 changed)
@@ -168,6 +168,12 @@ Patches applied, in xash.bat's order (SHA-1 of each patch file):
     5dc2ca4daa6c  mainui-h9-alwayswalk.patch in ../../xash3d-fwgs/3rdparty/mainui
     a583dbe30122  engine-h9-updatenow.patch in ../../xash3d-fwgs
     5e4b0fb10e29  mainui-h9-updatenow.patch in ../../xash3d-fwgs/3rdparty/mainui
+    6743adb27685  engine-h9-checklast.patch in ../../xash3d-fwgs
+    1bcdf3378a37  engine-h9-motdclock.patch in ../../xash3d-fwgs
+    86da93e51964  mainui-h9-hdbox.patch in ../../xash3d-fwgs/3rdparty/mainui
+    b0c8043068a7  engine-h9-weatherfar.patch in ../../xash3d-fwgs
+    3030cc6fc320  engine-h9-nrauto.patch in ../../xash3d-fwgs
+    64fb933dbf7b  mainui-h9-nrauto.patch in ../../xash3d-fwgs/3rdparty/mainui
 
 Client library: reTS (the reconstruction of TS 3.0's client and server, CMake), as in TSM\reTS,
 its cl_dll/CMakeLists.txt with the block marked "H9 web client" (SHA-1 fafa7d357097), which compiles
@@ -176,17 +182,17 @@ xash3d-fwgs/3rdparty/freevgui into the client (VGUI with H9's scheme, the browse
     cmake --build reTS-wasm --target client
 
 Files (bytes, SHA-1):
-    engine/xash.js                             558643  72434ae69454c1a7689f55a9f55a6f248d5e2151
+    engine/xash.js                             558643  325b0e6f554fd605b66485924cb72a61032252c3
         the engine's loader (Emscripten's JavaScript, MODULARIZE, Xash3D())
-    engine/xash.wasm                          4857590  16df2dd0446436fb26d93ee8618b84651cb9f941
+    engine/xash.wasm                          4859022  d5b87a475434329263109c0366957afc91885eac
         the engine (main module)
     filesystem/filesystem_stdio.wasm            56765  5e55bd49ed06ce74ab4402e9b0616a037e418d43
         the engine's file system (side module)
-    ref/gl/libref_webgl2.wasm                  298053  d4d652e03ed064501cb9b7afe223b0b8e3022b88
+    ref/gl/libref_webgl2.wasm                  298053  23b828545b96d02e5c2e874deb84d01c6ec1527e
         the renderer, WebGL 2 through gl2_shim (side module)
-    3rdparty/mainui/libmenu.wasm               368286  4c4214629d62ce96b3d972e9290c66e5824a0319
+    3rdparty/mainui/libmenu.wasm               369088  96691afba873d8320bf3d3151c1c2630ee9b4c0d
         the main menu, mainui with H9's patches (side module)
-    3rdparty/extras/extras.pk3                1687250  486c073833eed22d30f672dd4b73717eb1d847fd
+    3rdparty/extras/extras.pk3                1687250  560fc728af6a0146a8fa71617c63b3092244c9d0
         FWGS's extras package (not a build: made by the engine build)
-    cl_dll/client_emscripten_wasm32.wasm      4405123  4ded43f505bed0ac4f4db2600cb3761b0ad9cf9a
+    cl_dll/client_emscripten_wasm32.wasm      4410639  cf55d02fd7307b1b481db72328a082005ed5e046
         the game's client library, reTS's cl_dll with freevgui inside (side module)

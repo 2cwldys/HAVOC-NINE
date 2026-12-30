@@ -105,6 +105,12 @@ bool H9MatchUi_On()
 	return (!ownSwitch || (s_cvOn != nullptr && s_cvOn->value != 0.0f)) && H9CmdUi_Can();
 }
 
+bool H9MatchUi_TsMode()
+{
+	CheckLevel();
+	return s_kind == h9match::K_PLAIN && !H9Strategy_OnMap() && !MSObjPanel_CharacterMap();
+}
+
 bool H9MatchUi_EntMod() { return H9MatchUi_On() && s_kind == h9match::K_ENTMOD; }
 
 bool H9MatchUi_Open() { return H9MatchUi_On() && s_kind != h9match::K_MATCH; }

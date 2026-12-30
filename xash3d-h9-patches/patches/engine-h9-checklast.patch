@@ -1,0 +1,90 @@
+diff --git a/engine/client/cl_h9update.c b/engine/client/cl_h9update.c
+--- a/engine/client/cl_h9update.c
++++ b/engine/client/cl_h9update.c
+@@ -40,6 +40,8 @@
+     update that did not finish is 5 as well
+   - a game folder inside a source checkout (a developer's, "dev" in the file) that is not older: files that differ are
+     his own work, so 4, Ahead of Update, with how many in _h9upd_info; none differ: 0
++The comparison takes seconds, on a busy PC half a minute. The answer of the one before it is kept (check_last.json): when it is
++of the build and "published" just read and found nothing to do, the menu shows it at once and the new check corrects it.
+ A folder without the updater, or a check that fails, leaves what the build alone said.
+ h9_update_check fetches it and sets the cvars the menu reads, as everything of H9's menu is. The main menu
+ runs it every few seconds while it is up, and h9_update_check open when it opens or the game is linked; the site
+@@ -121,6 +123,7 @@
+ #define H9UPD_TEST      5.0                    // seconds between two reads during play from a local test site
+ #define H9UPD_CHECK_MAX 600.0                  // the updater's check of the files is ended after this long
+ #define H9UPD_CHECKFILE ".h9xash-updater/check.json" // what it writes, in the game folder
++#define H9UPD_CHECKLAST ".h9xash-updater/check_last.json" // and what the one before it wrote
+ 
+ #if XASH_WIN32
+ #define H9UPD_MANAGED "updater\\h9xash-update.exe" // kept current by every update
+@@ -407,11 +410,19 @@
+ static void H9Upd_StartFileCheck( void )
+ {
+ 	char dir[MAX_SYSPATH], exe[MAX_SYSPATH + 32], out[MAX_SYSPATH + 40];
++	FILE *last;
+ 
+ 	if( H9Upd_Checking() || !H9Upd_GameDir( dir, sizeof( dir )) || !H9Upd_Updater( dir, exe, sizeof( exe )))
+ 		return;
+ 	Q_snprintf( out, sizeof( out ), "%s%c%s", dir, H9UPD_SEP, H9UPD_CHECKFILE );
+-	remove( out );
++	if(( last = fopen( H9UPD_CHECKFILE, "rb" )) != NULL )
++	{
++		// the last answer stays for the next start; the file the check writes is always its own
++		fclose( last );
++		remove( H9UPD_CHECKLAST );
++		if( rename( H9UPD_CHECKFILE, H9UPD_CHECKLAST ))
++			remove( H9UPD_CHECKFILE );
++	}
+ #if XASH_WIN32
+ 	{
+ 		char line[MAX_SYSPATH * 3 + 96];
+@@ -482,15 +493,15 @@
+ 		H9Upd_State( upd.alone );
+ }
+ 
+-// The check has ended: what it found, when it is of the build just read; false when it says nothing
+-static qboolean H9Upd_ReadFileCheck( void )
++// What a check found, when it is of the build just read; false when it says nothing. fine: only when there is nothing to do
++static qboolean H9Upd_ReadFileCheck( const char *path, qboolean fine )
+ {
+ 	char build[32], published[32], info[96];
+ 	long fresh, changed, removed;
+ 	double mb;
+ 	byte *data;
+ 	long size;
+-	FILE *f = fopen( H9UPD_CHECKFILE, "rb" );
++	FILE *f = fopen( path, "rb" );
+ 
+ 	if( !f )
+ 		return false;
+@@ -524,6 +535,11 @@
+ 	changed = H9Upd_Num( data, size, "changed" );
+ 	removed = H9Upd_Num( data, size, "removed" );
+ 	mb = H9Upd_Num( data, size, "bytes" ) / 1048576.0;
++	if( fine && ( H9Upd_Num( data, size, "unfinished" ) == 1 || ( fresh + changed + removed && H9Upd_Num( data, size, "dev" ) != 1 )))
++	{
++		free( data );
++		return false;
++	}
+ 	if( H9Upd_Num( data, size, "unfinished" ) == 1 )
+ 	{
+ 		H9Upd_State( "5" );
+@@ -599,7 +615,7 @@
+ #endif
+ 	if( ended )
+ 	{
+-		if( !H9Upd_ReadFileCheck( ))
++		if( !H9Upd_ReadFileCheck( H9UPD_CHECKFILE, false ))
+ 			H9Upd_StateAlone();
+ 	}
+ 	else if( host.realtime > upd.check_from + H9UPD_CHECK_MAX )
+@@ -705,6 +721,8 @@
+ 	upd.republished = !upd.older && upd.alone[0] == '1';
+ 	Q_strncpy( upd.want_build, build, sizeof( upd.want_build ));
+ 	Q_strncpy( upd.want_pub, published, sizeof( upd.want_pub ));
++	if( !cl_h9upd.string[0] && !upd.older && !upd.republished && !H9Upd_ReadFileCheck( H9UPD_CHECKFILE, true ))
++		H9Upd_ReadFileCheck( H9UPD_CHECKLAST, true );
+ 	H9Upd_StartFileCheck();
+ 
+ 	// H9 (engine-h9-updatewait.patch): the same build may still have other files, so the menu says Checking for updates

@@ -2022,6 +2022,22 @@ def launch_game(install):
         LOG.say('The game did not start (%s): start it yourself.' % e, 'warn')
 
 
+# Files the release writes its own way (stage-h9xash.ps1: the changelog made again, the lines with player ids taken out), so the
+# ones of a source checkout never match it. For --check-json there they are no work of the developer's.
+RELEASE_WRITES = ('changelog.txt', 'rcbot/bot_users.ini', 'ts/addons/rcbot/bot_users.ini', 'ts/addons/amxmodx/configs/users.ini')
+# Files the game writes again by itself while it is played: the engine its two .scr, AMX Mod X the commands it knows, RCBot its profiles.
+GAME_WRITES = re.compile(r'ts/(user|settings)\.scr$|ts/addons/amxmodx/configs/cmdaccess\.ini$|(ts/addons/)?rcbot/(botprofiles/)?[^/]+\.rld$')
+
+
+def differs_by_itself(rel, sha, owned, dev):
+    """--check-json: whether a file that is not the release's (hash sha) is so without anybody's doing, and no reason to offer a
+    repair. owned: what installed.json has of it. One that the release changed since the last install is an update, and counts."""
+    name = rel.replace('\\', '/').lower()
+    if dev and name in RELEASE_WRITES:
+        return True
+    return bool(GAME_WRITES.match(name)) and (dev or not owned or owned[3] == sha)
+
+
 def run_check_json(args, install, cache, state_dir):
     """--check-json: the game's menu asks whether there is an update and how big, or whether the folder's files differ
     from its build. Read-only (the manifest's cache aside): no lock, no sweep, no log, nothing installed, so it can run
@@ -2042,6 +2058,10 @@ def run_check_json(args, install, cache, state_dir):
         release, rules = read_release(source, cache)
         state = State(state_dir)
         plan = make_plan(release, install, state, rules)
+        dev = bool(out.get('dev'))
+        itself = {x[0] for x in plan.replace if differs_by_itself(x[0], x[2], state.files.get(x[0].lower()), dev)}
+        plan.replace = [x for x in plan.replace if x[0] not in itself]
+        plan.overwritten_changed = [rel for rel in plan.overwritten_changed if rel not in itself]
         info = source.info or {}
         out.update({'ok': '1', 'build': str(info.get('build') or ''), 'published': str(info.get('published') or ''),
                     'installed_build': str((state.source or {}).get('build') or ''),

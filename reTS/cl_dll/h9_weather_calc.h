@@ -76,15 +76,30 @@ enum Flag
 // The sand is held back (wxsand::MATCH_SAND, MATCH_THIN) in a match, but not in a stormy one.
 inline bool SandHeld(int flags) { return (flags & F_MATCH) != 0 && (flags & F_STORMY) == 0; }
 
-// Whether the map's own rain or snow is here, so that the game draws no second set: `flags` the message's, `near` what
-// TSEmitter_FallsNear says (-1 no such emitter is known, 0 some but not near, 1 near). With F_MAPNEAR and a known emitter
-// far off the game draws its own; with none known (a map's sprites, or emitters the tables cut) it still yields.
-inline bool MapFallsHere(int flags, int near)
+// Whether the map's own rain or snow is here, so that the game draws no second set: `flags` the message's, `here` what
+// TSEmitter_FallsHere says of the place. With F_MAPNEAR the game yields only where that rain can be seen (client.dll item 414: a map of
+// another maker's, too large for BSP 30, had the wet ground and neither its own rain nor the game's).
+inline bool MapFallsHere(int flags, bool here)
 {
 	if ((flags & F_MAPFALLS) == 0)
 		return false;
-	return (flags & F_MAPNEAR) == 0 || near != 0;
+	return (flags & F_MAPNEAR) == 0 || here;
 }
+
+// Is enough of the map's own rain in the air round the eye? Its drops there, counted now and then; the mean of about two seconds has to
+// come to ENOUGH, and once it did, to fall under half of that, so that it does not go on and off at the edge.
+struct OwnFalls
+{
+	static constexpr float ENOUGH = 40.0f;
+	double next = 0;
+	float mean = 0;
+	bool here = false;
+	void Count(float drops) // five times a second
+	{
+		mean += (drops - mean) * 0.15f;
+		here = mean >= (here ? ENOUGH * 0.5f : ENOUGH);
+	}
+};
 
 const int MSG_BYTES = 13;
 // h9_weather.amxx sends a 14th byte, the flags past the eighth (F_STORMY); a message of 13 (an older plugin) has none of them.
@@ -892,6 +907,30 @@ inline void RainTone(float lum, float acid, float c[3])
 	for (int i = 0; i < 3; i++)
 		c[i] = Lerp(Lerp(LIGHT[i], DARK[i], k), Lerp(LIGHT_ACID[i], DARK_ACID[i], k), g);
 }
+// What a drop or a flake is seen against: the sky's horizon over the eye, the ground under it. `up`: the height of the way to it over its length;
+// sky, ground: how bright each is, 0 to 255 (ground under 0: not known, the sky counts). On a wide open map half the view is ground, and drops
+// that took their shade from the sky alone were pale on Rustwater's bright sand (client.dll item 414).
+inline float Behind(float sky, float ground, float up)
+{
+	return ground < 0.0f ? sky : Lerp(ground, sky, Smooth(-0.12f, 0.02f, up));
+}
+// A flake's brightness before that, 0 to 255: always well apart from it, brighter on what is dark and a soft grey on what is bright. The horizon's own
+// half as bright again left them nearly black on New Byzantium's night fog.
+inline float FlakeLum(float behind)
+{
+	const float b = Clamp(behind, 0.0f, 255.0f);
+	return Lerp(fmaxf(1.5f * b + 22.0f, b + 80.0f), b - 85.0f, Smooth(130.0f, 165.0f, b));
+}
+// How much a drop is seen against ground that is bright, 0 to 1: nothing over the horizon.
+inline float BrightGround(float behind, float up) { return Smooth(120.0f, 175.0f, behind) * (1.0f - Smooth(-0.12f, 0.02f, up)); }
+// How far a streak goes to its tone before the ground: as RainMix over the horizon, more on ground that is bright.
+inline float RainMixBehind(float mix, float behind, float up)
+{
+	return Lerp(mix, fmaxf(mix, 0.95f), BrightGround(behind, up));
+}
+// A streak there is less see-through and a little wider: a dark line on sand shows less than a pale one on a dark wall.
+inline float RainAlphaBehind(float alpha, float behind, float up) { return fminf(0.9f, alpha * (1.0f + 0.7f * BrightGround(behind, up))); }
+inline float RainWidthBehind(float behind, float up) { return 1.0f + 0.3f * BrightGround(behind, up); }
 // How far the streak's colour goes from the sky's own light to the tone: 0.5 in a drizzle, down to 0.3 for rain at 0.6 (a slight lift, close to the old look),
 // back to 0.5 as the storm comes in (RainHeavy); acid rain 0.15 more, to keep its green.
 inline float RainMix(float rain, float acid)

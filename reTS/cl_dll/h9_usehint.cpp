@@ -14,6 +14,7 @@
 #include "h9_arpradar.h"
 #include "h9_usehint.h"
 #include "h9_usehint_v2.h"
+#include "h9_vidinit.h"
 #include "ts_hud.h"
 
 extern bool g_iVisibleMouse; // inputw32.cpp: the cursor is up
@@ -55,7 +56,11 @@ public:
 		H9Known_VidInit();
 		H9ArpRadar_VidInit();
 		H9RadioMsg_VidInit();
-		H9UseHint_VidInit();
+		for (h9usehint::Said& s : s_said)
+			s = h9usehint::Said();
+		s_shown = h9usehint::Said();
+		s_alpha = 0;
+		s_plugin = false;
 		return true;
 	}
 	bool Draw(float now) override
@@ -99,13 +104,12 @@ void H9UseHint_Init()
 	gHUD.AddHudElem(&s_Hud);
 }
 
+// CHud::VidInit calls this by name. A text's words end by the clock of the map they were said on, and the next map's clock starts at 0 again: kept, a
+// fountain's "to drink" stood on a deathmatch map for as long as the last map had run.
 void H9UseHint_VidInit()
 {
-	for (h9usehint::Said& s : s_said)
-		s = h9usehint::Said();
-	s_shown = h9usehint::Said();
-	s_alpha = 0;
-	s_plugin = false;
+	if (!H9VidInit_Resize()) // a new size of the window: the same server goes on
+		s_Hud.VidInit();
 }
 
 bool H9UseHint_FromText(char* text, float hold, bool fromCore)

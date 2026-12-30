@@ -371,7 +371,7 @@ def main():
     wfiles = os.path.join(base, 'web', 'files')
     rnd = random.Random(9)
     big1 = bytes(rnd.getrandbits(8) for _ in range(3 * 1048576))
-    game = {'HAVOC 9.exe': b'MZ web\0', 'h9xash.bat': b'@echo off\r\n', 'h9xash.sh': b'#!/bin/sh\n',
+    game = {'CHANGELOG.txt': b'the release\'s own\r\n', 'ts/user.scr': b'the release\'s\r\n', 'rcbot/team0.rld': b'\0\1', 'HAVOC 9.exe': b'MZ web\0', 'h9xash.bat': b'@echo off\r\n', 'h9xash.sh': b'#!/bin/sh\n',
             'ts/liblist.gam': b'game "TS" web1\r\n', 'ts/maps/big.bsp': big1, 'ts/a.txt': b'same\r\n',
             'ts/b.txt': b'same\r\n', 'ts/gone.txt': b'v1 only\r\n', 'ts/empty.cfg': b''}
     stock = {'networking.ini': b'[client]\r\nweb stock\r\n', 'terms_seen.ini': b'terms_seen = 0\r\n', 'ts/config.cfg': b'name "Player"\r\n',
@@ -470,6 +470,8 @@ def main():
         # the same build, but a file missing and one edited: the menu offers to repair it
         os.remove(os.path.join(winst, 'ts/new.txt'))
         write(os.path.join(winst, 'ts/liblist.gam'), b'game "TS" edited\r\n')
+        write(os.path.join(winst, 'ts/user.scr'), b'written by the game\r\n')  # GAME_WRITES: no damage
+        write(os.path.join(winst, 'rcbot/team0.rld'), b'\2\3')
         updater(wcommon + ['--check-json', cj], cmd, 0, '--check-json with a file missing and one edited')
         with open(cj, 'r', encoding='ascii') as f:
             got = json.load(f)
@@ -477,6 +479,7 @@ def main():
               got.get('changed') == '1' and got.get('removed') == '0', '--check-json: the same build, one missing, one changed')
         check('dev' not in got, '--check-json: a player\'s folder is not a developer\'s')
         os.mkdir(os.path.join(winst, '.git'))
+        write(os.path.join(winst, 'CHANGELOG.txt'), b'the repository\'s\r\n')  # RELEASE_WRITES: no work of the developer's
         updater(wcommon + ['--check-json', cj], cmd, 0, '--check-json in a source checkout (the game says Ahead of Update)')
         with open(cj, 'r', encoding='ascii') as f:
             got = json.load(f)

@@ -2,13 +2,21 @@ THE NEW RENDERER  (h9_newrenderer)
 ==================================
 
 HAVOC 9's own way to draw the world: light worked out for each pixel from the map's lamps, shadows, reflections, relief
-on walls and floors, and water you can see into. It is off unless a player turns it on. It belongs to each player's own
-game: a server has no say in it, and nobody else sees a difference.
+on walls and floors, and water you can see into. The game turns it on by itself on a PC that is fast enough for it, until
+the player chooses. It belongs to each player's own game: a server has no say in it, and nobody else sees a difference.
 
+    h9_newrenderer auto   the game decides at each start (the default)
     h9_newrenderer 1      on
-    h9_newrenderer 0      off (the default): the picture The Specialists 3.0 has always had
+    h9_newrenderer 0      off: the picture The Specialists 3.0 has always had
 
-Type it in the console. It is saved. The first time on a map the game works out the map's reflections and relief, so
+Type it in the console, or choose Auto, On or Off at "New renderer" in the video options. The choice is saved
+(h9_newrenderer_mode) and the game never changes it. What a map's config, a server or a script sets holds for that session alone.
+
+What Auto asks for: OpenGL 4.0, a graphics card of about a GeForce GTX 1070 or 1660, RTX 2060 or Radeon RX 5600 and up,
+about 6 GB of graphics memory, 8 GB of memory and a processor with 6 threads. A card the game does not know leaves it off. The console says at the
+start what was decided and why, and h9_newrenderer_fit holds it. The list is in ref/gl/gl_nrauto_rules.c.
+
+The first time on a map the game works out the map's reflections and relief, so
 that load takes longer; switching off and on again on the same map reuses them.
 
 It works on every map, with nothing added to the map. It reads what is there: the map's lamps, its light and its

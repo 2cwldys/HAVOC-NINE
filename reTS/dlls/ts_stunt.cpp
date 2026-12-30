@@ -752,7 +752,7 @@ bool CTSStunt::CheckForWallClimb()
 
 // ---- close-combat (jump-kick) + the run-into sweep -------------------------
 
-// H9: on a roleplay or adventure map a jump kicks nobody by accident (h9_story_jumpkick 0): TS kicks whoever is in front of a player
+// H9: jump and flip kicks are TS's own on every map. h9_story_jumpkick 0: on a roleplay or adventure map a jump kicks nobody by accident: TS kicks whoever is in front of a player
 // that holds jump with a weapon in his hands, and who only hopped about in a street had a citizen or a guard after him. With an attack
 // button held as well the kick is meant, and it is TS's own. True: the jump alone kicks people
 static bool H9JumpKicksPeople(CBasePlayer *pPlayer)

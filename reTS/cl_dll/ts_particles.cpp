@@ -200,6 +200,22 @@ bool TSP_PoolReady()
 	return g_tsPool.max != 0;
 }
 
+float TSP_InTheAir(const float* at, float range, bool (*named)(const char* sprite))
+{
+	static bool is[TSP_MAX_SPRITES];
+	bool any = false;
+	for (int i = 0; i < g_tsPool.nSprites; i++)
+		any |= is[i] = named(g_tsPool.sprites[i].name);
+	float sum = 0;
+	for (int i = 0; any && i < g_tsPool.max; i++)
+	{
+		const TSParticle& p = g_tsPool.particles[i];
+		if (p.active && !p.settled && p.spriteIdx >= 0 && is[p.spriteIdx] && fabsf(p.pos.x - at[0]) < range && fabsf(p.pos.y - at[1]) < range && fabsf(p.pos.z - at[2]) < range)
+			sum += p.size > 4.0f ? p.size * 0.25f : 1.0f;
+	}
+	return sum;
+}
+
 // FUN_1004ffe0 — zero the scratch particle and return it.
 TSParticle* TSP_Scratch()
 {

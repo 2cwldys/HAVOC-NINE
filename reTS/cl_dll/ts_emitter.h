@@ -27,5 +27,5 @@ void TS_ApplyFog(const float* vieworg = nullptr, float zmax = 0.0f, const char* 
 // before the view (h9_newrenderer's mirror on water, a reflection probe) leaves it on: else the view itself would be drawn without fog.
 void TS_FogFrameEnd();
 
-// reTS: the map's own rain or snow (h9_weather): -1 no such emitter is known, 0 some but none within `range` of (x, y), 1 one is.
-int TSEmitter_FallsNear(float x, float y, float range);
+// reTS: the map's own rain or snow (h9_weather) falls where this eye is: its drops are in the air round it, or a picture of it is within `range`.
+bool TSEmitter_FallsHere(const float* eye, float range);

@@ -33,7 +33,8 @@ extern playermove_t* pmove; // pm_shared.cpp: the client's player move, the engi
 
 #include "h9_chatbubble.h" // H9_IsCloaked
 #include "h9_weather.h"
-#include "ts_emitter.h" // TSEmitter_FallsNear: where the map's own rain is
+#include "ts_emitter.h" // TSEmitter_FallsHere: where the map's own rain is
+#include "h9_vehdust.h" // H9VehDust_GroundLum
 #include "h9_gore.h" // H9Gore_BloodySteps: blood's prints come first
 #include "h9_weather_body_calc.h"
 #include "h9_weather_calc.h"
@@ -148,7 +149,7 @@ float Rnd(float lo, float hi) { return gEngfuncs.pfnRandomFloat(lo, hi); }
 int Level() { return s_cvOn != nullptr ? (int)Clamp(s_cvOn->value + 0.5f, 0.0f, 2.0f) : 2; }
 
 // The race's own weather or the map's own rain is there: no second set of drops.
-// The map's rain is "here" within MAP_RAIN_RANGE sideways of an emitter's box; s_mapHere is worked out once a frame, at the eye.
+// The map's rain is "here" where enough of it is in the air (TSEmitter_FallsHere); s_mapHere is worked out once a frame, at the eye.
 const float MAP_RAIN_RANGE = 640.0f;
 bool s_mapHere = false;
 bool OthersFall() { return s_mapHere || (s_cvRace != nullptr && s_cvRace->value >= 0.5f); }
@@ -458,6 +459,27 @@ void RainColor(float c[3], float gain)
 	RainTone(Lum(s_horizon), s_now.acid, tone);
 	for (int k = 0; k < 3; k++)
 		c[k] = Lerp(c[k], tone[k], RainMix(s_now.rain, s_now.acid));
+}
+
+// How bright the ground under the eye is, 0 to 255 (-1: not known), asked four times a second; snow that lies makes it paler. What falls is seen against it.
+float s_groundLum = -1, s_groundNext = 0;
+
+// The colour of rain and of a flake before what is behind them, `up` as in Behind (h9_weather_calc.h).
+void RainColorBefore(float c[3], float gain, float up)
+{
+	AirColor(c, gain);
+	float tone[3];
+	const float behind = Behind(Lum(s_horizon), s_groundLum, up), mix = RainMixBehind(RainMix(s_now.rain, s_now.acid), behind, up);
+	RainTone(behind, s_now.acid, tone);
+	for (int k = 0; k < 3; k++)
+		c[k] = Lerp(c[k], tone[k], mix);
+}
+
+void FlakeColorBefore(float c[3], float up)
+{
+	const float l = Lum(s_horizon), want = FlakeLum(Behind(l, s_groundLum, up));
+	for (int k = 0; k < 3; k++)
+		c[k] = Clamp((want + (s_horizon[k] - l) * 0.3f) / 255.0f, 0.0f, 1.0f);
 }
 
 float RainBright() { return s_cvRainBright != nullptr ? Clamp(s_cvRainBright->value, 0.5f, 1.5f) : 1.0f; }
@@ -838,7 +860,6 @@ void DrawRain(int level)
 		return;
 	triangleapi_t* tri = gEngfuncs.pTriAPI;
 	float col[3];
-	RainColor(col, 1.05f);
 	const float amount = Smooth(0, 0.15f, s_now.rain) * RainAlpha(s_now.rain, match, RainBright()), len = RainLength(s_now.rain, match), bright = RainBright();
 	tri->Begin(TRI_QUADS);
 	for (int i = 0; i < n; i++)
@@ -853,8 +874,10 @@ void DrawRain(int level)
 		if (sl < 0.001f)
 			continue;
 		const float dist = to.Len();
-		side = side * (RainWidth(dist, s_now.rain, match, bright) / sl);
-		Color(col, amount * EdgeFade(d.pos, RAIN.half) * Smooth(10, 70, dist));
+		const float up = to.z / fmaxf(dist, 1.0f), behind = Behind(Lum(s_horizon), s_groundLum, up);
+		side = side * (RainWidth(dist, s_now.rain, match, bright) * RainWidthBehind(behind, up) / sl);
+		RainColorBefore(col, 1.05f, up);
+		Color(col, RainAlphaBehind(amount, behind, up) * EdgeFade(d.pos, RAIN.half) * Smooth(10, 70, dist));
 		Quad(d.pos, side, half * -1.0f);
 	}
 	tri->End();
@@ -868,7 +891,6 @@ void DrawFlakes(int level)
 		return;
 	triangleapi_t* tri = gEngfuncs.pTriAPI;
 	float col[3];
-	AirColor(col, 1.5f);
 	const float amount = Smooth(0, 0.12f, s_now.snow);
 	for (int f = 0; f < 4; f++)
 	{
@@ -881,8 +903,9 @@ void DrawFlakes(int level)
 			const V3 to = d.pos - s_eye;
 			if (to.Dot(s_fwd) < 6.0f || !s_field.Shows(d.pos))
 				continue;
-			const float size = 0.55f + 0.75f * (float)(d.rnd & 255) / 255.0f;
-			Color(col, 0.85f * amount * EdgeFade(d.pos, FLAKES.half) * Smooth(8, 50, to.Len()));
+			const float dist = to.Len(), size = 0.55f + 0.75f * (float)(d.rnd & 255) / 255.0f + 0.0015f * dist; // a far flake is no thinner than a pixel or two
+			FlakeColorBefore(col, to.z / fmaxf(dist, 1.0f));
+			Color(col, 0.85f * amount * EdgeFade(d.pos, FLAKES.half) * Smooth(8, 50, dist));
 			Quad(d.pos, s_right * size, s_up * size);
 		}
 		tri->End();
@@ -1185,7 +1208,7 @@ int MsgFunc_H9Weather(const char* name, int size, void* buf)
 		s_from = m.to;
 	s_have = true;
 	s_msg = m;
-	s_mapHere = MapFallsHere(m.flags, -1); // the frame sharpens it at the eye
+	s_mapHere = MapFallsHere(m.flags, s_mapHere); // the frame asks at the eye
 	if (m.flags & F_OFF)
 		s_msg.seconds = 5.0f;
 	s_since = gEngfuncs.GetClientTime();
@@ -1252,7 +1275,7 @@ void H9Weather_View(struct ref_params_s* pparams)
 	}
 
 	s_eye = V3(pparams->vieworg[0], pparams->vieworg[1], pparams->vieworg[2]);
-	s_mapHere = MapFallsHere(s_msg.flags, (s_msg.flags & F_MAPNEAR) != 0 ? TSEmitter_FallsNear(s_eye.x, s_eye.y, MAP_RAIN_RANGE) : -1);
+	s_mapHere = MapFallsHere(s_msg.flags, (s_msg.flags & (F_MAPFALLS | F_MAPNEAR)) == (F_MAPFALLS | F_MAPNEAR) && TSEmitter_FallsHere(&s_eye.x, MAP_RAIN_RANGE));
 	Vector f, r, u;
 	AngleVectors(pparams->viewangles, f, r, u);
 	s_fwd = V3(f.x, f.y, f.z);
@@ -1294,6 +1317,19 @@ void H9Weather_View(struct ref_params_s* pparams)
 		if (falls && (s_now.rain > 0.01f || s_now.snow > 0.01f))
 			s_far.Update(s_eye, s_time, FAR_SQUARES, s_field, tr);
 		Listen(tr);
+		if (falls && (s_time >= s_groundNext || s_groundNext > s_time + 1.0f))
+		{
+			s_groundNext = s_time + 0.25f;
+			const float at[3] = {s_eye.x, s_eye.y, s_eye.z};
+			float l = -1;
+			if (!H9VehDust_GroundLum(at, l))
+				s_groundLum = -1;
+			else
+			{
+				l = Lerp(l, fmaxf(l, 2.2f * Lum(s_horizon)), 0.7f * Clamp(s_lieSnow, 0.0f, 1.0f));
+				s_groundLum = s_groundLum < 0 ? l : Lerp(s_groundLum, l, 0.4f);
+			}
+		}
 		s_fogOpen = s_fogOpen < 0 ? FogOpen(s_exposedTo) : Toward(s_fogOpen, FogOpen(s_exposed), s_dt, FOG_SECONDS);
 		BearSplashes(tr);
 		SandFrame(dt, tr);

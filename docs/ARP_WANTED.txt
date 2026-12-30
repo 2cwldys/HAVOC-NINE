@@ -167,8 +167,8 @@ there. In a town a player-made faction holds no soldier stops anybody.
    date by then is not.
  * SHOVING (tsrp_roambots_shove). One shove only pushes a bot. A bot you shove again within a minute (tsrp_roambots_shoves 2) attacks you until one of you dies, when you are of another side than it, or when you are
    both Proletarians. A bot of your own faction is only pushed. Killing a Proletarian one that fights you for it costs no reputation and no
-   stars (SELF-DEFENCE, section 1). Jumping about near a bot starts no fight: a jump kicks people only with an attack button held
-   (h9_story_jumpkick 0).
+   stars (SELF-DEFENCE, section 1). A jump kick or a flip kick that lands on a peaceful one by accident is forgiven the first time
+   (ACCIDENTS, section 1).
  * FOLLOW (arp_h9_follow). Say .follow (or .squad) and the living soldiers of your faction, the Republic or the Insurrection, go with you
    until you say .unfollow (or .dismiss), one of you dies, or you are not of that faction any more. Those who go with somebody else stay
    with him, and you are told how many. They stop and search nobody meanwhile. A faction that attacks you on sight does not follow you.

@@ -13,9 +13,10 @@ Rebuilt 2026-12-24 (night): engine-h9-modfolders.patch: a mod may have folders i
 Rebuilt 2026-12-26: engine-h9-menurepair.patch: h9_update repair, the updater with --no-hd --force --repair, for the main menu. Built by xash.bat from the whole chain.
 Rebuilt 2026-12-29: engine-h9-stockcfg.patch (config.stock.cfg runs when there is no config.cfg), engine-h9-chatinput.patch (h9_chatmax), engine-h9-httpchunks.patch, engine-h9-modretry.patch (long answers and Try again in Browse Content) and engine-h9-hdoffer.patch (the HD textures offered in the menu). Built by xash.bat from the whole chain.
 Rebuilt 2026-12-29 (evening): engine-h9-updatenow.patch: a game that is played asks havoc9.org every ten minutes and has the menu ask to update when an update came out meanwhile. Built with waf from the whole chain in a folder of its own; the source is those patches (xash3d-h9-patches/patches).
-Size          : 4261888 bytes
-SHA256        : A5B2998D5279384942C25A9719B309FC8F5B4E87E0C7D74FB4DA8372B73BAFCC
-MD5           : 0D4200841DCE0AE01094216D71EECB1C
+Rebuilt 2026-12-30: engine-h9-checklast.patch (the menu shows the last good file check at once), engine-h9-motdclock.patch (the welcome page has 20 seconds from when it is opened, and a stall of the game does not count), engine-h9-nrauto.patch (h9_newrenderer_mode auto, on, off). Built with waf from the whole chain in a folder of its own; the source is those patches.
+Size          : 4264960 bytes
+SHA256        : 030347ACA27D3907FBB5A0418F248653721A060F569F2D8C0C6DE3FE339E665D
+MD5           : 05C2B27458D015281FDB0F007CEF69F9
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus uncommitted changes in engine/server (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
@@ -23783,10 +23784,9 @@ index 00000000..8244e2da
 +#endif
 diff --git a/engine/client/cl_h9update.c b/engine/client/cl_h9update.c
 new file mode 100644
-index 00000000..d7c13e35
 --- /dev/null
 +++ b/engine/client/cl_h9update.c
-@@ -0,0 +1,1108 @@
+@@ -0,0 +1,1126 @@
 +/*
 +cl_h9update.c - H9: the main menu's Update Game (mainui-h9-update.patch), and the game's build for its corner
 +Copyright (C) 2026 HAVOC 9
@@ -23829,6 +23829,8 @@ index 00000000..d7c13e35
 +    update that did not finish is 5 as well
 +  - a game folder inside a source checkout (a developer's, "dev" in the file) that is not older: files that differ are
 +    his own work, so 4, Ahead of Update, with how many in _h9upd_info; none differ: 0
++The comparison takes seconds, on a busy PC half a minute. The answer of the one before it is kept (check_last.json): when it is
++of the build and "published" just read and found nothing to do, the menu shows it at once and the new check corrects it.
 +A folder without the updater, or a check that fails, leaves what the build alone said.
 +h9_update_check fetches it and sets the cvars the menu reads, as everything of H9's menu is. The main menu
 +runs it every few seconds while it is up, and h9_update_check open when it opens or the game is linked; the site
@@ -23910,6 +23912,7 @@ index 00000000..d7c13e35
 +#define H9UPD_TEST      5.0                    // seconds between two reads during play from a local test site
 +#define H9UPD_CHECK_MAX 600.0                  // the updater's check of the files is ended after this long
 +#define H9UPD_CHECKFILE ".h9xash-updater/check.json" // what it writes, in the game folder
++#define H9UPD_CHECKLAST ".h9xash-updater/check_last.json" // and what the one before it wrote
 +
 +#if XASH_WIN32
 +#define H9UPD_MANAGED "updater\\h9xash-update.exe" // kept current by every update
@@ -24196,11 +24199,19 @@ index 00000000..d7c13e35
 +static void H9Upd_StartFileCheck( void )
 +{
 +	char dir[MAX_SYSPATH], exe[MAX_SYSPATH + 32], out[MAX_SYSPATH + 40];
++	FILE *last;
 +
 +	if( H9Upd_Checking() || !H9Upd_GameDir( dir, sizeof( dir )) || !H9Upd_Updater( dir, exe, sizeof( exe )))
 +		return;
 +	Q_snprintf( out, sizeof( out ), "%s%c%s", dir, H9UPD_SEP, H9UPD_CHECKFILE );
-+	remove( out );
++	if(( last = fopen( H9UPD_CHECKFILE, "rb" )) != NULL )
++	{
++		// the last answer stays for the next start; the file the check writes is always its own
++		fclose( last );
++		remove( H9UPD_CHECKLAST );
++		if( rename( H9UPD_CHECKFILE, H9UPD_CHECKLAST ))
++			remove( H9UPD_CHECKFILE );
++	}
 +#if XASH_WIN32
 +	{
 +		char line[MAX_SYSPATH * 3 + 96];
@@ -24271,15 +24282,15 @@ index 00000000..d7c13e35
 +		H9Upd_State( upd.alone );
 +}
 +
-+// The check has ended: what it found, when it is of the build just read; false when it says nothing
-+static qboolean H9Upd_ReadFileCheck( void )
++// What a check found, when it is of the build just read; false when it says nothing. fine: only when there is nothing to do
++static qboolean H9Upd_ReadFileCheck( const char *path, qboolean fine )
 +{
 +	char build[32], published[32], info[96];
 +	long fresh, changed, removed;
 +	double mb;
 +	byte *data;
 +	long size;
-+	FILE *f = fopen( H9UPD_CHECKFILE, "rb" );
++	FILE *f = fopen( path, "rb" );
 +
 +	if( !f )
 +		return false;
@@ -24313,6 +24324,11 @@ index 00000000..d7c13e35
 +	changed = H9Upd_Num( data, size, "changed" );
 +	removed = H9Upd_Num( data, size, "removed" );
 +	mb = H9Upd_Num( data, size, "bytes" ) / 1048576.0;
++	if( fine && ( H9Upd_Num( data, size, "unfinished" ) == 1 || ( fresh + changed + removed && H9Upd_Num( data, size, "dev" ) != 1 )))
++	{
++		free( data );
++		return false;
++	}
 +	if( H9Upd_Num( data, size, "unfinished" ) == 1 )
 +	{
 +		H9Upd_State( "5" );
@@ -24388,7 +24404,7 @@ index 00000000..d7c13e35
 +#endif
 +	if( ended )
 +	{
-+		if( !H9Upd_ReadFileCheck( ))
++		if( !H9Upd_ReadFileCheck( H9UPD_CHECKFILE, false ))
 +			H9Upd_StateAlone();
 +	}
 +	else if( host.realtime > upd.check_from + H9UPD_CHECK_MAX )
@@ -24494,6 +24510,8 @@ index 00000000..d7c13e35
 +	upd.republished = !upd.older && upd.alone[0] == '1';
 +	Q_strncpy( upd.want_build, build, sizeof( upd.want_build ));
 +	Q_strncpy( upd.want_pub, published, sizeof( upd.want_pub ));
++	if( !cl_h9upd.string[0] && !upd.older && !upd.republished && !H9Upd_ReadFileCheck( H9UPD_CHECKFILE, true ))
++		H9Upd_ReadFileCheck( H9UPD_CHECKLAST, true );
 +	H9Upd_StartFileCheck();
 +
 +	// H9 (engine-h9-updatewait.patch): the same build may still have other files, so the menu says Checking for updates
@@ -25551,19 +25569,19 @@ index 00000000..539deb9c
 +
 +#endif // H9_IDPROOF_SELFTEST
 diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
-index 39e4f9c2..45f32b3f 100644
 --- a/engine/client/cl_main.c
 +++ b/engine/client/cl_main.c
-@@ -16,6 +16,8 @@ GNU General Public License for more details.
+@@ -16,6 +16,9 @@
  #include <inttypes.h>
  #include "common.h"
  #include "client.h"
 +#include "h9_mods.h"
 +#include "cl_motd.h"
++#include "cl_nrauto.h"
  #include "net_encode.h"
  #include "cl_tent.h"
  #include "input.h"
-@@ -24,6 +26,7 @@ GNU General Public License for more details.
+@@ -24,6 +27,7 @@
  #include "vid_common.h"
  #include "pm_local.h"
  #include "multi_emulator.h"
@@ -25571,7 +25589,7 @@ index 39e4f9c2..45f32b3f 100644
  
  #define CL_CONNECTION_TIMEOUT 15.0f
  #define CL_CONNECTION_RETRIES 5
-@@ -36,6 +39,7 @@ static CVAR_DEFINE_AUTO( cl_resend, "6.0", 0, "time to resend connect" );
+@@ -36,6 +40,7 @@
  CVAR_DEFINE( cl_allow_download, "cl_allowdownload", "1", FCVAR_ARCHIVE, "allow to downloading resources from the server" );
  static CVAR_DEFINE( cl_allow_upload, "cl_allowupload", "1", FCVAR_ARCHIVE, "allow to uploading resources to the server" );
  CVAR_DEFINE_AUTO( cl_download_ingame, "1", FCVAR_ARCHIVE, "allow to downloading resources while client is active" );
@@ -25579,7 +25597,7 @@ index 39e4f9c2..45f32b3f 100644
  static CVAR_DEFINE_AUTO( cl_logofile, "lambda", FCVAR_ARCHIVE, "player logo name" );
  static CVAR_DEFINE_AUTO( cl_logocolor, "255 120 24", FCVAR_ARCHIVE, "player logo color" );
  static CVAR_DEFINE_AUTO( cl_logoext, "bmp", FCVAR_ARCHIVE, "temporary cvar to tell engine which logo must be packed" );
-@@ -98,6 +102,7 @@ static CVAR_DEFINE_AUTO( bottomcolor, "0", FCVAR_USERINFO|FCVAR_ARCHIVE|FCVAR_FI
+@@ -98,6 +103,7 @@
  CVAR_DEFINE_AUTO( rate, "25000", FCVAR_USERINFO|FCVAR_ARCHIVE|FCVAR_FILTERABLE, "player network rate" );
  
  CVAR_DEFINE_AUTO( cl_ticket_generator, "revemu2013", FCVAR_ARCHIVE|FCVAR_PRIVILEGED, "you wouldn't steal a car" );
@@ -25587,7 +25605,7 @@ index 39e4f9c2..45f32b3f 100644
  static CVAR_DEFINE_AUTO( cl_advertise_engine_in_name, "1", FCVAR_ARCHIVE|FCVAR_PRIVILEGED, "add [Xash3D] to the nickname when connecting to GoldSrc servers" );
  static CVAR_DEFINE_AUTO( cl_log_outofband, "0", FCVAR_ARCHIVE, "log out of band messages, can be useful for server admins and for engine debugging" );
  static CVAR_DEFINE_AUTO( cl_autorecord, "0", 0, "automatically start recording a demo after joining the server" );
-@@ -231,16 +236,14 @@ static void CL_CreateResourceList( void )
+@@ -231,16 +237,14 @@
  	ClearBits( cl_logoext.flags, FCVAR_CHANGED );
  #endif
  
@@ -25612,10 +25630,12 @@ index 39e4f9c2..45f32b3f 100644
  	file_t		*fp = FS_Open( szFileName, "rb", true );
  
  	if( !fp )
-@@ -315,6 +318,98 @@ static void CL_CheckLogoChanged( void )
+@@ -313,6 +317,98 @@
+ 		return;
+ 	}
  #endif
- }
- 
++}
++
 +/*
 +==================
 +CL_Spray_f
@@ -25706,12 +25726,10 @@ index 39e4f9c2..45f32b3f 100644
 +			Con_Printf( "  %s\n", list->filenames[i] );
 +		Mem_Free( list );
 +	}
-+}
-+
+ }
+ 
  /*
- ===============
- CL_CheckClientState
-@@ -352,6 +447,7 @@ static void CL_CheckClientState( void )
+@@ -352,6 +448,7 @@
  		}
  
  		Con_DPrintf( "client connected at %.2f sec\n", Platform_DoubleTime() - cls.timestart );
@@ -25719,7 +25737,7 @@ index 39e4f9c2..45f32b3f 100644
  
  		if( cl_autorecord.value && !cls.demoplayback )
  		{
-@@ -1031,6 +1127,8 @@ static void CL_WritePacket( void )
+@@ -1031,6 +1128,8 @@
  	Netchan_UpdateProgress( &cls.netchan );
  }
  
@@ -25728,7 +25746,7 @@ index 39e4f9c2..45f32b3f 100644
  /*
  =================
  CL_SendCommand
-@@ -1040,6 +1138,8 @@ Called every frame to builds and sends a command packet to the server.
+@@ -1040,6 +1139,8 @@
  */
  static void CL_SendCommand( void )
  {
@@ -25737,7 +25755,7 @@ index 39e4f9c2..45f32b3f 100644
  	// we create commands even if a demo is playing,
  	CL_CreateCmd();
  
-@@ -1122,6 +1222,8 @@ CL_Quit_f
+@@ -1122,6 +1223,8 @@
  */
  void CL_Quit_f( void )
  {
@@ -25746,7 +25764,7 @@ index 39e4f9c2..45f32b3f 100644
  	CL_Disconnect();
  	Sys_Quit( Cmd_Argc() > 1 ? Cmd_Argv( 1 ) : "command" );
  }
-@@ -1143,6 +1245,7 @@ void CL_RequestQuit( const char *reason )
+@@ -1143,6 +1246,7 @@
  		return;
  	}
  
@@ -25754,7 +25772,7 @@ index 39e4f9c2..45f32b3f 100644
  	Sys_Quit( reason );
  }
  
-@@ -1177,7 +1280,41 @@ static void CL_GetCDKey( char *protinfo, size_t protinfosize )
+@@ -1177,7 +1281,41 @@
  	Info_SetValueForKey( protinfo, "cdkey", key, protinfosize );
  }
  
@@ -25797,20 +25815,22 @@ index 39e4f9c2..45f32b3f 100644
  {
  	string key;
  	netadr_t adr = { .type = NA_LOOPBACK, }; // goldsrc servers don't get unique key as xashid isn't sent raw to them
-@@ -1191,6 +1328,9 @@ static void CL_WriteSteamTicket( sizebuf_t *send )
+@@ -1190,6 +1328,9 @@
+ 		MSG_WriteBytes( send, buf, 512 ); // specifically 512 bytes of zeros
  		return;
  	}
- 
++
 +	if( CL_WriteWebTicket( send, challenge ))
 +		return;
-+
+ 
  	ID_GetMD5ForAddress( key, adr, sizeof( key ));
  	CRC32_Init( &crc );
- 	CRC32_ProcessBuffer( &crc, key, Q_strlen( key ));
-@@ -1203,6 +1343,134 @@ static void CL_WriteSteamTicket( sizebuf_t *send )
+@@ -1201,6 +1342,134 @@
+ 	// RevEmu2013: pTicket[1] = revHash (low), pTicket[5] = 0x01100001 (high)
+ 	*(uint32_t*)cls.steamid = LittleLong( ((uint32_t*)buf)[1] );
  	*(uint32_t*)(cls.steamid + 4) = LittleLong( ((uint32_t*)buf)[5] );
- }
- 
++}
++
 +// H9: a connect packet carries 255 characters of userinfo at most (MAX_INFO_STRING: a stock server refuses more), and a game with the H9 keys has
 +// more than that. cls.userinfo now holds H9_MAX_USERINFO of it; before, the keys that did not fit were refused one by one in the order they were
 +// set, h9_clientid and even _h9rel among them, so a server could neither tie the player to an account nor tell the release (the kick "Your HAVOC 9
@@ -25937,12 +25957,10 @@ index 39e4f9c2..45f32b3f 100644
 +		Q_strncpy( value, v, vl + 1 );
 +		CL_UpdateInfo( key, value );
 +	}
-+}
-+
+ }
+ 
  void CL_SendGoldSrcConnectPacket( netadr_t adr, int challenge, const void *ticket, size_t ticketlen )
- {
- 	sizebuf_t send;
-@@ -1219,13 +1487,18 @@ void CL_SendGoldSrcConnectPacket( netadr_t adr, int challenge, const void *ticke
+@@ -1219,13 +1488,18 @@
  	if( cl_advertise_engine_in_name.value && Q_strnicmp( name, "[Xash3D]", 8 ))
  		Info_SetValueForKeyf( cls.userinfo, "name", sizeof( cls.userinfo ), "[Xash3D]%s", name );
  
@@ -25962,7 +25980,7 @@ index 39e4f9c2..45f32b3f 100644
  	else
  		MSG_WriteBytes( &send, ticket, ticketlen );
  
-@@ -1234,6 +1507,8 @@ void CL_SendGoldSrcConnectPacket( netadr_t adr, int challenge, const void *ticke
+@@ -1234,6 +1508,8 @@
  
  	NET_SendPacket( NS_CLIENT, MSG_GetNumBytesWritten( &send ), MSG_GetData( &send ), adr );
  	Con_Printf( "Trying to connect with GoldSrc 48 protocol\n" );
@@ -25971,7 +25989,7 @@ index 39e4f9c2..45f32b3f 100644
  }
  
  /*
-@@ -1298,7 +1573,7 @@ static void CL_SendConnectPacket( connprotocol_t proto, int challenge )
+@@ -1298,7 +1574,7 @@
  	else
  	{
  		const char *qport = Cvar_VariableString( "net_qport" );
@@ -25980,7 +25998,7 @@ index 39e4f9c2..45f32b3f 100644
  		string key;
  
  		ID_GetMD5ForAddress( key, adr, sizeof( key ));
-@@ -1310,6 +1585,20 @@ static void CL_SendConnectPacket( connprotocol_t proto, int challenge )
+@@ -1310,6 +1586,20 @@
  			Cvar_DirectSetValue( &cl_dlmax, FRAGMENT_DEFAULT_SIZE );
  
  		Info_SetValueForKey( protinfo, "uuid", key, sizeof( protinfo ));
@@ -26001,7 +26019,7 @@ index 39e4f9c2..45f32b3f 100644
  		Info_SetValueForKey( protinfo, "qport", qport, sizeof( protinfo ));
  		Info_SetValueForKeyf( protinfo, "ext", sizeof( protinfo ), "%d", extensions );
  
-@@ -1323,7 +1612,8 @@ static void CL_SendConnectPacket( connprotocol_t proto, int challenge )
+@@ -1323,7 +1613,8 @@
  			Info_SetValueForKeyf( protinfo, "cookie", sizeof( protinfo ), "%016"PRIx64, cls.netchan_pending_cookie );
  		}
  
@@ -26011,7 +26029,7 @@ index 39e4f9c2..45f32b3f 100644
  		Con_Printf( "Trying to connect with modern protocol\n" );
  	}
  
-@@ -1393,6 +1683,7 @@ static void CL_CheckForResend( void )
+@@ -1393,6 +1684,7 @@
  	// if the local server is running and we aren't then connect
  	if( cls.state == ca_disconnected && SV_Active( ))
  	{
@@ -26019,7 +26037,7 @@ index 39e4f9c2..45f32b3f 100644
  		cls.signon = 0;
  		cls.state = ca_connecting;
  		Q_strncpy( cls.servername, "localhost", sizeof( cls.servername ));
-@@ -1426,6 +1717,7 @@ static void CL_CheckForResend( void )
+@@ -1426,6 +1718,7 @@
  
  	if( res == NET_EAI_NONAME )
  	{
@@ -26027,7 +26045,7 @@ index 39e4f9c2..45f32b3f 100644
  		CL_Disconnect();
  		return;
  	}
-@@ -1443,6 +1735,7 @@ static void CL_CheckForResend( void )
+@@ -1443,6 +1736,7 @@
  		if( cls.bandwidth_test.retry >= CL_TEST_RETRIES )
  		{
  			Con_DPrintf( S_ERROR "%s: couldn't connect\n", __func__ );
@@ -26035,7 +26053,7 @@ index 39e4f9c2..45f32b3f 100644
  			CL_Disconnect();
  			return;
  		}
-@@ -1455,11 +1748,13 @@ static void CL_CheckForResend( void )
+@@ -1455,11 +1749,13 @@
  		if( cls.connect_retry >= CL_CONNECTION_RETRIES )
  		{
  			Con_DPrintf( S_ERROR "%s: couldn't connect\n", __func__ );
@@ -26049,7 +26067,7 @@ index 39e4f9c2..45f32b3f 100644
  	}
  
  	cls.serveradr = adr;
-@@ -1512,6 +1807,7 @@ static void CL_Connect_f( void )
+@@ -1512,6 +1808,7 @@
  {
  	string	server;
  	connprotocol_t proto = PROTO_CURRENT;
@@ -26057,26 +26075,27 @@ index 39e4f9c2..45f32b3f 100644
  
  	// hint to connect by using legacy protocol
  	if( Cmd_Argc() == 3 && !CL_StringToProtocol( Cmd_Argv( 2 ), &proto ) && Cmd_Argc() != 2 )
-@@ -1522,6 +1818,10 @@ static void CL_Connect_f( void )
+@@ -1521,6 +1818,10 @@
+ 	}
  
  	Q_strncpy( server, Cmd_Argv( 1 ), sizeof( server ));
- 
++
 +	// H9: the menu's join screen (cl_h9join.c) is up before the game that is on ends, and stays over its end
 +	joinscreen = CL_H9Join_Begin( server );
 +	CL_H9Join_Hold( true );
-+
+ 
  	// if running a local server, kill it and reissue
  	if( SV_Active( ))
- 		SV_Shutdown( "Server was killed due to connection to remote server\n" );
-@@ -1529,10 +1829,15 @@ static void CL_Connect_f( void )
+@@ -1529,10 +1830,15 @@
  
  	Con_Printf( "server %s\n", server );
  	CL_Disconnect();
-+	CL_H9Join_Hold( false );
- 
+-
 -	// TESTTEST: a see console during connection
 -	UI_SetActiveMenu( false );
 -	Key_SetKeyDest( key_console );
++	CL_H9Join_Hold( false );
++
 +	// H9: a demo has no join screen, and is over now; a menu without one gets upstream's console
 +	if( !joinscreen && !CL_H9Join_Begin( server ))
 +	{
@@ -26087,7 +26106,7 @@ index 39e4f9c2..45f32b3f 100644
  
  	cls.state = ca_connecting;
  	cls.net_protocol = proto;
-@@ -1648,6 +1953,7 @@ void CL_ClearState( void )
+@@ -1648,6 +1954,7 @@
  	Cvar_SetValue( "scr_loading", 0.0f );
  	host.allow_console = host.allow_console_init;
  	HTTP_ClearCustomServers();
@@ -26095,7 +26114,7 @@ index 39e4f9c2..45f32b3f 100644
  }
  
  /*
-@@ -1773,11 +2079,19 @@ Sends a disconnect message to the server
+@@ -1773,10 +2080,18 @@
  This is also called on Host_Error, so it shouldn't cause any errors
  =====================
  */
@@ -26107,15 +26126,14 @@ index 39e4f9c2..45f32b3f 100644
  {
  	if( cls.state == ca_disconnected )
  		return;
- 
++
 +	// H9: the next server says again whether it wants a wait (engine-h9-logout.patch)
 +	Cvar_DirectSet( &cl_h9_logout_wait, "0" );
 +	cl_h9_logout_until = 0.0;
-+
+ 
  	cls.connect_time = 0;
  	cls.changedemo = false;
- 	cls.max_fragment_size = FRAGMENT_MAX_SIZE; // reset fragment size
-@@ -1798,12 +2112,14 @@ void CL_Disconnect( void )
+@@ -1798,12 +2113,14 @@
  	IN_LockInputDevices( false ); // unlock input devices
  
  	cls.state = ca_disconnected;
@@ -26130,10 +26148,12 @@ index 39e4f9c2..45f32b3f 100644
  
  	// back to menu in non-developer mode
  	if( host_developer.value || cls.key_dest == key_menu )
-@@ -1819,6 +2135,61 @@ void CL_Disconnect_f( void )
+@@ -1817,6 +2134,61 @@
+ 	if( Host_IsLocalClient( ))
+ 		Host_EndGame( true, "disconnected from server\n" );
  	else CL_Disconnect();
- }
- 
++}
++
 +/*
 +H9: the wait before leaving a server (engine-h9-logout.patch). A server that wants it (ARP_H9Logout, arp_h9_logout_wait) sets
 +_h9_logout_wait to its seconds when the player comes in. Then "disconnect" typed or picked in the menu does not leave at once:
@@ -26187,12 +26207,10 @@ index 39e4f9c2..45f32b3f 100644
 +	}
 +	if( host.realtime >= cl_h9_logout_until )
 +		CL_H9DisconnectNow_f( );
-+}
-+
+ }
+ 
  void CL_Crashed( void )
- {
- 	// already freed
-@@ -1931,6 +2302,7 @@ static void CL_Reconnect_f( void )
+@@ -1931,6 +2303,7 @@
  
  	if( cls.state == ca_connected )
  	{
@@ -26200,7 +26218,7 @@ index 39e4f9c2..45f32b3f 100644
  		CL_Reconnect( false );
  		return;
  	}
-@@ -1939,8 +2311,11 @@ static void CL_Reconnect_f( void )
+@@ -1939,8 +2312,11 @@
  	{
  		connprotocol_t proto = cls.net_protocol;
  
@@ -26212,7 +26230,7 @@ index 39e4f9c2..45f32b3f 100644
  
  		cls.connect_time = MAX_HEARTBEAT;	// fire immediately
  		cls.demonum = cls.movienum = -1;	// not in the demo loop now
-@@ -1979,8 +2354,12 @@ static void CL_Retry_f( void )
+@@ -1979,8 +2355,12 @@
  	Con_Printf( "Commencing connection retry to %s\n", cls.servername );
  	CL_Disconnect();
  
@@ -26227,7 +26245,7 @@ index 39e4f9c2..45f32b3f 100644
  
  	cls.state = ca_connecting;
  	cls.connect_time = MAX_HEARTBEAT; // CL_CheckForResend() will fire immediately
-@@ -2092,6 +2471,8 @@ static void CL_ParseStatusMessage( netadr_t from, sizebuf_t *msg )
+@@ -2092,6 +2472,8 @@
  	if( maxcl > MAX_CLIENTS || numcl > MAX_CLIENTS || numcl > maxcl || i != PROTOCOL_VERSION )
  		return;
  
@@ -26236,7 +26254,7 @@ index 39e4f9c2..45f32b3f 100644
  	UI_AddServerToList( from, infostring );
  }
  
-@@ -2135,7 +2516,7 @@ static void CL_ParseGoldSrcStatusMessage( netadr_t from, sizebuf_t *msg, qboolea
+@@ -2135,7 +2517,7 @@
  {
  	static char	s[512+8];
  	int p, numcl, maxcl, password, bots;
@@ -26245,7 +26263,7 @@ index 39e4f9c2..45f32b3f 100644
  
  	// set to beginning but skip header
  	MSG_SeekToBit( msg, (sizeof( uint32_t ) + sizeof( uint8_t )) << 3, SEEK_SET );
-@@ -2153,7 +2534,7 @@ static void CL_ParseGoldSrcStatusMessage( netadr_t from, sizebuf_t *msg, qboolea
+@@ -2153,7 +2535,7 @@
  		Q_strncpy( host, MSG_ReadString( msg ), sizeof( host ));
  		Q_strncpy( map, MSG_ReadString( msg ), sizeof( map ));
  		Q_strncpy( gamedir, MSG_ReadString( msg ), sizeof( gamedir ));
@@ -26254,7 +26272,7 @@ index 39e4f9c2..45f32b3f 100644
  		numcl = MSG_ReadByte( msg );
  		maxcl = MSG_ReadByte( msg );
  		MSG_ReadByte( msg ); // protocol version
-@@ -2185,7 +2566,7 @@ static void CL_ParseGoldSrcStatusMessage( netadr_t from, sizebuf_t *msg, qboolea
+@@ -2185,7 +2567,7 @@
  		Q_strncpy( host, MSG_ReadString( msg ), sizeof( host ));
  		Q_strncpy( map, MSG_ReadString( msg ), sizeof( map ));
  		Q_strncpy( gamedir, MSG_ReadString( msg ), sizeof( gamedir ));
@@ -26263,7 +26281,7 @@ index 39e4f9c2..45f32b3f 100644
  		MSG_ReadShort( msg ); // app id
  		numcl = MSG_ReadByte( msg );
  		maxcl = MSG_ReadByte( msg );
-@@ -2213,10 +2594,15 @@ static void CL_ParseGoldSrcStatusMessage( netadr_t from, sizebuf_t *msg, qboolea
+@@ -2213,10 +2595,15 @@
  	Info_SetValueForKey( s, "dm", "0", sizeof( s )); // obsolete keys
  	Info_SetValueForKey( s, "team", "0", sizeof( s ));
  	Info_SetValueForKey( s, "coop", "0", sizeof( s ));
@@ -26280,7 +26298,7 @@ index 39e4f9c2..45f32b3f 100644
  
  	// write host last so we can try to cut off too long hostnames
  	// TODO: value size limit for infostrings
-@@ -2666,7 +3052,10 @@ static void CL_ClientConnect( connprotocol_t proto, const char *c, netadr_t from
+@@ -2666,7 +3053,10 @@
  	}
  
  	CL_Reconnect( true );
@@ -26292,7 +26310,7 @@ index 39e4f9c2..45f32b3f 100644
  }
  
  static void CL_Print( const char *c, const char *args, netadr_t from, sizebuf_t *msg )
-@@ -2745,6 +3134,7 @@ static void CL_ErrorMsg( const char *c, const char *args, netadr_t from, sizebuf
+@@ -2745,6 +3135,7 @@
  	if( !CL_IsFromConnectingServer( from ))
  		return;
  
@@ -26300,7 +26318,7 @@ index 39e4f9c2..45f32b3f 100644
  	if( msg != NULL && !Q_strcmp( c, S2C_ERRORMSG ))
  	{
  		const char *s = MSG_ReadString( msg );
-@@ -2762,8 +3152,17 @@ static void CL_ErrorMsg( const char *c, const char *args, netadr_t from, sizebuf
+@@ -2762,8 +3153,17 @@
  			Q_snprintf( formatted_msg, sizeof( formatted_msg ), "^3Server message^7\n%s", args + 1 );
  	}
  
@@ -26319,7 +26337,7 @@ index 39e4f9c2..45f32b3f 100644
  		Msg( "%s\n", formatted_msg );
  
  	// don't disconnect, errormsg is a FWGS extension and
-@@ -3139,9 +3538,16 @@ static void CL_ReadPackets( void )
+@@ -3139,9 +3539,16 @@
  	// check timeout
  	if( cls.state >= ca_connected && cls.state != ca_cinematic && !cls.demoplayback )
  	{
@@ -26336,7 +26354,7 @@ index 39e4f9c2..45f32b3f 100644
  			CL_Disconnect();
  			return;
  		}
-@@ -3221,6 +3627,7 @@ void CL_ProcessFile( qboolean successfully_received, const char *filename )
+@@ -3221,6 +3628,7 @@
  	else if( !successfully_received )
  	{
  		Con_Printf( S_ERROR "server failed to transmit file '%s'\n", CL_CleanFileName( filename ));
@@ -26344,7 +26362,7 @@ index 39e4f9c2..45f32b3f 100644
  	}
  
  	for( p = cl.resourcesneeded.pNext; p != &cl.resourcesneeded; p = p->pNext )
-@@ -3298,7 +3705,7 @@ void CL_ProcessFile( qboolean successfully_received, const char *filename )
+@@ -3298,7 +3706,7 @@
  
  			MSG_Init( &msg, "Resource Registration", msg_buf, sizeof( msg_buf ));
  
@@ -26353,7 +26371,7 @@ index 39e4f9c2..45f32b3f 100644
  				CL_RegisterResources( &msg, cls.net_protocol );
  
  			if( MSG_GetNumBytesWritten( &msg ) > 0 )
-@@ -3456,6 +3863,8 @@ qboolean CL_PrecacheResources( void )
+@@ -3456,6 +3864,8 @@
  {
  	resource_t	*pRes;
  
@@ -26362,7 +26380,7 @@ index 39e4f9c2..45f32b3f 100644
  	// if we downloaded new WAD files or any other archives they must be added to searchpath
  	if( CL_ShouldRescanFilesystem( ))
  		FS_Rescan_f();
-@@ -3469,6 +3878,7 @@ qboolean CL_PrecacheResources( void )
+@@ -3469,6 +3879,7 @@
  		if( pRes->type != t_model || pRes->nIndex != WORLD_INDEX )
  			continue;
  
@@ -26370,7 +26388,7 @@ index 39e4f9c2..45f32b3f 100644
  		cl.models[pRes->nIndex] = Mod_LoadWorld( pRes->szFileName, true );
  		SetBits( pRes->ucFlags, RES_PRECACHED );
  		cl.nummodels = 1;
-@@ -3493,6 +3903,7 @@ qboolean CL_PrecacheResources( void )
+@@ -3493,6 +3904,7 @@
  
  				if( FBitSet( pRes->ucFlags, RES_FATALIFMISSING ))
  				{
@@ -26378,7 +26396,7 @@ index 39e4f9c2..45f32b3f 100644
  					CL_Disconnect_f();
  					return false;
  				}
-@@ -3509,6 +3920,12 @@ qboolean CL_PrecacheResources( void )
+@@ -3509,6 +3921,12 @@
  		if( FBitSet( pRes->ucFlags, RES_PRECACHED ))
  			continue;
  
@@ -26391,7 +26409,7 @@ index 39e4f9c2..45f32b3f 100644
  		switch( pRes->type )
  		{
  		case t_sound:
-@@ -3529,6 +3946,7 @@ qboolean CL_PrecacheResources( void )
+@@ -3529,6 +3947,7 @@
  					{
  						if( FBitSet( pRes->ucFlags, RES_FATALIFMISSING ))
  						{
@@ -26399,7 +26417,7 @@ index 39e4f9c2..45f32b3f 100644
  							S_EndRegistration();
  							CL_Disconnect_f();
  							return false;
-@@ -3558,6 +3976,7 @@ qboolean CL_PrecacheResources( void )
+@@ -3558,6 +3977,7 @@
  						{
  							if( FBitSet( pRes->ucFlags, RES_FATALIFMISSING ))
  							{
@@ -26407,7 +26425,7 @@ index 39e4f9c2..45f32b3f 100644
  								S_EndRegistration();
  								CL_Disconnect_f();
  								return false;
-@@ -3675,9 +4094,11 @@ static void CL_InitLocal( void )
+@@ -3675,9 +4095,11 @@
  	cl.resourcesonhand.pNext = cl.resourcesonhand.pPrev = &cl.resourcesonhand;
  
  	Cvar_RegisterVariable( &cl_ticket_generator );
@@ -26419,7 +26437,7 @@ index 39e4f9c2..45f32b3f 100644
  
  	Cvar_RegisterVariable( &showpause );
  	Cvar_RegisterVariable( &mp_decals );
-@@ -3688,9 +4109,11 @@ static void CL_InitLocal( void )
+@@ -3688,9 +4110,11 @@
  	Cvar_RegisterVariable( &cl_download_ingame );
  	Cvar_RegisterVariable( &cl_logofile );
  	Cvar_RegisterVariable( &cl_logocolor );
@@ -26431,15 +26449,16 @@ index 39e4f9c2..45f32b3f 100644
  	Cvar_RegisterVariable( &cl_test_bandwidth );
  	Cvar_RegisterVariable( &cl_require_challenge_echo );
  
-@@ -3708,6 +4131,7 @@ static void CL_InitLocal( void )
+@@ -3708,6 +4132,8 @@
  	Cvar_RegisterVariable( &hud_utf8 );
  
  	Cvar_RegisterVariable( &rcon_address );
 +	CL_H9Join_Init(); // H9: the menu's join screen while a server is joined (cl_h9join.c)
++	CL_NRAuto_Init(); // H9: h9_newrenderer_mode, the player's choice of renderer (cl_nrauto.c)
  
  	Cvar_RegisterVariable( &cl_trace_consistency );
  	Cvar_RegisterVariable( &cl_trace_stufftext );
-@@ -3746,6 +4170,7 @@ static void CL_InitLocal( void )
+@@ -3746,6 +4172,7 @@
  	Cvar_RegisterVariable( &cl_bmodelinterp );
  	Cvar_RegisterVariable( &cl_clockreset );
  	Cvar_RegisterVariable( &cl_fixtimerate );
@@ -26447,7 +26466,7 @@ index 39e4f9c2..45f32b3f 100644
  	Cvar_RegisterVariable( &hud_fontscale );
  	Cvar_RegisterVariable( &hud_fontrender );
  	Cvar_RegisterVariable( &hud_scale );
-@@ -3785,7 +4210,10 @@ static void CL_InitLocal( void )
+@@ -3785,7 +4212,10 @@
  	Cmd_AddRestrictedCommand ("setinfo", CL_SetInfo_f, "examine or change the userinfo string (alias of userinfo)" );
  	Cmd_AddRestrictedCommand ("userinfo", CL_SetInfo_f, "examine or change the userinfo string (alias of setinfo)" );
  	Cmd_AddCommand ("physinfo", CL_Physinfo_f, "print current client physinfo" );
@@ -26459,7 +26478,7 @@ index 39e4f9c2..45f32b3f 100644
  	Cmd_AddRestrictedCommand( "record", CL_Record_f, "record a demo" );
  	Cmd_AddCommand ("playdemo", CL_PlayDemo_f, "play a demo" );
  	Cmd_AddCommand ("timedemo", CL_TimeDemo_f, "demo benchmark" );
-@@ -3825,6 +4253,7 @@ static void CL_InitLocal( void )
+@@ -3825,6 +4255,7 @@
  	Cmd_AddCommand( "richpresence_update", Cmd_Null_f, "compatibility command, does nothing" );
  
  	Cmd_AddCommand( "cl_list_messages", CL_ListMessages_f, "list registered user messages" );
@@ -26467,7 +26486,7 @@ index 39e4f9c2..45f32b3f 100644
  }
  
  //============================================================================
-@@ -3941,6 +4370,17 @@ void Host_ClientFrame( void )
+@@ -3941,6 +4372,18 @@
  	// handle spectator movement
  	CL_MoveSpectatorCamera();
  
@@ -26481,11 +26500,12 @@ index 39e4f9c2..45f32b3f 100644
 +	CL_H9Browse_Frame(); // H9: Browse Content (cl_h9browse.c)
 +	H9Mods_Frame(); // H9: a start with mods that got this far was a good one
 +	CL_H9LogoutFrame(); // H9: engine-h9-logout.patch
++	CL_NRAuto_Frame(); // H9: h9_newrenderer_mode was changed (cl_nrauto.c)
 +
  	// catch changes video settings
  	VID_CheckChanges();
  
-@@ -3974,6 +4414,7 @@ void CL_Init( void )
+@@ -3974,6 +4417,7 @@
  	CL_InitLocal();
  
  	VID_Init();	// init video
@@ -26493,7 +26513,7 @@ index 39e4f9c2..45f32b3f 100644
  
  	// unreliable buffer. unsed for unreliable commands and voice stream
  	MSG_Init( &cls.datagram, "cls.datagram", cls.datagram_buf, sizeof( cls.datagram_buf ));
-@@ -3981,20 +4422,28 @@ void CL_Init( void )
+@@ -3981,20 +4425,28 @@
  	COM_GetCommonLibraryPath( LIBRARY_CLIENT, libpath, sizeof( libpath ));
  
  	S_Init();	// init sound
@@ -26522,7 +26542,7 @@ index 39e4f9c2..45f32b3f 100644
  }
  
  /*
-@@ -4005,6 +4454,7 @@ CL_Shutdown
+@@ -4005,6 +4457,7 @@
  */
  void CL_Shutdown( void )
  {
@@ -26530,7 +26550,7 @@ index 39e4f9c2..45f32b3f 100644
  	Con_Printf( "%s()\n", __func__ );
  
  	if( host.status != HOST_CRASHED && cls.initialized )
-@@ -4014,6 +4464,7 @@ void CL_Shutdown( void )
+@@ -4014,6 +4467,7 @@
  		Touch_WriteConfig();
  	}
  
@@ -26540,10 +26560,9 @@ index 39e4f9c2..45f32b3f 100644
  	IN_Shutdown ();
 diff --git a/engine/client/cl_motd.c b/engine/client/cl_motd.c
 new file mode 100644
-index 00000000..49d954b0
 --- /dev/null
 +++ b/engine/client/cl_motd.c
-@@ -0,0 +1,2388 @@
+@@ -0,0 +1,2400 @@
 +/*
 +cl_motd.c - H9: the splash MOTD, a server's picture or web page shown at join
 +
@@ -26587,7 +26606,7 @@ index 00000000..49d954b0
 +around it. The view is made hidden and shown once its page has loaded. When the page cannot
 +be shown here -- no h9webview.dll, no WebView2 runtime, exclusive full screen (where the game
 +minimizes as soon as another window takes the keyboard), Wine or Proton without
-+cl_h9_motd_wine, a page that fails or has not loaded within H9M_WAIT seconds, a view that
++cl_h9_motd_wine, a page that fails or has not loaded within H9M_PAGE_WAIT seconds, a view that
 +stops later -- the panel is the fallback: one line saying so, the page's picture when the
 +server gave one, else the held TS MOTD's text, and OPEN PAGE. The reason goes to the console.
 +
@@ -26629,6 +26648,7 @@ index 00000000..49d954b0
 +#define H9M_HELD_MAX    4096     // TS's MOTD parts held while a splash loads (TS sends 1536 characters at most)
 +#define H9M_TEXT_MAX    2048
 +#define H9M_WAIT        10.0     // seconds a splash may take to arrive before the text is shown instead
++#define H9M_PAGE_WAIT   20.0     // seconds a splash page may take from the moment the game opens it; a stall of the game does not count
 +#define H9M_BROWSE_WAIT 30.0     // seconds Browse Content's page may take
 +#define H9M_TEXT_WAIT   2.0      // seconds a page's text stand-in waits for TS's MOTD
 +
@@ -26687,6 +26707,8 @@ index 00000000..49d954b0
 +	char     page_host[H9M_MAX_HOST];
 +	char     title[H9M_MAX_TITLE];
 +	double   started;
++	double waited;  // how long the page has had to load, and host.realtime of the last count
++	double waited_at;
 +	int      gen;      // the current picture request; an answer for an older one is dropped
 +	h9m_picture_t picture;
 +	int      texture;
@@ -28298,7 +28320,16 @@ index 00000000..49d954b0
 +		break;
 +	case H9M_PAGE:
 +		if( !motd.view_tried )
++		{
++			// the server names the page while the map still loads, and it is opened only now: its own time starts here,
++			// or a load longer than the wait leaves it none
++			motd.started = motd.waited_at = host.realtime;
++			motd.waited = 0.0;
 +			H9M_ViewOpen();
++		}
++		// a frame that took seconds (the first ones on a big map) counts as half a one: the page could not report in it
++		motd.waited += Q_min( host.realtime - motd.waited_at, 0.5 );
++		motd.waited_at = host.realtime;
 +
 +		if( motd.view && motd.view_lost )
 +			H9M_ViewFail( motd.view_why );
@@ -28309,14 +28340,14 @@ index 00000000..49d954b0
 +			break;
 +		}
 +
-+		if( motd.view && host.realtime - motd.started <= H9M_WAIT )
++		if( motd.view && motd.waited <= H9M_PAGE_WAIT )
 +		{
 +			H9M_ViewSync();
 +			break; // still loading
 +		}
 +
 +		if( motd.view )
-+			H9M_ViewFail( "it did not load within 10 seconds" );
++			H9M_ViewFail( va( "it did not load within %d seconds", (int)H9M_PAGE_WAIT ));
 +
 +		// the fallback: the page's picture, else TS's text
 +		if( motd.picture == H9M_PIC_READY )
@@ -30903,10 +30934,13 @@ index e5db2dac..3598797b 100644
  //
  // titles.c
 diff --git a/engine/client/console.c b/engine/client/console.c
-index f4cb6806..c7db82f6 100644
 --- a/engine/client/console.c
 +++ b/engine/client/console.c
-@@ -25,6 +25,7 @@ GNU General Public License for more details.
+@@ -22,9 +22,11 @@
+ #include "wadfile.h"
+ #include "input.h"
+ #include "utflib.h"
++#include "cl_nrauto.h"
  
  static CVAR_DEFINE_AUTO( scr_conspeed, "600", FCVAR_ARCHIVE, "console moving speed" );
  static CVAR_DEFINE_AUTO( con_notifytime, "3", FCVAR_ARCHIVE, "notify time to live" );
@@ -30914,7 +30948,7 @@ index f4cb6806..c7db82f6 100644
  CVAR_DEFINE_AUTO( con_fontsize, "1", FCVAR_ARCHIVE, "console font number (0, 1 or 2)" );
  static CVAR_DEFINE_AUTO( con_fontrender, "2", FCVAR_ARCHIVE, "console font render mode (0: additive, 1: holes, 2: trans)" );
  static CVAR_DEFINE_AUTO( con_charset, "cp1251", FCVAR_ARCHIVE, "console font charset (only cp1251 supported now)" );
-@@ -32,13 +33,55 @@ static CVAR_DEFINE_AUTO( con_fontscale, "1.0", FCVAR_ARCHIVE, "scale font textur
+@@ -32,12 +34,54 @@
  static CVAR_DEFINE_AUTO( con_fontnum, "-1", FCVAR_ARCHIVE, "console font number (0, 1 or 2), -1 for autoselect" );
  static CVAR_DEFINE_AUTO( con_color, "240 180 24", FCVAR_ARCHIVE, "set a custom console color" );
  static CVAR_DEFINE_AUTO( scr_drawversion, "1", FCVAR_ARCHIVE, "draw version in menu or screenshots, doesn't affect console" );
@@ -30929,7 +30963,7 @@ index f4cb6806..c7db82f6 100644
  static int g_codepage = 0;
  
  static qboolean g_messagemode_privileged = true;
- 
++
 +// H9: where the game drew its chat lines this frame (dll_int/cl_game.c)
 +qboolean CL_ChatLinesPosition( int *x, int *y );
 +
@@ -30966,11 +31000,10 @@ index f4cb6806..c7db82f6 100644
 +	if( *y < 0 )
 +		*y = 0;
 +}
-+
+ 
  #define CON_TIMES		4	// notify lines
  #define CON_MAX_TIMES	64	// notify max lines
- #define COLOR_DEFAULT	'7'
-@@ -799,6 +842,7 @@ void Con_Init( void )
+@@ -799,6 +843,7 @@
  	// must be init before startup video subsystem
  	Cvar_RegisterVariable( &scr_conspeed );
  	Cvar_RegisterVariable( &con_notifytime );
@@ -30978,7 +31011,7 @@ index f4cb6806..c7db82f6 100644
  	Cvar_RegisterVariable( &con_fontsize );
  	Cvar_RegisterVariable( &con_charset );
  	Cvar_RegisterVariable( &con_fontscale );
-@@ -806,8 +850,11 @@ void Con_Init( void )
+@@ -806,8 +851,11 @@
  	Cvar_RegisterVariable( &con_fontnum );
  	Cvar_RegisterVariable( &con_color );
  	Cvar_RegisterVariable( &scr_drawversion );
@@ -30990,12 +31023,10 @@ index f4cb6806..c7db82f6 100644
  
  	// init the console buffer
  	con.bufsize = CON_TEXTSIZE;
-@@ -1212,6 +1259,55 @@ static void Field_KeyDownEvent( field_t *edit, int key )
- 	}
- }
+@@ -1214,6 +1262,55 @@
  
-+/*
-+==================
+ /*
+ ==================
 +Con_ChatFits
 +
 +H9: whether the say: line takes this byte (h9_chatmax). A UTF-8 character comes a
@@ -31043,21 +31074,32 @@ index f4cb6806..c7db82f6 100644
 +	return true;
 +}
 +
- /*
- ==================
++/*
++==================
  Field_CharEvent
-@@ -1252,6 +1348,10 @@ static void Field_CharEvent( field_t *edit, int ch )
+ ==================
+ */
+@@ -1251,6 +1348,10 @@
+ 
  	// ignore any other non printable chars
  	if( ch < 32 ) return;
- 
++
 +	// H9: no more than is sent
 +	if( edit == &con.chat && !Con_ChatFits( edit, len, ch ))
 +		return;
-+
+ 
  	if( host.key_overstrike )
  	{
- 		if ( edit->cursor == MAX_STRING - 1 ) return;
-@@ -1817,7 +1917,7 @@ static void Con_DrawNotify( void )
+@@ -1531,6 +1632,8 @@
+ 	// enter or A finish the line
+ 	if( key == K_ENTER || key == K_KP_ENTER || key == K_A_BUTTON )
+ 	{
++		CL_NRAuto_Typed( con.input.buffer + ( con.input.buffer[0] == '\\' || con.input.buffer[0] == '/' )); // H9: the player's own h9_newrenderer (cl_nrauto.c)
++
+ 		// backslash text are commands, else chat
+ 		if( con.input.buffer[0] == '\\' || con.input.buffer[0] == '/' )
+ 			Cbuf_AddText( con.input.buffer + 1 ); // skip backslash
+@@ -1817,7 +1920,7 @@
  
  	int x = con.curFont->charWidths[' ']; // offset one space at left screen side
  
@@ -31066,7 +31108,7 @@ index f4cb6806..c7db82f6 100644
  	{
  		for( int i = Q_max( 0, CON_LINES_COUNT - con.num_times ); i < CON_LINES_COUNT; i++ )
  		{
-@@ -1837,8 +1937,7 @@ static void Con_DrawNotify( void )
+@@ -1837,8 +1940,7 @@
  		int	len;
  
  		// update chatline position from client.dll
@@ -31076,21 +31118,21 @@ index f4cb6806..c7db82f6 100644
  
  		Q_snprintf( buf, sizeof( buf ), "%s: ", con.chat_cmd );
  
-@@ -2012,6 +2111,13 @@ void Con_DrawConsole( void )
+@@ -2011,6 +2113,13 @@
+ 
  	// check for console width changes from a vid mode change
  	Con_CheckResize ();
- 
++
 +	// H9: the join screen is what a join shows; the console comes over it only when the player opens it (cl_h9join.c)
 +	if( CL_H9Join_Up( ) && cls.key_dest != key_console )
 +	{
 +		con.vislines = con.showlines = 0;
 +		return;
 +	}
-+
+ 
  	if( cls.state == ca_connecting || cls.state == ca_connected )
  	{
- 		if( !cl_allow_levelshots.value && !cls.timedemo )
-@@ -2078,7 +2184,8 @@ void Con_DrawVersion( void )
+@@ -2078,7 +2187,8 @@
  	byte	*color = g_color_table[7];
  	string	curbuild;
  
@@ -31100,7 +31142,7 @@ index f4cb6806..c7db82f6 100644
  		return;
  
  	if( cls.key_dest == key_menu )
-@@ -2163,16 +2270,8 @@ qboolean Con_GetInputRect( int *x, int *y, int *w, int *h )
+@@ -2163,16 +2273,8 @@
  		*x = con.curFont->charWidths[' '];
  		*y = 0;
  
@@ -31541,18 +31583,28 @@ index dd28842e..5919703e 100644
  		id = ID_GenerateRawId();
  
 diff --git a/engine/client/input/in_keys.c b/engine/client/input/in_keys.c
-index 5ebae8b8..14f49aeb 100644
 --- a/engine/client/input/in_keys.c
 +++ b/engine/client/input/in_keys.c
-@@ -18,6 +18,7 @@ GNU General Public License for more details.
+@@ -18,6 +18,8 @@
  #include "client.h"
  #include "vgui_draw.h"
  #include "platform/platform.h"
 +#include "cl_motd.h"
++#include "cl_nrauto.h"
  
  typedef struct
  {
-@@ -722,6 +723,10 @@ void GAME_EXPORT Key_Event( int key, int down )
+@@ -589,6 +591,9 @@
+ {
+ 	if( !kb ) return;
+ 
++	if( down )
++		CL_NRAuto_Typed( kb ); // H9: the player's own h9_newrenderer (cl_nrauto.c)
++
+ 	char button[1024];
+ 	char *buttonPtr = button;
+ 
+@@ -722,6 +727,10 @@
  {
  	key = Key_Rotate( key );
  
@@ -31563,7 +31615,7 @@ index 5ebae8b8..14f49aeb 100644
  	if( OSK_KeyEvent( key, down ) )
  		return;
  
-@@ -732,6 +737,10 @@ void GAME_EXPORT Key_Event( int key, int down )
+@@ -732,6 +741,10 @@
  	const char *kb = keys[key].binding;
  	keys[key].down = down ? true : false;
  
@@ -31574,7 +31626,7 @@ index 5ebae8b8..14f49aeb 100644
  #ifdef HACKS_RELATED_HLMODS
  	if(( cls.key_dest == key_game ) && ( cls.state == ca_cinematic ) && ( key != K_ESCAPE || !down ))
  	{
-@@ -740,6 +749,10 @@ void GAME_EXPORT Key_Event( int key, int down )
+@@ -740,6 +753,10 @@
  		return;
  	}
  #endif
@@ -31585,12 +31637,10 @@ index 5ebae8b8..14f49aeb 100644
  	// distribute the key down event to the apropriate handler
  	if( cls.key_dest == key_game && ( down || keys[key].gamedown ))
  	{
-@@ -993,6 +1006,60 @@ void Key_EnableTextInput( qboolean enable, qboolean force )
- 	Key_SetTextInputBuffer( NULL );
- }
+@@ -995,11 +1012,67 @@
  
-+/*
-+=========
+ /*
+ =========
 +Key_H9Typing
 +
 +H9: the chat line (key_message) opened or closed, told to the server as the client command
@@ -31643,10 +31693,10 @@ index 5ebae8b8..14f49aeb 100644
 +		Key_H9Typing( true );
 +}
 +
- /*
- =========
++/*
++=========
  Key_SetKeyDest
-@@ -1000,6 +1067,8 @@ Key_SetKeyDest
+ =========
  */
  void GAME_EXPORT Key_SetKeyDest( int key_dest )
  {
@@ -31655,7 +31705,7 @@ index 5ebae8b8..14f49aeb 100644
  	IN_ToggleClientMouse( key_dest, cls.key_dest );
  
  	switch( key_dest )
-@@ -1026,6 +1095,9 @@ void GAME_EXPORT Key_SetKeyDest( int key_dest )
+@@ -1026,6 +1099,9 @@
  		Host_Error( "%s: wrong destination (%i)\n", __func__, key_dest );
  		break;
  	}
@@ -36077,10 +36127,19 @@ index 00000000..1dd80cb1
 +	return version;
 +}
 diff --git a/engine/common/host.c b/engine/common/host.c
-index 81ac9c38..8a5b24f5 100644
 --- a/engine/common/host.c
 +++ b/engine/common/host.c
-@@ -672,7 +672,9 @@ void Host_Frame( double time )
+@@ -38,6 +38,9 @@
+ #include "tests.h"
+ #include "library.h"
+ #include "platform/platform.h"
++#if !XASH_DEDICATED
++#include "cl_nrauto.h"
++#endif
+ 
+ host_parm_t host;	// host parms
+ static jmp_buf return_from_main_buf;
+@@ -672,7 +675,9 @@
  	Host_GetCommands (); // dedicated in
  	Host_ServerFrame (); // server frame
  	Host_ClientFrame (); // client frame
@@ -36090,12 +36149,10 @@ index 81ac9c38..8a5b24f5 100644
  	XRcon_Frame();
  
  	host.framecount++;
-@@ -996,6 +998,71 @@ static void Host_CheckGameLibraries( void )
- #endif // XASH_INTERNAL_GAMELIBS
- }
+@@ -998,6 +1003,71 @@
  
-+/*
-+=================
+ /*
+ =================
 +Host_ExecConfig
 +
 +H9: runs the player's config.cfg, or config.stock.cfg, the game's own binds and
@@ -36159,10 +36216,12 @@ index 81ac9c38..8a5b24f5 100644
 +		Mem_Free( file );
 +}
 +
- /*
- =================
++/*
++=================
  Host_InitCommon
-@@ -1168,6 +1235,16 @@ static void Sys_Quit_f( void )
+ =================
+ */
+@@ -1168,6 +1238,16 @@
  	Sys_Quit( Cmd_Argc() > 1 ? Cmd_Argv( 1 ) : "command" );
  }
  
@@ -36179,7 +36238,7 @@ index 81ac9c38..8a5b24f5 100644
  /*
  =================
  Host_Main
-@@ -1182,8 +1259,10 @@ int EXPORT Host_Main( int argc, char **argv, const char *progname, int bChangeGa
+@@ -1182,8 +1262,10 @@
  	pChangeGame = NULL;
  #endif
  
@@ -36190,7 +36249,7 @@ index 81ac9c38..8a5b24f5 100644
  
  	host.starttime = Platform_DoubleTime();
  
-@@ -1230,6 +1309,7 @@ int EXPORT Host_Main( int argc, char **argv, const char *progname, int bChangeGa
+@@ -1230,6 +1312,7 @@
  
  	Mod_Init();
  	NET_Init();
@@ -36198,7 +36257,7 @@ index 81ac9c38..8a5b24f5 100644
  	NET_InitMasters();
  	Netchan_Init();
  
-@@ -1286,10 +1366,7 @@ int EXPORT Host_Main( int argc, char **argv, const char *progname, int bChangeGa
+@@ -1286,10 +1369,10 @@
  		Cbuf_Execute();
  
  		if( !host.config_executed )
@@ -36207,10 +36266,13 @@ index 81ac9c38..8a5b24f5 100644
 -			Cbuf_Execute();
 -		}
 +			Host_ExecConfig();
++#if !XASH_DEDICATED
++		CL_NRAuto_Start(); // H9: h9_newrenderer from the player's choice, or from what the PC is (cl_nrauto.c)
++#endif
  
  		// exec all files from userconfig.d
  		Cbuf_AddText( "userconfigd\n" );
-@@ -1337,6 +1414,7 @@ int EXPORT Host_Main( int argc, char **argv, const char *progname, int bChangeGa
+@@ -1337,6 +1420,7 @@
  	// check after all configs were executed
  	HPAK_CheckIntegrity( hpk_custom_file.string );
  
@@ -36218,7 +36280,7 @@ index 81ac9c38..8a5b24f5 100644
  	// main window message loop
  	while( host.status != HOST_CRASHED )
  	{
-@@ -1344,6 +1422,10 @@ int EXPORT Host_Main( int argc, char **argv, const char *progname, int bChangeGa
+@@ -1344,6 +1428,10 @@
  		COM_Frame( newtime - oldtime );
  		oldtime = newtime;
  	}
@@ -36229,7 +36291,7 @@ index 81ac9c38..8a5b24f5 100644
  
  	return 0;
  }
-@@ -1391,6 +1473,7 @@ void Host_ShutdownWithReason( const char *reason )
+@@ -1391,6 +1479,7 @@
  	SoundList_Shutdown();
  	Mod_Shutdown();
  	XRcon_Shutdown();
@@ -41580,3 +41642,199 @@ index 3232760..7589828 100644
      ret = mbedtls_asn1_get_tag(p, end, &len,
                                 MBEDTLS_ASN1_CONTEXT_SPECIFIC);
  
+diff --git a/engine/client/cl_nrauto.c b/engine/client/cl_nrauto.c
+new file mode 100644
+--- /dev/null
++++ b/engine/client/cl_nrauto.c
+@@ -0,0 +1,163 @@
++/*
++cl_nrauto.c - H9: h9_newrenderer on or off by what the PC is, until the player chooses
++Copyright (C) 2026 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++
++h9_newrenderer (ref_gl) is what everything reads. It is saved, and before this file every config.cfg held its old default 0, which nobody
++had chosen, and a map, a server or a script may set it at any time. So the player's choice is a cvar of its own:
++
++  h9_newrenderer_mode  auto   ref_gl's answer for this PC (h9_newrenderer_fit) is set at the start
++                       on     the player wants it, off: he does not
++
++It is set to on or off when the player sets h9_newrenderer himself, in the console or with a key he bound (CL_NRAuto_Typed), and by the
++video menu; "h9_newrenderer auto" gives it back. At each start h9_newrenderer is set from it, after config.cfg and before the command line and
++the first map. Whatever else sets h9_newrenderer holds for that session alone.
++A config.cfg without the cvar is from before: a 1 in it was a choice, a 0 was not.
++A renderer without h9_newrenderer_fit (OpenGL ES, the browser's, software) is left alone, and so is the mode.
++*/
++#include "common.h"
++#include "client.h"
++#include "cl_nrauto.h"
++
++static CVAR_DEFINE_AUTO( h9_newrenderer_mode, "auto", FCVAR_ARCHIVE|FCVAR_PRIVILEGED, "HAVOC 9's own renderer: auto on if the PC suits it, on, off; set by the video menu and by typing h9_newrenderer 1, 0 or auto" );
++static qboolean nra_started;
++
++typedef enum
++{
++	NRA_AUTO,
++	NRA_ON,
++	NRA_OFF
++} nra_mode_t;
++
++static nra_mode_t NRA_Mode( const char *s )
++{
++	if( !Q_stricmp( s, "on" ) || !Q_strcmp( s, "1" ))
++		return NRA_ON;
++	if( !Q_stricmp( s, "off" ) || !Q_strcmp( s, "0" ))
++		return NRA_OFF;
++	return NRA_AUTO;
++}
++
++static void NRA_Apply( void )
++{
++	const convar_t *fit = Cvar_FindVar( "h9_newrenderer_fit" );
++	const nra_mode_t mode = NRA_Mode( h9_newrenderer_mode.string );
++	qboolean on = mode == NRA_ON;
++
++	if( mode == NRA_AUTO )
++	{
++		const char *why = Q_strchr( fit->string, ' ' );
++
++		on = fit->value >= 1.0f;
++		Con_Printf( "h9_newrenderer: automatic, %s: %s\n", on ? "on" : "off", why ? why + 1 : "" );
++	}
++
++	Cvar_Set( "h9_newrenderer", on ? "1" : "0" );
++	ClearBits( h9_newrenderer_mode.flags, FCVAR_CHANGED );
++}
++
++void CL_NRAuto_Init( void )
++{
++	nra_started = false;
++	Cvar_RegisterVariable( &h9_newrenderer_mode );
++	Cvar_FullSet( h9_newrenderer_mode.name, "", h9_newrenderer_mode.flags ); // until a config or CL_NRAuto_Start says
++}
++
++void CL_NRAuto_Start( void )
++{
++	const convar_t *nr = Cvar_FindVar( "h9_newrenderer" );
++
++	if( !nr || !Cvar_FindVar( "h9_newrenderer_fit" ))
++		return;
++
++	if( !h9_newrenderer_mode.string[0] )
++		Cvar_DirectSet( &h9_newrenderer_mode, nr->value >= 1.0f ? "on" : "auto" );
++
++	nra_started = true;
++	NRA_Apply();
++}
++
++void CL_NRAuto_Frame( void )
++{
++	const convar_t *nr;
++
++	if( !nra_started || !( nr = Cvar_FindVar( "h9_newrenderer" )))
++		return;
++
++	// the menu or the console changed the mode, or "h9_newrenderer auto"
++	if( FBitSet( h9_newrenderer_mode.flags, FCVAR_CHANGED ) || Q_tolower( nr->string[0] ) == 'a' )
++		NRA_Apply();
++}
++
++static void NRA_Choose( const char *mode )
++{
++	Cvar_DirectSet( &h9_newrenderer_mode, mode );
++
++	// the command itself sets h9_newrenderer; auto has to be worked out after it (CL_NRAuto_Frame)
++	if( NRA_Mode( mode ) != NRA_AUTO )
++		ClearBits( h9_newrenderer_mode.flags, FCVAR_CHANGED );
++	else SetBits( h9_newrenderer_mode.flags, FCVAR_CHANGED );
++}
++
++static void NRA_TypedCommand( char *command )
++{
++	char word[3][64];
++	int num = 0;
++
++	for( char *p = command; num < 3 && ( p = COM_ParseFile( p, word[num], sizeof( word[0] ))) != NULL; )
++		num++;
++
++	if( num >= 2 && !Q_stricmp( word[0], "h9_newrenderer" ))
++		Q_strncpy( word[2], word[1], sizeof( word[2] ));
++	else if( num >= 2 && !Q_stricmp( word[1], "h9_newrenderer" ))
++	{
++		if( !Q_stricmp( word[0], "toggle" ))
++			Q_strncpy( word[2], Cvar_VariableInteger( "h9_newrenderer" ) ? "0" : "1", sizeof( word[2] ));
++		else if( !Q_stricmp( word[0], "reset" ))
++			Q_strncpy( word[2], "auto", sizeof( word[2] ));
++		else if( num < 3 || Q_stricmp( word[0], "set" ))
++			return;
++	}
++	else return;
++
++	if( Q_tolower( word[2][0] ) == 'a' )
++		NRA_Choose( "auto" );
++	else NRA_Choose( Q_atof( word[2] ) >= 1.0f ? "on" : "off" );
++}
++
++void CL_NRAuto_Typed( const char *line )
++{
++	char command[256];
++	qboolean quotes = false;
++	size_t len = 0;
++
++	if( !nra_started || !Q_stristr( line, "h9_newrenderer" ))
++		return;
++
++	for( ; ; line++ )
++	{
++		if( !*line || *line == '\n' || ( *line == ';' && !quotes ))
++		{
++			command[len] = '\0';
++			NRA_TypedCommand( command );
++			len = 0;
++			if( !*line )
++				return;
++			continue;
++		}
++
++		if( *line == '"' )
++			quotes = !quotes;
++		if( len + 1 < sizeof( command ))
++			command[len++] = *line;
++	}
++}
+diff --git a/engine/client/cl_nrauto.h b/engine/client/cl_nrauto.h
+new file mode 100644
+--- /dev/null
++++ b/engine/client/cl_nrauto.h
+@@ -0,0 +1,23 @@
++/*
++cl_nrauto.h - H9: h9_newrenderer_mode, the player's choice of renderer (cl_nrauto.c)
++Copyright (C) 2026 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++*/
++#ifndef CL_NRAUTO_H
++#define CL_NRAUTO_H
++
++void CL_NRAuto_Init( void );                // registers the cvar, before any config runs
++void CL_NRAuto_Start( void );               // the player's config has run, the command line and the first map have not
++void CL_NRAuto_Frame( void );
++void CL_NRAuto_Typed( const char *line );   // a line the player entered himself: the console, a key he bound
++
++#endif // CL_NRAUTO_H

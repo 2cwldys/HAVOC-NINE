@@ -227,6 +227,9 @@ CGameRules* InstallGameRules()
 		// TSGameRules keeps its object (@0xb6098 stores 0 to g_teamplay only): single-player
 		// rules never call its Init or Think, but the map's entities and the player read it.
 		g_teamplay = false;
+		// H9: but the weapon categories, which only Init sets, are what the buy menu goes by: left at 0 (or at the last map's) a game started
+		// with 1 player slot hid every gun, and "weaponrestriction 0" could not bring them back. The map's ts_mapglobals still has its say as it spawns.
+		TSGameRules->m_iAllowedCategories = TSGameRules->m_iWeaponRestriction = InitWeaponRestriction();
 		return new CHalfLifeRules;
 	}
 	else

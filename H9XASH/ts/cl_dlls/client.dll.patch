@@ -3806,3 +3806,21 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    h9_vehicle_move.h: 32 places of a vehicle are kept, from 8, so a listen server's host sees the others' vehicles a tenth of a second behind too.
    BUILT 2026-12-29 (4957696 bytes): client.dll SHA256 :
    6324B491FB577A4A57E082276E424724390D545F572620A33CDBE87879557FB3.
+
+413. Deathmatch: hints of the last map, the buy key while dead, the loadout at a join (2026-12-30; with mp.dll item 201)
+   hud.cpp, h9_usehint.cpp: a new map clears the words beside the crosshair, the strangers, the roleplay radar and radio.
+   ts_commands.cpp, h9_matchui.cpp (H9MatchUi_TsMode): in TS's own modes "buy" opens the menu while dead too (client.dll 0x1004fda0).
+   ts_buymenu.cpp: there a ResetHUD while spectating leaves the open menu and its random loadout alone (client.dll 0x1004cd60).
+414. Weather: rain and flakes stand out on wide open and on dark maps (2026-12-30)
+   h9_weather_calc.h, h9_weather.cpp: a drop is shaded for what is behind it, the horizon over the eye and the ground under it, no more by the
+   horizon alone: pale streaks were lost on Rustwater's sand and flakes were nearly black in New Byzantium's night fog. Far flakes are a little larger.
+   How many fall is as before, in matches too. h9_vehdust.cpp (H9VehDust_GroundLum): the ground's texture and light, four times a second.
+415. A map's own particles, fog and rain in every map format, and no more weather held back for rain that is not there (2026-12-30)
+   ts_emitter.cpp (TSE_LoadLevel), h9_weather_sky.h (EntityText): client.dll takes BSP 29 and 30 alone, so a BSP2 map had no ts_particle, no
+   ts_emitter and no ts_fog. The server's weather still read its rain and told the game to hold its own back: wet ground, and nothing fell.
+   The extended 30 and Blue Shift's 30 (entities and planes the other way round) are read too.
+   TSEmitter_FallsHere, wx::OwnFalls: the game holds its drops back only where enough of the map's own are in the air round the eye, or a
+   picture of rain is near; before, the emitter's box alone counted, however large and however few its drops.
+   h9_weather_sky.h: a walk over the map that ends at its limit with no sky found leaves the map open.
+   BUILT 2026-12-30 (4973056 bytes): client.dll SHA256
+   482B23AB1BCF3B6AEF995B3E69F42F171E05EEBEFE3AC45A92ED96776F7D815D.

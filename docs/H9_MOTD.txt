@@ -193,7 +193,8 @@
      * Wine or Proton without cl_h9_motd_wine (section 5).
      * The page fails to load (an unreachable server, a bad certificate, an
        HTTP error such as 404, an address the rules do not allow), or has
-       not loaded within 10 seconds, or its browser stops later.
+       not loaded within 20 seconds of being opened, or its browser
+       stops later.
      Then: "This page could not be shown here.", the page's picture
      (h9_motd_image) or the server's text MOTD inside the panel, and an
      OPEN PAGE button with its confirm box. The console says why
@@ -331,7 +332,7 @@
        name in another script must be given in its xn-- form, and shows so).
      * Trap the player. ESC and CLOSE always work, ESC inside the page too;
        the game's console stays reachable; a splash that does not arrive
-       within 10 seconds gives way; a new map or a disconnect takes it down.
+       within 10 seconds (a page: 20) gives way; a new map or a disconnect takes it down.
      * Change the player's choices: cl_h9_motd and cl_h9_motd_wine cannot be
        set by a server.
 

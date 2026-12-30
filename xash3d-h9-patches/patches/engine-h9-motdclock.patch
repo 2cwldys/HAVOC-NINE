@@ -1,0 +1,63 @@
+diff --git a/engine/client/cl_motd.c b/engine/client/cl_motd.c
+--- a/engine/client/cl_motd.c
++++ b/engine/client/cl_motd.c
+@@ -41,7 +41,7 @@
+ around it. The view is made hidden and shown once its page has loaded. When the page cannot
+ be shown here -- no h9webview.dll, no WebView2 runtime, exclusive full screen (where the game
+ minimizes as soon as another window takes the keyboard), Wine or Proton without
+-cl_h9_motd_wine, a page that fails or has not loaded within H9M_WAIT seconds, a view that
++cl_h9_motd_wine, a page that fails or has not loaded within H9M_PAGE_WAIT seconds, a view that
+ stops later -- the panel is the fallback: one line saying so, the page's picture when the
+ server gave one, else the held TS MOTD's text, and OPEN PAGE. The reason goes to the console.
+ 
+@@ -83,6 +83,7 @@
+ #define H9M_HELD_MAX    4096     // TS's MOTD parts held while a splash loads (TS sends 1536 characters at most)
+ #define H9M_TEXT_MAX    2048
+ #define H9M_WAIT        10.0     // seconds a splash may take to arrive before the text is shown instead
++#define H9M_PAGE_WAIT   20.0     // seconds a splash page may take from the moment the game opens it; a stall of the game does not count
+ #define H9M_BROWSE_WAIT 30.0     // seconds Browse Content's page may take
+ #define H9M_TEXT_WAIT   2.0      // seconds a page's text stand-in waits for TS's MOTD
+ 
+@@ -141,6 +142,8 @@
+ 	char     page_host[H9M_MAX_HOST];
+ 	char     title[H9M_MAX_TITLE];
+ 	double   started;
++	double waited;  // how long the page has had to load, and host.realtime of the last count
++	double waited_at;
+ 	int      gen;      // the current picture request; an answer for an older one is dropped
+ 	h9m_picture_t picture;
+ 	int      texture;
+@@ -1752,7 +1755,16 @@
+ 		break;
+ 	case H9M_PAGE:
+ 		if( !motd.view_tried )
++		{
++			// the server names the page while the map still loads, and it is opened only now: its own time starts here,
++			// or a load longer than the wait leaves it none
++			motd.started = motd.waited_at = host.realtime;
++			motd.waited = 0.0;
+ 			H9M_ViewOpen();
++		}
++		// a frame that took seconds (the first ones on a big map) counts as half a one: the page could not report in it
++		motd.waited += Q_min( host.realtime - motd.waited_at, 0.5 );
++		motd.waited_at = host.realtime;
+ 
+ 		if( motd.view && motd.view_lost )
+ 			H9M_ViewFail( motd.view_why );
+@@ -1763,14 +1775,14 @@
+ 			break;
+ 		}
+ 
+-		if( motd.view && host.realtime - motd.started <= H9M_WAIT )
++		if( motd.view && motd.waited <= H9M_PAGE_WAIT )
+ 		{
+ 			H9M_ViewSync();
+ 			break; // still loading
+ 		}
+ 
+ 		if( motd.view )
+-			H9M_ViewFail( "it did not load within 10 seconds" );
++			H9M_ViewFail( va( "it did not load within %d seconds", (int)H9M_PAGE_WAIT ));
+ 
+ 		// the fallback: the page's picture, else TS's text
+ 		if( motd.picture == H9M_PIC_READY )

@@ -1,0 +1,764 @@
+diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
+--- a/engine/client/cl_main.c
++++ b/engine/client/cl_main.c
+@@ -18,6 +18,7 @@
+ #include "client.h"
+ #include "h9_mods.h"
+ #include "cl_motd.h"
++#include "cl_nrauto.h"
+ #include "net_encode.h"
+ #include "cl_tent.h"
+ #include "input.h"
+@@ -4132,6 +4133,7 @@
+ 
+ 	Cvar_RegisterVariable( &rcon_address );
+ 	CL_H9Join_Init(); // H9: the menu's join screen while a server is joined (cl_h9join.c)
++	CL_NRAuto_Init(); // H9: h9_newrenderer_mode, the player's choice of renderer (cl_nrauto.c)
+ 
+ 	Cvar_RegisterVariable( &cl_trace_consistency );
+ 	Cvar_RegisterVariable( &cl_trace_stufftext );
+@@ -4380,6 +4382,7 @@
+ 	CL_H9Browse_Frame(); // H9: Browse Content (cl_h9browse.c)
+ 	H9Mods_Frame(); // H9: a start with mods that got this far was a good one
+ 	CL_H9LogoutFrame(); // H9: engine-h9-logout.patch
++	CL_NRAuto_Frame(); // H9: h9_newrenderer_mode was changed (cl_nrauto.c)
+ 
+ 	// catch changes video settings
+ 	VID_CheckChanges();
+diff --git a/engine/client/cl_nrauto.c b/engine/client/cl_nrauto.c
+new file mode 100644
+--- /dev/null
++++ b/engine/client/cl_nrauto.c
+@@ -0,0 +1,163 @@
++/*
++cl_nrauto.c - H9: h9_newrenderer on or off by what the PC is, until the player chooses
++Copyright (C) 2026 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++
++h9_newrenderer (ref_gl) is what everything reads. It is saved, and before this file every config.cfg held its old default 0, which nobody
++had chosen, and a map, a server or a script may set it at any time. So the player's choice is a cvar of its own:
++
++  h9_newrenderer_mode  auto   ref_gl's answer for this PC (h9_newrenderer_fit) is set at the start
++                       on     the player wants it, off: he does not
++
++It is set to on or off when the player sets h9_newrenderer himself, in the console or with a key he bound (CL_NRAuto_Typed), and by the
++video menu; "h9_newrenderer auto" gives it back. At each start h9_newrenderer is set from it, after config.cfg and before the command line and
++the first map. Whatever else sets h9_newrenderer holds for that session alone.
++A config.cfg without the cvar is from before: a 1 in it was a choice, a 0 was not.
++A renderer without h9_newrenderer_fit (OpenGL ES, the browser's, software) is left alone, and so is the mode.
++*/
++#include "common.h"
++#include "client.h"
++#include "cl_nrauto.h"
++
++static CVAR_DEFINE_AUTO( h9_newrenderer_mode, "auto", FCVAR_ARCHIVE|FCVAR_PRIVILEGED, "HAVOC 9's own renderer: auto on if the PC suits it, on, off; set by the video menu and by typing h9_newrenderer 1, 0 or auto" );
++static qboolean nra_started;
++
++typedef enum
++{
++	NRA_AUTO,
++	NRA_ON,
++	NRA_OFF
++} nra_mode_t;
++
++static nra_mode_t NRA_Mode( const char *s )
++{
++	if( !Q_stricmp( s, "on" ) || !Q_strcmp( s, "1" ))
++		return NRA_ON;
++	if( !Q_stricmp( s, "off" ) || !Q_strcmp( s, "0" ))
++		return NRA_OFF;
++	return NRA_AUTO;
++}
++
++static void NRA_Apply( void )
++{
++	const convar_t *fit = Cvar_FindVar( "h9_newrenderer_fit" );
++	const nra_mode_t mode = NRA_Mode( h9_newrenderer_mode.string );
++	qboolean on = mode == NRA_ON;
++
++	if( mode == NRA_AUTO )
++	{
++		const char *why = Q_strchr( fit->string, ' ' );
++
++		on = fit->value >= 1.0f;
++		Con_Printf( "h9_newrenderer: automatic, %s: %s\n", on ? "on" : "off", why ? why + 1 : "" );
++	}
++
++	Cvar_Set( "h9_newrenderer", on ? "1" : "0" );
++	ClearBits( h9_newrenderer_mode.flags, FCVAR_CHANGED );
++}
++
++void CL_NRAuto_Init( void )
++{
++	nra_started = false;
++	Cvar_RegisterVariable( &h9_newrenderer_mode );
++	Cvar_FullSet( h9_newrenderer_mode.name, "", h9_newrenderer_mode.flags ); // until a config or CL_NRAuto_Start says
++}
++
++void CL_NRAuto_Start( void )
++{
++	const convar_t *nr = Cvar_FindVar( "h9_newrenderer" );
++
++	if( !nr || !Cvar_FindVar( "h9_newrenderer_fit" ))
++		return;
++
++	if( !h9_newrenderer_mode.string[0] )
++		Cvar_DirectSet( &h9_newrenderer_mode, nr->value >= 1.0f ? "on" : "auto" );
++
++	nra_started = true;
++	NRA_Apply();
++}
++
++void CL_NRAuto_Frame( void )
++{
++	const convar_t *nr;
++
++	if( !nra_started || !( nr = Cvar_FindVar( "h9_newrenderer" )))
++		return;
++
++	// the menu or the console changed the mode, or "h9_newrenderer auto"
++	if( FBitSet( h9_newrenderer_mode.flags, FCVAR_CHANGED ) || Q_tolower( nr->string[0] ) == 'a' )
++		NRA_Apply();
++}
++
++static void NRA_Choose( const char *mode )
++{
++	Cvar_DirectSet( &h9_newrenderer_mode, mode );
++
++	// the command itself sets h9_newrenderer; auto has to be worked out after it (CL_NRAuto_Frame)
++	if( NRA_Mode( mode ) != NRA_AUTO )
++		ClearBits( h9_newrenderer_mode.flags, FCVAR_CHANGED );
++	else SetBits( h9_newrenderer_mode.flags, FCVAR_CHANGED );
++}
++
++static void NRA_TypedCommand( char *command )
++{
++	char word[3][64];
++	int num = 0;
++
++	for( char *p = command; num < 3 && ( p = COM_ParseFile( p, word[num], sizeof( word[0] ))) != NULL; )
++		num++;
++
++	if( num >= 2 && !Q_stricmp( word[0], "h9_newrenderer" ))
++		Q_strncpy( word[2], word[1], sizeof( word[2] ));
++	else if( num >= 2 && !Q_stricmp( word[1], "h9_newrenderer" ))
++	{
++		if( !Q_stricmp( word[0], "toggle" ))
++			Q_strncpy( word[2], Cvar_VariableInteger( "h9_newrenderer" ) ? "0" : "1", sizeof( word[2] ));
++		else if( !Q_stricmp( word[0], "reset" ))
++			Q_strncpy( word[2], "auto", sizeof( word[2] ));
++		else if( num < 3 || Q_stricmp( word[0], "set" ))
++			return;
++	}
++	else return;
++
++	if( Q_tolower( word[2][0] ) == 'a' )
++		NRA_Choose( "auto" );
++	else NRA_Choose( Q_atof( word[2] ) >= 1.0f ? "on" : "off" );
++}
++
++void CL_NRAuto_Typed( const char *line )
++{
++	char command[256];
++	qboolean quotes = false;
++	size_t len = 0;
++
++	if( !nra_started || !Q_stristr( line, "h9_newrenderer" ))
++		return;
++
++	for( ; ; line++ )
++	{
++		if( !*line || *line == '\n' || ( *line == ';' && !quotes ))
++		{
++			command[len] = '\0';
++			NRA_TypedCommand( command );
++			len = 0;
++			if( !*line )
++				return;
++			continue;
++		}
++
++		if( *line == '"' )
++			quotes = !quotes;
++		if( len + 1 < sizeof( command ))
++			command[len++] = *line;
++	}
++}
+diff --git a/engine/client/cl_nrauto.h b/engine/client/cl_nrauto.h
+new file mode 100644
+--- /dev/null
++++ b/engine/client/cl_nrauto.h
+@@ -0,0 +1,23 @@
++/*
++cl_nrauto.h - H9: h9_newrenderer_mode, the player's choice of renderer (cl_nrauto.c)
++Copyright (C) 2026 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++*/
++#ifndef CL_NRAUTO_H
++#define CL_NRAUTO_H
++
++void CL_NRAuto_Init( void );                // registers the cvar, before any config runs
++void CL_NRAuto_Start( void );               // the player's config has run, the command line and the first map have not
++void CL_NRAuto_Frame( void );
++void CL_NRAuto_Typed( const char *line );   // a line the player entered himself: the console, a key he bound
++
++#endif // CL_NRAUTO_H
+diff --git a/engine/client/console.c b/engine/client/console.c
+--- a/engine/client/console.c
++++ b/engine/client/console.c
+@@ -22,6 +22,7 @@
+ #include "wadfile.h"
+ #include "input.h"
+ #include "utflib.h"
++#include "cl_nrauto.h"
+ 
+ static CVAR_DEFINE_AUTO( scr_conspeed, "600", FCVAR_ARCHIVE, "console moving speed" );
+ static CVAR_DEFINE_AUTO( con_notifytime, "3", FCVAR_ARCHIVE, "notify time to live" );
+@@ -1631,6 +1632,8 @@
+ 	// enter or A finish the line
+ 	if( key == K_ENTER || key == K_KP_ENTER || key == K_A_BUTTON )
+ 	{
++		CL_NRAuto_Typed( con.input.buffer + ( con.input.buffer[0] == '\\' || con.input.buffer[0] == '/' )); // H9: the player's own h9_newrenderer (cl_nrauto.c)
++
+ 		// backslash text are commands, else chat
+ 		if( con.input.buffer[0] == '\\' || con.input.buffer[0] == '/' )
+ 			Cbuf_AddText( con.input.buffer + 1 ); // skip backslash
+diff --git a/engine/client/input/in_keys.c b/engine/client/input/in_keys.c
+--- a/engine/client/input/in_keys.c
++++ b/engine/client/input/in_keys.c
+@@ -19,6 +19,7 @@
+ #include "vgui_draw.h"
+ #include "platform/platform.h"
+ #include "cl_motd.h"
++#include "cl_nrauto.h"
+ 
+ typedef struct
+ {
+@@ -590,6 +591,9 @@
+ {
+ 	if( !kb ) return;
+ 
++	if( down )
++		CL_NRAuto_Typed( kb ); // H9: the player's own h9_newrenderer (cl_nrauto.c)
++
+ 	char button[1024];
+ 	char *buttonPtr = button;
+ 
+diff --git a/engine/common/host.c b/engine/common/host.c
+--- a/engine/common/host.c
++++ b/engine/common/host.c
+@@ -38,6 +38,9 @@
+ #include "tests.h"
+ #include "library.h"
+ #include "platform/platform.h"
++#if !XASH_DEDICATED
++#include "cl_nrauto.h"
++#endif
+ 
+ host_parm_t host;	// host parms
+ static jmp_buf return_from_main_buf;
+@@ -1367,6 +1370,9 @@
+ 
+ 		if( !host.config_executed )
+ 			Host_ExecConfig();
++#if !XASH_DEDICATED
++		CL_NRAuto_Start(); // H9: h9_newrenderer from the player's choice, or from what the PC is (cl_nrauto.c)
++#endif
+ 
+ 		// exec all files from userconfig.d
+ 		Cbuf_AddText( "userconfigd\n" );
+diff --git a/ref/gl/gl_nrauto.c b/ref/gl/gl_nrauto.c
+new file mode 100644
+--- /dev/null
++++ b/ref/gl/gl_nrauto.c
+@@ -0,0 +1,151 @@
++/*
++gl_nrauto.c - h9_newrenderer: what this PC is, for h9_newrenderer_mode auto
++Copyright (C) 2026 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++
++Asked once, as the renderer starts: the OpenGL driver for the card's name, what it can do and its memory, the system for the processor's
++threads and the RAM. gl_nrauto_rules.c decides. The answer is the read-only cvar h9_newrenderer_fit, "1 <why>" or "0 <why>"; the
++engine (engine/client/cl_nrauto.c) knows what the player chose and sets h9_newrenderer. A renderer without that cvar (OpenGL ES, the
++browser's, software) has no automatic: there h9_newrenderer stays as it is.
++*/
++#if defined( _WIN32 )
++#define WIN32_LEAN_AND_MEAN
++#include <windows.h>
++#else
++#include <unistd.h>
++#endif
++#include "gl_local.h"
++#include "gl_nrauto.h"
++
++#if !XASH_GLES && !XASH_GL_STATIC
++
++static CVAR_DEFINE_AUTO( h9_newrenderer_fit, "0", FCVAR_READ_ONLY, "what h9_newrenderer_mode auto does on this PC, and why (1 the new renderer, 0 the old; read-only)" );
++
++#if defined( _MSC_VER )
++#pragma comment( lib, "advapi32.lib" )
++#endif
++
++#define NRA_DEDICATED_NVX 0x9047 // GL_GPU_MEMORY_INFO_DEDICATED_VIDMEM_NVX, KB
++#define NRA_FREE_ATI      0x87FC // GL_TEXTURE_FREE_MEMORY_ATI, KB: the pool's free part first
++
++#if defined( _WIN32 )
++// what the driver wrote down for the card of this name when it was installed: DXGI tells a 32-bit game 4 GB at most
++static int NRA_RegistryMemory( const char *renderer )
++{
++	for( int i = 0; i < 32; i++ )
++	{
++		char path[128], name[128] = "";
++		DWORD size = sizeof( name ) - 1, bytes = 8, type = 0;
++		unsigned __int64 memory = 0;
++		qboolean found;
++		HKEY key;
++
++		Q_snprintf( path, sizeof( path ), "SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\%04d", i );
++		if( RegOpenKeyExA( HKEY_LOCAL_MACHINE, path, 0, KEY_READ, &key ) != ERROR_SUCCESS )
++			continue;
++
++		found = RegQueryValueExA( key, "DriverDesc", NULL, &type, (BYTE *)name, &size ) == ERROR_SUCCESS && type == REG_SZ && name[0]
++			&& Q_stristr( renderer, name )
++			&& RegQueryValueExA( key, "HardwareInformation.qwMemorySize", NULL, &type, (BYTE *)&memory, &bytes ) == ERROR_SUCCESS && bytes == 8;
++		RegCloseKey( key );
++
++		if( found )
++			return (int)( memory >> 20 );
++	}
++
++	return 0;
++}
++#endif // _WIN32
++
++static int NRA_VideoMemory( void )
++{
++	const char *ext = glConfig.extensions_string ? glConfig.extensions_string : "";
++	GLint kb[4] = { 0, 0, 0, 0 };
++
++	if( Q_strstr( ext, "GL_NVX_gpu_memory_info" ))
++	{
++		pglGetIntegerv( NRA_DEDICATED_NVX, kb );
++		if( kb[0] > 0 )
++			return kb[0] / 1024;
++	}
++
++#if defined( _WIN32 )
++	kb[0] = NRA_RegistryMemory( glConfig.renderer_string );
++	if( kb[0] > 0 )
++		return kb[0];
++#endif
++
++	if( Q_strstr( ext, "GL_ATI_meminfo" ))
++	{
++		pglGetIntegerv( NRA_FREE_ATI, kb );
++		if( kb[0] > 0 )
++			return kb[0] / 1024;
++	}
++
++	return 0;
++}
++
++static void NRA_System( nrauto_pc_t *pc )
++{
++#if defined( _WIN32 )
++	MEMORYSTATUSEX memory;
++	SYSTEM_INFO info;
++
++	GetSystemInfo( &info );
++	pc->threads = (int)info.dwNumberOfProcessors;
++	memory.dwLength = sizeof( memory );
++	if( GlobalMemoryStatusEx( &memory ))
++		pc->ram_mb = (int)( memory.ullTotalPhys >> 20 );
++#elif defined( _SC_PHYS_PAGES )
++	pc->threads = (int)sysconf( _SC_NPROCESSORS_ONLN );
++	pc->ram_mb = (int)( (double)sysconf( _SC_PHYS_PAGES ) * (double)sysconf( _SC_PAGESIZE ) / 1048576.0 );
++#endif
++}
++
++// what NR_Supported (gl_newrender.c) asks for, without its message
++static const char *NRA_Missing( void )
++{
++	if( glConfig.context == CONTEXT_TYPE_GL_CORE )
++		return "a compatibility context";
++	if( !GL_Support( GL_SHADER_OBJECTS_EXT ) || !GL_Support( GL_SHADER_GLSL100_EXT ))
++		return "GLSL shader objects";
++	if( !GL_Support( GL_FRAMEBUFFER_OBJECT_EXT ) || !GL_Support( GL_FRAMEBUFFER_BLIT_EXT ))
++		return "framebuffer objects with blits";
++	if( !GL_Support( GL_TEXTURE_CUBEMAP_EXT ) || !GL_Support( GL_ARB_MULTITEXTURE ) || GL_MaxTextureUnits() < 12 || glConfig.max_texture_coords < 4 )
++		return "cube maps or 12 texture units";
++	return NULL;
++}
++
++void R_NRAutoInit( void )
++{
++	nrauto_pc_t pc = { 0 };
++	char why[224], text[232];
++	int fit;
++
++	pc.vendor = glConfig.vendor_string;
++	pc.renderer = glConfig.renderer_string;
++	pc.missing = NRA_Missing();
++	pc.gl_version = glConfig.version_major * 10 + glConfig.version_minor;
++	pc.video_mb = NRA_VideoMemory();
++	NRA_System( &pc );
++
++	fit = NRAuto_Decide( &pc, why, sizeof( why ));
++	Q_snprintf( text, sizeof( text ), "%d %s", fit, why );
++	gEngfuncs.Cvar_RegisterVariable( &h9_newrenderer_fit );
++	gEngfuncs.Cvar_FullSet( "h9_newrenderer_fit", text, FCVAR_READ_ONLY );
++}
++
++#else
++
++void R_NRAutoInit( void ) { }
++
++#endif
+diff --git a/ref/gl/gl_nrauto.h b/ref/gl/gl_nrauto.h
+new file mode 100644
+--- /dev/null
++++ b/ref/gl/gl_nrauto.h
+@@ -0,0 +1,37 @@
++/*
++gl_nrauto.h - h9_newrenderer on or off by what the PC is (gl_nrauto.c, gl_nrauto_rules.c)
++Copyright (C) 2026 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++*/
++#ifndef GL_NRAUTO_H
++#define GL_NRAUTO_H
++
++#include <stddef.h>
++
++typedef struct
++{
++	const char *vendor;    // GL_VENDOR
++	const char *renderer;  // GL_RENDERER
++	const char *missing;   // what the new renderer needs and this OpenGL lacks, NULL nothing
++	int gl_version;        // major * 10 + minor
++	int video_mb;          // the card's own memory, 0 not known
++	int threads;           // the processor's logical cores
++	int ram_mb;
++} nrauto_pc_t;
++
++// 1 the new renderer suits this PC, 0 not; why: one line for the console. Reads nothing but pc
++int NRAuto_Decide( const nrauto_pc_t *pc, char *why, size_t size );
++
++// at the renderer's start, with an OpenGL context: puts the answer into the read-only cvar h9_newrenderer_fit
++void R_NRAutoInit( void );
++
++#endif // GL_NRAUTO_H
+diff --git a/ref/gl/gl_nrauto_rules.c b/ref/gl/gl_nrauto_rules.c
+new file mode 100644
+--- /dev/null
++++ b/ref/gl/gl_nrauto_rules.c
+@@ -0,0 +1,256 @@
++/*
++gl_nrauto_rules.c - h9_newrenderer: does this PC suit the new renderer (a pure function, tested by itself)
++Copyright (C) 2026 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++
++The answer is no unless everything here says yes: a card nobody knows, or one whose memory the driver does not tell,
++keeps the old renderer. The player can always turn the new one on himself.
++
++Measured (PATCH_CHANGELOG.md, 2026-12-25; one PC, GeForce RTX 5060 Ti and a fast processor, 1920 x 1080): a frame of h9_st_rustwater with bots
++takes 7 to 13 ms, of small maps 2 to 3, of h9_tsrp_newbyzantium's town 29. On a large open map h9_nr_sheet about halves it, and that needs
++cubemap arrays (OpenGL 4.0). No other card was measured, so the list of cards is judgement: one with about a third of that card's speed
++should still draw the 9 ms view in about 30. It starts at GeForce GTX 1070 and 1660, RTX 2060, Radeon RX Vega, 5600 and 6600. Intel Arc is
++not on it: the new renderer was never seen on Intel's OpenGL.
++Memory, threads and RAM are judgement too: shadow atlas, probes, a normal map for each texture and the half-float scene come on top of
++the game's textures, and big maps wait for the processor more than for the card.
++*/
++#include "gl_nrauto.h"
++#include <stdio.h>
++#include <string.h>
++
++#define NRA_GL_VERSION 40    // cubemap arrays, for h9_nr_sheet
++#define NRA_VIDEO_MB   5500  // a 6 GB card; drivers tell a little less
++#define NRA_THREADS    6
++#define NRA_RAM_MB     7000  // 8 GB, less what the hardware keeps
++
++static char NRA_Lower( char c )
++{
++	return c >= 'A' && c <= 'Z' ? (char)( c + 'a' - 'A' ) : c;
++}
++
++static int NRA_Digit( char c )
++{
++	return c >= '0' && c <= '9';
++}
++
++// the text after word in s (both lower case), NULL without it
++static const char *NRA_After( const char *s, const char *word )
++{
++	const char *p = strstr( s, word );
++
++	return p ? p + strlen( word ) : NULL;
++}
++
++// the number s begins with, blanks before it skipped; 0 none
++static int NRA_Number( const char *s )
++{
++	int n = 0;
++
++	while( *s == ' ' )
++		s++;
++	for( ; NRA_Digit( *s ) && n < 100000; s++ )
++		n = n * 10 + ( *s - '0' );
++	return n;
++}
++
++// drawn by the processor, by a virtual machine or through another graphics API: no telling how fast
++static int NRA_NotACard( const char *vendor, const char *gpu )
++{
++	static const char *const words[] =
++	{
++		"llvmpipe", "softpipe", "swrast", "software", "swiftshader", "gdi generic", "basic render", "svga3d", "vmware",
++		"virtualbox", "chromium", "virgl", "virtio", "venus", "parallels", "qemu", "hyper-v", "citrix", "grid", "vgpu", "d3d12", "angle", "zink",
++	};
++
++	for( size_t i = 0; i < sizeof( words ) / sizeof( words[0] ); i++ )
++	{
++		if( strstr( gpu, words[i] ))
++			return 1;
++	}
++
++	return strstr( vendor, "microsoft" ) || strstr( vendor, "vmware" ) || strstr( vendor, "google" ) || strstr( vendor, "parallels" );
++}
++
++// need: more memory than NRA_VIDEO_MB, for a card sold in a slower version with less
++static int NRA_NvidiaCard( const char *gpu, int *need )
++{
++	const int maxq = strstr( gpu, "max-q" ) != NULL;
++	const char *p;
++	int n, tier;
++
++	if( strstr( gpu, "titan" ))
++		return strstr( gpu, "titan rtx" ) || strstr( gpu, "titan v" ) || strstr( gpu, "titan xp" );
++
++	if(( p = NRA_After( gpu, "geforce rtx" )) != NULL )
++	{
++		n = NRA_Number( p );
++		tier = n % 100;
++
++		if( n < 2000 )
++			return 0;
++		if( n == 3050 )
++		{
++			*need = 7500; // the 4 and 6 GB ones are slower cards of the same name
++			return !maxq;
++		}
++		if( maxq )
++			return tier >= 70;
++		return tier >= 60 || ( tier == 50 && n >= 4000 );
++	}
++
++	if(( p = NRA_After( gpu, "geforce gtx" )) != NULL )
++	{
++		n = NRA_Number( p );
++		if( maxq )
++			return n == 1080;
++		return n == 1070 || n == 1080 || n == 1660;
++	}
++
++	if( strstr( gpu, "geforce" ))
++		return 0;
++
++	// workstations: Quadro RTX 4000, RTX A2000, RTX 4000 Ada Generation, RTX PRO 4000 Blackwell
++	if(( p = NRA_After( gpu, "rtx" )) != NULL )
++	{
++		while( *p == ' ' )
++			p++;
++		if( !strncmp( p, "pro", 3 ))
++			p += 3;
++		while( *p == ' ' )
++			p++;
++		if( *p == 'a' )
++			p++;
++		return NRA_Number( p ) >= 2000 && !maxq;
++	}
++
++	return 0;
++}
++
++static int NRA_AmdCard( const char *gpu )
++{
++	const char *p;
++	int n;
++
++	if( strstr( gpu, "radeon vii" ))
++		return 1;
++
++	if(( p = NRA_After( gpu, "rx vega" )) != NULL )
++	{
++		// the card is "Radeon RX Vega", or with 56 or 64; "RX Vega 11 Graphics" is inside a processor
++		n = NRA_Number( p );
++		if( n )
++			return n == 56 || n == 64;
++		return !strstr( p, "graphics" ) && strncmp( p, " m", 2 );
++	}
++
++	if(( p = NRA_After( gpu, "radeon rx" )) == NULL && ( p = NRA_After( gpu, "radeon pro w" )) == NULL )
++		return 0;
++
++	n = NRA_Number( p ); // "Radeon Pro WX 7100" gives none
++
++	if( n >= 9000 && n < 10000 )
++		return n % 100 >= 60;
++	if( n >= 5000 && n < 8000 )
++		return n % 1000 >= 600;
++	return 0;
++}
++
++int NRAuto_Decide( const nrauto_pc_t *pc, char *why, size_t size )
++{
++	char vendor[64], gpu[128], name[72];
++	const char *src[2] = { pc->vendor ? pc->vendor : "", pc->renderer ? pc->renderer : "" };
++	const int have_name = src[1][0] != '\0';
++	int need = NRA_VIDEO_MB, good;
++	size_t i;
++
++	for( i = 0; i + 1 < sizeof( vendor ) && src[0][i]; i++ )
++		vendor[i] = NRA_Lower( src[0][i] );
++	vendor[i] = '\0';
++	for( i = 0; i + 1 < sizeof( gpu ) && src[1][i]; i++ )
++		gpu[i] = NRA_Lower( src[1][i] );
++	gpu[i] = '\0';
++
++	// "Radeon(TM) RX", "Arc(tm)": the marks say nothing
++	for( char *m; ( m = strstr( gpu, "(tm)" )) != NULL || ( m = strstr( gpu, "(r)" )) != NULL; )
++	{
++		const size_t len = m[1] == 't' ? 4 : 3;
++		memmove( m, m + len, strlen( m + len ) + 1 );
++	}
++
++	// for the console: without "/PCIe/SSE2" and Mesa's "(radeonsi, ...)"
++	for( i = 0; i + 1 < sizeof( name ) && src[1][i] && src[1][i] != '/' && strncmp( src[1] + i, " (", 2 ); i++ )
++		name[i] = src[1][i] >= ' ' && src[1][i] <= '~' && src[1][i] != '^' ? src[1][i] : ' ';
++	name[i] = '\0';
++
++	if( !have_name )
++	{
++		snprintf( why, size, "the graphics driver does not name its card" );
++		return 0;
++	}
++
++	if( NRA_NotACard( vendor, gpu ))
++	{
++		snprintf( why, size, "%s is not a graphics card of its own (software, a virtual machine or a translation layer)", name );
++		return 0;
++	}
++
++	if( strstr( vendor, "nvidia" ))
++		good = NRA_NvidiaCard( gpu, &need );
++	else if( strstr( vendor, "ati tech" ) || strstr( vendor, "amd" ) || strstr( vendor, "advanced micro" ) || strstr( vendor, "x.org" ))
++		good = NRA_AmdCard( gpu );
++	else good = 0;
++
++	if( !good )
++	{
++		snprintf( why, size, "%s is not on the list of cards known to be fast enough", name );
++		return 0;
++	}
++
++	if( pc->missing )
++	{
++		snprintf( why, size, "%s: its OpenGL driver lacks %s", name, pc->missing );
++		return 0;
++	}
++
++	if( pc->gl_version < NRA_GL_VERSION )
++	{
++		snprintf( why, size, "%s: OpenGL %d.%d, %d.%d is needed", name, pc->gl_version / 10, pc->gl_version % 10, NRA_GL_VERSION / 10, NRA_GL_VERSION % 10 );
++		return 0;
++	}
++
++	if( pc->video_mb <= 0 )
++	{
++		snprintf( why, size, "%s: the driver does not tell its memory", name );
++		return 0;
++	}
++
++	if( pc->video_mb < need )
++	{
++		snprintf( why, size, "%s has %.1f GB of memory, %d GB is needed", name, pc->video_mb / 1024.0, ( need + 1023 ) / 1024 );
++		return 0;
++	}
++
++	if( pc->threads < NRA_THREADS )
++	{
++		snprintf( why, size, "%s, but the processor runs %d threads, %d are needed", name, pc->threads, NRA_THREADS );
++		return 0;
++	}
++
++	if( pc->ram_mb < NRA_RAM_MB )
++	{
++		snprintf( why, size, "%s, but the PC has %.1f GB of RAM, 8 GB is needed", name, pc->ram_mb / 1024.0 );
++		return 0;
++	}
++
++	snprintf( why, size, "%s, %.1f GB, a processor with %d threads", name, pc->video_mb / 1024.0, pc->threads );
++	return 1;
++}
+diff --git a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
+--- a/ref/gl/gl_opengl.c
++++ b/ref/gl/gl_opengl.c
+@@ -1,5 +1,6 @@
+ 
+ #include "gl_local.h"
++#include "gl_nrauto.h"
+ #if XASH_GL4ES
+ #include "gl4es/include/gl4esinit.h"
+ #include "gl4es/include/gl4eshint.h"
+@@ -1404,6 +1405,7 @@
+ 	R_InitImages();
+ 	R_StudioInit();
+ 	R_NewRenderInit();
++	R_NRAutoInit(); // H9: h9_newrenderer_fit, for h9_newrenderer_mode auto (gl_nrauto.c)
+ 	R_AliasInit();
+ 	R_ClearDecals();
+ 	R_ClearScene();
