@@ -199,6 +199,8 @@ export-map/**/build-win64/
 *.pid
 *.log
 *.bak
+# what patch and git apply leave beside a file they changed: the text before the change
+*.orig
 
 # Code-signing certificates and their keys: whoever has one can sign as this project.
 *.pfx
