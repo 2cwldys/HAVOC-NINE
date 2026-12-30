@@ -9,6 +9,8 @@ other game files under the version that is live already would go out unannounced
 
     exit 0   the version is newer, or no game file changed
     exit 3   game files changed and the version is the live one, or an older one
+    exit 4   as 3, and ts/h9_shadow.txt is the live one too: a server with h9_require_release 3 could not tell the two apart
+             (node tools/patch-letter.mjs --shadow)
     exit 2   a manifest cannot be read
 
 What changes without anybody changing the game does not count: IGNORED below.
@@ -20,7 +22,8 @@ import sys
 IGNORED = re.compile(r'^CHANGELOG\.txt$'          # written from git at every stage
                      r'|\.patch$'                 # the notes about what was changed in a binary
                      r'|^rcbot/(.*\.rld|bot_users\.ini)$'  # what the bots learned in the folder it was staged from
-                     r'|^ts/h9_patch\.txt$', re.I)         # the version itself
+                     r'|^ts/h9_(patch|shadow)\.txt$', re.I)  # the version itself
+SHADOW = 'ts/h9_shadow.txt'
 
 
 def version_of(manifest):
@@ -44,6 +47,10 @@ def changed_files(new, live):
     return sorted(p for p in a.keys() | b.keys() if a.get(p) != b.get(p))
 
 
+def shadow_of(manifest):
+    return next((e['sha256'] for e in manifest.get('files') or [] if e['path'].lower() == SHADOW), None)
+
+
 def judge(new, live):
     """(exit code, what to say)"""
     changed = changed_files(new, live)
@@ -55,6 +62,8 @@ def judge(new, live):
     shown = ''.join('\n    ' + p for p in changed[:8]) + ('\n    ... and %d more' % (len(changed) - 8) if len(changed) > 8 else '')
     if version_of(new) < version_of(live):
         return 3, '%s is live and this is %s, an OLDER version: %d game file(s) differ%s' % (was, now, len(changed), shown)
+    if shadow_of(new) is None or shadow_of(new) == shadow_of(live):
+        return 4, '%s is live already, %d game file(s) differ and the number in %s was not raised%s' % (was, len(changed), SHADOW, shown)
     return 3, '%s is live already and this is %s too, but %d game file(s) differ%s' % (was, now, len(changed), shown)
 
 

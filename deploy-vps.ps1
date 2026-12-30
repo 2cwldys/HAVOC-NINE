@@ -272,9 +272,14 @@ if ((On 'deploy.updater_files') -and (Test-Path -LiteralPath $newManifest)) {
         $lc = $LASTEXITCODE
         Say "the version: $said"
         if ($lc -eq 3 -and $SameLetter) { Write-Host '  -SameLetter: it goes out all the same' }
+        elseif ($lc -eq 4 -and $SameLetter) {
+            Write-Host '  Raise its number, which servers with h9_require_release 3 compare: node tools\patch-letter.mjs --shadow, commit, stage again.'
+            if ($DryRun) { Write-Host '  WHATIF: the deploy would stop here' }
+            else { Fail 'the number of the patch (ts\h9_shadow.txt) was not raised. Nothing was sent.' }
+        }
         elseif ($lc) {
             Write-Host '  Give this patch its letter: node tools\patch-letter.mjs --next, then its notes (node tools\player-notes.mjs), node tools\changelog.mjs, commit.'
-            Write-Host '  Or, on purpose under the same version, without a Discord post: .\deploy-vps.ps1 -SameLetter'
+            Write-Host '  Or, on purpose under the same version, without a Discord post: node tools\patch-letter.mjs --shadow, commit, then .\deploy-vps.ps1 -SameLetter'
             if ($DryRun) { Write-Host '  WHATIF: the deploy would stop here' }
             else { Fail 'the version was not raised. Nothing was sent.' }
         }

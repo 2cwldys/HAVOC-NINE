@@ -1,0 +1,145 @@
+diff --git a/engine/common/h9_release.c b/engine/common/h9_release.c
+--- a/engine/common/h9_release.c
++++ b/engine/common/h9_release.c
+@@ -94,3 +94,44 @@
+ 
+ 	return version;
+ }
++
++/*
++=================
++H9_Patch
++
++The files this folder has, down to a patch that went out under the same letter: "1.76b.3", H9_Version and the
++number behind it in h9_shadow.txt ("1.76b 3"). The number of another version counts as none, 0. A server with
++h9_require_release 3 lets nobody in who has another; empty without a release.
++=================
++*/
++const char *H9_Patch( void )
++{
++	static char	patch[48];
++	static qboolean	read;
++
++	if( !read )
++	{
++		const char	*version = H9_Version();
++		const size_t	n = Q_strlen( version );
++		fs_offset_t	len = 0;
++		byte		*buf = n ? FS_LoadFile( "h9_shadow.txt", &len, false ) : NULL;
++		int		number = 0;
++
++		read = true;
++
++		if( buf )
++		{
++			if( len > (fs_offset_t)n + 1 && !memcmp( buf, version, n ) && buf[n] == ' ' )
++			{
++				for( fs_offset_t i = n + 1; i < len && buf[i] >= '0' && buf[i] <= '9' && number < 100000; i++ )
++					number = number * 10 + buf[i] - '0';
++			}
++			Mem_Free( buf );
++		}
++
++		if( n )
++			Q_snprintf( patch, sizeof( patch ), "%s.%d", version, number );
++	}
++
++	return patch;
++}
+diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
+--- a/engine/client/cl_main.c
++++ b/engine/client/cl_main.c
+@@ -1350,6 +1350,7 @@
+ // is out of date"). The packet gets the keys a server needs to let the player in, then whatever else fits, and the rest goes with setinfo once
+ // connected (CL_H9SendLateUserinfo): an H9 server keeps H9_MAX_USERINFO of each player and takes them, any other refuses them one by one.
+ const char *H9_Release( void );   // common/h9_release.c: the release of this game folder
++const char *H9_Patch( void );     // and which patch of it, "1.76b.3"
+ static char cl_h9_late[H9_MAX_USERINFO]; // "\key\value" pairs that did not fit the connect packet
+ static char cl_h9_packetinfo[MAX_INFO_STRING]; // the userinfo a connect packet carries
+ static char cl_h9_fullinfo[H9_MAX_USERINFO]; // cls.userinfo while the GoldSrc packet is made
+@@ -1388,6 +1389,9 @@
+ 
+ 		if( !Info_ValueForKey( cls.userinfo, "_h9rel" )[0] )
+ 			Info_SetValueForKey( cls.userinfo, "_h9rel", H9_Release(), H9_MAX_USERINFO );
++
++		// for a server that wants its own patch of the release too (h9_require_release 3)
++		Info_SetValueForKey( out, "_h9pat", H9_Patch(), size );
+ 	}
+ 
+ 	for( i = 0; i < (int)( sizeof( cl_h9_packet_keys ) / sizeof( cl_h9_packet_keys[0] )); i++ )
+diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
+--- a/engine/server/sv_client.c
++++ b/engine/server/sv_client.c
+@@ -349,6 +349,8 @@
+ ==================
+ */
+ const char *H9_Release( void );   // common/h9_release.c: the release of this game folder
++const char *H9_Version( void );   // with its patch's letter, "1.76b"
++const char *H9_Patch( void );     // and with the number of the patch under that letter, "1.76b.3"
+ 
+ /*
+ ================
+@@ -397,12 +399,53 @@
+ 
+ /*
+ ================
++SV_H9PatchRefusal
++
++H9: h9_require_release 3: a joiner of this server's release must have this server's patch of it too (userinfo key _h9pat), the ones that went out
++under the same letter among them. A game older than this check sends none and is out of date.
++================
++*/
++static const char *SV_H9PatchRefusal( const char *userinfo, const char *release, char *buf, size_t size )
++{
++	const char	*want = H9_Patch();
++	const size_t	n = Q_strlen( H9_Release() );
++	char		have[48];
++	const char	*dot;
++	int		letter, number;
++
++	if( Q_strcmp( H9_Release(), release )) // this folder's patch says nothing of the release its plugins ask for
++		return NULL;
++
++	Q_strncpy( have, Info_ValueForKey( userinfo, "_h9pat" ), sizeof( have ));
++
++	if( !want[0] || !Q_strcmp( have, want ))
++		return NULL;
++
++	letter = number = 0;
++
++	if( Q_strlen( have ) > n && !Q_strncmp( have, want, n ))
++	{
++		letter = ( have[n] >= 'a' && have[n] <= 'z' ? have[n] : 0 ) - ( want[n] >= 'a' && want[n] <= 'z' ? want[n] : 0 );
++		dot = Q_strrchr( have, '.' );
++		number = ( dot ? Q_atoi( dot + 1 ) : 0 ) - Q_atoi( Q_strrchr( want, '.' ) + 1 );
++	}
++
++	if( letter > 0 || ( !letter && number > 0 ))
++		Q_snprintf( buf, size, "This server runs an older patch of HAVOC 9 (%s) than you have: ask its admin to update, or play on a server that has\n", H9_Version( ));
++	else
++		Q_snprintf( buf, size, "Your HAVOC 9 is out of date (this server has the newest patch of %s): update it from https://havoc9.org/downloads/\n", H9_Version( ));
++
++	return buf;
++}
++
++/*
++================
+ SV_H9ReleaseRefusal
+ 
+ H9: what a server that holds its players to one release (h9_require_release, a cvar of h9_presence's) tells a joiner whose game is
+ another, in buf; NULL to let him in. The server's release is h9_plugin_release (its plugins', which h9_presence sets) or, without
+ that, the game folder's (h9_release.txt); a joiner's is his userinfo key _h9rel. 1: a joiner who has H9's game (any userinfo key of
+-H9's: h9_ or _h9) must match, a stock client has none and is not asked; 2: every joiner must. A server that knows no release asks for
++H9's: h9_ or _h9) must match, a stock client has none and is not asked; 2: every joiner must; 3: as 2, and the patch must match. A server that knows no release asks for
+ none, and the local client is this engine. docs\H9_RELEASE.txt.
+ ================
+ */
+@@ -428,7 +471,7 @@
+ 	have = mine;
+ 
+ 	if( !Q_strcmp( have, want ))
+-		return NULL;
++		return mode >= 3 ? SV_H9PatchRefusal( userinfo, want, buf, size ) : NULL;
+ 
+ 	if( !have[0] )
+ 	{

@@ -195,7 +195,7 @@ about the first kind:
 | 146 | `engine-h9-weatherfar.patch` | `ref/gl/gl_newrender.c` (`nr_up_fs`), `ref/gl/gl_nrground.c` (`Ground_ListRoofs`, `Ground_Roofs`, `Ground_ShowRows` new) | ref_gl.dll. Ground under a glass roof or a closed roof door is bare of snow and wet from any distance, and level ground far away takes its light from its own plane. After `engine-h9-bodysand.patch` |
 | 147 | `engine-h9-nrauto.patch` | `ref/gl/gl_nrauto.c`, `gl_nrauto_rules.c`, `gl_nrauto.h`, `engine/client/cl_nrauto.c`, `cl_nrauto.h` (new); `ref/gl/gl_opengl.c`, `engine/client/cl_main.c`, `console.c`, `input/in_keys.c`, `engine/common/host.c` | xash.dll and ref_gl.dll. `h9_newrenderer_mode` auto, on or off: auto turns the new renderer on at the start if the PC suits it, and the player's own choice is kept |
 | 148 | `mainui-h9-nrauto.patch` | `menus/VideoOptions.cpp` | menu.dll. New renderer: Auto, On, Off in the video options. After `mainui-h9-viewdist.patch` |
-| 149 | `engine-h9-sameletter.patch` | `engine/client/cl_main.c` (`CL_H9PacketUserinfo`), `engine/server/sv_client.c` (`SV_H9LetterRefusal` new) | xash.dll. `h9_require_release` 3: a joiner needs the server's letter too, 1.76b and not 1.76a. The chain's last link |
+| 149 | `engine-h9-samepatch.patch` | `engine/common/h9_release.c` (`H9_Patch` new), `engine/client/cl_main.c` (`CL_H9PacketUserinfo`), `engine/server/sv_client.c` (`SV_H9PatchRefusal` new) | xash.dll. `h9_require_release` 3: a joiner needs the server's letter and its shadow patch too. The chain's last link |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -4211,11 +4211,12 @@ What changed: see rows 147 and 148.
 - What counts as the player's choice is what he types or has on a key, and the video menu. A map's config, a server, a script and the command line hold for the session.
 - The card list is judgement from one measured PC (an RTX 5060 Ti); other makes of card were never measured.
 
-### 2026-12-30 -- engine-h9-sameletter.patch (new): a server that wants its own letter too
+### 2026-12-30 -- engine-h9-samepatch.patch (new): a server that wants exactly its own game
 What changed: see row 149.
-- The join gate compared the build alone, so 1.76, 1.76a and 1.76b played together whatever `h9_require_release` said. At 3 the letter counts as well; 0, 1 and 2 are as they were.
-- A game sends its version with the letter in the userinfo key `_h9ver` when it joins (`H9_Version`). One from before this patch sends none and is told to update.
-- A patch under the same letter (a shadow patch) is not told apart: the owner wanted the letters and nothing hidden behind them.
+- The join gate compared the build alone, so 1.76, 1.76a and 1.76b played together whatever `h9_require_release` said, and nothing told a game with the newest shadow patch from one without. At 3 all of it counts; 0, 1 and 2 are as they were.
+- A shadow patch keeps the version, so it has a number of its own in `ts\h9_shadow.txt` ("1.76b 3", `tools/patch-letter.mjs --shadow`). Nothing shows it. The number of another version counts as none, so a new letter needs no tidying up.
+- A game sends both in the userinfo key `_h9pat` when it joins (`H9_Patch`, "1.76b.3"). One from before this patch sends none and is told to update.
+- `deploy-vps.ps1 -SameLetter` stops when game files changed and the number did not.
 
 ### 2026-12-29 -- engine-h9-updatenow.patch, mainui-h9-updatenow.patch (new): an update that comes out during play
 What changed: see rows 141 and 142.

@@ -14,10 +14,10 @@ Rebuilt 2026-12-26: engine-h9-menurepair.patch: h9_update repair, the updater wi
 Rebuilt 2026-12-29: engine-h9-stockcfg.patch (config.stock.cfg runs when there is no config.cfg), engine-h9-chatinput.patch (h9_chatmax), engine-h9-httpchunks.patch, engine-h9-modretry.patch (long answers and Try again in Browse Content) and engine-h9-hdoffer.patch (the HD textures offered in the menu). Built by xash.bat from the whole chain.
 Rebuilt 2026-12-29 (evening): engine-h9-updatenow.patch: a game that is played asks havoc9.org every ten minutes and has the menu ask to update when an update came out meanwhile. Built with waf from the whole chain in a folder of its own; the source is those patches (xash3d-h9-patches/patches).
 Rebuilt 2026-12-30: engine-h9-checklast.patch (the menu shows the last good file check at once), engine-h9-motdclock.patch (the welcome page has 20 seconds from when it is opened, and a stall of the game does not count), engine-h9-nrauto.patch (h9_newrenderer_mode auto, on, off). Built with waf from the whole chain in a folder of its own; the source is those patches.
-Rebuilt 2026-12-30 (later): engine-h9-sameletter.patch: h9_require_release 3, where a joiner needs the letter of the server's version too (userinfo key _h9ver). Built with waf from the whole chain in a folder of its own.
+Rebuilt 2026-12-30 (later): engine-h9-samepatch.patch: h9_require_release 3, where a joiner needs exactly the game of the server, its letter and its shadow patch too (userinfo key _h9pat). Built with waf from the whole chain in a folder of its own.
 Size          : 4267008 bytes
-SHA256        : C2FEAFD1AA0EA02879B6FB5E1CBFE54116DB8205C4575AFD49896AA67A4FDB66
-MD5           : 195873F38C2D76567C2B9C24DE917B62
+SHA256        : F959E029166F1586BFB18DF47B0F1EB9F810ED8ED8A48BA5C6B1B0FEF3F91D9C
+MD5           : 7632F09E89F3F1A3888010E1AC365F2F
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus uncommitted changes in engine/server (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
@@ -25836,7 +25836,7 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
 +// is out of date"). The packet gets the keys a server needs to let the player in, then whatever else fits, and the rest goes with setinfo once
 +// connected (CL_H9SendLateUserinfo): an H9 server keeps H9_MAX_USERINFO of each player and takes them, any other refuses them one by one.
 +const char *H9_Release( void );   // common/h9_release.c: the release of this game folder
-+const char *H9_Version( void );   // the release with its patch's letter
++const char *H9_Patch( void );     // and which patch of it, "1.76b.3"
 +static char cl_h9_late[H9_MAX_USERINFO]; // "\key\value" pairs that did not fit the connect packet
 +static char cl_h9_packetinfo[MAX_INFO_STRING]; // the userinfo a connect packet carries
 +static char cl_h9_fullinfo[H9_MAX_USERINFO]; // cls.userinfo while the GoldSrc packet is made
@@ -25876,8 +25876,8 @@ diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
 +		if( !Info_ValueForKey( cls.userinfo, "_h9rel" )[0] )
 +			Info_SetValueForKey( cls.userinfo, "_h9rel", H9_Release(), H9_MAX_USERINFO );
 +
-+		// with its letter, for a server that wants its own letter too (h9_require_release 3)
-+		Info_SetValueForKey( out, "_h9ver", H9_Version(), size );
++		// for a server that wants its own patch of the release too (h9_require_release 3)
++		Info_SetValueForKey( out, "_h9pat", H9_Patch(), size );
 +	}
 +
 +	for( i = 0; i < (int)( sizeof( cl_h9_packet_keys ) / sizeof( cl_h9_packet_keys[0] )); i++ )
@@ -36031,10 +36031,9 @@ index 00000000..56a49581
 +}
 diff --git a/engine/common/h9_release.c b/engine/common/h9_release.c
 new file mode 100644
-index 00000000..1dd80cb1
 --- /dev/null
 +++ b/engine/common/h9_release.c
-@@ -0,0 +1,96 @@
+@@ -0,0 +1,137 @@
 +/*
 +h9_release.c - H9: the release this game folder is
 +Copyright (C) 2026 HAVOC 9
@@ -36130,6 +36129,47 @@ index 00000000..1dd80cb1
 +	}
 +
 +	return version;
++}
++
++/*
++=================
++H9_Patch
++
++The files this folder has, down to a patch that went out under the same letter: "1.76b.3", H9_Version and the
++number behind it in h9_shadow.txt ("1.76b 3"). The number of another version counts as none, 0. A server with
++h9_require_release 3 lets nobody in who has another; empty without a release.
++=================
++*/
++const char *H9_Patch( void )
++{
++	static char	patch[48];
++	static qboolean	read;
++
++	if( !read )
++	{
++		const char	*version = H9_Version();
++		const size_t	n = Q_strlen( version );
++		fs_offset_t	len = 0;
++		byte		*buf = n ? FS_LoadFile( "h9_shadow.txt", &len, false ) : NULL;
++		int		number = 0;
++
++		read = true;
++
++		if( buf )
++		{
++			if( len > (fs_offset_t)n + 1 && !memcmp( buf, version, n ) && buf[n] == ' ' )
++			{
++				for( fs_offset_t i = n + 1; i < len && buf[i] >= '0' && buf[i] <= '9' && number < 100000; i++ )
++					number = number * 10 + buf[i] - '0';
++			}
++			Mem_Free( buf );
++		}
++
++		if( n )
++			Q_snprintf( patch, sizeof( patch ), "%s.%d", version, number );
++	}
++
++	return patch;
 +}
 diff --git a/engine/common/host.c b/engine/common/host.c
 --- a/engine/common/host.c
@@ -40060,12 +40100,13 @@ diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
  	if( sv_lan.value )
  	{
  		if( !NET_IsReservedAdr( from ))
-@@ -344,6 +348,140 @@ SV_ConnectClient
+@@ -344,6 +348,149 @@ SV_ConnectClient
  A connection request that did not come from the master
  ==================
  */
 +const char *H9_Release( void );   // common/h9_release.c: the release of this game folder
-+const char *H9_Version( void );   // the release with its patch's letter, "1.76b"
++const char *H9_Version( void );   // with its patch's letter, "1.76b"
++const char *H9_Patch( void );     // and with the number of the patch under that letter, "1.76b.3"
 +
 +/*
 +================
@@ -40114,33 +40155,41 @@ diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
 +
 +/*
 +================
-+SV_H9LetterRefusal
++SV_H9PatchRefusal
 +
-+H9: h9_require_release 3: a joiner who has this server's release must have its letter too, 1.76b and not 1.76a (userinfo key _h9ver, H9_Version). A
-+game that sends none is older than this check. The letter counts only when the server's game folder is of the release its plugins ask for.
++H9: h9_require_release 3: a joiner of this server's release must have this server's patch of it too (userinfo key _h9pat), the ones that went out
++under the same letter among them. A game older than this check sends none and is out of date.
 +================
 +*/
-+static const char *SV_H9LetterRefusal( const char *userinfo, const char *release, char *buf, size_t size )
++static const char *SV_H9PatchRefusal( const char *userinfo, const char *release, char *buf, size_t size )
 +{
-+	const char	*want = H9_Version();
-+	const size_t	n = Q_strlen( release );
-+	char		have[33];
++	const char	*want = H9_Patch();
++	const size_t	n = Q_strlen( H9_Release() );
++	char		have[48];
++	const char	*dot;
++	int		letter, number;
 +
-+	if( Q_strcmp( H9_Release(), release ))
++	if( Q_strcmp( H9_Release(), release )) // this folder's patch says nothing of the release its plugins ask for
 +		return NULL;
 +
-+	Q_strncpy( have, Info_ValueForKey( userinfo, "_h9ver" ), sizeof( have ));
++	Q_strncpy( have, Info_ValueForKey( userinfo, "_h9pat" ), sizeof( have ));
 +
-+	if( !Q_strcmp( have, want ))
++	if( !want[0] || !Q_strcmp( have, want ))
 +		return NULL;
 +
-+	// the same release, so the texts differ in the letter alone, and none sorts before a
-+	if( !have[0] )
-+		Q_snprintf( buf, size, "Your HAVOC 9 is out of date (this server runs %s): update it from https://havoc9.org/downloads/\n", want );
-+	else if( !Q_strncmp( have, release, n ) && Q_strcmp( have, want ) > 0 )
-+		Q_snprintf( buf, size, "This server runs an older HAVOC 9 (%s, yours is %s): ask its admin to update, or play on a server that has\n", want, have );
++	letter = number = 0;
++
++	if( Q_strlen( have ) > n && !Q_strncmp( have, want, n ))
++	{
++		letter = ( have[n] >= 'a' && have[n] <= 'z' ? have[n] : 0 ) - ( want[n] >= 'a' && want[n] <= 'z' ? want[n] : 0 );
++		dot = Q_strrchr( have, '.' );
++		number = ( dot ? Q_atoi( dot + 1 ) : 0 ) - Q_atoi( Q_strrchr( want, '.' ) + 1 );
++	}
++
++	if( letter > 0 || ( !letter && number > 0 ))
++		Q_snprintf( buf, size, "This server runs an older patch of HAVOC 9 (%s) than you have: ask its admin to update, or play on a server that has\n", H9_Version( ));
 +	else
-+		Q_snprintf( buf, size, "Your HAVOC 9 is out of date (%s, this server runs %s): update it from https://havoc9.org/downloads/\n", have, want );
++		Q_snprintf( buf, size, "Your HAVOC 9 is out of date (this server has the newest patch of %s): update it from https://havoc9.org/downloads/\n", H9_Version( ));
 +
 +	return buf;
 +}
@@ -40152,7 +40201,7 @@ diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
 +H9: what a server that holds its players to one release (h9_require_release, a cvar of h9_presence's) tells a joiner whose game is
 +another, in buf; NULL to let him in. The server's release is h9_plugin_release (its plugins', which h9_presence sets) or, without
 +that, the game folder's (h9_release.txt); a joiner's is his userinfo key _h9rel. 1: a joiner who has H9's game (any userinfo key of
-+H9's: h9_ or _h9) must match, a stock client has none and is not asked; 2: every joiner must; 3: as 2, and the letter must match too. A server that knows no release asks for
++H9's: h9_ or _h9) must match, a stock client has none and is not asked; 2: every joiner must; 3: as 2, and the patch must match. A server that knows no release asks for
 +none, and the local client is this engine. docs\H9_RELEASE.txt.
 +================
 +*/
@@ -40178,7 +40227,7 @@ diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
 +	have = mine;
 +
 +	if( !Q_strcmp( have, want ))
-+		return mode >= 3 ? SV_H9LetterRefusal( userinfo, want, buf, size ) : NULL;
++		return mode >= 3 ? SV_H9PatchRefusal( userinfo, want, buf, size ) : NULL;
 +
 +	if( !have[0] )
 +	{
@@ -40201,7 +40250,7 @@ diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
  static void SV_ConnectClient( netadr_t from )
  {
  	char userinfo[MAX_INFO_STRING];
-@@ -402,6 +540,17 @@ static void SV_ConnectClient( netadr_t from )
+@@ -402,6 +549,17 @@ static void SV_ConnectClient( netadr_t from )
  	qport = Q_atoi( Info_ValueForKey( protinfo, "qport" ));
  	extensions = Q_atoi( Info_ValueForKey( protinfo, "ext" ));
  
@@ -40219,7 +40268,7 @@ diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
  	if( FBitSet( extensions, NET_EXT_NETCHAN_COOKIE ))
  	{
  		const char *cookie_str = Info_ValueForKey( protinfo, "cookie" );
-@@ -433,6 +582,18 @@ static void SV_ConnectClient( netadr_t from )
+@@ -433,6 +591,18 @@ static void SV_ConnectClient( netadr_t from )
  
  	Q_strncpy( userinfo, s, sizeof( userinfo ));
  
@@ -40238,7 +40287,7 @@ diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
  	// check connection password (don't verify local client)
  	if( !NET_IsLocalAddress( from ) && SV_HavePassword( ))
  	{
-@@ -508,7 +669,7 @@ static void SV_ConnectClient( netadr_t from )
+@@ -508,7 +678,7 @@ static void SV_ConnectClient( netadr_t from )
  
  	// HACKHACK: can hear all players by default to avoid issues
  	// with server.dll without voice game manager
@@ -40247,7 +40296,7 @@ diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
  
  	// initailize netchan
  	if( !Host_IsLocalClient( ))
-@@ -650,6 +811,7 @@ void SV_KickPlayer( sv_client_t *cl, const char *fmt, ... )
+@@ -650,6 +820,7 @@ void SV_KickPlayer( sv_client_t *cl, const char *fmt, ... )
  			Netchan_OutOfBandPrint( NS_SERVER, cl->netchan.remote_address, S2C_ERRORMSG"\nYou were kicked from the game\n" );
  	}
  
@@ -40255,7 +40304,7 @@ diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
  	SV_DropClient( cl, false );
  }
  
-@@ -669,6 +831,8 @@ void SV_DropClient( sv_client_t *cl, qboolean crash )
+@@ -669,6 +840,8 @@ void SV_DropClient( sv_client_t *cl, qboolean crash )
  	if( cl->state == cs_zombie )
  		return;	// already dropped
  
@@ -40264,7 +40313,7 @@ diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
  	if( !crash )
  	{
  		// add the disconnect
-@@ -684,7 +848,15 @@ void SV_DropClient( sv_client_t *cl, qboolean crash )
+@@ -684,7 +857,15 @@ void SV_DropClient( sv_client_t *cl, qboolean crash )
  
  		if( !FBitSet( cl->flags, FCL_FAKECLIENT ) )
  		{
@@ -40281,7 +40330,7 @@ diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
  		}
  	}
  
-@@ -711,8 +883,15 @@ void SV_DropClient( sv_client_t *cl, qboolean crash )
+@@ -711,8 +892,15 @@ void SV_DropClient( sv_client_t *cl, qboolean crash )
  	// don't send to other clients
  	cl->edict = NULL;
  
@@ -40299,7 +40348,7 @@ diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
  
  	// if this was the last client on the server, send a heartbeat
  	// to the master so it is known the server is empty
-@@ -1048,10 +1227,31 @@ static void SV_Info( netadr_t from, int protocolVersion )
+@@ -1048,10 +1236,31 @@ static void SV_Info( netadr_t from, int protocolVersion )
  		Info_SetValueForKey( s, "team", svgame.globals->teamplay ? "1" : "0", sizeof( s ));
  		Info_SetValueForKey( s, "coop", svgame.globals->coop ? "1" : "0", sizeof( s ));
  		Info_SetValueForKeyf( s, "numcl", sizeof( s ), "%i", count );
@@ -40331,7 +40380,7 @@ diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
  		// write host last so we can try to cut off too long hostnames
  		// TODO: value size limit for infostrings
  		remaining = sizeof( s ) - Q_strlen( s ) - sizeof( "\\host\\" ) - 1;
-@@ -1280,6 +1480,34 @@ static float SV_CalcClientTime( sv_client_t *cl )
+@@ -1280,6 +1489,34 @@ static float SV_CalcClientTime( sv_client_t *cl )
  	return 0.0f;
  }
  
@@ -40366,7 +40415,7 @@ diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
  /*
  ===================
  SV_FullClientUpdate
-@@ -1289,7 +1517,7 @@ Writes all update values to a bitbuf
+@@ -1289,7 +1526,7 @@ Writes all update values to a bitbuf
  */
  void SV_FullClientUpdate( sv_client_t *cl, sizebuf_t *msg )
  {
@@ -40375,7 +40424,7 @@ diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
  	char		digest[16];
  	MD5Context_t	ctx;
  
-@@ -1298,8 +1526,18 @@ void SV_FullClientUpdate( sv_client_t *cl, sizebuf_t *msg )
+@@ -1298,8 +1535,18 @@ void SV_FullClientUpdate( sv_client_t *cl, sizebuf_t *msg )
  
  	int i = cl - svs.clients;
  
@@ -40396,7 +40445,7 @@ diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
  	MSG_WriteLong( msg, cl->userid );
  
  	if( cl->name[0] )
-@@ -1310,6 +1548,11 @@ void SV_FullClientUpdate( sv_client_t *cl, sizebuf_t *msg )
+@@ -1310,6 +1557,11 @@ void SV_FullClientUpdate( sv_client_t *cl, sizebuf_t *msg )
  
  		// remove server passwords, etc.
  		Info_RemovePrefixedKeys( info, '_' );
@@ -40408,7 +40457,7 @@ diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
  		MSG_WriteString( msg, info );
  
  		MD5Init( &ctx );
-@@ -3662,7 +3905,7 @@ static void SV_ParseVoiceData( sv_client_t *cl, sizebuf_t *msg )
+@@ -3662,7 +3914,7 @@ static void SV_ParseVoiceData( sv_client_t *cl, sizebuf_t *msg )
  			if( cur->state < cs_connected )
  				continue;
  

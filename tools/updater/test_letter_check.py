@@ -5,7 +5,8 @@ from letter_check import judge
 
 
 def manifest(build='1.75', patch=None, **files):
-    names = {'dll': 'ts/cl_dlls/client.dll', 'log': 'CHANGELOG.txt', 'bot': 'rcbot/botprofiles/101.rld', 'note': 'menu.dll.patch', 'letter': 'ts/h9_patch.txt'}
+    names = {'dll': 'ts/cl_dlls/client.dll', 'log': 'CHANGELOG.txt', 'bot': 'rcbot/botprofiles/101.rld', 'note': 'menu.dll.patch', 'letter': 'ts/h9_patch.txt',
+             'shadow': 'ts/h9_shadow.txt'}
     m = {'build': build, 'files': [{'path': names[k], 'sha256': v} for k, v in files.items()], 'seeds': []}
     if patch:
         m['patch'] = patch
@@ -17,14 +18,23 @@ class LetterCheck(unittest.TestCase):
         return judge(new, live)[0]
 
     def test_the_same_version_with_other_game_files_stops(self):
-        code, text = judge(manifest(patch='b', dll='2'), manifest(patch='b', dll='1'))
+        code, text = judge(manifest(patch='b', dll='2', shadow='2'), manifest(patch='b', dll='1', shadow='1'))
         self.assertEqual(code, 3)
         self.assertIn('ts/cl_dlls/client.dll', text)
-        self.assertEqual(self.code(manifest(dll='2'), manifest(dll='1')), 3, 'without letters too')
+        self.assertEqual(self.code(manifest(dll='2', shadow='1'), manifest(dll='1')), 3, 'without letters too')
+
+    def test_a_patch_under_the_same_letter_needs_its_number(self):
+        live = manifest(patch='b', dll='1', shadow='1')
+        code, text = judge(manifest(patch='b', dll='2', shadow='1'), live)
+        self.assertEqual(code, 4)
+        self.assertIn('h9_shadow.txt', text)
+        self.assertEqual(self.code(manifest(patch='b', dll='2'), manifest(patch='b', dll='1')), 4, 'none at all')
+        self.assertEqual(self.code(manifest(patch='b', dll='1', shadow='2'), live), 0, 'the number alone changes no game file')
+        self.assertEqual(self.code(manifest(patch='c', dll='2', shadow='1'), live), 0, 'a new letter counts from none by itself')
 
     def test_a_file_more_or_less_is_a_change(self):
-        self.assertEqual(self.code(manifest(patch='b', dll='1', log='1'), manifest(patch='b', log='1')), 3)
-        self.assertEqual(self.code(manifest(patch='b', log='1'), manifest(patch='b', dll='1', log='1')), 3)
+        self.assertEqual(self.code(manifest(patch='b', dll='1', log='1', shadow='1'), manifest(patch='b', log='1')), 3)
+        self.assertEqual(self.code(manifest(patch='b', log='1', shadow='1'), manifest(patch='b', dll='1', log='1')), 3)
 
     def test_the_next_letter_and_the_next_build_go_through(self):
         live = manifest(patch='b', dll='1')

@@ -10310,7 +10310,8 @@ st_side4_picture          ""         the same, side 4
                                       is refused, with where to get its own;
                                       stock clients are not asked. 2: every
                                       joiner must have the release. 3: as 2,
-                                      and its letter too: 1.76b and not 1.76a
+                                      and its letter and newest shadow patch:
+                                      exactly the server's own game
                                       (docs\H9_RELEASE.txt)
  h9_plugin_release         (the release the plugins were built with)
                                       what joiners are held to; empty: the game
