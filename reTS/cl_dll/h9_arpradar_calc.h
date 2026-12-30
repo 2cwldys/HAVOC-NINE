@@ -183,18 +183,40 @@ struct Shown
 };
 
 // ---- where it stands ------------------------------------------------------------------------------------------------------------------------
-const int PERCENT_DEFAULT = 20, PERCENT_MIN = 12, PERCENT_MAX = 40;             // h9_arp_radar_size, percent of the screen's height
+const int PERCENT_DEFAULT = 20, PERCENT_MIN = 12, PERCENT_MAX = 40, PERCENT_STEP = 2; // h9_arp_radar_size, percent of the screen's height at 1080 lines
 const int RANGE_DEFAULT = 1500, RANGE_MIN = 300, RANGE_MAX = 8000;     // h9_arp_radar_range, units from the middle to the rim
 const int MARGIN = 10, GAP = 10;
 
 inline int Between(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
-inline int SizeOf(float cvar) { return cvar <= 0 ? PERCENT_DEFAULT : Between((int)(cvar + 0.5f), PERCENT_MIN, PERCENT_MAX); }
-inline int RangeOf(float cvar) { return cvar <= 0 ? RANGE_DEFAULT : Between((int)(cvar + 0.5f), RANGE_MIN, RANGE_MAX); }
-inline int Side(int screenH, float cvar)
+inline float SizeOf(float cvar)
 {
-	const int d = screenH * SizeOf(cvar) / 100;
-	return d < 96 ? 96 : d;
+	return cvar <= 0 ? (float)PERCENT_DEFAULT : (cvar < PERCENT_MIN ? (float)PERCENT_MIN : (cvar > PERCENT_MAX ? (float)PERCENT_MAX : cvar));
 }
+inline int RangeOf(float cvar) { return cvar <= 0 ? RANGE_DEFAULT : Between((int)(cvar + 0.5f), RANGE_MIN, RANGE_MAX); }
+// What the percent is of. A small screen has less room beside the radar, so it takes a smaller share there: all of it from 1080 lines up, three
+// quarters at 480. One narrower than 16:9 counts as lower, half way to the 16:9 screen of its width.
+const int SIDE_MIN = 72;
+inline float Reach(int screenW, int screenH)
+{
+	const float wide = screenW * 9.0f / 16.0f, h = wide < screenH ? (wide + screenH) * 0.5f : (float)screenH;
+	const float k = 0.75f + 0.25f * (h - 480.0f) / 600.0f;
+	return h * (k < 0.75f ? 0.75f : (k > 1.0f ? 1.0f : k));
+}
+inline int Side(int screenW, int screenH, float cvar)
+{
+	const int d = (int)(Reach(screenW, screenH) * SizeOf(cvar) / 100.0f + 0.5f);
+	return d < SIDE_MIN ? SIDE_MIN : d;
+}
+// The cvar for a radar of this many pixels: the mouse draws it larger and smaller
+inline float SizeFor(int screenW, int screenH, int side)
+{
+	const float reach = Reach(screenW, screenH);
+	return SizeOf(reach > 0 && side > 0 ? side * 100.0f / reach : (float)PERCENT_DEFAULT);
+}
+// h9_arp_radar_scale: a step up (1) or down (-1), 0 the size it comes with
+inline float SizeStep(float cvar, int dir) { return dir ? SizeOf(floorf(SizeOf(cvar) + 0.5f) + dir * PERCENT_STEP) : (float)PERCENT_DEFAULT; }
+// The corner at the bottom right that the mouse takes hold of to change the size
+inline int Corner(int side) { return side / 5 < 16 ? 16 : side / 5; }
 // The weapon bar's five columns of 128 pixels go to the right of the radar, as far as the screen holds them
 inline int BarShift(int screenW, int side)
 {

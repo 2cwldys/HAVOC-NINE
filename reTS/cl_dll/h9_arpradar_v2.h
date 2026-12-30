@@ -109,6 +109,18 @@ inline void Back(Ui& u, const h9st::RadarBox& box, h9st::RadarBox& inner)
 	u.Circle((float)inner.cx, (float)inner.cy, (float)inner.radius, BACK, 235);
 }
 
+// While the mouse is free: the corner that changes the size, three strokes beside the octagon's slope; held: it is taken hold of
+inline void SizeCorner(Ui& u, const h9st::RadarBox& box, bool held)
+{
+	const float x = (float)(box.cx + box.radius) - 2, y = (float)(box.cy + box.radius) - 2, step = fmaxf(6.0f, u.S(8));
+	for (int i = 1; i <= 3; i++)
+	{
+		const Pt p[2] = {{x - step * i, y}, {x, y - step * i}};
+		u.Stroke(p, 2, fmaxf(2.5f, u.S(4)), BACK, 200);
+		u.Stroke(p, 2, fmaxf(1.5f, u.S(2)), held ? SELF : cmdui::ORANGE, 255);
+	}
+}
+
 // After it: everybody, the player in the middle, the frame.
 inline void Front(Ui& u, const h9st::RadarBox& box, const h9st::RadarBox& inner, const h9st::View& v, const Feed& f, float myZ)
 {
