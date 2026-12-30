@@ -7271,8 +7271,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  (engine-h9-cursor.patch)
  h9_newrenderer 0|1|auto         HAVOC 9's own renderer: light for each pixel,
                                  shadows, reflections and water (0, TS 3.0's
-                                 picture). Typed by you it is your choice and
-                                 is kept; auto lets the game decide again.
+                                 picture); the words on and off work too. Typed
+                                 by you it is your choice and is kept; auto
+                                 lets the game decide again.
                                  Live; saved. Its settings, h9_nr_*, are in
                                  docs\NEW_RENDERER.txt
  h9_newrenderer_mode auto|on|off your choice of renderer (auto): auto turns

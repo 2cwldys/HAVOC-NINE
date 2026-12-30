@@ -15,8 +15,8 @@ Rebuilt 2026-12-29: engine-h9-stockcfg.patch (config.stock.cfg runs when there i
 Rebuilt 2026-12-29 (evening): engine-h9-updatenow.patch: a game that is played asks havoc9.org every ten minutes and has the menu ask to update when an update came out meanwhile. Built with waf from the whole chain in a folder of its own; the source is those patches (xash3d-h9-patches/patches).
 Rebuilt 2026-12-30: engine-h9-checklast.patch (the menu shows the last good file check at once), engine-h9-motdclock.patch (the welcome page has 20 seconds from when it is opened, and a stall of the game does not count), engine-h9-nrauto.patch (h9_newrenderer_mode auto, on, off). Built with waf from the whole chain in a folder of its own; the source is those patches.
 Size          : 4264960 bytes
-SHA256        : 030347ACA27D3907FBB5A0418F248653721A060F569F2D8C0C6DE3FE339E665D
-MD5           : 05C2B27458D015281FDB0F007CEF69F9
+SHA256        : 185CEA9B21A86A8DAF5D1D7670BAC9D679132D4C385799C59C50C288255A494E
+MD5           : 15AA8FFC6727A34B7B3FF1AE591E46D2
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus uncommitted changes in engine/server (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
@@ -41646,7 +41646,7 @@ diff --git a/engine/client/cl_nrauto.c b/engine/client/cl_nrauto.c
 new file mode 100644
 --- /dev/null
 +++ b/engine/client/cl_nrauto.c
-@@ -0,0 +1,163 @@
+@@ -0,0 +1,165 @@
 +/*
 +cl_nrauto.c - H9: h9_newrenderer on or off by what the PC is, until the player chooses
 +Copyright (C) 2026 HAVOC 9
@@ -41668,7 +41668,7 @@ new file mode 100644
 +                       on     the player wants it, off: he does not
 +
 +It is set to on or off when the player sets h9_newrenderer himself, in the console or with a key he bound (CL_NRAuto_Typed), and by the
-+video menu; "h9_newrenderer auto" gives it back. At each start h9_newrenderer is set from it, after config.cfg and before the command line and
++video menu; the words on and off do as well as 1 and 0, and "h9_newrenderer auto" gives it back. At each start h9_newrenderer is set from it, after config.cfg and before the command line and
 +the first map. Whatever else sets h9_newrenderer holds for that session alone.
 +A config.cfg without the cvar is from before: a 1 in it was a choice, a 0 was not.
 +A renderer without h9_newrenderer_fit (OpenGL ES, the browser's, software) is left alone, and so is the mode.
@@ -41729,7 +41729,7 @@ new file mode 100644
 +		return;
 +
 +	if( !h9_newrenderer_mode.string[0] )
-+		Cvar_DirectSet( &h9_newrenderer_mode, nr->value >= 1.0f ? "on" : "auto" );
++		Cvar_DirectSet( &h9_newrenderer_mode, nr->value >= 1.0f || NRA_Mode( nr->string ) == NRA_ON ? "on" : "auto" );
 +
 +	nra_started = true;
 +	NRA_Apply();
@@ -41745,6 +41745,8 @@ new file mode 100644
 +	// the menu or the console changed the mode, or "h9_newrenderer auto"
 +	if( FBitSet( h9_newrenderer_mode.flags, FCVAR_CHANGED ) || Q_tolower( nr->string[0] ) == 'a' )
 +		NRA_Apply();
++	else if( Q_tolower( nr->string[0] ) == 'o' ) // the words on and off, which would both count as 0
++		Cvar_Set( "h9_newrenderer", NRA_Mode( nr->string ) == NRA_ON ? "1" : "0" );
 +}
 +
 +static void NRA_Choose( const char *mode )
@@ -41780,7 +41782,7 @@ new file mode 100644
 +
 +	if( Q_tolower( word[2][0] ) == 'a' )
 +		NRA_Choose( "auto" );
-+	else NRA_Choose( Q_atof( word[2] ) >= 1.0f ? "on" : "off" );
++	else NRA_Choose( NRA_Mode( word[2] ) == NRA_ON || Q_atof( word[2] ) >= 1.0f ? "on" : "off" );
 +}
 +
 +void CL_NRAuto_Typed( const char *line )

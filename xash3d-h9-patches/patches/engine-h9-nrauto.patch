@@ -29,7 +29,7 @@ diff --git a/engine/client/cl_nrauto.c b/engine/client/cl_nrauto.c
 new file mode 100644
 --- /dev/null
 +++ b/engine/client/cl_nrauto.c
-@@ -0,0 +1,163 @@
+@@ -0,0 +1,165 @@
 +/*
 +cl_nrauto.c - H9: h9_newrenderer on or off by what the PC is, until the player chooses
 +Copyright (C) 2026 HAVOC 9
@@ -51,7 +51,7 @@ new file mode 100644
 +                       on     the player wants it, off: he does not
 +
 +It is set to on or off when the player sets h9_newrenderer himself, in the console or with a key he bound (CL_NRAuto_Typed), and by the
-+video menu; "h9_newrenderer auto" gives it back. At each start h9_newrenderer is set from it, after config.cfg and before the command line and
++video menu; the words on and off do as well as 1 and 0, and "h9_newrenderer auto" gives it back. At each start h9_newrenderer is set from it, after config.cfg and before the command line and
 +the first map. Whatever else sets h9_newrenderer holds for that session alone.
 +A config.cfg without the cvar is from before: a 1 in it was a choice, a 0 was not.
 +A renderer without h9_newrenderer_fit (OpenGL ES, the browser's, software) is left alone, and so is the mode.
@@ -112,7 +112,7 @@ new file mode 100644
 +		return;
 +
 +	if( !h9_newrenderer_mode.string[0] )
-+		Cvar_DirectSet( &h9_newrenderer_mode, nr->value >= 1.0f ? "on" : "auto" );
++		Cvar_DirectSet( &h9_newrenderer_mode, nr->value >= 1.0f || NRA_Mode( nr->string ) == NRA_ON ? "on" : "auto" );
 +
 +	nra_started = true;
 +	NRA_Apply();
@@ -128,6 +128,8 @@ new file mode 100644
 +	// the menu or the console changed the mode, or "h9_newrenderer auto"
 +	if( FBitSet( h9_newrenderer_mode.flags, FCVAR_CHANGED ) || Q_tolower( nr->string[0] ) == 'a' )
 +		NRA_Apply();
++	else if( Q_tolower( nr->string[0] ) == 'o' ) // the words on and off, which would both count as 0
++		Cvar_Set( "h9_newrenderer", NRA_Mode( nr->string ) == NRA_ON ? "1" : "0" );
 +}
 +
 +static void NRA_Choose( const char *mode )
@@ -163,7 +165,7 @@ new file mode 100644
 +
 +	if( Q_tolower( word[2][0] ) == 'a' )
 +		NRA_Choose( "auto" );
-+	else NRA_Choose( Q_atof( word[2] ) >= 1.0f ? "on" : "off" );
++	else NRA_Choose( NRA_Mode( word[2] ) == NRA_ON || Q_atof( word[2] ) >= 1.0f ? "on" : "off" );
 +}
 +
 +void CL_NRAuto_Typed( const char *line )
