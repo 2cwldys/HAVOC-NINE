@@ -83,7 +83,7 @@ letter is the first word of H9XASH\ts\h9_patch.txt, "1.75a", which ships with th
   the downloads     the page says Version 1.75a and the files in downloads\files\ are named H9XASH-1.75a.zip ..., both from release.json
   the deploy        deploy-vps.ps1 stops when game files changed and the version is the live one (tools\updater\letter_check.py): --next first,
                     or deploy-vps.ps1 -SameLetter to send them unannounced. A delivery of the site alone needs no letter.
-The join gate does not look at it: 1.75, 1.75a and 1.75b play together. Whatever must keep older games out needs a new build. The letter names its
+The join gate does not look at it: 1.75, 1.75a and 1.75b play together, except on a server with h9_require_release 3 (section 3). Whatever must keep older games out needs a new build. The letter names its
 build, so a new build is plain again by itself. The Discord bot names the letter in its About Me and announces the patch as it does a build, with
 the link to its notes (serverlist-bot\README.md). When GitHub's ClamAV run for the deployed commit is done, the bot adds its result to that post as a
 badge and a link to that run ("See the malware scan"), so push the commit you deploy.
@@ -94,7 +94,9 @@ badge and a link to that run ("See the malware scan"), so push the commit you de
 
      h9_require_release   1   0: everyone may join. 1: a joiner who has H9's game (any userinfo key of its own, h9_
                               or _h9) must have this server's release. 2: every joiner must, a stock client having
-                              none. A server that knows no release (an empty h9_plugin_release and no h9_release.txt)
+                              none. 3: as 2, and the letter must be this server's too: at 1.76b a 1.76a is refused, and
+                              so is a game from before this check, which tells no letter. A shadow patch keeps its letter,
+                              so 3 does not tell it from the one before. A server that knows no release (an empty h9_plugin_release and no h9_release.txt)
                               asks for none, and the local client of a listen server is never asked.
      h9_plugin_release   (the release the plugins were built with)
                               what joiners are held to. Empty: the game folder's h9_release.txt. In the server's rules.

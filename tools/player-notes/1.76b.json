@@ -187,6 +187,11 @@
    "id": 37,
    "section": "Fixes",
    "text": "Strategy: tanks, trucks and other ground vehicles smoke from their exhaust pipes, not from under the hull."
+  },
+  {
+   "id": 38,
+   "section": "Servers",
+   "text": "Servers can ask for exactly their own version, letter included: h9_require_release 3 lets 1.76b in and not 1.76a."
   }
  ],
  "commits": {
