@@ -17,7 +17,7 @@
 #include <string.h>
 
 static cvar_t st_unlag = {"st_unlag", "1", FCVAR_SERVER};            // Strategy: a person's rounds meet whom he aimed at where he saw him (soldiers, vehicles, players); 0: the engine's, players alone
-static cvar_t st_unlag_max = {"st_unlag_max", "0.5", FCVAR_SERVER};  // the most that is made up for so, seconds
+static cvar_t st_unlag_max = {"st_unlag_max", "0.4", FCVAR_SERVER};  // the most that is made up for so, seconds
 
 namespace
 {

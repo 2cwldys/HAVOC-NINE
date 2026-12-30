@@ -10123,7 +10123,7 @@ st_side4_picture          ""         the same, side 4
                                       soldiers, mutants, vehicles and players
                                       where his screen showed them; 0: the
                                       engine's way, players alone
- st_unlag_max              0.5        at most so many seconds back
+ st_unlag_max              0.4        at most so many seconds back
                                       (docs\STRATEGY.txt 10.2n)
 
  THE INFANTRY'S MOVEMENT  (mp.dll; configs\ts_strategy.cfg;
