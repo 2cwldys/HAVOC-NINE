@@ -530,9 +530,60 @@ static void Light()
 	CHECK(n == 0);
 }
 
+// The corner that changes the size of a square window
+static void Sizes()
+{
+	for (const Screen& s : kScreens)
+		for (int put = 0; put < 3; put++) // in its own corner, put at the right side, put at the bottom right
+		{
+			Rig r(s);
+			const int id = r.d.Add("radar", PART);
+			int side = 100, hit;
+			Box b;
+			auto draw = [&](bool mouse) {
+				r.Frame(mouse);
+				r.d.Corner(id, 20);
+				if (r.d.size == id)
+					side = Clamp(r.d.side, 60, 200);
+				b = r.d.Show(id, {10, 10, side, side});
+			};
+			draw(true);
+			if (put)
+				r.d.Put(id, {s.w - 120, put == 2 ? s.h - 120 : 40, side, side});
+			draw(true);
+			const Box was = b;
+			CHECK(r.d.Press(b.x + 50, b.y + 50, hit) && r.d.drag == id && r.d.size < 0); // its middle still moves it
+			r.d.Release();
+			CHECK(r.d.Press(b.R() - 3, b.B() - 3, hit) && hit == id && r.d.size == id && r.d.drag < 0);
+			draw(true);
+			CHECK(b == was); // a press alone changes nothing
+			r.d.Move(was.R() - 3 + 15, was.B() - 3 + 15);
+			draw(true);
+			CHECK(b.x == was.x && b.y == was.y && b.w == b.h && b.w == 115);
+			r.d.Move(s.w * 2, s.h * 2);
+			draw(true);
+			CHECK(Whole(b, s) && b.x == was.x && b.y == was.y && b.w > 100);
+			r.d.Move(was.x - 500, was.y - 500);
+			draw(true);
+			CHECK(b.w == 60 && b.x == was.x && b.y == was.y);
+			r.d.Release();
+			CHECK(r.d.size < 0 && r.d.Placed(id) == (put > 0));
+			draw(true);
+			CHECK(b.w == 60 && abs(b.x - was.x) <= 1 && abs(b.y - was.y) <= 1); // it stays where it was let go
+			CHECK(r.d.Press(b.R() - 3, b.B() - 3, hit) && r.d.size == id);
+			draw(false); // the mouse goes back to the game
+			CHECK(r.d.size < 0);
+			r.d.Forget(id);
+			for (int i = 0; i < 90; i++) // it glides back
+				draw(false);
+			CHECK(!r.d.Placed(id) && b.x == 10 && b.y == 10);
+		}
+}
+
 int main()
 {
 	Places();
+	Sizes();
 	Books();
 	Room();
 	Picture();

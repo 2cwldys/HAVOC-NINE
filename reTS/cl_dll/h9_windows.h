@@ -37,6 +37,13 @@ void H9Win_Panel(int win, vgui::Panel* panel, int part = 0);
 // frame, false when the caller draws now.
 bool H9Win_Layer(int win, void (*draw)(float time), float time);
 
+// A square window: this many pixels at its bottom right corner change its size with the mouse. True while they do, with the width he wants
+bool H9Win_Size(int win, int corner, int& side);
+// The mouse is free (one of H9's windows is open, a menu asked for it, or h9_mouse or N brought it up), so windows can be moved now
+bool H9Win_MouseFree();
+// This one goes back to its own place (h9_windows_reset: all of them)
+void H9Win_Forget(int win);
+
 // The player has put it where it is
 bool H9Win_Placed(int win);
 // He is holding it

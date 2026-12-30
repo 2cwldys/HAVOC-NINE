@@ -12,6 +12,7 @@
 #include "h9_ctxanim.h" // H9ArpWindow_IsUp
 #include "h9_customvgui.h"
 #include "h9_faction.h"
+#include "h9_freemouse.h" // H9FreeMouse_On
 #include "h9_vgui.h"
 #include "h9_minimize.h" // H9Min_Forget
 #include "h9_windows.h"
@@ -143,7 +144,7 @@ public:
 		}
 		extra[n++] = {ScreenWidth - 320, 0, 320, 104};
 
-		const bool mouse = H9ArpWindow_IsUp() && !TS_VGUIMenuUp();
+		const bool mouse = H9Win_MouseFree();
 		const float now = gHUD.m_flTime;
 		s_desk.Frame(ScreenWidth, ScreenHeight, {x0, y0, x1 - x0, y1 - y0}, extra, n, now, now - m_flLast, mouse);
 		m_flLast = now;
@@ -152,13 +153,13 @@ public:
 			s_iPrev = mouse_oldbuttonstate; // a button that is down when a window comes up is not a press in it
 			s_iMine = 0;
 		}
-		if (s_desk.drag >= 0)
+		if (s_desk.drag >= 0 || s_desk.size >= 0)
 		{
 			int mx = 0, my = 0;
 			IN_GetMousePos(&mx, &my);
 			s_desk.Move(mx, my);
 		}
-		if (s_desk.changed && s_desk.drag < 0 && !(mouse && (mouse_oldbuttonstate & 1)))
+		if (s_desk.changed && s_desk.drag < 0 && s_desk.size < 0 && !(mouse && (mouse_oldbuttonstate & 1)))
 			WritePlaces();
 	}
 
@@ -243,6 +244,28 @@ bool H9Win_Layer(int win, void (*draw)(float time), float time)
 	return true;
 }
 
+bool H9Win_Size(int win, int corner, int& side)
+{
+	if (!Valid(win))
+		return false;
+	s_desk.Corner(win, corner);
+	if (s_desk.size != win)
+		return false;
+	side = s_desk.side;
+	return true;
+}
+
+bool H9Win_MouseFree()
+{
+	return (H9ArpWindow_IsUp() || H9FreeMouse_On() || H9Vgui_MenuWantsCursor()) && !TS_VGUIMenuUp();
+}
+
+void H9Win_Forget(int win)
+{
+	if (Valid(win))
+		s_desk.Forget(win);
+}
+
 bool H9Win_Placed(int win)
 {
 	return Valid(win) && s_desk.Placed(win);
@@ -285,7 +308,7 @@ int H9Win_Mouse(int buttons, bool keep)
 		if ((pressed & 1) ? s_desk.Press(mx, my, hit) : (hit >= 0 && s_desk.Get(hit).grip == GRIP_ALL))
 			s_iMine |= pressed;
 	}
-	if (s_desk.drag >= 0 && !(buttons & 1))
+	if ((s_desk.drag >= 0 || s_desk.size >= 0) && !(buttons & 1))
 	{
 		s_desk.Move(mx, my);
 		s_desk.Release();

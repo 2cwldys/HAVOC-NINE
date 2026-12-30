@@ -244,12 +244,14 @@ public:
 		float ex, ey;          // the same on the way there
 		unsigned int none;     // what was taken when there was no room
 		int z;
+		int corner; // this many pixels at its bottom right corner change its size (a square one); 0: none
 	};
 
 	Book book;
 	bool on;      // false: every window lies in its own place
 	bool changed; // the book has a new place in it
 	int focus, drag;
+	int size, side; // the window the mouse makes larger or smaller, -1 none, and how wide he wants it
 	void (*lifted)(int id) = nullptr; // the window is drawn over all the others from now on
 
 	Desk() { Clear(); }
@@ -263,7 +265,8 @@ public:
 		book.Clear();
 		on = true;
 		changed = m_moved = false;
-		focus = drag = -1;
+		focus = drag = size = -1;
+		side = 0;
 	}
 
 	// The window of this name; a new name takes the place of one not seen for longest when there are too many
@@ -287,6 +290,8 @@ public:
 					focus = -1;
 				if (drag == at)
 					drag = -1;
+				if (size == at)
+					size = -1;
 			}
 			memset(&m_win[at], 0, sizeof(Win));
 			snprintf(m_win[at].key, KEY_LEN, "%s", key);
@@ -313,7 +318,7 @@ public:
 		m_extras = Min(count, TAKEN_MAX - WINS_MAX - 2);
 		for (int i = 0; i < m_extras; i++)
 			m_extra[i] = extras[i];
-		if (drag >= 0 && (!mouse || !Shown(drag)))
+		if ((drag >= 0 && (!mouse || !Shown(drag))) || (size >= 0 && (!mouse || !Shown(size))))
 			Release();
 		if (focus >= 0 && (!Shown(focus) || (!mouse && m_win[focus].kind != WINDOW)))
 			focus = -1;
@@ -359,6 +364,8 @@ public:
 			Raise(id);
 		if (fresh && w.kind == WINDOW)
 			focus = id;
+		if (size == id) // its top left corner stays where it was
+			return w.rest = w.box = {m_from.x, m_from.y, want.w, want.h};
 		if (drag == id && !m_moved)
 			return w.box = {w.box.x, w.box.y, want.w, want.h};
 
@@ -394,6 +401,8 @@ public:
 		return w.box;
 	}
 
+	void Corner(int id, int pixels) { m_win[id].corner = pixels; }
+
 	// The window is only a part of what was shown for it
 	void Is(int id, const Box& b) { m_win[id].box = m_win[id].rest = b; }
 
@@ -407,9 +416,26 @@ public:
 		changed = true;
 	}
 
+	// One window goes back to its own place
+	void Forget(int id)
+	{
+		if (drag == id)
+			drag = -1;
+		if (size == id)
+			size = -1;
+		for (int i = 0; i < book.count; i++)
+			if (!strcmp(book.kept[i].key, m_win[id].key))
+			{
+				book.Remove(i);
+				changed = true;
+				break;
+			}
+		m_win[id].decide = true;
+	}
+
 	void ResetPlaces()
 	{
-		drag = -1;
+		drag = size = -1;
 		book.Clear();
 		changed = true;
 		Again();
@@ -463,6 +489,15 @@ public:
 		const Win& w = m_win[hit];
 		Raise(hit);
 		focus = hit;
+		if (w.corner > 0 && x >= w.box.R() - w.corner && y >= w.box.B() - w.corner)
+		{
+			size = hit;
+			side = w.box.w;
+			m_px = x;
+			m_py = y;
+			m_from = w.box;
+			return true;
+		}
 		if (w.grip == GRIP_OWN || (w.grip > 0 && y >= w.box.y + w.grip))
 			return false;
 		drag = hit;
@@ -474,6 +509,12 @@ public:
 	}
 	void Move(int x, int y)
 	{
+		if (size >= 0)
+		{
+			// a square: both ways count, and it stays on the screen
+			side = Clamp(m_from.w + (x - m_px + y - m_py) / 2, 1, Min(m_sw - m_from.x, m_sh - m_from.y));
+			return;
+		}
 		if (drag < 0 || (!m_moved && (x - m_px) * (x - m_px) + (y - m_py) * (y - m_py) < DRAG_START * DRAG_START))
 			return;
 		m_moved = true;
@@ -482,6 +523,13 @@ public:
 	}
 	void Release()
 	{
+		if (size >= 0)
+		{
+			const int id = size;
+			size = -1;
+			if (book.Find(m_win[id].key)) // where he had put it, from the side of the screen it is by now
+				Put(id, m_win[id].box);
+		}
 		if (drag >= 0 && m_moved)
 			Put(drag, m_win[drag].box);
 		drag = -1;
