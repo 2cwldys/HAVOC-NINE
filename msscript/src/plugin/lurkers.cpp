@@ -240,6 +240,9 @@ static const lurkkind_t s_Kinds[] = {
 	{"monsters/heavy_mutant_ripper_acid", 3, 3, false, 3, 5, -1},
 	{"monsters/heavy_mutant_ripper_alpha", 1, 1, false, 3, 5, -1},
 	{"monsters/heavy_mutant_hive", 40, 40, false, 3, 0, 1},
+	{"monsters/heavy_mutant_hive_toxic", 6, 6, false, 3, 0, 1},
+	{"monsters/heavy_mutant_hive_acid", 5, 5, false, 3, 0, 1},
+	{"monsters/heavy_mutant_hive_alpha", 2, 2, false, 3, 0, 1},
 };
 #define LURK_KINDS ((int)(sizeof(s_Kinds) / sizeof(s_Kinds[0])))
 // The strongest of them when no strong.ini says otherwise: every one of 600 health or more (docs/MSSCRIPT_MONSTERS.txt's table), as the shipped

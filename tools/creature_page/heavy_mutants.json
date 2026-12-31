@@ -201,6 +201,17 @@
    ["rush1", "Keep charging!"]
   ],
   [
+   "Swearing",
+   ["cuss1", "There you are, you little shit!"],
+   ["cuss2", "Run, bitch. Run."],
+   ["cuss3", "Hold still, you piece of shit!"],
+   ["cuss4", "I'm gonna rip your fucking spine out."],
+   ["cuss5", "Eat this, motherfucker!"],
+   ["cuss6", "Fresh, fucking meat."],
+   ["cuss7", "I'm gonna fuck up what's left of you."],
+   ["cuss8", "Is that all you've got, bitch?"]
+  ],
+  [
    "In the fight",
    ["taunt1", "Die!"],
    ["taunt2", "Your time is up"],

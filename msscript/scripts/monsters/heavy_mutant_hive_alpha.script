@@ -1,0 +1,12 @@
+// HAVOC 9: the ALPHA strain of heavy_mutant_hive: stronger, and its blows burn with fire and acid in turn (monsters/mutant_variant_alpha; of the gun's rounds one in twelve does).
+// Its model's skin 3 is that strain: only the veins, the wounds and the lamps have its colour.
+#scope server
+{
+	const H9V_NAME "a|Alpha Hive Gunner"
+	const H9V_HP 550
+	const H9V_EXP 200
+	const H9V_SKIN 3
+}
+
+#include monsters/heavy_mutant_hive
+#include monsters/mutant_variant_alpha

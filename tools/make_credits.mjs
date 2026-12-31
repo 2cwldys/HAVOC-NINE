@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."), page = path.join(root, "havoc9.org/credits/index.html"), copy = path.join(root, "havoc9.org/credits/creds_attribution.txt");
 const read = (f) => fs.readFileSync(f, "utf8").replace(/\r\n/g, "\n");
 const html = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const links = (s) => html(s).replace(/(?:https?:\/\/)?((?:github\.com|freesound\.org|sketchfab\.com|skfb\.ly|pouet\.net|creativecommons\.org|radiofreezion\.net)(?:\/[^\s,;)]*)?)/g, (_, a) => `<a href="https://${a}" target="_blank" rel="noopener">${a}</a>`);
+const links = (s) => html(s).replace(/(?:https?:\/\/)?((?:github\.com|freesound\.org|sketchfab\.com|skfb\.ly|pouet\.net|creativecommons\.org|radiofreezion\.net|opengameart\.org)(?:\/[^\s,;)]*)?)/g, (_, a) => `<a href="https://${a}" target="_blank" rel="noopener">${a}</a>`);
 
 /** The text's sections: [{ title, entries: [{ role, who, facts: [[key, text]] }] }]. */
 export function parse(text) {

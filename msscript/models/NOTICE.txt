@@ -38,6 +38,11 @@ Monsters (monsters/, built into monsters/built/msscript/monsters/ and monsters/b
                                   (H9's crystals and their pictures, modelling/make-crystals.mjs); skins 0 to 5 the
                                   crystal kinds
 
+  heavy_mutant, heavy_mutant_warlord, heavy_mutant_crusher, heavy_mutant_ripper, heavy_mutant_hive
+      Our own: meshes, skeleton, animations and paint, made with Blender by gun*.py in export-weapons/strategy/mutants/blender/ and
+      written by monsters/heavy_mutant.mjs with SMAK. Skins 0 to 3: the plain, toxic, acid and alpha kinds; the heads, arms, plates and
+      weapons are body groups. Nothing of another game's is in them.
+
   rust_hound, gatecrusher, sand_reaper
       Our own: mesh, skeleton, animations and paint, made with Blender by the scripts in
       export-weapons/strategy/mutants/ (blender/, built by build/mutants.mjs with SMAK). Skins 0 to 3: the plain,

@@ -2,6 +2,7 @@
 // Its model's skin 3 is that strain: only the veins, the wounds and the lamps have its colour.
 #scope server
 {
+	const HM_STRAIN "Alpha "
 	const H9V_NAME "a|Heavy Mutant Ripper"
 	const H9V_HP 220
 	const H9V_EXP 130
@@ -10,6 +11,3 @@
 
 #include monsters/heavy_mutant_ripper
 #include monsters/mutant_variant_alpha
-{
-	setvard HM_STRAIN "Alpha "
-}

@@ -58,7 +58,7 @@ struct heavy_t
 	Vector ShotAt, Aim;
 	float LastRound;
 	bool Leads;
-	int Look, LookOf; // pick: which, of how many
+	unsigned char Look[17]; // pick: which, by how many there are to pick from (0: none yet)
 	Vector Was;
 	float DashFrom, DashTo, DashLong, DashDone, DashYaw;
 };
@@ -362,8 +362,8 @@ static msstring Call(CBaseEntity *pMe, msstringlist &Params)
 		for (int i = 0; i < ARRAYSIZE(s_Heavies); i++)
 		{
 			heavy_t &O = s_Heavies[i];
-			if (O.pEdict != ENT(pev) && O.LookOf == Of && Lives(O) && (O.pEdict->v.origin - pev->origin).Length() < NUM(2, 1500))
-				Used[O.Look]++;
+			if (O.pEdict != ENT(pev) && O.Look[Of] && Lives(O) && (O.pEdict->v.origin - pev->origin).Length() < NUM(2, 1500))
+				Used[O.Look[Of]]++;
 		}
 		for (int i = 1; i <= Of; i++)
 		{
@@ -373,8 +373,7 @@ static msstring Call(CBaseEntity *pMe, msstringlist &Params)
 			if (nBest == 1 || !RANDOM_LONG(0, nBest - 1))
 				Best = i;
 		}
-		H.Look = Best;
-		H.LookOf = Of;
+		H.Look[Of] = Best;
 		return UTIL_VarArgs("%d", Best);
 	}
 	if (What == "free")

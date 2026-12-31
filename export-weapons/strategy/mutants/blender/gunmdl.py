@@ -13,11 +13,11 @@ GUN = [n for n in gunmoves.M if n[1] != '_']
 def of(*pre): return [n for n in gunmoves.M if n[:2] in pre]
 # name: scale, movements, body parts (group -> its choices), pictures that come in a strain's colours
 FILES = {
-    'heavy_mutant': (1.25, GUN, {'head': ['head4', 'head1', 'head3'], 'arms': ['arms1', 'arms3', 'arms2'], 'trunk': ['trunk4', 'trunk1', 'trunk3'], 'pads': ['pads4', 'pads6', 'pads1', 'pads3'], 'weapon': ['gun', 'launcher'], 'legs': ['legs']}, ('head', 'arms', 'trunk1')),
-    'heavy_mutant_warlord': (1.35, GUN, {'head': ['head2'], 'arms': ['arms3'], 'trunk': ['trunk2'], 'pads': ['pads2'], 'weapon': ['launcher', 'gun'], 'legs': ['legs']}, ('head', 'arms')),
-    'heavy_mutant_crusher': (1.28, of('h_'), {'head': ['head1', 'head2', 'head3', 'head4'], 'arms': ['arms2', 'arms3'], 'trunk': ['trunk5'], 'pads': ['pads5', 'pads1'], 'weapon': ['hammer'], 'legs': ['legs']}, ('head', 'arms', 'trunk5')),
+    'heavy_mutant': (1.25, GUN, {'head': ['head4', 'head1', 'head3', 'head2'], 'arms': ['arms1', 'arms3', 'arms2'], 'trunk': ['trunk4', 'trunk1', 'trunk3'], 'pads': ['pads4', 'pads6', 'pads1', 'pads3'], 'weapon': ['gun', 'launcher'], 'legs': ['legs']}, ('head', 'arms', 'trunk1')),
+    'heavy_mutant_warlord': (1.35, GUN, {'head': ['head2', 'head4', 'head1', 'head3'], 'arms': ['arms3', 'arms1', 'arms2'], 'trunk': ['trunk2'], 'pads': ['pads2'], 'weapon': ['launcher', 'gun'], 'legs': ['legs']}, ('head', 'arms')),
+    'heavy_mutant_crusher': (1.28, of('h_'), {'head': ['head1', 'head2', 'head3', 'head4'], 'arms': ['arms2', 'arms3', 'arms1'], 'trunk': ['trunk5'], 'pads': ['pads5', 'pads1'], 'weapon': ['hammer'], 'legs': ['legs']}, ('head', 'arms', 'trunk5')),
     'heavy_mutant_ripper': (1.15, of('m_', 'f_'), {'head': ['head2', 'head1', 'head3', 'head4'], 'arms': ['arms2', 'arms1', 'arms3'], 'trunk': ['trunk5'], 'weapon': ['machetes', None], 'legs': ['legs']}, ('head', 'arms', 'trunk5')),
-    'heavy_mutant_hive': (.94, GUN, {'head': ['head4', 'head1', 'head3', 'head2'], 'arms': ['arms1', 'arms2', 'arms3'], 'trunk': ['trunk4'], 'pads': ['pads4', 'pads6'], 'weapon': ['gun'], 'legs': ['legs']}, ()),
+    'heavy_mutant_hive': (.94, GUN, {'head': ['head4', 'head1', 'head3', 'head2'], 'arms': ['arms1', 'arms2', 'arms3'], 'trunk': ['trunk4'], 'pads': ['pads4', 'pads6'], 'weapon': ['gun'], 'legs': ['legs']}, ('head', 'arms')),
 }
 STRAINS = ('toxic', 'acid', 'alpha')
 

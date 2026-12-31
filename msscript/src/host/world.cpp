@@ -49,7 +49,7 @@ CBaseEntity *MSHost_Unbind(edict_t *pEdict);
 	"monsters/sand_reaper_mutant;monsters/sand_reaper_mutant_toxic;monsters/sand_reaper_mutant_acid;monsters/sand_reaper_mutant_alpha;" \
 	"monsters/heavy_mutant;monsters/heavy_mutant_toxic;monsters/heavy_mutant_acid;monsters/heavy_mutant_alpha;" \
 	"monsters/heavy_mutant_crusher;monsters/heavy_mutant_crusher_toxic;monsters/heavy_mutant_crusher_acid;monsters/heavy_mutant_crusher_alpha;" \
-	"monsters/heavy_mutant_ripper;monsters/heavy_mutant_ripper_toxic;monsters/heavy_mutant_ripper_acid;monsters/heavy_mutant_ripper_alpha;monsters/heavy_mutant_hive;"
+	"monsters/heavy_mutant_ripper;monsters/heavy_mutant_ripper_toxic;monsters/heavy_mutant_ripper_acid;monsters/heavy_mutant_ripper_alpha;monsters/heavy_mutant_hive;monsters/heavy_mutant_hive_toxic;monsters/heavy_mutant_hive_acid;monsters/heavy_mutant_hive_alpha;"
 
 static bool s_MapStarted;
 static msmode_e s_Mode = MSMODE_OFF;

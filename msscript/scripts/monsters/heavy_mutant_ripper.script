@@ -3,7 +3,7 @@
 #scope server
 {
 	setvard NPC_GIVE_EXP 60
-	setvard HM_STRAIN ''
+	const HM_STRAIN ''
 	const HM_PRE m_
 	const HM_ANIM_IDLE m_idle
 	const HM_ANIM_READY m_idle
@@ -48,15 +48,16 @@
 	hp 100
 	setvard HM_FISTS 0
 	if ( $rand(1,3) == 1 ) setvard HM_FISTS 1
-	local L_HEAD $h9heavy(pick,4,1500)	// a head that nobody near it has
+	local L_HEAD $h9heavy(pick,4,1500)
 	subtract L_HEAD 1
 	local L_X $h9heavy(body,0,L_HEAD,1,$rand(0,2),3,HM_FISTS)
 	callevent 0.1 hm_rank
 }
 { hm_rank // after a strain has given its own name and health: the first of a pack has twice as much
 	local L_NAME HM_STRAIN
-	if ( HM_FISTS ) stradd L_NAME "Heavy Mutant Brute"
-	else stradd L_NAME "Heavy Mutant Ripper"
+	local L_KIND "Heavy Mutant Ripper"
+	if ( HM_FISTS ) local L_KIND "Heavy Mutant Brute"
+	stradd L_NAME L_KIND
 	name L_NAME
 	if $h9heavy(lead,900) == 1
 	local L_HP $get(ent_me,maxhp)
