@@ -167,7 +167,7 @@ static void Cmd_Place()
 	}
 	const bool Mixed = Pack && !stricmp(szName, "heavy"); // the heavy mutants, of every type and strain
 	int Guns = 0;
-	const char *pszScript = Find(Mixed ? MSLurk_HeavyMate(true, Guns, false) : szName);
+	const char *pszScript = Find(Mixed ? MSLurk_HeavyMate(true, Guns, !stricmp(STRING(gpGlobals->mapname), "h9_tsrp_hive")) : szName);
 	if (!pszScript)
 	{
 		_snprintf(szLine, sizeof(szLine) - 1, "msscript_monster_place: no monster \"%s\" on this map\n", szName);
@@ -230,7 +230,7 @@ static void Cmd_Place()
 			continue;
 		if (Mixed)
 		{
-			const char *pszMate = Find(MSLurk_HeavyMate(true, Guns, false));
+			const char *pszMate = Find(MSLurk_HeavyMate(true, Guns, !stricmp(STRING(gpGlobals->mapname), "h9_tsrp_hive")));
 			pszScript = pszMate ? pszMate : pszScript;
 		}
 		if (MSHost_SpawnMonster(pszScript, To, Vector(0, UTIL_VecToYaw(Eyes - To), 0)))

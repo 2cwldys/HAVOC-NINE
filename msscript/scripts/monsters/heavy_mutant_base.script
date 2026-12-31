@@ -117,7 +117,15 @@
 	add HM_NEXT_SEARCH $randf(5.0,12.0)
 	setvard HM_NEXT_BREATH game.time
 	add HM_NEXT_BREATH $randf(1.0,4.0)
+	callevent 0.2 hm_hive
 	callevent 0.6 hm_think
+}
+{ hm_hive // Hive City's are weak, of whatever type and strain: 100 health, the first of a pack 200; and worth as little
+	if $h9heavy(weak) == 1
+	local L_HP 100
+	if ( $h9heavy(lead,900) == 1 ) local L_HP 200
+	hp L_HP
+	skilllevel 60
 }
 
 { npc_post_spawn
@@ -428,6 +436,7 @@
 	if !HM_DEAD
 	if $get(ent_me,isalive)
 	add HM_HURT PARAM1
+	if ( $h9heavy(weak) == 1 ) add HM_HURT PARAM1	// with so little health a lighter hit makes it flinch
 	if ( game.time > HM_NEXT_PAIN )
 	{
 		setvard HM_NEXT_PAIN game.time

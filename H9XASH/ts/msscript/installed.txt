@@ -351,3 +351,11 @@ sound/monsters/minigun_mutant/taunt2.wav
 sound/monsters/minigun_mutant/taunt3.wav
 sound/monsters/minigun_mutant/taunt4.wav
 sound/monsters/minigun_mutant/taunt5.wav
+sound/monsters/minigun_mutant/body1.wav
+sound/monsters/minigun_mutant/body2.wav
+sound/monsters/minigun_mutant/body3.wav
+sound/monsters/minigun_mutant/body4.wav
+sound/monsters/minigun_mutant/wall1.wav
+sound/monsters/minigun_mutant/wall2.wav
+sound/monsters/minigun_mutant/wall3.wav
+sound/monsters/minigun_mutant/wall4.wav

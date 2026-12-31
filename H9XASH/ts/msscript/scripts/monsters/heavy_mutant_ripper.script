@@ -59,6 +59,7 @@
 	if ( HM_FISTS ) local L_KIND "Heavy Mutant Brute"
 	stradd L_NAME L_KIND
 	name L_NAME
+	if $h9heavy(weak) == 0	// Hive City: hm_hive
 	if $h9heavy(lead,900) == 1
 	local L_HP $get(ent_me,maxhp)
 	multiply L_HP 2

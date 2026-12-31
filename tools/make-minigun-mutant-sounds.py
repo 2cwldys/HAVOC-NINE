@@ -103,6 +103,12 @@ def slam():
     """the sledgehammer meets the ground: iron, stone that breaks, and what falls down again"""
     return hall(np.tanh(1.9 * lay(1.7, (0, deep_(src('shot_far', .5), 150, 1.), 1.0), (0, src('bfh1_hit_02', .5), 1.4), (0, src('metal_slam_01', .55), .9), (.004, src('qubodupImpactStone', .6), 1.0), (.01, src('bfh1_rock_breaking_01', .7), .9), (.25, src('bfh1_rock_falling_01', .75), .6), (.55, src('bfh1_rock_falling_02', .7), .5))), .3, 42, .32)
 def clang(): return hall(np.tanh(1.6 * lay(.75, (0, src('qubodupImpactMetal', .7), 1.), (0, src('bfh1_hit_02', .8), 1.), (.004, src('bfh1_metal_hit_03', .7), .5), (.01, src('qubodupImpactMeat02', .8), .8))), .14, 5)
+def body_hit(k):
+    """a round goes into somebody: short, dull and wet, no ring"""
+    return band(np.tanh(1.7 * lay(.26, (0, src('bfh1_hit_08', (.78, .70, .84, .74)[k]), 1.), (.001, src('qubodupImpactMeat0' + str(1 + k % 2), (1.05, .92, 1.18, .98)[k]), 1.), (0, src('stomp_01', (1.15, 1., 1.3, 1.1)[k]), .55))) * np.exp(-np.arange(int(.26 * SR)) / (.075 * SR)), 55, 4200)
+def wall_hit(k):
+    """a round into stone: one dry crack, then a little of what it breaks off"""
+    t = np.arange(int(.38 * SR)); y = lay(.38, (0, src('qubodupImpactStone', (1.1, .95, 1.25, 1.02)[k]), 1.), (0, src('bfh1_hit_07', (1.2, 1.05, 1.35, 1.1)[k]), .6)) * np.exp(-t / (.045 * SR)); return band(np.tanh(1.6 * (y + lay(.38, (.018, src('bfh1_rock_falling_0' + str(1 + k % 2), (1.3, 1.45, 1.15, 1.6)[k]), .38)) * np.exp(-t / (.12 * SR)))), 90, 5200)
 def whoosh(names, low, sec): return hall(lay(sec, *[(at, src(n, low * d), a) for n, at, d, a in names]), .1, 81)
 def cut(k): return hall(np.tanh(1.7 * lay(.6, (0, src('knifeSlice' + ('2' if k else ''), .74), .8), (.02, src('qubodupImpactMeat0' + str(1 + k), .72), 1.), (.03, src('bfh1_hit_07', .9), .6))), .1, 60 + k)
 def thump(): return hall(np.tanh(1.8 * lay(.6, (0, src('bfh1_hit_02', .85), 1.), (.002, src('qubodupImpactMeat02', .82), 1.), (.005, src('bfh1_hit_08', .8), .5))), .1, 66)
@@ -120,7 +126,7 @@ VOICE = { # name: (recordings, how fast they run)
     'death1': ('c_death_1', .78), 'death2': ('c_death_2', .80), 'death3': ('c_death_3', .90)}
 GROWLS = [('c_growl', .75), ('c_growl_2', .8), ('c_snarl', .72)]
 SWEAR = {f'cuss{i + 1}': (f's_cuss{i + 1}', GROWLS[i % 3], .76, i) for i in range(8)}
-OTHER = {'gun_fire': lambda: gun('fire'), 'gun_spinup': lambda: gun('spinup'), 'gun_spindown': lambda: gun('spindown'), 'gun_hit': clang, **{f'gear{i + 1}': (lambda i=i: gear('rattle', i)) for i in range(4)}, 'gear_big1': lambda: gear('big', 0), 'gear_big2': lambda: gear('big', 1), **{f'step{i + 1}': (lambda i=i: gear('step', i)) for i in range(4)}, 'drop': lambda: gear('drop'), 'fall1': lambda: gear('fall', 0), 'fall2': lambda: gear('fall', 1),
+OTHER = {'gun_fire': lambda: gun('fire'), 'gun_spinup': lambda: gun('spinup'), 'gun_spindown': lambda: gun('spindown'), 'gun_hit': clang, **{f'body{i + 1}': (lambda i=i: body_hit(i)) for i in range(4)}, **{f'wall{i + 1}': (lambda i=i: wall_hit(i)) for i in range(4)}, **{f'gear{i + 1}': (lambda i=i: gear('rattle', i)) for i in range(4)}, 'gear_big1': lambda: gear('big', 0), 'gear_big2': lambda: gear('big', 1), **{f'step{i + 1}': (lambda i=i: gear('step', i)) for i in range(4)}, 'drop': lambda: gear('drop'), 'fall1': lambda: gear('fall', 0), 'fall2': lambda: gear('fall', 1),
          **{f'breath{i + 1}': (lambda i=i: wheeze(i)) for i in range(3)}, 'slam': slam, 'swing_big': lambda: whoosh((('swish_9', 0, 1., 1.), ('swish_7', .06, .9, .8), ('swish_9', .03, 1.9, .5)), .52, .6), 'swing_blade': lambda: whoosh((('swish_9', 0, 1.3, 1.), ('swish_7', .01, 1.9, .6)), 1., .35), 'cut1': lambda: cut(0), 'cut2': lambda: cut(1), 'punch': thump, 'rocket_fire': launch}
 if __name__ == '__main__':
     p = argparse.ArgumentParser(); p.add_argument('--out', default=os.path.join(GAME, 'sound', 'monsters', 'minigun_mutant')); p.add_argument('--only', default=''); a = p.parse_args(); os.makedirs(a.out, exist_ok=True); only = [x for x in a.only.split(',') if x]

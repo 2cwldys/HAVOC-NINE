@@ -30,6 +30,14 @@
 	precache monsters/minigun_mutant/gun_spinup.wav
 	precache monsters/minigun_mutant/gun_spindown.wav
 	precache monsters/minigun_mutant/rocket_fire.wav
+	precache monsters/minigun_mutant/body1.wav
+	precache monsters/minigun_mutant/body2.wav
+	precache monsters/minigun_mutant/body3.wav
+	precache monsters/minigun_mutant/body4.wav
+	precache monsters/minigun_mutant/wall1.wav
+	precache monsters/minigun_mutant/wall2.wav
+	precache monsters/minigun_mutant/wall3.wav
+	precache monsters/minigun_mutant/wall4.wav
 	precache monsters/minigun_mutant/swing_big.wav
 	precache monsters/minigun_mutant/slam.wav
 	precache monsters/minigun_mutant/drop.wav

@@ -297,14 +297,19 @@ static msstring Round(entvars_t *pev, heavy_t &H, CBaseEntity *pTarget, float Fo
 	if (tr.flFraction >= 1.0f)
 		return "none";
 	CBaseEntity *pHit = tr.pHit && ENTINDEX(tr.pHit) > 0 ? MSHost_Entity(ENTINDEX(tr.pHit)) : NULL;
-	if (pHit && (pHit->IsPlayer() || pHit->IsMSMonster()))
+	char szHit[48]; // our own sounds: TE_GUNSHOT whines Half-Life's ricochet each time, ten times a second
+	const bool Body = pHit && (pHit->IsPlayer() || pHit->IsMSMonster());
+	_snprintf(szHit, sizeof(szHit) - 1, "monsters/minigun_mutant/%s%ld.wav", Body ? "body" : "wall", RANDOM_LONG(1, 4));
+	szHit[sizeof(szHit) - 1] = 0;
+	if (Body)
+	{
+		UTIL_EmitAmbientSound(ENT(pHit->pev), tr.vecEndPos, szHit, 0.8f, 1.0f, 0, RANDOM_LONG(93, 107));
 		return EntToString(pHit);
+	}
 	if (UTIL_PointContents(tr.vecEndPos) != CONTENTS_SKY)
 	{
-		MESSAGE_BEGIN(MSG_PVS, SVC_TEMPENTITY, tr.vecEndPos);
-		WRITE_BYTE(TE_GUNSHOT);
-		Coords(tr.vecEndPos);
-		MESSAGE_END();
+		g_engfuncs.pfnParticleEffect(tr.vecEndPos, g_vecZero, 0, 20); // the dust of TE_GUNSHOT
+		UTIL_EmitAmbientSound(ENT(0), tr.vecEndPos, szHit, 0.5f, 1.3f, 0, RANDOM_LONG(93, 107));
 	}
 	return "none";
 }
@@ -326,6 +331,8 @@ static msstring Stun(CBaseEntity *pWho, float Seconds, float Again)
 static bool Stunned(int idx) { return s_Stun[idx].Until > gpGlobals->time && s_Stun[idx].Until < gpGlobals->time + 10; }
 // classplay.cpp's KeepSpeed asks on an adventure map, where it gives every player his speed
 float MSHeavy_SpeedScale(int idx) { return idx >= 1 && idx <= MAXPLAYERS && Stunned(idx) ? CRAWL : 1.0f; }
+
+static bool MSHeavy_Weak() { return !stricmp(STRING(gpGlobals->mapname), "h9_tsrp_hive"); } // lurkers.cpp, LURK_HIVE
 
 static msstring Call(CBaseEntity *pMe, msstringlist &Params)
 {
@@ -398,6 +405,8 @@ static msstring Call(CBaseEntity *pMe, msstringlist &Params)
 	}
 	if (What == "stun")
 		return Stun(WHO(1), NUM(2, 1.2f), NUM(3, 8));
+	if (What == "weak") // in Hive City every heavy mutant has 100 health and the first of a pack 200 (the owner, 2026-12-31)
+		return MSHeavy_Weak() ? "1" : "0";
 	if (What == "alert" || What == "lead")
 	{
 		float Radius = NUM(1, 1200);
@@ -413,7 +422,7 @@ static msstring Call(CBaseEntity *pMe, msstringlist &Params)
 				continue;
 			if (What == "lead")
 			{
-				if (O.Leads && (!strcmp(pOther->m_ScriptName.c_str(), Mine.c_str()) || (strstr(pOther->m_ScriptName.c_str(), "_ripper") && strstr(Mine.c_str(), "_ripper")))) // of any strain
+				if (O.Leads && (MSHeavy_Weak() || !strcmp(pOther->m_ScriptName.c_str(), Mine.c_str()) || (strstr(pOther->m_ScriptName.c_str(), "_ripper") && strstr(Mine.c_str(), "_ripper")))) // of any strain
 					Alone = false;
 				continue;
 			}
