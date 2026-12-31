@@ -3848,3 +3848,12 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    inputw32.cpp: with the cursor up by h9_mouse or N, or for a menu, nobody took the buttons, so no panel could be moved. H9Win_Mouse takes them.
    BUILT 2026-12-30 (4978176 bytes): client.dll SHA256
    1BA3F7825D5B1C44C1FEC7042393AED5055C5B328DF8834C5CA4A0AD43390020.
+
+419. Weapons in the hands of player models with English bone names, on every map (2026-12-30)
+   TS's 54 weapon models have the Italian bone names of its player models ("Bip01 DX Mano"). 15 player models have the English ones ("Bip01 R Hand"):
+   MGS_Guard, Opfor, Opfor3, Urban, V-NVA1, V-Sniper, reconT, rober, soldier, spet, spet10, spet17, swatbasic, terror, wehrmacht_sniper. Every weapon
+   hung in the air on them. StudioMergeBones asked for both names (h9_bonenames.h) on h9_st_ maps alone; now everywhere.
+   h9_blade_pose.h PlayerBlade::Read finds the arms of such a model too, so it raises the katana and guards with it like the others.
+   input.cpp: every command says which moment of the server's clock his picture showed on every map, not on h9_st_ maps alone (mp.dll item 202).
+   BUILT 2026-12-30 (4979200 bytes): client.dll SHA256
+   2BF3A69E41AC64AA15AD2A93AE72B9A5A4A22087D120ACDC0FE8C35C0C8E65F0.

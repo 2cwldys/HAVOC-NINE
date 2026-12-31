@@ -36,6 +36,10 @@ bool H9Blade_Numbers(CBasePlayer* pPlayer, h9blade::Numbers& n); // false: the k
 int H9Blade_Wish(CBasePlayer* pPlayer);
 void H9Blade_Bot(CBasePlayer* pPlayer, const h9blade::State& s, h9blade::Input& in); // a bot's cuts and guards
 void H9Blade_Pay(CBasePlayer* pPlayer, int ev, bool charged);
+float H9Blade_Price(CBasePlayer* pPlayer, bool charged); // the stamina a cut that lands costs him
+void H9Blade_Late(const h9blade::State* cut, float lead); // for H9Blade_Hold, _HoldKnife and _PastKnife: the cut is this one, `lead` seconds after the picture he guards by (h9_meleelag.cpp); nullptr: the striker's own of now
+bool H9Blade_Rests(CBasePlayer* pPlayer); // the Duel mode, and he is in no duel that is being fought
 float H9Blade_ChargeLeast();
 float H9Blade_ChargeMost();
+bool H9Blade_InDuelMode(CBasePlayer* pPlayer); // the server plays the Duel mode (src/ts_duel.sma)
 void H9Blade_LogCut(CBasePlayer* pPlayer, const h9blade::State& s, int met, float dmg); // h9_blade_log

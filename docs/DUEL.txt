@@ -57,7 +57,7 @@ rows.
     Quick or held     a quick click does 0.15 times the katana's damage, a cut held 0.6 seconds 1.6 times, and in between it grows evenly.
     Held too long     after 1.5 seconds the cut gets weaker again and takes 15 stamina a second. A second later it is a quick cut. (h9_blade_tire)
     In a jump         every side works. A quick cut from above is The Specialists' own jump attack.
-    Backing up        a quick click with no side chosen is The Specialists' sweep behind you.
+    Backing up        a quick click with no side chosen is The Specialists' sweep behind you. It does as much damage as a cut held to the full.
     Crouched          The Specialists' low cut.
 
   Blocking
@@ -67,6 +67,9 @@ rows.
                       cut comes from: block to that side and it turns green. Only the one you fight is shown, and nothing while you watch.
                       With h9_blade_mirror 1 the opposite side does as well: up or down against a cut from above or below, left or right
                       against one from a side.
+    With a ping       what counts is what your own screen showed. A guard that was up on it before the blow landed stops the blow, and a
+                      perfect block is timed by it too. That goes for katanas, knives, punches and kicks, up to a delay of 0.3 seconds.
+    How far round     a guard covers everything in front of you, up to straight beside you. It stops nothing from behind.
     Perfect block     raise the guard on the right side within 0.2 seconds before the blow lands. It gives you stamina back. If the
                       attacker had no stamina left for that cut, it knocks the katana out of his hands.
     Thrown blades     a perfect block, facing it, strikes a thrown knife or katana down: it lies on the floor, and either of you can pick it up
@@ -129,6 +132,9 @@ rows.
   duel_bot_scores     (0)       1: duels with bots go on the scoreboard too. 0: only those between two players
   duel_powerups       (0)       1: players may use powerups and slow motion. Bots never do
   h9_blade_mirror     (0)       1: the opposite guard blocks too, perfect blocks included: up for down, left for right
+  h9_blade_arc_duel   (180)     degrees in front of you that a guard covers, half to each side. 180: up to straight beside you, never behind
+  h9_melee_unlag      (1)       blows and blocks go by the players' screens, whatever their ping. 2: on every map. 0: off
+  h9_melee_unlag_max  (0.3)     seconds of delay it makes up for at the most
   h9_blade_kill       (100)     stamina that a kill gives back. 0: none
   h9_blade_walk       (1)       stamina comes back faster at a walk, not at a run. 0: always 15 a second. 2: in every mode
   h9_duel_indicators  (1)       0: no arrows and no guard marks

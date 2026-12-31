@@ -1019,6 +1019,13 @@ add_executable(unlag_test EXCLUDE_FROM_ALL
 	../common/h9_unlag.h)
 set_target_properties(unlag_test PROPERTIES CXX_STANDARD 17)
 
+# A blow that waits for the one it is meant for (common/h9_meleelag.h).
+#   cmake --build <dir> --target meleelag_test --config Release, then run meleelag_test
+add_executable(meleelag_test EXCLUDE_FROM_ALL
+	tests/meleelag_test.cpp
+	../common/h9_meleelag.h)
+set_target_properties(meleelag_test PROPERTIES CXX_STANDARD 17)
+
 # How the army guns move in the hands (h9_gunmotion.h): the same at any frame rate, small, back to rest, all but still while aimed.
 #   cmake --build <dir> --target gunmotion_test --config Release, then run gunmotion_test
 add_executable(gunmotion_test EXCLUDE_FROM_ALL

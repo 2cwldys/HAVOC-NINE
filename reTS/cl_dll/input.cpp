@@ -917,9 +917,9 @@ void DLLEXPORT CL_CreateMove(float frametime, struct usercmd_s* cmd, int active)
 	cmd->buttons = CL_ButtonBits(true);
 	if ((in_speed.state & 1) != 0 && g_iAlive && H9Soldier_SprintKey())
 		cmd->buttons |= IN_RUN; // H9 Strategy: the sprint (pm_shared/h9_soldiermove.cpp)
-	if (H9Strategy_OnMap() && !H9Veh_InSeat())
+	if (!H9Veh_InSeat())
 	{
-		// H9 Strategy: the moment his last picture showed and how old its news were (common/h9_unlag.h)
+		// H9: the moment his last picture showed and how old its news were, for his shots on a Strategy map and for blows (common/h9_unlag.h, h9_meleelag.h)
 		cmd->impact_position[1] = h9unlag::ToCmd(gHUD.m_flTime);
 		if (cmd->impact_position[2] == 0)
 			cmd->impact_position[2] = h9unlag::NewsToCmd(gHUD.m_flTime - gHUD.m_flNews);

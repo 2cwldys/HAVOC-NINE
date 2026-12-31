@@ -11061,7 +11061,19 @@ st_side4_picture          ""         the same, side 4
                                       quick cut, and it costs h9_blade_cost_tire.
                                       0: it can be held for ever
  h9_blade_charge           1.6        times the katana's damage that one does
- h9_blade_arc              120        degrees in front of him a guard covers
+ h9_blade_arc              120        degrees in front of him a guard covers, half
+                                      of them to each side
+ h9_blade_arc_duel         180        the same in the Duel mode: 180 is everything
+                                      in front of him and nothing behind
+ h9_melee_unlag            1          1: in the Duel mode, 2: on every map, blows
+                                      with a katana, a knife, a fist or a foot go
+                                      by what the players' screens showed; 0: by
+                                      what the server has. A blow meets the other
+                                      where the striker saw him, and waits until
+                                      the other has seen it: a guard he had up by
+                                      then stops it
+ h9_melee_unlag_max        0.3        seconds of ping that are made up for at the
+                                      most, and the longest such a blow waits
  h9_blade_perfect          0.2        a guard raised no longer ago than this
                                       blocks for h9_blade_cost_perfect
  h9_blade_mirror           0          1: in the Duel mode the opposite guard blocks
@@ -11156,8 +11168,8 @@ st_side4_picture          ""         the same, side 4
  until one falls.
 
  The menu key (M, arp_menu)           hides and shows the menu, and closes the scoreboard. While the
-                                      menu is open the left wrist is up, for the others in the group
-                                      room too
+                                      menu is open the left wrist is up, in a duel too, for who sees
+                                      you as well; a cut or a guard takes it down
  1, 2, 3, 4, 0                        begin a duel, watch one, into the group room or out of it, how
                                       you aim cuts and guards and what is shown of them, hide.
                                       In a duel 1, 2 and 3 are grey until it is over

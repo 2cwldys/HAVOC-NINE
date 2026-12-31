@@ -144,6 +144,8 @@ public:
 	};
 	KatanaSwing KatanaStance(bool back);         // back: moving backward counts
 	int KatanaStrike(TraceResult &tr, float dmg); // server: 0 nobody there, 1 struck, 2 held off
+	void KatanaHits(CBaseEntity *pEnt, float dmg, TraceResult &tr, const Vector &dir); // server: H9, at once or when he has seen it (h9_meleelag.cpp)
+	void KnifeHits(CBaseEntity *pEnt, float dmg, TraceResult &tr, const Vector &dir);
 	// H9: the katana's directional fight (common/h9_blade.h, h9_blade.cpp): one command of it. False: the katana is TS's own
 	bool BladeFrame();
 	void BladeLand(const h9blade::State &s);

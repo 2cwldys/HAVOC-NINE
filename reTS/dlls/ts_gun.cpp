@@ -57,6 +57,10 @@ bool H9SentryKit_Think(CTSGun *gun); // h9_sentrykit.cpp
 #include "game.h"         // friendlyfire
 #include "gamerules.h"
 #include "h9_blade_srv.h"
+#ifndef CLIENT_DLL
+#include "h9_unlag.h"
+#include "h9_meleelag.h"
+#endif
 #endif
 #include "h9_parachute.h" // H9 Strategy: a gun fired under a parachute (both libraries have H9Para_Spread)
 #include "../common/h9_soldier.h" // h9move::kRaise
@@ -1830,7 +1834,10 @@ void CTSGun::KnifeFire()
 		Vector vecSrc = m_pPlayer->GetGunPosition();
 		Vector vecEnd = vecSrc + gpGlobals->v_forward * 35.0f; // slash reach 35, hull-3 sweep
 		TraceResult tr;
-		m_pPlayer->CheckHull(vecSrc, vecEnd, tr, 3);
+		{
+			H9Unlag back(m_pPlayer, vecSrc, vecEnd, true); // H9: the others where he saw them, for the trace alone
+			m_pPlayer->CheckHull(vecSrc, vecEnd, tr, 3);
+		}
 		if (tr.pHit == nullptr || tr.pHit->v.takedamage == DAMAGE_NO)
 			H9Gore_Line(vecSrc, vecSrc + gpGlobals->v_forward * 70.0f, ppev, dmg, DMG_SLASH); // H9: at a body on the ground
 
@@ -1844,19 +1851,9 @@ void CTSGun::KnifeFire()
 			{
 				// world/props take NO slash damage — only living, drawn victims resolve.
 				whiff = false;
-				if (!VictimKnifeHold(m_pPlayer, pEnt, dmg))
-				{
-					ClearMultiDamage();
-					pEnt->TraceAttack(ppev, dmg, gpGlobals->v_forward, &tr, DMG_SLASH | DMG_NEVERGIB); // 0x1004
-					ApplyMultiDamage(ppev, ppev);
-					if (pEnt->IsPlayer())
-					{
-						it.bloody = 1; // item+0x8 — bloody knife (rides knife.sc as iparam2)
-						pev->body = 1; // bloody w_/p_ submodel
-						EMIT_SOUND_DYN(ENT(pEnt->pev), CHAN_BODY, "weapons/knife/knife_hitbody.wav",
-							VOL_NORM, 0.8f, 0, 95 + RANDOM_LONG(0, 31)); // from the VICTIM's edict
-					}
-				}
+				H9Blow blow = {H9Blow::KNIFE, dmg, gpGlobals->v_forward};
+				if (!VictimKnifeHold(m_pPlayer, pEnt, dmg) && !H9MeleeLag_Waits(m_pPlayer, pEnt, blow, tr)) // H9: until he has seen it
+					KnifeHits(pEnt, dmg, tr, gpGlobals->v_forward);
 			}
 		}
 		if (whiff)
@@ -2560,6 +2557,7 @@ void CTSGun::GrenadeIdle(int fForce)
 // plays hit-body.wav on the VICTIM; a miss arms the whiff-lunge (0.25s window, SIGNED force, type 2).
 // katana.sc plays EVERY swing (FEV_NOTHOST, iparam1=vmAnim, iparam2=bloody) — the whoosh/viewmodel
 // presentation is CLIENT-side; the server emits no swing sound and sends no SendWeaponAnim.
+static const float KATANA_SLASH = 45.0f; // TS's damage of a slash on the ground
 CTSGun::KatanaSwing CTSGun::KatanaStance(bool back)
 {
 	entvars_t *ppev = m_pPlayer->pev;
@@ -2600,7 +2598,7 @@ CTSGun::KatanaSwing CTSGun::KatanaStance(bool back)
 	}
 	else if (onGround)
 	{
-		reach = 50; dmg = 45.0f; delay = 0.7f;
+		reach = 50; dmg = KATANA_SLASH; delay = 0.7f;
 		// alternate the two normal slashes without repeating (this+0xa04 cycle 1<->2).
 		if (m_lastMeleeAnim != 1 && m_lastMeleeAnim != 2)
 			m_lastMeleeAnim = RANDOM_LONG(1, 2);
@@ -2669,6 +2667,43 @@ void CTSGun::KatanaFire()
 	m_pPlayer->m_flLastMeleeRate = delay; // player+0x4f8
 }
 
+#ifndef CLIENT_DLL
+// What the blade does to somebody nothing kept it from
+void CTSGun::KatanaHits(CBaseEntity *pEnt, float dmg, TraceResult &tr, const Vector &dir)
+{
+	entvars_t *ppev = m_pPlayer->pev;
+	if (pEnt->IsPlayer())
+		dmg = H9Blade_PastKnife((CBasePlayer *)pEnt, m_pPlayer, dmg); // H9
+	ClearMultiDamage();
+	pEnt->TraceAttack(ppev, fabsf(dmg), dir, &tr, DMG_CLUB | DMG_NEVERGIB);
+	ApplyMultiDamage(ppev, ppev);
+	if (pEnt->IsPlayer())
+	{
+		m_items[m_weaponType].bloody = 1; // item+0x8: bloody blade (rides the event as iparam2)
+		pev->body = 1;   // bloody katana w_/p_ submodel
+		EMIT_SOUND_DYN(ENT(pEnt->pev), CHAN_BODY, "weapons/katana/hit-body.wav",
+			VOL_NORM, 0.8f, 0, 95 + RANDOM_LONG(0, 31)); // from the VICTIM's edict
+		H9Blade_Struck((CBasePlayer *)pEnt); // H9: who has no stamina left loses his katana to it
+	}
+}
+
+// And a knife's slash
+void CTSGun::KnifeHits(CBaseEntity *pEnt, float dmg, TraceResult &tr, const Vector &dir)
+{
+	entvars_t *ppev = m_pPlayer->pev;
+	ClearMultiDamage();
+	pEnt->TraceAttack(ppev, dmg, dir, &tr, DMG_SLASH | DMG_NEVERGIB); // 0x1004
+	ApplyMultiDamage(ppev, ppev);
+	if (pEnt->IsPlayer())
+	{
+		m_items[m_weaponType].bloody = 1; // item+0x8: bloody knife (rides knife.sc as iparam2)
+		pev->body = 1; // bloody w_/p_ submodel
+		EMIT_SOUND_DYN(ENT(pEnt->pev), CHAN_BODY, "weapons/knife/knife_hitbody.wav",
+			VOL_NORM, 0.8f, 0, 95 + RANDOM_LONG(0, 31)); // from the VICTIM's edict
+	}
+}
+#endif
+
 // What the blade does to whom the trace found (gpGlobals->v_forward is the aim)
 int CTSGun::KatanaStrike(TraceResult &tr, float dmg)
 {
@@ -2684,19 +2719,9 @@ int CTSGun::KatanaStrike(TraceResult &tr, float dmg)
 		{
 			if (VictimKatanaHold(m_pPlayer, pEnt, dmg))
 				return 2;
-			if (pEnt->IsPlayer())
-				dmg = H9Blade_PastKnife((CBasePlayer *)pEnt, m_pPlayer, dmg); // H9
-			ClearMultiDamage();
-			pEnt->TraceAttack(ppev, fabsf(dmg), gpGlobals->v_forward, &tr, DMG_CLUB | DMG_NEVERGIB);
-			ApplyMultiDamage(ppev, ppev);
-			if (pEnt->IsPlayer())
-			{
-				it.bloody = 1;   // item+0x8 — bloody blade (rides the event as iparam2)
-				pev->body = 1;   // bloody katana w_/p_ submodel
-				EMIT_SOUND_DYN(ENT(pEnt->pev), CHAN_BODY, "weapons/katana/hit-body.wav",
-					VOL_NORM, 0.8f, 0, 95 + RANDOM_LONG(0, 31)); // from the VICTIM's edict
-				H9Blade_Struck((CBasePlayer *)pEnt); // H9: who has no stamina left loses his katana to it
-			}
+			H9Blow blow = {H9Blow::KATANA, dmg, gpGlobals->v_forward};
+			if (!H9MeleeLag_Waits(m_pPlayer, pEnt, blow, tr)) // H9: until he has seen it land
+				KatanaHits(pEnt, dmg, tr, gpGlobals->v_forward);
 			return 1;
 		}
 	}
@@ -2714,10 +2739,22 @@ void CTSGun::BladeLand(const h9blade::State &s)
 {
 #ifndef CLIENT_DLL
 	entvars_t *ppev = m_pPlayer->pev;
-	const float dmg = m_bladeDamage * h9blade::DamageScale(s, H9Blade_ChargeLeast(), H9Blade_ChargeMost()) * m_pPlayer->GetMeleeMultiplier();
+	h9blade::State hard = s;
+	float base = m_bladeDamage;
+	if (base < 0 && H9Blade_InDuelMode(m_pPlayer)) // the sweep behind him, a quick cut always: in the Duel mode as hard as a slash held to the full
+	{
+		base = -KATANA_SLASH;
+		hard.charged = true;
+		hard.charge = 100;
+	}
+	const float dmg = base * h9blade::DamageScale(hard, H9Blade_ChargeLeast(), H9Blade_ChargeMost()) * m_pPlayer->GetMeleeMultiplier();
 	const Vector vecSrc = m_pPlayer->GetGunPosition();
 	TraceResult tr;
 	bool found = false;
+	UTIL_MakeVectors(ppev->v_angle);
+	const Vector ahead = gpGlobals->v_forward;
+	{
+	H9Unlag back(m_pPlayer, vecSrc, vecSrc + ahead * (dmg < 0 ? -(float)m_bladeReach : (float)m_bladeReach), true); // the others where he saw them, for the traces alone
 	for (int i = 0; dmg > 0 && i < h9blade::ARC && !found; i++)
 	{
 		float yaw, pitch;
@@ -2731,14 +2768,15 @@ void CTSGun::BladeLand(const h9blade::State &s)
 		// a mate beside the enemy does not stop the blade
 		found = !(pEnt->IsPlayer() && friendlyfire.value == 0.0f && g_pGameRules->PlayerRelationship(m_pPlayer, pEnt) == GR_TEAMMATE);
 	}
-	UTIL_MakeVectors(ppev->v_angle);
 	if (!found)
-	{
-		m_pPlayer->CheckHull(vecSrc, vecSrc + gpGlobals->v_forward * (dmg < 0 ? -(float)m_bladeReach : (float)m_bladeReach), tr, dmg < 0 ? 1 : 3);
-		if (dmg > 0 && (tr.pHit == nullptr || tr.pHit->v.takedamage == DAMAGE_NO))
-			H9Gore_Line(vecSrc, vecSrc + gpGlobals->v_forward * 80.0f, ppev, dmg, DMG_SLASH);
+		m_pPlayer->CheckHull(vecSrc, vecSrc + ahead * (dmg < 0 ? -(float)m_bladeReach : (float)m_bladeReach), tr, dmg < 0 ? 1 : 3);
 	}
+	UTIL_MakeVectors(ppev->v_angle);
+	if (!found && dmg > 0 && (tr.pHit == nullptr || tr.pHit->v.takedamage == DAMAGE_NO))
+		H9Gore_Line(vecSrc, vecSrc + gpGlobals->v_forward * 80.0f, ppev, dmg, DMG_SLASH);
 	const int met = KatanaStrike(tr, dmg);
+	if (met == 0 && hard.charged && !s.charged) // a sweep that missed carries him no further than before
+		m_pPlayer->m_flWhiffLungeForce = m_bladeDamage * h9blade::DamageScale(s, H9Blade_ChargeLeast(), H9Blade_ChargeMost()) * m_pPlayer->GetMeleeMultiplier();
 	H9Blade_LogCut(m_pPlayer, s, met, dmg);
 	if (met != 2) // a cut that was held off has another price
 		H9Blade_Pay(m_pPlayer, h9blade::EVENT_LAND, s.charged);

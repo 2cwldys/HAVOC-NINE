@@ -418,7 +418,8 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_arp_radar_size` | `20` | its size, in percent of the screen's height (20). | client library |
 | `h9_attach_answer` | (empty) | The game library's answer to h9_attach (the held weapon's attachments), read by the plugin h9_attachments: ok and the weapon's attachments, or why not (off, noplayer, dead, nogun, busy). | server library |
 | `h9_blade` | `1` | 1: the katana cuts and guards in four directions (left, right, overhead, thrust), in every mode, Roleplay and Adventure too, and the knives guard in | server library |
-| `h9_blade_arc` | `120` | degrees in front of him a guard covers | server library |
+| `h9_blade_arc` | `120` | degrees in front of him a guard covers, half of them to each side | server library |
+| `h9_blade_arc_duel` | `180` | the same in the Duel mode: 180 is everything in front of him and nothing behind | server library |
 | `h9_blade_bot_catch` | `50` | percent of the blades thrown at a bot that it tries to strike down. | server library |
 | `h9_blade_bot_parry` | `50` | percent of the blades raised at a bot that it guards against on the right side, when it guards | server library |
 | `h9_blade_bot_throw` | `4` | percent a second that a bot in a sword fight throws its blade at an enemy 160 to 500 units off: its guard goes up first. | server library |
@@ -513,6 +514,8 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_mechrocket_spread` | `2.5` | degrees the rockets after the first may stray from the aim (0 to 15); the first goes straight, so a salvo of one is exact | server library |
 | `h9_mechrocket_stagger` | `0.12` | seconds between two rockets of a salvo (0.03 to 1). | server library |
 | `h9_medpack` | `1` | the same for Strategy's medpack (weapon 49): h9_st_ maps only; st_loadout gives it to every Medic (st_medpack_weapon). | server library |
+| `h9_melee_unlag` | `1` | 1: in the Duel mode, 2: on every map, blows with a katana, a knife, a fist or a foot go by what the players' screens showed; 0: by what the server has. | server library |
+| `h9_melee_unlag_max` | `0.3` | seconds of ping that are made up for at the most, and the longest such a blow waits | server library |
 | `h9_mg42` | `1` | the same for the red laser MG42 (weapon 42) | server library |
 | `h9_mininglaser` | `1` | the same for the mining laser (weapon 45), the tool that breaks crystals. | server library |
 | `h9_ppsh41` | `1` | present and 1 when the game library has the PPSh-41 (weapon 39), so a plugin can give a library without it another gun. | server library |

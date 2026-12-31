@@ -120,6 +120,7 @@ static void Guards()
 		{
 			const float a = (yaw + off) * 0.017453293f;
 			CHECK(InFront((float)yaw, cosf(a) * 50, sinf(a) * 50, 120.0f) == (abs(off) <= 60));
+			CHECK(InFront((float)yaw, cosf(a) * 50, sinf(a) * 50, 180.0f) == (abs(off) <= 90)); // h9_blade_arc_duel
 		}
 }
 

@@ -2110,3 +2110,13 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    gamerules.cpp: single-player rules set the weapon categories too, so the buy menu has its guns and weaponrestriction works there.
    BUILT 2026-12-30 (1753088 bytes): mp.dll SHA256
    0D1A3CD3EEECABE545A83323D61A50F3527227E7FF3FDF482A48B6FB31E0D6EC.
+
+202. Duel: the sweep behind him does the damage of a full cut (2026-12-30)
+   ts_gun.cpp BladeLand: The Specialists' sweep (backing up, a quick click) was a quick cut, 0.15 times 75. In the Duel mode it is a slash held to
+   the full, h9_blade_charge times 45. Its price, its reach and how far a miss carries him are as they were; so are the other modes.
+   h9_meleelag.cpp, common/h9_meleelag.h: h9_melee_unlag 1 (the Duel mode; 2 every map; 0 off), h9_melee_unlag_max 0.3. Katana, knife, punch and
+   kick meet a player where the striker's picture had him (h9_unlag.cpp), and one nothing stopped waits until the other's picture has shown it: a
+   guard or a cut of his that was in it first counts, and how old a guard is goes by his picture. Who strikes while a blow waits for him takes it first.
+   h9_blade_arc_duel (180): in that mode a guard reaches up to straight beside him, h9_blade_arc (120) everywhere else.
+   BUILT 2026-12-30 (1760768 bytes): mp.dll SHA256
+   06ABB2BF04F57DE38022C7DC753EE29F4D346EA1F8183195FBC5E54C7DE22B7B.
