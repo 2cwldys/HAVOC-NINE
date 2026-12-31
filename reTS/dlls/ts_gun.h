@@ -153,6 +153,7 @@ public:
 	void SetBlade(const h9blade::State &s) { h9blade::Pack(s, m_chargeReady, m_fInAttack, m_fireState, m_flStartThrow); }
 	int m_bladeReach = 0; // of the cut on its way (server)
 	float m_bladeDamage = 0;
+	bool BladeSweeps() const { return m_bladeDamage < 0; } // it is the sweep behind him
 	void KatanaThrow();                          // @KatanaThrow__6CTSGun @0x73b68 — right-click HURLS the katana
 	bool AkimboFire(const s_weapon_info *wi);    // dual-wield fire-types (4/5); false = dry (Fire skips the anim)
 	void SwitchFireMode();                       // cycle the held weapon's fire-mode

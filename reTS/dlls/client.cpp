@@ -1119,6 +1119,7 @@ void StartFrame()
 	H9CtxAnim_Frame();
 	H9Shielding_Frame();
 	H9TowerMan_Frame(); // H9 Strategy: the men at the MG Towers' guns (h9_towerman.cpp)
+	H9Instance_Frame(); // H9: where everybody really stands
 	H9MeleeLag_Frame(); // H9: blows that wait for whom they are meant for (h9_meleelag.cpp)
 	H9Unlag_Frame(); // H9 Strategy: where everybody is, for a person's shots
 	H9Gore_Frame(); // H9: whether the games show ragdolls (h9_gore.cpp, h9_ragdoll)

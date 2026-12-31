@@ -31,6 +31,35 @@ static edict_t* s_player; // whose command runs
 static bool s_passes[MAX_PLAYERS + 1];
 static int s_solid[MAX_PLAYERS + 1]; // the others' solid, while the command of one who passes through them runs
 static bool s_through;
+static Vector s_stands[MAX_PLAYERS + 1]; // where each player really is: while a command runs the engine has the others where its player saw them (sv_unlag)
+
+static void Stands(const edict_t* e)
+{
+	const int i = ENTINDEX(const_cast<edict_t*>(e));
+	if (i >= 1 && i <= MAX_PLAYERS)
+		s_stands[i] = e->v.origin;
+}
+
+// StartFrame: nobody's command runs
+void H9Instance_Frame()
+{
+	for (int i = 1; i <= gpGlobals->maxClients && i <= MAX_PLAYERS; i++)
+	{
+		const edict_t* e = INDEXENT(i);
+		if (e != nullptr && 0 == e->free)
+			Stands(e);
+	}
+}
+
+// The two stand in each other, by where they really are. Side by side, or one on the other's head, is not in each other
+static bool Inside(const edict_t* e, const edict_t* player)
+{
+	const Vector d = s_stands[ENTINDEX(const_cast<edict_t*>(e))] - player->v.origin;
+	for (int i = 0; i < 3; i++)
+		if (d[i] + e->v.mins[i] > player->v.maxs[i] - 0.1f || d[i] + e->v.maxs[i] < player->v.mins[i] + 0.1f)
+			return false;
+	return true;
+}
 
 bool H9Instance_Apart(const entvars_t* a, const entvars_t* b)
 {
@@ -54,6 +83,8 @@ H9Actor::~H9Actor()
 
 void H9Instance_Acts(const edict_t* player)
 {
+	if (player == nullptr && s_player != nullptr) // his command is over
+		Stands(s_player);
 	s_group = player != nullptr ? player->v.groupinfo : 0;
 	s_player = const_cast<edict_t*>(player);
 
@@ -91,8 +122,7 @@ void H9Instance_Acts(const edict_t* player)
 		if (e == nullptr || 0 != e->free || e->v.solid == SOLID_NOT || (e->v.groupinfo & s_group) == 0)
 			continue;
 		// and where the instances put two on one spot, they can walk out of each other
-		if (!s_passes[me] && (fabs(e->v.origin.x - player->v.origin.x) >= 32.0f || fabs(e->v.origin.y - player->v.origin.y) >= 32.0f ||
-			fabs(e->v.origin.z - player->v.origin.z) >= 72.0f))
+		if (!s_passes[me] && !Inside(e, player))
 			continue;
 		s_solid[i] = e->v.solid;
 		e->v.solid = SOLID_NOT;

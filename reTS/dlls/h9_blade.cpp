@@ -38,7 +38,7 @@ static cvar_t h9_blade_quick_damage = {"h9_blade_quick_damage", "0.15"}; // time
 static cvar_t h9_blade_charge = {"h9_blade_charge", "1.6"};           // times the katana's damage at full charge
 static cvar_t h9_blade_arc = {"h9_blade_arc", "120"};                 // degrees a guard covers
 static cvar_t h9_blade_arc_duel = {"h9_blade_arc_duel", "180"};       // the same in the Duel mode: all that is in front of him, and nothing behind
-static cvar_t h9_blade_perfect = {"h9_blade_perfect", "0.2"};         // a guard not older than this blocks for h9_blade_cost_perfect
+static cvar_t h9_blade_perfect = {"h9_blade_perfect", "0.25"};        // a guard not older than this blocks for h9_blade_cost_perfect
 static cvar_t h9_blade_mirror = {"h9_blade_mirror", "0"};             // 1: in the Duel mode a guard on the opposite side blocks as well, just in time too: up for down, left for right
 static cvar_t h9_blade_cost_quick = {"h9_blade_cost_quick", "8"};     // stamina (of 100): a quick cut
 static cvar_t h9_blade_cost_charged = {"h9_blade_cost_charged", "15"};
@@ -58,16 +58,19 @@ static cvar_t h9_blade_walk = {"h9_blade_walk", "1"};                // whoever 
 static cvar_t h9_blade_refill_walk = {"h9_blade_refill_walk", "2"};  // times the usual 15 a second while he walks or stands
 static cvar_t h9_blade_refill_run = {"h9_blade_refill_run", "0"};    // and while he runs
 static cvar_t h9_blade_kick_wait = {"h9_blade_kick_wait", "3"};      // seconds from one jump kick with a blade in the hands to the next; 0: TS's own 0.7
-static cvar_t h9_blade_bot_parry = {"h9_blade_bot_parry", "50"};      // percent of the raised blades a bot guards against on the right side
+static cvar_t h9_blade_bot_parry = {"h9_blade_bot_parry", "65"};      // percent of the raised blades a bot guards against on the right side
 static cvar_t h9_blade_bot_throw = {"h9_blade_bot_throw", "4"};        // percent a second that a bot throws its blade at an enemy 160 to 500 units off
 static cvar_t h9_blade_bot_catch = {"h9_blade_bot_catch", "50"};      // percent of the blades thrown at a bot that it strikes down
 static cvar_t h9_blade_bot_windup = {"h9_blade_bot_windup", "0.3"};   // seconds a bot's blade is up at the least before it cuts: long enough to see its side
+static cvar_t h9_blade_bot_quick = {"h9_blade_bot_quick", "30"};      // percent of a bot's cuts that are quick ones, let go as soon as they are up
+static cvar_t h9_blade_bot_feint = {"h9_blade_bot_feint", "20"};      // and those it only shows: its guard goes up in their place, and it cuts from another side
+static cvar_t h9_blade_bot_perfect = {"h9_blade_bot_perfect", "30"};  // percent of its guards that it holds back until the cut comes down: just in time
 static cvar_t h9_duel_indicators = {"h9_duel_indicators", "1"};       // 0: no player's game shows the directions of cuts and guards, his own or an enemy's
 static cvar_t h9_blade_log = {"h9_blade_log", "0"};                   // 1: every cut, block, clash and disarm in the console
 
 static cvar_t* const s_cvars[] = {&h9_blade, &h9_blade_mirror, &h9_blade_kill, &h9_blade_tire, &h9_blade_cost_tire, &h9_blade_walk, &h9_blade_refill_walk, &h9_blade_refill_run, &h9_blade_kick_wait, &h9_blade_bot_throw, &h9_blade_bot_catch, &h9_blade_strike, &h9_blade_quick, &h9_blade_full, &h9_blade_quick_damage, &h9_duel_indicators, &h9_blade_charge, &h9_blade_arc, &h9_blade_arc_duel, &h9_blade_perfect,
 	&h9_blade_cost_quick, &h9_blade_cost_charged, &h9_blade_cost_guard, &h9_blade_cost_hold, &h9_blade_cost_feint, &h9_blade_cost_block,
-	&h9_blade_cost_block_charged, &h9_blade_cost_perfect, &h9_blade_cost_auto, &h9_blade_cost_blocked, &h9_blade_cost_clash, &h9_blade_rest, &h9_blade_bot_parry, &h9_blade_bot_windup, &h9_blade_log};
+	&h9_blade_cost_block_charged, &h9_blade_cost_perfect, &h9_blade_cost_auto, &h9_blade_cost_blocked, &h9_blade_cost_clash, &h9_blade_rest, &h9_blade_bot_parry, &h9_blade_bot_windup, &h9_blade_bot_quick, &h9_blade_bot_feint, &h9_blade_bot_perfect, &h9_blade_log};
 
 static const int MAX_SLOT = 128;
 static const float SPENT_UNTIL = 20.0f; // stamina at which he has his grip back
@@ -84,13 +87,14 @@ struct Slot
 	float send;
 	float kick;    // game time from which he may jump kick again
 	float heavy;   // times the stamina all of it costs him, by the weapon he holds as the katana (Adventure); 0 is 1
-	bool ran;      // he ran when the bar was last told
+	int ran;       // how he moved when the bar was last told: 1 he ran, 2 he backed up
 	char told[40]; // the physinfo key's value
 	// a bot
 	float hold;    // how long it holds this cut
 	int threat;    // whose raised blade it answers, and how
 	int answer;    // the guard's direction, DIR_NONE for no answer
 	float answerIn;
+	bool waits;    // not before the cut comes down: the guard is a perfect one then
 	int foe;       // the swordsman it walks up to, 0 none
 	float foeAt;   // how far off he is
 	int mood;      // its feet: MOOD_*
@@ -102,9 +106,16 @@ struct Slot
 	bool strolls;
 	float tossIn;  // seconds until it thinks of throwing again
 	float toss;    // seconds left of a throw it has begun
+	int plan;      // its next cut: PLAN_*
+	bool shows;    // the one that is up now is a feint
+	bool feinted;  // the last one was only shown,
+	int shown;     // from this side
+	float feint;   // seconds its guard stays up after it
 	int flying;    // the thrown blade it has made up its mind about
 	bool catches;
 };
+
+enum { PLAN_NONE, PLAN_FULL, PLAN_QUICK, PLAN_FEINT }; // a bot's cut: held, let go at once, or only shown
 
 // A bot's feet in a sword fight
 enum
@@ -457,7 +468,7 @@ static void BotFeet(CBasePlayer* p, usercmd_s* cmd)
 		if (faces && dist < 64.0f && RANDOM_LONG(0, 5) == 0)
 			cmd->buttons |= RANDOM_LONG(0, 2) != 0 ? IN_ATTACK : IN_ATTACK2;
 	}
-	else if (faces && t.mood == MOOD_PRESS && dist < (knife ? FEET_CUT : FEET_CUT + 45.0f) && !tired)
+	else if (faces && t.mood == MOOD_PRESS && dist < (knife || t.plan == PLAN_QUICK ? FEET_CUT : FEET_CUT + 45.0f) && !tired) // (a quick one has no time to walk up)
 		cmd->buttons |= IN_ATTACK;
 }
 
@@ -623,6 +634,13 @@ void H9Blade_Pay(CBasePlayer* pPlayer, int ev, bool charged)
 	}
 }
 
+// his speed the way he looks, along the floor
+static float Ahead(CBasePlayer* p)
+{
+	const float yaw = p->pev->v_angle.y * (float)(M_PI / 180.0);
+	return p->pev->velocity.x * cosf(yaw) + p->pev->velocity.y * sinf(yaw);
+}
+
 bool H9Blade_Stamina(CBasePlayer* p, float dt)
 {
 	Slot& t = Of(p);
@@ -687,7 +705,8 @@ bool H9Blade_Stamina(CBasePlayer* p, float dt)
 		p->UpdateMeleeBar(0.0f); // from here his game refills it as this one does
 	}
 	// from a walk to a run or back: his game reckons with his own speed, and is told where the bar stands
-	const bool runs = Running(p->pev->velocity.Length2D(), p->pev->maxspeed);
+	const float speed = p->pev->velocity.Length2D();
+	const int runs = (Running(speed, p->pev->maxspeed) ? 1 : 0) | (Backing(Ahead(p), speed) ? 2 : 0);
 	t.send -= dt;
 	if (runs != t.ran && t.send <= 0.0f && p->m_flMeleeBar >= 0.01f && p->m_flMeleeBar < 100.0f)
 	{
@@ -701,7 +720,7 @@ bool H9Blade_Stamina(CBasePlayer* p, float dt)
 float H9Blade_Refill(CBasePlayer* p)
 {
 	Numbers n;
-	return Gun(p) != nullptr && H9Blade_Numbers(p, n) ? Refill(n, p->pev->velocity.Length2D(), p->pev->maxspeed) : 1.0f;
+	return Gun(p) != nullptr && H9Blade_Numbers(p, n) ? Refill(n, p->pev->velocity.Length2D(), p->pev->maxspeed, Ahead(p)) : 1.0f;
 }
 
 // ---- a blow and who stops it ---------------------------------------------------------------------------------------------------
@@ -773,7 +792,7 @@ float H9Blade_PastKnife(CBasePlayer* pVictim, CBaseEntity* pStriker, float damag
 	if (!OnGuard(pVictim, g) || !Small(g->m_weaponType) || !Covers(pVictim, pStriker))
 		return damage;
 	CTSGun* a = pStriker->IsPlayer() ? Katana((CBasePlayer*)pStriker) : nullptr;
-	if (a != nullptr && !GuardStops(g->Blade().dir, CutOf(a).dir, Either(pVictim)))
+	if (a != nullptr && !GuardStops(g->Blade().dir, CutOf(a).dir, Either(pVictim)) && !(a->BladeSweeps() && SweepStops(g->Blade().dir)))
 		return damage;
 	const float his = get_weapon_info(TSW_KATANA)->flDamage > 0.0f ? get_weapon_info(TSW_KATANA)->flDamage : 45.0f;
 	const float left = damage * V_min(V_max(1.0f - get_weapon_info((tsweapon_t)g->m_weaponType)->flDamage / his, 0.25f), 0.9f);
@@ -855,7 +874,7 @@ bool H9Blade_Hold(CBasePlayer* pAttacker, CBasePlayer* pVictim)
 		}
 		return true;
 	}
-	if (!OnGuard(pVictim, v) || Small(v->m_weaponType) || !Covers(pVictim, pAttacker) || !GuardStops(his.dir, mine.dir, Either(pVictim)))
+	if (!OnGuard(pVictim, v) || Small(v->m_weaponType) || !Covers(pVictim, pAttacker) || !(GuardStops(his.dir, mine.dir, Either(pVictim)) || (a->BladeSweeps() && SweepStops(his.dir))))
 		return false; // a knife only takes its share off it: H9Blade_PastKnife
 	Blocked(pAttacker, a, pVictim, v, mine.charged);
 	return true;
@@ -999,16 +1018,62 @@ void H9Blade_Bot(CBasePlayer* p, const State& s, Input& in)
 		}
 	}
 
+	// the guard that took a feint's place, for a moment
+	if (t.feint > 0.0f)
+	{
+		t.feint = s.phase == PHASE_GUARD ? t.feint - in.dt : 0.0f;
+		if (t.feint > 0.0f)
+		{
+			in.attack = false;
+			in.guard = true;
+			return;
+		}
+	}
+	if (t.plan == PLAN_NONE)
+	{
+		// never two feints in a row, and after one more often a quick cut
+		const int dice = RANDOM_LONG(0, 99), feints = t.feinted ? 0 : (int)h9_blade_bot_feint.value, quick = (int)h9_blade_bot_quick.value * (t.feinted ? 2 : 1);
+		t.plan = dice < feints ? PLAN_FEINT : (dice < feints + quick ? PLAN_QUICK : PLAN_FULL);
+	}
 	if (s.phase != PHASE_CHARGE)
 		t.hold = -1.0f;
 	else if (t.hold < 0.0f)
-		t.hold = V_max(h9_blade_bot_windup.value, 0.05f) + (RANDOM_LONG(0, 1) != 0 ? RANDOM_FLOAT(0.0f, 0.1f) : RANDOM_FLOAT(0.15f, 0.6f));
+	{
+		if (t.plan == PLAN_FEINT && (t.foe == 0 || p->m_flMeleeBar < 45.0f))
+			t.plan = PLAN_FULL;
+		if (t.plan == PLAN_QUICK)
+			t.hold = h9_blade_quick.value * RANDOM_FLOAT(0.3f, 0.85f);
+		else
+			t.hold = V_max(h9_blade_bot_windup.value, 0.05f) + (t.plan == PLAN_FEINT || RANDOM_LONG(0, 1) != 0 ? RANDOM_FLOAT(0.0f, 0.1f) : RANDOM_FLOAT(0.15f, 0.6f));
+		Log(UTIL_VarArgs("blade: %s raises a %s\n", STRING(p->pev->netname), t.plan == PLAN_QUICK ? "quick cut" : (t.plan == PLAN_FEINT ? "feint" : "cut")));
+		t.shows = t.plan == PLAN_FEINT;
+		t.plan = PLAN_NONE;
+		t.feinted = false;
+	}
 	if (s.phase == PHASE_CHARGE)
+	{
 		in.attack = s.t < t.hold || (t.foe != 0 && t.foeAt > FEET_CUT && s.t < 1.2f); // not let go before he is in reach
+		if (t.shows && !in.attack)
+		{
+			t.shows = false;
+			t.feinted = true;
+			t.shown = s.dir;
+			t.feint = RANDOM_FLOAT(0.1f, 0.22f);
+			t.mood = MOOD_PRESS; // and the real one after it
+			t.moodFor = 1.2f;
+			in.attack = in.guard = true;
+			return;
+		}
+	}
 	else if (s.phase == PHASE_IDLE)
+	{
 		in.wish = RANDOM_LONG(DIR_LEFT, DIR_THRUST);
+		if (t.feinted && in.wish == t.shown)
+			in.wish = Opposite(t.shown);
+	}
 
 	int from = 0, dir = DIR_NONE;
+	bool falls = false; // the cut is on its way
 	float best = BOT_SEES;
 	for (int i = 1; i <= gpGlobals->maxClients; i++)
 	{
@@ -1027,20 +1092,29 @@ void H9Blade_Bot(CBasePlayer* p, const State& s, Input& in)
 		best = d;
 		from = stabs ? i + 100 * (1 + (int)(gpGlobals->time * 1.3f) % 1000) : i; // a knife has no raised blade to wait for: it thinks again now and then
 		dir = stabs ? (int)DIR_LEFT : (int)g->Blade().dir;
+		falls = stabs || g->Blade().phase == PHASE_STRIKE;
 	}
 	if (from != t.threat)
 	{
 		t.threat = from;
 		t.answer = DIR_NONE;
-		if (from != 0 && s.phase != PHASE_STRIKE && RANDOM_LONG(0, 99) < (from >= 100 ? 40 : 75) && p->m_flMeleeBar > 25.0f)
+		if (from != 0 && s.phase != PHASE_STRIKE && RANDOM_LONG(0, 99) < (from >= 100 ? 40 : 85) && p->m_flMeleeBar > 25.0f)
 		{
 			t.answer = RANDOM_LONG(0, 99) < (int)h9_blade_bot_parry.value ? Mirror(dir) : RANDOM_LONG(DIR_LEFT, DIR_THRUST);
 			t.answerIn = RANDOM_FLOAT(0.12f, 0.3f);
+			t.waits = from < 100 && RANDOM_LONG(0, 99) < (int)h9_blade_bot_perfect.value;
 		}
 	}
 	if (from == 0 || t.answer == DIR_NONE)
 		return;
 	t.answerIn -= in.dt;
+	if (t.waits)
+	{
+		if (!falls)
+			return;
+		t.waits = false;
+		t.answerIn = RANDOM_FLOAT(0.01f, 0.07f); // h9_blade_strike's 0.15 is what it has
+	}
 	if (t.answerIn > 0.0f)
 		return;
 	in.guard = true;

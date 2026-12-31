@@ -421,7 +421,10 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_blade_arc` | `120` | degrees in front of him a guard covers, half of them to each side | server library |
 | `h9_blade_arc_duel` | `180` | the same in the Duel mode: 180 is everything in front of him and nothing behind | server library |
 | `h9_blade_bot_catch` | `50` | percent of the blades thrown at a bot that it tries to strike down. | server library |
-| `h9_blade_bot_parry` | `50` | percent of the blades raised at a bot that it guards against on the right side, when it guards | server library |
+| `h9_blade_bot_feint` | `20` | percent of its cuts that it only shows: its guard goes up instead, and it cuts from another side. | server library |
+| `h9_blade_bot_parry` | `65` | percent of the blades raised at a bot that it guards against on the right side, when it guards | server library |
+| `h9_blade_bot_perfect` | `30` | percent of its guards that it holds back until the cut comes down, to block just in time | server library |
+| `h9_blade_bot_quick` | `30` | percent of a bot's cuts that are quick ones | server library |
 | `h9_blade_bot_throw` | `4` | percent a second that a bot in a sword fight throws its blade at an enemy 160 to 500 units off: its guard goes up first. | server library |
 | `h9_blade_bot_windup` | `0.3` | seconds a bot's blade is up at the least before it cuts, so that its side can be seen | server library |
 | `h9_blade_charge` | `1.6` | times the katana's damage that one does, and the sweep behind you, in every mode | server library |
@@ -442,10 +445,10 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_blade_kill` | `100` | stamina a kill gives back in the Duel mode, at most up to full. | server library |
 | `h9_blade_log` | `0` | 1: every cut, block, clash and disarm in the server console | server library |
 | `h9_blade_mirror` | `0` | 1: in the Duel mode the opposite guard blocks too, and is a perfect block when it is just in time: a cut from above or below is stopped up or down, one from a side left or right. | server library |
-| `h9_blade_perfect` | `0.2` | a guard raised no longer ago than this blocks for h9_blade_cost_perfect | server library |
+| `h9_blade_perfect` | `0.25` | a guard raised no longer ago than this blocks for h9_blade_cost_perfect | server library |
 | `h9_blade_quick` | `0.2` | held no longer than this it is a quick cut | server library |
 | `h9_blade_quick_damage` | `0.15` | times the katana's damage a quick cut does; it grows from there with the time held | server library |
-| `h9_blade_refill_run` | `0` | (no description yet) | server library |
+| `h9_blade_refill_run` | `0` | and while he runs. | server library |
 | `h9_blade_refill_walk` | `2` | times the 15 a second while he walks | server library |
 | `h9_blade_rest` | `0.6` | seconds after a cut before the stamina refills (15 a second, TS's own) | server library |
 | `h9_blade_strike` | `0.15` | seconds from letting go of the attack key to the hit; two who cut within it of each other clash and neither is hurt | server library |
@@ -459,6 +462,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_customvgui` | `1` | how the game's menus and HUD look: 1 H9's dark look in every mode, 2 H9's purple with the HUD, menus and scoreboard of before, 0 The Specialists 3.0's own. | client library |
 | `h9_customweapons` | `1` | 1: the weapons H9 adds to TS (the PPSh-41, the laser rifle, the Mech's rocket launcher, the red laser MG42, and any it adds later) are in play. | server library |
 | `h9_duel_indicators` | `1` | 0: no player's game shows the directions of cuts and guards, his own or an enemy's, on any map | server library |
+| `h9_duel_stamina` | `1` | your stamina as an orange liquid in a purple tube at the right edge of the screen, on every map while you hold a katana or a combat knife (1). | client library |
 | `h9_entmover_answer` | (empty) | The answer to the last h9_entmover: held, gone, or why not (noplayer, dead, bot, nomodels, refused). | server library |
 | `h9_factions` | `1` | the game library's half: 0 makes everybody on team 4 teammates | server library |
 | `h9_fieldgear` | `1` | Strategy's maps: the frag, the katana, the knife and the rocket launcher wear H9's own models, names and pictures; 0: TS's. | server library |

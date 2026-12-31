@@ -90,6 +90,8 @@ static void Guards()
 		for (int cut = DIR_LEFT; cut < DIR_COUNT; cut++)
 			CHECK(GuardStops(guard, cut, true) == (guard != DIR_NONE && (guard <= DIR_RIGHT) == (cut <= DIR_RIGHT)));
 	CHECK(!GuardStops(DIR_NONE, DIR_NONE, true));
+	for (int guard = DIR_NONE; guard < DIR_COUNT; guard++)
+		CHECK(SweepStops(guard) == (guard == DIR_LEFT || guard == DIR_RIGHT));
 
 	State s = Fresh();
 	CHECK(Step(s, In(false, true, DIR_LEFT), N) == EVENT_GUARD && s.dir == DIR_LEFT);
@@ -228,6 +230,9 @@ static void Wire()
 	Numbers m;
 	CHECK(ReadKey(longest, m) && m.walk == 2.0f && m.run == 0.0f && m.strike == n.strike);
 	CHECK(Refill(m, 0, 270) == 2.0f && Refill(m, 81, 270) == 2.0f && Refill(m, 135, 270) == 2.0f && Refill(m, 189, 270) == 0.0f && Refill(m, 270, 270) == 0.0f && Refill(m, 270, 0) == 0.0f);
+	// and a little more for whoever backs up, at a walk and at a run; to a side, forward or standing none
+	CHECK(Refill(m, 81, 270, -81) == 2.5f && Refill(m, 270, 270, -270) == 0.5f && Refill(m, 81, 270, 81) == 2.0f && Refill(m, 81, 270, -30) == 2.0f && Refill(m, 5, 270, -5) == 2.0f);
+	CHECK(ReadKey("150,200,600,1,0", m) && Refill(m, 81, 270, -81) == 1.0f);
 	n.strike = 1.0f, n.quick = 2.0f, n.full = 5.0f, n.walk = n.run = 10.0f;
 	WriteKey(longest, sizeof(longest), n);
 	CHECK(ReadKey(longest, m) && m.run == 10.0f && m.full == 5.0f && !m.either);
