@@ -41,8 +41,8 @@
 	precache monsters/minigun_mutant/swing_big.wav
 	precache monsters/minigun_mutant/slam.wav
 	precache monsters/minigun_mutant/drop.wav
-	precache sprites/h9_minigun_flash.spr
-	precache sprites/h9_bullet_trail.spr
+	precache h9_minigun_flash.spr
+	precache h9_bullet_trail.spr
 }
 { game_precache
 	precachefile monsters/heavy_mutant_rocket
