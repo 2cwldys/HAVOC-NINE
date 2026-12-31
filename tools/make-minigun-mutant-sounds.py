@@ -1,22 +1,14 @@
-"""The sounds of the minigun mutants: H9XASH/ts/sound/monsters/minigun_mutant/*.wav. All of it is ours: the lines are spoken by the game's own offline voice
-(H9XASH/ts/h9tts, Kokoro, Apache 2.0) and then made deep, wet and torn; everything else,
-the gun, the blows, the cries, the breath and the gear, is put together from free recordings (minigun-mutant-sources, CC0, see its ORIGIN.txt). No sound of another game is used.
+"""The sounds of the heavy mutants: H9XASH/ts/sound/monsters/minigun_mutant/*.wav. All of them are put together from free recordings (minigun-mutant-sources, CC0,
+see its ORIGIN.txt). The voices are actors' recordings, only cut, played slower and given a little chest and room;
+the eight swearing lines (cuss1 to cuss8) are a synthetic voice, as no free recording swears. No sound of another game is used.
 
-  python tools/make-minigun-mutant-sounds.py [--out <folder>] [--only name,name] [--tts <h9tts folder>] [--keep <folder for the plain voice>]
+  python tools/make-minigun-mutant-sounds.py [--out <folder>] [--only name,name]
 
-22050 Hz, 16 bit, one channel, as the game's other monster sounds. The same every time (fixed seeds); the plain voice is made once and kept.
+22050 Hz, 16 bit, one channel, as the game's other monster sounds. The same every time (fixed seeds).
 The lines go out on the voice channel, so the engine opens the jaw (the model's mouth controller) with their loudness."""
-import argparse, math, os, subprocess, wave
+import argparse, math, os, wave
 import numpy as np
 SR = 22050; HERE = os.path.dirname(os.path.abspath(__file__)); GAME = os.path.join(HERE, '..', 'H9XASH', 'ts')
-# name: (words, voice, how deep (1: as spoken), how torn 0..1)
-LINES = {
-    'sight1': ("There you are, you little shit!", 1, .76, .55), 'sight2': ("Fresh, fucking meat!", 3, .78, .7), 'sight3': ("I smell your fear. I fucking love it.", 1, .74, .5),
-    'taunt1': ("I'll wear your skin!", 3, .76, .6), 'taunt2': ("Run, bitch! I like them warm.", 1, .76, .55), 'taunt3': ("Hold still, you worthless piece of shit!", 1, .77, .65), 'taunt4': ("I'm going to rip your fucking spine out!", 3, .78, .65), 'taunt5': ("Eat lead, motherfucker!", 1, .78, .7),
-    'kill1': ("You're meat now. My meat.", 1, .72, .5), 'kill2': ("I'm gonna fuck up what's left of you.", 3, .75, .5), 'kill3': ("I'll hang your guts from the pipes.", 1, .74, .5), 'kill4': ("Your skull goes on my shoulder.", 3, .74, .5),
-    'idle1': ("Where are you, meat?", 1, .72, .5), 'idle2': ("Hungry. So, fucking hungry.", 3, .70, .5), 'idle3': ("Blood! I want fucking blood!", 1, .75, .7), 'idle4': ("Stitch me up! Send me back! More!", 3, .77, .7),
-    'smash1': ("Break! Break! Fucking break!", 3, .76, .7), 'smash2': ("I'll flatten you, maggot!", 1, .75, .65), 'rush1': ("Come here, you little bitch!", 3, .82, .65), 'rush2': ("I'll cut you to fucking ribbons!", 1, .82, .7), 'call1': ("Meat! Over here! Tear it apart!", 3, .78, .7),
-    'hurt1': ("Is that all you've got, bitch?", 1, .77, .65), 'dodge1': ("Missed me, asshole!", 3, .78, .6)}
 
 
 def band(x, lo, hi, soft=.25):
@@ -33,78 +25,38 @@ def slow(n, hz, rng): m = max(4, int(n / SR * hz) + 4); return np.interp(np.lins
 def fit(x, n): return x[:n] if len(x) >= n else np.concatenate([x, np.zeros(n - len(x))])
 
 
-def lower(x, r, grain=.052):
-    """deeper by r, as long as before: short pieces laid over each other"""
-    y = speed(x, r); g = int(grain * SR); h = g // 2; n = len(x); out = np.zeros(n + g * 2); w = np.hanning(g)
-    for i in range(0, n - h, h):
-        at = int(i / n * max(1, len(y) - g)); best, bs = at, -1e9
-        for s in range(max(0, at - 90), min(len(y) - g - 1, at + 90), 6): # where the pieces fit best
-            c = float(np.dot(y[s:s + h], out[i:i + h])); (best, bs) = (s, c) if c > bs else (best, bs)
-        out[i:i + g] += fit(y[best:best + g], g) * w
-    return out[:n]
-
-
 def room(x, wet, rng, size=.16):
     n = int(size * SR * 2.2); ir = rng.normal(0, 1, n) * np.exp(-np.arange(n) / (size * SR * .38)); ir[:int(.006 * SR)] = 0; ir = band(ir, 180, 3200); ir /= np.sqrt((ir ** 2).sum()); m = len(x) + n; return fit(x, m) + wet * np.fft.irfft(np.fft.rfft(x, m) * np.fft.rfft(ir, m), m)
 
 
-def pitch(x, lo=52, hi=270, hop=110):
-    """-> how high it is spoken every 5 ms (0: no tone there, an s or a breath)"""
-    w = int(.042 * SR); n = max(1, (len(x) - 2 * w) // hop); F = np.zeros(n); a, b = int(SR / hi), int(SR / lo); y = band(x, 50, 900); loud = follow(y, 20); top = loud.max() + 1e-9
-    for i in range(n):
-        s = y[i * hop:i * hop + 2 * w]
-        if loud[min(len(x) - 1, i * hop + w)] < .045 * top: continue
-        s = (s - s.mean()) * np.hanning(len(s)); S = np.fft.rfft(s, 4 * w); r = np.fft.irfft(S * np.conj(S))[:b + 2]; r = r / (r[0] + 1e-12) / np.maximum(.2, 1 - np.arange(b + 2) / (2 * w)); k = a + int(np.argmax(r[a:b])); q = [m for m in range(a + 1, k) if r[m] > .9 * r[k] and r[m] >= r[m - 1] and r[m] >= r[m + 1]]; k = q[0] if q else k
-        if r[k] > .42: F[i] = SR / k
-    v = F > 0; G = F.copy()
-    for i in range(n):
-        s = F[max(0, i - 4):i + 5]; s = s[s > 0]; G[i] = np.median(s) if v[i] and len(s) > 2 else 0
-    return G, hop, w
+def real(files, deep, rest=.22, wet=.08):
+    """a real voice, left as it is: the takes one after the other, long rests shortened, played slower and so deeper, a little chest under it and a little
+    room round it. Nothing is cut into grains, torn or bent."""
+    L = []
+    for f in (files if isinstance(files, tuple) else (files,)):
+        x = src(f); e = follow(x, 20); on = np.nonzero(e > .03 * e.max())[0]; x = x[max(0, on[0] - 300):on[-1] + 900]; e = follow(x, 20); q = e < .03 * e.max(); keep = np.ones(len(x), bool); i = 0
+        while i < len(x): # a rest longer than `rest` loses its middle
+            j = i
+            while j < len(x) and q[j] == q[i]: j += 1
+            if q[i] and j - i > rest * SR: m = int(rest * SR / 2); keep[i + m:j - m] = False
+            i = j
+        x = x[keep]; k = min(len(x) // 4, 200); x[:k] *= np.linspace(0, 1, k); x[-k:] *= np.linspace(1, 0, k); L.append(speed(x, deep)); L.append(np.zeros(int(.03 * SR)))
+    y = np.concatenate(L[:-1]); e = follow(y, 60); y = y / np.maximum(e, .15 * e.max()) ** .3 # the quiet words a little nearer to the loud ones
+    y = band(y, 45, 9000) + .5 * band(y, 60, 240); y = room(y / np.abs(y).max(), wet, np.random.default_rng(len(y)), .13); e = follow(y, 20); y = y * .21 / np.sqrt((y[e > .05 * e.max()] ** 2).mean())
+    return level(y)
 
 
-def throat(x, deep, big, rng, rough=.4, slower=1.06, rise=1.):
-    """the same voice out of a far bigger body: every beat of its folds is taken by itself and set down again further from the next (deep: of the pitch),
-    the throat itself larger (big: of its resonances), and the beats uneven, as when the false folds swing along: that is a growl"""
-    y = speed(x, big); F, hop, w = pitch(y); at = lambda i: F[min(len(F) - 1, max(0, (i - w) // hop))]; lp = band(y, 40, 700); M, V = [], []; i = w
-    while i < len(y) - w: # where each beat starts
-        f = at(i)
-        if f: p = int(SR / f); a = max(0, i - p // 5); i = a + int(np.argmax(lp[a:i + p // 5 + 1])); M.append(i); V.append(p); i += p
-        else: M.append(i); V.append(0); i += int(.006 * SR)
-    M, V = np.array(M), np.array(V); mid = np.median(SR / V[V > 0]) if (V > 0).any() else 100.; stretch = big * slower; n = int(len(y) * stretch); out = np.zeros(n + 4096); t = float(M[0] * stretch); beat = 0; drift = 0.
-    while t < n:
-        k = int(np.argmin(np.abs(M - t / stretch))); m, p = M[k], V[k]
-        if p:
-            f = SR / p; f = mid * deep * (f / mid) ** rise; To = SR / f; drift = .85 * drift + rng.normal(0, .016); h = int(min(1.3 * p, To * .98)); a = (1., 1 - rough, 1 - rough * .35, 1 - rough * .8)[beat % 4] * rng.normal(1, .10); beat += 1; step = To * (1 + drift)
-        else: h = int(.009 * SR); a = .62; step = .006 * SR; m = m + int(rng.integers(-40, 40))
-        lo, hi = max(0, m - h), min(len(y), m + h); s = y[lo:hi] * np.hanning(2 * h)[lo - m + h:hi - m + h]
-        if p: Q = np.fft.rfft(s, 2048); s = .82 * s + .30 * np.fft.irfft(np.abs(Q) * np.exp(1j * rng.uniform(0, 6.283, len(Q))), 2048)[:len(s)] * np.hanning(len(s)) # air through it
-        c = int(t) - (m - lo)
-        if c >= 0: out[c:c + len(s)] += a * s
-        t += step
-    return out[:n]
+def swear(name, bed, slow=.76, k=0):
+    """the swearing lines: a deep synthetic voice (s_cuss*, see ORIGIN.txt), slowed down as it is; under it a recorded growl as loud as the words"""
+    one = lambda v: v / (np.sqrt((v ** 2).mean()) + 1e-9); d = speed(src(name), slow); g = speed(src(bed[0]), bed[1]); on = np.nonzero(follow(g, 20) > .1 * np.abs(g).max())[0]; g = g[on[0]:on[-1]]; g = g / (follow(g, 60) + .05)
+    g = np.concatenate([g, g[::-1]] * 5)[:len(d)]; y = one(d) + .35 * one(band(g, 90, 1800) * follow(d, 35)); y = band(y, 45, 6500) - .45 * band(y, 45, 330) + 1.4 * band(y, 700, 3600)
+    y = room(y / np.abs(y).max(), .08, np.random.default_rng(k), .13); e = follow(y, 20); return level(y * .21 / np.sqrt((y[e > .05 * e.max()] ** 2).mean()))
 
 
-def body(y, rng, wet=.12, sub=.42):
-    """a chest under it, nothing sharp above it"""
-    y = y / (np.abs(y).max() + 1e-9); e = follow(y, 30); y = y / np.maximum(e, .22 * e.max()) ** .35; y = band(y, 48, 4300, .5); y = y + 1.15 * band(y, 60, 260) + .35 * band(y, 380, 900) - .35 * band(y, 2300, 4600); y = y / np.abs(y).max(); return room(np.tanh(1.35 * y), wet, rng, .13)
-
-
-def voice(name, a):
-    words, who, deep, torn = LINES[name]; os.makedirs(a.keep, exist_ok=True); w = os.path.join(a.keep, f'{name}.wav')
-    if not os.path.exists(w) or a.fresh: subprocess.run([os.path.join(a.tts, 'bin', 'h9kokoro64.exe'), '--say', 'man', str(who), w, words, '--threads', '3', '--no-stream'], check=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08000000)
-    with wave.open(w) as f: x = np.frombuffer(f.readframes(f.getnframes()), np.int16).astype(float) / 32768; r = f.getframerate()
-    rng = np.random.default_rng(sum(map(ord, name)) * 7); x = speed(x, r / SR); x = band(x, 60, 8000); F, _, _ = pitch(x); f0 = float(np.median(F[F > 0])); want = 68 * (deep / .76)     # about 65 a second: as low as a very big man can growl
-    y = throat(x, want / (f0 * .80), .80, rng, .30 + .35 * torn, 1.20, 1.25); under = throat(x, want * .5 / (f0 * .72), .72, rng, .25, 1.20, 1.1); m = min(len(y), len(under)); y = y[:m] / np.abs(y).max() + .40 * band(under[:m] / np.abs(under).max(), 35, 420)
-    return body(y, rng)
-
-
-def cry(files, low, rough, sec):
-    """no words: free recordings of creatures and people (minigun-mutant-sources), out of the same throat"""
-    rng = np.random.default_rng(sum(map(ord, files[0])) + low); L = []; big = .76
-    for f in files: x = src(f); q = np.nonzero(follow(x, 15) > .03)[0]; x = x[max(0, q[0] - 200):q[-1] + 400]; F, _, _ = pitch(x); f0 = float(np.median(F[F > 0])) if (F > 0).any() else 120.; L.append(throat(x, low / (f0 * big), big, rng, rough, 1., .9))
-    k = int(.05 * SR); y = L[0]
-    for x in L[1:]: r = np.linspace(0, 1, k); y = np.concatenate([y[:-k], y[-k:] * (1 - r) + x[:k] * r, x[k:]])
-    y = y[:int(sec * SR)]; m = min(len(y), int(.12 * SR)); y[-m:] *= np.linspace(1, 0, m) ** 1.5; return body(y, rng, .16)
+def level(y, top=.9, ms=6):
+    """the loudest moments turned down gently and in time, so nothing is clipped"""
+    k = int(SR * ms / 1000); a = np.abs(np.concatenate([np.zeros(k), y, np.zeros(k)])); peak = np.lib.stride_tricks.sliding_window_view(a, 2 * k + 1).max(1); g = np.minimum(1, top / np.maximum(peak, 1e-9)); w = np.hanning(2 * k + 1)
+    return y * np.convolve(np.pad(g, k, mode='edge'), w / w.sum(), 'valid')
 
 
 def src(name, deep=1.):
@@ -157,16 +109,23 @@ def thump(): return hall(np.tanh(1.8 * lay(.6, (0, src('bfh1_hit_02', .85), 1.),
 def launch(): return np.tanh(1.7 * lay(2.2, (0, deep_(src('shot_far', .62), 160, .8), 1.1), (0, src('launch', .9), 1.1), (.0, src('swish_9', .3), .4)))
 
 
-CRIES = { # recordings, how low (beats a second), how rough, how long at most
-    'pain1': (('human_03',), 74, .5, .9), 'pain2': (('human_05',), 82, .5, .8), 'pain4': (('human_07',), 64, .55, .9), 'pain3': (('human_06', 'roar_04'), 70, .6, 1.5), 'grunt1': (('grunt_08',), 60, .5, .6), 'swing1': (('human_02',), 78, .5, .6),
-    'snarl1': (('monster_20',), 48, .6, 1.6), 'snarl2': (('grunt_06', 'grunt_09'), 44, .6, 1.5), 'bark1': (('roar_04',), 74, .55, 1.1), 'bark2': (('roar_06',), 86, .55, 1.1), 'bark3': (('monster_12',), 66, .55, .9),
-    'roar1': (('roar_05', 'roar_04'), 70, .6, 2.1), 'rage1': (('roar_04', 'roar_05', 'roar_06'), 78, .6, 2.6), 'rage2': (('roar_06', 'roar_05'), 62, .65, 2.1), 'death1': (('human_06', 'roar_05', 'grunt_06'), 60, .65, 2.6), 'death2': (('human_07', 'monster_20'), 54, .65, 2.4), 'death3': (('roar_06', 'monster_20'), 50, .7, 2.6)}
+O, D = .86, .93 # how much slower the orc's and the demon's voice run
+VOICE = { # name: (recordings, how fast they run)
+    'sight1': ('v_die_human_scum', O), 'sight2': ('v_nowhere_to_run', D), 'sight3': ('v_smell_flesh', D), 'call1': ('v_leave_no_survivors', O), 'rush1': ('v_keep_charging', O), 'rush2': ('v_not_welcome', D),
+    'taunt1': ('v_die', O), 'taunt2': ('v_time_is_up', D), 'taunt3': ('v_mercy_is_for_the_weak', O), 'taunt4': ('v_weapons_are_useless', D), 'taunt5': ('v_kill_them_slowly', D), 'smash1': ('v_be_afraid', D), 'smash2': ('v_silence', D), 'hurt1': ('v_is_that_all_you_have', O),
+    'kill1': ('v_i_expected_better', O), 'kill2': ('v_dinnertime', D), 'kill3': ('v_eat_your_soul', D), 'kill4': ('v_feed_you_to_my_pets', D),
+    'idle1': ('v_search_everywhere', D), 'idle2': ('v_stay_for_dinner', D), 'idle3': ('v_orc_laugh', O), 'idle4': ('v_leave_no_human_alive', O), 'dodge1': ('v_snigger', D),
+    'pain1': ('c_pain_1', .78), 'pain2': ('c_pain_2', .80), 'pain3': ('c_pain_long', .80), 'pain4': ('c_pain_4', .84), 'grunt1': ('c_grunt', .82), 'swing1': ('c_effort', .88),
+    'snarl1': ('c_snarl', .92), 'snarl2': ('c_growl', .90), 'bark1': ('c_bark_1', .84), 'bark2': ('c_bark_2', .88), 'bark3': ('c_bark_3', .84), 'roar1': ('c_roar', .92), 'rage1': ('c_rage_1', .86), 'rage2': ('c_rage_2', .92),
+    'death1': ('c_death_1', .78), 'death2': ('c_death_2', .80), 'death3': ('c_death_3', .90)}
+GROWLS = [('c_growl', .75), ('c_growl_2', .8), ('c_snarl', .72)]
+SWEAR = {f'cuss{i + 1}': (f's_cuss{i + 1}', GROWLS[i % 3], .76, i) for i in range(8)}
 OTHER = {'gun_fire': lambda: gun('fire'), 'gun_spinup': lambda: gun('spinup'), 'gun_spindown': lambda: gun('spindown'), 'gun_hit': clang, **{f'gear{i + 1}': (lambda i=i: gear('rattle', i)) for i in range(4)}, 'gear_big1': lambda: gear('big', 0), 'gear_big2': lambda: gear('big', 1), **{f'step{i + 1}': (lambda i=i: gear('step', i)) for i in range(4)}, 'drop': lambda: gear('drop'), 'fall1': lambda: gear('fall', 0), 'fall2': lambda: gear('fall', 1),
          **{f'breath{i + 1}': (lambda i=i: wheeze(i)) for i in range(3)}, 'slam': slam, 'swing_big': lambda: whoosh((('swish_9', 0, 1., 1.), ('swish_7', .06, .9, .8), ('swish_9', .03, 1.9, .5)), .52, .6), 'swing_blade': lambda: whoosh((('swish_9', 0, 1.3, 1.), ('swish_7', .01, 1.9, .6)), 1., .35), 'cut1': lambda: cut(0), 'cut2': lambda: cut(1), 'punch': thump, 'rocket_fire': launch}
 if __name__ == '__main__':
-    p = argparse.ArgumentParser(); p.add_argument('--out', default=os.path.join(GAME, 'sound', 'monsters', 'minigun_mutant')); p.add_argument('--tts', default=os.path.join(GAME, 'h9tts')); p.add_argument('--keep', default=os.path.join(os.environ.get('TEMP', '.'), 'h9_minigun_mutant_voice')); p.add_argument('--only', default=''); p.add_argument('--fresh', action='store_true'); a = p.parse_args(); os.makedirs(a.out, exist_ok=True); only = [x for x in a.only.split(',') if x]
-    for n in [*LINES, *CRIES, *OTHER]:
+    p = argparse.ArgumentParser(); p.add_argument('--out', default=os.path.join(GAME, 'sound', 'monsters', 'minigun_mutant')); p.add_argument('--only', default=''); a = p.parse_args(); os.makedirs(a.out, exist_ok=True); only = [x for x in a.only.split(',') if x]
+    for n in [*VOICE, *SWEAR, *OTHER]:
         if only and n not in only: continue
-        y = voice(n, a) if n in LINES else cry(*CRIES[n]) if n in CRIES else OTHER[n](); y = y - y.mean(); e = follow(y, 20); last = np.nonzero(e > .012 * e.max())[0][-1]; y = y[:min(len(y), last + int(.03 * SR))]; k = min(len(y), int(.02 * SR)); y[-k:] *= np.linspace(1, 0, k); y = np.tanh(1.25 * y / np.abs(y).max()) / math.tanh(1.25) * .94
+        y = real(*VOICE[n]) if n in VOICE else swear(*SWEAR[n]) if n in SWEAR else OTHER[n](); y = y - y.mean(); e = follow(y, 20); last = np.nonzero(e > .012 * e.max())[0][-1]; y = y[:min(len(y), last + int(.03 * SR))]; k = min(len(y), int(.02 * SR)); y[-k:] *= np.linspace(1, 0, k); y = y / np.abs(y).max(); y = (y if n in VOICE or n in SWEAR else np.tanh(1.25 * y) / math.tanh(1.25)) * .94
         with wave.open(os.path.join(a.out, n + '.wav'), 'wb') as f: f.setnchannels(1); f.setsampwidth(2); f.setframerate(SR); f.writeframes((y * 32767).astype('<i2').tobytes())
         print(f'{n:13s} {len(y) / SR:5.2f} s  loudness {np.sqrt((y ** 2).mean()):.2f}', flush=True)

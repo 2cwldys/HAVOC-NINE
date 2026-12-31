@@ -128,6 +128,7 @@ struct lurkkind_t
 	int City, Other;
 	bool Big;
 	int Pack; // so many come together, as far as there is room under the limit (0: alone). They count as one in the rates
+	int More; // the same on every map that is not a roleplay one (0: Pack)
 	int Hive; // 1: only in Hive City (LURK_HIVE), -1: anywhere but there, 0: anywhere
 };
 static const lurkkind_t s_Kinds[] = {
@@ -224,20 +225,21 @@ static const lurkkind_t s_Kinds[] = {
 	{"monsters/sand_reaper_mutant_toxic", 3, 3, true},
 	{"monsters/sand_reaper_mutant_acid", 2, 2, true},
 	{"monsters/sand_reaper_mutant_alpha", 1, 1, true},
-	// the heavy mutants: the armoured gunners and the hammers alone, the light ones two or three together; the Hive Gunner is the hive's own
-	{"monsters/heavy_mutant", 6, 6, true, 0, -1},
-	{"monsters/heavy_mutant_toxic", 1, 1, true, 0, -1},
-	{"monsters/heavy_mutant_acid", 1, 1, true, 0, -1},
-	{"monsters/heavy_mutant_alpha", 1, 1, true, 0, -1},
-	{"monsters/heavy_mutant_crusher", 5, 5, true, 0, -1},
-	{"monsters/heavy_mutant_crusher_toxic", 1, 1, true, 0, -1},
-	{"monsters/heavy_mutant_crusher_acid", 1, 1, true, 0, -1},
-	{"monsters/heavy_mutant_crusher_alpha", 1, 1, true, 0, -1},
-	{"monsters/heavy_mutant_ripper", 14, 14, false, 3, -1},
-	{"monsters/heavy_mutant_ripper_toxic", 4, 4, false, 3, -1},
-	{"monsters/heavy_mutant_ripper_acid", 3, 3, false, 3, -1},
-	{"monsters/heavy_mutant_ripper_alpha", 1, 1, false, 3, -1},
-	{"monsters/heavy_mutant_hive", 40, 40, false, 0, 1},
+	// the heavy mutants: the armoured gunners and the hammers alone, the light ones two or three together, outside the
+	// cities four or five; the Hive Gunner is the hive's own
+	{"monsters/heavy_mutant", 6, 6, true, 0, 0, -1},
+	{"monsters/heavy_mutant_toxic", 1, 1, true, 0, 0, -1},
+	{"monsters/heavy_mutant_acid", 1, 1, true, 0, 0, -1},
+	{"monsters/heavy_mutant_alpha", 1, 1, true, 0, 0, -1},
+	{"monsters/heavy_mutant_crusher", 5, 5, true, 0, 0, -1},
+	{"monsters/heavy_mutant_crusher_toxic", 1, 1, true, 0, 0, -1},
+	{"monsters/heavy_mutant_crusher_acid", 1, 1, true, 0, 0, -1},
+	{"monsters/heavy_mutant_crusher_alpha", 1, 1, true, 0, 0, -1},
+	{"monsters/heavy_mutant_ripper", 14, 14, false, 3, 5, -1},
+	{"monsters/heavy_mutant_ripper_toxic", 4, 4, false, 3, 5, -1},
+	{"monsters/heavy_mutant_ripper_acid", 3, 3, false, 3, 5, -1},
+	{"monsters/heavy_mutant_ripper_alpha", 1, 1, false, 3, 5, -1},
+	{"monsters/heavy_mutant_hive", 40, 40, false, 3, 0, 1},
 };
 #define LURK_KINDS ((int)(sizeof(s_Kinds) / sizeof(s_Kinds[0])))
 // The strongest of them when no strong.ini says otherwise: every one of 600 health or more (docs/MSSCRIPT_MONSTERS.txt's table), as the shipped
@@ -413,6 +415,7 @@ struct lurker_t
 	float Best, BestAt; // the shortest way it has had to its target, and when
 	bool Seen;			// a person has seen it
 	char Name[48];
+	bool Extra; // one of a pack that counts as one: not counted in the limit
 };
 static lurker_t s_Live[LURK_MAX];
 #define PACK_FOR 8.0f // so long the rest of a pack looks for room near where its first one came
@@ -421,6 +424,7 @@ static struct
 	const char *Kind;
 	int Spot, For, Left;
 	float Until;
+	bool Whole; // it comes whole, also over the limit: only its first one counts
 } s_Pack;
 static float s_NextAt, s_NextThink, s_NextGuide;
 
@@ -952,6 +956,7 @@ static bool Place(lurker_t &L, int Node, int For, bool Net, const char *pszKind 
 	L.Born = L.LastCompany = L.BestAt = gpGlobals->time;
 	L.Best = 1e9f;
 	L.Spot = Node;
+	L.Extra = false;
 	L.For = For;
 	L.NextTarget = gpGlobals->time + 1.0f; // its script has set itself up by then
 	strncpy(L.Name, pMonster->DisplayName(), sizeof(L.Name) - 1);
@@ -968,7 +973,9 @@ static bool Place(lurker_t &L, int Node, int For, bool Net, const char *pszKind 
 		s_Pack.Kind = s_Kinds[Kind].Script;
 		s_Pack.Spot = Node;
 		s_Pack.For = For;
-		s_Pack.Left = s_Kinds[Kind].Pack - 1 - RANDOM_LONG(0, 1);
+		int Size = MSHost_Mode() != MSMODE_RP && s_Kinds[Kind].More ? s_Kinds[Kind].More : s_Kinds[Kind].Pack;
+		s_Pack.Left = Size - 1 - RANDOM_LONG(0, 1);
+		s_Pack.Whole = s_Kinds[Kind].Hive != 0; // the heavy mutants' packs come whole: under the limit such a pack is one
 		s_Pack.Until = gpGlobals->time + PACK_FOR;
 	}
 	return true;
@@ -1330,7 +1337,7 @@ void MSLurk_Think()
 				L.Best = 1e9f;
 				L.BestAt = Now;
 			}
-			if (Alive >= Cap)
+			if (L.Extra ? !Cap : Alive >= Cap)
 				Goes(L, pMonster, Cap ? "more are alive than may be" : "there are to be none");
 			else if (Now - L.LastCompany >= (IsMatch ? MATCH_ALONE : LURK_ALONE))
 				Goes(L, pMonster, "nobody it can walk to");
@@ -1338,7 +1345,7 @@ void MSLurk_Think()
 				Goes(L, pMonster, "it came no nearer to anybody");
 			else
 			{
-				Alive++;
+				Alive += L.Extra ? 0 : 1;
 				continue;
 			}
 		}
@@ -1351,10 +1358,13 @@ void MSLurk_Think()
 	{
 		if (Now > s_Pack.Until || s_Pack.Until > Now + PACK_FOR || s_Pack.Spot >= s_nNodes) // none beside it unseen, or another map's
 			s_Pack.Left = 0;
-		else if (Alive < Cap && Free >= 0)
+		else if ((s_Pack.Whole || Alive < Cap) && Free >= 0)
 		{
 			if (ComeWithPack(s_Live[Free]))
+			{
+				s_Live[Free].Extra = s_Pack.Whole;
 				s_Pack.Left--;
+			}
 			return;
 		}
 	}

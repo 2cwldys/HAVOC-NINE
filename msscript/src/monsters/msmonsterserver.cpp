@@ -85,6 +85,7 @@ int CMSMonster::Classify()
 
 #ifdef MSSCRIPT // msscript: the plugin's word on two monsters of one race (guards.cpp: soldiers of sides at war); NULL in the harness
 bool (*g_pfnMSMonsterRelation)(CMSMonster *pMonster, CMSMonster *pOther, int &Relation) = NULL;
+bool (*g_pfnMSHeavyRelation)(CMSMonster *pMonster, CMSMonster *pOther, int &Relation) = NULL; // heavies.cpp: the heavy mutants against everybody else
 #endif
 int CMSMonster::IRelationship(CBaseEntity *pTarget)
 {
@@ -98,6 +99,8 @@ int CMSMonster::IRelationship(CBaseEntity *pTarget)
 
 #ifdef MSSCRIPT
 	int Relation;
+	if (g_pfnMSHeavyRelation && g_pfnMSHeavyRelation(this, pMonster, Relation))
+		return Relation;
 	if (g_pfnMSMonsterRelation && g_pfnMSMonsterRelation(this, pMonster, Relation))
 		return Relation;
 #endif

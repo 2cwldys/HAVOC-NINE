@@ -71,22 +71,22 @@
 	playanim critical spinup
 	playsound 1 10 monsters/minigun_mutant/gun_spinup.wav 0.6
 	setvard HM_LEFT HM_ROUNDS
-	setvard HM_BURST_ID $rand(1,1000000)
-	callevent 0.95 hm_open HM_BURST_ID
+	setvard HM_OPEN_AT game.time
+	add HM_OPEN_AT 0.9
+	callevent 0.95 hm_open
 }
 { hm_open
-	if HM_FIRING
-	if PARAM1 == HM_BURST_ID
+	if HM_FIRING == 1
+	if game.time >= HM_OPEN_AT
+	setvard HM_FIRING 2			// 1: spinning up, 2: firing
 	local L_X $h9heavy(aim,NPCATK_TARGET,55)
 	setidleanim fire
 	playanim critical fire
-	callevent hm_round HM_BURST_ID
+	callevent hm_round
 }
 { hm_round
-	if HM_FIRING
+	if HM_FIRING == 2
 	if !HM_DEAD
-	if PARAM1 == HM_BURST_ID
-	local L_ID PARAM1
 	local L_OVER 0
 	if ( HM_LEFT <= 0 ) local L_OVER 1
 	if ( NPCATK_TARGET equals unset ) local L_OVER 1
@@ -96,7 +96,7 @@
 		exitevent
 	}
 	subtract HM_LEFT 1
-	callevent 0.1 hm_round L_ID
+	callevent 0.1 hm_round
 	setmovedest NPCATK_TARGET 9999
 	playsound 1 10 monsters/minigun_mutant/gun_fire.wav 0.5
 	setvard H9V_HOLD 1
@@ -159,7 +159,7 @@
 			setvard HM_NO_FLINCH 1
 			callevent hm_busy 1.75
 			playanim critical slam
-			callevent hm_say 3 2.0 rage1
+			callevent hm_say 3 3.1 rage1
 			exitevent
 		}
 	}

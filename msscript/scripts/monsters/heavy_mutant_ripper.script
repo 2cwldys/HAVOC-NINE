@@ -48,8 +48,9 @@
 	hp 100
 	setvard HM_FISTS 0
 	if ( $rand(1,3) == 1 ) setvard HM_FISTS 1
-	local L_N $rand(0,1)
-	local L_X $h9heavy(body,0,L_N,1,L_N,3,HM_FISTS)
+	local L_HEAD $h9heavy(pick,4,1500)	// a head that nobody near it has
+	subtract L_HEAD 1
+	local L_X $h9heavy(body,0,L_HEAD,1,$rand(0,2),3,HM_FISTS)
 	callevent 0.1 hm_rank
 }
 { hm_rank // after a strain has given its own name and health: the first of a pack has twice as much
@@ -83,7 +84,7 @@
 		callevent hm_busy 1.0
 		playanim critical m_leap
 		addvelocity ent_me $relvel(0,290,170)
-		callevent hm_say 3 0.9 roar1
+		callevent hm_say 3 1.3 roar1
 		exitevent
 	}
 	if L_RANGE < 90

@@ -30,4 +30,7 @@
 	width 36
 	height 72
 	hp 250
+	local L_HEAD $h9heavy(pick,4,1500)	// a head that nobody near it has
+	subtract L_HEAD 1
+	local L_X $h9heavy(body,0,L_HEAD,1,$rand(0,2),3,$rand(0,1))
 }

@@ -194,38 +194,38 @@
  "lines": [
   [
    "On seeing you",
-   ["sight1", "There you are, you little shit!"],
-   ["sight2", "Fresh fucking meat!"],
-   ["sight3", "I smell your fear. I fucking love it."],
-   ["call1", "Meat! Over here! Tear it apart!"],
-   ["rush1", "Come here, you little bitch!"]
+   ["sight1", "Die, human scum!"],
+   ["sight2", "Nowhere to run!"],
+   ["sight3", "I smell the flesh of a boy"],
+   ["call1", "Leave no survivors!"],
+   ["rush1", "Keep charging!"]
   ],
   [
    "In the fight",
-   ["taunt1", "I'll wear your skin!"],
-   ["taunt2", "Run, bitch! I like them warm."],
-   ["taunt3", "Hold still, you worthless piece of shit!"],
-   ["taunt4", "I'm going to rip your fucking spine out!"],
-   ["taunt5", "Eat lead, motherfucker!"],
-   ["rush2", "I'll cut you to fucking ribbons!"],
-   ["smash1", "Break! Break! Fucking break!"],
-   ["smash2", "I'll flatten you, maggot!"],
-   ["hurt1", "Is that all you've got, bitch?"],
-   ["dodge1", "Missed me, asshole!"]
+   ["taunt1", "Die!"],
+   ["taunt2", "Your time is up"],
+   ["taunt3", "Mercy is for the weak!"],
+   ["taunt4", "Weapons are useless"],
+   ["taunt5", "Kill them, slowly"],
+   ["rush2", "You are not welcome"],
+   ["smash1", "Be afraid"],
+   ["smash2", "Silence!"],
+   ["hurt1", "Is that all you have?"],
+   ["dodge1", "Snigger"]
   ],
   [
    "Over your corpse",
-   ["kill1", "You're meat now. My meat."],
-   ["kill2", "I'm gonna fuck up what's left of you."],
-   ["kill3", "I'll hang your guts from the pipes."],
-   ["kill4", "Your skull goes on my shoulder."]
+   ["kill1", "I expected better"],
+   ["kill2", "Dinner time"],
+   ["kill3", "I will eat your soul"],
+   ["kill4", "I will feed you to my pets"]
   ],
   [
    "Roaming",
-   ["idle1", "Where are you, meat?"],
-   ["idle2", "Hungry. So fucking hungry."],
-   ["idle3", "Blood! I want fucking blood!"],
-   ["idle4", "Stitch me up! Send me back! More!"],
+   ["idle1", "Search everywhere!"],
+   ["idle2", "Stay for dinner"],
+   ["idle3", "Laugh"],
+   ["idle4", "Leave no human alive!"],
    ["bark1", "Shout"],
    ["bark2", "Shout, higher"],
    ["bark3", "Shout, short"],

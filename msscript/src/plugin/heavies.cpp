@@ -1,7 +1,11 @@
 // msscript: what the heavy mutants (monsters/heavy_mutant*) need that a script cannot do by itself, all behind one script function,
 // $h9heavy(<what>, ...). The scripts decide, this measures and moves.
 //
+// WHO IS THEIR ENEMY: everybody but themselves: the players, every other mutant and every other character of msscript; and they are
+// everybody's. One that nothing can hurt is left alone.
+//
 //   $h9heavy(body, <group>, <choice>, ...)   the model's body groups; "1"
+//   $h9heavy(pick, <count>, <radius>)   1 to count: the look that the fewest near it have, by chance among those
 //   $h9heavy(danger)        what comes at it: "rocket", "shot" or "aimed" with "_l" or "_r", the side it may go to, else "none".
 //                           rocket: something thrown or fired that will pass within DANGER_NEAR in DANGER_TIME. shot: a player's or
 //                           bot's round (gunfire.cpp) that went by or hit within the last SHOT_FRESH. aimed: a player who has had it in his
@@ -26,10 +30,13 @@
 #include <meta_api.h>
 #include "../host/msfx.h"
 #include "../host/mshost.h"
+#include "Stats/Races.h"
 
 CBaseEntity *MSHost_Entity(int idx);
 extern msstring (*g_pfnMSHeavy)(CBaseEntity *pMe, msstringlist &Params);				 // core/script.cpp
 extern void (*g_pfnMSShot)(CBaseEntity *pShooter, const Vector &Src, const Vector &End); // monsters/hearing.cpp
+
+extern bool (*g_pfnMSHeavyRelation)(CMSMonster *pMonster, CMSMonster *pOther, int &Relation); // monsters/msmonsterserver.cpp
 
 #define HEAVY_WORD "heavy_mutant"
 #define DANGER_FAR 1100.0f
@@ -51,6 +58,7 @@ struct heavy_t
 	Vector ShotAt, Aim;
 	float LastRound;
 	bool Leads;
+	int Look, LookOf; // pick: which, of how many
 	Vector Was;
 	float DashFrom, DashTo, DashLong, DashDone, DashYaw;
 };
@@ -178,6 +186,16 @@ static msstring Danger(entvars_t *pev, heavy_t &H)
 	msstring Out = pszWhat;
 	Out += Go > 0 ? "_l" : "_r";
 	return Out;
+}
+
+static bool Heavy(CMSMonster *pWho) { return !pWho->IsPlayer() && !strncmp(pWho->m_ScriptName.c_str(), "monsters/heavy_mutant", 21); }
+static bool Relation(CMSMonster *pMonster, CMSMonster *pOther, int &Out)
+{
+	bool Me = Heavy(pMonster), Him = Heavy(pOther);
+	if (!Me && !Him)
+		return false;
+	Out = Me && Him ? RELATIONSHIP_AL : (Me ? pOther : pMonster)->pev->takedamage == DAMAGE_NO ? RELATIONSHIP_NO : RELATIONSHIP_HT;
+	return true;
 }
 
 static void Shot(CBaseEntity *pShooter, const Vector &Src, const Vector &End)
@@ -338,6 +356,27 @@ static msstring Call(CBaseEntity *pMe, msstringlist &Params)
 			SetBodygroup(pModel, pev, atoi(Params[i]), atoi(Params[i + 1]));
 		return "1";
 	}
+	if (What == "pick")
+	{
+		int Of = max(1, min(16, (int)NUM(1, 1))), Used[17] = {0}, Best = 0, nBest = 0;
+		for (int i = 0; i < ARRAYSIZE(s_Heavies); i++)
+		{
+			heavy_t &O = s_Heavies[i];
+			if (O.pEdict != ENT(pev) && O.LookOf == Of && Lives(O) && (O.pEdict->v.origin - pev->origin).Length() < NUM(2, 1500))
+				Used[O.Look]++;
+		}
+		for (int i = 1; i <= Of; i++)
+		{
+			if (Best && Used[i] > Used[Best])
+				continue;
+			nBest = Best && Used[i] == Used[Best] ? nBest + 1 : 1;
+			if (nBest == 1 || !RANDOM_LONG(0, nBest - 1))
+				Best = i;
+		}
+		H.Look = Best;
+		H.LookOf = Of;
+		return UTIL_VarArgs("%d", Best);
+	}
 	if (What == "free")
 	{
 		int Go = Side(pev, NUM(1, 150), 0);
@@ -454,4 +493,5 @@ void MSHeavy_Register()
 {
 	g_pfnMSHeavy = Call;
 	g_pfnMSShot = Shot;
+	g_pfnMSHeavyRelation = Relation;
 }

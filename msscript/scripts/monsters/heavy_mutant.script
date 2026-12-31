@@ -31,7 +31,7 @@
 	width 60
 	height 92
 	hp 1400
-	setvard HM_LOOK $rand(1,5)
+	setvard HM_LOOK $h9heavy(pick,5,1500)	// one that nobody near it has
 	setvard HM_ROCKETS 0
 	if ( $rand(1,7) == 1 ) setvard HM_ROCKETS 1
 	if ( HM_LOOK == 5 )
