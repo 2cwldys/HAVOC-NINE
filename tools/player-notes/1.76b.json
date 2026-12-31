@@ -217,6 +217,31 @@
    "id": 43,
    "section": "Fixes",
    "text": "Roleplay and Adventure: with the mouse freed by N you can move the radar and the other panels. Before, that worked only while the inventory or another window was open."
+  },
+  {
+   "id": 44,
+   "section": "Fixes",
+   "text": "Weapons sit in the hands of MGS_Guard, Opfor, Urban and 12 more player models on every map. They hung in the air before. These models also raise the katana and guard with it like the others."
+  },
+  {
+   "id": 45,
+   "section": "Fixes",
+   "text": "Duel: your left wrist comes up with the M menu in the middle of a duel too."
+  },
+  {
+   "id": 46,
+   "section": "Weapons and combat",
+   "text": "Duel: the sweep behind you (back and a quick click) does as much damage as a fully charged cut."
+  },
+  {
+   "id": 47,
+   "section": "Weapons and combat",
+   "text": "Duel: a guard covers everything in front of you, up to straight beside you. Before, a cut from the edge of your view went past it."
+  },
+  {
+   "id": 48,
+   "section": "Weapons and combat",
+   "text": "Duel: fights between players with different pings are fairer, with katanas, knives, punches and kicks. A blow meets your opponent where your screen shows them. A guard that was up on your own screen before the blow landed stops it, and a perfect block is timed by your own screen too."
   }
  ],
  "commits": {
@@ -491,6 +516,10 @@
   "be98c66006": 42,
   "9310299680": 43,
   "20ee863f63": 0,
-  "1e07e58c6c": 0
+  "1e07e58c6c": 0,
+  "d08d37c5ca": 48,
+  "408ab19232": 44,
+  "d5f20b33df": 45,
+  "07291eb82a": 0
  }
 }

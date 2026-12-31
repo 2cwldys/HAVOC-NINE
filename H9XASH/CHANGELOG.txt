@@ -4,7 +4,11 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.76b (2026-12-29)
 ------------------------
-  2026-12-30  67555aed4  Shadow patch 4 of 1.76b
+  2026-12-30  bcb031a43  Patch notes and changelog of 1.76b: fairer duels, weapons in every model's hands
+  2026-12-30  c9a00253a  Duel: the sweep, a wider guard, and blows judged by what both players saw
+  2026-12-30  c2fa06c4f  Weapons in the hands of player models with English bone names, on every map
+  2026-12-30  17e654ca6  Duel: the wrist comes up with the M menu in the middle of a duel too
+  2026-12-30  392404fb5  Shadow patch 4 of 1.76b
   2026-12-30  f70990e9a  Patch notes and changelog of 1.76b: the radar's size and its menu, panels with the freed mouse
   2026-12-30  31cda3390  Radar: smaller on small screens, sized by the mouse, hidden and shown from the menu
   2026-12-30  03ced4aab  The mouse freed by N moves the panels; a window can be sized by its corner
