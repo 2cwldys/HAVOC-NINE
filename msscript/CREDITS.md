@@ -54,6 +54,13 @@ Classic team's work (greatguys1's chumtoad among them), renamed and rebalanced f
 (`scripts-classic/README.txt`). Their models are by the Master Sword team and the Master Sword Classic team, released by
 MSRevive (MSRevive/assets, GPLv3), every picture painted again by H9 for the Mars hive (`models/NOTICE.txt`).
 
+The Heavy Mutants and the Hive Gunner are H9's own: models, animations, paint and scripts (`../export-weapons/strategy/mutants/blender/`,
+gun*.py, and `models/monsters/heavy_mutant.mjs`). Their scripts stand on Classic's monster base (`scripts-classic/`). Their voices are
+recordings (CC0) of **Tim Rochow** (Orc Commander and Demon Lord), with cries by **EmoPreben**, **thebardofblasphemy** and **Darsycho**; the
+swearing lines are a synthetic voice (Kokoro, Apache 2.0). Their other sounds are recordings (CC0) by Ben Jaszczak, Brian Nelson, Kevin Heras,
+Matthew Nanney, rubberduck, qubodup, artisticdude, Kenney, HaelDB, bart, BMacZero and mikeask. Every file and its page:
+`../tools/minigun-mutant-sources/ORIGIN.txt`.
+
 The Rust Hound, the Gatecrusher and the Sand Reaper Mutants, each with its toxic, acid and alpha kinds, are H9's own: models,
 animations, paint and scripts (`../export-weapons/strategy/mutants/`, `models/NOTICE.txt`). Their scripts stand on Classic's
 monster base (`scripts-classic/`), and their voices are Master Sword Classic's sounds (MSRevive/assets, GPLv3).

@@ -1,0 +1,36 @@
+// HAVOC 9: the HIVE GUNNER: the common heavy mutant of Hive City, as tall as a player, with a minigun (heavy_mutant_gun). Only on h9_tsrp_hive
+// by itself (lurkers.cpp).
+#scope server
+{
+	setvard NPC_GIVE_EXP 90
+	const HM_ROUNDS 18
+	const HM_PAUSE $randf(2.2,3.6)
+	const HM_DMG_LOW 2
+	const HM_DMG_HIGH 3
+	const HM_DMG_SWING $rand(10,14)
+	const HM_DMG_BUTT $rand(7,10)
+	const HM_DMG_SLAM 8
+	const HM_ROCKET_DMG 20
+	const HM_ROCKET_OFS (10,26,44)
+	const HM_FLINCH_AT 45
+	const HM_STEP_LOUD 6
+	const HM_DODGE_ROCKET 60
+	const HM_DODGE_SHOT 20
+	const HM_DODGE_AIMED 10
+	const HM_DODGE_GAP 5.0
+	const HM_FAR 1400
+	precache msscript/monsters/heavy_mutant_hive.mdl
+}
+
+#include monsters/heavy_mutant_gun
+
+{ npc_spawn
+	name a|Hive Gunner
+	setmodel msscript/monsters/heavy_mutant_hive.mdl
+	width 36
+	height 72
+	hp 250
+	local L_HEAD $h9heavy(pick,4,1500)
+	subtract L_HEAD 1
+	local L_X $h9heavy(body,0,L_HEAD,1,$rand(0,2),3,$rand(0,1))
+}

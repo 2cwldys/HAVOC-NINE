@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>{{title}}</title>
+<meta name="claude:search" content="{{search}}">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Extra+Condensed:wght@700;800&family=Saira:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--rust:#3a130c;--deep:#1d0a07;--bone:#efe3cf;--dim:#c9ad93;--blood:#8fe02c;--line:#6b2f20}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--rust);color:var(--bone);color-scheme:dark;font:16px/1.5 Saira,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Saira Extra Condensed",Impact,sans-serif;font-weight:800;line-height:1.02;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:34px}h3{font-size:23px;font-weight:700}
+p{margin:.4em 0;max-width:68ch}
+.band{padding:clamp(24px,3.4vw,48px) max(4vw,16px)}.in{max-width:1240px;margin:auto}
+#top{background:var(--deep);display:grid;grid-template-columns:minmax(0,1fr) 372px;min-height:640px;height:min(88vh,860px)}
+#stage{position:relative;overflow:hidden;background:radial-gradient(90% 70% at 50% 42%,#7a2f1b 0,#43170d 45%,#1d0a07 100%);touch-action:pan-y;cursor:grab}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%}
+#name{position:absolute;left:max(4vw,16px);top:20px;pointer-events:none;text-shadow:0 2px 12px #0009}
+#name p{color:var(--dim);max-width:34ch}
+#wait{position:absolute;inset:auto 0 24px 0;text-align:center;color:var(--dim)}
+#panel{overflow-y:auto;padding:20px 20px 28px;border-left:1px solid var(--line)}
+#panel h3{margin:18px 0 8px}#vol+h3{margin-top:0!important}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 15px/1.2 Saira,sans-serif;color:var(--bone);background:#4a1b11;border:1px solid var(--line);border-radius:3px;min-height:44px;padding:8px 13px;cursor:pointer;text-align:left}
+button:hover{background:#65281a}button:focus-visible{outline:3px solid var(--blood);outline-offset:2px}
+button[aria-pressed=true]{background:var(--blood);border-color:var(--blood);color:#142203}
+.say{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:8px;margin:12px 0 30px}
+.say button{display:flex;gap:12px;align-items:center;font-weight:400;font-size:16px;min-height:52px}
+.say button::before{content:"";flex:none;border:7px solid transparent;border-left:11px solid var(--blood);margin-right:-4px}
+.say button.on{background:var(--blood);color:#142203}.say button.on::before{border-left-color:#142203}
+#who{background:var(--deep)}
+.kin{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:26px 32px;margin-top:20px}
+.kin b{display:block;font:800 40px/1 "Saira Extra Condensed",Impact,sans-serif;color:var(--blood)}
+.kin p{color:var(--dim);margin:.3em 0 0}
+@media(max-width:860px){#top{grid-template-columns:minmax(0,1fr);height:auto;min-height:0}#stage{height:min(66vh,560px)}#panel{border-left:0;border-top:1px solid var(--line);overflow:visible}}
+#vol{display:grid;grid-template-columns:auto minmax(0,1fr) 48px;gap:12px;align-items:center;font-weight:600;min-height:44px;margin-bottom:12px;position:sticky;top:-20px;background:var(--deep);z-index:1}#vol input{width:100%;height:44px;margin:0;accent-color:var(--blood);cursor:pointer}#vol output{text-align:right;font-variant-numeric:tabular-nums}#vol input:focus-visible{outline:3px solid var(--blood);outline-offset:2px}
+</style></head><body>
+<section id="top"><div id="stage"><div id="name"><h1 id="title"></h1><p id="about"></p></div><div id="wait">Loading the models</div></div>
+<div id="panel"><label id="vol" for="loud"><span>Volume</span><input id="loud" type="range" min="0" max="100" value="30"><output id="loudn" for="loud">30%</output></label><h3 id="kindword">Kind</h3><div class="row" id="kinds"></div><div id="swaps"></div><div id="strainbox"><h3>Strain</h3><div class="row" id="strains"></div></div><h3>Animation</h3><div class="row" id="moves"></div><h3>View</h3><div class="row"><button id="snd" aria-pressed="true">Sound with animations</button><button id="turn" aria-pressed="true">Slow turn</button></div><p style="color:var(--dim)">Drag to turn, wheel or pinch to come closer.</p></div></section>
+<section class="band"><div class="in"><h2>What they say</h2><p>The mouth of the figure on the stage moves with every line.</p><div id="lines"></div></div></section>
+<section class="band" id="who"><div class="in"><h2>Who they are</h2><div class="kin" id="facts"></div></div></section>
+<section class="band"><div class="in"><h2>Weapons and gear</h2><div id="noises"></div></div></section>
+<section class="band" id="thanks"><div class="in"><h2>Voices and sounds by</h2><div class="kin" id="credits"></div></div></section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha512-dLxUelApnYxpLt6K2iomGngnHO83iUvZytA3YjDUCjT0HDOHKXnVYdf3hU4JjM8uEhxf9nD1/ey98U3t2vZ0qQ==" crossorigin="anonymous"></script>
+<script>{
+const $=i=>document.getElementById(i),J=f=>fetch(f).then(r=>{if(!r.ok)throw Error(f);return r.json()});
+J('spec.json').then(Q=>{ /* everything about one creature is in spec.json */
+const KIN=Q.kinds,LABEL=Q.labels,HUE=Q.strains,bare=n=>n.replace(/^[a-z]_/,''),W=Q.weapons||[],hues=['Plain',...Object.keys(HUE)];$('kindword').textContent=Q.word||'Kind';$('strainbox').hidden=hues.length<2;$('who').hidden=!Q.facts;
+$('thanks').hidden=!Q.credits;$('credits').replaceChildren(...(Q.credits||[]).map(([who,what,L])=>{const d=document.createElement('div'),h=document.createElement('h3'),p=document.createElement('p');h.textContent=who;p.append(what);for(const [t,u] of L||[]){const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';a.textContent=t;a.style.cssText='display:block;color:inherit;margin-top:.35em';p.append(a)}d.append(h,p);return d}));
+const SWAP=Q.swaps||{},own='Its own',chosen={};/* parts that any kind may wear: {"Head": ["head1", ...]} */
+$('facts').replaceChildren(...(Q.facts||[]).map(([h,b,p])=>{const d=document.createElement('div');for(const [t,w] of [['h3',h],['b',b],['p',p]]){const e=document.createElement(t);e.textContent=w;d.append(e)}return d}));
+const st=$('stage'),T=THREE,R=new T.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.outputEncoding=T.LinearEncoding;st.prepend(R.domElement);
+const S=new T.Scene(),cam=new T.PerspectiveCamera(32,1,5,2000);cam.up.set(0,0,1);
+{const g=document.createElement('canvas');g.width=g.height=256;const c=g.getContext('2d'),r=c.createRadialGradient(128,128,10,128,128,128);r.addColorStop(0,'rgba(0,0,0,.75)');r.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=r;c.fillRect(0,0,256,256);const m=new T.Mesh(new T.PlaneGeometry(130,130),new T.MeshBasicMaterial({map:new T.CanvasTexture(g),transparent:true,depthWrite:false}));m.position.z=.1;S.add(m)}
+let A,piv,names,mv={},parts={},tex={},kind=Object.keys(KIN)[0],strain='Plain',move=Q.first||'',t0=0,yaw=.45,pitch=.09,far=205,loaded=0,ac,ana,buf={},jaw=0,wave=new Uint8Array(512),hits=[],spin=0,last=0,busy=null;
+const bones=[],M4=new T.Matrix4(),X=new T.Matrix4(),q=new T.Quaternion(),q2=new T.Quaternion(),v=new T.Vector3(),one=new T.Vector3(1,1,1),group=new T.Group();S.add(group);
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;if(calm)$('turn').setAttribute('aria-pressed','false');
+const size=()=>{const w=st.clientWidth,h=st.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()},ro=new ResizeObserver(size);ro.observe(st);
+const pic=t=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=no;i.src='data:image/jpeg;base64,'+t});let ALL,WAVS;
+async function part(n){if(parts[n])return parts[n];ALL=ALL||J('parts.json');const d=(await ALL)[n],img=await pic(d.img),marks=d.marks?await pic(d.marks):null;const N=d.t.length,P=new Float32Array(N*3),U=new Float32Array(N*2),I=new Uint16Array(N*4),W=new Float32Array(N*4);
+for(let i=0;i<N;i++){const k=d.t[i];for(let j=0;j<3;j++)P[i*3+j]=d.v[k*3+j]/40;U[i*2]=d.u[i*2]/4000;U[i*2+1]=d.u[i*2+1]/4000;I[i*4]=d.b[k];W[i*4]=1}
+const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));g.setAttribute('uv',new T.BufferAttribute(U,2));g.setAttribute('skinIndex',new T.BufferAttribute(I,4));g.setAttribute('skinWeight',new T.BufferAttribute(W,4));return parts[n]={g,img,marks}}
+function paint(n,s){const k=n+s;if(tex[k])return tex[k];const c=document.createElement('canvas'),i=parts[n].img;c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);const D=x.getImageData(0,0,c.width,c.height),d=D.data,h=HUE[s],ex=1.22;let K=null;if(h&&parts[n].marks){x.drawImage(parts[n].marks,0,0,c.width,c.height);K=x.getImageData(0,0,c.width,c.height).data}
+for(let p=0;p<d.length;p+=4){if(K){const vein=Math.min(1,K[p]/255*1.2),sore=K[p+1]/255*.8,lamp=K[p+2]/255,l=(.299*d[p]+.587*d[p+1]+.114*d[p+2])/255;/* only veins, wounds and lamps take the strain's colour */
+for(let j=0;j<3;j++){const lit=h[j]*(.16+l*1.5);d[p+j]=d[p+j]*(1-vein*.74)+lit*vein*.74;d[p+j]=d[p+j]*(1-sore*.55)+h[j]*(l*1.5+.03)*sore*.55;d[p+j]=d[p+j]*(1-lamp)+h[j]*lamp}}
+for(let j=0;j<3;j++)d[p+j]*=ex}
+x.putImageData(D,0,0);const t=new T.CanvasTexture(c);t.anisotropy=8;return tex[k]=t}
+let turnNo=0,lift=0;async function show(){const no=++turnNo,L=KIN[kind].parts.map(n=>{for(const s in SWAP)if(chosen[s]&&SWAP[s].includes(n))return chosen[s];return n});await Promise.all(L.map(part));if(no!==turnNo)return;group.clear();for(const n of L){const m=new T.SkinnedMesh(parts[n].g,new T.MeshBasicMaterial({map:paint(n,W.includes(n)?'Plain':strain),skinning:true,side:T.DoubleSide}));m.frustumCulled=false;m.bind(skel,new T.Matrix4());group.add(m)}$('wait').hidden=true}
+let skel;
+function list(){const K=KIN[kind],yes=RegExp(K.moves||'.'),no=K.without?RegExp(K.without):null,o=Object.keys(LABEL),k=n=>(o.indexOf(bare(n))+1)||99;return Object.keys(mv).filter(n=>yes.test(n)&&!(no&&no.test(n))).sort((a,b)=>k(a)-k(b))}
+function buttons(){const L=list();if(!L.includes(move))move=L.find(n=>/aim|idle/.test(n))||L[0];$('moves').replaceChildren(...L.map(n=>{const b=document.createElement('button');b.id='mv-'+n;b.textContent=LABEL[bare(n)]||n;b.setAttribute('aria-pressed',n===move);b.onclick=()=>{sound();move=n;t0=performance.now();hits=[];for(const x of $('moves').children)x.setAttribute('aria-pressed',x===b)};return b}));$('title').textContent=(strain==='Plain'?'':strain+' ')+(KIN[kind].name||Q.name).replaceAll('*',kind);$('about').textContent=KIN[kind].text}
+function pick(box,L,cur,set){$(box).replaceChildren(...L.map(n=>{const b=document.createElement('button');b.id=box+'-'+n;b.textContent=n;b.setAttribute('aria-pressed',n===cur);b.onclick=()=>{set(n);for(const x of $(box).children)x.setAttribute('aria-pressed',x===b);buttons();show()};return b}))}
+let out;const loud=()=>{const v=+$('loud').value;$('loudn').textContent=v+'%';if(out)out.gain.value=(v/100)**2*.9;try{localStorage.setItem('loud',v)}catch(e){}};try{const v=localStorage.getItem('loud');if(v!==null)$('loud').value=v}catch(e){}$('loud').oninput=loud;loud();
+function sound(){if(!ac){ac=new(window.AudioContext||webkitAudioContext);ana=ac.createAnalyser();ana.fftSize=512;out=ac.createGain();out.connect(ac.destination);ana.connect(out);loud()}ac.resume&&ac.resume()}
+async function play(n,mouth,vol=1){if(!ac)return;buf[n]=buf[n]||(WAVS=WAVS||J('sounds.json')).then(W=>{const t=atob(W[n]),b=new Uint8Array(t.length);for(let i=0;i<t.length;i++)b[i]=t.charCodeAt(i);return new Promise((a,e)=>ac.decodeAudioData(b.buffer,a,e))});const s=ac.createBufferSource(),g=ac.createGain();s.buffer=await buf[n];g.gain.value=vol;s.connect(g);g.connect(mouth?ana:out);s.start();return s}
+const cue=(n,at)=>({n,at}),rnd=a=>a[Math.random()*a.length|0];
+/* cues: [pattern of movement names, [sound or several to choose from, when], ...]; when: seconds, or 'hit', 'drop', 'fall' (+-seconds), or '/4' = that often in one round */
+function cues(m){const n=bare(m.n),o=[],K=KIN[kind];for(const [re,...L] of Q.cues){if(!RegExp('^('+re+')$').test(n))continue;for(const [s,at] of L){const pickd=Array.isArray(s)?rnd(s):s,name=(K.sounds||{})[pickd]||pickd;if(!name)continue;const w=String(at??0),t=/^\/(\d+)/.exec(w);if(t){for(let i=0;i<+t[1];i++)o.push(cue(Array.isArray(s)?s[i%s.length]:name,(i+.05)/t[1]*m.sec));continue}const e=/^(hit|drop|fall)([+-][\d.]+)?/.exec(w);if(e){for(const v of m.ev)if((e[1]==='hit'?/^frame/.test(v[1]):e[1]==='drop'?v[1]==='drop':v[1]===''))o.push(cue(name,Math.max(0,v[0]+ +(e[2]||0))));continue}o.push(cue(name,+w))}}return o}
+const MOUTH=RegExp('^('+Q.mouth+')');
+function speech(box,data){$(box).replaceChildren(...data.flatMap(([h,...L])=>{const a=document.createElement('h3'),d=document.createElement('div');a.textContent=h;d.className='say';d.append(...L.map(([n,w])=>{const b=document.createElement('button');b.id='say-'+n;b.textContent=w;b.onclick=async()=>{sound();if(busy)try{busy.s.stop()}catch(e){}const s=await play(n,MOUTH.test(n));b.classList.add('on');busy={s};s.onended=()=>b.classList.remove('on')};return b}));return[a,d]}))}
+speech('lines',Q.lines);speech('noises',Q.noises);for(const i of['snd','turn'])$(i).onclick=e=>{sound();e.currentTarget.setAttribute('aria-pressed',e.currentTarget.getAttribute('aria-pressed')!=='true')};
+const on=i=>$(i).getAttribute('aria-pressed')==='true';
+{const P=new Map;let d0=0;st.onpointerdown=e=>{P.set(e.pointerId,[e.clientX,e.clientY]);st.setPointerCapture(e.pointerId);d0=0;sound()};st.onpointermove=e=>{const p=P.get(e.pointerId);if(!p)return;if(P.size===1){yaw-=(e.clientX-p[0])*.009;pitch=Math.max(-.15,Math.min(1.2,pitch+(e.clientY-p[1])*.006))}P.set(e.pointerId,[e.clientX,e.clientY]);if(P.size===2){const[a,b]=[...P.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(d0)far=Math.max(60,Math.min(420,far*d0/d));d0=d}};st.onpointerup=st.onpointercancel=e=>{P.delete(e.pointerId);d0=0};st.addEventListener('wheel',e=>{e.preventDefault();far=Math.max(60,Math.min(420,far*Math.exp(e.deltaY*.001)))},{passive:false})}
+let lap=-1;function pose(m,t){const tall=KIN[kind].tall||1;one.set(tall,tall,tall);const n=m.f.length,x=Math.min(t/m.sec*(m.loop?n:n-1),m.loop?1e9:n-1),i=Math.floor(x)%n,j=m.loop?(i+1)%n:Math.min(i+1,n-1),f=x-Math.floor(x),a=m.f[i],b=m.f[j];
+for(let k=0;k<names.length;k++){const o=k*7;q.set(a[o],a[o+1],a[o+2],a[o+3]).normalize();q2.set(b[o],b[o+1],b[o+2],b[o+3]).normalize();q.slerp(q2,f);v.set(a[o+4]+(b[o+4]-a[o+4])*f,a[o+5]+(b[o+5]-a[o+5])*f,a[o+6]+(b[o+6]-a[o+6])*f).multiplyScalar(.05*tall);if(names[k]==='jaw'){q2.setFromAxisAngle(new T.Vector3(0,1,0),jaw*.42);q.multiply(q2)}if(names[k]==='rotor'&&spin){q2.setFromAxisAngle(new T.Vector3(1,0,0),spin);q.multiply(q2)}
+M4.compose(v,q,one);X.makeTranslation(-piv[k][0],-piv[k][1],-piv[k][2]);bones[k].matrixWorld.multiplyMatrices(M4,X)}}
+function draw(now){requestAnimationFrame(draw);if(!skel)return;const dt=Math.min(.05,(now-last)/1000);last=now;const m=mv[move];let t=(now-t0)/1000;const len=m.loop?m.sec:m.sec+(/die/.test(m.n)?2.2:.7),L=Math.floor(t/len);t-=L*len;if(L!==lap||!hits.made){lap=L;hits=cues(m);hits.made=1}
+if(ac&&on('snd'))for(const c of hits)if(!c.done&&t>=c.at&&t<c.at+.25){c.done=1;play(c.n,MOUTH.test(c.n),.8)}
+let g=0;if(ana){ana.getByteTimeDomainData(wave);for(const w of wave)g+=(w-128)**2;g=Math.min(1,Math.sqrt(g/512)/34)}jaw+=(g-jaw)*.45;const n=m.n;spin+=dt*(n==='fire'?34:n==='spinup'?34*Math.min(1,t/m.sec)**2:0);
+pose(m,Math.min(t,m.loop?1e9:m.sec));const up=/slam|smash/.test(n)?1:0;lift+=(up-lift)*Math.min(1,dt*7);if(on('turn')&&!/fire|spinup/.test(n))yaw+=dt*.16;const c=Math.cos(pitch),z=(/die/.test(n)?26:40)+lift*16,D=far*(1+lift*.3);cam.position.set(Math.cos(-yaw)*D*c,Math.sin(-yaw)*D*c,z+D*Math.sin(pitch));cam.lookAt(0,0,z);R.render(S,cam)}
+return J('moves.json').then(async d=>{names=d.names;piv=d.piv;for(const m of d.moves)mv[m.n]=m;for(const n of names){const b=new T.Bone;b.matrixAutoUpdate=false;b.updateMatrixWorld=()=>{};bones.push(b)}skel=new T.Skeleton(bones,names.map(()=>new T.Matrix4()));pick('kinds',Object.keys(KIN),kind,n=>kind=n);pick('strains',hues,strain,n=>strain=n);for(const s in SWAP){const h=document.createElement('h3'),r=document.createElement('div');h.textContent=s;r.className='row';r.id='swap-'+s;$('swaps').append(h,r);pick(r.id,[own,...SWAP[s].map((_,i)=>String(i+1))],own,n=>chosen[s]=n===own?'':SWAP[s][n-1])}buttons();await show();t0=last=performance.now();requestAnimationFrame(draw)}).catch(e=>{$('wait').textContent='The models could not be loaded. Reload the page to try again.';console.error(e)});
+})}</script></body></html>

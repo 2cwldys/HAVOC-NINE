@@ -137,6 +137,7 @@ void CScript::ScriptGetterHash_Setup()
 		m_GlobalGetterHash.put("$get_local_prop", scriptcpp_cmdfunc_t(&CScript::ScriptGetter_GetCl));
 		m_GlobalGetterHash.put("$sort_entlist", scriptcpp_cmdfunc_t(&CScript::ScriptGetter_SortEntList));
 		m_GlobalGetterHash.put("$float", scriptcpp_cmdfunc_t(&CScript::ScriptGetter_Float));
+		m_GlobalGetterHash.put("$h9heavy", scriptcpp_cmdfunc_t(&CScript::ScriptGetter_H9Heavy)); // msscript: plugin/heavies.cpp
 		m_GlobalGetterHash.put("$get_traceline", scriptcpp_cmdfunc_t(&CScript::ScriptGetter_GetTraceLine));
 		m_GlobalGetterHash.put("$max", scriptcpp_cmdfunc_t(&CScript::ScriptGetter_MinMax));
 		m_GlobalGetterHash.put("$map_exists", scriptcpp_cmdfunc_t(&CScript::ScriptGetter_MapExists));
@@ -2389,6 +2390,15 @@ msstring CScript::ScriptGetter_GetTraceLine(msstring &FullName, msstring &Parser
 	}
 
 	return FullName;
+}
+
+//$h9heavy(<what>, ...)
+//- what the heavy mutants need beside their scripts (dodging, the gun's rounds, the stun): src/plugin/heavies.cpp says it all
+//- scope: server
+msstring (*g_pfnMSHeavy)(CBaseEntity *pMe, msstringlist &Params);
+msstring CScript::ScriptGetter_H9Heavy(msstring &FullName, msstring &ParserName, msstringlist &Params)
+{
+	return g_pfnMSHeavy && m.pScriptedEnt ? g_pfnMSHeavy(m.pScriptedEnt, Params) : msstring("0");
 }
 
 //$get_tsphere(<filter:any|player|monster|enemy|ally>,<radius>,[(origin)])

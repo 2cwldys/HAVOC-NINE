@@ -35,6 +35,7 @@
 
 { game_dodamage
 	if PARAM1
+	if !H9V_HOLD //a gun's round that is to bring nothing (heavy_mutant_gun)
 	if $get(PARAM2,isalive)
 	if $get(PARAM2,relationship,ent_me) equals enemy
 	applyeffect PARAM2 effects/dot_poison 5.0 $get(ent_me,id) H9V_DOT

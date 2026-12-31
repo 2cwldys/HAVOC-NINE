@@ -4,7 +4,18 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.76c (2026-12-31)
 ------------------------
-  2026-12-31  b26c4a13f  Changelog of 1.76c: the mods guide
+  2026-12-31  8be8df343  Shadow patch 1 of 1.76c: the Heavy Mutants in the patch notes and the changelog
+  2026-12-31  8a74b2c0d  Heavy Mutants: the Plague with a rocket launcher shows its own head, and two CodeQL alerts of the preview page
+  2026-12-31  2244da2dc  Heavy Mutants: the minigun's muzzle flash and bullet trail are loaded
+  2026-12-31  74ef5942f  Heavy Mutants: better sounds of the rounds, and every kind in Hive City
+  2026-12-31  7a5f4f071  Heavy Mutants: every type comes in packs, types and strains mixed
+  2026-12-31  c854697c7  Heavy Mutants: models, sounds, scripts and the library in the game
+  2026-12-31  a5860466e  msscript_monster_pack: a pack of a monster where you look
+  2026-12-31  6e3685023  The creature page: a choice of heads and arms for every type, and who made the voices
+  2026-12-31  e93b08689  Heavy Mutants: every head and strain for every type, names, credits
+  2026-12-31  2e7ec8514  Heavy mutants: recorded voices, everybody's enemies, packs with heads of their own
+  2026-12-31  0509e5ce3  Heavy mutants: models, movements, sounds and how they fight (work in progress)
+  2026-12-31  e55bb0aab  Changelog of 1.76c: the mods guide
   2026-12-31  742b1f0eb  Mods guide: HD textures of your own
   2026-12-31  54de0ff5c  Changelog of 1.76c
   2026-12-31  a8f96ce27  Version 1.76c: the letter, the game libraries and the notes

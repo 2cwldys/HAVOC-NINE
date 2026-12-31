@@ -4,6 +4,8 @@
 //   msscript_monster_place <monster> [<player index>]   one monster on the spot that player looks at (default: the first
 //                              player). <monster>: its script, or words of its name ("toxic crawler", "shambler");
 //                              "mutant" is the adventure maps' Mutant. Without one: the monsters this map has loaded
+//   msscript_monster_pack <monster> [<how many>] [<player index>]   the same for a pack (default 4, at most PACK_MOST): the first
+//                              where he looks; "heavy": heavy mutants of every type and strain, mixed, the others round it wherever there is floor and room
 //   msscript_noclip_hide 0|1   (default 1) a living player in noclip is not drawn for anybody else, no shot hits him and no
 //                              look finds his name, and monsters and bots leave him alone. 0: he is seen as ever
 //
@@ -35,6 +37,8 @@ const msstringlist &MSHost_Loaded(); // world.cpp: the monsters the map's start 
 #define PLACE_REACH 2048.0f
 #define PLACE_DROP 1024.0f
 #define PLACE_OFF 48.0f	// from a wall he looks at
+#define PACK_MOST 8
+#define PACK_APART 90.0f // from one of a pack to the next
 #define PLACE_OVER 4.0f // a monster's origin is at its feet
 
 static cvar_t s_Hide = {"msscript_noclip_hide", "1", 0};
@@ -126,12 +130,16 @@ static void ShowList(edict_t *pTo)
 	}
 }
 
+const char *MSLurk_HeavyMate(bool Room, int &Guns, bool Hive); // lurkers.cpp
+
 static void Cmd_Place()
 {
 	char szName[96], szLine[192]; // the arguments do not outlive another command
 	_snprintf(szName, sizeof(szName) - 1, "%s", CMD_ARGC() > 1 ? CMD_ARGV(1) : "");
 	szName[sizeof(szName) - 1] = 0;
-	int idx = CMD_ARGC() > 2 ? atoi(CMD_ARGV(2)) : 0;
+	const bool Pack = !stricmp(CMD_ARGV(0), "msscript_monster_pack");
+	const int nIndex = Pack ? 3 : 2, Many = !Pack ? 1 : CMD_ARGC() > 2 ? max(1, min(PACK_MOST, atoi(CMD_ARGV(2)))) : 4;
+	int idx = CMD_ARGC() > nIndex ? atoi(CMD_ARGV(nIndex)) : 0;
 	edict_t *pTo = NULL;
 	for (int i = idx ? idx : 1; i >= 1 && i <= gpGlobals->maxClients && !pTo; i++)
 	{
@@ -157,7 +165,9 @@ static void Cmd_Place()
 		ShowList(pTell);
 		return;
 	}
-	const char *pszScript = Find(szName);
+	const bool Mixed = Pack && !stricmp(szName, "heavy"); // the heavy mutants, of every type and strain
+	int Guns = 0;
+	const char *pszScript = Find(Mixed ? MSLurk_HeavyMate(true, Guns, !stricmp(STRING(gpGlobals->mapname), "h9_tsrp_hive")) : szName);
 	if (!pszScript)
 	{
 		_snprintf(szLine, sizeof(szLine) - 1, "msscript_monster_place: no monster \"%s\" on this map\n", szName);
@@ -197,6 +207,41 @@ static void Cmd_Place()
 		_snprintf(szLine, sizeof(szLine) - 1, "msscript_monster_place: %s did not come\n", pszScript);
 	szLine[sizeof(szLine) - 1] = 0;
 	Say(pTell, szLine);
+	if (!pMonster)
+		return;
+
+	// the rest of a pack: two rings round the first
+	const Vector First = Spot + Vector(0, 0, 36);
+	int Came = 1;
+	for (int i = 0; i < 24 && Came < Many; i++)
+	{
+		const bool Outer = i >= 8;
+		const float Turn = (Outer ? (i - 8) * 22.5f : i * 45.0f) * (M_PI / 180), Away = PACK_APART * (Outer ? 2 : 1) * 1.1f;
+		Vector To = First + Vector(cos(Turn) * Away, sin(Turn) * Away, 0);
+		UTIL_TraceLine(First, To, ignore_monsters, pTo, &tr);
+		if (tr.flFraction < 1.0f)
+			continue;
+		UTIL_TraceLine(To, To - Vector(0, 0, 160), ignore_monsters, pTo, &tr);
+		if (tr.fAllSolid || tr.fStartSolid || tr.flFraction >= 1.0f)
+			continue;
+		To = tr.vecEndPos + Vector(0, 0, PLACE_OVER);
+		UTIL_TraceHull(To + Vector(0, 0, 36), To + Vector(0, 0, 36), dont_ignore_monsters, human_hull, NULL, &tr);
+		if (tr.fAllSolid || tr.fStartSolid)
+			continue;
+		if (Mixed)
+		{
+			const char *pszMate = Find(MSLurk_HeavyMate(true, Guns, !stricmp(STRING(gpGlobals->mapname), "h9_tsrp_hive")));
+			pszScript = pszMate ? pszMate : pszScript;
+		}
+		if (MSHost_SpawnMonster(pszScript, To, Vector(0, UTIL_VecToYaw(Eyes - To), 0)))
+			Came++;
+	}
+	if (Pack)
+	{
+		_snprintf(szLine, sizeof(szLine) - 1, "msscript_monster_pack: %d of %d came\n", Came, Many);
+		szLine[sizeof(szLine) - 1] = 0;
+		Say(pTell, szLine);
+	}
 }
 
 // MONSTERS AT A POINT (above)
@@ -437,6 +482,7 @@ void MSPlace_Register()
 {
 	CVAR_REGISTER(&s_Hide);
 	REG_SVR_COMMAND("msscript_monster_place", Cmd_Place);
+	REG_SVR_COMMAND("msscript_monster_pack", Cmd_Place);
 	REG_SVR_COMMAND("msscript_monster_at", Cmd_At);
 	REG_SVR_COMMAND("msscript_monster_at_end", Cmd_AtEnd);
 	CVAR_REGISTER(&s_AtAlive);

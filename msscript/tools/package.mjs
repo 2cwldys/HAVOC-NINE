@@ -35,6 +35,7 @@ MONSTERS.push("monsters/stealth_mutant", "monsters/stealth_mutant_toxic", "monst
 for (const kind of ["ant", "soldier_ant", "beak", "chumtoad", "demonwing", "big_demonwing", "huge_demonwing", "fire_demonwing", "hunter", "horror",
   "ravenous", "ember_ravenous", "pale_ravenous", "skeleton", "great_shambler", "tube", "huge", "rust_hound", "gatecrusher", "sand_reaper"])
   MONSTERS.push(...["", "_toxic", "_acid", "_alpha"].map((v) => `monsters/${kind}_mutant${v}`));
+for (const kind of ["heavy_mutant", "heavy_mutant_crusher", "heavy_mutant_ripper", "heavy_mutant_hive"]) MONSTERS.push(...["", "_toxic", "_acid", "_alpha"].map((v) => `monsters/${kind}${v}`)); // the heavy mutants (src/plugin/heavies.cpp)
 MONSTERS.push("monsters/boss_mech"); // the Mars strike's boss (BO task): its rocket, effects and leash scripts come with it
 MONSTERS.push("monsters/boss_cyclopus", "monsters/boss_insanecancer", "monsters/boss_tubequeen"); // bosses for an adventure map's info_ms_boss
 MONSTERS.push("monsters/skeleton_mutant_crystal", "monsters/brute_mutant_crystal", "monsters/crawler_mutant_crystal"); // the Crystal kinds (adv_space_asteroid's mine places them)

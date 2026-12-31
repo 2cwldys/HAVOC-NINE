@@ -1,0 +1,28 @@
+Recordings for tools/make-minigun-mutant-sounds.py, all CC0 (public domain, no credit asked), from opengameart.org, got 2026-12-31.
+Turned into 22050 Hz, one channel, nothing else changed.
+
+breath                                    "Breathing Tired" by mikeask, opengameart.org/content/breathing-tired
+clank1, rattle1                           "Mechanical Sounds" by BMacZero, opengameart.org/content/mechanical-sounds
+beltHandle*, cloth*, dropLeather, metalPot*, metalLatch, knifeSlice*, drawKnife2
+                                          "50 RPG sound effects" by Kenney, opengameart.org/content/50-rpg-sound-effects
+step_metal*                               "Footsteps Leather, Cloth, Armor" by HaelDB, opengameart.org/content/footsteps-leather-cloth-armor (offered under CC0 and OGA-BY 3.0; taken under CC0)
+stomp_01, snore_02, breath_02
+                                          "80 CC0 creature SFX #2" by rubberduck, opengameart.org/content/80-cc0-creture-sfx-2
+shot_ak47, shot_mosin, shot_far           "The Free Firearm Sound Library" by Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney (AK-47 C_28P, Mosin Nagant M_21P, Tikka W_29P), opengameart.org/content/the-free-firearm-sound-library;
+                                          one shot cut out of each recording
+launch                                    "Rocket launch" by qubodup, opengameart.org/content/rocket-launch; its first three seconds
+swish_*                                   "Swishes Sound Pack" by artisticdude, opengameart.org/content/swishes-sound-pack
+winch_*                                   "Chain winch sounds" by bart, opengameart.org/content/chain-winch-sounds
+bfh1_*                                    "75 CC0 breaking / falling / hit SFX" by rubberduck, opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+metal_slam_01, metal_sheet_06             "100 CC0 metal and wood SFX" by rubberduck, opengameart.org/content/100-cc0-metal-and-wood-sfx
+qubodupImpact*                            "Impact" by qubodup, opengameart.org/content/impact
+v_die*, v_leave_*, v_keep_charging, v_mercy_*, v_is_that_all_*, v_i_expected_*, v_orc_laugh, c_grunt, c_bark_1, c_bark_3, c_rage_1
+                                          "Orc Voice" (Orc Commander) by Tim Rochow, opengameart.org/content/orc-voice
+v_nowhere_*, v_smell_flesh, v_not_welcome, v_time_is_up, v_weapons_*, v_kill_them_slowly, v_be_afraid, v_silence, v_dinnertime, v_eat_your_soul,
+v_feed_you_*, v_search_everywhere, v_stay_for_dinner, v_snigger, c_effort, c_snarl, c_growl, c_bark_2
+                                          "Demon Voice" (Demon Lord) by Tim Rochow, opengameart.org/content/demon-voice
+c_pain_1, c_pain_2, c_pain_4              "Pain sounds by EmoPreben", opengameart.org/content/pain-sounds-by-emopreben
+c_pain_long, c_death_1, c_death_2         "Grunts, male, death and pain" by thebardofblasphemy, opengameart.org/content/grunts-male-death-and-pain; one cry cut out of the recording each
+c_roar, c_rage_2, c_death_3               "Big scary troll sounds" by Darsycho, opengameart.org/content/big-scary-troll-sounds; one cry cut out each
+c_growl_2                                 "Orc Voice", as above
+s_cuss1 to s_cuss8                        no recordings: spoken by the game's own offline voice (H9XASH/ts/h9tts, Kokoro, Apache 2.0), voices am_onyx 0.6 and bm_lewis 0.4

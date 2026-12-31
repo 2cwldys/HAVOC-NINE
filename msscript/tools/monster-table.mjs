@@ -12,7 +12,8 @@
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { scriptDirs } from "../paths.mjs";
 
@@ -30,7 +31,7 @@ monsters.push("monsters/skeleton_mutant_crystal", "monsters/brute_mutant_crystal
 monsters.push("monsters/lobber_mutant", "monsters/lobber_mutant_crystal"); // the rock thrower and its Crystal kind
 monsters.push("monsters/boss_mech", "monsters/boss_cyclopus", "monsters/boss_insanecancer", "monsters/boss_tubequeen"); // an info_ms_boss names them
 const kinds = new Map([...readFileSync(join(ROOT, "src/plugin/lurkers.cpp"), "latin1")
-  .matchAll(/\{"(monsters\/\w+)", (\d+), (\d+), (true|false)(?:, \d+)?\}/g)].map((m) => [m[1], { city: +m[2], other: +m[3], big: m[4] === "true" }]));
+  .matchAll(/\{"(monsters\/\w+)", (\d+), (\d+), (true|false)(?:, -?\d+)*\}/g)].map((m) => [m[1], { city: +m[2], other: +m[3], big: m[4] === "true" }]));
 
 // A script and what it includes, nearest first, without its comments. Only ours: Classic's bases have no monster's numbers
 const textOf = (name, dir = "scripts") => readFileSync(join(ROOT, dir, name + ".script"), "latin1").replace(/\/\/.*$/gm, "");
@@ -84,14 +85,14 @@ function attacks(scripts) {
 const work = mkdtempSync(join(tmpdir(), "h9stat-"));
 mkdirSync(join(work, "h9stat"));
 const PRINT = ["name", "hp", "xp", "race", "width", "height"];
-function run(name) {
+async function run(name) {
   const short = name.replace("monsters/", "");
   const say = PRINT.map((p) => `\tstradd L_T "|"\n\tstradd L_T $get(ent_me,${p === "hp" ? "maxhp" : p})\n`).join("");
   writeFileSync(join(work, "h9stat", short + ".script"), `#include ${name}\n{ game_spawn\n\tcallevent 4.0 h9stat_print\n}\n{ h9stat_print\n\tlocal L_T "H9STAT"\n${say}\tinfomsg all L_T L_T\n}\n`);
   let out;
   try {
-    out = execFileSync(join(ROOT, "build/msharness.exe"), ["h9stat/" + short, "--time", "8", "--at", "8000", "--takedmg", "--dir", work, ...scriptDirs.flatMap((d) => ["--dir", d])],
-      { cwd: work, encoding: "latin1", maxBuffer: 64 << 20, windowsHide: true });
+    out = (await promisify(execFile)(join(ROOT, "build/msharness.exe"), ["h9stat/" + short, "--time", "8", "--at", "8000", "--takedmg", "--dir", work, ...scriptDirs.flatMap((d) => ["--dir", d])],
+      { cwd: work, encoding: "latin1", maxBuffer: 64 << 20, windowsHide: true })).stdout;
   } catch (e) { out = e.stdout ?? ""; }
   const m = /H9STAT\|([^\r\n]*)/.exec(out);
   if (!m) throw new Error(`${name}: the harness did not say its numbers`);
@@ -106,8 +107,10 @@ function run(name) {
 const ordered = (scripts) => [scripts[0], ...scripts.slice(1).filter((s) => /mutant_variant_/.test(s.name)), ...scripts.slice(1).filter((s) => !/mutant_variant_/.test(s.name))];
 const rows = [];
 try {
+  const told = new Map(), left = [...monsters]; // four at a time: each start of the harness loads every monster
+  await Promise.all([1, 2, 3, 4].map(async () => { for (let n; (n = left.shift()); ) told.set(n, await run(n)); }));
   for (const name of monsters) {
-    const scripts = ordered(chain(name)), r = run(name), said = rolled(scripts, "hp"), hp = said?.includes("-") ? said : String(+r.hp);
+    const scripts = ordered(chain(name)), r = told.get(name), said = rolled(scripts, "hp"), hp = said?.includes("-") ? said : String(+r.hp);
     const [low, high = low] = hp.split("-").map(Number);
     if (+r.hp < low - 1 || +r.hp > high + 1) throw new Error(`${name}: ${r.hp} health in the harness, ${hp} in the script`);
     const base = range(valueOf(scripts, "NPC_BASE_EXP") ?? "") ?? rolled(scripts, "setvard?[ \\t]+NPC_GIVE_EXP");

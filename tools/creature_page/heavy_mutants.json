@@ -1,0 +1,819 @@
+{
+ "title": "Heavy Mutants",
+ "name": "Heavy Mutant *",
+ "word": "Mutant",
+ "first": "aim",
+ "search": "A character sheet for a family of video game monsters, the Heavy Mutants. Pick a mutant and a strain, turn the live 3D model, play each of its animations, and hear every voice line, shout, pain cry and weapon sound. Dark rusty look with a big 3D stage. Also known as a model viewer, bestiary or soundboard.",
+ "kinds": {
+  "Butcher": {
+   "parts": [
+    "head4",
+    "arms1",
+    "trunk4",
+    "pads4",
+    "gun",
+    "legs"
+   ],
+   "text": "Pipes driven into the skull, the minigun fed from the drum on the back.",
+   "moves": "^[a-z]+(_[lr])?\\d?$",
+   "without": "^rocket$"
+  },
+  "Juggernaut": {
+   "parts": [
+    "head4",
+    "arms3",
+    "trunk4",
+    "pads6",
+    "gun",
+    "legs"
+   ],
+   "text": "The same skull under great domed shoulder plates.",
+   "moves": "^[a-z]+(_[lr])?\\d?$",
+   "without": "^rocket$"
+  },
+  "Warlord": {
+   "parts": [
+    "head2",
+    "arms3",
+    "trunk2",
+    "pads2",
+    "launcher",
+    "legs"
+   ],
+   "text": "The tallest. Half the face is bare skull; spikes, trophies and a rocket launcher.",
+   "tall": 1.08,
+   "moves": "^[a-z]+(_[lr])?\\d?$",
+   "without": "^(spinup|fire)$"
+  },
+  "Stitched": {
+   "parts": [
+    "head1",
+    "arms1",
+    "trunk1",
+    "pads1",
+    "gun",
+    "legs"
+   ],
+   "text": "Bare sewn chest with one plate on the shoulder.",
+   "moves": "^[a-z]+(_[lr])?\\d?$",
+   "without": "^rocket$"
+  },
+  "Plague": {
+   "parts": [
+    "head3",
+    "arms2",
+    "trunk3",
+    "pads3",
+    "gun",
+    "legs"
+   ],
+   "text": "A breathing mask sewn to the face, rubber and hide, a brass collar.",
+   "moves": "^[a-z]+(_[lr])?\\d?$",
+   "without": "^rocket$"
+  },
+  "Crusher": {
+   "parts": [
+    "head1",
+    "arms2",
+    "trunk5",
+    "pads5",
+    "hammer",
+    "legs"
+   ],
+   "text": "Iron bolts in the shoulders and a sledgehammer made from an engine block.",
+   "moves": "^h_",
+   "sounds": {
+    "gun_hit": "gun_hit"
+   }
+  },
+  "Ripper": {
+   "parts": [
+    "head2",
+    "arms2",
+    "trunk5",
+    "machetes",
+    "legs"
+   ],
+   "text": "No armour. Two rusty machetes, and it runs.",
+   "moves": "^m_"
+  },
+  "Brute": {
+   "parts": [
+    "head1",
+    "arms1",
+    "trunk5",
+    "legs"
+   ],
+   "text": "No armour, no weapon. Fists.",
+   "moves": "^[mf]_",
+   "without": "^m_(slash|leap|idle)",
+   "sounds": {
+    "cut1": "punch",
+    "cut2": "punch",
+    "drop": ""
+   }
+  },
+  "Hive Gunner": {
+   "parts": [
+    "head4",
+    "arms1",
+    "trunk4",
+    "pads4",
+    "gun",
+    "legs"
+   ],
+   "text": "As tall as a player, with a minigun of its own. Only in Hive City.",
+   "moves": "^[a-z]+(_[lr])?\\d?$",
+   "without": "^rocket$",
+   "tall": 0.76,
+   "name": "*"
+  }
+ },
+ "strains": {
+  "Toxic": [
+   118,
+   255,
+   30
+  ],
+  "Acid": [
+   255,
+   206,
+   16
+  ],
+  "Alpha": [
+   255,
+   52,
+   14
+  ]
+ },
+ "weapons": [
+  "gun",
+  "launcher",
+  "hammer",
+  "machetes"
+ ],
+ "labels": {
+  "idle": "Idle",
+  "aim": "Aim",
+  "walk": "Walk",
+  "wander": "Wander",
+  "search": "Search",
+  "spinup": "Spin up",
+  "fire": "Fire",
+  "rocket": "Fire rocket",
+  "flinch": "Flinch",
+  "stagger": "Stagger",
+  "swing": "Swing the gun",
+  "butt": "Gun butt",
+  "slam": "Stun slam",
+  "dash_l": "Dash left",
+  "dash_r": "Dash right",
+  "roll_l": "Roll left",
+  "roll_r": "Roll right",
+  "die1": "Die backwards",
+  "die2": "Die forwards",
+  "run": "Charge",
+  "smash": "Ground slam",
+  "sweep": "Wide sweep",
+  "jab": "Hammer jab",
+  "slash1": "Slash right",
+  "slash2": "Slash left",
+  "leap": "Leaping chop",
+  "punch1": "Punch right",
+  "punch2": "Punch left"
+ },
+ "mouth": "sight|call|rush|taunt|smash|hurt|dodge|kill|idle|bark|snarl|breath|roar|rage|grunt|pain|swing1|death",
+ "cues": [
+  [
+   "walk|run",
+   [
+    [
+     "step1",
+     "step2"
+    ],
+    "/2"
+   ],
+   [
+    [
+     "gear1",
+     "gear2",
+     "gear3",
+     "gear4"
+    ],
+    0.3
+   ]
+  ],
+  [
+   "wander",
+   [
+    [
+     "step1",
+     "step2",
+     "step3",
+     "step4"
+    ],
+    "/4"
+   ],
+   [
+    [
+     "gear1",
+     "gear2",
+     "gear3",
+     "gear4"
+    ],
+    0.6
+   ]
+  ],
+  [
+   "spinup",
+   [
+    "gun_spinup",
+    0
+   ]
+  ],
+  [
+   "fire",
+   [
+    "gun_fire",
+    "/6"
+   ]
+  ],
+  [
+   "rocket",
+   [
+    "rocket_fire",
+    0.22
+   ]
+  ],
+  [
+   "(dash|roll)_.",
+   [
+    [
+     "gear_big1",
+     "gear_big2"
+    ],
+    0.02
+   ]
+  ],
+  [
+   "swing|sweep|jab|butt",
+   [
+    "swing_big",
+    "hit-.32"
+   ],
+   [
+    "swing1",
+    "hit-.35"
+   ],
+   [
+    "gun_hit",
+    "hit"
+   ]
+  ],
+  [
+   "smash|slam",
+   [
+    "swing_big",
+    "hit-.32"
+   ],
+   [
+    "swing1",
+    "hit-.35"
+   ],
+   [
+    "slam",
+    "hit"
+   ]
+  ],
+  [
+   "slash.|leap|punch.",
+   [
+    "swing_blade",
+    "hit-.16"
+   ],
+   [
+    [
+     "cut1",
+     "cut2"
+    ],
+    "hit"
+   ]
+  ],
+  [
+   "flinch",
+   [
+    [
+     "pain1",
+     "pain2",
+     "pain4"
+    ],
+    0.02
+   ]
+  ],
+  [
+   "stagger",
+   [
+    "pain3",
+    0.03
+   ]
+  ],
+  [
+   "die.",
+   [
+    [
+     "death1",
+     "death2",
+     "death3"
+    ],
+    0
+   ],
+   [
+    "drop",
+    "drop"
+   ],
+   [
+    [
+     "fall1",
+     "fall2"
+    ],
+    "fall-.24"
+   ]
+  ],
+  [
+   "idle|aim|search",
+   [
+    [
+     "breath1",
+     "breath2",
+     "breath3"
+    ],
+    0.1
+   ]
+  ]
+ ],
+ "lines": [
+  [
+   "On seeing you",
+   [
+    "sight1",
+    "Die, human scum!"
+   ],
+   [
+    "sight2",
+    "Nowhere to run!"
+   ],
+   [
+    "sight3",
+    "I smell the flesh of a boy"
+   ],
+   [
+    "call1",
+    "Leave no survivors!"
+   ],
+   [
+    "rush1",
+    "Keep charging!"
+   ]
+  ],
+  [
+   "Swearing",
+   [
+    "cuss1",
+    "There you are, you little shit!"
+   ],
+   [
+    "cuss2",
+    "Run, bitch. Run."
+   ],
+   [
+    "cuss3",
+    "Hold still, you piece of shit!"
+   ],
+   [
+    "cuss4",
+    "I'm gonna rip your fucking spine out."
+   ],
+   [
+    "cuss5",
+    "Eat this, motherfucker!"
+   ],
+   [
+    "cuss6",
+    "Fresh, fucking meat."
+   ],
+   [
+    "cuss7",
+    "I'm gonna fuck up what's left of you."
+   ],
+   [
+    "cuss8",
+    "Is that all you've got, bitch?"
+   ]
+  ],
+  [
+   "In the fight",
+   [
+    "taunt1",
+    "Die!"
+   ],
+   [
+    "taunt2",
+    "Your time is up"
+   ],
+   [
+    "taunt3",
+    "Mercy is for the weak!"
+   ],
+   [
+    "taunt4",
+    "Weapons are useless"
+   ],
+   [
+    "taunt5",
+    "Kill them, slowly"
+   ],
+   [
+    "rush2",
+    "You are not welcome"
+   ],
+   [
+    "smash1",
+    "Be afraid"
+   ],
+   [
+    "smash2",
+    "Silence!"
+   ],
+   [
+    "hurt1",
+    "Is that all you have?"
+   ],
+   [
+    "dodge1",
+    "Snigger"
+   ]
+  ],
+  [
+   "Over your corpse",
+   [
+    "kill1",
+    "I expected better"
+   ],
+   [
+    "kill2",
+    "Dinner time"
+   ],
+   [
+    "kill3",
+    "I will eat your soul"
+   ],
+   [
+    "kill4",
+    "I will feed you to my pets"
+   ]
+  ],
+  [
+   "Roaming",
+   [
+    "idle1",
+    "Search everywhere!"
+   ],
+   [
+    "idle2",
+    "Stay for dinner"
+   ],
+   [
+    "idle3",
+    "Laugh"
+   ],
+   [
+    "idle4",
+    "Leave no human alive!"
+   ],
+   [
+    "bark1",
+    "Shout"
+   ],
+   [
+    "bark2",
+    "Shout, higher"
+   ],
+   [
+    "bark3",
+    "Shout, short"
+   ],
+   [
+    "snarl1",
+    "Snarl"
+   ],
+   [
+    "snarl2",
+    "Snarl, longer"
+   ],
+   [
+    "breath1",
+    "Wheezing breath"
+   ],
+   [
+    "breath2",
+    "Wheezing breath, deeper"
+   ],
+   [
+    "breath3",
+    "Wheezing breath, quick"
+   ]
+  ],
+  [
+   "Rage, pain and death",
+   [
+    "roar1",
+    "Rage roar"
+   ],
+   [
+    "rage1",
+    "Rage roar, long"
+   ],
+   [
+    "rage2",
+    "Rage roar, rough"
+   ],
+   [
+    "grunt1",
+    "Grunt"
+   ],
+   [
+    "pain1",
+    "Pain"
+   ],
+   [
+    "pain2",
+    "Pain, sharp"
+   ],
+   [
+    "pain4",
+    "Pain, low"
+   ],
+   [
+    "pain3",
+    "Heavy hit"
+   ],
+   [
+    "swing1",
+    "Effort of a blow"
+   ],
+   [
+    "death1",
+    "Death, choking"
+   ],
+   [
+    "death2",
+    "Death, drawn out"
+   ],
+   [
+    "death3",
+    "Death, gurgling"
+   ]
+  ]
+ ],
+ "noises": [
+  [
+   "Minigun and rockets",
+   [
+    "gun_spinup",
+    "Barrels spin up"
+   ],
+   [
+    "gun_fire",
+    "Minigun, one beat"
+   ],
+   [
+    "gun_spindown",
+    "Barrels run down"
+   ],
+   [
+    "rocket_fire",
+    "Rocket launched"
+   ]
+  ],
+  [
+   "Blows",
+   [
+    "swing_big",
+    "Heavy swing"
+   ],
+   [
+    "swing_blade",
+    "Machete swing"
+   ],
+   [
+    "gun_hit",
+    "Hit with the gun"
+   ],
+   [
+    "slam",
+    "Hammer on the ground"
+   ],
+   [
+    "cut1",
+    "Machete cut"
+   ],
+   [
+    "cut2",
+    "Machete cut, deep"
+   ],
+   [
+    "punch",
+    "Fist"
+   ]
+  ],
+  [
+   "Gear and falling",
+   [
+    "step1",
+    "Step"
+   ],
+   [
+    "step2",
+    "Step, heavier"
+   ],
+   [
+    "gear1",
+    "Gear rattle"
+   ],
+   [
+    "gear2",
+    "Gear rattle, straps"
+   ],
+   [
+    "gear3",
+    "Gear rattle, light"
+   ],
+   [
+    "gear_big1",
+    "Dash and roll"
+   ],
+   [
+    "gear_big2",
+    "Dash and roll, louder"
+   ],
+   [
+    "drop",
+    "Weapon hits the ground"
+   ],
+   [
+    "fall1",
+    "Body falls"
+   ],
+   [
+    "fall2",
+    "Body falls, armoured"
+   ]
+  ]
+ ],
+ "facts": [
+  [
+   "Butcher, Warlord, Stitched, Plague, Juggernaut",
+   "1400 health",
+   "Minigun fed by a belt out of the armour; sometimes a rocket launcher in its place. The Warlord stands slightly taller than the rest. Slow, stands its ground, clubs you with the gun up close. Toxic 2450, Acid 2240, Alpha 3080."
+  ],
+  [
+   "Crusher",
+   "900 health",
+   "Sledgehammer. Less armour, faster. Slams the ground: whoever stands close is stunned and thrown back. Toxic 1570, Acid 1440, Alpha 1980."
+  ],
+  [
+   "Ripper and Brute",
+   "100 health, leader 200",
+   "No armour. Two rusty machetes or bare fists. Two or three together on roleplay maps, four or five elsewhere. They sprint straight at you. Toxic 175, Acid 160, Alpha 220."
+  ],
+  [
+   "Hive Gunner",
+   "250 health",
+   "The common one with a minigun, as tall as a player. Only in Hive City. Two or three together. Toxic 440, Acid 400, Alpha 550."
+  ]
+ ],
+ "swaps": {
+  "Head": [
+   "head1",
+   "head2",
+   "head3",
+   "head4"
+  ],
+  "Arms": [
+   "arms1",
+   "arms2",
+   "arms3"
+  ]
+ },
+ "credits": [
+  [
+   "Tim Rochow",
+   "The voice of nearly every line: Orc Commander and Demon Lord.",
+   [
+    [
+     "Orc Voice",
+     "https://opengameart.org/content/orc-voice"
+    ],
+    [
+     "Demon Voice",
+     "https://opengameart.org/content/demon-voice"
+    ]
+   ]
+  ],
+  [
+   "EmoPreben",
+   "Cries of pain.",
+   [
+    [
+     "Pain sounds",
+     "https://opengameart.org/content/pain-sounds-by-emopreben"
+    ]
+   ]
+  ],
+  [
+   "thebardofblasphemy",
+   "Death and pain.",
+   [
+    [
+     "Grunts, male, death and pain",
+     "https://opengameart.org/content/grunts-male-death-and-pain"
+    ]
+   ]
+  ],
+  [
+   "Darsycho",
+   "Roars.",
+   [
+    [
+     "Big scary troll sounds",
+     "https://opengameart.org/content/big-scary-troll-sounds"
+    ]
+   ]
+  ],
+  [
+   "Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney",
+   "The shots of the minigun.",
+   [
+    [
+     "The Free Firearm Sound Library",
+     "https://opengameart.org/content/the-free-firearm-sound-library"
+    ]
+   ]
+  ],
+  [
+   "rubberduck, qubodup, artisticdude, Kenney, HaelDB, bart, BMacZero, mikeask",
+   "Blows, steps, gear, barrels, rocket and breath.",
+   [
+    [
+     "80 creature sounds",
+     "https://opengameart.org/content/80-cc0-creture-sfx-2"
+    ],
+    [
+     "75 breaking and falling sounds",
+     "https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx"
+    ],
+    [
+     "100 metal and wood sounds",
+     "https://opengameart.org/content/100-cc0-metal-and-wood-sfx"
+    ],
+    [
+     "Rocket launch",
+     "https://opengameart.org/content/rocket-launch"
+    ],
+    [
+     "Impact",
+     "https://opengameart.org/content/impact"
+    ],
+    [
+     "Swishes",
+     "https://opengameart.org/content/swishes-sound-pack"
+    ],
+    [
+     "50 RPG sounds",
+     "https://opengameart.org/content/50-rpg-sound-effects"
+    ],
+    [
+     "Footsteps",
+     "https://opengameart.org/content/footsteps-leather-cloth-armor"
+    ],
+    [
+     "Chain winch",
+     "https://opengameart.org/content/chain-winch-sounds"
+    ],
+    [
+     "Mechanical sounds",
+     "https://opengameart.org/content/mechanical-sounds"
+    ],
+    [
+     "Breathing tired",
+     "https://opengameart.org/content/breathing-tired"
+    ]
+   ]
+  ],
+  [
+   "Kokoro",
+   "The swearing lines: a synthetic voice, with recorded growls under it.",
+   []
+  ]
+ ]
+}

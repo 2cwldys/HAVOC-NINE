@@ -1,0 +1,75 @@
+// HAVOC 9: the HEAVY MUTANT: our own bulky mutant with a minigun, seldom a rocket launcher (heavy_mutant_gun). Each time one of its looks: the
+// Butcher, the Juggernaut, the Stitched, the Plague, or the Warlord, who is the tallest. heavy_mutant_toxic, _acid and _alpha are its strains.
+#scope server
+{
+	setvard NPC_GIVE_EXP 460
+	const HM_STRAIN ''
+	const HM_ROUNDS 22
+	const HM_FAR 1800			// farther than this it does not fire
+	const HM_PAUSE $randf(1.6,2.8)
+	const HM_DMG_LOW 4
+	const HM_DMG_HIGH 6
+	const HM_DMG_SWING $rand(20,28)
+	const HM_DMG_BUTT $rand(14,18)
+	const HM_DMG_SLAM 18
+	const HM_ROCKET_DMG 38
+	const HM_ROCKET_OFS (14,34,58)
+	const HM_FLINCH_AT 110
+	const HM_STEP_LOUD 9
+	const HM_DODGE_ROCKET 92
+	const HM_DODGE_SHOT 40
+	const HM_DODGE_AIMED 25
+	const HM_DODGE_GAP 3.0
+	precache msscript/monsters/heavy_mutant.mdl
+	precache msscript/monsters/heavy_mutant_warlord.mdl
+}
+
+#include monsters/heavy_mutant_gun
+
+{ npc_spawn
+	name a|Heavy Mutant
+	width 60
+	height 92
+	hp 1400
+	setvard HM_LOOK $h9heavy(pick,5,1500)
+	local L_HEAD $h9heavy(pick,4,1500)
+	subtract L_HEAD 1
+	setvard HM_ROCKETS 0
+	if ( $rand(1,7) == 1 ) setvard HM_ROCKETS 1
+	if ( HM_LOOK == 5 )
+	{
+		setmodel msscript/monsters/heavy_mutant_warlord.mdl
+		height 100
+		if ( $rand(1,2) == 1 ) setvard HM_ROCKETS 1
+		local L_GUN 1
+		if ( HM_ROCKETS ) local L_GUN 0
+		local L_X $h9heavy(body,0,L_HEAD,1,$rand(0,2),4,L_GUN)
+	}
+	else
+	{
+		setmodel msscript/monsters/heavy_mutant.mdl
+		if ( HM_LOOK == 1 ) local L_X $h9heavy(body,0,L_HEAD,1,$rand(0,2),2,0,3,0,4,HM_ROCKETS)
+		if ( HM_LOOK == 2 ) local L_X $h9heavy(body,0,L_HEAD,1,$rand(0,2),2,0,3,1,4,HM_ROCKETS)
+		if ( HM_LOOK == 3 ) local L_X $h9heavy(body,0,L_HEAD,1,$rand(0,2),2,1,3,2,4,HM_ROCKETS)
+		// a body number goes out in 8 bits: with the launcher the Plague's own pads would come to more than 255, so it wears the Stitched's
+		local L_PADS 3
+		if ( HM_ROCKETS ) local L_PADS 2
+		if ( HM_LOOK == 4 ) local L_X $h9heavy(body,0,L_HEAD,1,$rand(0,2),2,2,3,L_PADS,4,HM_ROCKETS)
+	}
+	callevent 0.1 hm_name
+}
+{ hm_name // after a strain has given its own
+	local L_NAME HM_STRAIN
+	local L_KIND "Heavy Mutant"
+	if ( HM_LOOK == 1 ) local L_KIND "Heavy Mutant Butcher"
+	if ( HM_LOOK == 2 ) local L_KIND "Heavy Mutant Juggernaut"
+	if ( HM_LOOK == 3 ) local L_KIND "Heavy Mutant Stitched"
+	if ( HM_LOOK == 4 ) local L_KIND "Heavy Mutant Plague"
+	if ( HM_LOOK == 5 ) local L_KIND "Heavy Mutant Warlord"
+	stradd L_NAME L_KIND
+	name L_NAME
+}
+{ npc_post_spawn
+	takedmg pierce 0.75 //its plates
+	takedmg slash 0.7
+}

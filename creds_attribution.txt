@@ -189,6 +189,59 @@
       Licence   CC0
       Changes   cut and joined for Havoc 9
 
+  The voices of the Heavy Mutants and the Hive Gunner
+      Tim Rochow (voice actor), EmoPreben, thebardofblasphemy and Darsycho
+
+      Files     sound\monsters\minigun_mutant
+      Source    Tim Rochow, "Orc Voice" (Orc Commander)
+                    opengameart.org/content/orc-voice
+                Tim Rochow, "Demon Voice" (Demon Lord)
+                    opengameart.org/content/demon-voice
+                EmoPreben, "Pain sounds by EmoPreben"
+                    opengameart.org/content/pain-sounds-by-emopreben
+                thebardofblasphemy, "Grunts, male, death and pain"
+                    opengameart.org/content/grunts-male-death-and-pain
+                Darsycho, "Big scary troll sounds"
+                    opengameart.org/content/big-scary-troll-sounds
+      Licence   CC0
+      Changes   cut, played slower and levelled for Havoc 9
+      Note      the swearing lines (cuss1 to cuss8) are spoken by nobody: they
+                are Kokoro's synthetic voice (see TEXT TO SPEECH), each
+                with a growl from these recordings under it
+
+  The other sounds of the Heavy Mutants and the Hive Gunner
+      Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney, rubberduck,
+      qubodup, artisticdude, Kenney, HaelDB, bart, BMacZero and mikeask
+
+      Files     sound\monsters\minigun_mutant
+      Source    Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney,
+                "The Free Firearm Sound Library"
+                    opengameart.org/content/the-free-firearm-sound-library
+                rubberduck, "80 CC0 creature SFX #2"
+                    opengameart.org/content/80-cc0-creture-sfx-2
+                rubberduck, "75 CC0 breaking / falling / hit SFX"
+                    opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+                rubberduck, "100 CC0 metal and wood SFX"
+                    opengameart.org/content/100-cc0-metal-and-wood-sfx
+                qubodup, "Rocket launch"
+                    opengameart.org/content/rocket-launch
+                qubodup, "Impact"
+                    opengameart.org/content/impact
+                artisticdude, "Swishes Sound Pack"
+                    opengameart.org/content/swishes-sound-pack
+                Kenney, "50 RPG sound effects"
+                    opengameart.org/content/50-rpg-sound-effects
+                HaelDB, "Footsteps Leather, Cloth, Armor"
+                    opengameart.org/content/footsteps-leather-cloth-armor
+                bart, "Chain winch sounds"
+                    opengameart.org/content/chain-winch-sounds
+                BMacZero, "Mechanical Sounds"
+                    opengameart.org/content/mechanical-sounds
+                mikeask, "Breathing Tired"
+                    opengameart.org/content/breathing-tired
+      Licence   CC0
+      Changes   cut, layered and levelled for Havoc 9
+
   Footsteps, doors, ambience and pickups that take the place of Half-Life's
       The Sonniss #GameAudioGDC bundles and the sound makers in them
 
@@ -331,6 +384,14 @@
                 scripts in msrevive/mscscripts (licence pending with MSRevive)
       Changes   every model painted again for Havoc 9; scripts renamed and
                 rebalanced for Havoc 9
+
+  The Heavy Mutants and the Hive Gunner
+      Made by Havoc 9: models, animations, paint and scripts
+
+      Covers    each with its toxic, acid and alpha kinds
+      Note      the actors and makers of their voices and sounds are under
+                SOUNDS: "The voices of the Heavy Mutants" and "The other
+                sounds of the Heavy Mutants"
 
   The Rust Hound, the Gatecrusher and the Sand Reaper Mutants
       Made by Havoc 9: models, animations, paint and scripts

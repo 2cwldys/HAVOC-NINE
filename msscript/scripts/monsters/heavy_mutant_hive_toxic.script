@@ -1,0 +1,12 @@
+// HAVOC 9: the TOXIC strain of heavy_mutant_hive: its blows poison, and it bursts with poison as it dies (monsters/mutant_variant_toxic; of the gun's rounds one in twelve does).
+// Its model's skin 1 is that strain: only the veins, the wounds and the lamps have its colour.
+#scope server
+{
+	const H9V_NAME "a|Toxic Hive Gunner"
+	const H9V_HP 440
+	const H9V_EXP 160
+	const H9V_SKIN 1
+}
+
+#include monsters/heavy_mutant_hive
+#include monsters/mutant_variant_toxic
