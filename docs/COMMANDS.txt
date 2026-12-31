@@ -1350,6 +1350,12 @@
      admin of Apollo RP types the same in his own console, without an index
      (msscript\src\plugin\place.cpp).
 
+ msscript_monster_pack <monster> [<how many>] [<player index>]
+     Server console: the same as msscript_monster_place for a pack, 4 unless
+     you say how many (1 to 8): the first where that player looks, the others
+     round it wherever there is floor and room.
+     msscript_monster_pack heavy_mutant_ripper 5
+
  msscript_monster_at <monster> <x> <y> <z> [tag] [leash]
      Server console, for a plugin (Strategy's neutral zone defenders): one
      monster on the floor under the point. <monster> as msscript_monster_place
@@ -1445,6 +1451,10 @@
      nobody a point; a new round starts without them. Killing one gives no
      experience outside adventure and roleplay. Apollo RP's arp_h9 0 holds
      msscript_mutants at 0.
+     The heavy mutants fight everybody, the other mutants too, but never each
+     other. Heavy Mutant Rippers come two or three together on a roleplay map
+     and four or five on any other, Hive Gunners two or three (only on
+     h9_tsrp_hive); such a pack comes whole and counts as one here.
 
  msscript_mutants_log <0|1|2>   (cvar, default 0)
      Server cvar: 1, the server's console says which mutant comes, where and for
@@ -1465,7 +1475,8 @@
 
  msscript_mutants_match <0 to 32>   (cvar, default 6)
      Server cvar: how many mutants may be alive at once in a match, instead of
-     msscript_mutants. 0: none come in a match. Wave Survival keeps to
+     msscript_mutants. 0: none come in a match. A pack of heavy mutants counts
+     as one. Wave Survival keeps to
      msscript_mutants. Only where the match mode plays (tsm_enabled 1): a map
      that plays as the game ships (h9_dm_, h9_tdm_, ctb_, ctf_, ts_ and any
      other name, TS's deathmatch above all) has no mutants.
