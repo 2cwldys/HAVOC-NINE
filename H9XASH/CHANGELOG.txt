@@ -2,9 +2,12 @@ HAVOC 9 -- changes by build
 
 Newest first. Each line is one change: its date, its commit and what it did. Written from the project's git history by tools\changelog.mjs.
 
-Build 1.76b (2026-12-29)
+Build 1.76c (2026-12-31)
 ------------------------
-  2026-12-31  b7a7f9a2c  Patch notes and changelog of 1.76b: OBS
+  2026-12-31  9e159a651  Changelog of 1.76c
+  2026-12-31  a8f96ce27  Version 1.76c: the letter, the game libraries and the notes
+  2026-12-31  3bd09ab72  Web client: checked against the engine with cl_h9_capture
+  2026-12-31  e60eceab2  Patch notes and changelog of 1.76b: OBS
   2026-12-31  94352a282  OBS and other recording programs see the game again (cl_h9_capture)
   2026-12-31  6b7801695  Changelog of 1.76b: the web client and the playtest data
   2026-12-31  245df9bf2  Web client: built again with the stamina tube and the steady blood
@@ -18,6 +21,9 @@ Build 1.76b (2026-12-29)
   2026-12-30  c9a00253a  Duel: the sweep, a wider guard, and blows judged by what both players saw
   2026-12-30  c2fa06c4f  Weapons in the hands of player models with English bone names, on every map
   2026-12-30  17e654ca6  Duel: the wrist comes up with the M menu in the middle of a duel too
+
+Build 1.76b (2026-12-29)
+------------------------
   2026-12-30  392404fb5  Shadow patch 4 of 1.76b
   2026-12-30  f70990e9a  Patch notes and changelog of 1.76b: the radar's size and its menu, panels with the freed mouse
   2026-12-30  31cda3390  Radar: smaller on small screens, sized by the mouse, hidden and shown from the menu
