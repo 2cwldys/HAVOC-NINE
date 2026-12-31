@@ -750,7 +750,7 @@ lobby(id)
 		return
 	copy(g_drawn[id], charsmax(g_drawn[]), text)
 	h9vgui_menu_send(id, keys, text, -1, LOBBY_MENU)
-	wrist(id, !g_watch[id] && g_state[id] == FREE)
+	wrist(id, !g_watch[id])
 }
 
 // A row for both looks of the menu
@@ -973,7 +973,7 @@ watch_next(id)
 	}
 }
 
-// His left wrist is up while the lobby's menu is open, in his own view and to the others of the group room (docs/CONTEXT_ANIMATIONS.txt)
+// His left wrist is up while the menu is open, in his duel too, in his own view and to who sees him (docs/CONTEXT_ANIMATIONS.txt); a cut or a guard takes it down
 wrist(id, bool:up)
 {
 	if (g_wrist[id] == up)
