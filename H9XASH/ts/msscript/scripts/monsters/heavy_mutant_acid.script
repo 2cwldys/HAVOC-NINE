@@ -1,0 +1,13 @@
+// HAVOC 9: the ACID strain of heavy_mutant: its blows burn with acid, and it throws balls of it (monsters/mutant_variant_acid; of the gun's rounds one in twelve does).
+// Its model's skin 2 is that strain: only the veins, the wounds and the lamps have its colour.
+#scope server
+{
+	const HM_STRAIN "Acid "
+	const H9V_NAME "a|Heavy Mutant"
+	const H9V_HP 2240
+	const H9V_EXP 740
+	const H9V_SKIN 2
+}
+
+#include monsters/heavy_mutant
+#include monsters/mutant_variant_acid

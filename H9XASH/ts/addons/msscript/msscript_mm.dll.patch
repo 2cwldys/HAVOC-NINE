@@ -965,3 +965,13 @@ History
 
     msscript_mm.dll MD5 : 65f949acf2fd594c1bcd5cff0e428747
     msscript_mm.dll SHA256 : 148F4159D02F4C65ACA22FE03403DF0795C71A87F17A2C77E1737AA4935B78CF
+
+96. The heavy mutants (BUILT 2026-12-31; branch heavy-mutants)
+    plugin\heavies.cpp (new), msmonsterserver.cpp, plugin\lurkers.cpp, plugin\place.cpp, host\world.cpp
+    $h9heavy(...), a script's function for them: aim and fire with a trail, what comes at them and which side is free, dash and roll, stun, their
+    kin called, a body group each, a look that fewest near them have. They fight everybody, the other mutants too, but never each other. Their
+    packs come whole (two or three on a roleplay map, four or five elsewhere) and count as one under msscript_mutants; Hive Gunners only on
+    h9_tsrp_hive. msscript_monster_pack <monster> [<how many>]: a pack where the player looks.
+
+    msscript_mm.dll MD5 : 9db498de78789452b8c53a2ad7cac26c
+    msscript_mm.dll SHA256 : 9C989D4BCDB2CF766F8CA520246FAAB1046D31F8C7B31F824C4954FC67D7C492

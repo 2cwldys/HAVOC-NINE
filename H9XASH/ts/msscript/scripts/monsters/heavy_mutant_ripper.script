@@ -1,0 +1,132 @@
+// HAVOC 9: the HEAVY MUTANT RIPPER (two rusty machetes) and BRUTE (bare hands): no armour, fast, and never alone. Two or three come together
+// (lurkers.cpp), with about 100 health each; the first of them leads and has 200. heavy_mutant_ripper_toxic, _acid and _alpha are the strains.
+#scope server
+{
+	setvard NPC_GIVE_EXP 60
+	const HM_STRAIN ''
+	const HM_PRE m_
+	const HM_ANIM_IDLE m_idle
+	const HM_ANIM_READY m_idle
+	const HM_ANIM_WANDER m_wander
+	const HM_ANIM_MOVE m_run
+	const HM_OWN_LINE rush
+	const HM_STEP_EVERY 48
+	const HM_FLINCH_AT 40
+	const HM_STEP_LOUD 5
+	const HM_DODGE_ROCKET 90
+	const HM_DODGE_SHOT 35
+	const HM_DODGE_AIMED 35
+	const HM_DODGE_GAP 2.6
+	setvar ANIM_IDLE m_idle
+	setvar ANIM_WALK m_wander
+	setvar ANIM_RUN m_run
+	setvard ANIM_ATTACK m_slash1
+	setvard NPC_NO_ATTACK 1
+	setvard ATTACK_MOVERANGE 50
+	setvard ATTACK_RANGE 75
+	setvard ATTACK_HITRANGE 105
+	setvard HM_FISTS 0
+	setvard HM_NEXT_BLOW 0
+	setvard HM_NEXT_LEAP 0
+	setvard HM_COMBO 0
+	precache msscript/monsters/heavy_mutant_ripper.mdl
+	precache monsters/minigun_mutant/rush1.wav
+	precache monsters/minigun_mutant/rush2.wav
+	precache monsters/minigun_mutant/swing_blade.wav
+	precache monsters/minigun_mutant/cut1.wav
+	precache monsters/minigun_mutant/cut2.wav
+	precache monsters/minigun_mutant/punch.wav
+}
+
+#include monsters/heavy_mutant_base
+
+{ npc_spawn
+	name a|Heavy Mutant Ripper
+	setmodel msscript/monsters/heavy_mutant_ripper.mdl
+	width 36
+	height 76
+	hp 100
+	setvard HM_FISTS 0
+	if ( $rand(1,3) == 1 ) setvard HM_FISTS 1
+	local L_HEAD $h9heavy(pick,4,1500)
+	subtract L_HEAD 1
+	local L_X $h9heavy(body,0,L_HEAD,1,$rand(0,2),3,HM_FISTS)
+	callevent 0.1 hm_rank
+}
+{ hm_rank // after a strain has given its own name and health: the first of a pack has twice as much
+	local L_NAME HM_STRAIN
+	local L_KIND "Heavy Mutant Ripper"
+	if ( HM_FISTS ) local L_KIND "Heavy Mutant Brute"
+	stradd L_NAME L_KIND
+	name L_NAME
+	if $h9heavy(lead,900) == 1
+	local L_HP $get(ent_me,maxhp)
+	multiply L_HP 2
+	hp L_HP
+}
+
+{ hm_attack
+	local L_RANGE $get(NPCATK_TARGET,range)
+	if ( L_RANGE > 130 )
+	{
+		if ( $rand(1,40) == 1 ) callevent hm_line own
+	}
+	if game.time > HM_NEXT_BLOW
+	if ( L_RANGE > 90 )
+	{
+		if L_RANGE < 190
+		if game.time > HM_NEXT_LEAP
+		if $cansee(NPCATK_TARGET)
+		setvard HM_NEXT_LEAP game.time
+		add HM_NEXT_LEAP $randf(4.0,7.0)
+		setvard HM_NEXT_BLOW game.time
+		add HM_NEXT_BLOW 1.2
+		setmovedest NPCATK_TARGET 9999
+		callevent hm_busy 1.0
+		playanim critical m_leap
+		addvelocity ent_me $relvel(0,290,170)
+		callevent hm_say 3 1.3 roar1
+		exitevent
+	}
+	if L_RANGE < 90
+	setvard HM_NEXT_BLOW game.time
+	add HM_NEXT_BLOW $randf(0.75,1.1)
+	setmovedest NPCATK_TARGET 9999
+	setvard HM_COMBO $int($rand(1,2))
+	if ( HM_FISTS )
+	{
+		callevent hm_busy 0.55
+		if ( HM_COMBO == 1 ) playanim critical f_punch1
+		else playanim critical f_punch2
+	}
+	else
+	{
+		callevent hm_busy 0.72
+		if ( HM_COMBO == 1 ) playanim critical m_slash1
+		else playanim critical m_slash2
+	}
+	playsound 1 8 monsters/minigun_mutant/swing_blade.wav
+	if ( $rand(1,3) == 1 ) callevent hm_say 3 0.6 swing1
+}
+{ frame_swing
+	if ( HM_FISTS )
+	{
+		callevent hm_strike 100 $rand(6,9) 170 70 blunt monsters/minigun_mutant/punch.wav
+	}
+	else
+	{
+		if ( HM_COMBO == 1 ) callevent hm_strike 105 $rand(8,12) 90 40 slash monsters/minigun_mutant/cut1.wav
+		else callevent hm_strike 105 $rand(8,12) 90 40 slash monsters/minigun_mutant/cut2.wav
+	}
+}
+{ frame_slam
+	if ( HM_FISTS ) callevent hm_strike 115 $rand(10,14) 260 120 blunt monsters/minigun_mutant/punch.wav
+	else callevent hm_strike 115 $rand(13,18) 200 90 slash monsters/minigun_mutant/cut1.wav
+}
+{ hm_break
+	setvard HM_FIRING 0
+}
+{ hm_drop
+	if !HM_FISTS
+	playsound 1 7 monsters/minigun_mutant/gun_hit.wav
+}

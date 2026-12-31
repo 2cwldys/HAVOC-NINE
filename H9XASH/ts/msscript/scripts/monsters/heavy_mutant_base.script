@@ -1,0 +1,489 @@
+// HAVOC 9: what all HEAVY MUTANTS share: the voice, the breath, the gear on them, the dodging, the alarm, the pain and the death.
+// Our own (models, sounds, scripts). A kind's script says HM_KIND (gun, hammer or blade) and its numbers, includes this, then its attacks.
+// $h9heavy is msscript/src/plugin/heavies.cpp. Voices go out on channel 2: the engine moves the jaw with them.
+#scope server
+{
+	const HMS monsters/minigun_mutant
+	setvard H9V_SKIN_BASE 0
+	setvard H9V_HOLD 0			// 1: a hit brings no poison, acid or fire (mutant_variant_*): most of the gun's rounds
+	setvard HM_BUSY 0
+	setvard HM_DEAD 0
+	setvard HM_FIRING 0
+	setvard HM_VOICE_UNTIL 0
+	setvard HM_VOICE_RANK 0
+	setvard HM_NEXT_LINE 0
+	setvard HM_NEXT_BREATH 0
+	setvard HM_NEXT_PAIN 0
+	setvard HM_NEXT_DODGE 0
+	setvard HM_NEXT_SEARCH 0
+	setvard HM_TOLD none
+	setvard HM_SWEARS 1			// 1: about every third line is a swearing one (cuss1 to cuss8); 0: never
+
+	setvard IMMUNE_VAMPIRE 1
+	setvard CAN_FLEE 0
+	setvard CAN_FLINCH 0		// its own flinching: hm_flinch
+	setvard NPC_FIGHTS_NPCS 1
+	setvard CAN_RETALIATE 1
+	setvard RETALIATE_CHANCE 60
+	setvard NO_VICTORY_HEAL 1
+	setvard NPC_GUN_PIERCE 1	// its rounds are bullets for the hit lines
+
+	precache monsters/minigun_mutant/sight1.wav
+	precache monsters/minigun_mutant/sight2.wav
+	precache monsters/minigun_mutant/sight3.wav
+	precache monsters/minigun_mutant/taunt1.wav
+	precache monsters/minigun_mutant/taunt2.wav
+	precache monsters/minigun_mutant/taunt3.wav
+	precache monsters/minigun_mutant/taunt4.wav
+	precache monsters/minigun_mutant/taunt5.wav
+	precache monsters/minigun_mutant/kill1.wav
+	precache monsters/minigun_mutant/kill2.wav
+	precache monsters/minigun_mutant/kill3.wav
+	precache monsters/minigun_mutant/kill4.wav
+	precache monsters/minigun_mutant/idle1.wav
+	precache monsters/minigun_mutant/idle2.wav
+	precache monsters/minigun_mutant/idle3.wav
+	precache monsters/minigun_mutant/idle4.wav
+	precache monsters/minigun_mutant/call1.wav
+	precache monsters/minigun_mutant/cuss1.wav
+	precache monsters/minigun_mutant/cuss2.wav
+	precache monsters/minigun_mutant/cuss3.wav
+	precache monsters/minigun_mutant/cuss4.wav
+	precache monsters/minigun_mutant/cuss5.wav
+	precache monsters/minigun_mutant/cuss6.wav
+	precache monsters/minigun_mutant/cuss7.wav
+	precache monsters/minigun_mutant/cuss8.wav
+	precache monsters/minigun_mutant/hurt1.wav
+	precache monsters/minigun_mutant/dodge1.wav
+	precache monsters/minigun_mutant/pain1.wav
+	precache monsters/minigun_mutant/pain2.wav
+	precache monsters/minigun_mutant/pain3.wav
+	precache monsters/minigun_mutant/pain4.wav
+	precache monsters/minigun_mutant/grunt1.wav
+	precache monsters/minigun_mutant/swing1.wav
+	precache monsters/minigun_mutant/snarl1.wav
+	precache monsters/minigun_mutant/snarl2.wav
+	precache monsters/minigun_mutant/bark1.wav
+	precache monsters/minigun_mutant/bark2.wav
+	precache monsters/minigun_mutant/bark3.wav
+	precache monsters/minigun_mutant/roar1.wav
+	precache monsters/minigun_mutant/rage1.wav
+	precache monsters/minigun_mutant/death1.wav
+	precache monsters/minigun_mutant/death2.wav
+	precache monsters/minigun_mutant/death3.wav
+	precache monsters/minigun_mutant/breath1.wav
+	precache monsters/minigun_mutant/breath2.wav
+	precache monsters/minigun_mutant/breath3.wav
+	precache monsters/minigun_mutant/gear1.wav
+	precache monsters/minigun_mutant/gear2.wav
+	precache monsters/minigun_mutant/gear3.wav
+	precache monsters/minigun_mutant/gear4.wav
+	precache monsters/minigun_mutant/gear_big1.wav
+	precache monsters/minigun_mutant/gear_big2.wav
+	precache monsters/minigun_mutant/step1.wav
+	precache monsters/minigun_mutant/step2.wav
+	precache monsters/minigun_mutant/step3.wav
+	precache monsters/minigun_mutant/step4.wav
+	precache monsters/minigun_mutant/fall1.wav
+	precache monsters/minigun_mutant/fall2.wav
+	precache monsters/minigun_mutant/gun_hit.wav
+}
+
+#include monsters/base_monster_new
+
+{ npc_spawn
+	race demon
+	blood green
+	fov 200
+	roam 1
+	hearingsensitivity 5
+	setvard HEAR_RANGE_MAX 2500
+	setvard HEAR_RANGE_PLAYER 2000
+	setvard NPC_SIGHT_RANGE 2200
+	setidleanim HM_ANIM_IDLE
+	setmoveanim HM_ANIM_WANDER
+	local L_DIE HM_PRE
+	stradd L_DIE die1
+	if ( $rand(1,2) == 1 )
+	{
+		local L_DIE HM_PRE
+		stradd L_DIE die2
+	}
+	setvard ANIM_DEATH L_DIE
+	setvard HM_WENT 0
+	setvard HM_HURT 0
+	setvard HM_NEXT_FLINCH 0
+	setvard HM_NEXT_SEARCH game.time
+	add HM_NEXT_SEARCH $randf(5.0,12.0)
+	setvard HM_NEXT_BREATH game.time
+	add HM_NEXT_BREATH $randf(1.0,4.0)
+	callevent 0.6 hm_think
+}
+
+{ npc_post_spawn
+	setanim.framerate 1.0
+	takedmg poison 0.25
+	takedmg fire 1.15
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// The voice: one thing at a time. A line of a higher rank cuts off a lower one: 1 breath, 2 talk, 3 a cry, 4 pain, 5 death
+{ hm_say // <rank> <seconds> <sound>
+	if ( HM_DEAD )
+	{
+		if ( PARAM1 < 5 ) exitevent
+	}
+	if ( game.time < HM_VOICE_UNTIL )
+	{
+		if ( PARAM1 <= HM_VOICE_RANK ) exitevent
+	}
+	setvard HM_VOICE_RANK PARAM1
+	setvard HM_VOICE_UNTIL game.time
+	add HM_VOICE_UNTIL PARAM2
+	local L_WAV monsters/minigun_mutant/
+	stradd L_WAV PARAM3
+	stradd L_WAV .wav
+	playsound 2 10 L_WAV 0.7
+}
+
+{ hm_breathe
+	if game.time > HM_NEXT_BREATH
+	setvard HM_NEXT_BREATH game.time
+	add HM_NEXT_BREATH $randf(4.0,7.0)
+	local L_N $rand(1,3)
+	local L_S breath
+	stradd L_S L_N
+	callevent hm_say 1 2.8 L_S
+}
+
+{ hm_line // <what>: a spoken line, never two close together
+	if ( game.time < HM_NEXT_LINE )
+	{
+		if ( PARAM1 isnot kill ) exitevent
+	}
+	setvard HM_NEXT_LINE game.time
+	add HM_NEXT_LINE $randf(6.0,11.0)
+	if ( PARAM1 equals sight )
+	{
+		local L_N $rand(1,3)
+		local L_S sight
+	}
+	if ( PARAM1 equals taunt )
+	{
+		local L_N $rand(1,5)
+		local L_S taunt
+	}
+	if ( PARAM1 equals kill )
+	{
+		local L_N $rand(1,4)
+		local L_S kill
+	}
+	if ( PARAM1 equals idle )
+	{
+		local L_N $rand(1,4)
+		local L_S idle
+	}
+	if ( PARAM1 equals own ) // the kind's own two: smash1, smash2, rush1, rush2
+	{
+		local L_N $rand(1,2)
+		local L_S HM_OWN_LINE
+	}
+	if ( HM_SWEARS )
+	{
+		if ( $rand(1,3) == 1 )
+		{
+			if ( PARAM1 equals sight ) local L_N $get_token(1;6;2;3,$rand(0,3))
+			if ( PARAM1 equals sight ) local L_S cuss
+			if ( PARAM1 equals taunt ) local L_N $get_token(2;3;4;5;8,$rand(0,4))
+			if ( PARAM1 equals taunt ) local L_S cuss
+			if ( PARAM1 equals kill ) local L_N 7
+			if ( PARAM1 equals kill ) local L_S cuss
+		}
+	}
+	stradd L_S L_N
+	callevent hm_say 2 3.2 L_S
+}
+
+{ hm_growl // a shout without words, as they pass the time
+	local L_N $rand(1,5)
+	if ( L_N == 1 ) callevent hm_say 2 2.7 snarl1
+	if ( L_N == 2 ) callevent hm_say 2 2.2 snarl2
+	if ( L_N == 3 ) callevent hm_say 2 0.8 bark1
+	if ( L_N == 4 ) callevent hm_say 2 1.2 bark2
+	if ( L_N == 5 ) callevent hm_say 2 0.6 bark3
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// Ten times a second in a fight, twice while nothing is there
+{ hm_think
+	if !HM_DEAD
+	if $get(ent_me,isalive)
+	if ( NPCATK_TARGET equals unset )
+	{
+		callevent 0.5 hm_think
+		callevent hm_quiet
+	}
+	else
+	{
+		callevent 0.1 hm_think
+		callevent hm_fight
+	}
+	callevent hm_breathe
+}
+
+{ hm_quiet
+	if ( HM_FIRING ) callevent hm_break
+	if !HM_BUSY
+	setmoveanim HM_ANIM_WANDER
+	setidleanim HM_ANIM_IDLE
+	if game.time > HM_NEXT_SEARCH
+	setvard HM_NEXT_SEARCH game.time
+	add HM_NEXT_SEARCH $randf(9.0,20.0)
+	if ( $rand(1,2) == 1 )
+	{
+		local L_S HM_PRE
+		stradd L_S search
+		playanim once L_S
+	}
+	if ( $rand(1,3) == 1 ) callevent hm_line idle
+	else callevent hm_growl
+}
+
+{ hm_fight
+	if ( !HM_BUSY )
+	{
+		setmoveanim HM_ANIM_MOVE
+		setidleanim HM_ANIM_READY
+	}
+	if ( !HM_BUSY ) callevent hm_look_out
+	if ( !HM_BUSY ) callevent hm_attack
+	if ( $rand(1,60) == 1 )
+	{
+		if ( $rand(1,4) == 1 ) callevent hm_growl
+		else callevent hm_line taunt
+	}
+}
+
+{ npc_targetsighted
+	if HM_TOLD isnot NPCATK_TARGET
+	setvard HM_TOLD NPCATK_TARGET
+	local L_X $h9heavy(alert,1400,NPCATK_TARGET)
+	if ( $rand(1,3) == 1 ) callevent hm_say 3 2.8 call1
+	else callevent hm_line sight
+}
+
+{ hm_alerted // <target>: one of its own saw somebody
+	if !HM_DEAD
+	if NPCATK_TARGET equals unset
+	if $get(PARAM1,isalive)
+	setvard HM_TOLD PARAM1
+	callevent npcatk_settarget PARAM1 "kin"
+	callevent $randf(0.3,1.6) hm_answer
+}
+{ hm_answer
+	if !HM_DEAD
+	if ( $rand(1,2) == 1 ) callevent hm_growl
+	else callevent hm_line taunt
+}
+
+{ my_target_died
+	setvard HM_TOLD none
+	callevent 0.7 hm_gloat
+}
+{ hm_gloat
+	if !HM_DEAD
+	callevent hm_line kill
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// An attack or a dodge: it stands still for it, and nothing else begins until it is over
+{ hm_busy // <seconds>
+	setvard HM_BUSY 1
+	setvard NPC_NO_MOVE 1
+	setvard AS_ATTACKING game.time
+	add AS_ATTACKING PARAM1
+	setvard HM_BUSY_UNTIL game.time
+	add HM_BUSY_UNTIL PARAM1
+	subtract HM_BUSY_UNTIL 0.05
+	callevent PARAM1 hm_free	// a delayed call takes no parameters along: the time tells whether it is still meant
+}
+{ hm_free
+	if HM_BUSY
+	if game.time >= HM_BUSY_UNTIL
+	callevent hm_freed
+}
+{ hm_freed
+	setvard HM_BUSY 0
+	setvard NPC_NO_MOVE 0
+	if !HM_DEAD
+	setanim.framerate 1.0
+	setmoveanim HM_ANIM_MOVE
+	setidleanim HM_ANIM_READY
+	if NPCATK_TARGET isnot unset
+	setmovedest NPCATK_TARGET ATTACK_MOVERANGE
+}
+
+// The dodge: a roll out of a rocket's way, a dash away from bullets, now and then one before you fire
+{ hm_look_out
+	if game.time > HM_NEXT_DODGE
+	local L_WHAT $h9heavy(danger)
+	if L_WHAT isnot none
+	local L_SIDE $right(L_WHAT,1)
+	local L_CHANCE 0
+	local L_ROLL 0
+	if ( L_WHAT startswith rocket )
+	{
+		local L_CHANCE HM_DODGE_ROCKET
+		local L_ROLL 1
+	}
+	if ( L_WHAT startswith shot )
+	{
+		local L_CHANCE HM_DODGE_SHOT
+		if ( $rand(1,4) == 1 ) local L_ROLL 1
+	}
+	if ( L_WHAT startswith aimed ) local L_CHANCE HM_DODGE_AIMED
+	setvard HM_NEXT_DODGE game.time
+	if ( $rand(1,100) > L_CHANCE )
+	{
+		add HM_NEXT_DODGE 0.8 //looked at again this much later
+		exitevent
+	}
+	add HM_NEXT_DODGE HM_DODGE_GAP
+	callevent hm_dodge L_SIDE L_ROLL
+}
+
+{ hm_dodge // <l or r> <1: a roll>
+	setmovedest NPCATK_TARGET 9999
+	local L_ANIM HM_PRE
+	if ( PARAM2 == 1 )
+	{
+		stradd L_ANIM roll_
+		stradd L_ANIM PARAM1
+		callevent hm_busy 1.05
+		playanim critical L_ANIM
+		local L_X $h9heavy(dash,PARAM1,220,0.8)
+		playrandomsound 4 10 monsters/minigun_mutant/gear_big1.wav monsters/minigun_mutant/gear_big2.wav
+	}
+	else
+	{
+		stradd L_ANIM dash_
+		stradd L_ANIM PARAM1
+		callevent hm_busy 0.62
+		playanim critical L_ANIM
+		local L_X $h9heavy(dash,PARAM1,150,0.4)
+		playrandomsound 4 10 monsters/minigun_mutant/gear1.wav monsters/minigun_mutant/gear2.wav monsters/minigun_mutant/gear3.wav
+	}
+	if ( $rand(1,4) == 1 ) callevent hm_say 3 1.2 dodge1
+	else callevent hm_say 3 0.5 grunt1
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// The blows. $h9heavy(stun) keeps a player to a crawl, unless he is in the air
+{ hm_strike // <reach> <damage> <push> <up> <type> <sound>
+	if NPCATK_TARGET isnot unset
+	setvard H9V_HOLD 0
+	setvard HM_PUSH PARAM3
+	setvard HM_PUSH_UP PARAM4
+	setvard HM_HIT_SOUND PARAM6
+	setvard HM_BLOW 1
+	dodamage NPCATK_TARGET PARAM1 PARAM2 90% PARAM5
+	setvard HM_BLOW 0
+}
+{ game_dodamage
+	if PARAM1
+	if HM_BLOW
+	setvard HM_BLOW 0
+	playsound 1 10 HM_HIT_SOUND
+	addvelocity PARAM2 $relvel(0,HM_PUSH,HM_PUSH_UP)
+}
+
+{ hm_shock // <radius> <damage> <seconds of stun>: both come down on the ground
+	local L_AT $get(ent_me,origin)
+	vectoradd L_AT $relpos($vec(0,$get(ent_me,angles.yaw),0),$vec(0,60,8))
+	vectorset L_AT z $get_ground_height(L_AT)
+	clientevent new all effects/sfx_stun_burst L_AT PARAM1 1 (90,255,60)
+	effect screenshake L_AT 14 60 1.1 600
+	setvard H9V_HOLD 0
+	setvard HM_STUN_FOR PARAM3
+	setvard HM_STUN_LIST $get_tsphere(enemy,PARAM1,L_AT)
+	xdodamage L_AT PARAM1 PARAM2 0.4 ent_me ent_me none blunt dmgevent:hmshock
+	if HM_STUN_LIST isnot none
+	calleventloop $get_token_amt(HM_STUN_LIST) hm_stun_one
+}
+{ hm_stun_one
+	local L_ID $get_token(HM_STUN_LIST,game.script.iteration)
+	if $get(L_ID,isalive)
+	local L_YAW $angles($get(ent_me,origin),$get(L_ID,origin))
+	if ( $get(L_ID,isplayer) )
+	{
+		if ( !$get(L_ID,onground) ) exitevent
+		local L_X $h9heavy(stun,L_ID,HM_STUN_FOR,8)
+	}
+	addvelocity L_ID $relvel($vec(0,L_YAW,0),$vec(0,420,150))
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// Pain: a grunt at most every second, and a flinch when enough came at once, with a pause until the next
+{ game_struck
+	if !HM_DEAD
+	if $get(ent_me,isalive)
+	add HM_HURT PARAM1
+	if ( game.time > HM_NEXT_PAIN )
+	{
+		setvard HM_NEXT_PAIN game.time
+		add HM_NEXT_PAIN $randf(0.9,1.8)
+		local L_N $rand(1,9)
+		if ( L_N <= 2 ) callevent hm_say 4 0.8 pain1
+		if ( L_N == 3 ) callevent hm_say 4 0.8 pain2
+		if ( L_N == 4 ) callevent hm_say 4 1.8 pain3
+		if ( L_N == 5 ) callevent hm_say 4 0.8 pain4
+		if ( L_N == 6 ) callevent hm_say 4 2.0 hurt1
+		if ( L_N >= 7 ) callevent hm_say 4 0.5 grunt1
+	}
+	if HM_HURT > HM_FLINCH_AT
+	if game.time > HM_NEXT_FLINCH
+	setvard HM_HURT 0
+	if !HM_NO_FLINCH
+	setvard HM_NEXT_FLINCH game.time
+	add HM_NEXT_FLINCH $randf(4.0,7.0)
+	if ( HM_FIRING ) callevent hm_break
+	callevent hm_busy 0.5
+	local L_ANIM HM_PRE
+	stradd L_ANIM flinch
+	playanim critical L_ANIM
+	playrandomsound 4 8 monsters/minigun_mutant/gear1.wav monsters/minigun_mutant/gear4.wav
+}
+{
+	repeatdelay 1.0
+	multiply HM_HURT 0.6
+}
+
+{ game_death
+	setvard HM_DEAD 1
+	setvard HM_FIRING 0
+	local L_N $rand(1,3)
+	local L_S death
+	stradd L_S L_N
+	setvard HM_VOICE_UNTIL 0
+	callevent hm_say 5 2.5 L_S
+	callevent 0.85 hm_drop
+	callevent 1.0 hm_fall
+}
+{ hm_fall
+	playrandomsound 4 10 monsters/minigun_mutant/fall1.wav monsters/minigun_mutant/fall2.wav
+}
+
+// ------------------------------------------------------------------------------------------------------------------
+// Its steps: heavy, with the plates and the belt on it
+{ npcatk_hunt
+	callevent hm_steps
+}
+{ hm_steps
+	if !HM_DEAD
+	add HM_WENT $h9heavy(moved)
+	if HM_WENT > HM_STEP_EVERY
+	setvard HM_WENT 0
+	if !HM_BUSY
+	playrandomsound 4 HM_STEP_LOUD monsters/minigun_mutant/step1.wav monsters/minigun_mutant/step2.wav monsters/minigun_mutant/step3.wav monsters/minigun_mutant/step4.wav
+	if ( $rand(1,3) == 1 ) playrandomsound 3 6 monsters/minigun_mutant/gear1.wav monsters/minigun_mutant/gear2.wav monsters/minigun_mutant/gear3.wav monsters/minigun_mutant/gear4.wav
+}
