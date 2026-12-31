@@ -231,7 +231,7 @@
   {
    "id": 46,
    "section": "Weapons and combat",
-   "text": "Duel: the sweep behind you (back and a quick click) does as much damage as a fully charged cut."
+   "text": "The katana's sweep behind you (back and a quick click) does as much damage as a fully charged cut, in every mode."
   },
   {
    "id": 47,
@@ -520,6 +520,8 @@
   "d08d37c5ca": 48,
   "408ab19232": 44,
   "d5f20b33df": 45,
-  "07291eb82a": 0
+  "07291eb82a": 0,
+  "e9ddef0a9c": 46,
+  "ec8199ec16": 0
  }
 }

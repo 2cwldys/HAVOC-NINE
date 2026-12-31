@@ -4,7 +4,9 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.76b (2026-12-29)
 ------------------------
-  2026-12-30  bcb031a43  Patch notes and changelog of 1.76b: fairer duels, weapons in every model's hands
+  2026-12-31  f8fa36eb8  Patch notes and changelog of 1.76b: the sweep in every mode
+  2026-12-31  789b81203  The katana's sweep does the damage of a full cut in every mode
+  2026-12-30  aead11c82  Patch notes and changelog of 1.76b: fairer duels, weapons in every model's hands
   2026-12-30  c9a00253a  Duel: the sweep, a wider guard, and blows judged by what both players saw
   2026-12-30  c2fa06c4f  Weapons in the hands of player models with English bone names, on every map
   2026-12-30  17e654ca6  Duel: the wrist comes up with the M menu in the middle of a duel too
