@@ -413,7 +413,7 @@ static msstring Call(CBaseEntity *pMe, msstringlist &Params)
 				continue;
 			if (What == "lead")
 			{
-				if (O.Leads && !strcmp(pOther->m_ScriptName.c_str(), Mine.c_str()))
+				if (O.Leads && (!strcmp(pOther->m_ScriptName.c_str(), Mine.c_str()) || (strstr(pOther->m_ScriptName.c_str(), "_ripper") && strstr(Mine.c_str(), "_ripper")))) // of any strain
 					Alone = false;
 				continue;
 			}

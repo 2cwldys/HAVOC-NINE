@@ -5,7 +5,7 @@
 //                              player). <monster>: its script, or words of its name ("toxic crawler", "shambler");
 //                              "mutant" is the adventure maps' Mutant. Without one: the monsters this map has loaded
 //   msscript_monster_pack <monster> [<how many>] [<player index>]   the same for a pack (default 4, at most PACK_MOST): the first
-//                              where he looks, the others round it wherever there is floor and room
+//                              where he looks; "heavy": heavy mutants of every type and strain, mixed, the others round it wherever there is floor and room
 //   msscript_noclip_hide 0|1   (default 1) a living player in noclip is not drawn for anybody else, no shot hits him and no
 //                              look finds his name, and monsters and bots leave him alone. 0: he is seen as ever
 //
@@ -130,6 +130,8 @@ static void ShowList(edict_t *pTo)
 	}
 }
 
+const char *MSLurk_HeavyMate(bool Room, int &Guns, bool Hive); // lurkers.cpp
+
 static void Cmd_Place()
 {
 	char szName[96], szLine[192]; // the arguments do not outlive another command
@@ -163,7 +165,9 @@ static void Cmd_Place()
 		ShowList(pTell);
 		return;
 	}
-	const char *pszScript = Find(szName);
+	const bool Mixed = Pack && !stricmp(szName, "heavy"); // the heavy mutants, of every type and strain
+	int Guns = 0;
+	const char *pszScript = Find(Mixed ? MSLurk_HeavyMate(true, Guns, false) : szName);
 	if (!pszScript)
 	{
 		_snprintf(szLine, sizeof(szLine) - 1, "msscript_monster_place: no monster \"%s\" on this map\n", szName);
@@ -224,6 +228,11 @@ static void Cmd_Place()
 		UTIL_TraceHull(To + Vector(0, 0, 36), To + Vector(0, 0, 36), dont_ignore_monsters, human_hull, NULL, &tr);
 		if (tr.fAllSolid || tr.fStartSolid)
 			continue;
+		if (Mixed)
+		{
+			const char *pszMate = Find(MSLurk_HeavyMate(true, Guns, false));
+			pszScript = pszMate ? pszMate : pszScript;
+		}
 		if (MSHost_SpawnMonster(pszScript, To, Vector(0, UTIL_VecToYaw(Eyes - To), 0)))
 			Came++;
 	}

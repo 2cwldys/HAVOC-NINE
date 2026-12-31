@@ -82,7 +82,8 @@ THE HEAVY MUTANTS (roleplay maps and the other game modes). Bulky, scarred and s
 they fight players, soldiers, every other mutant and every other character, but never each other. One that sees somebody calls those of its
 own near it. They swear at you while they fight and over your body, and their mouths move with it. They dash and roll aside from rockets,
 from fire that comes close, and now and then when you only aim at them; never while they fire, and never from what comes from behind. A
-hard hit makes them flinch. Their blood is green. Each comes in the plain, Toxic, Acid and Alpha kind, which shows in the veins, the wounds
+hard hit makes them flinch. Their blood is green. They come two or three together on a roleplay map and four or five elsewhere, the types and
+strains mixed, with at most two of the big gunners in a pack. Each comes in the plain, Toxic, Acid and Alpha kind, which shows in the veins, the wounds
 and the lamps on them ("Toxic Heavy Mutant Butcher"), and with any of four heads; those near each other have different ones.
     Heavy Mutant ...       Butcher, Juggernaut, Stitched, Plague or Warlord, the tallest: the same fighter in five looks. A minigun: a second to
                            spin up, which you hear, then two seconds of fire that follow you slowly, so run sideways or take cover; then it
@@ -90,8 +91,8 @@ and the lamps on them ("Toxic Heavy Mutant Butcher"), and with any of four heads
                            with its butt, or smashes it on the ground: whoever stands near is hurt, thrown and stunned (for 1.2 seconds you
                            can only crawl) unless they jump. Its plates take a quarter of the bullets. Needs a wide spot.
     Heavy Mutant Crusher   A sledgehammer made from an engine block. Runs at you; its slam stuns and throws everybody near. Needs a wide spot.
-    Heavy Mutant Ripper    No armour, two rusty machetes, and it sprints. Two or three together on a roleplay map, four or five elsewhere, the first
-                           of them with twice the health. Leaps at you.
+    Heavy Mutant Ripper    No armour, two rusty machetes, and it sprints. Leaps at you. The first of those near each other
+                           has twice the health.
     Heavy Mutant Brute     A Ripper with bare fists, one in three of them.
     Hive Gunner            As tall as you, with a minigun of its own; two or three together. Only in Hive City (h9_tsrp_hive), and often there.
 

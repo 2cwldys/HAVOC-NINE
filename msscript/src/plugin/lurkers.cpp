@@ -225,16 +225,16 @@ static const lurkkind_t s_Kinds[] = {
 	{"monsters/sand_reaper_mutant_toxic", 3, 3, true},
 	{"monsters/sand_reaper_mutant_acid", 2, 2, true},
 	{"monsters/sand_reaper_mutant_alpha", 1, 1, true},
-	// the heavy mutants: the armoured gunners and the hammers alone, the light ones two or three together, outside the
-	// cities four or five; the Hive Gunner is the hive's own
-	{"monsters/heavy_mutant", 6, 6, true, 0, 0, -1},
-	{"monsters/heavy_mutant_toxic", 1, 1, true, 0, 0, -1},
-	{"monsters/heavy_mutant_acid", 1, 1, true, 0, 0, -1},
-	{"monsters/heavy_mutant_alpha", 1, 1, true, 0, 0, -1},
-	{"monsters/heavy_mutant_crusher", 5, 5, true, 0, 0, -1},
-	{"monsters/heavy_mutant_crusher_toxic", 1, 1, true, 0, 0, -1},
-	{"monsters/heavy_mutant_crusher_acid", 1, 1, true, 0, 0, -1},
-	{"monsters/heavy_mutant_crusher_alpha", 1, 1, true, 0, 0, -1},
+	// the heavy mutants: two or three together, outside the cities four or five, the types and strains mixed (HeavyMate); the
+	// Hive Gunner is the hive's own
+	{"monsters/heavy_mutant", 6, 6, true, 3, 5, -1},
+	{"monsters/heavy_mutant_toxic", 1, 1, true, 3, 5, -1},
+	{"monsters/heavy_mutant_acid", 1, 1, true, 3, 5, -1},
+	{"monsters/heavy_mutant_alpha", 1, 1, true, 3, 5, -1},
+	{"monsters/heavy_mutant_crusher", 5, 5, true, 3, 5, -1},
+	{"monsters/heavy_mutant_crusher_toxic", 1, 1, true, 3, 5, -1},
+	{"monsters/heavy_mutant_crusher_acid", 1, 1, true, 3, 5, -1},
+	{"monsters/heavy_mutant_crusher_alpha", 1, 1, true, 3, 5, -1},
 	{"monsters/heavy_mutant_ripper", 14, 14, false, 3, 5, -1},
 	{"monsters/heavy_mutant_ripper_toxic", 4, 4, false, 3, 5, -1},
 	{"monsters/heavy_mutant_ripper_acid", 3, 3, false, 3, 5, -1},
@@ -427,7 +427,8 @@ static struct
 	const char *Kind;
 	int Spot, For, Left;
 	float Until;
-	bool Whole; // it comes whole, also over the limit: only its first one counts
+	bool Whole; // the heavy mutants': it comes whole, also over the limit (only its first one counts), and mixed
+	int Guns;	// so many of the big gunners are in it
 } s_Pack;
 static float s_NextAt, s_NextThink, s_NextGuide;
 
@@ -931,6 +932,25 @@ static int Refuse(int Node, CBasePlayer *pFor, bool Net, bool OwnFloor, float Ro
 	return UTIL_EntitiesInBox(pList, 4, Feet - Vector(48, 48, 8), Feet + Vector(48, 48, 96), FL_MONSTER | FL_CLIENT) ? NO_ROOM : NO_SPOT;
 }
 
+// THE HEAVY MUTANTS' PACKS are mixed: who comes along, of any type and any strain. In Hive City its Hive Gunners, elsewhere half of them
+// Rippers, a quarter Crushers and a quarter gunners, of whom at most PACK_GUNS are in one pack. Roomy: a big one fits there
+#define PACK_GUNS 2
+static bool IsGunner(const char *pszKind)
+{
+	const char *psz = !strncmp(pszKind, "monsters/heavy_mutant", 21) ? pszKind + 21 : "_none";
+	return !*psz || !strcmp(psz, "_toxic") || !strcmp(psz, "_acid") || !strcmp(psz, "_alpha");
+}
+const char *MSLurk_HeavyMate(bool Room, int &Guns, bool Hive)
+{
+	static const char *s_Type[] = {"monsters/heavy_mutant_hive", "monsters/heavy_mutant_ripper", "monsters/heavy_mutant_crusher", "monsters/heavy_mutant"};
+	int Roll = RANDOM_LONG(1, 100), Type = Hive ? 0 : Room && Roll > 75 && Guns < PACK_GUNS ? 3 : Room && Roll > 50 ? 2 : 1, Strain = RANDOM_LONG(1, 100);
+	static char s_Kind[64];
+	_snprintf(s_Kind, sizeof(s_Kind) - 1, "%s%s", s_Type[Type], Strain > 94 ? "_alpha" : Strain > 80 ? "_acid" : Strain > 60 ? "_toxic" : "");
+	if (Type == 3)
+		Guns++;
+	return s_Kind;
+}
+
 static bool Place(lurker_t &L, int Node, int For, bool Net, const char *pszKind = NULL)
 {
 	const lurknode_t &S = s_Nodes[Node];
@@ -979,6 +999,7 @@ static bool Place(lurker_t &L, int Node, int For, bool Net, const char *pszKind 
 		int Size = MSHost_Mode() != MSMODE_RP && s_Kinds[Kind].More ? s_Kinds[Kind].More : s_Kinds[Kind].Pack;
 		s_Pack.Left = Size - 1 - RANDOM_LONG(0, 1);
 		s_Pack.Whole = s_Kinds[Kind].Hive != 0; // the heavy mutants' packs come whole: under the limit such a pack is one
+		s_Pack.Guns = IsGunner(pszKind) ? 1 : 0;
 		s_Pack.Until = gpGlobals->time + PACK_FOR;
 	}
 	return true;
@@ -1004,8 +1025,19 @@ static bool ComeWithPack(lurker_t &L)
 		CBaseEntity *pList[4];
 		if ((Match() && MSGuards_ZoneNear(s_Nodes[List[i]].Origin, MATCH_ZONE)) || InSight(Feet, Match()) || UTIL_EntitiesInBox(pList, 4, Feet - Vector(40, 40, 8), Feet + Vector(40, 40, 72), FL_MONSTER | FL_CLIENT))
 			continue;
-		if (Place(L, List[i], s_Pack.For, false, s_Pack.Kind))
+		if (!s_Pack.Whole)
+		{
+			if (Place(L, List[i], s_Pack.For, false, s_Pack.Kind))
+				return true;
+			continue;
+		}
+		int Guns = s_Pack.Guns;
+		const char *pszMate = MSLurk_HeavyMate(Roomy(s_Nodes[List[i]].Origin), Guns, !strncmp(s_Pack.Kind, "monsters/heavy_mutant_hive", 26));
+		if (Place(L, List[i], s_Pack.For, false, pszMate))
+		{
+			s_Pack.Guns = Guns;
 			return true;
+		}
 	}
 	return false;
 }
