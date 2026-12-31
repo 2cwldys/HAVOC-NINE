@@ -424,7 +424,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_blade_bot_parry` | `50` | percent of the blades raised at a bot that it guards against on the right side, when it guards | server library |
 | `h9_blade_bot_throw` | `4` | percent a second that a bot in a sword fight throws its blade at an enemy 160 to 500 units off: its guard goes up first. | server library |
 | `h9_blade_bot_windup` | `0.3` | seconds a bot's blade is up at the least before it cuts, so that its side can be seen | server library |
-| `h9_blade_charge` | `1.6` | times the katana's damage that one does | server library |
+| `h9_blade_charge` | `1.6` | times the katana's damage that one does, and the sweep behind you, in every mode | server library |
 | `h9_blade_cost_auto` | `1.5` | times the price of a block whose side the player's game picked (cl_h9_blade_block 3) | server library |
 | `h9_blade_cost_block` | `4` | blocking a quick cut or a knife | server library |
 | `h9_blade_cost_block_charged` | `7` | blocking a held cut | server library |

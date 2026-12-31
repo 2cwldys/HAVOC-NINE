@@ -2120,3 +2120,8 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    h9_blade_arc_duel (180): in that mode a guard reaches up to straight beside him, h9_blade_arc (120) everywhere else.
    BUILT 2026-12-30 (1760768 bytes): mp.dll SHA256
    06ABB2BF04F57DE38022C7DC753EE29F4D346EA1F8183195FBC5E54C7DE22B7B.
+
+203. The sweep behind him does the damage of a full cut in every mode (2026-12-31)
+   ts_gun.cpp BladeLand: item 202 did it in the Duel mode alone. Now wherever h9_blade is 1; with h9_blade 0 it is The Specialists' own.
+   BUILT 2026-12-31 (1760768 bytes): mp.dll SHA256
+   755F3BF3A6587F878E2BE8F5F2E20C9FE21F838188B846316109A9A09EFB187F.

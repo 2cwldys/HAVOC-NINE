@@ -11060,7 +11060,8 @@ st_side4_picture          ""         the same, side 4
                                       that it gets weaker, a second later it is a
                                       quick cut, and it costs h9_blade_cost_tire.
                                       0: it can be held for ever
- h9_blade_charge           1.6        times the katana's damage that one does
+ h9_blade_charge           1.6        times the katana's damage that one does, and
+                                      the sweep behind you, in every mode
  h9_blade_arc              120        degrees in front of him a guard covers, half
                                       of them to each side
  h9_blade_arc_duel         180        the same in the Duel mode: 180 is everything

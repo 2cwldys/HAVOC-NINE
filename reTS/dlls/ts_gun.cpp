@@ -2741,7 +2741,7 @@ void CTSGun::BladeLand(const h9blade::State &s)
 	entvars_t *ppev = m_pPlayer->pev;
 	h9blade::State hard = s;
 	float base = m_bladeDamage;
-	if (base < 0 && H9Blade_InDuelMode(m_pPlayer)) // the sweep behind him, a quick cut always: in the Duel mode as hard as a slash held to the full
+	if (base < 0) // the sweep behind him, a quick click always: as hard as a slash held to the full
 	{
 		base = -KATANA_SLASH;
 		hard.charged = true;
