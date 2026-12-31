@@ -109,6 +109,21 @@ What may be in it:
 
 Make as many folders inside these as you like: only the kind of a file counts.
 
+HD TEXTURES OF YOUR OWN. Sharper pictures for your map's textures go in materials\, in a folder with the map's full name, .bsp included:
+
+  C:\Mods\night-market\
+      maps\night_market.bsp
+      materials\maps\night_market.bsp\brickwall.png       in place of the map's texture brickwall
+      materials\maps\night_market.bsp\!water1.png         in place of *water1: write ! for the * of a water texture
+      materials\gfx\env\nightup.png                   the sky: all six pictures, or none is used
+      materials\models\night_market\stall\wood.png       the skin wood of models\night_market\stall.mdl
+
+  * The picture has the name of the texture it replaces. .png or .tga; .png is much smaller, and is taken when both are there.
+  * Only players with HD textures on see them (host_allow_materials 1; off by default, and turned on by a yes to the game's own
+    offer of HD textures). Everybody else sees the map's own textures, so those must look right too.
+  * Not materials\common\: that changes the textures of every map while your mod is on.
+  * The path counts to the 63 characters below, and every picture to the 20000 files. A short map name helps.
+
 A SHIP of your own (ARP_SHIPS.txt) is maps\ships\myship.bsp. The game loads it when the map you play lists it, so bring your own map with
 maps\<your map>_subbsp.txt, and in that file the line:  maps/ships/myship.bsp
 
