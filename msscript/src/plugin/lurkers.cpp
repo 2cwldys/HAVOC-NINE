@@ -78,6 +78,7 @@ bool MSProbe_Bots(); // monprobe.cpp: bots count as people, in a test
 #define LURK_CELL 384.0f	   // the grid of a Strategy map's net (NodeAt's reach)
 #define LURK_CELLS 171		   // across +/-32,768
 #define LURK_LINKS 8
+#define LURK_HIVE "h9_tsrp_hive"
 #define LURK_MAX 32
 #define LURK_NEAR 600.0f
 #define LURK_FAR 2400.0f
@@ -127,6 +128,7 @@ struct lurkkind_t
 	int City, Other;
 	bool Big;
 	int Pack; // so many come together, as far as there is room under the limit (0: alone). They count as one in the rates
+	int Hive; // 1: only in Hive City (LURK_HIVE), -1: anywhere but there, 0: anywhere
 };
 static const lurkkind_t s_Kinds[] = {
 	{"monsters/leaper_mutant", 120, 120, false},
@@ -222,6 +224,20 @@ static const lurkkind_t s_Kinds[] = {
 	{"monsters/sand_reaper_mutant_toxic", 3, 3, true},
 	{"monsters/sand_reaper_mutant_acid", 2, 2, true},
 	{"monsters/sand_reaper_mutant_alpha", 1, 1, true},
+	// the heavy mutants: the armoured gunners and the hammers alone, the light ones two or three together; the Hive Gunner is the hive's own
+	{"monsters/heavy_mutant", 6, 6, true, 0, -1},
+	{"monsters/heavy_mutant_toxic", 1, 1, true, 0, -1},
+	{"monsters/heavy_mutant_acid", 1, 1, true, 0, -1},
+	{"monsters/heavy_mutant_alpha", 1, 1, true, 0, -1},
+	{"monsters/heavy_mutant_crusher", 5, 5, true, 0, -1},
+	{"monsters/heavy_mutant_crusher_toxic", 1, 1, true, 0, -1},
+	{"monsters/heavy_mutant_crusher_acid", 1, 1, true, 0, -1},
+	{"monsters/heavy_mutant_crusher_alpha", 1, 1, true, 0, -1},
+	{"monsters/heavy_mutant_ripper", 14, 14, false, 3, -1},
+	{"monsters/heavy_mutant_ripper_toxic", 4, 4, false, 3, -1},
+	{"monsters/heavy_mutant_ripper_acid", 3, 3, false, 3, -1},
+	{"monsters/heavy_mutant_ripper_alpha", 1, 1, false, 3, -1},
+	{"monsters/heavy_mutant_hive", 40, 40, false, 0, 1},
 };
 #define LURK_KINDS ((int)(sizeof(s_Kinds) / sizeof(s_Kinds[0])))
 // The strongest of them when no strong.ini says otherwise: every one of 600 health or more (docs/MSSCRIPT_MONSTERS.txt's table), as the shipped
@@ -244,6 +260,9 @@ static const char *s_StrongBuiltIn[] = {
 	"monsters/huge_mutant_alpha", "monsters/gatecrusher_mutant", "monsters/gatecrusher_mutant_toxic",
 	"monsters/gatecrusher_mutant_acid", "monsters/gatecrusher_mutant_alpha", "monsters/sand_reaper_mutant",
 	"monsters/sand_reaper_mutant_toxic", "monsters/sand_reaper_mutant_acid", "monsters/sand_reaper_mutant_alpha",
+	"monsters/heavy_mutant", "monsters/heavy_mutant_toxic", "monsters/heavy_mutant_acid",
+	"monsters/heavy_mutant_alpha", "monsters/heavy_mutant_crusher", "monsters/heavy_mutant_crusher_toxic",
+	"monsters/heavy_mutant_crusher_acid", "monsters/heavy_mutant_crusher_alpha",
 };
 // Each kind's place among the strongest on this map: 0 not one of them, -1 with its own weight, else the weight its line gave
 static int Weight(const lurkkind_t &K, bool Big);
@@ -328,6 +347,8 @@ static int StrongWeight(int i, bool Big)
 {
 	if (!s_StrongW[i] || (s_Kinds[i].Big && !Big))
 		return 0;
+	if (s_Kinds[i].Hive && !Weight(s_Kinds[i], Big))
+		return 0; // not on this map
 	return s_StrongW[i] < 0 ? Weight(s_Kinds[i], Big) : s_StrongW[i];
 }
 
@@ -813,6 +834,15 @@ static CMSMonster *Living(const lurker_t &L)
 
 static int Weight(const lurkkind_t &K, bool Big)
 {
+	static bool s_Hive;
+	static string_t s_Map;
+	if (s_Map != gpGlobals->mapname)
+	{
+		s_Map = gpGlobals->mapname;
+		s_Hive = !stricmp(STRING(s_Map), LURK_HIVE);
+	}
+	if (K.Hive && (K.Hive > 0) != s_Hive)
+		return 0;
 	return K.Big && !Big ? 0 : MSHost_Mode() == MSMODE_RP ? K.City : K.Other;
 }
 // By name, as the other cvars here: Metamod registers a copy, so the struct's own value never leaves its default

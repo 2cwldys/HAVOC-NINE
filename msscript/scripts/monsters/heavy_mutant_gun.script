@@ -1,0 +1,200 @@
+// HAVOC 9: the HEAVY MUTANTS WITH A GUN, all of them: heavy_mutant (the armoured ones), its strains, and heavy_mutant_hive. The minigun: a second to
+// spin up, a burst that follows you slowly, then it spins down. Seldom one has a rocket launcher instead. Near you it swings the gun, strikes with
+// its butt, or smashes it on the ground, which stuns.
+#scope server
+{
+	const HM_PRE ''
+	const HM_ANIM_IDLE idle
+	const HM_ANIM_READY aim
+	const HM_ANIM_WANDER wander
+	const HM_ANIM_MOVE walk
+	const HM_OWN_LINE taunt
+	const HM_STEP_EVERY 44
+	const HM_NEAR 105			// nearer than this it strikes
+	const HM_FOLLOW 250			// units a second the burst follows a target: run sideways
+	const HM_STRAY 1.7			// degrees
+	setvar ANIM_IDLE idle
+	setvar ANIM_WALK walk
+	setvar ANIM_RUN walk
+	setvard ANIM_ATTACK swing
+	setvard NPC_NO_ATTACK 1		// hm_attack does it
+	setvard ATTACK_MOVERANGE 420
+	setvard ATTACK_RANGE 100
+	setvard ATTACK_HITRANGE 130
+	setvard HM_ROCKETS 0
+	setvard HM_NEXT_BURST 0
+	setvard HM_NEXT_BLOW 0
+	setvard HM_NEXT_SLAM 0
+
+	precache monsters/minigun_mutant/gun_fire.wav
+	precache monsters/minigun_mutant/gun_spinup.wav
+	precache monsters/minigun_mutant/gun_spindown.wav
+	precache monsters/minigun_mutant/rocket_fire.wav
+	precache monsters/minigun_mutant/swing_big.wav
+	precache monsters/minigun_mutant/slam.wav
+	precache monsters/minigun_mutant/drop.wav
+	precache sprites/h9_minigun_flash.spr
+	precache sprites/h9_bullet_trail.spr
+}
+{ game_precache
+	precachefile monsters/heavy_mutant_rocket
+	precachefile effects/sfx_stun_burst
+}
+
+#include monsters/heavy_mutant_base
+
+{ hm_attack
+	local L_RANGE $get(NPCATK_TARGET,range)
+	if ( L_RANGE < HM_NEAR )
+	{
+		if ( game.time > HM_NEXT_BLOW ) callevent hm_club
+		exitevent
+	}
+	if game.time > HM_NEXT_BURST
+	if L_RANGE < HM_FAR
+	if $cansee(NPCATK_TARGET)
+	if ( HM_ROCKETS )
+	{
+		if ( L_RANGE > 260 ) callevent hm_rocket
+	}
+	else
+	{
+		callevent hm_spinup
+	}
+}
+
+// ---- the minigun
+{ hm_spinup
+	setvard HM_FIRING 1
+	callevent hm_busy 5.0
+	setmovedest NPCATK_TARGET 9999
+	playanim critical spinup
+	playsound 1 10 monsters/minigun_mutant/gun_spinup.wav 0.6
+	setvard HM_LEFT HM_ROUNDS
+	setvard HM_BURST_ID $rand(1,1000000)
+	callevent 0.95 hm_open HM_BURST_ID
+}
+{ hm_open
+	if HM_FIRING
+	if PARAM1 == HM_BURST_ID
+	local L_X $h9heavy(aim,NPCATK_TARGET,55)
+	setidleanim fire
+	playanim critical fire
+	callevent hm_round HM_BURST_ID
+}
+{ hm_round
+	if HM_FIRING
+	if !HM_DEAD
+	if PARAM1 == HM_BURST_ID
+	local L_ID PARAM1
+	local L_OVER 0
+	if ( HM_LEFT <= 0 ) local L_OVER 1
+	if ( NPCATK_TARGET equals unset ) local L_OVER 1
+	if ( L_OVER == 1 )
+	{
+		callevent hm_spindown
+		exitevent
+	}
+	subtract HM_LEFT 1
+	callevent 0.1 hm_round L_ID
+	setmovedest NPCATK_TARGET 9999
+	playsound 1 10 monsters/minigun_mutant/gun_fire.wav 0.5
+	setvard H9V_HOLD 1
+	if ( $rand(1,12) == 1 ) setvard H9V_HOLD 0
+	local L_HIT $h9heavy(round,NPCATK_TARGET,HM_FOLLOW,HM_STRAY,HM_FAR)
+	if L_HIT isnot none
+	if $get(L_HIT,relationship,ent_me) isnot ally
+	dodamage L_HIT direct $randf(HM_DMG_LOW,HM_DMG_HIGH) 100% ent_me pierce
+}
+{ hm_spindown
+	setvard HM_FIRING 0
+	setvard H9V_HOLD 0
+	setvard HM_NEXT_BURST game.time
+	add HM_NEXT_BURST HM_PAUSE
+	playsound 1 10 monsters/minigun_mutant/gun_spindown.wav 0.7
+	playanim break
+	callevent hm_freed
+}
+{ hm_break // hurt or gone: the burst is over
+	setvard HM_FIRING 0
+	setvard H9V_HOLD 0
+	setvard HM_NEXT_BURST game.time
+	add HM_NEXT_BURST 1.6
+	playsound 1 8 monsters/minigun_mutant/gun_spindown.wav 0.7
+	playanim break
+	callevent hm_freed
+}
+
+// ---- the launcher
+{ hm_rocket
+	setvard HM_NEXT_BURST game.time
+	add HM_NEXT_BURST $randf(3.4,5.0)
+	callevent hm_busy 1.4
+	setmovedest NPCATK_TARGET 9999
+	callevent 0.3 hm_rocket_go
+}
+{ hm_rocket_go
+	if !HM_DEAD
+	if NPCATK_TARGET isnot unset
+	playanim critical rocket
+}
+{ frame_rocket
+	if !HM_DEAD
+	if NPCATK_TARGET isnot unset
+	playsound 1 10 monsters/minigun_mutant/rocket_fire.wav 0.5
+	tossprojectile NPCATK_TARGET 900 HM_ROCKET_DMG 1.5 monsters/heavy_mutant_rocket HM_ROCKET_OFS
+}
+
+// ---- the gun as a club
+{ hm_club
+	setvard HM_NEXT_BLOW game.time
+	add HM_NEXT_BLOW $randf(1.5,2.3)
+	setmovedest NPCATK_TARGET 9999
+	if ( game.time > HM_NEXT_SLAM )
+	{
+		if ( $rand(1,3) == 1 )
+		{
+			setvard HM_NEXT_SLAM game.time
+			add HM_NEXT_SLAM $randf(8.0,13.0)
+			setvard HM_NO_FLINCH 1
+			callevent hm_busy 1.75
+			playanim critical slam
+			callevent hm_say 3 2.0 rage1
+			exitevent
+		}
+	}
+	if ( $rand(1,3) == 1 )
+	{
+		callevent hm_busy 0.85
+		playanim critical butt
+	}
+	else
+	{
+		callevent hm_busy 1.25
+		playanim critical swing
+		callevent 0.4 hm_whoosh
+	}
+	callevent hm_say 3 0.6 swing1
+}
+{ hm_whoosh
+	if !HM_DEAD
+	playsound 4 9 monsters/minigun_mutant/swing_big.wav
+}
+{ frame_swing
+	callevent hm_strike 130 HM_DMG_SWING 330 140 blunt monsters/minigun_mutant/gun_hit.wav
+}
+{ frame_butt
+	callevent hm_strike 120 HM_DMG_BUTT 220 90 blunt monsters/minigun_mutant/gun_hit.wav
+}
+{ frame_slam
+	setvard HM_NO_FLINCH 0
+	playsound 1 10 monsters/minigun_mutant/slam.wav 0.5
+	callevent hm_shock 190 HM_DMG_SLAM 1.2
+}
+{ hm_drop
+	playsound 1 10 monsters/minigun_mutant/drop.wav 0.6
+}
+{ game_death
+	setvard HM_FIRING 0
+	playsound 1 6 monsters/minigun_mutant/gun_spindown.wav
+}

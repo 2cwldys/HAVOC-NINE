@@ -28,6 +28,7 @@
 CBaseEntity *MSHost_Entity(int idx);
 const rets_interface_t *MSPlugin_ReTS();
 float MSAbility_SpeedScale(CBasePlayer *pPlayer); // abilities.cpp: the Recon's burst
+float MSHeavy_SpeedScale(int idx); // heavies.cpp: stunned by a heavy mutant
 float MSImplant_SpeedScale(CBasePlayer *pPlayer); // implants.cpp: an overload's stun, the passive implants' parts
 float MSAbility_SpeedCeilingScale();
 bool MSEquip_Use(CBasePlayer *pPlayer, int Cell, msstring &Said);
@@ -158,7 +159,7 @@ static void KeepSpeed(CBasePlayer *pPlayer, classstate_t &St)
 	float ClassMult = (Class >= 0 ? g_MSClasses[Class].Speed : 1.0f);
 	if (Class == MSCLASS_HEAVY && MSHost_Mode() != MSMODE_ADVENTURE && MSHost_Mode() != MSMODE_SURVIVAL)
 		ClassMult = HEAVY_SPEED_WEIGHED; // where carried weight still slows (Apollo RP's maps), the Heavy's old share
-	float Mult = ClassMult * MSAbility_SpeedScale(pPlayer) * MSImplant_SpeedScale(pPlayer);
+	float Mult = ClassMult * MSAbility_SpeedScale(pPlayer) * MSImplant_SpeedScale(pPlayer) * MSHeavy_SpeedScale(pPlayer->entindex());
 	float Base = pReTS->GetSpeedBySlots(pEdict);
 	if (Mult == 1.0f)
 	{

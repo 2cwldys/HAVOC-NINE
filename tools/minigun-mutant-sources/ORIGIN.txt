@@ -1,0 +1,18 @@
+Recordings for tools/make-minigun-mutant-sounds.py, all CC0 (public domain, no credit asked), from opengameart.org, got 2026-12-31.
+Turned into 22050 Hz, one channel, nothing else changed.
+
+breath                                    "Breathing Tired" by mikeask, opengameart.org/content/breathing-tired
+clank1, rattle1                           "Mechanical Sounds" by BMacZero, opengameart.org/content/mechanical-sounds
+beltHandle*, cloth*, dropLeather, metalPot*, metalLatch, knifeSlice*, drawKnife2
+                                          "50 RPG sound effects" by Kenney, opengameart.org/content/50-rpg-sound-effects
+step_metal*                               "Footsteps Leather, Cloth, Armor", opengameart.org/content/footsteps-leather-cloth-armor (offered under CC0 and OGA-BY 3.0; taken under CC0)
+stomp_01, snore_02, breath_02, roar_0*, human_0*, grunt_0*, monster_*
+                                          "80 CC0 creature SFX #2" by rubberduck, opengameart.org/content/80-cc0-creture-sfx-2
+shot_ak47, shot_mosin, shot_far           "The Free Firearm Sound Library" (AK-47 C_28P, Mosin Nagant M_21P, Tikka W_29P), opengameart.org/content/the-free-firearm-sound-library;
+                                          one shot cut out of each recording
+launch                                    "Rocket launch" by qubodup, opengameart.org/content/rocket-launch; its first three seconds
+swish_*                                   "Swishes Sound Pack" by artisticdude, opengameart.org/content/swishes-sound-pack
+winch_*                                   "Chain winch sounds", opengameart.org/content/chain-winch-sounds
+bfh1_*                                    "75 CC0 breaking / falling / hit SFX" by rubberduck, opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+metal_slam_01, metal_sheet_06             "100 CC0 metal and wood SFX" by rubberduck, opengameart.org/content/100-cc0-metal-and-wood-sfx
+qubodupImpact*                            "Impact" by qubodup, opengameart.org/content/impact

@@ -34,6 +34,8 @@ void MSHear_EventPrecached(const char *pszName, unsigned short Index)
 	ALERT(at_console, "msscript: gunfire heard through %s (event %d)\n", pszName, (int)Index);
 }
 
+void (*g_pfnMSShot)(CBaseEntity *pShooter, const Vector &Src, const Vector &End); // plugin/heavies.cpp: rounds that pass a monster which dodges them
+
 // A shot by a player (or anything with a view): heard at the shooter, and where the bullet lands
 void MSHear_Gunshot(CBaseEntity *pShooter, bool Silenced)
 {
@@ -44,6 +46,8 @@ void MSHear_Gunshot(CBaseEntity *pShooter, bool Silenced)
 	UTIL_MakeVectors(pev->v_angle + pev->punchangle);
 	TraceResult tr;
 	UTIL_TraceLine(Src, Src + gpGlobals->v_forward * 8192, dont_ignore_monsters, pShooter->edict(), &tr);
+	if (g_pfnMSShot)
+		g_pfnMSShot(pShooter, Src, tr.vecEndPos);
 	int Loud = Silenced ? MSHEAR_SILENCED : MSHEAR_GUNSHOT;
 	CSoundEnt::InsertSound(pShooter, "combat", pev->origin, Loud, MSHEAR_DURATION, 0);
 	CSoundEnt::InsertSound(pShooter, "combat", tr.vecEndPos, MSHEAR_IMPACT, MSHEAR_DURATION, 0);

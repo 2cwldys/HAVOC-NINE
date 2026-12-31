@@ -174,6 +174,9 @@ void MSBotFoes_Register();
 void MSCloakSight_MapStart(); // cloaksight.cpp: a cloaked player is no target
 void MSCloakSight_Think();
 void MSCloakSight_Register();
+void MSHeavy_Register(); // heavies.cpp: the heavy mutants' dodging, rounds and stun
+void MSHeavy_MapStart();
+void MSHeavy_Think();
 void MSKnock_Register(); // knockaway.cpp: a mutant's blow may knock the weapon out of a player's hands
 void MSProbe_Register(); // monprobe.cpp
 void MSSkillSet_Register(); // skillset.cpp
@@ -267,6 +270,7 @@ static int Spawn(edict_t *pent)
 		MSPlace_MapStart(); // place.cpp
 		MSStructures_MapStart(); // structures.cpp
 		MSEquip_MapStart(); // MSSlots, the weapon bar's keys by slot (equip.cpp)
+		MSHeavy_MapStart();
 		MSSheen_MapStart(); // after it: its messages are MSSlots' (sheen.cpp)
 		MSEventLog_MapStart(); // MSLog, the event log at the bottom left (eventlog.cpp)
 		MSMartial_MapStart(); // the level unlocks the bare hands' moves (martial.cpp)
@@ -562,6 +566,7 @@ static void StartFrame()
 		MSCharWin_Think();
 		MSSpawnGate_Think();
 		MSDeath_Think();
+		MSHeavy_Think(); // before it: a stunned player's speed (heavies.cpp)
 		MSClassFx_Think();
 		MSAbility_Think();
 		MSImplant_Think(); // implants.cpp
@@ -924,6 +929,7 @@ C_DLLEXPORT int Meta_Attach(PLUG_LOADTIME now, META_FUNCTIONS *pFunctionTable, m
 	MSNpcVoice_Register(); // msscript_log (npcvoice.cpp)
 	MSBotFoes_Register(); // msscript_botfight (botfoes.cpp)
 	MSCloakSight_Register(); // msscript_cloak_unseen (cloaksight.cpp)
+	MSHeavy_Register();
 	MSKnock_Register(); // msscript_knockaway (knockaway.cpp)
 	MSProbe_Register(); // msscript_probe, msscript_tp (monprobe.cpp)
 	MSSkillSet_Register(); // msscript_skill (skillset.cpp)
