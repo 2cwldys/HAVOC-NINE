@@ -4,7 +4,9 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.76c (2026-12-31)
 ------------------------
-  2026-12-31  9e159a651  Changelog of 1.76c
+  2026-12-31  b26c4a13f  Changelog of 1.76c: the mods guide
+  2026-12-31  742b1f0eb  Mods guide: HD textures of your own
+  2026-12-31  54de0ff5c  Changelog of 1.76c
   2026-12-31  a8f96ce27  Version 1.76c: the letter, the game libraries and the notes
   2026-12-31  3bd09ab72  Web client: checked against the engine with cl_h9_capture
   2026-12-31  e60eceab2  Patch notes and changelog of 1.76b: OBS
