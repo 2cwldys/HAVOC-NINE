@@ -39,7 +39,6 @@
 #include "h9_bonenames.h"
 #include "h9_sentside.h"
 #include "h9_sidemark.h"
-#include "h9_strategy_hud.h" // H9Strategy_OnMap
 #include "parsemsg.h"
 
 Vector g_tsPlayerGunAtt[MAX_PLAYERS_HUD][4];
@@ -1506,16 +1505,19 @@ void CStudioModelRenderer::StudioMergeBones(model_t* m_pSubModel)
 	pbones = (mstudiobone_t*)((byte*)m_pStudioHeader + m_pStudioHeader->boneindex);
 
 
-	const bool h9Alias = H9Strategy_OnMap();
 	for (i = 0; i < m_pStudioHeader->numbones; i++)
 	{
-		// H9 Strategy: a weapon's bones have the Italian names of TS's player models; a body with the English ones (the zone defenders' "soldier")
-		// had it hang in the air where its own file puts it (h9_bonenames.h)
+		// H9: a weapon's bones have the Italian names of TS's player models; a body with the English ones (MGS_Guard, Opfor, "soldier") had it
+		// hang in the air where its own file puts it (h9_bonenames.h). Asked only when the body has no bone of the weapon's own name
+		const char* h9Name = pbones[i].name;
 		char h9Other[32];
-		const bool h9Both = h9Alias && h9bones::English(pbones[i].name, h9Other, sizeof(h9Other));
+		for (j = 0; j < m_nCachedBones && stricmp(h9Name, m_nCachedBoneNames[j]) != 0; j++)
+			;
+		if (j >= m_nCachedBones && h9bones::English(pbones[i].name, h9Other, sizeof(h9Other)))
+			h9Name = h9Other;
 		for (j = 0; j < m_nCachedBones; j++)
 		{
-			if (stricmp(pbones[i].name, m_nCachedBoneNames[j]) == 0 || (h9Both && stricmp(h9Other, m_nCachedBoneNames[j]) == 0))
+			if (stricmp(h9Name, m_nCachedBoneNames[j]) == 0)
 			{
 				MatrixCopy(m_rgCachedBoneTransform[j], (*m_pbonetransform)[i]);
 				MatrixCopy(m_rgCachedLightTransform[j], (*m_plighttransform)[i]);

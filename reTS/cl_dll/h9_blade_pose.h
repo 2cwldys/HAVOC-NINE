@@ -11,6 +11,7 @@
 #pragma once
 
 #include "h9_blade.h"
+#include "h9_bonenames.h"
 #include "h9_ctxanim_pose.h"
 
 namespace h9bp
@@ -526,11 +527,17 @@ struct PlayerBlade
 			int* const to[3] = {&upper[h], &fore[h], &hand[h]};
 			unsigned char* const sub[3] = {subUpper[h], subFore[h], subHand[h]};
 			for (int j = 0; j < 3; j++)
+				*to[j] = Named(f, names[h][j]);
+			if (hand[h] < 0)
 			{
-				*to[j] = -1;
-				for (int i = 0; i < n && *to[j] < 0; i++)
-					if (0 == strncmp((const char*)f.p + f.I(144) + i * 112, names[h][j], 32))
-						*to[j] = i;
+				// a body with English names (MGS_Guard, Opfor, "soldier"): its left forearm is "Bip01 L Arm" in most, so what lies between is it
+				char other[32];
+				hand[h] = h9bones::English(names[h][2], other, sizeof(other)) ? Named(f, other) : -1;
+				upper[h] = h9bones::English(names[h][0], other, sizeof(other)) ? Named(f, other) : -1;
+				fore[h] = hand[h] >= 0 ? s.parent[hand[h]] : -1;
+			}
+			for (int j = 0; j < 3; j++)
+			{
 				if (*to[j] < 0)
 					return;
 				s.Mark(*to[j], sub[j]);
@@ -545,6 +552,13 @@ struct PlayerBlade
 	bool Apply(const BodyMotion& m, float yaw, Bone* b) const;
 
 private:
+	int Named(const File& f, const char* name) const
+	{
+		for (int i = 0; i < n; i++)
+			if (0 == strncmp((const char*)f.p + f.I(144) + i * 112, name, 32))
+				return i;
+		return -1;
+	}
 	void Arm(int h, const Vec& to, const Mat& turn, const Vec& elbow, float q, Bone* b) const;
 };
 
