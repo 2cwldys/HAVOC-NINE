@@ -250,6 +250,9 @@ inline bool GuardStops(int guard, int cut, bool either = false)
 	return IsDir(guard) && (guard == Mirror(cut) || (either && guard == Opposite(Mirror(cut))));
 }
 
+// The sweep behind him, which comes round from one side to the other: a guard on either side stops it
+inline bool SweepStops(int guard) { return guard == DIR_LEFT || guard == DIR_RIGHT; }
+
 // Two cuts that meet: how long each is out of it, by how hard they were (0 for a quick one, else its charge)
 inline void ClashTimes(int mine, int his, float& me, float& him)
 {
@@ -308,9 +311,15 @@ inline bool Running(float speed, float maxspeed)
 	return speed > (maxspeed > 1.0f ? maxspeed : 270.0f) * RUN_SHARE;
 }
 
-inline float Refill(const Numbers& n, float speed, float maxspeed)
+// He backs up: he moves, and more backwards than to a side. ahead: his speed the way he looks
+inline bool Backing(float ahead, float speed) { return speed > 20.0f && ahead < -0.5f * speed; }
+
+const float BACK_MORE = 0.5f; // times the usual, on top, for whoever backs up. Only where a walk and a run differ at all (h9_blade_walk)
+
+inline float Refill(const Numbers& n, float speed, float maxspeed, float ahead = 0.0f)
 {
-	return Running(speed, maxspeed) ? n.run : n.walk;
+	const float all = Running(speed, maxspeed) ? n.run : n.walk;
+	return n.walk != n.run && Backing(ahead, speed) ? all + BACK_MORE : all;
 }
 
 // ---- the physinfo key: milliseconds, "strike,quick,full" and whether directions are shown; no key: the blade is TS's own ----

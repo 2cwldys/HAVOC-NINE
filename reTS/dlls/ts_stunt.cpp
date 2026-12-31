@@ -23,6 +23,7 @@
 #include "game.h"       // friendlyfire (run-through teammate gate)
 #include "gamerules.h"  // g_pGameRules->PlayerRelationship / GR_TEAMMATE
 #include "h9_blade_srv.h"
+#include "h9_meleelag.h"
 #include "h9_soldier.h" // H9 Strategy: no stunts there
 #include "ts_gamerules.h" // Victim{Kungfu,Katana,Knife}Hold (run-through deflects)
 
@@ -845,6 +846,37 @@ int CTSStunt::CloseAttack()
 	return 1;
 }
 
+// H9: what the striker's own body, carried on by a blow that met nobody, does to a player nothing kept it from: the kung fu branch alone disarms and
+// knocks back, the blades' have their sound
+void H9Lunge_Hits(CBasePlayer *by, CBasePlayer *to, const H9Blow &blow, TraceResult &tr)
+{
+	float dmg = blow.dmg;
+	if (blow.lunge == 0)
+	{
+		if (to->m_flSpawnProtectTime < gpGlobals->time)
+			to->DropWeapon(-2, dmg); // disarm pressure (spawn-protect gates the CALL)
+		if (dmg > 30.0f)
+		{
+			// same formula as CloseCombatAttack @0x863a3: += |attacker vel| along dir, z hard-set
+			Vector kdir = to->pev->origin - by->pev->origin;
+			kdir = kdir.Length() > 0.0f ? kdir.Normalize() : Vector(0, 0, 1);
+			to->pev->velocity = to->pev->velocity + kdir * blow.speed;
+			to->pev->velocity.z = 235.0f; // @0x8c3fb
+		}
+	}
+	else if (blow.lunge == 2)
+		dmg = H9Blade_PastKnife(to, by, dmg); // H9
+	EMIT_SOUND_DYN(ENT(to->pev), CHAN_BODY, blow.lunge == 0 ? "player/kungfuhit.wav" : blow.lunge == 2 ? "weapons/katana/hit-body.wav" : "weapons/knife/knife_hitbody.wav",
+		VOL_NORM, 0.8f, 0, 95 + RANDOM_LONG(0, 31));
+	if (blow.lunge != 0)
+		H9Blade_Struck(to); // H9
+	glast_closecombat = blow.lunge == 0;
+	ClearMultiDamage();
+	to->TraceAttack(by->pev, dmg, blow.dir, &tr, blow.bits); // dir = g_vecZero (decompile-exact)
+	ApplyMultiDamage(by->pev, by->pev);
+	glast_closecombat = false;
+}
+
 // @0x8bd9c CheckForBreakables — per-tick (CBasePlayer::PreThink) sweep with TWO modes (cont.96,
 // decompile-exact — reference/dossiers/cont96/melee_knockback_disarm.md §2a):
 //  - NO window (m_flWhiffLungeTime==0): the run/dive BREAKABLE sweep — airborne, ≥64 u/s, 64u along
@@ -943,51 +975,15 @@ void CTSStunt::CheckForBreakables()
 			{
 				bApply = false;
 			}
-			else if (m_pPlayer->m_iWhiffLungeType == 0) // KUNG-FU — the only branch with disarm+knockback
+			else
 			{
-				if (!VictimKungfuHold(m_pPlayer, pHit, dmg, &tr))
-				{
-					CBasePlayer *pVictim = (CBasePlayer *)pHit;
-					if (pVictim->m_flSpawnProtectTime < gpGlobals->time)
-						pVictim->DropWeapon(-2, dmg); // disarm pressure (spawn-protect gates the CALL)
-					if (dmg > 30.0f)
-					{
-						// same formula as CloseCombatAttack @0x863a3: += |attacker vel|·dir, z hard-set
-						float aspeed = pev->velocity.Length();
-						Vector kdir = pHit->pev->origin - pev->origin;
-						kdir = kdir.Length() > 0.0f ? kdir.Normalize() : Vector(0, 0, 1);
-						pHit->pev->velocity = pHit->pev->velocity + kdir * aspeed;
-						pHit->pev->velocity.z = 235.0f; // @0x8c3fb
-					}
-					EMIT_SOUND_DYN(ENT(pHit->pev), CHAN_BODY, "player/kungfuhit.wav", VOL_NORM, 0.8f, 0,
-						95 + RANDOM_LONG(0, 31));
-				}
-				else
-					bApply = false; // deflected
-			}
-			else if (m_pPlayer->m_iWhiffLungeType == 2) // KATANA — hold check + sound only
-			{
-				if (!VictimKatanaHold(m_pPlayer, pHit, dmg))
-				{
-					if (pHit->IsPlayer())
-						dmg = H9Blade_PastKnife((CBasePlayer *)pHit, m_pPlayer, dmg); // H9
-					EMIT_SOUND_DYN(ENT(pHit->pev), CHAN_BODY, "weapons/katana/hit-body.wav", VOL_NORM,
-						0.8f, 0, 95 + RANDOM_LONG(0, 31));
-					H9Blade_Struck((CBasePlayer *)pHit); // H9
-				}
-				else
-					bApply = false;
-			}
-			else // KNIFE (1)
-			{
-				if (!VictimKnifeHold(m_pPlayer, pHit, dmg))
-				{
-					EMIT_SOUND_DYN(ENT(pHit->pev), CHAN_BODY, "weapons/knife/knife_hitbody.wav", VOL_NORM,
-						0.8f, 0, 95 + RANDOM_LONG(0, 31));
-					H9Blade_Struck((CBasePlayer *)pHit); // H9
-				}
-				else
-					bApply = false;
+				const int type = m_pPlayer->m_iWhiffLungeType; // 0 a kick or a punch, 1 a knife, 2 the katana
+				const bool held = type == 0 ? VictimKungfuHold(m_pPlayer, pHit, dmg, &tr) : type == 2 ? VictimKatanaHold(m_pPlayer, pHit, dmg) : VictimKnifeHold(m_pPlayer, pHit, dmg);
+				H9Blow blow = {H9Blow::LUNGE, dmg, g_vecZero, bits, type};
+				blow.speed = pev->velocity.Length();
+				if (!held && !H9MeleeLag_Waits(m_pPlayer, pHit, blow, tr)) // H9: until he has seen it
+					H9Lunge_Hits(m_pPlayer, (CBasePlayer *)pHit, blow, tr);
+				bApply = false; // done, held off, or later
 			}
 			// the original's PunchScreen(dmg*0.5, …) call does nothing (PunchScreen is empty, @0x85f70)
 		}

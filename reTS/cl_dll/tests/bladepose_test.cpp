@@ -333,7 +333,7 @@ struct Man
 			reach[i] = -1e9f;
 		head = -1;
 		for (int i = 0; i < sk.n && head < 0; i++)
-			if (0 == strncmp((const char*)f.p + f.I(144) + i * 112, "Bip01 Testa", 32))
+			if (0 == strncmp((const char*)f.p + f.I(144) + i * 112, "Bip01 Testa", 32) || 0 == strncmp((const char*)f.p + f.I(144) + i * 112, "Bip01 Head", 32))
 				head = i;
 		if (head < 0)
 			return;
@@ -431,7 +431,8 @@ struct Man
 		for (int k = 0; k < f.I(156); k++)
 		{
 			const int at = f.I(160) + k * 32, group = f.I(at + 4);
-			if (group < 1 || group > 3 || 0 == strncmp((const char*)d.data() + f.I(144) + f.I(at) * 112, "Bip01 Collo", 11))
+			const char* const of = (const char*)d.data() + f.I(144) + f.I(at) * 112;
+			if (group < 1 || group > 3 || 0 == strncmp(of, "Bip01 Collo", 11) || 0 == strncmp(of, "Bip01 Neck", 10))
 				continue;
 			float r[6];
 			memcpy(r, d.data() + at + 8, sizeof(r));

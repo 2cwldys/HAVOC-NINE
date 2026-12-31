@@ -22,6 +22,8 @@
 #include "weapons.h"      // ClearMultiDamage/ApplyMultiDamage
 #include "h9_vehicle.h" // H9Veh_WreckClang
 #include "h9_blade_srv.h"
+#include "h9_unlag.h"
+#include "h9_meleelag.h"
 #include "ts_weapon_info.h" // TS_StrategyToolsHere
 #include "h9_gore.h"      // H9Gore_Line: a melee blow on a body on the ground
 
@@ -909,6 +911,38 @@ static void H9MeleeOnBody(CBasePlayer* pAttacker, const Vector& vecSrc, const Ve
 // flDamage) in ts_gun.cpp (the faithful merge of the original's one @0x84900 function) — the split
 // disarm-only shape here was removed. Disarm callers still call DropWeapon(-2, flDamage).
 
+// H9: what the punch or the kick does to somebody nothing kept it from; `speed` is the striker's
+void CBasePlayer::CloseCombatHits(CBaseEntity *pVictim, float flDamage, TraceResult &tr, const Vector &vecDir, bool bDisarm, bool bKnockback, float speed)
+{
+	if (pVictim->IsPlayer())
+	{
+		CBasePlayer *pPlayerVictim = (CBasePlayer *)pVictim;
+		if (bDisarm && pPlayerVictim->m_flSpawnProtectTime < gpGlobals->time)
+			pPlayerVictim->DropWeapon(-2, flDamage); // -2: the active weapon, once the disarm pressure is reached
+
+		if (bKnockback && flDamage > 30.0f)
+		{
+			Vector dir = pVictim->pev->origin - pev->origin;
+			dir = dir.Length() > 0.0f ? dir.Normalize() : Vector(0, 0, 1);
+			pVictim->pev->velocity = pVictim->pev->velocity + dir * speed;
+			pVictim->pev->velocity.z = 235.0f; // hard-set vertical pop (disasm 0x863a0)
+		}
+
+		EMIT_SOUND_DYN(ENT(pVictim->pev), CHAN_BODY, "player/kungfuhit.wav", VOL_NORM, 0.8f, 0,
+			95 + RANDOM_LONG(0, 31));
+
+		// PunchScreen is empty in the original (@0x85f70), so this does nothing; kept as the original calls it
+		if (m_pActiveItem && flDamage > 20.0f)
+			PunchScreen(flDamage * 0.5f, pev->origin - pVictim->pev->origin);
+	}
+
+	glast_closecombat = true;
+	ClearMultiDamage();
+	pVictim->TraceAttack(pev, flDamage, vecDir, &tr, DMG_CLUB | DMG_NEVERGIB | DMG_TSCLOSECOMBAT);
+	ApplyMultiDamage(pev, pev);
+	glast_closecombat = false;
+}
+
 // @0x85f88 CloseCombatAttack — the shared melee hit-resolver (kung-fu twin; the coldcock sibling
 // below sets glast_coldcock instead). Trace via CheckHull, gates, VictimKungfuHold deflect,
 // disarm/knockback/sound for player victims, then the marked TraceAttack. Returns the damaged
@@ -932,7 +966,10 @@ CBaseEntity *CBasePlayer::CloseCombatAttack(Vector vecSrc, Vector vecEnd, Vector
 	}
 
 	TraceResult tr;
-	CheckHull(vecSrc, vecEnd, tr, iHull);
+	{
+		H9Unlag back(this, vecSrc, vecEnd, true); // H9: the others where he saw them, for the trace alone
+		CheckHull(vecSrc, vecEnd, tr, iHull);
+	}
 	if (tr.flFraction >= 1.0f)
 	{
 		H9MeleeOnBody(this, vecSrc, vecEnd, flDamage); // H9: a body on the ground
@@ -964,35 +1001,17 @@ CBaseEntity *CBasePlayer::CloseCombatAttack(Vector vecSrc, Vector vecEnd, Vector
 		if (VictimKungfuHold(this, pVictim, flDamage, &tr))
 			return nullptr; // deflected (the Hold plays the clack + stamps the locks)
 
-		CBasePlayer *pPlayerVictim = (CBasePlayer *)pVictim;
-		if (bDisarm && pPlayerVictim->m_flSpawnProtectTime < gpGlobals->time)
-			pPlayerVictim->DropWeapon(-2, flDamage); // -2: the active weapon, once the disarm pressure is reached
-
-		if (bKnockback && flDamage > 30.0f)
-		{
-			float speed = pev->velocity.Length();
-			Vector dir = pVictim->pev->origin - pev->origin;
-			dir = dir.Length() > 0.0f ? dir.Normalize() : Vector(0, 0, 1);
-			pVictim->pev->velocity = pVictim->pev->velocity + dir * speed;
-			pVictim->pev->velocity.z = 235.0f; // hard-set vertical pop (disasm 0x863a0)
-		}
-
-		EMIT_SOUND_DYN(ENT(pVictim->pev), CHAN_BODY, "player/kungfuhit.wav", VOL_NORM, 0.8f, 0,
-			95 + RANDOM_LONG(0, 31));
-
-		// PunchScreen is empty in the original (@0x85f70), so this does nothing; kept as the original calls it
-		if (m_pActiveItem && flDamage > 20.0f)
-			PunchScreen(flDamage * 0.5f, pev->origin - pVictim->pev->origin);
+		H9Blow blow = {H9Blow::FIST, flDamage, vecDir};
+		blow.disarm = bDisarm;
+		blow.knock = bKnockback;
+		blow.speed = pev->velocity.Length();
+		if (H9MeleeLag_Waits(this, pVictim, blow, tr)) // H9: until he has seen it
+			return pVictim;
 	}
 	else if (bPlayersOnly)
 		return nullptr;
 
-	glast_closecombat = true;
-	ClearMultiDamage();
-	pVictim->TraceAttack(pev, flDamage, vecDir, &tr, DMG_CLUB | DMG_NEVERGIB | DMG_TSCLOSECOMBAT);
-	ApplyMultiDamage(pev, pev);
-	glast_closecombat = false;
-
+	CloseCombatHits(pVictim, flDamage, tr, vecDir, bDisarm, bKnockback, pev->velocity.Length());
 	return pVictim;
 }
 

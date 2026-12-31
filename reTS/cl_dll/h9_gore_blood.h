@@ -61,7 +61,7 @@ struct BloodCorner
 };
 
 const int MAX_BIG = 64, MAX_MARKS = MAX_BIG + 128, // small drops have their own part of the list: they never push a splash out
-	MAX_STREAMS = 48, MAX_POOLS = 24, MAX_DROPS = 256, MAX_LUMPS = 48;
+	MAX_STREAMS = 48, MAX_POOLS = 64, MAX_DROPS = 256, MAX_LUMPS = 48;
 const float MARK_LIFE = 45.0f, POOL_LIFE = 45.0f, LUMP_LIFE = 30.0f, FADE = 6.0f;
 const float PRINT_LIFE = MARK_LIFE * 2.5f; // bloody prints stay longer than a splash: they dry darker, and the rain washes them out sooner
 // A pool grows from a puddle the moment it is made (POOL_START of its size across) and spreads fast in the first seconds, then slowly:
@@ -138,6 +138,7 @@ struct Stream
 struct Pool
 {
 	int key; // whose body it is under
+	int body; // and which of his, where he has two (h9_gore.cpp: the entity), 0 not said
 	V3 at, n, u;
 	float size, reach[LID_POINTS];
 	float born, kept; // the last time its body was seen
@@ -401,7 +402,7 @@ public:
 	}
 
 	// The pool under a body: made when it first lies, bigger when more is gone, and kept while the body is seen
-	void PoolUnder(int key, V3 middle, int blood, float size, bool old)
+	void PoolUnder(int key, V3 middle, int blood, float size, bool old, int body = 0)
 	{
 		Pool* use = nullptr;
 		for (Pool& p : m_pools)
@@ -410,6 +411,7 @@ public:
 				if (Len(Sub(Vec(p.at.x, p.at.y, 0), Vec(middle.x, middle.y, 0))) < 48)
 				{
 					p.kept = now;
+					p.body = body; // (a player who fell, then the body he left there)
 					if (size > p.size)
 					{
 						p.size = size; // it lost more: the pool goes on growing
@@ -418,7 +420,8 @@ public:
 					}
 					return;
 				}
-				p.key = 0; // the same one's next body, elsewhere
+				if (p.body == body || now - p.kept > 1.0f)
+					p.key = 0; // the same one's next body, elsewhere; one that still lies there keeps its own
 			}
 		V3 at, n;
 		const bool water = blood != BLOOD_NONE && blood != BLOOD_OIL && host->InWater(middle);
@@ -432,11 +435,14 @@ public:
 				use = &p;
 				break;
 			}
-			else if (use == nullptr || p.kept < use->kept)
-				use = &p;
+			else if (p.kept < now - 1.0f && (use == nullptr || p.kept < use->kept))
+				use = &p; // never one whose body is in sight: that would take the next one's, and so on in every frame
+		if (use == nullptr)
+			return;
 		Pool& p = *use;
 		memset(&p, 0, sizeof(p));
 		p.key = key;
+		p.body = body;
 		p.at = Add(at, Mul(n, 0.1f));
 		p.n = n;
 		Dice dice((unsigned int)key * 977u + (unsigned int)(int)at.x);
@@ -489,7 +495,7 @@ public:
 	// The pool under a body that died bleeding, from the frame it is first seen dead: on the floor under its trunk (`trunk` up to `drop`
 	// units over it), a puddle at once that goes on spreading. While the pool is young and the body still falls or slides, the pool
 	// follows it, so it ends under where the body lies. False while there is no floor under it yet (in the air)
-	bool BodyPool(int key, V3 trunk, int blood, float size, bool old, float drop)
+	bool BodyPool(int key, V3 trunk, int blood, float size, bool old, float drop, int body = 0)
 	{
 		if (blood == BLOOD_NONE)
 			return false;
@@ -499,7 +505,7 @@ public:
 			if (!host->Trace(trunk, Add(trunk, Vec(0, 0, -drop)), at, n) || n.z < 0.75f)
 				return HasPool(key, trunk);
 			for (Pool& p : m_pools)
-				if (p.size > 0 && p.key == key && !p.water && now - p.born < 4.0f)
+				if (p.size > 0 && p.key == key && !p.water && now - p.born < 4.0f && (p.body == body || now - p.kept > 0.05f)) // not under another body of his
 				{
 					const V3 d = Sub(Vec(at.x, at.y, 0), Vec(p.at.x, p.at.y, 0));
 					if (Len(d) > 6.0f && Len(d) < 160.0f)
@@ -516,7 +522,7 @@ public:
 				}
 			trunk = Add(at, Vec(0, 0, 8));
 		}
-		PoolUnder(key, trunk, blood, size, old);
+		PoolUnder(key, trunk, blood, size, old, body);
 		return HasPool(key, trunk);
 	}
 
@@ -613,7 +619,20 @@ public:
 	}
 
 	// A limb that came to rest: a small pool where it lies (key: one for the limb), kept while it is called
-	void LimbPool(int key, V3 at, int blood, float size) { PoolUnder(LIMB_KEY - key, at, blood, size, false); }
+	// (in a body's pool it needs none: that takes it in, and it was made anew in every frame)
+	void LimbPool(int key, V3 at, int blood, float size)
+	{
+		for (const Pool& p : m_pools)
+			if (Takes(p, at, blood, size))
+				return;
+		PoolUnder(LIMB_KEY - key, at, blood, size, false);
+	}
+
+	// a body's pool takes in a small one there that reaches this far
+	bool Takes(const Pool& b, V3 at, int blood, float reach) const
+	{
+		return b.size > 0 && !b.satellite && !b.water && b.blood == blood && fabsf(Dot(Sub(at, b.at), b.n)) < 8.0f && Len(Sub(at, b.at)) < PoolSize(b, now) + reach;
+	}
 
 	// no mist at all: for the eyes it would hang in front of
 	void NoMist()
@@ -801,8 +820,7 @@ public:
 			if (s.size <= 0 || !s.satellite || s.water)
 				continue;
 			for (const Pool& b : m_pools)
-				if (b.size > 0 && !b.satellite && !b.water && b.blood == s.blood && fabsf(Dot(Sub(s.at, b.at), b.n)) < 8.0f &&
-					Len(Sub(s.at, b.at)) < PoolSize(b, now) + 0.5f * PoolSize(s, now))
+				if (Takes(b, s.at, s.blood, 0.5f * PoolSize(s, now)))
 				{
 					Pool& big = const_cast<Pool&>(b);
 					big.fed += s.size * 0.5f;

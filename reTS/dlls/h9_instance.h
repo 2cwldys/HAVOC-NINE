@@ -9,6 +9,7 @@ class CBaseEntity;
 
 void H9Instance_Init();						 // GiveFnptrsToDll
 void H9Instance_Acts(const edict_t* player); // CmdStart; nullptr at CmdEnd
+void H9Instance_Frame(); // StartFrame
 bool H9Instance_Passes(const edict_t* player); // he walks through the others of his instance: his katana rests (h9_blade.h)
 bool H9Instance_Apart(const entvars_t* a, const entvars_t* b);
 void H9Instance_Commands();					 // GameDLLInit

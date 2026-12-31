@@ -195,7 +195,8 @@ about the first kind:
 | 146 | `engine-h9-weatherfar.patch` | `ref/gl/gl_newrender.c` (`nr_up_fs`), `ref/gl/gl_nrground.c` (`Ground_ListRoofs`, `Ground_Roofs`, `Ground_ShowRows` new) | ref_gl.dll. Ground under a glass roof or a closed roof door is bare of snow and wet from any distance, and level ground far away takes its light from its own plane. After `engine-h9-bodysand.patch` |
 | 147 | `engine-h9-nrauto.patch` | `ref/gl/gl_nrauto.c`, `gl_nrauto_rules.c`, `gl_nrauto.h`, `engine/client/cl_nrauto.c`, `cl_nrauto.h` (new); `ref/gl/gl_opengl.c`, `engine/client/cl_main.c`, `console.c`, `input/in_keys.c`, `engine/common/host.c` | xash.dll and ref_gl.dll. `h9_newrenderer_mode` auto, on or off: auto turns the new renderer on at the start if the PC suits it, and the player's own choice is kept |
 | 148 | `mainui-h9-nrauto.patch` | `menus/VideoOptions.cpp` | menu.dll. New renderer: Auto, On, Off in the video options. After `mainui-h9-viewdist.patch` |
-| 149 | `engine-h9-samepatch.patch` | `engine/common/h9_release.c` (`H9_Patch` new), `engine/client/cl_main.c` (`CL_H9PacketUserinfo`), `engine/server/sv_client.c` (`SV_H9PatchRefusal` new) | xash.dll. `h9_require_release` 3: a joiner needs the server's letter and its shadow patch too. The chain's last link |
+| 149 | `engine-h9-samepatch.patch` | `engine/common/h9_release.c` (`H9_Patch` new), `engine/client/cl_main.c` (`CL_H9PacketUserinfo`), `engine/server/sv_client.c` (`SV_H9PatchRefusal` new) | xash.dll. `h9_require_release` 3: a joiner needs the server's letter and its shadow patch too. |
+| 150 | `engine-h9-capture.patch` | `engine/client/cl_motd.c` (`H9M_CaptureFrame`, `H9M_CaptureRow` new), `engine/platform/sdl2/vid_sdl2.c` (`VID_SaveWindowSize`) | xash.dll. `cl_h9_capture` (1): recording programs see a game that fills the screen. After `engine-h9-motdclock.patch`. The chain's last link |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -4210,6 +4211,13 @@ What changed: see rows 147 and 148.
 - The owner asked for it as the default where the PC is fast enough, with the player's choice respected. A config.cfg from before: a saved 1 is a choice, a saved 0 was only the old default.
 - What counts as the player's choice is what he types or has on a key, and the video menu. A map's config, a server, a script and the command line hold for the session.
 - The card list is judgement from one measured PC (an RTX 5060 Ti); other makes of card were never measured.
+
+### 2026-12-31 -- engine-h9-capture.patch (new): OBS recorded a black screen
+What changed: see row 150.
+- A window that fits the monitor exactly is given the monitor by the graphics driver, and Windows then cut off whatever recorded the screen about 20 times a second, which OBS showed as black. While the game fills the screen, borderless or full screen, its window now reaches one row over the top edge (one column over the right edge when another monitor stands above) and is layered; neither happens any more.
+- `VID_SaveWindowSize` leaves that row out, so the game still draws the monitor's own size: no resolution changes for anyone.
+- The HUD, the VGUI windows and the web pages are recorded with the picture. Seen in OBS by the owner.
+- `cl_h9_capture 0` gives the window back its exact size and style at once. A game in a window, and one under Wine or Proton, is left alone. Compiled for Windows only.
 
 ### 2026-12-30 -- engine-h9-samepatch.patch (new): a server that wants exactly its own game
 What changed: see row 149.

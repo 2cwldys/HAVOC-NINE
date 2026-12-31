@@ -29,6 +29,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | Cvar | Default | What it does | Patch |
 |---|---|---|---|
 | `cl_h9_avatars` | `1` | H9: show players' havoc9.org pictures on the scoreboard (cl_avatar.c) | `engine-h9-avatars.patch` |
+| `cl_h9_capture` | `1` | H9: 1 lets recording programs such as OBS see the game while it fills the screen; 0 gives the picture straight to the monitor | `engine-h9-capture.patch` |
 | `cl_h9_chat_mouselook` | `1` | H9: the mouse turns the view while the say or say_team line is open (0: it does not) | `engine-h9-cursor.patch` |
 | `cl_h9_cloakfix` | `1` | H9: show a server-side cloak on your own model instead of the client dll's own third person transparency | `engine-h9-cloak.patch` |
 | `cl_h9_joinscreen` | `1` | H9: the menu's join screen while a server is joined (0: the console, as upstream) | `engine-h9-joinscreen.patch` |
@@ -418,12 +419,16 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_arp_radar_size` | `20` | its size, in percent of the screen's height (20). | client library |
 | `h9_attach_answer` | (empty) | The game library's answer to h9_attach (the held weapon's attachments), read by the plugin h9_attachments: ok and the weapon's attachments, or why not (off, noplayer, dead, nogun, busy). | server library |
 | `h9_blade` | `1` | 1: the katana cuts and guards in four directions (left, right, overhead, thrust), in every mode, Roleplay and Adventure too, and the knives guard in | server library |
-| `h9_blade_arc` | `120` | degrees in front of him a guard covers | server library |
+| `h9_blade_arc` | `120` | degrees in front of him a guard covers, half of them to each side | server library |
+| `h9_blade_arc_duel` | `180` | the same in the Duel mode: 180 is everything in front of him and nothing behind | server library |
 | `h9_blade_bot_catch` | `50` | percent of the blades thrown at a bot that it tries to strike down. | server library |
-| `h9_blade_bot_parry` | `50` | percent of the blades raised at a bot that it guards against on the right side, when it guards | server library |
+| `h9_blade_bot_feint` | `20` | percent of its cuts that it only shows: its guard goes up instead, and it cuts from another side. | server library |
+| `h9_blade_bot_parry` | `65` | percent of the blades raised at a bot that it guards against on the right side, when it guards | server library |
+| `h9_blade_bot_perfect` | `30` | percent of its guards that it holds back until the cut comes down, to block just in time | server library |
+| `h9_blade_bot_quick` | `30` | percent of a bot's cuts that are quick ones | server library |
 | `h9_blade_bot_throw` | `4` | percent a second that a bot in a sword fight throws its blade at an enemy 160 to 500 units off: its guard goes up first. | server library |
 | `h9_blade_bot_windup` | `0.3` | seconds a bot's blade is up at the least before it cuts, so that its side can be seen | server library |
-| `h9_blade_charge` | `1.6` | times the katana's damage that one does | server library |
+| `h9_blade_charge` | `1.6` | times the katana's damage that one does, and the sweep behind you, in every mode | server library |
 | `h9_blade_cost_auto` | `1.5` | times the price of a block whose side the player's game picked (cl_h9_blade_block 3) | server library |
 | `h9_blade_cost_block` | `4` | blocking a quick cut or a knife | server library |
 | `h9_blade_cost_block_charged` | `7` | blocking a held cut | server library |
@@ -441,10 +446,10 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_blade_kill` | `100` | stamina a kill gives back in the Duel mode, at most up to full. | server library |
 | `h9_blade_log` | `0` | 1: every cut, block, clash and disarm in the server console | server library |
 | `h9_blade_mirror` | `0` | 1: in the Duel mode the opposite guard blocks too, and is a perfect block when it is just in time: a cut from above or below is stopped up or down, one from a side left or right. | server library |
-| `h9_blade_perfect` | `0.2` | a guard raised no longer ago than this blocks for h9_blade_cost_perfect | server library |
+| `h9_blade_perfect` | `0.25` | a guard raised no longer ago than this blocks for h9_blade_cost_perfect | server library |
 | `h9_blade_quick` | `0.2` | held no longer than this it is a quick cut | server library |
 | `h9_blade_quick_damage` | `0.15` | times the katana's damage a quick cut does; it grows from there with the time held | server library |
-| `h9_blade_refill_run` | `0` | (no description yet) | server library |
+| `h9_blade_refill_run` | `0` | and while he runs. | server library |
 | `h9_blade_refill_walk` | `2` | times the 15 a second while he walks | server library |
 | `h9_blade_rest` | `0.6` | seconds after a cut before the stamina refills (15 a second, TS's own) | server library |
 | `h9_blade_strike` | `0.15` | seconds from letting go of the attack key to the hit; two who cut within it of each other clash and neither is hurt | server library |
@@ -458,6 +463,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_customvgui` | `1` | how the game's menus and HUD look: 1 H9's dark look in every mode, 2 H9's purple with the HUD, menus and scoreboard of before, 0 The Specialists 3.0's own. | client library |
 | `h9_customweapons` | `1` | 1: the weapons H9 adds to TS (the PPSh-41, the laser rifle, the Mech's rocket launcher, the red laser MG42, and any it adds later) are in play. | server library |
 | `h9_duel_indicators` | `1` | 0: no player's game shows the directions of cuts and guards, his own or an enemy's, on any map | server library |
+| `h9_duel_stamina` | `1` | your stamina as an orange liquid in a purple tube at the right edge of the screen, on every map while you hold a katana or a combat knife (1). | client library |
 | `h9_entmover_answer` | (empty) | The answer to the last h9_entmover: held, gone, or why not (noplayer, dead, bot, nomodels, refused). | server library |
 | `h9_factions` | `1` | the game library's half: 0 makes everybody on team 4 teammates | server library |
 | `h9_fieldgear` | `1` | Strategy's maps: the frag, the katana, the knife and the rocket launcher wear H9's own models, names and pictures; 0: TS's. | server library |
@@ -513,6 +519,8 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_mechrocket_spread` | `2.5` | degrees the rockets after the first may stray from the aim (0 to 15); the first goes straight, so a salvo of one is exact | server library |
 | `h9_mechrocket_stagger` | `0.12` | seconds between two rockets of a salvo (0.03 to 1). | server library |
 | `h9_medpack` | `1` | the same for Strategy's medpack (weapon 49): h9_st_ maps only; st_loadout gives it to every Medic (st_medpack_weapon). | server library |
+| `h9_melee_unlag` | `1` | 1: in the Duel mode, 2: on every map, blows with a katana, a knife, a fist or a foot go by what the players' screens showed; 0: by what the server has. | server library |
+| `h9_melee_unlag_max` | `0.3` | seconds of ping that are made up for at the most, and the longest such a blow waits | server library |
 | `h9_mg42` | `1` | the same for the red laser MG42 (weapon 42) | server library |
 | `h9_mininglaser` | `1` | the same for the mining laser (weapon 45), the tool that breaks crystals. | server library |
 | `h9_ppsh41` | `1` | present and 1 when the game library has the PPSh-41 (weapon 39), so a plugin can give a library without it another gun. | server library |

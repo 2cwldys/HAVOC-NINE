@@ -144,6 +144,8 @@ public:
 	};
 	KatanaSwing KatanaStance(bool back);         // back: moving backward counts
 	int KatanaStrike(TraceResult &tr, float dmg); // server: 0 nobody there, 1 struck, 2 held off
+	void KatanaHits(CBaseEntity *pEnt, float dmg, TraceResult &tr, const Vector &dir); // server: H9, at once or when he has seen it (h9_meleelag.cpp)
+	void KnifeHits(CBaseEntity *pEnt, float dmg, TraceResult &tr, const Vector &dir);
 	// H9: the katana's directional fight (common/h9_blade.h, h9_blade.cpp): one command of it. False: the katana is TS's own
 	bool BladeFrame();
 	void BladeLand(const h9blade::State &s);
@@ -151,6 +153,7 @@ public:
 	void SetBlade(const h9blade::State &s) { h9blade::Pack(s, m_chargeReady, m_fInAttack, m_fireState, m_flStartThrow); }
 	int m_bladeReach = 0; // of the cut on its way (server)
 	float m_bladeDamage = 0;
+	bool BladeSweeps() const { return m_bladeDamage < 0; } // it is the sweep behind him
 	void KatanaThrow();                          // @KatanaThrow__6CTSGun @0x73b68 — right-click HURLS the katana
 	bool AkimboFire(const s_weapon_info *wi);    // dual-wield fire-types (4/5); false = dry (Fire skips the anim)
 	void SwitchFireMode();                       // cycle the held weapon's fire-mode

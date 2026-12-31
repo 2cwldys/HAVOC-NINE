@@ -511,6 +511,7 @@ public:
 	// @0x85f88 / @0x86610 — the shared melee hit-resolver twins (kung-fu / coldcock)
 	CBaseEntity *CloseCombatAttack(Vector vecSrc, Vector vecEnd, Vector vecDir, int iHull, float flDamage,
 		int iAnim, bool bDisarm, bool bPlayersOnly, bool bKnockback, bool bForceTeamSafe);
+	void CloseCombatHits(CBaseEntity *pVictim, float flDamage, TraceResult &tr, const Vector &vecDir, bool bDisarm, bool bKnockback, float speed); // H9: at once or when he has seen it (h9_meleelag.cpp)
 	CBaseEntity *ColdCockAttack(Vector vecSrc, Vector vecEnd, Vector vecDir, int iHull, float flDamage,
 		int iAnim, bool bDisarm, bool bPlayersOnly, bool bKnockback, bool bForceTeamSafe);
 	// @0x5f69c (TS_combat.cpp) — the TS bullet path: polar cubic spread, range falloff,

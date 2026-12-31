@@ -19,6 +19,7 @@
 #include "h9_cmdui_engine.h"
 #include "h9_blade_hud.h"
 #include "h9_blade_marker.h"
+#include "h9_stamina_bar.h"
 #include "h9_ctxanim_kinds.h"
 #include "h9_blade_pose.h"
 
@@ -29,6 +30,7 @@
 extern engine_studio_api_t IEngineStudio;
 extern Vector v_origin;
 extern int g_iTSActiveWeapon; // ts_ammo.cpp
+extern Vector g_tspLocalSimVel; // view.cpp
 extern bool H9Factions_SameTeam(int a, int b); // vgui_ScorePanel.cpp
 
 using namespace h9blade;
@@ -42,7 +44,7 @@ const float kFar = 700.0f;    // units an enemy's marker is seen
 const float kReach = 320.0f;  // and those from which his cut is shown to me as coming
 const int kMost = 128;
 
-cvar_t *s_dir, *s_block, *s_mine, *s_enemy;
+cvar_t *s_dir, *s_block, *s_mine, *s_enemy, *s_stamina;
 Flick s_flick;
 float s_left, s_up;           // the mouse since the last command
 int s_wish, s_stunt;
@@ -156,9 +158,12 @@ public:
 	bool Draw(float) override
 	{
 		cl_entity_t* local = gEngfuncs.GetLocalPlayer();
-		if (local == nullptr || TSHud_NoHud() || gHUD.m_iIntermission || (gHUD.m_iHideHUDDisplay & HIDEHUD_ALL) != 0 || !On())
+		if (local == nullptr || TSHud_NoHud() || gHUD.m_iIntermission || (gHUD.m_iHideHUDDisplay & HIDEHUD_ALL) != 0)
 			return true;
 		const float now = gEngfuncs.GetClientTime();
+		Tube(now);
+		if (!On())
+			return true;
 		const bool marks = Marks();
 		if (marks && s_mine->value != 0.0f && Fights(g_iTSActiveWeapon) && gHUD.m_Health.m_iHealth > 0 && g_iUser1 == 0 && !gHUD.m_TSBuyMenu.IsUp())
 			Mine(now);
@@ -167,6 +172,48 @@ public:
 	}
 
 private:
+	// What is left of his stamina, at the right edge of the screen and halfway up it, on every map while he holds a katana or a knife
+	static void Tube(float now)
+	{
+		static h9stamina::Liquid s_liquid;
+		static float s_last = -1.0f, s_shown, s_yaw, s_push;
+		static Vector s_vel;
+		const float dt = now - s_last;
+		s_last = now;
+		const bool on = s_stamina->value != 0.0f && Fights(g_iTSActiveWeapon) && gHUD.m_Health.m_iHealth > 0 && g_iUser1 == 0 && !gHUD.m_TSBuyMenu.IsUp() &&
+			!TSHud_RealHud() && (gHUD.m_iHideHUDDisplay & HIDEHUD_WEAPONS) == 0;
+		s_shown = dt >= 0.0f && dt < 0.5f ? s_shown + (on ? dt : -dt) * 7.0f : 0.0f;
+		s_shown = s_shown < 0.0f ? 0.0f : (s_shown > 1.0f ? 1.0f : s_shown);
+		if (s_shown <= 0.0f)
+		{
+			s_liquid.Clear();
+			return;
+		}
+		// a turn of the view and a start or a stop to a side throw it about, a jump and a landing shake it
+		Vector view, fwd, right;
+		gEngfuncs.GetViewAngles((float*)&view);
+		gEngfuncs.pfnAngleVectors(Vector(0, view[1], 0), fwd, right, nullptr);
+		const Vector vel = g_tspLocalSimVel;
+		float push = 0.0f, bump = 0.0f;
+		if (dt > 0.0f && dt < 0.5f && s_liquid.level >= 0.0f)
+		{
+			push = remainderf(view[1] - s_yaw, 360.0f) / dt / 320.0f - DotProduct(vel - s_vel, right) / dt / 2200.0f;
+			bump = fabsf(vel.z - s_vel.z) > 150.0f ? 1.0f : 0.0f;
+		}
+		push = push < -1.0f ? -1.0f : (push > 1.0f ? 1.0f : push);
+		if (dt > 0.0f)
+			s_push += (push - s_push) * (1.0f - expf(-dt * 18.0f));
+		s_yaw = view[1];
+		s_vel = vel;
+		const float value = gHUD.m_TSAmmo.Stamina();
+		s_liquid.Step(dt, value, s_push, bump);
+		cmdui::Ui& ui = H9CmdUi_Frame();
+		const float w = ui.S(42), h = ui.S(384);
+		ui.Fade(s_shown);
+		h9stamina::Draw(ui, s_liquid, ScreenWidth - ui.S(28) - w, (ScreenHeight - h) * 0.5f, w, h, value <= 0.01f);
+		ui.Fade(1.0f);
+	}
+
 	static void Mine(float now)
 	{
 		Numbers n;
@@ -317,6 +364,7 @@ void H9Blade_HudInit()
 	s_block = CVAR_CREATE("cl_h9_blade_block", "0", FCVAR_ARCHIVE);             // the guard's: 0 as the cut's, 1 the mouse, 2 the movement keys, 3 the side a raised blade comes from, at a higher price
 	s_mine = CVAR_CREATE("cl_h9_blade_marker", "1", FCVAR_ARCHIVE);             // the marker of my katana's direction at the crosshair
 	s_enemy = CVAR_CREATE("cl_h9_blade_enemymarker", "1", FCVAR_ARCHIVE);       // the one on an enemy who holds a katana
+	s_stamina = CVAR_CREATE("h9_duel_stamina", "1", FCVAR_ARCHIVE);             // the tube of my stamina beside the crosshair, on every map
 	gEngfuncs.pfnAddCommand("h9_katana", CmdSet);
 	s_hud.Init();
 	gHUD.AddHudElem(&s_hud);
@@ -628,14 +676,15 @@ bool H9Blade_Dueling()
 	return rests != nullptr && rests[0] == '0';
 }
 
-extern Vector g_tspLocalSimVel; // view.cpp
-
 float H9Blade_Refill()
 {
 	Numbers n;
 	if (!Fights(g_iTSActiveWeapon) || !On() || !ReadKey(gEngfuncs.PhysInfo_ValueForKey(H9BLADE_KEY), n))
 		return 1.0f;
-	return Refill(n, g_tspLocalSimVel.Length2D(), gEngfuncs.GetClientMaxspeed());
+	Vector view;
+	gEngfuncs.GetViewAngles((float*)&view);
+	const float yaw = view.y * 0.01745329f, ahead = g_tspLocalSimVel.x * cosf(yaw) + g_tspLocalSimVel.y * sinf(yaw);
+	return Refill(n, g_tspLocalSimVel.Length2D(), gEngfuncs.GetClientMaxspeed(), ahead);
 }
 
 bool H9Blade_Rests()

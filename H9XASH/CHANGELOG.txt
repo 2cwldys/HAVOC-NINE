@@ -2,9 +2,30 @@ HAVOC 9 -- changes by build
 
 Newest first. Each line is one change: its date, its commit and what it did. Written from the project's git history by tools\changelog.mjs.
 
+Build 1.76c (2026-12-31)
+------------------------
+  2026-12-31  9e159a651  Changelog of 1.76c
+  2026-12-31  a8f96ce27  Version 1.76c: the letter, the game libraries and the notes
+  2026-12-31  3bd09ab72  Web client: checked against the engine with cl_h9_capture
+  2026-12-31  e60eceab2  Patch notes and changelog of 1.76b: OBS
+  2026-12-31  94352a282  OBS and other recording programs see the game again (cl_h9_capture)
+  2026-12-31  6b7801695  Changelog of 1.76b: the web client and the playtest data
+  2026-12-31  245df9bf2  Web client: built again with the stamina tube and the steady blood
+  2026-12-31  a7640d138  Playtest data: what the bots learned in the duels, and their visibility table for the katana dojo
+  2026-12-31  38c604ac5  Patch notes and changelog of 1.76b: the stamina bar, livelier bots, steady blood
+  2026-12-31  b19602d85  Blood: pools and wet prints no longer blink, nothing hangs in the air under who jumps
+  2026-12-31  f4d17ae55  Duel: a stamina tube, bots that feint, a wider parry, a sweep stopped to either side
+  2026-12-31  2d521c3a8  Patch notes and changelog of 1.76b: the sweep in every mode
+  2026-12-31  789b81203  The katana's sweep does the damage of a full cut in every mode
+  2026-12-30  aead11c82  Patch notes and changelog of 1.76b: fairer duels, weapons in every model's hands
+  2026-12-30  c9a00253a  Duel: the sweep, a wider guard, and blows judged by what both players saw
+  2026-12-30  c2fa06c4f  Weapons in the hands of player models with English bone names, on every map
+  2026-12-30  17e654ca6  Duel: the wrist comes up with the M menu in the middle of a duel too
+
 Build 1.76b (2026-12-29)
 ------------------------
-  2026-12-30  6dda7d216  Patch notes and changelog of 1.76b: the radar's size and its menu, panels with the freed mouse
+  2026-12-30  392404fb5  Shadow patch 4 of 1.76b
+  2026-12-30  f70990e9a  Patch notes and changelog of 1.76b: the radar's size and its menu, panels with the freed mouse
   2026-12-30  31cda3390  Radar: smaller on small screens, sized by the mouse, hidden and shown from the menu
   2026-12-30  03ced4aab  The mouse freed by N moves the panels; a window can be sized by its corner
   2026-12-30  3bfabbfae  ts_wyndham's file list names three sounds as their files are

@@ -90,6 +90,8 @@ target_sources(hl PRIVATE
 	h9_towerman.cpp
 	h9_unlag.cpp
 	h9_unlag.h
+	h9_meleelag.cpp
+	h9_meleelag.h
 	h9_towerman.h
 	h9_usehint.cpp
 	h9_parachute.h

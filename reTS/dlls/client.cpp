@@ -71,6 +71,7 @@ int gmsgTSPlayerInfo = 0;
 #include "h9_towerman.h" // H9TowerMan_Frame
 #include "ts_mechrocket.h" // TSLightRocket_Turn
 #include "h9_unlag.h"
+#include "h9_meleelag.h"
 #include "h9_sentside.h" // H9 Strategy: whose a vehicle or building is
 
 DLL_GLOBAL unsigned int g_ulFrameCount;
@@ -1019,6 +1020,7 @@ void ServerActivate(edict_t* pEdictList, int edictCount, int clientMax)
 	H9Vehicle_ServerActivate(); // H9: from here a vehicle spawns only where its assets were precached (h9_vehicle.cpp)
 	H9CtxAnim_MapStart();
 	H9Blade_MapStart();
+	H9MeleeLag_MapStart();
 	void H9Heal_MapStart(); // h9_heal.cpp
 	H9Heal_MapStart();
 	void H9BotTorch_MapStart(); // h9_bottorch.cpp
@@ -1117,6 +1119,8 @@ void StartFrame()
 	H9CtxAnim_Frame();
 	H9Shielding_Frame();
 	H9TowerMan_Frame(); // H9 Strategy: the men at the MG Towers' guns (h9_towerman.cpp)
+	H9Instance_Frame(); // H9: where everybody really stands
+	H9MeleeLag_Frame(); // H9: blows that wait for whom they are meant for (h9_meleelag.cpp)
 	H9Unlag_Frame(); // H9 Strategy: where everybody is, for a person's shots
 	H9Gore_Frame(); // H9: whether the games show ragdolls (h9_gore.cpp, h9_ragdoll)
 	if (g_pGameRules)
@@ -2348,10 +2352,12 @@ Each cmdstart is exactly matched with a cmd end, clean up any group trace flags,
 */
 void CmdEnd(const edict_t* player)
 {
-	H9Instance_Acts(nullptr); // H9
 	entvars_t* pev = (entvars_t*)&player->v;
 	CBasePlayer* pl = dynamic_cast<CBasePlayer*>(CBasePlayer::Instance(pev));
 
+	if (pl)
+		H9MeleeLag_CmdEnd(pl); // H9: a blow that waited for what he does (h9_meleelag.cpp)
+	H9Instance_Acts(nullptr); // H9
 	if (!pl)
 		return;
 	if (pl->pev->groupinfo != 0)

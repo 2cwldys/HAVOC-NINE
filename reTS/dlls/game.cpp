@@ -352,6 +352,8 @@ void GameDLLInit()
 	H9BlastLegs_Register(); // H9 Strategy: st_blast_legs (player.cpp)
 	TSGun_AimInit();
 	H9Unlag_Init();
+	void H9MeleeLag_Init(); // h9_meleelag.cpp
+	H9MeleeLag_Init();
 	// @0xb5aa0: the server commands first, then the engine cvar pointers, then the cvars
 	H9Instance_Commands(); // H9: h9_duel, for src/ts_duel.sma
 	g_engfuncs.pfnAddServerCommand("addbot", cmd_addbot);

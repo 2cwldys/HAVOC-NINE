@@ -2548,9 +2548,12 @@ int ScorePanel::SlotUnderMouse(bool* picture)
 // The board as a list to choose somebody from, for the Duel mode's menu (src/ts_duel.sma): "h9_duel_pick 1" puts it up with the mouse free
 // and "h9_duel_pick 0" takes it down. The answer is "duel_pick <slot>", 0 for nobody; where the board is not the new one "duel_pick list" asks
 // for the menu's own list.
+extern int mouse_oldbuttonstate; // inputw32.cpp: the mouse buttons as the last IN_MouseEvent saw them
 static void PickDone(int slot)
 {
 	s_bPick = false;
+	if (slot > 0)
+		mouse_oldbuttonstate |= 7; // The board has this press before IN_MouseEvent does, and the cursor goes with the board: there it was a new press, a cut of the katana
 	char cmd[24];
 	snprintf(cmd, sizeof(cmd), "duel_pick %d\n", slot);
 	gEngfuncs.pfnServerCmd(cmd);

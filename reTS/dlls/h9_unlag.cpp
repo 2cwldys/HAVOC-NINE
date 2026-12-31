@@ -11,6 +11,7 @@
 #include "usercmd.h"
 #include "ts_weapon_info.h" // TS_StrategyToolsHere
 #include "h9_unlag.h"
+#include "h9_meleelag.h"
 #include "../common/h9_unlag.h"
 
 #include <stdlib.h>
@@ -33,6 +34,12 @@ struct Said
 {
 	float moment, news, lerp; // his last command's: what his picture showed, how old its packet was, his ex_interp
 } s_said[129];
+
+// A Strategy map, or blows that go by the players' pictures (h9_melee_unlag)
+bool Here()
+{
+	return (st_unlag.value != 0 && TS_StrategyToolsHere()) || H9MeleeLag_Here();
+}
 
 bool Tracked(const edict_t* e)
 {
@@ -138,7 +145,7 @@ void H9Unlag_Frame()
 	CBaseEntity* clock = s_hClock;
 	if (clock && !FClassnameIs(clock->pev, "h9_unlag_clock"))
 		clock = nullptr;
-	if (st_unlag.value == 0 || !TS_StrategyToolsHere())
+	if (!Here())
 	{
 		while (s_n > 0)
 			Forget(s_n - 1);
@@ -158,7 +165,7 @@ void H9Unlag_Frame()
 // AddToFullPack: `viewer`'s packet has `e` at this place, with this animtime
 void H9Unlag_Sent(const edict_t* viewer, const edict_t* e, int index, const float* origin, const float* angles, float animtime)
 {
-	if (st_unlag.value == 0 || s_clock == 0 || index < 1 || index >= EDICTS || !TS_StrategyToolsHere() || !Tracked(e))
+	if (s_clock == 0 || index < 1 || index >= EDICTS || !Here() || !Tracked(e))
 		return;
 	int t = s_of[index] - 1;
 	if (t >= 0 && s_serial[t] != e->serialnumber)
@@ -191,9 +198,13 @@ void H9Unlag_CmdStart(CBasePlayer* p, const usercmd_s* cmd)
 	said.lerp = cmd->lerp_msec * 0.001f;
 }
 
-H9Unlag::H9Unlag(CBasePlayer* shooter, const Vector& src, const Vector& end)
+float H9Unlag_Said(CBasePlayer* p) { return s_said[p->entindex() & 127].moment; }
+float H9Unlag_Clock(bool packet) { return packet && s_clock != 0 ? s_packet : s_clock; }
+
+H9Unlag::H9Unlag(CBasePlayer* shooter, const Vector& src, const Vector& end, bool blow)
 {
-	if (s_n == 0 || s_clock == 0 || st_unlag.value == 0 || !shooter || (shooter->pev->flags & FL_FAKECLIENT) != 0 || !TS_StrategyToolsHere())
+	if (s_n == 0 || s_clock == 0 || !shooter || (shooter->pev->flags & FL_FAKECLIENT) != 0 ||
+		!(blow ? H9MeleeLag_Here() : st_unlag.value != 0 && TS_StrategyToolsHere()))
 		return;
 	Vector dir = end - src;
 	const float length = dir.Length();
@@ -201,7 +212,7 @@ H9Unlag::H9Unlag(CBasePlayer* shooter, const Vector& src, const Vector& end)
 		return;
 	dir = dir * (1.0f / length);
 	const Said& said = s_said[shooter->entindex() & 127];
-	const float cap = V_max(0.0f, st_unlag_max.value);
+	const float cap = blow ? H9MeleeLag_Most() : V_max(0.0f, st_unlag_max.value);
 	float ago = 0;
 	if (!h9unlag::Ago(said.moment, s_clock, cap, ago))
 	{

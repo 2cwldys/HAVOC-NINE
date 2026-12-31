@@ -221,6 +221,7 @@ target_sources(client PRIVATE
 	h9_healfx.h
 	h9_blade_hud.h
 	h9_blade_marker.h
+	h9_stamina_bar.h
 	h9_buywindow.cpp
 	h9_racefx.cpp
 	h9_rallyfx.cpp
@@ -759,6 +760,10 @@ set_target_properties(render_radar_v2 PROPERTIES CXX_STANDARD 17)
 add_executable(render_blademarker EXCLUDE_FROM_ALL tests/render_blademarker.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_blade_marker.h ../common/h9_blade.h)
 target_include_directories(render_blademarker PRIVATE . ../common ../dlls)
 set_target_properties(render_blademarker PROPERTIES CXX_STANDARD 17)
+# The stamina tube (h9_stamina_bar.h) and its liquid's rules: render_stamina <fonts folder> <out.ppm>
+add_executable(render_stamina EXCLUDE_FROM_ALL tests/render_stamina.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_stamina_bar.h)
+target_include_directories(render_stamina PRIVATE . ../dlls)
+set_target_properties(render_stamina PROPERTIES CXX_STANDARD 17)
 # Strategy's name plates and the commander's star (h9_stplates_v2.h): render_stplates <fonts folder> <out folder> [backdrop.ppm] [W H]
 add_executable(render_stplates EXCLUDE_FROM_ALL tests/render_stplates.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_stplates_v2.h h9_cmdui.h h9_cmdui_kit.h)
 target_include_directories(render_stplates PRIVATE . ../dlls)
@@ -1018,6 +1023,13 @@ add_executable(unlag_test EXCLUDE_FROM_ALL
 	tests/unlag_test.cpp
 	../common/h9_unlag.h)
 set_target_properties(unlag_test PROPERTIES CXX_STANDARD 17)
+
+# A blow that waits for the one it is meant for (common/h9_meleelag.h).
+#   cmake --build <dir> --target meleelag_test --config Release, then run meleelag_test
+add_executable(meleelag_test EXCLUDE_FROM_ALL
+	tests/meleelag_test.cpp
+	../common/h9_meleelag.h)
+set_target_properties(meleelag_test PROPERTIES CXX_STANDARD 17)
 
 # How the army guns move in the hands (h9_gunmotion.h): the same at any frame rate, small, back to rest, all but still while aimed.
 #   cmake --build <dir> --target gunmotion_test --config Release, then run gunmotion_test

@@ -6358,6 +6358,12 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  cl_h9_motd_wine 0|1|2           under Wine or Proton: show a server's web
                                  page in the game (1), with the GPU off (2);
                                  0, the picture or text and OPEN PAGE (0)
+ cl_h9_capture 0|1               recording programs such as OBS see the game
+                                 while it fills the screen, with its HUD,
+                                 menus and web pages (1); 0 gives the picture
+                                 straight to the monitor, and OBS may record
+                                 black. Windows only, takes effect at once,
+                                 kept in config.cfg
  h9_motd_result                  the web client's page answers a splash
                                  with it; nothing to type
  cl_h9_travel 0|1                a server's offer to send you to another
@@ -7451,6 +7457,12 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  (h9_duel_indicators 0)
  h9_katana <what> <value>        sets one of the four above, for a server's menu
                                  too: dir, block, marker or enemymarker
+ h9_duel_stamina 0|1             your stamina as an orange liquid in a purple
+                                 tube at the right edge of the screen, on every
+                                 map while you hold a katana or a combat knife
+                                 (1). It is the bar at the bottom right, which
+                                 stays. Empty, its rim pulses red. Saved. H9's
+                                 client.dll
  cl_h9_gore 0|1|2                what you see of a server's gore (2): 0 nothing, 1
                                  blood alone, 2 limbs too. Saved. H9's client.dll
  cl_h9_gore_log 0|1              each of its messages in the console (0)
@@ -11060,9 +11072,22 @@ st_side4_picture          ""         the same, side 4
                                       that it gets weaker, a second later it is a
                                       quick cut, and it costs h9_blade_cost_tire.
                                       0: it can be held for ever
- h9_blade_charge           1.6        times the katana's damage that one does
- h9_blade_arc              120        degrees in front of him a guard covers
- h9_blade_perfect          0.2        a guard raised no longer ago than this
+ h9_blade_charge           1.6        times the katana's damage that one does, and
+                                      the sweep behind you, in every mode
+ h9_blade_arc              120        degrees in front of him a guard covers, half
+                                      of them to each side
+ h9_blade_arc_duel         180        the same in the Duel mode: 180 is everything
+                                      in front of him and nothing behind
+ h9_melee_unlag            1          1: in the Duel mode, 2: on every map, blows
+                                      with a katana, a knife, a fist or a foot go
+                                      by what the players' screens showed; 0: by
+                                      what the server has. A blow meets the other
+                                      where the striker saw him, and waits until
+                                      the other has seen it: a guard he had up by
+                                      then stops it
+ h9_melee_unlag_max        0.3        seconds of ping that are made up for at the
+                                      most, and the longest such a blow waits
+ h9_blade_perfect          0.25       a guard raised no longer ago than this
                                       blocks for h9_blade_cost_perfect
  h9_blade_mirror           0          1: in the Duel mode the opposite guard blocks
                                       too, and is a perfect block when it is just
@@ -11096,7 +11121,8 @@ st_side4_picture          ""         the same, side 4
                                       whoever runs or jumps: 1 in the Duel mode,
                                       2 in every mode, 0 never
  h9_blade_refill_walk      2          times the 15 a second while he walks
- h9_blade_refill_run       0          and while he runs
+ h9_blade_refill_run       0          and while he runs. Backing up adds half of the
+                                      15, at a walk and at a run
  h9_blade_kick_wait        3          seconds from one jump kick that hits to the
                                       next, with a katana or a knife in the hands
                                       and h9_blade 1. 0: The Specialists' own 0.7.
@@ -11111,9 +11137,16 @@ st_side4_picture          ""         the same, side 4
                                       well. A stray first hit at somebody
                                       peaceful is forgiven there either way
                                       (arp_h9_accident)
- h9_blade_bot_parry        50         percent of the blades raised at a bot
+ h9_blade_bot_parry        65         percent of the blades raised at a bot
                                       that it guards against on the right side,
                                       when it guards
+ h9_blade_bot_perfect      30         percent of its guards that it holds back
+                                      until the cut comes down, to block just in
+                                      time
+ h9_blade_bot_quick        30         percent of a bot's cuts that are quick ones
+ h9_blade_bot_feint        20         percent of its cuts that it only shows: its
+                                      guard goes up instead, and it cuts from
+                                      another side. Never twice in a row
  h9_blade_bot_throw        4          percent a second that a bot in a sword fight
                                       throws its blade at an enemy 160 to 500 units
                                       off: its guard goes up first. 0: never
@@ -11156,8 +11189,8 @@ st_side4_picture          ""         the same, side 4
  until one falls.
 
  The menu key (M, arp_menu)           hides and shows the menu, and closes the scoreboard. While the
-                                      menu is open the left wrist is up, for the others in the group
-                                      room too
+                                      menu is open the left wrist is up, in a duel too, for who sees
+                                      you as well; a cut or a guard takes it down
  1, 2, 3, 4, 0                        begin a duel, watch one, into the group room or out of it, how
                                       you aim cuts and guards and what is shown of them, hide.
                                       In a duel 1, 2 and 3 are grey until it is over

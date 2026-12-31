@@ -40,6 +40,7 @@ public:
 	bool MsgFunc_KFuPower(const char* pszName, int iSize, void* pbuf);
 	// The predicted gun's clip, fire mode and attachments (CTSGun::UpdateClientData, client side).
 	void GunUpdate(int clip, int fireMode, int equip);
+	float Stamina() const { return m_flMeleeBar; } // H9: h9_blade_hud.cpp
 
 private:
 	int m_iWeaponType; // active tsweapon_t
