@@ -113,7 +113,7 @@
     "drop": ""
    }
   },
-  "Hive Gunner": {
+  "Heavy Mutant Grunt": {
    "parts": [
     "head4",
     "arms1",
@@ -687,7 +687,7 @@
    "No armour. Two rusty machetes or bare fists. Two or three together on roleplay maps, four or five elsewhere. They sprint straight at you. Toxic 175, Acid 160, Alpha 220."
   ],
   [
-   "Hive Gunner",
+   "Heavy Mutant Grunt",
    "250 health",
    "The common one with a minigun, as tall as a player. Only in Hive City. Two or three together. Toxic 440, Acid 400, Alpha 550."
   ]

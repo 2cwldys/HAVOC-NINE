@@ -970,7 +970,7 @@ History
     plugin\heavies.cpp (new), msmonsterserver.cpp, plugin\lurkers.cpp, plugin\place.cpp, host\world.cpp
     $h9heavy(...), a script's function for them: aim and fire with a trail, what comes at them and which side is free, dash and roll, stun, their
     kin called, a body group each, its rounds with our own sounds of striking, a look that fewest near them have. They fight everybody, the other mutants too, but never each other. Their
-    packs come whole and mixed (two or three on a roleplay map, four or five elsewhere) and count as one under msscript_mutants; Hive Gunners only on
+    packs come whole and mixed (two or three on a roleplay map, four or five elsewhere) and count as one under msscript_mutants; Heavy Mutant Grunts only on
     h9_tsrp_hive, where every one has 100 health and the first of a pack 200. msscript_monster_pack <monster> [<how many>]: a pack where the player looks.
 
     msscript_mm.dll MD5 : a51d3760a58894a64a82a8e7c68f876d

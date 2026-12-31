@@ -95,7 +95,7 @@ and the lamps on them ("Toxic Heavy Mutant Butcher"), and with any of four heads
     Heavy Mutant Ripper    No armour, two rusty machetes, and it sprints. Leaps at you. The first of those near each other
                            has twice the health.
     Heavy Mutant Brute     A Ripper with bare fists, one in three of them.
-    Hive Gunner            As tall as you, with a minigun of its own; two or three together. Only in Hive City (h9_tsrp_hive), and often there.
+    Heavy Mutant Grunt     As tall as you, with a minigun of its own; two or three together. Only in Hive City (h9_tsrp_hive), and often there.
 
 THE CRYSTAL MUTANTS (adv_space_asteroid's mine, levels 2 and 3; any map can place them). Mutants grown through with the asteroid's crystals
 (monsters\mutant_variant_crystal.script): tougher than an alpha, their blows half as hard again, little harm from fire, cold and poison, more from
@@ -327,10 +327,10 @@ Heavy Mutant Ripper                  heavy_mutant_ripper        100      60    3
 Toxic Heavy Mutant Ripper      heavy_mutant_ripper_toxic        175     105    636           -  fodder   demon    36    76
 Acid Heavy Mutant Ripper        heavy_mutant_ripper_acid        160      95    576           -  fodder   demon    36    76
 Alpha Heavy Mutant Ripper      heavy_mutant_ripper_alpha        220     130    786           -   tough   demon    36    76
-Hive Gunner                            heavy_mutant_hive        250      90    546           -   tough   demon    36    72
-Toxic Hive Gunner                heavy_mutant_hive_toxic        440     160    966           -   tough   demon    36    72
-Acid Hive Gunner                  heavy_mutant_hive_acid        400     150    906           -   tough   demon    36    72
-Alpha Hive Gunner                heavy_mutant_hive_alpha        550     200   1206           -   tough   demon    36    72
+Heavy Mutant Grunt                     heavy_mutant_hive        250      90    546           -   tough   demon    36    72
+Toxic Heavy Mutant Grunt         heavy_mutant_hive_toxic        440     160    966           -   tough   demon    36    72
+Acid Heavy Mutant Grunt           heavy_mutant_hive_acid        400     150    906           -   tough   demon    36    72
+Alpha Heavy Mutant Grunt         heavy_mutant_hive_alpha        550     200   1206           -   tough   demon    36    72
 Crystal Skeleton Mutant          skeleton_mutant_crystal       1250     430   2586   0 or 5-15   tough   demon    32    96
 Crystal Brute Mutant                brute_mutant_crystal       1900     640   3846           -   tough   demon    96    72
 Crystal Crawler Mutant            crawler_mutant_crystal        780     200   1206       10-20   tough   demon    32    48
@@ -454,10 +454,10 @@ Heavy Mutant Ripper               1      1      1      1     1.15     1    0.25 
 Toxic Heavy Mutant Ripper         1      1      1      1     1.15     1       0     0
 Acid Heavy Mutant Ripper          1      1      1      1     1.15     1     0.5     0
 Alpha Heavy Mutant Ripper         1      1      1      1     0.25     1    0.25     0
-Hive Gunner                       1      1      1      1     1.15     1    0.25     0
-Toxic Hive Gunner                 1      1      1      1     1.15     1       0     0
-Acid Hive Gunner                  1      1      1      1     1.15     1     0.5     0
-Alpha Hive Gunner                 1      1      1      1     0.25     1    0.25     0
+Heavy Mutant Grunt                1      1      1      1     1.15     1    0.25     0
+Toxic Heavy Mutant Grunt          1      1      1      1     1.15     1       0     0
+Acid Heavy Mutant Grunt           1      1      1      1     1.15     1     0.5     0
+Alpha Heavy Mutant Grunt          1      1      1      1     0.25     1    0.25     0
 Crystal Skeleton Mutant           1      1    1.2    1.5     0.25  0.25    0.25     3
 Crystal Brute Mutant           0.75   0.75   0.94   1.12     0.19  0.19    0.19  1.12
 Crystal Crawler Mutant            1      1      1    1.5     0.25  0.25    0.25     1
@@ -577,10 +577,10 @@ Heavy Mutant Ripper                     14           14                 no
 Toxic Heavy Mutant Ripper                4            4                 no
 Acid Heavy Mutant Ripper                 3            3                 no
 Alpha Heavy Mutant Ripper                1            1                 no
-Hive Gunner                             40           40                 no
-Toxic Hive Gunner                        6            6                 no
-Acid Hive Gunner                         5            5                 no
-Alpha Hive Gunner                        2            2                 no
+Heavy Mutant Grunt                      40           40                 no
+Toxic Heavy Mutant Grunt                 6            6                 no
+Acid Heavy Mutant Grunt                  5            5                 no
+Alpha Heavy Mutant Grunt                 2            2                 no
 
 THE ATTACKS' CONSTANTS, as they are named in the script. DMG and DAMAGE: one hit. DOT: each second or tick. FREQ: seconds between two.
 
@@ -728,12 +728,12 @@ Heavy Mutant Ripper     (in the script it is built on)
 Toxic Heavy Mutant Ripper  H9V_DOT 2   H9V_BURST_DMG 10   H9V_BURST_DOT 1.5
 Acid Heavy Mutant Ripper  H9V_DOT 2   H9V_FREQ_BOMB 10-18   H9V_BOMB_DMG 14
 Alpha Heavy Mutant Ripper  H9V_DOT 3   H9V_DMG_MULTI 1.4
-Hive Gunner             HM_DMG_LOW/HIGH 2-3   HM_DMG_SWING 10-14   HM_DMG_BUTT 7-10   HM_DMG_SLAM 8   HM_ROCKET_DMG 20
-Toxic Hive Gunner       H9V_DOT 2   H9V_BURST_DMG 10   H9V_BURST_DOT 1.5   HM_DMG_LOW/HIGH 2-3   HM_DMG_SWING 10-14   HM_DMG_BUTT 7-10
+Heavy Mutant Grunt      HM_DMG_LOW/HIGH 2-3   HM_DMG_SWING 10-14   HM_DMG_BUTT 7-10   HM_DMG_SLAM 8   HM_ROCKET_DMG 20
+Toxic Heavy Mutant Grunt  H9V_DOT 2   H9V_BURST_DMG 10   H9V_BURST_DOT 1.5   HM_DMG_LOW/HIGH 2-3   HM_DMG_SWING 10-14   HM_DMG_BUTT 7-10
                         HM_DMG_SLAM 8   HM_ROCKET_DMG 20
-Acid Hive Gunner        H9V_DOT 2   H9V_FREQ_BOMB 10-18   H9V_BOMB_DMG 14   HM_DMG_LOW/HIGH 2-3   HM_DMG_SWING 10-14   HM_DMG_BUTT 7-10
+Acid Heavy Mutant Grunt  H9V_DOT 2   H9V_FREQ_BOMB 10-18   H9V_BOMB_DMG 14   HM_DMG_LOW/HIGH 2-3   HM_DMG_SWING 10-14   HM_DMG_BUTT 7-10
                         HM_DMG_SLAM 8   HM_ROCKET_DMG 20
-Alpha Hive Gunner       H9V_DOT 3   H9V_DMG_MULTI 1.4   HM_DMG_LOW/HIGH 2-3   HM_DMG_SWING 10-14   HM_DMG_BUTT 7-10   HM_DMG_SLAM 8
+Alpha Heavy Mutant Grunt  H9V_DOT 3   H9V_DMG_MULTI 1.4   HM_DMG_LOW/HIGH 2-3   HM_DMG_SWING 10-14   HM_DMG_BUTT 7-10   HM_DMG_SLAM 8
                         HM_ROCKET_DMG 20
 Crystal Skeleton Mutant  H9V_DMG_MULTI 1.5   H9V_SHARD_DMG 18   ATTACK_DAMAGE_LOW/HIGH 12-20
 Crystal Brute Mutant    H9V_DMG_MULTI 1.5   H9V_SHARD_DMG 18   DOT_BREATH 2   DMG_BITE_SHORT 18   DMG_BITE_LONG 26   FREQ_SPECIAL 10-20

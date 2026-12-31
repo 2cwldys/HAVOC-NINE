@@ -1454,7 +1454,7 @@
      msscript_mutants at 0.
      The heavy mutants fight everybody, the other mutants too, but never each
      other. They come two or three together on a roleplay map and four or five
-     on any other, the types and strains mixed; the Hive Gunner is only on
+     on any other, the types and strains mixed; the Heavy Mutant Grunt is only on
      h9_tsrp_hive. Such a pack comes whole and counts as one here.
 
  msscript_mutants_log <0|1|2>   (cvar, default 0)

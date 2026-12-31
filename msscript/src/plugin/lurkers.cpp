@@ -226,7 +226,7 @@ static const lurkkind_t s_Kinds[] = {
 	{"monsters/sand_reaper_mutant_acid", 2, 2, true},
 	{"monsters/sand_reaper_mutant_alpha", 1, 1, true},
 	// the heavy mutants: two or three together, outside the cities four or five, the types and strains mixed (HeavyMate); in Hive City all
-	// of them too, with little health ($h9heavy(weak)), and the Hive Gunner, who is only there
+	// of them too, with little health ($h9heavy(weak)), and the Heavy Mutant Grunt, who is only there
 	{"monsters/heavy_mutant", 6, 6, true, 3, 5, 0},
 	{"monsters/heavy_mutant_toxic", 1, 1, true, 3, 5, 0},
 	{"monsters/heavy_mutant_acid", 1, 1, true, 3, 5, 0},
@@ -933,7 +933,7 @@ static int Refuse(int Node, CBasePlayer *pFor, bool Net, bool OwnFloor, float Ro
 }
 
 // THE HEAVY MUTANTS' PACKS are mixed: who comes along, of any type and any strain. Half of them
-// Rippers, a quarter Crushers and a quarter gunners, of whom at most PACK_GUNS are in one pack; in Hive City four in ten are Hive Gunners. Roomy: a big one fits there
+// Rippers, a quarter Crushers and a quarter gunners, of whom at most PACK_GUNS are in one pack; in Hive City four in ten are Heavy Mutant Grunts. Roomy: a big one fits there
 #define PACK_GUNS 2
 static bool IsGunner(const char *pszKind)
 {

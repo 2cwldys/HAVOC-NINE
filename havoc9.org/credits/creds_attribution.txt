@@ -189,7 +189,7 @@
       Licence   CC0
       Changes   cut and joined for Havoc 9
 
-  The voices of the Heavy Mutants and the Hive Gunner
+  The voices of the Heavy Mutants and the Heavy Mutant Grunt
       Tim Rochow (voice actor), EmoPreben, thebardofblasphemy and Darsycho
 
       Files     sound\monsters\minigun_mutant
@@ -209,7 +209,7 @@
                 are Kokoro's synthetic voice (see TEXT TO SPEECH), each
                 with a growl from these recordings under it
 
-  The other sounds of the Heavy Mutants and the Hive Gunner
+  The other sounds of the Heavy Mutants and the Heavy Mutant Grunt
       Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney, rubberduck,
       qubodup, artisticdude, Kenney, HaelDB, bart, BMacZero and mikeask
 
@@ -385,7 +385,7 @@
       Changes   every model painted again for Havoc 9; scripts renamed and
                 rebalanced for Havoc 9
 
-  The Heavy Mutants and the Hive Gunner
+  The Heavy Mutants and the Heavy Mutant Grunt
       Made by Havoc 9: models, animations, paint and scripts
 
       Covers    each with its toxic, acid and alpha kinds

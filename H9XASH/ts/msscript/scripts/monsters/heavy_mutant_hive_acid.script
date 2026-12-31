@@ -2,7 +2,7 @@
 // Its model's skin 2 is that strain: only the veins, the wounds and the lamps have its colour.
 #scope server
 {
-	const H9V_NAME "a|Acid Hive Gunner"
+	const H9V_NAME "a|Acid Heavy Mutant Grunt"
 	const H9V_HP 400
 	const H9V_EXP 150
 	const H9V_SKIN 2

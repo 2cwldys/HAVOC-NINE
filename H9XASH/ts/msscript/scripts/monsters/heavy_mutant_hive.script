@@ -1,4 +1,4 @@
-// HAVOC 9: the HIVE GUNNER: the common heavy mutant of Hive City, as tall as a player, with a minigun (heavy_mutant_gun). Only on h9_tsrp_hive
+// HAVOC 9: the HEAVY MUTANT GRUNT: the common heavy mutant of Hive City, as tall as a player, with a minigun (heavy_mutant_gun). Only on h9_tsrp_hive
 // by itself (lurkers.cpp).
 #scope server
 {
@@ -25,7 +25,7 @@
 #include monsters/heavy_mutant_gun
 
 { npc_spawn
-	name a|Hive Gunner
+	name a|Heavy Mutant Grunt
 	setmodel msscript/monsters/heavy_mutant_hive.mdl
 	width 36
 	height 72

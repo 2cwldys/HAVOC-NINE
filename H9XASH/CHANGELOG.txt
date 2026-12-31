@@ -4,7 +4,9 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.76c (2026-12-31)
 ------------------------
-  2026-12-31  8be8df343  Shadow patch 1 of 1.76c: the Heavy Mutants in the patch notes and the changelog
+  2026-12-31  bdb7b8769  Patch notes of 1.76c: the Warlord among the Heavy Mutants
+  2026-12-31  c88ea8a97  Official presets: the hash of the new msscript_mm.dll
+  2026-12-31  85257a596  Shadow patch 1 of 1.76c: the Heavy Mutants in the patch notes and the changelog
   2026-12-31  8a74b2c0d  Heavy Mutants: the Plague with a rocket launcher shows its own head, and two CodeQL alerts of the preview page
   2026-12-31  2244da2dc  Heavy Mutants: the minigun's muzzle flash and bullet trail are loaded
   2026-12-31  74ef5942f  Heavy Mutants: better sounds of the rounds, and every kind in Hive City
