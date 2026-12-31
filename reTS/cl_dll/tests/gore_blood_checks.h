@@ -392,6 +392,105 @@ inline void Run()
 		CHECK(c.BodyPool(23, Vec(0, 200, 30), BLOOD_GREEN, size, true, 96.0f) && c.PoolRadius(23) > size * 0.99f);
 		CHECK(PoolGrowth(0) == POOL_START && PoolGrowth(1) > 0.45f && PoolGrowth(5) > 0.85f && PoolGrowth(20) > 0.99f);
 	}
+	// ---- one player who died twice: each of his bodies has a pool of its own, which stays where it is and only grows
+	for (float apart : {30.0f, 60.0f, 100.0f, 150.0f, 400.0f})
+	{
+		SHOW(b);
+		b.host = &room;
+		b.Clear();
+		b.now = 50;
+		const float size = DeathPoolSize(1.0f, 0, 1);
+		const V3 at[2] = {Vec(0, 0, 20), Vec(0, apart, 20)};
+		int wrong = 0;
+		float was[2] = {0, 0};
+		for (int i = 0; i < 60 * 9; i++)
+		{
+			b.now += 1.0f / 60;
+			b.Step(1.0f / 60);
+			for (int k = 0; k < (i < 60 ? 1 : 2); k++) // the second death a second later
+				b.BodyPool(3, at[k], BLOOD_RED, size, false, 96.0f, 200 + k);
+			for (int k = 0; k < (i < 60 ? 1 : 2) && apart > 48; k++)
+			{
+				float r = 0;
+				b.EachLiquid([&](const BloodShow::Liquid& q) {
+					if (Len(Sub(Vec(q.at.x, q.at.y, 0), Vec(at[k].x, at[k].y, 0))) < 3)
+						r = fmaxf(r, q.rad[0]);
+				});
+				wrong += r <= 0 || r < was[k] - 0.01f;
+				was[k] = r;
+			}
+		}
+		CHECK(wrong == 0);
+		CHECK(b.Count(2) == (apart > 48 ? 2 : 1));
+	}
+	// and the player's own body, then the one he leaves there: the same pool
+	{
+		SHOW(b);
+		b.host = &room;
+		b.Clear();
+		b.now = 50;
+		for (int i = 0; i < 300; i++)
+		{
+			b.now += 1.0f / 60;
+			b.Step(1.0f / 60);
+			b.BodyPool(3, Vec(0, 0, 20), BLOOD_RED, 45, false, 96.0f, i < 120 ? 3 : 201);
+		}
+		CHECK(b.Count(2) == 1);
+	}
+	// a limb that lies in a body's pool: that takes its puddle in once and does not swell from it frame after frame
+	{
+		SHOW(b);
+		b.host = &room;
+		b.Clear();
+		b.now = 50;
+		float alone = 0;
+		for (int k = 0; k < 2; k++)
+		{
+			b.Clear();
+			b.now = 50;
+			int most = 0;
+			for (int i = 0; i < 60 * 12; i++)
+			{
+				b.now += 1.0f / 60;
+				b.BodyPool(3, Vec(0, 0, 20), BLOOD_RED, 45, false, 96.0f, 201);
+				if (k == 1)
+					b.LimbPool(1, Vec(12, 0, 2), BLOOD_RED, 9.0f);
+				b.Step(1.0f / 60);
+				most = b.Count(2) > most ? b.Count(2) : most;
+			}
+			CHECK(most == 1);
+			if (k == 0)
+				alone = b.PoolRadius(3);
+			else
+				CHECK(b.PoolRadius(3) < alone + 6.0f);
+		}
+		b.LimbPool(2, Vec(300, 0, 2), BLOOD_RED, 9.0f); // away from any it has its own
+		CHECK(b.Count(2) == 2);
+	}
+	// more bodies in sight than there are pools: those that have one keep it
+	{
+		SHOW(b);
+		b.host = &room;
+		b.Clear();
+		b.now = 50;
+		int shrank = 0;
+		float was[80] = {0};
+		for (int i = 0; i < 60 * 4; i++)
+		{
+			b.now += 1.0f / 60;
+			b.Step(1.0f / 60);
+			for (int k = 0; k < 80; k++)
+				b.BodyPool(100 + k, Vec(-450.0f + 100.0f * (k % 10), -350.0f + 100.0f * (k / 10), 20), BLOOD_RED, 45, false, 96.0f, 100 + k);
+			for (int k = 0; k < 80; k++)
+			{
+				const float r1 = b.PoolRadius(100 + k);
+				shrank += r1 < was[k] - 0.01f;
+				was[k] = r1;
+			}
+		}
+		CHECK(shrank == 0);
+		CHECK(b.Count(2) >= 60);
+	}
 	// ---- prints stay long, and the rain takes them sooner
 	{
 		for (int k = 0; k < 2; k++)

@@ -3857,3 +3857,20 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    input.cpp: every command says which moment of the server's clock his picture showed on every map, not on h9_st_ maps alone (mp.dll item 202).
    BUILT 2026-12-30 (4979200 bytes): client.dll SHA256
    2BF3A69E41AC64AA15AD2A93AE72B9A5A4A22087D120ACDC0FE8C35C0C8E65F0.
+
+420. The stamina tube, and steady blood pools (2026-12-31; with mp.dll item 204)
+   h9_stamina_bar.h, h9_blade_hud.cpp Tube: the stamina of the bar at the bottom right as an orange liquid in a purple tube at the right edge of the screen, on
+   every map while he holds a katana or a combat knife. It sways as he turns, moves and jumps; empty, the rim is red and pulses. h9_duel_stamina 1
+   (saved, 0 hides it). Not while watching, with a menu to buy open, or with the weapon display hidden.
+   h9_gore_blood.h: a pool belonged to a player, not to a body. Who died twice within the pool's time had one pool for two bodies, and it jumped
+   between them in every picture. Now each body has its own. A limb in a body's pool had its puddle made and taken in again in every frame, and with
+   more than 24 bodies in sight they took each other's pools: 64 now, and none is taken that is in sight.
+   h9_gore.cpp DrawLiquid: the water's mirror is a view of its own, 20 times a second, and it left its pools in the renderer's list, so the main view
+   drew them twice in those frames: pools and the shine of wet prints blinked near water. The list is emptied for every view.
+   h9_gore.cpp H9Gore_Pose: the others' prints, trails and smears were traced with this player's own size, so under who jumped they hung 36 units over
+   the floor. By a line now, as his own.
+   h9_blade.h Refill: as mp.dll item 204.
+   vgui_ScorePanel.cpp PickDone: a click on a name of the Duel mode's board took the board and the cursor away before IN_MouseEvent saw the press, which
+   was a cut of the katana there. It is marked as seen.
+   BUILT 2026-12-31 (5005824 bytes): client.dll SHA256
+   DB57B6EC5EF52ED526C65B2534B7A8A2309FD4B2E3830A8F4923EF619B6A3AC5.

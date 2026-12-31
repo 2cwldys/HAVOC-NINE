@@ -53,6 +53,7 @@ struct GoreHull
 #include "h9_weather.h"
 #include "../dlls/h9_gore_wire.h"
 
+#include <algorithm>
 #include <memory>
 #include <stdio.h>
 #include <string.h>
@@ -1211,13 +1212,28 @@ void DrawBlood(int flat)
 	gEngfuncs.pTriAPI->RenderMode(kRenderNormal);
 }
 
+const size_t RENDERER_POOLS = 24; // as many as it takes (gl_nrblood.c BLOOD_POOLS)
+
 // The pools as the new renderer draws them, liquid, and what lies wet and glossy on the floor (prints, fresh splashes), over the rest
 void DrawLiquid()
 {
+	// The renderer's list anew for every view: the water's mirror is a view of its own, 20 times a second, and its pools were drawn again on top of
+	// the main view's in those frames, so they blinked wherever water was in sight
+	s_nr.begin();
+	static std::vector<BloodShow::Liquid> near1;
+	near1.clear();
 	s_show.EachLiquid([&](const BloodShow::Liquid& q) {
 		const V3 to = Sub(q.at, s_eye);
-		if (Dot(to, to) > FAR_AWAY * FAR_AWAY)
-			return;
+		if (Dot(to, to) <= FAR_AWAY * FAR_AWAY)
+			near1.push_back(q);
+	});
+	if (near1.size() > RENDERER_POOLS) // the nearest
+		std::nth_element(near1.begin(), near1.begin() + RENDERER_POOLS, near1.end(), [](const BloodShow::Liquid& a, const BloodShow::Liquid& b) {
+			const V3 x = Sub(a.at, s_eye), y = Sub(b.at, s_eye);
+			return Dot(x, x) < Dot(y, y);
+		}), near1.resize(RENDERER_POOLS);
+	for (const BloodShow::Liquid& q : near1)
+	{
 		float d[21 + LID_POINTS];
 		const V3 v[4] = {q.at, q.n, q.u, q.colour};
 		for (int i = 0; i < 4; i++)
@@ -1227,7 +1243,7 @@ void DrawLiquid()
 		for (int i = 0; i < LID_POINTS; i++)
 			d[21 + i] = q.rad[i];
 		s_nr.pool(d, 21 + LID_POINTS);
-	});
+	}
 	if (s_nr.wet != nullptr)
 		s_show.EachWet([&](int tex, V3 at, V3 u, V3 v, float wet) {
 			const V3 to = Sub(at, s_eye);
@@ -1830,6 +1846,7 @@ void H9Gore_Pose(cl_entity_t* ent, model_t* model, void* header, float bones[][3
 	if (Mode() == 0 || ent->index <= 0 || H9Gore_IsLimb(ent))
 		return;
 	const int e = player > 0 && !corpse ? player : ent->index;
+	GoreHull line_; // what is laid from here falls on the floor by a line. By this player's own size it hung 36 units over it under who jumped
 	State st;
 	const bool told = UnpackState(player > 0 && !corpse && player <= MAX_PLAYERS ? s_players[player].word : ent->curstate.iuser4, st);
 	bool wanted = told;
@@ -1863,7 +1880,7 @@ void H9Gore_Pose(cl_entity_t* ent, model_t* model, void* header, float bones[][3
 		{
 			s_show.now = s_time;
 			GoreHull hull_;
-			s_show.BodyPool(key, middle, st.blood, DeathPoolSize(tall, 2, 1) * PoolShare(model, player, corpse), false, 96.0f * tall);
+			s_show.BodyPool(key, middle, st.blood, DeathPoolSize(tall, 2, 1) * PoolShare(model, player, corpse), false, 96.0f * tall, e);
 		}
 		Seen* was = SeenOf(e, true);
 		const int word = player > 0 && !corpse && player <= MAX_PLAYERS ? s_players[player].word : ent->curstate.iuser4;
@@ -1997,7 +2014,7 @@ void H9Gore_Pose(cl_entity_t* ent, model_t* model, void* header, float bones[][3
 				for (const Hole& h : s_holes)
 					wounds += !h.stain && (h.ent == e || (corpse && h.ent == player));
 				s_show.now = s_time;
-				s_show.BodyPool(corpse ? player : e, trunk, st.blood, DeathPoolSize(scale, lost, wounds) * PoolShare(model, player, corpse), !s->freshDeath, 96.0f * scale);
+				s_show.BodyPool(corpse ? player : e, trunk, st.blood, DeathPoolSize(scale, lost, wounds) * PoolShare(model, player, corpse), !s->freshDeath, 96.0f * scale, e);
 			}
 		}
 	}
