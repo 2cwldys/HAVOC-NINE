@@ -242,6 +242,51 @@
    "id": 48,
    "section": "Weapons and combat",
    "text": "Duel: fights between players with different pings are fairer, with katanas, knives, punches and kicks. A blow meets your opponent where your screen shows them. A guard that was up on your own screen before the blow landed stops it, and a perfect block is timed by your own screen too."
+  },
+  {
+   "id": 49,
+   "section": "Weapons and combat",
+   "text": "A stamina bar at the right edge of the screen: orange liquid in a purple tube that sways as you move, and a red pulsing rim when you are out. It shows in every mode while you hold a katana or a combat knife. h9_duel_stamina 0 hides it."
+  },
+  {
+   "id": 50,
+   "section": "Weapons and combat",
+   "text": "A guard to the left or to the right stops the katana's sweep, and is a perfect block when it is just in time."
+  },
+  {
+   "id": 51,
+   "section": "Weapons and combat",
+   "text": "Perfect blocks are a little easier: raise your guard within 0.25 seconds before the blow, up from 0.2."
+  },
+  {
+   "id": 52,
+   "section": "Weapons and combat",
+   "text": "Duel: backing up brings your stamina back a little faster."
+  },
+  {
+   "id": 53,
+   "section": "Bots",
+   "text": "Bots with a katana mix quick cuts and feints with their full cuts, and they block and parry better."
+  },
+  {
+   "id": 54,
+   "section": "Fixes",
+   "text": "You can no longer walk through a player who steps back and forth in front of you."
+  },
+  {
+   "id": 55,
+   "section": "Fixes",
+   "text": "Blood pools and wet footprints no longer blink near water or after several deaths."
+  },
+  {
+   "id": 56,
+   "section": "Fixes",
+   "text": "Duel: clicking a name to challenge somebody no longer swings your weapon."
+  },
+  {
+   "id": 57,
+   "section": "Fixes",
+   "text": "Bloody footprints and drips of players who jump no longer hang in the air."
   }
  ],
  "commits": {
@@ -522,6 +567,9 @@
   "d5f20b33df": 45,
   "07291eb82a": 0,
   "e9ddef0a9c": 46,
-  "ec8199ec16": 0
+  "ec8199ec16": 0,
+  "fb213a0600": 56,
+  "6d22ee1739": 49,
+  "ebb79a2d0f": 0
  }
 }
