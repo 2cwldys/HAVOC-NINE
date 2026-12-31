@@ -15,9 +15,10 @@ Rebuilt 2026-12-29: engine-h9-stockcfg.patch (config.stock.cfg runs when there i
 Rebuilt 2026-12-29 (evening): engine-h9-updatenow.patch: a game that is played asks havoc9.org every ten minutes and has the menu ask to update when an update came out meanwhile. Built with waf from the whole chain in a folder of its own; the source is those patches (xash3d-h9-patches/patches).
 Rebuilt 2026-12-30: engine-h9-checklast.patch (the menu shows the last good file check at once), engine-h9-motdclock.patch (the welcome page has 20 seconds from when it is opened, and a stall of the game does not count), engine-h9-nrauto.patch (h9_newrenderer_mode auto, on, off). Built with waf from the whole chain in a folder of its own; the source is those patches.
 Rebuilt 2026-12-30 (later): engine-h9-samepatch.patch: h9_require_release 3, where a joiner needs exactly the game of the server, its letter and its shadow patch too (userinfo key _h9pat). Built with waf from the whole chain in a folder of its own.
-Size          : 4267008 bytes
-SHA256        : F959E029166F1586BFB18DF47B0F1EB9F810ED8ED8A48BA5C6B1B0FEF3F91D9C
-MD5           : 7632F09E89F3F1A3888010E1AC365F2F
+Rebuilt 2026-12-31: engine-h9-capture.patch: cl_h9_capture, a game that fills the screen is no longer black in OBS and other recording programs, with its HUD, menus and web pages. Built with waf from the whole chain in a folder of its own; no path of the PC it was built on is in it.
+Size          : 4268544 bytes
+SHA256        : 20A746D128736649CC4C5D500D242CEB872734F21E48448404B8BFA933241B7B
+MD5           : 2C471F8A637832991D749F3A6826FA43
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus uncommitted changes in engine/server (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
@@ -26567,7 +26568,7 @@ diff --git a/engine/client/cl_motd.c b/engine/client/cl_motd.c
 new file mode 100644
 --- /dev/null
 +++ b/engine/client/cl_motd.c
-@@ -0,0 +1,2400 @@
+@@ -0,0 +1,2483 @@
 +/*
 +cl_motd.c - H9: the splash MOTD, a server's picture or web page shown at join
 +
@@ -26881,6 +26882,7 @@ new file mode 100644
 +} h9wv;
 +
 +static CVAR_DEFINE_AUTO( cl_h9_motd_wine, "0", FCVAR_ARCHIVE | FCVAR_PRIVILEGED, "H9: under Wine or Proton, show a server's web page inside the game with Edge WebView2, without Chromium's sandbox: 0 = no, its picture or text and OPEN PAGE; 1 = yes; 2 = yes, with the GPU off" );
++static CVAR_DEFINE_AUTO( cl_h9_capture, "1", FCVAR_ARCHIVE | FCVAR_PRIVILEGED, "H9: 1 lets recording programs such as OBS see the game while it fills the screen; 0 gives the picture straight to the monitor" );
 +static CVAR_DEFINE_AUTO( cl_h9_motd_debug, "0", 0, "H9: 1 writes what the splash MOTD's web page does, with the time, to h9_motd_debug.log in the game folder" );
 +
 +// one line in h9_motd_debug.log while cl_h9_motd_debug is 1
@@ -27215,6 +27217,8 @@ new file mode 100644
 +static int  h9m_popup_at[4]; // x, y, w, h it was last put at, so an unchanged frame moves nothing
 +static qboolean h9m_layered; // the game window was made layered for the page (H9M_PopupPlace)
 +
++static void *H9M_GameWindow( void );
++
 +// The game window back to an ordinary one, and redrawn, once the page is gone or hidden
 +static void H9M_GameUnlayer( void )
 +{
@@ -27229,6 +27233,81 @@ new file mode 100644
 +	{
 +		SetWindowLongPtr( game, GWL_EXSTYLE, GetWindowLongPtr( game, GWL_EXSTYLE ) & ~WS_EX_LAYERED );
 +		RedrawWindow( game, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN );
++	}
++}
++
++// While the game fills the screen (cl_h9_capture): a window that fits the monitor exactly is given the monitor by the
++// driver, and Windows then cuts off whatever records the screen some 20 times a second, which OBS shows as black. A
++// window that reaches one row over the edge is not (measured: 0), and it is layered as for the page above. The
++// row is outside of the monitor and VID_SaveWindowSize leaves it out, so the game still draws the monitor's size.
++// Looked at every frame, for the window can be made anew (vid_restart) and the page above gives back what it took.
++static void H9M_CaptureRow( HWND game, qboolean over )
++{
++	MONITORINFO mon = { sizeof( mon ) };
++	RECT now, full, wide;
++	POINT above;
++
++	if( IsIconic( game ) || !GetWindowRect( game, &now ) || !GetMonitorInfo( MonitorFromWindow( game, MONITOR_DEFAULTTONEAREST ), &mon ))
++		return;
++
++	full = wide = mon.rcMonitor;
++	above.x = ( full.left + full.right ) / 2;
++	above.y = full.top - 1;
++
++	// another monitor stands on this one and would show the row: a column over the right edge then
++	if( MonitorFromPoint( above, MONITOR_DEFAULTTONULL ))
++		wide.right++;
++	else
++		wide.top--;
++
++	// only from the one shape to the other: a window of any other size is left alone
++	if( EqualRect( &now, over ? &full : &wide ))
++	{
++		const RECT *to = over ? &wide : &full;
++		SetWindowPos( game, NULL, to->left, to->top, to->right - to->left, to->bottom - to->top, SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE );
++	}
++}
++
++static void H9M_CaptureFrame( void )
++{
++	static HWND held; // the window that is layered for this
++	static int wine = -1; // Wine draws a layered window another way: nothing is changed there
++	HWND game = (HWND)H9M_GameWindow( );
++	LONG_PTR ex;
++
++	if( wine < 0 )
++	{
++		HMODULE ntdll = GetModuleHandleA( "ntdll.dll" );
++		wine = ntdll && GetProcAddress( ntdll, "wine_get_version" );
++	}
++
++	if( !game || wine )
++		return;
++
++	ex = GetWindowLongPtr( game, GWL_EXSTYLE );
++
++	if( cl_h9_capture.value != 0.0f && refState.window_mode != WINDOW_MODE_WINDOWED )
++	{
++		if( !( ex & WS_EX_LAYERED ))
++		{
++			SetWindowLongPtr( game, GWL_EXSTYLE, ex | WS_EX_LAYERED );
++			SetLayeredWindowAttributes( game, 0, 255, LWA_ALPHA );
++		}
++		h9m_layered = false; // it stays when the page goes
++		held = game;
++		H9M_CaptureRow( game, true );
++	}
++	else if( held )
++	{
++		if( held == game && refState.window_mode != WINDOW_MODE_WINDOWED )
++			H9M_CaptureRow( game, false );
++
++		if( held == game && !h9m_layered && ( ex & WS_EX_LAYERED ))
++		{
++			SetWindowLongPtr( game, GWL_EXSTYLE, ex & ~WS_EX_LAYERED );
++			RedrawWindow( game, NULL, NULL, RDW_ERASE | RDW_INVALIDATE | RDW_FRAME | RDW_ALLCHILDREN );
++		}
++		held = NULL;
 +	}
 +}
 +
@@ -28269,6 +28348,10 @@ new file mode 100644
 +
 +void CL_Motd_Frame( void )
 +{
++#if XASH_WIN32
++	H9M_CaptureFrame( );
++#endif
++
 +	for( int i = 0; i < h9ui_numpanels; i++ )
 +		h9ui_panels[i]->Frame();
 +
@@ -28963,6 +29046,7 @@ new file mode 100644
 +#if XASH_WIN32
 +	Cvar_RegisterVariable( &cl_h9_motd_wine );
 +	Cvar_RegisterVariable( &cl_h9_motd_debug );
++	Cvar_RegisterVariable( &cl_h9_capture );
 +#endif
 +#if XASH_EMSCRIPTEN
 +	Cmd_AddRestrictedCommand( "h9_motd_result", H9M_Result_f, "H9: the web client's answer to a splash MOTD (1 shown, 0 not shown)" );
@@ -39861,7 +39945,7 @@ index d216f6cd..dece0e47 100644
  ===========
  SDL_SoundInputCallback
 diff --git a/engine/platform/sdl2/vid_sdl2.c b/engine/platform/sdl2/vid_sdl2.c
-index e85afd29..ce24fcd4 100644
+index e85afd29..e6d04c12 100644
 --- a/engine/platform/sdl2/vid_sdl2.c
 +++ b/engine/platform/sdl2/vid_sdl2.c
 @@ -26,6 +26,10 @@ GNU General Public License for more details.
@@ -39911,7 +39995,33 @@ index e85afd29..ce24fcd4 100644
  		return true;
  	}
  
-@@ -446,10 +457,36 @@ static int VID_GetDisplayIndex( const char *caller, SDL_Window *window )
+@@ -399,6 +410,25 @@ void VID_SaveWindowSize( int width, int height )
+ 	int render_w = width, render_h = height;
+ 
+ 	VID_GetWindowSizeInPixels( host.hWnd, sw.renderer, &render_w, &render_h );
++#if XASH_WIN32
++	// H9: the row or column over the edge of the monitor (cl_h9_capture, H9M_CaptureRow) is no part of the picture
++	if( FBitSet( SDL_GetWindowFlags( host.hWnd ), SDL_WINDOW_FULLSCREEN ))
++	{
++		SDL_Rect mon;
++
++		if( SDL_GetDisplayBounds( SDL_GetWindowDisplayIndex( host.hWnd ), &mon ) == 0 )
++		{
++			if( width == mon.w + 1 )
++				width--;
++			if( render_w == mon.w + 1 )
++				render_w--;
++			if( height == mon.h + 1 )
++				height--;
++			if( render_h == mon.h + 1 )
++				render_h--;
++		}
++	}
++#endif // XASH_WIN32
+ 	VID_SetDisplayTransform( &render_w, &render_h );
+ 	R_SaveVideoMode( width, height, render_w, render_h, maximized );
+ }
+@@ -446,10 +476,36 @@ static int VID_GetDisplayIndex( const char *caller, SDL_Window *window )
  }
  
  
@@ -39948,7 +40058,7 @@ index e85afd29..ce24fcd4 100644
  	Q_strncpy( iconpath, GI->iconpath, sizeof( iconpath ));
  	COM_ReplaceExtension( iconpath, ".tga", sizeof( iconpath ));
  
-@@ -461,41 +498,27 @@ static void VID_SetWindowIcon( SDL_Window *hWnd )
+@@ -461,41 +517,27 @@ static void VID_SetWindowIcon( SDL_Window *hWnd )
  			icon->width, icon->height, 32, 4 * icon->width,
  			0x000000ff, 0x0000ff00, 0x00ff0000, 0xff000000 );
  
@@ -39974,8 +40084,7 @@ index e85afd29..ce24fcd4 100644
 -	if( disk_iconpath )
  	{
 -		int len = MultiByteToWideChar( CP_UTF8, 0, disk_iconpath, -1, NULL, 0 );
-+		HINSTANCE exe = GetModuleHandle( NULL );
- 
+-
 -		if( len >= 0 )
 -		{
 -			wchar_t *path = malloc( len * sizeof( *path ));
@@ -39983,7 +40092,8 @@ index e85afd29..ce24fcd4 100644
 -
 -			MultiByteToWideChar( CP_UTF8, 0, disk_iconpath, -1, path, len );
 -			ico = (HICON)LoadImageW( NULL, path, IMAGE_ICON, 0, 0, LR_LOADFROMFILE|LR_DEFAULTSIZE );
--
++		HINSTANCE exe = GetModuleHandle( NULL );
+ 
 -			free( path );
 -
 -			if( ico && WIN_SetWindowIcon( ico ))

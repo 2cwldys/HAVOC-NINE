@@ -274,3 +274,5 @@ Built:    branch h9 at e8d773ea, Wed 12/30/2026 01:35:07.00 (xash.dll, ref_gl.dl
           engine-h9-weatherfar.patch, engine-h9-nrauto.patch, mainui-h9-nrauto.patch
 Built:    branch h9 at e8d773ea, Wed 12/30/2026 05:35:14.00 (xash.dll)
           engine-h9-samepatch.patch
+Built:    branch h9 at e8d773ea, Thu 12/31/2026 01:51:00.00 (xash.dll)
+          engine-h9-capture.patch

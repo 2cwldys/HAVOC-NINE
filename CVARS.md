@@ -29,6 +29,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | Cvar | Default | What it does | Patch |
 |---|---|---|---|
 | `cl_h9_avatars` | `1` | H9: show players' havoc9.org pictures on the scoreboard (cl_avatar.c) | `engine-h9-avatars.patch` |
+| `cl_h9_capture` | `1` | H9: 1 lets recording programs such as OBS see the game while it fills the screen; 0 gives the picture straight to the monitor | `engine-h9-capture.patch` |
 | `cl_h9_chat_mouselook` | `1` | H9: the mouse turns the view while the say or say_team line is open (0: it does not) | `engine-h9-cursor.patch` |
 | `cl_h9_cloakfix` | `1` | H9: show a server-side cloak on your own model instead of the client dll's own third person transparency | `engine-h9-cloak.patch` |
 | `cl_h9_joinscreen` | `1` | H9: the menu's join screen while a server is joined (0: the console, as upstream) | `engine-h9-joinscreen.patch` |

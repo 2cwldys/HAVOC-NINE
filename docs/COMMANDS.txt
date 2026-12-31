@@ -6358,6 +6358,12 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  cl_h9_motd_wine 0|1|2           under Wine or Proton: show a server's web
                                  page in the game (1), with the GPU off (2);
                                  0, the picture or text and OPEN PAGE (0)
+ cl_h9_capture 0|1               recording programs such as OBS see the game
+                                 while it fills the screen, with its HUD,
+                                 menus and web pages (1); 0 gives the picture
+                                 straight to the monitor, and OBS may record
+                                 black. Windows only, takes effect at once,
+                                 kept in config.cfg
  h9_motd_result                  the web client's page answers a splash
                                  with it; nothing to type
  cl_h9_travel 0|1                a server's offer to send you to another

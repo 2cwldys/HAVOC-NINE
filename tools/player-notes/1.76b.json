@@ -287,6 +287,11 @@
    "id": 57,
    "section": "Fixes",
    "text": "Bloody footprints and drips of players who jump no longer hang in the air."
+  },
+  {
+   "id": 58,
+   "section": "Fixes",
+   "text": "OBS and other recording programs no longer show a black screen while the game fills the screen. (cl_h9_capture)"
   }
  ],
  "commits": {
@@ -568,7 +573,7 @@
   "07291eb82a": 0,
   "e9ddef0a9c": 46,
   "ec8199ec16": 0,
-  "fb213a0600": 56,
+  "fb213a0600": 55,
   "6d22ee1739": 49,
   "ebb79a2d0f": 0,
   "6cd323f110": 0,
