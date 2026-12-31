@@ -3874,3 +3874,8 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    was a cut of the katana there. It is marked as seen.
    BUILT 2026-12-31 (5005824 bytes): client.dll SHA256
    DB57B6EC5EF52ED526C65B2534B7A8A2309FD4B2E3830A8F4923EF619B6A3AC5.
+
+421. Built for 1.76c (2026-12-31)
+   Nothing new in it: the source of item 420. The version details say 1.76c.
+   BUILT 2026-12-31 (5005824 bytes): client.dll SHA256
+   F15307D972E25ED26FB11B2827DB7F8A4DD4C054F5739BF4CB8B25F373A8E4E2.

@@ -217,81 +217,6 @@
    "id": 43,
    "section": "Fixes",
    "text": "Roleplay and Adventure: with the mouse freed by N you can move the radar and the other panels. Before, that worked only while the inventory or another window was open."
-  },
-  {
-   "id": 44,
-   "section": "Fixes",
-   "text": "Weapons sit in the hands of MGS_Guard, Opfor, Urban and 12 more player models on every map. They hung in the air before. These models also raise the katana and guard with it like the others."
-  },
-  {
-   "id": 45,
-   "section": "Fixes",
-   "text": "Duel: your left wrist comes up with the M menu in the middle of a duel too."
-  },
-  {
-   "id": 46,
-   "section": "Weapons and combat",
-   "text": "The katana's sweep behind you (back and a quick click) does as much damage as a fully charged cut, in every mode."
-  },
-  {
-   "id": 47,
-   "section": "Weapons and combat",
-   "text": "Duel: a guard covers everything in front of you, up to straight beside you. Before, a cut from the edge of your view went past it."
-  },
-  {
-   "id": 48,
-   "section": "Weapons and combat",
-   "text": "Duel: fights between players with different pings are fairer, with katanas, knives, punches and kicks. A blow meets your opponent where your screen shows them. A guard that was up on your own screen before the blow landed stops it, and a perfect block is timed by your own screen too."
-  },
-  {
-   "id": 49,
-   "section": "Weapons and combat",
-   "text": "A stamina bar at the right edge of the screen: orange liquid in a purple tube that sways as you move, and a red pulsing rim when you are out. It shows in every mode while you hold a katana or a combat knife. h9_duel_stamina 0 hides it."
-  },
-  {
-   "id": 50,
-   "section": "Weapons and combat",
-   "text": "A guard to the left or to the right stops the katana's sweep, and is a perfect block when it is just in time."
-  },
-  {
-   "id": 51,
-   "section": "Weapons and combat",
-   "text": "Perfect blocks are a little easier: raise your guard within 0.25 seconds before the blow, up from 0.2."
-  },
-  {
-   "id": 52,
-   "section": "Weapons and combat",
-   "text": "Duel: backing up brings your stamina back a little faster."
-  },
-  {
-   "id": 53,
-   "section": "Bots",
-   "text": "Bots with a katana mix quick cuts and feints with their full cuts, and they block and parry better."
-  },
-  {
-   "id": 54,
-   "section": "Fixes",
-   "text": "You can no longer walk through a player who steps back and forth in front of you."
-  },
-  {
-   "id": 55,
-   "section": "Fixes",
-   "text": "Blood pools and wet footprints no longer blink near water or after several deaths."
-  },
-  {
-   "id": 56,
-   "section": "Fixes",
-   "text": "Duel: clicking a name to challenge somebody no longer swings your weapon."
-  },
-  {
-   "id": 57,
-   "section": "Fixes",
-   "text": "Bloody footprints and drips of players who jump no longer hang in the air."
-  },
-  {
-   "id": 58,
-   "section": "Fixes",
-   "text": "OBS and other recording programs no longer show a black screen while the game fills the screen. (cl_h9_capture)"
   }
  ],
  "commits": {
@@ -566,20 +491,6 @@
   "be98c66006": 42,
   "9310299680": 43,
   "20ee863f63": 0,
-  "1e07e58c6c": 0,
-  "d08d37c5ca": 48,
-  "408ab19232": 44,
-  "d5f20b33df": 45,
-  "07291eb82a": 0,
-  "e9ddef0a9c": 46,
-  "ec8199ec16": 0,
-  "fb213a0600": 55,
-  "6d22ee1739": 49,
-  "ebb79a2d0f": 0,
-  "6cd323f110": 0,
-  "36fc55370a": 0,
-  "97db4d1cd3": 0,
-  "e66b660d7c": 58,
-  "471b080216": 0
+  "1e07e58c6c": 0
  }
 }
