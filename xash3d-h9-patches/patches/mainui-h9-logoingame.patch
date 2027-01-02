@@ -1,0 +1,39 @@
+diff --git a/controls/H9MenuLogo.cpp b/controls/H9MenuLogo.cpp
+--- a/controls/H9MenuLogo.cpp
++++ b/controls/H9MenuLogo.cpp
+@@ -133,9 +133,11 @@ void UI_H9Backdrop( void )
+ 
+ void CMenuH9Logo::Backdrop()
+ {
+-	const bool logo = ui_menu_logo->value != 0.0f, smoke = ui_menu_smoke->value != 0.0f;
++	// a game that runs behind the menu keeps its frames: the smoke is the main menu's alone, the logo is there in both
++	const bool game = CL_IsActive() || EngFuncs::ClientInGame();
++	const bool logo = ui_menu_logo->value != 0.0f, smoke = ui_menu_smoke->value != 0.0f && !game;
+ 
+-	if(( !logo && !smoke ) || uiStatic.lowmemory || CL_IsActive() || EngFuncs::ClientInGame() || ScreenHeight <= 0 )
++	if(( !logo && !smoke ) || uiStatic.lowmemory || ScreenHeight <= 0 )
+ 		return;
+ 
+ 	const float now = uiStatic.realTime * 0.001f;
+@@ -156,7 +158,7 @@ void CMenuH9Logo::Backdrop()
+ // the main menu's own: the helmet and the name
+ void CMenuH9Logo::Draw()
+ {
+-	if( ui_menu_logo->value == 0.0f || uiStatic.lowmemory || CL_IsActive() || EngFuncs::ClientInGame() || ScreenHeight <= 0 )
++	if( ui_menu_logo->value == 0.0f || uiStatic.lowmemory || ScreenHeight <= 0 )
+ 		return;
+ 
+ 	// 84 units to the letter, the helmet 1.62 of it, over the row given, with air between
+diff --git a/controls/H9MenuLogo.h b/controls/H9MenuLogo.h
+--- a/controls/H9MenuLogo.h
++++ b/controls/H9MenuLogo.h
+@@ -9,7 +9,8 @@ H9MenuLogo.h - H9: the helmet, the name and the smoke of the main menu (mainui-h
+ /*
+ The website's header in the main menu: the H9 helmet whose eyes follow the mouse and HAVOC 9 beside it, over the first
+ row of the menu, and smoke that drifts behind the writing and that the mouse stirs. The helmet and the name are an item of
+-the main menu, before its others, so that they are drawn over it; the smoke is behind every screen of the menu (UI_H9Backdrop). Not drawn while a game runs.
++the main menu, before its others, so that they are drawn over it; the smoke is behind every screen of the menu (UI_H9Backdrop).
++In the menu over a running game the helmet and the name stand too, over Resume game; the smoke does not.
+ 
+ ui_menu_logo and ui_menu_smoke (saved, 1 by default; the smoke 0 in the browser build) turn the two off; what is off
+ costs nothing. ui_menu_smoke_strength (saved, 1): how strong the smoke is, 0 to 4. The pictures are ts/gfx/vgui/h9_logo_*.tga (tools\make_menu_logo.py), loaded once after each video

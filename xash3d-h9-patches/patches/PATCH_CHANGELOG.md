@@ -197,6 +197,9 @@ about the first kind:
 | 148 | `mainui-h9-nrauto.patch` | `menus/VideoOptions.cpp` | menu.dll. New renderer: Auto, On, Off in the video options. After `mainui-h9-viewdist.patch` |
 | 149 | `engine-h9-samepatch.patch` | `engine/common/h9_release.c` (`H9_Patch` new), `engine/client/cl_main.c` (`CL_H9PacketUserinfo`), `engine/server/sv_client.c` (`SV_H9PatchRefusal` new) | xash.dll. `h9_require_release` 3: a joiner needs the server's letter and its shadow patch too. |
 | 150 | `engine-h9-capture.patch` | `engine/client/cl_motd.c` (`H9M_CaptureFrame`, `H9M_CaptureRow` new), `engine/platform/sdl2/vid_sdl2.c` (`VID_SaveWindowSize`) | xash.dll. `cl_h9_capture` (1): recording programs see a game that fills the screen. After `engine-h9-motdclock.patch`. The chain's last link |
+| 151 | `engine-h9-updatescreen.patch` | `engine/client/cl_h9update.c` (`H9Upd_Run_f` split: `H9Upd_What`, `H9Upd_Launch`, `H9Upd_PrepStart`, `H9Upd_PrepRead`, `H9Upd_PrepFrame`, `H9Upd_PrepEnd`, `H9Upd_Result`, `CL_H9Upd_Shutdown`), `client.h`, `cl_main.c` (`CL_Shutdown`) | xash.dll. `h9_update` downloads while the game runs, with the updater hidden (`--prepare`), and says how far it is in `_h9updp*`; then the game closes and the hidden updater (`--silent`) puts the files in and starts it again. `h9_update cancel` and `seen` new. **Applies after #150** and every patch of `cl_h9update.c` |
+| 152 | `mainui-h9-updatescreen.patch` | `menus/H9Updating.cpp` (new), `menus/Main.cpp` (the question's words) | menu.dll. `menu_h9updating`: the screen for it, as the join screen looks, with CANCEL, and the box with what went wrong. Without it the engine updates in the updater's own window, as before |
+| 153 | `mainui-h9-logoingame.patch` | `controls/H9MenuLogo.cpp` (`Backdrop`, `Draw`), `H9MenuLogo.h` (its text) | menu.dll. The helmet and the name also stand in the menu over a running game, over Resume game, and the eyes follow the mouse there too; the smoke stays the main menu's alone. |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -4211,6 +4214,19 @@ What changed: see rows 147 and 148.
 - The owner asked for it as the default where the PC is fast enough, with the player's choice respected. A config.cfg from before: a saved 1 is a choice, a saved 0 was only the old default.
 - What counts as the player's choice is what he types or has on a key, and the video menu. A map's config, a server, a script and the command line hold for the session.
 - The card list is judgement from one measured PC (an RTX 5060 Ti); other makes of card were never measured.
+
+### 2027-01-02 -- mainui-h9-logoingame.patch (new): the logo also in the menu over a running game
+What changed: see row 153.
+- Players took the missing logo for a fault. It had been left out while a game runs, with the smoke, since mainui-h9-menuhelm.patch. The owner wants the logo always and the smoke in the main menu alone.
+
+### 2027-01-01 -- engine-h9-updatescreen.patch, mainui-h9-updatescreen.patch (new): the update on a screen of the game
+What changed: see rows 151 and 152.
+- The owner asked for no updater window over what he has open, and for an update started in the game to show itself there, as joining a server does.
+- Windows replaces no file that a running game holds, so the last step still needs the game closed: everything is downloaded before that, and the last step only swaps files.
+- Only the copy every update keeps current (`updater\h9xash-update.exe`) is asked for `--prepare`; an updater that does not know it leaves no `prepare.json`, and the update runs in its own window as before.
+- The panel has the last six lines of what was done (`_h9updp_log`, from `log1` to `log6` of `prepare.json`): the build that was found, how many files were compared, the settings that stay, then each file by name with its size.
+- `_h9upd_build` has the letter of the patch (`1.76c`), so the hint of Repair Game and the title of this screen say it; only the number stood there. Nothing compares that cvar.
+- A failure changes nothing and is said in a box; one of the last step is said by the main menu of the game that comes back (`result.json`).
 
 ### 2026-12-31 -- engine-h9-capture.patch (new): OBS recorded a black screen
 What changed: see row 150.

@@ -1,0 +1,742 @@
+diff --git a/engine/client/cl_h9update.c b/engine/client/cl_h9update.c
+--- a/engine/client/cl_h9update.c
++++ b/engine/client/cl_h9update.c
+@@ -53,7 +53,7 @@ works only for one.
+                 2 havoc9.org could not be reached or gave no manifest; 3 the check is off (cl_h9_updatecheck 0);
+                 4 this game is newer than the published build (ahead of it); 5 the published build, but files differ
+   _h9upd_info   for the menu's hint, from the updater's check: the patch's size, or what differs ("" none yet)
+-  _h9upd_build  the build havoc9.org publishes ("" until read)
++  _h9upd_build  the build havoc9.org publishes, with the letter of its patch: 1.76c ("" until read). To be shown, not compared
+   _h9upd_have   this game's build, for the menu's corner ("" when the folder has no h9_release.txt)
+   _h9upd_msg    why the last h9_update could not start ("" none)
+   _h9upd_msgn   counts those up, so the menu shows each one once, for a few seconds
+@@ -81,6 +81,20 @@ published game files put back, whether this game is up to date or ahead of them,
+ otherwise leaves alone, and every file read in full; the menu asks first), then this game quits: the updater waits for it to
+ end, updates, and starts the game again. Neither in the folder: nothing starts, and _h9upd_msg says so.
+ 
++THE UPDATE ON A SCREEN OF THE GAME. With the copy every update keeps current and a menu that has the screen (menu_h9updating,
++mainui-h9-updatescreen.patch) no window of the updater is seen. h9_update first runs it hidden with --prepare
++.h9xash-updater/prepare.json while the game goes on: it compares the folder and downloads what the update needs into its
++cache, changes no file, and writes how far it is, which the screen shows. Then the game closes, the updater puts the files in
++(--silent, hidden; Windows replaces no file a running game holds) and starts the game again. h9_update cancel, the screen's
++CANCEL, ends the download; the next one goes on from there. What went wrong is said on the screen, or, when it was the last
++step, by the main menu of the game that comes back (.h9xash-updater/result.json, read once). An updater that does not know
++--prepare leaves no prepare.json: then the update runs in the updater's own window, as it did before.
++  _h9updp        1 while the screen is up
++  _h9updp_title  what is updated; _h9updp_stage what happens; _h9updp_line the megabytes, the files and the time left
++  _h9updp_bar    0 to 100
++  _h9updp_log    the last lines of what was done, a line each, the newest last: the build, the files compared, each file by name
++  _h9updp_err    why it ended, for the menu's box, which empties it with h9_update seen ("" none)
++
+ THE OFFER OF THE HD TEXTURES. _h9hd is 1 at the start of a game that has none of them, has an updater and was not told to keep
+ quiet: the main menu then asks once, a linked game only, and says so with h9_hdoffer shown. Have them means: the updater
+ installed them here (.h9xash-updater/hd/installed.json), or they came another way (ts/materials/hd-pack.json).
+@@ -123,6 +137,9 @@ const char *H9_Release( void ); // common/h9_release.c: the release of this game
+ #define H9UPD_TEST      5.0                    // seconds between two reads during play from a local test site
+ #define H9UPD_CHECK_MAX 600.0                  // the updater's check of the files is ended after this long
+ #define H9UPD_CHECKFILE ".h9xash-updater/check.json" // what it writes, in the game folder
++#define H9UPD_PREPFILE  ".h9xash-updater/prepare.json" // how far --prepare is
++#define H9UPD_RESULT    ".h9xash-updater/result.json"  // what came of the last step, for the game that comes back
++#define H9UPD_LEAVE     2.0                    // the screen's last words stay this long before the game closes
+ #define H9UPD_CHECKLAST ".h9xash-updater/check_last.json" // and what the one before it wrote
+ 
+ #if XASH_WIN32
+@@ -139,13 +156,20 @@ const char *H9_Release( void ); // common/h9_release.c: the release of this game
+ 
+ static CVAR_DEFINE_AUTO( cl_h9_updatecheck, "1", FCVAR_ARCHIVE|FCVAR_PRIVILEGED, "H9: ask havoc9.org which build it publishes, for the main menu's Update Game (0 never: the button stays grey; cl_h9update.c)" );
+ static CVAR_DEFINE( cl_h9upd, "_h9upd", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: empty not asked yet, 0 up to date, 1 another build is published, 2 havoc9.org could not be reached, 3 the check is off (set by the engine, cl_h9update.c)" );
+-static CVAR_DEFINE( cl_h9upd_build, "_h9upd_build", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the build havoc9.org publishes (set by the engine, cl_h9update.c)" );
++static CVAR_DEFINE( cl_h9upd_build, "_h9upd_build", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the build havoc9.org publishes, with the letter of its patch (set by the engine, cl_h9update.c)" );
+ static CVAR_DEFINE( cl_h9upd_have, "_h9upd_have", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: this game's build, h9_release.txt (set by the engine, cl_h9update.c)" );
+ static CVAR_DEFINE( cl_h9upd_msg, "_h9upd_msg", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: why the last h9_update could not start, empty for none (set by the engine, cl_h9update.c)" );
+ static CVAR_DEFINE( cl_h9upd_msgn, "_h9upd_msgn", "0", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: how many times h9_update could not start, for the menu (set by the engine, cl_h9update.c)" );
+ static CVAR_DEFINE( cl_h9upd_info, "_h9upd_info", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the patch's size, what files differ, or why the site's certificate was refused, for the menu's hint (set by the engine, cl_h9update.c)" );
+ 
+ static CVAR_DEFINE( cl_h9upd_new, "_h9upd_new", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the update that came out while this game runs, for the menu's question (set by the engine, cl_h9update.c)" );
++static CVAR_DEFINE( cl_h9updp, "_h9updp", "0", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: 1 while the update screen is up (set by the engine, cl_h9update.c)" );
++static CVAR_DEFINE( cl_h9updp_title, "_h9updp_title", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: what the update screen updates (set by the engine, cl_h9update.c)" );
++static CVAR_DEFINE( cl_h9updp_stage, "_h9updp_stage", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: what the update screen says happens (set by the engine, cl_h9update.c)" );
++static CVAR_DEFINE( cl_h9updp_line, "_h9updp_line", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the update screen's megabytes, files and time left (set by the engine, cl_h9update.c)" );
++static CVAR_DEFINE( cl_h9updp_bar, "_h9updp_bar", "0", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the update screen's bar, 0 to 100 (set by the engine, cl_h9update.c)" );
++static CVAR_DEFINE( cl_h9updp_log, "_h9updp_log", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the last lines of what the update did, the newest last (set by the engine, cl_h9update.c)" );
++static CVAR_DEFINE( cl_h9updp_err, "_h9updp_err", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: why the update ended, for the menu's box (set by the engine, cl_h9update.c)" );
+ static CVAR_DEFINE( cl_h9hd, "_h9hd", "0", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: 1 the main menu offers the HD textures, once: not installed here and not declined for good, 2 the same because h9_hdoffer show asked (set by the engine, cl_h9update.c)" );
+ 
+ #define H9HD_INI "needs_hd.ini"
+@@ -172,6 +196,25 @@ static struct
+ 	const char *alone;     // the state the build alone gives, "0" or "1": shown when the check has nothing to say
+ } upd;
+ 
++// the update on a screen of the game (above)
++static struct
++{
++	qboolean up;
++#if XASH_WIN32
++	HANDLE proc;
++#else
++	pid_t pid;
++#endif
++	char mode[16];     // h9_update's word
++	double read_at;    // host.realtime of the next look at prepare.json
++	double show_at;    // and of the next word to the menu that the screen belongs up
++	double rate_at;    // the last sample of the speed, and the bytes done by then
++	double rate_from;
++	double rate;       // bytes a second, 0 before the first sample
++	double leave_at;   // when the game closes for the last step, 0 before everything is there
++	qboolean told;     // the result of an update before this game was looked for
++} prep;
++
+ // an update that comes out while the game runs (DURING PLAY, above)
+ static struct
+ {
+@@ -335,6 +378,7 @@ static void H9Upd_Say( const char *msg )
+ }
+ 
+ static qboolean H9Upd_Runnable( const char *path );
++static void H9Upd_Result( void );
+ 
+ // The updater of the game folder: the copy every update keeps current, else the ZIP's own. False when neither is there.
+ static qboolean H9Upd_Updater( const char *dir, char *exe, size_t size )
+@@ -412,7 +456,7 @@ static void H9Upd_StartFileCheck( void )
+ 	char dir[MAX_SYSPATH], exe[MAX_SYSPATH + 32], out[MAX_SYSPATH + 40];
+ 	FILE *last;
+ 
+-	if( H9Upd_Checking() || !H9Upd_GameDir( dir, sizeof( dir )) || !H9Upd_Updater( dir, exe, sizeof( exe )))
++	if( prep.up || H9Upd_Checking() || !H9Upd_GameDir( dir, sizeof( dir )) || !H9Upd_Updater( dir, exe, sizeof( exe )))
+ 		return;
+ 	Q_snprintf( out, sizeof( out ), "%s%c%s", dir, H9UPD_SEP, H9UPD_CHECKFILE );
+ 	if(( last = fopen( H9UPD_CHECKFILE, "rb" )) != NULL )
+@@ -626,18 +670,24 @@ static void H9Upd_PollFileCheck( void )
+ 	}
+ }
+ 
++// the published build as it is shown: 1.76c. The letter of a patch is a key of its own in the manifest: "patch": "c"
++static void H9Upd_Label( const char *build, const byte *data, size_t size, char *out, size_t outsize )
++{
++	char letter[4];
++
++	if( !H9Upd_Key( data, size, "patch", letter, sizeof( letter )) || letter[1] )
++		letter[0] = 0;
++	Q_snprintf( out, outsize, "%s%s", build, letter );
++}
++
+ // what the site publishes, against what it did when this game started or first asked
+ static void H9Upd_News( const char *build, const char *published, const byte *data, size_t size )
+ {
+ 	const int cmp = news.build[0] ? H9Upd_BuildCmp( build, news.build ) : 0;
+-	char letter[4];
+ 
+ 	if( news.build[0] && ( cmp > 0 || ( !cmp && published[0] && news.pub[0] && Q_strcmp( published, news.pub ) > 0 )))
+ 	{
+-		// the letter of a patch is a key of its own: "patch": "c"
+-		if( !H9Upd_Key( data, size, "patch", letter, sizeof( letter )) || letter[1] )
+-			letter[0] = 0;
+-		Q_snprintf( news.label, sizeof( news.label ), "%s%s", build, letter );
++		H9Upd_Label( build, data, size, news.label, sizeof( news.label ));
+ 		news.fresh = true;
+ 		news.calm_from = 0.0;
+ 		Con_Printf( "H9 UPDATE: havoc9.org published %s while this game runs\n", news.label );
+@@ -654,7 +704,7 @@ static void H9Upd_Received( const char *url, qboolean success, const byte *data,
+ 	const int status = HTTP_MemoryStatus();
+ 	const char *have = H9_Release();
+ 	const qboolean play = news.asking;
+-	char build[32], published[32], ibuild[32], ipublished[32];
++	char build[32], published[32], ibuild[32], ipublished[32], label[40];
+ 
+ 	(void)userdata;
+ 	upd.busy = false;
+@@ -688,7 +738,8 @@ static void H9Upd_Received( const char *url, qboolean success, const byte *data,
+ 	}
+ 	H9Upd_Installed( ibuild, sizeof( ibuild ), ipublished, sizeof( ipublished ));
+ 
+-	Cvar_DirectFullSet( &cl_h9upd_build, build, 0 );
++	H9Upd_Label( build, data, size, label, sizeof( label ));
++	Cvar_DirectFullSet( &cl_h9upd_build, label, 0 );
+ 	if(( !have[0] || !Q_strcmp( have, build )) && !Q_strcmp( ibuild, build ) && published[0] && ipublished[0]
+ 		&& Q_strcmp( published, ipublished ) > 0 )
+ 	{
+@@ -755,6 +806,7 @@ static void H9Upd_Check_f( void )
+ 	char url[128];
+ 
+ 	Cvar_DirectFullSet( &cl_h9upd_have, H9_Release(), 0 );
++	H9Upd_Result();
+ 
+ 	// only a game linked to a havoc9.org account updates from the menu; nothing is asked for one that is not
+ 	if( Q_strcmp( Cvar_VariableString( "_h9lnk" ), "1" ))
+@@ -801,99 +853,434 @@ static qboolean H9Upd_Runnable( const char *path )
+ #endif
+ }
+ 
+-/*
+-==============
+-H9Upd_Run_f
++// h9_update's word as the updater's option; *repair is "--repair" for a repair, else NULL. NULL for a word it does not know
++static const char *H9Upd_What( const char *mode, const char **repair )
++{
++	*repair = NULL;
++	if( !Q_stricmp( mode, "game" ))
++		return "--no-hd";
++	if( !Q_stricmp( mode, "hd" ))
++		return "--hd-only";
++	if( !Q_stricmp( mode, "both" ))
++		return "--hd";
++	if( !Q_stricmp( mode, "repair" ))
++	{
++		*repair = "--repair";
++		return "--no-hd";
++	}
++	return NULL;
++}
+ 
+-h9_update <game|hd|both|repair>: H9XASH-Updater from the game folder, on its own, then this game quits
+-==============
+-*/
+-static void H9Upd_Run_f( void )
++// the updater on its own, which waits for this game to end, updates and starts it again; then this game quits. silent: hidden
++static qboolean H9Upd_Launch( const char *mode, qboolean silent )
+ {
+-	const char *mode = Cmd_Argc() > 1 ? Cmd_Argv( 1 ) : "game";
+-	const char *what;
+-	const char *repair = NULL; // --repair, or "" for an updater that may not know it
+-	char dir[MAX_SYSPATH], exe[MAX_SYSPATH + 32], args[MAX_SYSPATH + 160];
+-	int pid;
++	const char *repair, *what = H9Upd_What( mode, &repair );
++	char dir[MAX_SYSPATH], exe[MAX_SYSPATH + 32], managed[MAX_SYSPATH + 32];
+ 
+-	if( !Q_stricmp( mode, "game" ))
+-		what = "--no-hd";
+-	else if( !Q_stricmp( mode, "hd" ))
+-		what = "--hd-only";
+-	else if( !Q_stricmp( mode, "both" ))
+-		what = "--hd";
+-	else if( !Q_stricmp( mode, "repair" ))
++	if( !what || !CL_H9Upd_Updater( dir, sizeof( dir ), exe, sizeof( exe )))
++		return false;
++	Q_snprintf( managed, sizeof( managed ), "%s%c%s", dir, H9UPD_SEP, H9UPD_MANAGED );
++	if( repair && Q_strcmp( exe, managed ))
++		repair = ""; // the ZIP's own may be from before --repair, and would stop at it
++
++	H9Upd_StopFileCheck(); // its check never stands in the update's way
++	Con_Printf( "H9 UPDATE: starting %s (%s); the game closes and the updater starts it again\n", exe, mode );
++#if XASH_WIN32
+ 	{
+-		what = "--no-hd";
+-		repair = "--repair";
++		char args[MAX_SYSPATH + 176];
++
++		Q_snprintf( args, sizeof( args ), "--dir \"%s\" --yes --no-pause --skip-link --wait-pid %d --launch %s%s%s%s", dir, (int)GetCurrentProcessId(),
++			what, repair ? " --force " : "", repair ? repair : "", silent ? " --silent" : "" );
++		if( (INT_PTR)ShellExecuteA( NULL, "open", exe, args, dir, silent ? SW_HIDE : SW_SHOWNORMAL ) <= 32 )
++			return false;
+ 	}
+-	else
++#else
+ 	{
+-		Con_Printf( S_USAGE "h9_update <game|hd|both|repair>\n" );
+-		return;
++		char spid[16];
++		pid_t child;
++
++		Q_snprintf( spid, sizeof( spid ), "%d", (int)getpid( ));
++		child = fork();
++		if( child < 0 )
++			return false;
++		if( child == 0 )
++		{
++			const char *argv[16];
++			int n = 0;
++
++			argv[n++] = exe;
++			argv[n++] = "--dir";
++			argv[n++] = dir;
++			argv[n++] = "--yes";
++			argv[n++] = "--no-pause";
++			argv[n++] = "--skip-link";
++			argv[n++] = "--wait-pid";
++			argv[n++] = spid;
++			argv[n++] = "--launch";
++			argv[n++] = what;
++			if( silent )
++				argv[n++] = "--silent";
++			if( repair )
++				argv[n++] = "--force";
++			if( repair && repair[0] )
++				argv[n++] = repair;
++			argv[n] = NULL;
++			setsid();
++			execv( exe, (char **)argv );
++			_exit( 127 );
++		}
+ 	}
++#endif
++	Cbuf_AddText( "quit \"h9_update\"\n" );
++	return true;
++}
+ 
++// the screen goes; err, when there is one, is for the menu's box
++static void H9Upd_PrepEnd( const char *err )
++{
+ #if XASH_WIN32
+-	if( !_getcwd( dir, sizeof( dir )))
+-		dir[0] = 0;
+-	pid = (int)GetCurrentProcessId();
++	if( prep.proc )
++	{
++		TerminateProcess( prep.proc, 1 );
++		CloseHandle( prep.proc );
++		prep.proc = NULL;
++	}
+ #else
+-	if( !getcwd( dir, sizeof( dir )))
+-		dir[0] = 0;
+-	pid = (int)getpid();
+-#endif
+-	if( !dir[0] )
++	if( prep.pid > 0 )
+ 	{
+-		H9Upd_Say( "The game folder could not be found" );
+-		return;
++		kill( prep.pid, SIGTERM );
++		waitpid( prep.pid, NULL, 0 );
++		prep.pid = 0;
+ 	}
+-	// the copy every update keeps current, else the ZIP's own
++#endif
++	prep.up = false;
++	prep.leave_at = 0.0;
++	Cvar_DirectFullSet( &cl_h9updp, "0", 0 );
++	Cvar_DirectFullSet( &cl_h9updp_err, err, 0 );
++	if( err[0] )
++		Con_Printf( "H9 UPDATE: %s\n", err );
++	Cbuf_AddText( "menu_h9updating\n" ); // takes itself down, and shows the box
++}
++
++// the updater, hidden, with --prepare: it downloads and changes nothing. False: it could not start
++static qboolean H9Upd_PrepStart( const char *mode )
++{
++	const char *repair, *what = H9Upd_What( mode, &repair );
++	char dir[MAX_SYSPATH], exe[MAX_SYSPATH + 32], out[MAX_SYSPATH + 40];
++
++	if( !what || !H9Upd_GameDir( dir, sizeof( dir )))
++		return false;
++	// the ZIP's own may be older than --prepare; the copy every update keeps current came with this engine
+ 	Q_snprintf( exe, sizeof( exe ), "%s%c%s", dir, H9UPD_SEP, H9UPD_MANAGED );
+ 	if( !H9Upd_Runnable( exe ))
+-	{
+-		Q_snprintf( exe, sizeof( exe ), "%s%c%s", dir, H9UPD_SEP, H9UPD_EXE );
+-		if( !H9Upd_Runnable( exe ))
+-		{
+-			H9Upd_Say( "The updater (" H9UPD_EXE ") is not in the game folder: download it from havoc9.org" );
+-			Con_Printf( "H9 UPDATE: neither %s%c%s nor %s is there\n", dir, H9UPD_SEP, H9UPD_MANAGED, exe );
+-			return;
+-		}
+-		if( repair )
+-			repair = ""; // the ZIP's own may be from before --repair, and would stop at it
+-	}
++		return false;
+ 
+-	H9Upd_StopFileCheck(); // its check never stands in the update's way
+-	Con_Printf( "H9 UPDATE: starting %s (%s); the game closes and the updater starts it again\n", exe, mode );
++	H9Upd_StopFileCheck();
++	remove( H9UPD_PREPFILE );
++	Q_snprintf( out, sizeof( out ), "%s%c%s", dir, H9UPD_SEP, H9UPD_PREPFILE );
+ #if XASH_WIN32
+-	Q_snprintf( args, sizeof( args ), "--dir \"%s\" --yes --no-pause --skip-link --wait-pid %d --launch %s%s%s", dir, pid, what, repair ? " --force " : "", repair ? repair : "" );
+-	if( (INT_PTR)ShellExecuteA( NULL, "open", exe, args, dir, SW_SHOWNORMAL ) <= 32 )
+ 	{
+-		H9Upd_Say( "The updater could not be started" );
+-		return;
++		char line[MAX_SYSPATH * 3 + 160];
++		const qboolean show = CL_H9Upd_ShowChecks( dir );
++		STARTUPINFOA si;
++		PROCESS_INFORMATION pi;
++
++		for( char *c = out; *c; c++ )
++			if( *c == '/' )
++				*c = '\\';
++		Q_snprintf( line, sizeof( line ), "\"%s\" --dir \"%s\" --yes --no-pause --skip-link --no-color --prepare \"%s\" %s%s%s", exe, dir, out, what,
++			repair ? " --force " : "", repair ? repair : "" );
++		memset( &si, 0, sizeof( si ));
++		si.cb = sizeof( si );
++		if( !show )
++		{
++			si.dwFlags = STARTF_USESHOWWINDOW;
++			si.wShowWindow = SW_HIDE;
++		}
++		memset( &pi, 0, sizeof( pi ));
++		if( !CreateProcessA( exe, line, NULL, NULL, FALSE, show ? CREATE_NEW_CONSOLE : CREATE_NO_WINDOW, NULL, dir, &si, &pi ))
++			return false;
++		CloseHandle( pi.hThread );
++		prep.proc = pi.hProcess;
+ 	}
+ #else
+ 	{
+-		char spid[16];
+-		pid_t child;
++		const pid_t child = fork();
+ 
+-		Q_snprintf( spid, sizeof( spid ), "%d", pid );
+-		child = fork();
+ 		if( child < 0 )
+-		{
+-			H9Upd_Say( "The updater could not be started" );
+-			return;
+-		}
++			return false;
+ 		if( child == 0 )
+ 		{
+-			const char *argv[] = { exe, "--dir", dir, "--yes", "--no-pause", "--skip-link", "--wait-pid", spid, "--launch", what, repair ? "--force" : NULL, repair && repair[0] ? repair : NULL, NULL };
++			const char *argv[] = { exe, "--dir", dir, "--yes", "--no-pause", "--skip-link", "--no-color", "--prepare", out, what, repair ? "--force" : NULL, repair, NULL };
++			const int null = open( "/dev/null", O_RDWR );
++
++			if( null >= 0 )
++			{
++				dup2( null, 0 );
++				dup2( null, 1 );
++				dup2( null, 2 );
++			}
+ 			setsid();
+ 			execv( exe, (char **)argv );
+ 			_exit( 127 );
+ 		}
++		prep.pid = child;
+ 	}
+-	(void)args;
+ #endif
+-	Cbuf_AddText( "quit \"h9_update\"\n" );
++	Q_strncpy( prep.mode, mode, sizeof( prep.mode ));
++	prep.up = true;
++	prep.read_at = prep.show_at = prep.rate_at = prep.rate_from = prep.rate = prep.leave_at = 0.0;
++	if( repair )
++		Cvar_DirectFullSet( &cl_h9updp_title, "Repairing the game", 0 );
++	else if( !Q_stricmp( mode, "hd" ))
++		Cvar_DirectFullSet( &cl_h9updp_title, "HD textures", 0 );
++	else Cvar_DirectFullSet( &cl_h9updp_title, va( "Updating HAVOC 9 to %s", cl_h9upd_build.string[0] ? cl_h9upd_build.string : "the newest build" ), 0 );
++	Cvar_DirectFullSet( &cl_h9updp_stage, "Comparing your files", 0 );
++	Cvar_DirectFullSet( &cl_h9updp_line, "", 0 );
++	Cvar_DirectFullSet( &cl_h9updp_bar, "0", 0 );
++	Cvar_DirectFullSet( &cl_h9updp_log, "", 0 );
++	Cvar_DirectFullSet( &cl_h9updp_err, "", 0 );
++	Cvar_DirectFullSet( &cl_h9updp, "1", 0 );
++	Con_Printf( "H9 UPDATE: downloading (%s) while the game runs\n", mode );
++	return true;
++}
++
++// one of the updater's small files. The bytes read, 0 for none
++static size_t H9Upd_ReadSmall( const char *path, byte *data, size_t size )
++{
++	FILE *f = fopen( path, "rb" );
++	size_t got;
++
++	if( !f )
++		return 0;
++	got = fread( data, 1, size, f );
++	fclose( f );
++	return got;
++}
++
++// a sentence of one of those files: H9Upd_Key takes words alone. The updater writes plain ASCII with no quote or backslash in it
++static void H9Upd_Text( const byte *data, size_t size, const char *key, char *out, size_t outsize )
++{
++	const size_t klen = Q_strlen( key );
++	size_t i, n = 0;
++
++	for( i = 0; i + klen + 5 < size; i++ )
++	{
++		if( data[i] != '"' || Q_strncmp( (const char *)data + i + 1, key, klen ) || Q_strncmp( (const char *)data + i + 1 + klen, "\": \"", 4 ))
++			continue;
++		for( i += klen + 5; i < size && data[i] != '"' && n + 1 < outsize; i++ )
++			if( data[i] >= ' ' && data[i] < 127 )
++				out[n++] = (char)data[i];
++		break;
++	}
++	out[n] = 0;
++}
++
++// prepare.json for the screen. step gets its word, "" when there is no such file
++static void H9Upd_PrepRead( char *step, size_t stepsize, char *err, size_t errsize )
++{
++	byte data[2048];
++	const size_t size = H9Upd_ReadSmall( H9UPD_PREPFILE, data, sizeof( data ));
++	char word[32], line[128], text[128], log[6 * 128];
++	double done, total;
++	const double mb = 1024.0 * 1024.0;
++
++	step[0] = err[0] = 0;
++	if( !size || !H9Upd_Key( data, size, "step", step, stepsize ))
++	{
++		step[0] = 0;
++		return;
++	}
++	H9Upd_Text( data, size, "error", err, errsize );
++
++	log[0] = 0;
++	for( int i = 1; i <= 6; i++ )
++	{
++		H9Upd_Text( data, size, va( "log%d", i ), text, sizeof( text ));
++		if( text[0] )
++			Q_strncat( log, va( "%s%s", log[0] ? "\n" : "", text ), sizeof( log ));
++	}
++	if( Q_strcmp( log, cl_h9updp_log.string ))
++		Cvar_DirectFullSet( &cl_h9updp_log, log, 0 );
++
++	if( !Q_strcmp( step, "compare" ) && H9Upd_Num( data, size, "files" ) > 0 )
++		Cvar_DirectFullSet( &cl_h9updp_line, va( "%ld of %ld files", H9Upd_Num( data, size, "file" ), H9Upd_Num( data, size, "files" )), 0 );
++	if( Q_strcmp( step, "download" ))
++		return;
++
++	done = H9Upd_Key( data, size, "done", word, sizeof( word )) ? Q_atof( word ) : 0.0; // more than a long holds, for the HD textures
++	total = H9Upd_Key( data, size, "total", word, sizeof( word )) ? Q_atof( word ) : 0.0;
++	if( H9Upd_Key( data, size, "what", word, sizeof( word )) && !Q_strcmp( word, "hd" ))
++		Cvar_DirectFullSet( &cl_h9updp_stage, "Downloading the HD textures", 0 );
++	else Cvar_DirectFullSet( &cl_h9updp_stage, "Downloading the new files", 0 );
++
++	if( !prep.rate_at || done < prep.rate_from )
++	{
++		prep.rate_at = host.realtime;
++		prep.rate_from = done;
++		prep.rate = 0.0;
++	}
++	else if( host.realtime >= prep.rate_at + 2.0 )
++	{
++		const double now = ( done - prep.rate_from ) / ( host.realtime - prep.rate_at );
++
++		prep.rate = prep.rate > 0.0 ? prep.rate * 0.7 + now * 0.3 : now;
++		prep.rate_at = host.realtime;
++		prep.rate_from = done;
++	}
++
++	Q_snprintf( line, sizeof( line ), "%.1f of %.1f MB   file %ld of %ld", done / mb, total / mb, H9Upd_Num( data, size, "file" ), H9Upd_Num( data, size, "files" ));
++	if( prep.rate > 1024.0 && total > done )
++	{
++		const int left = (int)(( total - done ) / prep.rate );
++
++		if( left >= 90 )
++			Q_strncat( line, va( "   about %d min left", ( left + 30 ) / 60 ), sizeof( line ));
++		else Q_strncat( line, va( "   about %d s left", Q_max( left, 1 )), sizeof( line ));
++	}
++	Cvar_DirectFullSet( &cl_h9updp_line, line, 0 );
++	Cvar_DirectFullSet( &cl_h9updp_bar, va( "%.1f", total > 0.0 ? bound( 0.0, done * 100.0 / total, 100.0 ) : 0.0 ), 0 );
++}
++
++// every frame while the screen is up
++static void H9Upd_PrepFrame( void )
++{
++	qboolean ended = false;
++	char step[16], err[224];
++
++	if( !prep.up )
++		return;
++	if( host.realtime >= prep.show_at )
++	{
++		// a join, or the game's own menu, may have put itself over it: this game will close, so the screen stays to be seen
++		prep.show_at = host.realtime + 1.0;
++		Cbuf_AddText( "menu_h9updating\n" );
++	}
++	if( prep.leave_at )
++	{
++		if( host.realtime >= prep.leave_at )
++		{
++			prep.leave_at = host.realtime + 60.0; // once
++			if( !H9Upd_Launch( prep.mode, true ))
++				H9Upd_PrepEnd( "The updater could not be started" );
++		}
++		return;
++	}
++	if( host.realtime < prep.read_at )
++		return;
++	prep.read_at = host.realtime + 0.2;
++
++#if XASH_WIN32
++	if( prep.proc && WaitForSingleObject( prep.proc, 0 ) == WAIT_OBJECT_0 )
++	{
++		CloseHandle( prep.proc );
++		prep.proc = NULL;
++		ended = true;
++	}
++#else
++	if( prep.pid > 0 && waitpid( prep.pid, NULL, WNOHANG ) == prep.pid )
++	{
++		prep.pid = 0;
++		ended = true;
++	}
++#endif
++	H9Upd_PrepRead( step, sizeof( step ), err, sizeof( err ));
++	if( !ended )
++		return;
++
++	if( !Q_strcmp( step, "ready" ))
++	{
++		Cvar_DirectFullSet( &cl_h9updp_bar, "100", 0 );
++		Cvar_DirectFullSet( &cl_h9updp_stage, "Everything is here", 0 );
++		Cvar_DirectFullSet( &cl_h9updp_line, "The game closes to put the files in, and starts again by itself", 0 );
++		prep.leave_at = host.realtime + H9UPD_LEAVE;
++	}
++	else if( !Q_strcmp( step, "none" ))
++		H9Upd_PrepEnd( "Nothing to update: every file is the published one" );
++	else if( !Q_strcmp( step, "failed" ))
++		H9Upd_PrepEnd( va( "The update stopped, and nothing was changed: %s", err[0] ? err : "see .h9xash-updater/updater.log" ));
++	else if( !step[0] )
++	{
++		// an updater that does not know --prepare: the update in its own window, as before
++		char mode[16];
++
++		Q_strncpy( mode, prep.mode, sizeof( mode ));
++		H9Upd_PrepEnd( "" );
++		if( !H9Upd_Launch( mode, false ))
++			H9Upd_Say( "The updater could not be started" );
++	}
++	else H9Upd_PrepEnd( "The update stopped, and nothing was changed. Try it again: the download goes on from there" );
++}
++
++// the main menu is up: what came of the update that started this game, said once when it went wrong
++static void H9Upd_Result( void )
++{
++	byte data[2048];
++	char ok[8], err[224];
++	size_t size;
++
++	if( prep.told )
++		return;
++	prep.told = true;
++	size = H9Upd_ReadSmall( H9UPD_RESULT, data, sizeof( data ));
++	if( !size )
++		return;
++	remove( H9UPD_RESULT );
++	if( !H9Upd_Key( data, size, "ok", ok, sizeof( ok )) || ok[0] != '0' || !Cmd_Exists( "menu_h9updating" ))
++		return;
++	H9Upd_Text( data, size, "error", err, sizeof( err ));
++	Cvar_DirectFullSet( &cl_h9updp_err, va( "The update did not finish: %s", err[0] ? err : "see .h9xash-updater/updater.log" ), 0 );
++	Cbuf_AddText( "menu_h9updating\n" );
++}
++
++/*
++==============
++H9Upd_Run_f
++
++h9_update <game|hd|both|repair>: downloaded on a screen of the game, then this game quits and H9XASH-Updater, hidden, puts the
++files in and starts it again; without that screen, H9XASH-Updater in its own window does all of it. cancel: the download ends.
++seen: the menu has shown _h9updp_err
++==============
++*/
++static void H9Upd_Run_f( void )
++{
++	const char *mode = Cmd_Argc() > 1 ? Cmd_Argv( 1 ) : "game";
++	const char *repair;
++	char dir[MAX_SYSPATH], exe[MAX_SYSPATH + 32];
++
++	if( !Q_stricmp( mode, "seen" ))
++	{
++		Cvar_DirectFullSet( &cl_h9updp_err, "", 0 );
++		return;
++	}
++	if( !Q_stricmp( mode, "cancel" ))
++	{
++		if( prep.up && !prep.leave_at )
++			H9Upd_PrepEnd( "" );
++		return;
++	}
++	if( !H9Upd_What( mode, &repair ))
++	{
++		Con_Printf( S_USAGE "h9_update <game|hd|both|repair|cancel>\n" );
++		return;
++	}
++	if( prep.up )
++		return;
++	if( !H9Upd_GameDir( dir, sizeof( dir )))
++	{
++		H9Upd_Say( "The game folder could not be found" );
++		return;
++	}
++	if( !H9Upd_Updater( dir, exe, sizeof( exe )))
++	{
++		H9Upd_Say( "The updater (" H9UPD_EXE ") is not in the game folder: download it from havoc9.org" );
++		Con_Printf( "H9 UPDATE: neither %s%c%s nor %s is there\n", dir, H9UPD_SEP, H9UPD_MANAGED, exe );
++		return;
++	}
++	if( Cmd_Exists( "menu_h9updating" ) && H9Upd_PrepStart( mode ))
++		return;
++	if( !H9Upd_Launch( mode, false ))
++		H9Upd_Say( "The updater could not be started" );
+ }
+ 
+ // a setting that says no: "key = 0" (or no, off, false) in an ini file of the game folder, in [section] or, with none, anywhere
+@@ -1096,7 +1483,35 @@ void CL_H9Upd_Frame( void )
+ {
+ #if !XASH_EMSCRIPTEN
+ 	H9Upd_PollFileCheck();
+-	H9Upd_Play();
++	H9Upd_PrepFrame();
++	if( !prep.up )
++		H9Upd_Play();
++#endif
++}
++
++/*
++==============
++CL_H9Upd_Shutdown
++
++the game ends: a download for its update screen does too, and goes on from there the next time
++==============
++*/
++void CL_H9Upd_Shutdown( void )
++{
++#if !XASH_EMSCRIPTEN
++#if XASH_WIN32
++	if( prep.proc )
++	{
++		TerminateProcess( prep.proc, 1 );
++		CloseHandle( prep.proc );
++		prep.proc = NULL;
++	}
++#else
++	if( prep.pid > 0 )
++		kill( prep.pid, SIGTERM );
++	prep.pid = 0;
++#endif
++	prep.up = false;
+ #endif
+ }
+ 
+@@ -1116,11 +1531,18 @@ void CL_H9Upd_Init( void )
+ 	Cvar_RegisterVariable( &cl_h9upd_msgn );
+ 	Cvar_RegisterVariable( &cl_h9upd_info );
+ 	Cvar_RegisterVariable( &cl_h9upd_new );
++	Cvar_RegisterVariable( &cl_h9updp );
++	Cvar_RegisterVariable( &cl_h9updp_title );
++	Cvar_RegisterVariable( &cl_h9updp_stage );
++	Cvar_RegisterVariable( &cl_h9updp_line );
++	Cvar_RegisterVariable( &cl_h9updp_bar );
++	Cvar_RegisterVariable( &cl_h9updp_log );
++	Cvar_RegisterVariable( &cl_h9updp_err );
+ 	Cvar_DirectFullSet( &cl_h9upd_have, H9_Release(), 0 );
+ 	Cvar_RegisterVariable( &cl_h9hd );
+ 	H9Upd_HdOffer();
+ 	Cmd_AddRestrictedCommand( "h9_hdoffer", H9Upd_HdOffer_f, "H9: h9_hdoffer <yes|never|shown|show>: the main menu's offer of the HD textures: install them, never offer them again (needs_hd.ini), shown in this run, show it now" );
+ 	Cmd_AddRestrictedCommand( "h9_update_check", H9Upd_Check_f, "H9: h9_update_check [open]: ask havoc9.org which build it publishes, for the main menu's Update Game (the menu runs it; only a linked game asks)" );
+-	Cmd_AddRestrictedCommand( "h9_update", H9Upd_Run_f, "H9: h9_update <game|hd|both|repair>: close the game and update it with the game folder's updater (updater\\h9xash-update.exe, else H9XASH-Updater.exe), which starts it again" );
++	Cmd_AddRestrictedCommand( "h9_update", H9Upd_Run_f, "H9: h9_update <game|hd|both|repair>: download the update on a screen of the game, then close it, put the files in and start it again, with the game folder's updater (updater\\h9xash-update.exe, else H9XASH-Updater.exe in its own window); h9_update cancel ends the download" );
+ #endif
+ }
+diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
+--- a/engine/client/cl_main.c
++++ b/engine/client/cl_main.c
+@@ -4462,6 +4462,7 @@ CL_Shutdown
+ void CL_Shutdown( void )
+ {
+ 	CL_Presence_Shutdown();
++	CL_H9Upd_Shutdown();
+ 	Con_Printf( "%s()\n", __func__ );
+ 
+ 	if( host.status != HOST_CRASHED && cls.initialized )
+diff --git a/engine/client/client.h b/engine/client/client.h
+--- a/engine/client/client.h
++++ b/engine/client/client.h
+@@ -817,6 +817,7 @@ void CL_Escape_f( void );
+ void CL_H9Srv_Init( void ); // H9: the server browser's chain (cl_h9auth.c)
+ void CL_H9Upd_Init( void ); // H9: the main menu's Update Game (cl_h9update.c)
+ void CL_H9Upd_Frame( void ); // H9: the answer of its file check, as it comes
++void CL_H9Upd_Shutdown( void ); // H9: a download for its update screen ends with the game
+ qboolean CL_H9Upd_Updater( char *dir, size_t dirsize, char *exe, size_t size ); // H9: the game's folder and its updater; false: it has none
+ qboolean CL_H9Upd_ShowChecks( const char *dir ); // H9: the player wants to see the updater's window during a check (updater.ini)
+ void CL_H9Ships_Init( void ); // H9: boarding a ship of the central roleplay store (cl_h9ships.c)

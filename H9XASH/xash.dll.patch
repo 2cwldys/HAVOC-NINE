@@ -16,9 +16,10 @@ Rebuilt 2026-12-29 (evening): engine-h9-updatenow.patch: a game that is played a
 Rebuilt 2026-12-30: engine-h9-checklast.patch (the menu shows the last good file check at once), engine-h9-motdclock.patch (the welcome page has 20 seconds from when it is opened, and a stall of the game does not count), engine-h9-nrauto.patch (h9_newrenderer_mode auto, on, off). Built with waf from the whole chain in a folder of its own; the source is those patches.
 Rebuilt 2026-12-30 (later): engine-h9-samepatch.patch: h9_require_release 3, where a joiner needs exactly the game of the server, its letter and its shadow patch too (userinfo key _h9pat). Built with waf from the whole chain in a folder of its own.
 Rebuilt 2026-12-31: engine-h9-capture.patch: cl_h9_capture, a game that fills the screen is no longer black in OBS and other recording programs, with its HUD, menus and web pages. Built with waf from the whole chain in a folder of its own; no path of the PC it was built on is in it.
-Size          : 4268544 bytes
-SHA256        : 20A746D128736649CC4C5D500D242CEB872734F21E48448404B8BFA933241B7B
-MD5           : 2C471F8A637832991D749F3A6826FA43
+Rebuilt 2027-01-02: engine-h9-updatescreen.patch: an update started in the game downloads while the game runs, the updater hidden, and the menu shows how far it is; then the game closes, the files go in and it starts again. Built with waf from the whole chain in a folder of its own; no path of the PC it was built on is in it. Ship it with the menu.dll of the same build.
+Size          : 4277760 bytes
+SHA256        : 01036CB444C5F4E3677A68906EE1F4118CFA4CBBCD83CEF6B0E78B4B4A9FCAA2
+MD5           : 6D745B93882BD754EF67178F09C760D1
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus uncommitted changes in engine/server (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.

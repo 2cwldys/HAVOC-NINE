@@ -276,3 +276,6 @@ Built:    branch h9 at e8d773ea, Wed 12/30/2026 05:35:14.00 (xash.dll)
           engine-h9-samepatch.patch
 Built:    branch h9 at e8d773ea, Thu 12/31/2026 01:51:00.00 (xash.dll)
           engine-h9-capture.patch
+Built:    branch h9 at e8d773ea, Sat 01/02/2027 02:39:00.00 (xash.dll, menu.dll)
+          engine-h9-updatescreen.patch, mainui-h9-updatescreen.patch
+          and mainui-h9-logoingame.patch

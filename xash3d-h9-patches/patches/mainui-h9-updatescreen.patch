@@ -1,0 +1,301 @@
+diff --git a/menus/H9Updating.cpp b/menus/H9Updating.cpp
+new file mode 100644
+--- /dev/null
++++ b/menus/H9Updating.cpp
+@@ -0,0 +1,284 @@
++/*
++H9Updating.cpp - H9: the update, seen in the game
++Copyright (C) 2027 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++
++h9_update (the main menu's Update Game, its repair, the HD textures, the question during play) downloads while the game runs, with
++the updater hidden, and this screen shows it as the join screen shows a join (ConnectionProgress.cpp): the menu's background or its
++video, full screen, and a panel with what is updated, what happens, the bar with the light that runs along it, the megabytes, the files
++and the time left, and the last lines of what was done: the build that was found, the files compared, each file by name. Then the game closes, the hidden updater puts the files in, and the game starts again. CANCEL or ESC ends the
++download; the next one goes on from there. The engine (cl_h9update.c, THE UPDATE ON A SCREEN OF THE GAME) keeps it all in read-only
++cvars (_h9updp, _h9updp_title, _h9updp_stage, _h9updp_line, _h9updp_bar, _h9updp_log, _h9updp_err) and runs menu_h9updating every second while it is on,
++and once at its end: the command brings the screen up, takes it down, and shows why an update ended, with OK.
++*/
++#include "extdll_menu.h"
++#include "BaseMenu.h"
++#include "Utils.h"
++
++#include "ItemsHolder.h"
++#include "ProgressBar.h"
++#include "PicButton.h"
++#include "Action.h"
++
++#define ART_PLAIN "gfx/shell/conback.tga" // as the join screen: in place of a menu background that is one plain colour
++#define UPD_W 640
++#define UPD_H 346
++#define LOG_Y 154
++#define LOG_ROWS 6 // as many as the updater keeps
++#define LOG_ROW 20
++
++class CMenuH9Updating : public CMenuBaseWindow
++{
++public:
++	CMenuH9Updating() : CMenuBaseWindow( "H9Updating" ), m_over( false )
++	{
++		sTitle[0] = sStage[0] = sLine[0] = '\0';
++	}
++
++	void Update();
++	void Draw() override;
++	bool DrawAnimation() override { return true; }
++	bool KeyDown( int key ) override;
++
++private:
++	void _Init() override;
++	void _VidInit() override;
++	void Cancel() { EngFuncs::ClientCmd( false, "h9_update cancel\n" ); }
++	void Refresh();
++	void Close();
++	void DrawRunningLight();
++	void DrawLog();
++
++	CMenuBackgroundBitmap fullBackground; // no parent: the whole screen
++	CMenuBackgroundBitmap panel;
++	CMenuAction title;
++	CMenuAction stage;
++	CMenuAction line;
++	CMenuProgressBar bar;
++	CMenuPicButton cancelButton;
++	char sTitle[128];
++	char sStage[128];
++	char sLine[160];
++	bool m_over; // it came up over the game, with no menu there
++};
++
++bool CMenuH9Updating::KeyDown( int key )
++{
++	if( UI::Key::IsEscape( key ))
++	{
++		PlayLocalSound( uiStatic.sounds[SND_OUT] );
++		Cancel();
++		return true;
++	}
++	return CMenuItemsHolder::KeyDown( key );
++}
++
++void CMenuH9Updating::_Init( void )
++{
++	iFlags |= QMF_DIALOG;
++
++	panel.bForceColor = true;
++	panel.colorBase = uiPromptBgColor;
++	panel.bDrawStroke = true;
++	panel.colorStroke = uiInputFgColor;
++
++	title.iFlags = QMF_INACTIVE|QMF_DROPSHADOW;
++	title.eTextAlignment = QM_CENTER;
++	title.colorBase = uiPromptFocusColor;
++	title.szName = sTitle;
++
++	stage.iFlags = QMF_INACTIVE;
++	stage.eTextAlignment = QM_CENTER;
++	stage.szName = sStage;
++
++	line.iFlags = QMF_INACTIVE;
++	line.eTextAlignment = QM_CENTER;
++	line.szName = sLine;
++
++	bar.LinkCvar( "_h9updp_bar", 0.0f, 100.0f );
++
++	cancelButton.SetPicture( PC_CANCEL );
++	cancelButton.szName = L( "GameUI_Cancel" );
++	cancelButton.onReleased = VoidCb( &CMenuH9Updating::Cancel );
++	cancelButton.bEnableTransitions = false;
++	cancelButton.eTextAlignment = QM_CENTER;
++
++	AddItem( panel );
++	AddItem( title );
++	AddItem( stage );
++	AddItem( bar );
++	AddItem( line );
++	AddItem( cancelButton );
++}
++
++void CMenuH9Updating::_VidInit( void )
++{
++	SetRect( ( uiStatic.width - UPD_W ) / 2, ( 768 - UPD_H ) / 2, UPD_W, UPD_H );
++	pos.x += uiStatic.xOffset;
++	pos.y += uiStatic.yOffset;
++
++	fullBackground.VidInit();
++
++	title.SetCharSize( QM_DEFAULTFONT );
++	title.SetRect( 0, 18, UPD_W, 30 );
++
++	stage.SetCharSize( QM_SMALLFONT );
++	stage.SetRect( 0, 62, UPD_W, 20 );
++
++	bar.SetRect( 20, 92, UPD_W - 40, 20 );
++
++	line.SetCharSize( QM_SMALLFONT );
++	line.SetRect( 0, 122, UPD_W, 20 );
++
++	cancelButton.SetRect( ( UPD_W - UI_BUTTONS_WIDTH / 2 ) / 2 - 7, UPD_H - 50, UI_BUTTONS_WIDTH / 2, UI_BUTTONS_HEIGHT );
++
++	CalcPosition();
++	CalcSizes();
++}
++
++void CMenuH9Updating::Refresh( void )
++{
++	Q_strncpy( sTitle, EngFuncs::GetCvarString( "_h9updp_title" ), sizeof( sTitle ));
++	Q_strncpy( sStage, EngFuncs::GetCvarString( "_h9updp_stage" ), sizeof( sStage ));
++	Q_strncpy( sLine, EngFuncs::GetCvarString( "_h9updp_line" ), sizeof( sLine ));
++}
++
++// menu_h9updating: what the engine's cvars say now
++void CMenuH9Updating::Update( void )
++{
++	if( EngFuncs::GetCvarFloat( "_h9updp" ))
++	{
++		if( EngFuncs::GetCvarFloat( "_h9join" ))
++			return; // a join has the screen; this one comes back after it
++		Refresh();
++		if( IsVisible() && UI_IsVisible() && uiStatic.menu.Current() == this )
++			return;
++		if( !UI_IsVisible( ))
++		{
++			m_over = CL_IsActive();
++			if( !m_over )
++				UI_Main_Menu();
++			Show();
++			UI_SetActiveMenu( true );
++		}
++		else Show();
++		return;
++	}
++
++	char why[320];
++
++	Q_strncpy( why, EngFuncs::GetCvarString( "_h9updp_err" ), sizeof( why ));
++	if( IsVisible( ))
++		Close();
++	if( why[0] )
++	{
++		EngFuncs::ClientCmd( false, "h9_update seen\n" );
++		UI_ShowMessageBox( why );
++	}
++}
++
++// the menu's own screens again, or the game it stood over
++void CMenuH9Updating::Close( void )
++{
++	Hide();
++	if( m_over )
++	{
++		m_over = false;
++		UI_SetActiveMenu( false );
++		if( !CL_IsActive( ))
++			UI_SetActiveMenu( true );
++	}
++}
++
++// as the join screen's: a stage that takes long never looks like a game that hangs
++void CMenuH9Updating::DrawRunningLight( void )
++{
++	const Point p = bar.GetRenderPosition();
++	const Size s = bar.GetRenderSize();
++	const int done = (int)( s.w * bound( 0.0f, EngFuncs::GetCvarFloat( "_h9updp_bar" ) / 100.0f, 1.0f ));
++	const int steps = 16;
++	const int step = Q_max( 1, s.w / 96 );
++	const int width = steps * step;
++	const int left = (int)(( uiStatic.realTime % 1800 ) / 1800.0f * ( s.w + width )) - width;
++
++	for( int i = 0; i < steps; i++ )
++	{
++		const int x = left + i * step;
++
++		if( x < 1 || x + step > s.w - 1 )
++			continue;
++
++		const int strength = i < steps / 2 ? i + 1 : steps - i;
++		UI_FillRect( p.x + x, p.y + 1, step, s.h - 2, PackRGBA( 255, 255, 255, strength * ( x < done ? 14 : 5 )));
++	}
++}
++
++// what was done, a line each, from the left and the newest last and brightest: older ones fade as they go up
++void CMenuH9Updating::DrawLog( void )
++{
++	char text[6 * 128 + 8];
++	char *row[LOG_ROWS];
++	int rows = 0;
++
++	Q_strncpy( text, EngFuncs::GetCvarString( "_h9updp_log" ), sizeof( text ));
++	for( char *p = text; *p && rows < LOG_ROWS; )
++	{
++		char *end = strchr( p, '\n' );
++		if( end )
++			*end = '\0';
++		row[rows++] = p;
++		if( !end )
++			break;
++		p = end + 1;
++	}
++
++	const float k = uiStatic.scaleY;
++	const Point p = bar.GetRenderPosition();
++	const Size s = bar.GetRenderSize();
++	const int top = p.y + (int)(( LOG_Y - 92 ) * k ), high = (int)( LOG_ROW * k );
++
++	UI_FillRect( p.x, top - (int)( 4 * k ), s.w, high * LOG_ROWS + (int)( 14 * k ), PackRGBA( 0, 0, 0, 90 ));
++	for( int i = 0; i < rows; i++ )
++	{
++		const int age = rows - 1 - i;
++		UI_DrawString( uiStatic.hSmallFont, p.x + (int)( 10 * k ), top + i * high, s.w - (int)( 20 * k ), high, row[i],
++			PackRGBA( 255, 255, 255, age ? Q_max( 90, 200 - age * 25 ) : 255 ), (int)( UI_SMALL_CHAR_HEIGHT * k ), QM_LEFT, ETF_NO_WRAP );
++	}
++}
++
++void CMenuH9Updating::Draw( void )
++{
++	if( !EngFuncs::GetCvarFloat( "_h9updp" ))
++	{
++		Close();
++		return;
++	}
++	Refresh();
++	if( CMenuBackgroundBitmap::HasPicture( ))
++		fullBackground.Draw();
++	else
++	{
++		UI_FillRect( 0, 0, ScreenWidth, ScreenHeight, uiColorBlack );
++		UI_DrawPic( 0, 0, ScreenWidth, ScreenHeight, uiColorWhite, ART_PLAIN );
++	}
++	CMenuBaseWindow::Draw();
++	DrawRunningLight();
++	DrawLog();
++}
++
++static void UI_H9Updating_f()
++{
++	static CMenuH9Updating screen;
++	screen.Update();
++}
++
++ADD_COMMAND( menu_h9updating, UI_H9Updating_f );
+diff --git a/menus/Main.cpp b/menus/Main.cpp
+--- a/menus/Main.cpp
++++ b/menus/Main.cpp
+@@ -246,7 +246,7 @@ public:
+ 
+ 	void _Init() override
+ 	{
+-		SetMessage( L( "UPDATE HAVOC 9\n\nThe game closes, H9XASH-Updater brings it up to date, and the game starts again.\nWhat should it update?" ));
++		SetMessage( L( "UPDATE HAVOC 9\n\nIt downloads here, on a screen of the game. Then the game closes for a moment and starts again.\nWhat should it update?" ));
+ 		SetPositiveButton( L( "Update the game" ), PC_OK );
+ 		SetNegativeButton( L( "Cancel" ), PC_CANCEL );
+ 		onPositive.SetCommand( false, "h9_update game\n" );

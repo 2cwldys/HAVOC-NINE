@@ -196,6 +196,13 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `_h9upd_msg` | (empty) | H9: why the last h9_update could not start, empty for none (set by the engine, cl_h9update.c) | `engine-h9-update.patch` |
 | `_h9upd_msgn` | `0` | H9: how many times h9_update could not start, for the menu (set by the engine, cl_h9update.c) | `engine-h9-update.patch` |
 | `_h9upd_new` | (empty) | H9: the update that came out while this game runs, for the menu's question (set by the engine, cl_h9update.c) | `engine-h9-updatenow.patch` |
+| `_h9updp` | `0` | H9: 1 while the update screen is up (set by the engine, cl_h9update.c) | `engine-h9-updatescreen.patch` |
+| `_h9updp_bar` | `0` | H9: the update screen's bar, 0 to 100 (set by the engine, cl_h9update.c) | `engine-h9-updatescreen.patch` |
+| `_h9updp_err` | (empty) | H9: why the update ended, for the menu's box (set by the engine, cl_h9update.c) | `engine-h9-updatescreen.patch` |
+| `_h9updp_line` | (empty) | H9: the update screen's megabytes, files and time left (set by the engine, cl_h9update.c) | `engine-h9-updatescreen.patch` |
+| `_h9updp_log` | (empty) | H9: the last lines of what the update did, the newest last (set by the engine, cl_h9update.c) | `engine-h9-updatescreen.patch` |
+| `_h9updp_stage` | (empty) | H9: what the update screen says happens (set by the engine, cl_h9update.c) | `engine-h9-updatescreen.patch` |
+| `_h9updp_title` | (empty) | H9: what the update screen updates (set by the engine, cl_h9update.c) | `engine-h9-updatescreen.patch` |
 | `h9_newrenderer_fit` | `0` | what h9_newrenderer_mode auto does on this PC, and why (1 the new renderer, 0 the old; read-only) | `engine-h9-nrauto.patch` |
 
 ## Part 2: the module (the mod's own libraries)

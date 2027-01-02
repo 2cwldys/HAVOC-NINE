@@ -17,9 +17,10 @@ Rebuilt 2026-12-26: mainui-h9-menurepair.patch: Up to Date and Ahead of Update c
 Rebuilt 2026-12-29: mainui-h9-alwayswalk.patch: Adv. Controls has the box Always walk under Raw input (cl_h9_alwayswalk, off as shipped); its header and rows stand a row higher. Built with waf from the whole chain in a folder of its own; the source is those patches.
 Rebuilt 2026-12-29 (evening): mainui-h9-updatenow.patch: the question whether to update now, when an update came out during play (menu_h9updatenow). Built with waf from the whole chain in a folder of its own; the source is those patches. Ship it with the xash.dll of the same build.
 Rebuilt 2026-12-30: mainui-h9-hdbox.patch (the HD textures question and Update Game show their own words on the buttons), mainui-h9-nrauto.patch (New renderer: Auto, On, Off in the video options). Built with waf from the whole chain in a folder of its own; the source is those patches.
-Size          : 1409536 bytes
-SHA256        : 932AA4400A6880B260357152ECE412C246BD95ED9AFEF6AC1A0D18C6CB696406
-MD5           : D990985C937C856A9950029DEE83051C
+Rebuilt 2027-01-02: mainui-h9-updatescreen.patch: the screen an update shows itself on (menu_h9updating): what it downloads, the time left, CANCEL, and a box with what went wrong; mainui-h9-logoingame.patch: the helmet and the name also in the menu over a running game, without the smoke. Built with waf from the whole chain in a folder of its own; no path of the PC it was built on is in it. Ship it with the xash.dll of the same build.
+Size          : 1414144 bytes
+SHA256        : A15DB2B34E0D7D0C7F964F6C9714218466ED3B0D8524B3A61F1FB5F7A3CB2A6E
+MD5           : 5729A30CC73C6DDAC66E924A5830B376
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e. Below is the whole
 source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
