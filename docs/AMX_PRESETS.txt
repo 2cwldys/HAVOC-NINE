@@ -86,6 +86,9 @@
  ";". Loops so you can toggle several in one visit. The first write in a
  visit backs up plugins.ini the same way a preset swap would.
 
+ An update of the game replaces plugins.ini. What should stay, your own plugins and
+ those you never want, goes in plugins-custom.ini (docs\SERVER_CUSTOM.txt).
+
  A disabled line in plugins.ini looks like ";name.amxx" (semicolon directly
  against the filename). A commented-out SECTION HEADER looks like
  "; Admin Base - ..." (semicolon, then a space, then prose) and is never

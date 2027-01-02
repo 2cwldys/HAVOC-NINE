@@ -35,7 +35,7 @@ import h9mods
 import h9tls
 from h9color import paint
 
-VERSION = '1.2.0'
+VERSION = '1.3.0'
 WEB_URL = 'https://havoc9.org/files/'
 REPO_URL = 'https://github.com/2cwldys/HAVOC-NINE.git'
 BRANCH = 'main'
@@ -70,7 +70,7 @@ class UpdaterError(Exception):
 SKIP_DIR_NAMES = ['logs', 'save', 'screenshots', 'scrshots', 'ts_downloads', 'ts_mods', 'downloads',
                   '.fontcache', 'userconfig.d', '__pycache__', '.venv', 'venv', '.git', 'node_modules',
                   'drive_c', 'dosdevices', STATE_DIR]
-SKIP_DIR_PATHS = ['presets\\backup', 'ts\\addons\\amxmodx\\data\\vault', 'ts\\addons\\amxmodx\\data\\sqlite3', 'webview2\\data',
+SKIP_DIR_PATHS = ['presets\\backup', 'ts\\addons\\amxmodx\\configs\\custom', 'ts\\addons\\amxmodx\\plugins\\custom', 'ts\\addons\\amxmodx\\data\\vault', 'ts\\addons\\amxmodx\\data\\sqlite3', 'webview2\\data',
                   'webview2\\runtime']
 RECREATE_DIRS = ['ts\\addons\\amxmodx\\data\\vault', 'ts\\addons\\amxmodx\\data\\sqlite3', 'ts\\addons\\amxmodx\\logs']
 SKIP_NAMES = ['console_history.txt', 'history_servers.lst', 'favorite_servers.lst', 'xashcomm.lst',
@@ -531,6 +531,7 @@ class Source:
     the manifest, and fetches only the files an update needs."""
     kind = ''
     root = None
+    known = {}  # the settings files H9 shipped before (publish_files.py, known_configs); only the web release says
 
     def stage_script(self):
         return None
@@ -808,6 +809,7 @@ class WebSource(Source):
     are downloaded, each checked against its SHA-256; a download cut short resumes where it
     stopped."""
     kind = 'web'
+    on_fetch = None  # told (bytes done, bytes in all, file, files) as a download goes on (run_prepare)
 
     def __init__(self, cache, url, name='web'):
         # `name` keeps two of these apart in the cache: the client under web/, the optional
@@ -861,6 +863,7 @@ class WebSource(Source):
                 raise UpdaterError('%smanifest.json is not a manifest (not JSON)' % self.url)
             how = 'downloaded'
         self.manifest = self._checked(manifest)
+        self.known = manifest['known'] if isinstance(manifest.get('known'), dict) else {}
         if how == 'downloaded':
             save_json(saved_path, manifest)
             save_json(meta_path, meta)
@@ -922,6 +925,8 @@ class WebSource(Source):
         for k, (sha, size) in enumerate(todo, 1):
             def tick(n, k=k):
                 done[0] += n
+                if self.on_fetch:
+                    self.on_fetch(done[0], total, k, len(todo))
                 if prog:
                     pct = (done[0] * 100 // total) if total else 100
                     prog.update('%s %3d%%  %d of %d files, %s of %s'
@@ -1002,6 +1007,127 @@ class WebSource(Source):
 SEEDS = ['networking.ini', 'terms_seen.ini', 'ts\\tempdecal.wad']
 
 
+# ---- a server's settings ------------------------------------------------------------------------
+# A settings file somebody edited is theirs: an update leaves it as it is and removes none. The lists of what the server loads
+# are the exception: a new mode is a new line in them. They are always the release's, and what the host had changed in one goes
+# on: plugins he added and plugins he switched off into plugins-custom.ini beside it, which AMX Mod X reads after plugins.ini
+# and no update ships; for Metamod and the modules, which read one list only, back into the new list. The file as it was stays
+# in .h9xash-updater\your-configs. docs\SERVER_CUSTOM.txt.
+
+CONFIG_FILES = re.compile(r'^(ts/addons/amxmodx/configs/.+\.(cfg|ini)|ts/(server|listenserver|game|autoexec|userconfig)\.cfg'
+                          r'|ts/(mapcycle|motd)\.txt|(ts/addons/)?rcbot/[^/]+\.ini|ts/addons/(hookmod|entmod)/[^/]+\.(txt|cfg|ini)'
+                          r'|h9xash_server(_debug)?\.(bat|sh))$')
+LIST_FILES = {'ts/addons/amxmodx/configs/plugins.ini': 'plugins', 'ts/addons/amxmodx/configs/arp-legacy/plugins.ini': 'plugins',
+              'ts/addons/amxmodx/configs/modules.ini': 'modules', 'ts/addons/metamod/plugins.ini': 'metamod'}
+CUSTOM_LIST = 'plugins-custom.ini'
+YOURS_DIR = 'your-configs'
+_LIST_LINE = {'plugins': re.compile(r'([A-Za-z0-9][\w./\\-]*\.amxx)(?:\s+(\w+))?\s*$', re.I),
+              'modules': re.compile(r'([A-Za-z0-9][\w.-]*)()\s*$'),
+              'metamod': re.compile(r'((?:win32|linux|linux_i[3-6]86)\s+[\w./\\-]+\.(?:dll|so))\b()', re.I)}
+
+
+def slashes(rel):
+    return rel.replace('\\', '/').lower()
+
+
+def config_kind(rel):
+    """'plugins', 'modules' or 'metamod' for a list of what the server loads, 'own' for a settings file, else ''."""
+    low = slashes(rel)
+    return LIST_FILES.get(low) or ('own' if CONFIG_FILES.match(low) else '')
+
+
+def text_hash(data):
+    """A settings file's hash whatever its line ends and the spaces at the ends of its lines: the manifest's "known" holds those
+    of every version H9 ever shipped, so one from an old ZIP is not taken for one the host edited."""
+    lines = [line.rstrip() for line in data.replace(b'\r', b'').split(b'\n')]
+    return hashlib.sha256(b'\n'.join(lines).rstrip()).hexdigest()[:16]
+
+
+def parse_list(text, kind):
+    """(on, off) of a list: {name: line} of what it loads, and {name} of what stands in it behind a ; or as "disabled"."""
+    on, off = {}, set()
+    for raw in text.split('\n'):
+        line = raw.strip()
+        commented = line.startswith(';')
+        body = line.lstrip('; \t').split(';')[0].strip()
+        m = _LIST_LINE[kind].match(body)
+        if not m:
+            continue
+        name = ' '.join(slashes(m.group(1)).split())
+        if commented or (m.group(2) or '').lower() == 'disabled':
+            off.add(name)
+        else:
+            on.setdefault(name, body)
+    return on, off - set(on)
+
+
+def read_text(path):
+    try:
+        with open(xp(path), 'rb') as f:
+            return f.read().decode('latin-1').replace('\r\n', '\n')
+    except FileNotFoundError:
+        return None
+
+
+def write_text(path, text):
+    os.makedirs(xp(os.path.dirname(path)), exist_ok=True)
+    with open(xp(path + '.h9new'), 'wb') as f:
+        f.write(text.replace('\n', '\r\n' if os.name == 'nt' else '\n').encode('latin-1'))
+    os.replace(xp(path + '.h9new'), xp(path))
+
+
+def carry_lists(plan, release, install, stage, state_dir, state, known):
+    """Before the lists the host had changed are replaced: a copy of each, and his changes carried over."""
+    keep_dir = os.path.join(state_dir, YOURS_DIR, time.strftime('%Y%m%d-%H%M%S'))
+    for rel in plan.lists:
+        kind = config_kind(rel)
+        mine, staged = read_text(os.path.join(install, rel)), os.path.join(stage, rel)
+        new = read_text(staged)
+        copy = os.path.join(keep_dir, rel)
+        os.makedirs(xp(os.path.dirname(copy)), exist_ok=True)
+        shutil.copy2(xp(os.path.join(install, rel)), xp(copy))
+        shipped = (known.get('lists') or {}).get(slashes(rel))
+        on, off = parse_list(mine, kind)
+        new_on, _new_off = parse_list(new, kind)
+
+        def ours(name):
+            # on in a list H9 shipped once, and no longer: dropped by H9, not added by the host
+            if shipped:
+                return name in shipped.get('on', ())
+            key = 'ts\\addons\\amxmodx\\plugins\\' + name.replace('/', '\\')
+            return kind == 'plugins' and (key in release or key in state.files)
+
+        added = [line for name, line in on.items() if name not in new_on and not ours(name)]
+        # off in the host's and on in the new one: the host's doing, unless H9 shipped it switched off once
+        sure = shipped or rel.lower() in state.files
+        stopped = [name for name in sorted(off) if sure and name in new_on and name not in (shipped or {}).get('off', ())]
+        LOG.say('  %s: the new list is in; yours is kept in %s' % (rel, copy))
+        if kind == 'plugins':
+            custom = os.path.join(install, os.path.dirname(rel), CUSTOM_LIST)
+            have = read_text(custom)
+            named = set().union(*parse_list(have or '', kind))
+            lines = [line for line in added if ' '.join(slashes(line.split()[0]).split()) not in named]
+            lines += ['%s disabled' % new_on[name].split()[0] for name in stopped if name not in named]
+            if lines:
+                head = '; plugins-custom.ini -- this server\'s own plugins. No update touches this file (docs\\SERVER_CUSTOM.txt).\n'
+                text = head if have is None else have + ('' if have.endswith('\n') or not have else '\n')
+                text += '\n; taken over from your own plugins.ini by the update of %s\n' % time.strftime('%Y-%m-%d')
+                write_text(custom, text + '\n'.join(lines) + '\n')
+        else:
+            lines = added + ['%s (off)' % name for name in stopped]
+            if lines:
+                out = []
+                for line in new.rstrip('\n').split('\n'):
+                    at = parse_list(line, kind)[0]
+                    out.append(';' + line if at and next(iter(at)) in stopped else line)
+                if added:
+                    out += ['', '; this server\'s own, kept by the updater'] + added
+                write_text(staged, '\n'.join(out) + '\n')
+                plan.mine[rel.lower()] = [rel, -1, 0, release[rel.lower()][2]]
+        for line in lines:
+            LOG.say('    yours, kept: ' + line)
+
+
 # ---- manifests ---------------------------------------------------------------------------------
 
 def scan_release(root, rules, hash_cache):
@@ -1070,6 +1196,8 @@ class Plan:
         self.add, self.replace, self.remove = [], [], []
         self.kept_changed, self.overwritten_changed = [], []
         self.same = 0
+        self.lists = []  # those of replace that are lists the host had changed (carry_lists)
+        self.mine = {}   # settings files that are not the release's: what installed.json says of them, {key: [rel, -1, 0, sha256]}
 
     def empty(self):
         return not (self.add or self.replace or self.remove)
@@ -1090,9 +1218,18 @@ def current_sha(path, size, owned):
     return sha256_file(path)
 
 
-def make_plan(release, install, state, rules, full=False):
+def host_edited(path, rel, owned, known):
+    """Whether somebody changed this settings file: it is neither what the updater put there nor any version H9 shipped."""
+    if owned and sha256_file(path) == owned[3]:
+        return False
+    with open(xp(path), 'rb') as f:
+        return text_hash(f.read()) not in ((known.get('configs') or {}).get(slashes(rel)) or ())
+
+
+def make_plan(release, install, state, rules, full=False, known=None):
     """What differs between the folder and the release. full (--repair): every file is read, also one whose size and
-    time still match what installed.json recorded, so one damaged without a new time is found."""
+    time still match what installed.json recorded, so one damaged without a new time is found. A settings file the host
+    edited stays his; known: the versions H9 shipped (the manifest's)."""
     plan = Plan()
     prog = Progress('comparing with your install')
     n = 0
@@ -1108,11 +1245,20 @@ def make_plan(release, install, state, rules, full=False):
         if cur == sha:
             plan.same += 1
             continue
+        kind = config_kind(rel)
+        if kind and host_edited(target, rel, owned, known or {}):
+            if kind == 'own' or (owned and owned[3] == sha and not full):
+                # the version it was made from stays on record, so it counts as edited at the next update too
+                plan.mine[key] = [rel, -1, 0, owned[3] if owned else '']
+                continue
+            plan.lists.append(rel)
+            plan.replace.append((rel, size, sha))
+            continue
         plan.replace.append((rel, size, sha))
         if owned and cur != owned[3]:
             plan.overwritten_changed.append(rel)
     for key, owned in sorted(state.files.items()):
-        if key in release or rules.skip_reason(owned[0]):
+        if key in release or rules.skip_reason(owned[0]) or config_kind(owned[0]):
             continue
         target = os.path.join(install, owned[0])
         if not os.path.isfile(xp(target)):
@@ -1219,11 +1365,12 @@ def stage_files(plan, source, stage):
     prog.done('%d files, %s, all match the release' % (len(items), mb(total)), 'ok')
 
 
-def apply_plan(plan, source, install, state_dir, state, release, source_info):
+def apply_plan(plan, source, install, state_dir, state, release, source_info, known=None):
     stage = os.path.join(state_dir, 'stage')
     rmtree(stage)
     stage_files(plan, source, stage)
     refuse_if_running(install)
+    carry_lists(plan, release, install, stage, state_dir, state, known or {})
 
     rb, journal, backups, prev = _journal_paths(state_dir)
     rmtree(rb)
@@ -1271,7 +1418,7 @@ def apply_plan(plan, source, install, state_dir, state, release, source_info):
             n += 1
             prog.update('%d of %d' % (n, steps))
         prog.done('%d changes made' % steps)
-        state.save(source_info, installed_files(release, install))
+        state.save(source_info, installed_files(release, install, plan.mine))
         record({'done': True, 'finished': time.strftime('%Y-%m-%d %H:%M:%S')})
         os.fsync(jf.fileno())
         jf.close()
@@ -1290,10 +1437,13 @@ def apply_plan(plan, source, install, state_dir, state, release, source_info):
         rmtree(stage)
 
 
-def installed_files(release, install):
-    """installed.json's file list: each release file as it now is in the install."""
+def installed_files(release, install, mine=()):
+    """installed.json's file list: each release file as it now is in the install, and the host's own settings files as plan.mine says."""
     files = {}
     for key, (rel, _size, sha) in release.items():
+        if key in mine:
+            files[key] = mine[key]
+            continue
         st = os.stat(xp(os.path.join(install, rel)))
         files[key] = [rel, st.st_size, st.st_mtime_ns, sha]
     return files
@@ -1570,7 +1720,7 @@ def run_update(args, install, cache, state_dir, interactive):
     LOG.say('Release: %s, %d files' % (source.describe(), len(release)))
 
     state = State(state_dir)
-    plan = make_plan(release, install, state, rules, args.repair)
+    plan = make_plan(release, install, state, rules, args.repair, source.known)
     fresh = not state.exists and plan.same == 0 and not plan.replace
     LOG.say()
     LOG.say('  new files      %5d  (%s)' % (len(plan.add), mb(sum(x[1] for x in plan.add))))
@@ -1580,6 +1730,12 @@ def run_update(args, install, cache, state_dir, interactive):
     for word, items in (('new', plan.add), ('changed', plan.replace), ('removed', plan.remove)):
         for rel, _size, _sha in items:
             LOG.note('  %s %s' % (word, rel))
+    if plan.mine:
+        LOG.say('  your settings  %5d  (edited here, so they stay as they are)' % len(plan.mine))
+        for rel, _size, _time, _sha in plan.mine.values():
+            LOG.note('  edited here, kept: ' + rel)
+    for rel in plan.lists:
+        LOG.say('  %s was edited here: it is updated, and what you added or switched off is carried over' % rel)
     if plan.overwritten_changed:
         LOG.say('  %d of the changed files were edited in this folder since the last update; the update '
                 'replaces them (the old copies stay in the rollback).' % len(plan.overwritten_changed), 'warn')
@@ -1596,7 +1752,7 @@ def run_update(args, install, cache, state_dir, interactive):
         if args.check:
             return 0
         if not state.exists or state.source != source.info:
-            state.save(source.info, installed_files(release, install))
+            state.save(source.info, installed_files(release, install, plan.mine))
         seed_and_dirs(source, install)
         source.finish()
         return 0
@@ -1617,7 +1773,7 @@ def run_update(args, install, cache, state_dir, interactive):
             return 1
     LOG.say()
     source.fetch(plan.add + plan.replace)
-    apply_plan(plan, source, install, state_dir, state, release, source.info)
+    apply_plan(plan, source, install, state_dir, state, release, source.info, source.known)
     seed_and_dirs(source, install)
     source.finish()
     LOG.say()
@@ -1907,6 +2063,8 @@ def parse_args(argv):
                                                               'unless --link is given)')
     p.add_argument('--force', action='store_true', help='install into a folder that holds other files')
     p.add_argument('--no-pause', action='store_true', help='do not wait for Enter at the end')
+    p.add_argument('--silent', action='store_true',
+                   help='no window and no output: asks nothing, and what it does is in updater.log only')
     p.add_argument('--no-color', action='store_true',
                    help='plain text only (colour is used only in a console that shows it; NO_COLOR works too)')
     p.add_argument('--hd', action='store_true',
@@ -1922,6 +2080,9 @@ def parse_args(argv):
                    help='first wait until this process has ended (the game that started the update), at most 120 seconds')
     p.add_argument('--launch', action='store_true',
                    help='start the game from the folder when the update is over, whether it worked or not')
+    p.add_argument('--prepare', metavar='FILE',
+                   help='for the game\'s update screen: download what the update needs while the game runs, change nothing, and '
+                        'write how far it is to FILE')
     p.add_argument('--mods', choices=('check', 'install', 'removed'),
                    help='for the game\'s Browse Content: look at the mod release in <folder>/ts_mods/.job/package.json, or '
                         'download it too and put it in ts_mods, or look at the list of mods taken down in removed.txt '
@@ -2057,7 +2218,7 @@ def run_check_json(args, install, cache, state_dir):
         source.sync()
         release, rules = read_release(source, cache)
         state = State(state_dir)
-        plan = make_plan(release, install, state, rules)
+        plan = make_plan(release, install, state, rules, known=source.known)
         dev = bool(out.get('dev'))
         itself = {x[0] for x in plan.replace if differs_by_itself(x[0], x[2], state.files.get(x[0].lower()), dev)}
         plan.replace = [x for x in plan.replace if x[0] not in itself]
@@ -2081,6 +2242,70 @@ def run_check_json(args, install, cache, state_dir):
     return 0 if out['ok'] == '1' else 1
 
 
+def write_small_json(path, out):
+    """What the game reads: every value a string, plain ASCII, written whole under another name first."""
+    path = os.path.abspath(path)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + '.tmp', 'w', encoding='ascii') as f:
+        json.dump({k: re.sub(r'[^ -~]', '?', str(v)).replace('"', "'").replace('\\', '/')[:200] for k, v in out.items()}, f, indent=1, sort_keys=True)
+    for _ in range(20):
+        try:
+            os.replace(path + '.tmp', path)
+            return
+        except PermissionError:  # the game reads it this very moment
+            time.sleep(0.05)
+
+
+def run_prepare(args, install, cache, state_dir):
+    """--prepare FILE: the game shows an update on a screen of its own. While it runs, this downloads everything the update
+    needs into the cache and changes no file of the game; the update that follows once the game has closed finds it there. FILE
+    says how far it is: step (compare, download, ready, none, failed), what (game, hd), done and total in bytes, file and
+    files, error."""
+    last = [0.0]
+
+    def tell(step, force=True, **more):
+        if force or time.monotonic() - last[0] >= 0.2:
+            last[0] = time.monotonic()
+            write_small_json(args.prepare, dict(more, format=1, step=step))
+
+    def one(what, source, rules, release_of, folder, known):
+        tell('compare', what=what)
+        source.sync()
+        release, rules = release_of(source, rules)
+        plan = make_plan(release, install, State(folder), rules, args.repair, known(source))
+        items, size = plan.add + plan.replace, plan.copy_bytes()
+        free = shutil.disk_usage(install).free
+        if free < size * 2 + 64 * 1048576:
+            raise UpdaterError('not enough free space on the drive of the game: %s needed, %s free' % (mb(size * 2 + 64 * 1048576), mb(free)))
+        if items:
+            tell('download', what=what, done=0, total=size, file=1, files=len(items))
+            source.on_fetch = lambda done, total, k, n: tell('download', False, what=what, done=done, total=total, file=k, files=n)
+            source.fetch(items)
+        return not plan.empty()
+
+    try:
+        if args.source != 'web':
+            raise UpdaterError('--prepare is for the web source')
+        os.makedirs(state_dir, exist_ok=True)
+        LOG.attach(os.path.join(state_dir, 'updater.log'))
+        LOG.note('H9XASH-Updater %s: %s' % (VERSION, ' '.join(sys.argv[1:])))
+        os.makedirs(cache, exist_ok=True)
+        some = False
+        if not args.hd_only:
+            some = one('game', choose_source(args, cache), None, lambda s, r: read_release(s, cache), state_dir, lambda s: s.known)
+        # the pack of a linked account only: without the link, the update itself asks for it
+        if not args.no_hd and (args.hd or args.hd_only or hd_installed(state_dir)) and \
+                (not h9link.supported() or h9link.status(install)[0] == 'linked'):
+            some = one('hd', hd_source(args, cache), hd_rules(), lambda s, r: (s.release(r), r), os.path.join(state_dir, HD_STATE),
+                       lambda s: None) or some
+        tell('ready' if some else 'none')
+        return 0
+    except Exception as e:  # anything: the game says why, and nothing was changed
+        LOG.say('Stopped: %s' % e)
+        tell('failed', error=e)
+        return 1
+
+
 def run(args):
     interactive = not args.yes and sys.stdin is not None and sys.stdin.isatty()
     if args.check_json:
@@ -2090,6 +2315,10 @@ def run(args):
         args.force = True  # it changes nothing, so a developer's folder in a source checkout may be compared too ("dev")
         install, cache = choose_install_dir(args, False)
         return run_check_json(args, install, cache, os.path.join(install, STATE_DIR))
+    if args.prepare:
+        args.yes, args.launch, args.wait_pid = True, False, 0
+        install, cache = choose_install_dir(args, False)
+        return run_prepare(args, install, cache, os.path.join(install, STATE_DIR))
     if args.mods:
         args.no_pause, args.launch = True, False
         if not args.dir or args.mods != 'removed' and not (0 < args.mod <= h9mods.MAX_ID and 0 < args.mod_version <= h9mods.MAX_ID):
@@ -2168,6 +2397,7 @@ def hide_own_console():
 
 
 LAUNCH_PAUSE = 15
+RESULT_NAME = 'result.json'  # what came of an update the game started
 
 
 def main(argv=None):
@@ -2176,7 +2406,12 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     pause = not argv and getattr(sys, 'frozen', False)
     args = parse_args(argv)
-    if (args.check_json or args.mods) and not (args.dir and shows_checks(os.path.abspath(args.dir))):
+    if args.silent:
+        # what it says goes to updater.log alone; the questions have the answers --yes gives them
+        hide_own_console()
+        sys.stdout = open(os.devnull, 'w', encoding='utf-8')
+        args.yes = args.no_pause = args.no_color = True
+    elif (args.check_json or args.mods or args.prepare) and not (args.dir and shows_checks(os.path.abspath(args.dir))):
         hide_own_console()
     elif os.name == 'nt':
         try:
@@ -2185,10 +2420,11 @@ def main(argv=None):
             pass
     h9color.enable(not args.no_color)
     pause = pause and not args.no_pause
-    install_for_launch = None
+    install_for_launch, why = None, ''
     try:
         rc = run(args)
     except UpdaterError as e:
+        why = str(e)
         LOG.say()
         LOG.say('Stopped: %s' % e, 'err')
         rc = 1
@@ -2196,7 +2432,8 @@ def main(argv=None):
         LOG.say()
         LOG.say('Stopped (Ctrl+C).', 'warn')
         rc = 1
-    except Exception:
+    except Exception as e:
+        why = '%s: %s' % (type(e).__name__, e)
         LOG.say()
         LOG.say('Stopped by an unexpected error:', 'err')
         LOG.say(traceback.format_exc().rstrip())
@@ -2207,7 +2444,13 @@ def main(argv=None):
         except Exception:
             install_for_launch = None
         if install_for_launch:
-            if rc != 0:
+            # with --silent nobody saw it: the game's menu says it (cl_h9update.c)
+            if args.silent and os.path.isdir(os.path.join(install_for_launch, STATE_DIR)):
+                try:
+                    write_small_json(os.path.join(install_for_launch, STATE_DIR, RESULT_NAME), {'format': 1, 'ok': int(rc == 0), 'error': why})
+                except OSError as e:
+                    LOG.note('%s: %s' % (RESULT_NAME, e))
+            if rc != 0 and not args.silent:
                 # the reason stays on the screen a moment before the game covers it; the menu still offers the update
                 LOG.say('The game starts again in %d seconds, as it was.' % LAUNCH_PAUSE)
                 time.sleep(LAUNCH_PAUSE)

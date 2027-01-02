@@ -39,7 +39,7 @@ Options (H9XASH-Updater.exe --help lists them all):
 
   --dir <folder>     the H9XASH folder, without being asked
   --check            show what an update would change, and change nothing
-  --repair           read every file of the game in full and put back what is missing, damaged or changed; without it,
+  --repair           read every file of the game in full and put back what is missing, damaged or changed (not a settings file you edited: section 5); without it,
                      a file whose size and time did not change since the last update is taken as unchanged. The main
                      menu's Up to Date and Ahead of Update run it after a warning (h9_update repair)
   --rollback         undo the last update
@@ -53,6 +53,8 @@ Options (H9XASH-Updater.exe --help lists them all):
   --no-hd            do not ask about the HD textures and do not update them
   --hd-remove        take the HD textures back out again
   --hd-only          the HD textures alone, not the game (the game menu's Update Game: HD textures)
+  --silent           no window, no output, no question (as --yes): what it does is in .h9xash-updater\updater.log, and
+                     the exit code says whether it worked
   --wait-pid <pid>   first wait until that process has ended (the game that started the update), 120 s at most;
                      then, for at most 5 minutes more, until no program runs from the folder (a game slow to
                      close, a second copy, a server started from it), saying which it waits for
@@ -74,6 +76,13 @@ Options (H9XASH-Updater.exe --help lists them all):
                      checkout the files the release writes its own way (CHANGELOG.txt, bot_users.ini, users.ini).
                      Hidden, this and --mods: a console window of their own is hidden at once, a console the command was
                      typed in stays. updater.ini, [window] game_checks = 1, shows them (Windows; updater.ini.example).
+  --prepare FILE     for the game's update screen: while the game runs, compare and download what the update needs into the
+                     cache, and change no file of the game. FILE says how far it is, five times a second at most, every
+                     value a string: step (compare, download, ready, none, failed), what (game, hd), done and total in
+                     bytes, file and files, error. Hidden like --check-json. Exit code 0: the update that follows
+                     (--silent --wait-pid <the game> --launch) finds everything in the cache and only swaps the files.
+                     With --silent and --launch, .h9xash-updater\result.json says what came of it (ok, error), which
+                     the menu shows when the game is back
   --mods check|install  for the game's Browse Content, started hidden by it with --dir <folder> --mod <number>
                      --mod-version <number> (and --mods-in-use, --game-pid): checks the release havoc9.org described in
                      ts_mods\.job\package.json (the approval of the mod, its author's signature, the names and kinds of its
@@ -193,6 +202,13 @@ lists:
 With --source git, the release's own stage-h9xash.ps1 is read at every update too, and any rule it
 adds joins these. publish_files.py refuses to publish a stage that holds any of them.
 
+A SERVER'S SETTINGS (docs\SERVER_CUSTOM.txt). A settings file that somebody edited stays as it is, with --repair too, and none is
+removed: the .cfg and .ini files in ts\addons\amxmodx\configs, server.cfg and its like, RCBot's .ini, h9xash_server.bat. The lists
+of what a server loads (plugins.ini, modules.ini, Metamod's plugins.ini) are always the release's; what the host added to one or
+switched off in it is carried over, for plugins.ini into plugins-custom.ini, which AMX Mod X reads after it and no update touches.
+A copy of the list as it was stays in .h9xash-updater\your-configs. configs\custom and plugins\custom are the server's own folders.
+The manifest's "known" holds the hashes of every version of these files H9 shipped, by which an edited one is told from an old one.
+
 Files you add yourself, a picture in ts\logos say, are never removed: the updater removes only files
 an earlier update installed that the new release no longer has, and keeps even those when you have
 changed them since. A new install gets the seeds (section 3) only where the folder has none.
@@ -230,7 +246,7 @@ the newer files again.
 7. FILES AND DISK SPACE
 
 In the H9XASH folder, .h9xash-updater\ holds installed.json (the files the updater installed, with
-size, time and SHA-256), updater.log, the rollback, and link-asked (the first-run question was asked).
+size, time and SHA-256), updater.log, the rollback, your-configs (section 5), and link-asked (the first-run question was asked).
 stage-h9xash.ps1 leaves the folder out of packages.
 
 Beside it, <folder>-updater-cache\ (H9XASH-updater-cache) holds what each source needs. web: the last

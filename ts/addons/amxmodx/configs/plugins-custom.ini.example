@@ -1,0 +1,23 @@
+; plugins-custom.ini -- this server's own plugins
+;
+; Copy this file to plugins-custom.ini, in this same folder, and write your lines in the copy. No update of the game touches
+; plugins-custom.ini. plugins.ini beside it is the game's: updates add the new modes' plugins there, so do not edit it.
+;
+; AMX Mod X reads plugins.ini first and then this file, at every map change. One plugin a line; a line that begins with ; does
+; nothing. In the examples below, take the ; away to use one.
+
+; --- a plugin of yours: the .amxx in addons\amxmodx\plugins\
+;my_plugin.amxx
+
+; --- the same from a folder of your own, addons\amxmodx\plugins\custom\, which no update touches either (write / and not \)
+;custom/my_plugin.amxx
+
+; --- with "debug" behind it, AMX Mod X logs the line of the source where the plugin fails
+;custom/my_plugin.amxx debug
+
+; --- a plugin of the game you do not want: its name as in plugins.ini, and "disabled"
+;adminvote.amxx disabled
+
+; --- your own version in place of one of the game's: theirs off, yours on
+;imessage.amxx disabled
+;custom/my_imessage.amxx

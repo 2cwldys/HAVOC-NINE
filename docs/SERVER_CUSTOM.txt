@@ -1,0 +1,115 @@
+YOUR SERVER'S OWN PLUGINS AND SETTINGS -- what an update of HAVOC 9 leaves alone
+===============================================================================
+
+Who this is for: whoever runs a HAVOC 9 server and has plugins, admins or settings of his own.
+
+The short version
+  * Your plugins go in plugins-custom.ini, never in plugins.ini.
+  * A settings file you edited (server.cfg, users.ini, ts_matchmode.cfg and the rest) stays as you left it.
+  * plugins.ini is the game's. Every update replaces it, so that new modes work on your server too.
+
+FROM UPDATER 1.3.0 ON. "H9XASH-Updater.exe --version" says which one you have. An older one leaves plugins-custom.ini alone too, so
+section 1 works today, but it still replaces the settings files you edited: read section 5 before you update with it.
+
+Paths below are in the game folder, H9XASH. "configs" is ts\addons\amxmodx\configs.
+
+Where everything goes. You make the two custom folders yourself:
+
+  H9XASH\ts\addons\amxmodx\
+    configs\
+      plugins.ini             the game's, updated
+      plugins-custom.ini      yours, never touched: the list of your plugins
+      custom\                 yours: settings of your own plugins (.cfg, .ini)
+    plugins\
+      custom\                 yours: your .amxx files
+
+Nothing in configs\custom loads by itself: it is a safe place for the files your own plugins read. server.cfg, users.ini and the
+game's other settings do not go in a custom folder; edit them where they are (section 2).
+
+
+1. PLUGINS: plugins-custom.ini
+------------------------------
+Copy configs\plugins-custom.ini.example to configs\plugins-custom.ini (or make a new text file of that name, if the example is
+not there yet) and write in it, one plugin a line:
+
+  my_plugin.amxx                 loads ts\addons\amxmodx\plugins\my_plugin.amxx
+  custom/my_plugin.amxx          loads it from ts\addons\amxmodx\plugins\custom\ (make the folder; write / and not \)
+  custom/my_plugin.amxx debug    and logs the line of the source where it fails
+  adminvote.amxx disabled        a plugin of the game is not loaded
+  ; anything                     a comment
+
+How it is read: at every map change AMX Mod X reads plugins.ini, and then every file in configs whose name is
+plugins-<something>.ini. "disabled" counts in all of them, before any plugin is loaded. So your lines are added to the game's,
+and nothing has to be copied from plugins.ini. Change the map after an edit. amx_plugins in the server's console lists what runs.
+
+Your own version of one of the game's plugins: give it another name, and write two lines.
+
+  imessage.amxx disabled
+  custom/my_imessage.amxx
+
+Do not copy yours over the game's .amxx: an update puts the game's back.
+
+The green chain: havoc9.org compares the plugins of a server with the official list. A server with plugins that are not on it is
+not shown as official (docs\H9_PRESENCE.txt).
+
+Legacy Roleplay has the same file for its own plugins, configs\arp-legacy\plugins-custom.ini (docs\LEGACY_ROLEPLAY.txt, 7).
+
+
+2. SETTINGS
+-----------
+Edit them where they are. An update leaves a settings file you edited alone, and it removes none:
+
+  configs\*.cfg and *.ini, with the folders in it      users.ini, ts_matchmode.cfg, arp\arp.cfg, maps\...
+  ts\server.cfg, listenserver.cfg, game.cfg, autoexec.cfg, userconfig.cfg, mapcycle.txt, motd.txt
+  rcbot\*.ini, and the files of EntMod and HookMod
+  h9xash_server.bat, h9xash_server_debug.bat and their .sh
+
+One you did not edit is updated as ever. What you edited does not get our later changes to that file: a setting it does not name
+has the plugin's default. To have the new one, rename or delete yours and run the updater: it puts the game's file in.
+
+Files of your own are never touched, in whatever folder they are: an update changes only files that came with the game. For your
+plugins' settings there is configs\custom\, which the game will never ship anything in.
+
+
+3. METAMOD AND THE MODULES
+--------------------------
+ts\addons\metamod\plugins.ini and configs\modules.ini are lists of the game's as plugins.ini is, but there is no second file for
+them. Edit them in place. When an update brings a new one, the updater writes your lines into it again: a plugin or module you
+added stays on, and one you put a ; before stays off.
+
+
+4. WHAT THE UPDATER DOES WITH AN EDITED plugins.ini
+---------------------------------------------------
+Edited it anyway? At the next update that changes the list:
+
+  * a copy of yours goes to .h9xash-updater\your-configs\<date and time>\, and stays there;
+  * the new plugins.ini goes in;
+  * plugins you added, and those you switched off with a ;, are written into plugins-custom.ini;
+  * the updater says so, line by line, in its window and in .h9xash-updater\updater.log.
+
+A plugin whose line you deleted, and did not put a ; before, cannot be told from a new one and comes back: write
+"<name> disabled" in plugins-custom.ini.
+
+A plugin list put in by h9_presets.bat is not an edit of yours: the update puts the normal list back, and you apply the preset again.
+
+Repair (the main menu's Up to Date, or --repair) goes by the same rules. --rollback puts all of it back as it was before the last
+update, except plugins-custom.ini, which is yours.
+
+
+5. AN OLDER UPDATER TOOK MY FILES
+---------------------------------
+Updaters before 1.3.0 replaced edited settings, and the update TO the first version with this is still done by the old one. Before
+that update, copy your configs folder somewhere.
+
+If it has happened: the files as they were are in .h9xash-updater\rollback\files\, in the same folders as in the game, until the
+next update. Copy them out before you update again. Or run H9XASH-Updater.exe --rollback, which undoes the whole last update.
+
+
+6. FOR DEVELOPERS
+-----------------
+tools\updater\h9xash_updater.py: CONFIG_FILES (the files that stay), LIST_FILES (the lists), carry_lists. An edited file is one
+that is neither what the updater installed nor any version H9 ever shipped. publish_files.py reads those versions from the
+repository's history into the manifest ("known"), so a folder from an old ZIP is not taken for an edited one.
+Test: py -3 tools\updater\test_server_custom.py --work <a folder>
+A new settings file needs nothing more when it lies in configs. Ship no plugins-custom.ini, and nothing in configs\custom or
+plugins\custom: the packer and the updater leave them out (stage-h9xash.ps1).

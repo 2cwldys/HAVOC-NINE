@@ -22,12 +22,13 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from h9xash_updater import Rules  # noqa: E402  (the updater's own list of player files)
+from h9xash_updater import LIST_FILES, Rules, config_kind, parse_list, slashes, text_hash  # noqa: E402  (the updater's own rules)
 
 HEX64 = re.compile(r'^[0-9a-f]{64}$')
 HTACCESS = """# H9XASH-Updater's files (tools/updater/README_UPDATER.txt in the HAVOC-NINE repository), written by
@@ -98,6 +99,68 @@ def patch_letter(folder, build):
     return word[-1] if re.match(r'^[a-z]$', word[len(build):]) and word.startswith(build) else ''
 
 
+PRESET_LIST = re.compile(r'^presets/plugins\.[^/]+\.ini$')
+PLUGIN_LIST = 'ts/addons/amxmodx/configs/plugins.ini'
+
+
+def known_configs(stage, repo, before):
+    """The manifest's "known": for every settings file the hashes of all versions H9 ever shipped (text_hash), and for the lists of
+    plugins what was ever on and off in them. By it the updater tells a host's own edit from a file of an old release. Read from the
+    repository's history, with what the last manifest knew and the stage itself. A preset's plugin list counts as shipped."""
+    configs, lists = {}, {}
+    for path, hashes in ((before or {}).get('configs') or {}).items():
+        configs[path] = set(hashes)
+    for path, names in ((before or {}).get('lists') or {}).items():
+        lists[path] = {k: set(names.get(k) or ()) for k in ('on', 'off')}
+
+    def take(path, data):
+        preset = PRESET_LIST.match(path)
+        configs.setdefault(PLUGIN_LIST if preset else path, set()).add(text_hash(data))
+        if path in LIST_FILES:
+            on, off = parse_list(data.decode('latin-1').replace('\r\n', '\n'), LIST_FILES[path])
+            had = lists.setdefault(path, {'on': set(), 'off': set()})
+            had['on'] |= set(on)
+            had['off'] |= off
+
+    def wanted(path):
+        return bool(config_kind(path) or PRESET_LIST.match(path))
+
+    for rel, full in walk(stage):
+        if wanted(slashes(rel)):
+            with open(full, 'rb') as f:
+                take(slashes(rel), f.read())
+    versions = 0
+    try:
+        log = subprocess.run(['git', '-C', repo, 'log', '--full-history', '-m', '--raw', '--no-abbrev', '--no-renames', '--format=', '--',
+                              'H9XASH/ts/addons', 'H9XASH/rcbot', 'H9XASH/presets', ':(glob)H9XASH/ts/*.cfg', ':(glob)H9XASH/ts/*.txt',
+                              ':(glob)H9XASH/h9xash_server*'], capture_output=True, check=True).stdout.decode('utf-8', 'replace')
+        blobs = {}
+        for line in log.splitlines():
+            head, _tab, path = line.partition('\t')
+            path = slashes(path)[len('h9xash/'):]
+            if head.startswith(':') and wanted(path) and head.split()[3].strip('0'):
+                blobs.setdefault(head.split()[3], set()).add(path)
+        out = subprocess.run(['git', '-C', repo, 'cat-file', '--batch'], input='\n'.join(blobs).encode() + b'\n',
+                             capture_output=True, check=True).stdout
+        at = 0
+        for paths in blobs.values():
+            end = out.index(b'\n', at)
+            words = out[at:end].split()
+            at = end + 1
+            if words[-1] == b'missing':
+                continue
+            data = out[at:at + int(words[2])]
+            at += len(data) + 1
+            versions += 1
+            for path in paths:
+                take(path, data)
+    except (OSError, subprocess.CalledProcessError, ValueError, IndexError) as e:
+        print('  [WARN] the settings files of older releases could not be read from git (%s): an old, unedited one is taken for a host\'s own' % e)
+    print('  %d settings files known in %d versions (%d from git)' % (len(configs), sum(len(v) for v in configs.values()), versions))
+    return {'configs': {k: sorted(v) for k, v in sorted(configs.items())},
+            'lists': {k: {n: sorted(s) for n, s in sorted(v.items())} for k, v in sorted(lists.items())}}
+
+
 def entries_of(manifest):
     if not manifest:
         return []
@@ -135,6 +198,7 @@ def main():
     ap.add_argument('--manifest-name', default='manifest.json',
                     help='the manifest to write; a second component (the HD textures) shares the same'
                          ' blob store under another name, so it can be installed on its own')
+    ap.add_argument('--repo', default=os.path.join(HERE, '..', '..'), help='the git repository the history of the settings files is read from')
     ap.add_argument('--subtree', default='',
                     help='publish only this path within the stage, e.g. ts/materials')
     a = ap.parse_args()
@@ -209,6 +273,8 @@ def main():
                 'count': len(files), 'bytes': sum(r['size'] for r in files), 'files': files, 'seeds': seed_rows}
     if letter:
         manifest['patch'] = letter
+    if not a.subtree:
+        manifest['known'] = known_configs(stage, a.repo, (current or {}).get('known'))
     same = current is not None and current.get('files') == files and current.get('seeds') == seed_rows \
         and current.get('build') == a.build
     if same:

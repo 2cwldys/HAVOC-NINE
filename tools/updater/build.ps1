@@ -24,6 +24,10 @@
   Use -Python's own PyInstaller instead of a venv (it must be the pinned version). For machines
   without network access to PyPI.
 
+.PARAMETER NoRun
+  Do not start the new exe to ask its version; the version resource is read instead. For a desktop somebody works at:
+  a virus scanner may start an unknown exe again in a window of its own.
+
 .EXAMPLE
   .\build.ps1
   .\build.ps1 -WorkDir D:\temp\updater-work
@@ -32,7 +36,8 @@
 param(
     [string]$WorkDir,
     [string]$Python,
-    [switch]$UseInstalled
+    [switch]$UseInstalled,
+    [switch]$NoRun
 )
 
 Set-StrictMode -Version 2
@@ -151,7 +156,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed ($LASTEXITCODE)" }
 } finally { Pop-Location }
 
-$out = (& $Exe --version) 2>&1
+$out = if ($NoRun) { "H9XASH-Updater $((Get-Item -LiteralPath $Exe).VersionInfo.ProductVersion)" } else { (& $Exe --version) 2>&1 }
 if ("$out" -notmatch [regex]::Escape("H9XASH-Updater $version")) { throw "the new exe answered '$out' to --version" }
 $len = (Get-Item -LiteralPath $Exe).Length
 Write-Host ("{0}: {1:N0} bytes, SHA-256 {2}" -f $Exe, $len, (Get-Sha256 $Exe))

@@ -238,9 +238,9 @@ replaces nor removes them (stage-h9xash.ps1 and the updater leave custom.cfg, cu
 plugins-arp.ini out by name, and a file an update never shipped is never touched: tools\updater\README_UPDATER.txt,
 section 5). The database (data\sqlite3) is never shipped either.
 
-arp.cfg, arp.ini and plugins.ini are the shipped defaults. An update that changes one of them replaces it, edited or not
-(the updater keeps the old copy in its rollback and says "edited here, replaced"). Leave them as they are and put your
-changes in the files above.
+arp.cfg, arp.ini and plugins.ini are the shipped defaults. Leave them as they are and put your changes in the files above. An
+update (updater 1.3.0 and later) leaves an edited arp.cfg or arp.ini alone, so it gets none of our later changes; an edited plugins.ini is replaced, and
+the plugins you added or switched off in it go into plugins-custom.ini (docs\SERVER_CUSTOM.txt).
 
 7b. Modders: the code
 ---------------------

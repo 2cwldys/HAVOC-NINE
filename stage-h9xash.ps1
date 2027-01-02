@@ -248,6 +248,8 @@ $SkipNames += @('updater.ini', 'needs_hd.ini')
 # server owner's own files beside its defaults in configs\arp-legacy (custom.cfg, custom.ini, plugins-custom.ini), which no
 # update may ship or replace. The defaults (arp.cfg, arp.ini, plugins.ini) ship.
 $SkipNames += @('plugins-arp.ini', 'custom.cfg', 'custom.ini', 'plugins-custom.ini')
+# A server's own folders (docs\SERVER_CUSTOM.txt): its plugins and their settings. plugins-custom.ini.example ships.
+$SkipDirPaths += @('ts\addons\amxmodx\configs\custom', 'ts\addons\amxmodx\plugins\custom')
 
 # Files a new player gets from a stock source instead. Relative to H9XASH, then the candidates
 # relative to the folder H9XASH sits in.

@@ -143,7 +143,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--work', required=True)
     ap.add_argument('--exe')
+    ap.add_argument('--mb', type=int, default=1048576, help='bytes in the "megabyte" of the large files: 16384 where a virus'
+                    ' scanner stalls larger downloads from 127.0.0.1 (a web shield does)')
     a = ap.parse_args()
+    MB = a.mb
     base = os.path.join(os.path.abspath(a.work), 'updater-test')
     if os.path.isdir(base):
         shutil.rmtree(base, onerror=lambda fn, p, _e: (os.chmod(p, 0o666), fn(p)))
@@ -370,7 +373,7 @@ def main():
     wstage = os.path.join(base, 'web', 'stage', 'H9XASH')
     wfiles = os.path.join(base, 'web', 'files')
     rnd = random.Random(9)
-    big1 = bytes(rnd.getrandbits(8) for _ in range(3 * 1048576))
+    big1 = bytes(rnd.getrandbits(8) for _ in range(3 * MB))
     game = {'CHANGELOG.txt': b'the release\'s own\r\n', 'ts/user.scr': b'the release\'s\r\n', 'rcbot/team0.rld': b'\0\1', 'HAVOC 9.exe': b'MZ web\0', 'h9xash.bat': b'@echo off\r\n', 'h9xash.sh': b'#!/bin/sh\n',
             'ts/liblist.gam': b'game "TS" web1\r\n', 'ts/maps/big.bsp': big1, 'ts/a.txt': b'same\r\n',
             'ts/b.txt': b'same\r\n', 'ts/gone.txt': b'v1 only\r\n', 'ts/empty.cfg': b''}
@@ -516,29 +519,62 @@ def main():
         check('up to date' in out, 'nothing wrong: nothing changed')
 
         print('web v3: a download cut short goes on from where it stopped')
-        big3 = bytes(rnd.getrandbits(8) for _ in range(3 * 1048576))
+        big3 = bytes(rnd.getrandbits(8) for _ in range(3 * MB))
         write(os.path.join(wstage, 'ts/maps/big.bsp'), big3)
         publish('web-3')
         check(v1_gone not in blobs(), 'files in neither the current nor the previous release are removed')
         sha3 = hashlib.sha256(big3).hexdigest()
-        write(os.path.join(wcache, sha3 + '.part'), big3[:1048576])
+        write(os.path.join(wcache, sha3 + '.part'), big3[:MB])
         Gated.seen = []
         updater(wcommon, cmd, 0, 'web update to 3 over a part-downloaded file')
-        check((sha3, 206, 'bytes=1048576-') in Gated.seen and read(os.path.join(winst, 'ts/maps/big.bsp')) == big3,
+        check((sha3, 206, 'bytes=%d-' % MB) in Gated.seen and read(os.path.join(winst, 'ts/maps/big.bsp')) == big3,
               'resumed with a Range request, and the file is whole')
 
         print('web v4: a damaged part is downloaded again')
-        big4 = bytes(rnd.getrandbits(8) for _ in range(3 * 1048576))
+        big4 = bytes(rnd.getrandbits(8) for _ in range(3 * MB))
         write(os.path.join(wstage, 'ts/maps/big.bsp'), big4)
         publish('web-4')
         sha4 = hashlib.sha256(big4).hexdigest()
-        write(os.path.join(wcache, sha4 + '.part'), b'\0' * 1048576)
+        write(os.path.join(wcache, sha4 + '.part'), b'\0' * MB)
         Gated.seen = []
         updater(wcommon, cmd, 0, 'web update to 4 over a damaged part')
         check([c for n, c, _r in Gated.seen if n == sha4] == [206, 200] and
               read(os.path.join(winst, 'ts/maps/big.bsp')) == big4, 'the mismatch is caught, the file downloaded whole')
         updater(['--dir', winst, '--cache', os.path.join(base, 'games5', 'cache'), '--rollback'], cmd, 0, 'web rollback')
         check(read(os.path.join(winst, 'ts/maps/big.bsp')) == big3, 'rollback puts build 3\'s file back')
+
+        print('web: the game\'s update screen (--prepare): downloaded while the game runs, put in after it')
+        prep = os.urandom(3 * MB)
+        write(os.path.join(wstage, 'ts/prep.bin'), prep)
+        publish('web-4b')
+        says = os.path.join(winst, '.h9xash-updater', 'prepare.json')
+        before = {r: read(os.path.join(winst, r)) for r in ('ts/liblist.gam', 'ts/maps/big.bsp')}
+        running = subprocess.Popen([shutil.copy(os.path.join(os.environ['SystemRoot'], 'System32', 'PING.EXE'), os.path.join(winst, 'ts', 'game.exe')),
+                                    '-n', '60', '127.0.0.1'], stdout=subprocess.DEVNULL, creationflags=0x08000000) if os.name == 'nt' else None
+        try:
+            updater(wcommon + ['--prepare', says], cmd, 0, '--prepare while a program runs from the folder')
+        finally:
+            if running:
+                running.kill()
+                running.wait()
+        os.remove(os.path.join(winst, 'ts', 'game.exe')) if running else None
+        said = json.loads(read(says))
+        check(said['step'] == 'ready' and all(isinstance(v, str) for v in said.values()), 'it says ready %r' % said)
+        check(not os.path.exists(os.path.join(winst, 'ts/prep.bin')) and all(read(os.path.join(winst, r)) == d for r, d in before.items()),
+              'no file of the game is changed')
+        Gated.seen = []
+        updater(wcommon + ['--silent'], cmd, 0, 'the update after it, silent')
+        check(read(os.path.join(winst, 'ts/prep.bin')) == prep and [n for n, c, _r in Gated.seen if n == hashlib.sha256(prep).hexdigest()] == [],
+              'it finds the file in the cache and puts it in')
+        updater(wcommon + ['--prepare', says], cmd, 0, '--prepare with nothing new')
+        check(json.loads(read(says))['step'] == 'none', 'it says none')
+        write(os.path.join(wstage, 'ts/prep.bin'), b'two')
+        publish('web-4c')
+        os.remove(os.path.join(wfiles, hashlib.sha256(b'two').hexdigest()))
+        updater(wcommon + ['--prepare', says], cmd, 1, '--prepare with a file missing on the site')
+        said = json.loads(read(says))
+        check(said['step'] == 'failed' and '(404)' in said['error'] and read(os.path.join(winst, 'ts/prep.bin')) == prep, 'it says why, and nothing is changed')
+        write(os.path.join(wstage, 'ts/prep.bin'), prep)
 
         print('web v5: a file the manifest names is missing on the site')
         write(os.path.join(wstage, 'ts/liblist.gam'), b'game "TS" web5\r\n')
@@ -713,6 +749,13 @@ def game_checks_hidden(root):
         example = os.path.join(HERE, '..', '..', 'H9XASH', 'updater.ini.example')
         if os.path.isfile(example):
             check(hides(read(example), '--check-json', out), 'updater.ini.example as it comes: hidden')
+        said, out_was = [], sys.stdout
+        u.run = lambda args: said.append((args.yes, args.no_pause, sys.stdout.name)) or 0
+        try:
+            quiet = hides('[window]\ngame_checks = 1\n', '--silent', '--launch', '--wait-pid', '0')
+        finally:
+            sys.stdout = out_was
+        check(quiet and said == [(True, True, os.devnull)], '--silent: an update too is hidden, asks nothing and prints nothing')
     finally:
         u.hide_own_console, u.run = saved
 
