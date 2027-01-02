@@ -213,6 +213,17 @@
  the same way: 6 units over the sprite's top, 48 x fc_scale over its centre,
  while the sprite is drawn (words_anchor).
 
+ Its colour. The purple is in the sprite's pixels, and a render colour only
+ darkens it. So with another colour of the panels (cl_h9_vgui_r, _g, _b, or
+ h9_customvgui 0) the client draws the sprite itself: it reads the four frames
+ (the HD ones where the engine shows those), moves every colour in them
+ (h9_typingtint.h), leaves the entity out of the engine's frame
+ (H9ChatBubble_TakeEntity) and draws it at the same place and size, behind what
+ stands before it (H9ChatBubble_DrawTyping). The pictures are made one a frame,
+ before anyone writes, and again for a new colour. With the colour as shipped, or
+ when they cannot be made, the engine draws the sprite as before. The lift above
+ is the same either way.
+
  FADE. A box comes up over 0.12 s when it begins to show, and with
  cl_h9_chatbubble_fade 1 fades out over the last 0.8 s of the line.
 

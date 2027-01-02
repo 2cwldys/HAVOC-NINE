@@ -167,7 +167,8 @@
    con_fontscale "1.0"    draw the fonts at their own size. The engine stretches
                           a font pixel by pixel, so any other scale makes letters
                           uneven; change the rows instead.
-   con_color "..."        the console text's colour (the purple, 190 140 255).
+   con_color "..."        the console text's colour (the purple, 190 140 255, which
+                          follows cl_h9_vgui_color; any other colour stays).
    con_charset "cp1252"   the codepage, and the end of the font files' names:
                           font1_cp1252.fnt. FWGS's own default is cp1251
                           (Cyrillic); make_con_fonts.py writes a set for both,

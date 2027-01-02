@@ -114,6 +114,28 @@ inline Shift ShiftFor(int r, int g, int b)
 	return sh;
 }
 
+// A colour moved by the shift whatever its hue, unless it is a grey: for a picture that is H9's ink all over (the typing bubble, h9_typingtint.h).
+// A hue beside H9's purples counts as the nearest of them, so the whole picture takes the player's hue and not one beside it.
+inline void MoveAny(const Shift& sh, int& r, int& g, int& b)
+{
+	if (sh.identity)
+		return;
+	float h, s, l;
+	ToHsl(r, g, b, h, s, l);
+	if (s < PURPLE_SAT_MIN)
+		return;
+	if (h < PURPLE_HUE_LO || h > PURPLE_HUE_HI)
+	{
+		const float opposite = (PURPLE_HUE_LO + PURPLE_HUE_HI) * 0.5f - 180.0f;
+		h = h > PURPLE_HUE_HI || h < opposite ? PURPLE_HUE_HI : PURPLE_HUE_LO;
+	}
+	h = fmodf(h + sh.hue, 360.0f);
+	if (h < 0.0f)
+		h += 360.0f;
+	s = ClampFloat(s * sh.saturation, 0.0f, 1.0f);
+	FromHsl(h, s, l, r, g, b);
+}
+
 // A colour of H9's drawing, moved by the shift if it is one of H9's purples; any other colour is left as it is.
 inline void Move(const Shift& sh, int& r, int& g, int& b)
 {
@@ -121,12 +143,7 @@ inline void Move(const Shift& sh, int& r, int& g, int& b)
 		return;
 	float h, s, l;
 	ToHsl(r, g, b, h, s, l);
-	if (s < PURPLE_SAT_MIN || h < PURPLE_HUE_LO || h > PURPLE_HUE_HI)
-		return;
-	h = fmodf(h + sh.hue, 360.0f);
-	if (h < 0.0f)
-		h += 360.0f;
-	s = ClampFloat(s * sh.saturation, 0.0f, 1.0f);
-	FromHsl(h, s, l, r, g, b);
+	if (h >= PURPLE_HUE_LO && h <= PURPLE_HUE_HI)
+		MoveAny(sh, r, g, b);
 }
 } // namespace h9theme

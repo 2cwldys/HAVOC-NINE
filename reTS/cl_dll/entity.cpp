@@ -86,6 +86,8 @@ int DLLEXPORT HUD_AddEntity(int type, struct cl_entity_s* ent, const char* model
 	if (H9ChatBubble_HideEntity(modelname))
 		return 0;
 	H9ChatBubble_NoteEntity(ent, modelname);
+	if (H9ChatBubble_TakeEntity(ent, modelname)) // in the player's colour of the panels: drawn by H9ChatBubble_DrawTyping
+		return 0;
 	if (H9StPlates_HideIcon(ent, modelname)) // H9 Strategy: the class icon over a head, shown in his name plate (h9_stplates.cpp)
 		return 0;
 	H9RaceFx_NoteEntity(ent, modelname);
@@ -456,6 +458,8 @@ void DLLEXPORT HUD_CreateEntities()
 
 	// Add in any game specific objects
 	Game_AddObjects();
+
+	H9ChatBubble_CreateEntities(); // H9: the typing sprites this client draws in the player's colour (h9_chatbubble.cpp)
 
 	// H9: your own legs and lower body in first person (h9_body.cpp, cl_h9_body)
 	H9Body_CreateEntities();

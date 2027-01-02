@@ -29,6 +29,7 @@
 #include "h9_racefx.h" // H9: the race cars' tyre marks, spray, shadow and brake lights, and the race weather
 #include "h9_gore.h" // H9: wounds, pieces and blood
 #include "h9_sidemark.h"
+#include "h9_chatbubble.h" // H9: the typing sprite in the player's colour
 #include "h9_ctxanim.h" // H9: the contextual animations' glow
 #include "h9_shielding.h" // H9: combat shielding
 #include "h9_carmenu.h" // H9: the rally car menu's showroom shadow
@@ -89,6 +90,7 @@ void DLLEXPORT HUD_DrawTransparentTriangles()
 	H9Veh_DrawMarks();      // H9: Strategy's vehicles' track and tyre marks (h9_vehicle_view.cpp); nothing while none was laid
 	H9HeliFx_Frame();       // H9: a helicopter that is gone falls silent (h9_helifx.cpp)
 	H9VehFlash_Draw();      // H9: the fire at the muzzles of Strategy's vehicles (h9_vehflash.cpp); nothing while none fires
+	H9ChatBubble_DrawTyping(); // H9: the typing sprites in the player's colour of the panels; nothing with the colour as shipped
 	H9StFx_DrawWorld(); // H9: Strategy's Orbital Lance, its warning ring and beams (h9_stfx.cpp); nothing while none strikes
 
 	// The client bullet simulation: step every queued round, draw them in slow motion. Last in

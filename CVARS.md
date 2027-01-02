@@ -398,7 +398,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_vgui_b` | `196` | the blue part (0 to 255) of the colour of H9's panels | client library |
 | `cl_h9_vgui_g` | `66` | the green part (0 to 255) of the colour of H9's panels | client library |
 | `cl_h9_vgui_mouse` | `1` | while the cursor is up (M, I, an ARP salesman's menu), a click on a menu's choice or a panel's button picks it as its number key would (1). | client library |
-| `cl_h9_vgui_r` | `138` | the red part (0 to 255) of the colour of H9's panels; 138 66 196 is the default purple | client library |
+| `cl_h9_vgui_r` | `138` | the red part (0 to 255) of the colour of H9's panels, the chat boxes and the typing bubble over heads, the line you type in and the console too; 138 66 196 is the default purple | client library |
 | `cl_h9_vgui_scale` | `1` | the panels' size (1; the panels are a quarter smaller than they were before 2026-11-05, and 1.33 is that size again) | client library |
 | `cl_h9_vgui_top` | `0` | how far down panels may start, from the top of the screen: 0 for 1.5% of the height (16 px at 1080); TS's own notices stand beneath the panels at the top (0) | client library |
 | `cl_h9_viewdist` | `0` | your own view distance (0, default: as far as the server lets you; else 4096 and up): the haze is pulled in to end there and nothing is drawn past it; it can only shorten the | client library |

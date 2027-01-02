@@ -543,6 +543,8 @@ target_sources(client PRIVATE
 	h9_carmenu_calc.h
 	h9_rallyhud_draw.h
 	h9_chatbubble.h
+	h9_typingtint.h
+	h9_contheme.h
 	h9_watersounds.h
 	h9_body.h
 	h9_handsbracer.h

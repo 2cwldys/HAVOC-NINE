@@ -3879,3 +3879,16 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    Nothing new in it: the source of item 420. The version details say 1.76c.
    BUILT 2026-12-31 (5005824 bytes): client.dll SHA256
    F15307D972E25ED26FB11B2827DB7F8A4DD4C054F5739BF4CB8B25F373A8E4E2.
+
+422. The typing bubble and the chat line in the player's colour of the panels (2027-01-01)
+   The "..." over a player writing (sprites/tsm_typing.spr) stayed purple whatever cl_h9_vgui_r, _g and _b said: its colour is in its pixels, and
+   the engine can only darken them. With another colour (or h9_customvgui 0) the client draws it from recoloured pictures of it, the HD ones where
+   the engine shows those. With the colour as shipped, or without the pictures, the engine draws it as before.
+   h9_typingtint.h (new): a frame read from the sprite's file, and recoloured. h9_theme_math.h MoveAny: a colour moved whatever its hue.
+   h9_chatbubble.cpp: PrepareTyping (one picture a frame, before anyone writes), H9ChatBubble_TakeEntity, _CreateEntities, _DrawTyping; called from
+   entity.cpp and tri.cpp. tests\test_typingtint.cpp, tests\test_theme.cpp. No new cvar. The chat boxes followed the colour already.
+   The say: line at the lower left, the chat's words over it and the console are drawn in con_color, which stayed 190 140 255. While it is that purple, or
+   what the purple was moved to, the client moves it with the panels' colour; any other con_color is the player's own and stays.
+   h9_contheme.h (new), h9_theme.h ConsoleFrame, called from HUD_Frame. tests\test_contheme.cpp.
+   BUILT 2027-01-01 (5010432 bytes): client.dll SHA256
+   CDAF984892C82F5B3D8F0137316E9CE6D56930C396A1C99F27E6DB9343BA7858.

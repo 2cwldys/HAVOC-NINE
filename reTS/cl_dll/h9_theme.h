@@ -11,6 +11,7 @@
 #include "hud.h"
 #include "cl_util.h"
 #include "h9_theme_math.h"
+#include "h9_contheme.h" // the chat line and the console in the same colour
 #include "h9_customvgui.h" // h9_customvgui 0: the panels in TS 3.0's grey-blue, whatever the cvars say
 
 #include <stdio.h>
@@ -182,5 +183,20 @@ inline void Tint(int& r, int& g, int& b)
 inline void TintHeld(int& r, int& g, int& b)
 {
 	Move(Held().shift, r, g, b);
+}
+
+// Every client frame (HUD_Frame), in the menu too, after h9customvgui::Frame: the chat line, the chat's words and the console (con_color)
+// in the player's colour, unless he gave con_color one of his own. The cvars as they are, without the settle time: nothing is made for it,
+// and the client's clock stands still in the menu.
+inline void ConsoleFrame()
+{
+	static ConsoleColour s_colour;
+	const State& s = Held();
+	const cvar_t* con = gEngfuncs.pfnGetCvarPointer("con_color");
+	if (!s.r || !s.g || !s.b || !con || !con->string)
+		return;
+	const char* to = s_colour.Next(con->string, h9customvgui::Stock(), (int)(s.r->value + 0.5f), (int)(s.g->value + 0.5f), (int)(s.b->value + 0.5f));
+	if (to)
+		gEngfuncs.Cvar_Set("con_color", to);
 }
 } // namespace h9theme

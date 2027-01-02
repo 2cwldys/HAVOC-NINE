@@ -27,4 +27,12 @@ bool H9ChatBubble_HideEntity(const char* modelname);
 // box for that player's words rests over the sprite and not through it.
 struct cl_entity_s;
 void H9ChatBubble_NoteEntity(const struct cl_entity_s* ent, const char* modelname);
+
+// The typing sprite in the player's colour of the panels (cl_h9_vgui_r, _g, _b; h9_typingtint.h). From HUD_AddEntity, after NoteEntity: true when
+// this client draws the sprite itself, and the entity is then left out of the frame; false with the colour as shipped, or without the pictures.
+bool H9ChatBubble_TakeEntity(const struct cl_entity_s* ent, const char* modelname);
+// From HUD_CreateEntities: the sprites taken since the last call are the ones to draw, in every view of the frame.
+void H9ChatBubble_CreateEntities();
+// From HUD_DrawTransparentTriangles.
+void H9ChatBubble_DrawTyping();
 // ---- end H9 chat bubbles ----------------------------------------------------------------------------------------

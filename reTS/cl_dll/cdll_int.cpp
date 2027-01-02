@@ -52,6 +52,7 @@ void EV_LightRocketFrame(); // ev_ts.cpp // TSEmitter_Frame
 #include "h9_travel.h"
 #include "h9_ctxanim.h" // H9CtxAnim_Frame
 #include "h9_customvgui.h" // h9customvgui::Frame
+#include "h9_theme.h" // h9theme::ConsoleFrame
 #include "pm_defs.h"
 extern float g_h9RallyCrashAmount; // pm_shared/h9_rally.cpp
 IParticleMan* g_pParticleMan = nullptr;
@@ -317,6 +318,7 @@ void DLLEXPORT HUD_Frame(double time)
 			H9Far_Frame(); // H9 Strategy: the far reports that have arrived (h9_farfire.cpp)
 	}
 	h9customvgui::Frame(); // H9: h9_customvgui, the console colour and a line when it changes (h9_customvgui.h)
+	h9theme::ConsoleFrame(); // H9: the chat line and the console in the colour of the panels (h9_theme.h)
 	gHUD.m_TSPowerUp.InterpolateSlow((float)time); // 0x10055ae0, the slow factor's easing
 	extern bool g_bTSKeyBound;
 	g_bTSKeyBound = false; // 0x1001ab27

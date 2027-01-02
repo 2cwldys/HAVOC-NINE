@@ -69,7 +69,7 @@ OVERRIDES = {
     "cl_h9_tts_voice_set": "1 once this player has a voice of their own, chosen or given at random the first time",
     "cl_h9_tts_maxvoices": "the most voices that speak at once",
     "cl_h9_tts_volume": "how loud the voices are, up to the ceiling the game sets",
-    "cl_h9_vgui_r": "the red part (0 to 255) of the colour of H9's panels; 138 66 196 is the default purple",
+    "cl_h9_vgui_r": "the red part (0 to 255) of the colour of H9's panels, the chat boxes and the typing bubble over heads, the line you type in and the console too; 138 66 196 is the default purple",
     "cl_h9_vgui_g": "the green part (0 to 255) of the colour of H9's panels",
     "cl_h9_vgui_b": "the blue part (0 to 255) of the colour of H9's panels",
     "cl_h9_arphud_icon": "the picture of an item lying on the floor, above the notice that names it; 0 leaves the notice as text alone",

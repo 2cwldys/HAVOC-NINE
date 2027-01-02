@@ -44,6 +44,9 @@
 #include "h9_cmdui_engine.h"
 #include "h9_chatbubble_v2.h" // the new look, wherever the panels have it
 #include "h9_theme.h"
+#include "h9_typingtint.h"  // the typing sprite's pictures in the player's colour
+#include "h9_teamsel_pics.h" // ReadTga
+#include "r_studioint.h"
 
 #include <string.h>
 #include <stdio.h>
@@ -52,6 +55,13 @@
 extern Vector TS_AimEye();                // ts_reticle.cpp: the eye the aim trace uses
 extern bool TS_PlayerSpectating(int idx); // ts_spectate.cpp: a player the Spectator table marks spectating
 extern "C" int CL_IsThirdPerson();       // in_camera.cpp: the view is from behind the player
+extern engine_studio_api_t IEngineStudio;
+bool H9Render_Ready(); // h9_hands.cpp, these six
+int H9Render_FindTexture(const char* name);
+int H9Render_MakeUiTexture(const char* name, int width, int height, const void* rgba);
+bool H9Render_IsStill(int texture, const char* name);
+void H9Render_FreeIfStill(int texture, const char* name);
+bool H9Render_Bind(int texture);
 
 namespace
 {
@@ -75,6 +85,7 @@ const float DEFAULT_STAND = 36.0f;
 const float DEFAULT_DUCK = 22.0f;
 const char* const TYPING_SPRITE = "sprites/tsm_typing.spr";
 const float TYPING_HALF_H = 48.0f; // half the height of a frame of the typing sprite, in units at scale 1 (128 x 96 pixels, ts_floatchat's FC_SPR_HALF_H)
+const float TYPING_HALF_W = 64.0f;
 const char* const WANTED_SPRITE = "sprites/h9_wanted.spr"; // the stars over a wanted player and the red mark over an enemy (ARP_FactionMarks)
 const float WANTED_HALF_H = 14.0f;
 const char* const MARK_SPRITE = "sprites/tsm_obj_mark.spr";
@@ -1417,6 +1428,109 @@ void CmdTest()
 	gEngfuncs.Con_Printf("chat bubbles: test line over %s%s\n", best == lp->index ? "you" : (g_PlayerInfoList[best].name ? g_PlayerInfoList[best].name : "a player"),
 		Enabled() ? "" : " (cl_h9_chatbubble is 0: nothing shows)");
 }
+// ---- the typing sprite in the player's colour (h9_typingtint.h) ---------------------------------------------------
+
+const char* const TYPING_HD = "materials/sprites/tsm_typing/frame%02d.tga"; // what the engine draws in its place with HD textures on
+
+struct TypingSet
+{
+	bool made; // all four pictures
+	int tex[h9typing::FRAMES];
+	char name[h9typing::FRAMES][32];
+};
+TypingSet s_TypeNow, s_TypeNext; // what is drawn, and what is being made for a new colour
+int s_iTypeGen = -1;             // the colour (h9theme::Generation) and the kind of picture s_TypeNext is for
+bool s_bTypeHd = false;
+bool s_bTypeFailed = false;      // no pictures could be made of it: the engine draws the sprite, until the colour changes
+int s_iTypeStep = 0;             // the next picture to make
+int s_iTypeSerial = 0;           // no texture's name is used twice
+
+struct TypingSprite
+{
+	float at[3];
+	float scale, alpha;
+	int frame;
+};
+TypingSprite s_TypeIn[MAX_PLAYERS], s_TypeDraw[MAX_PLAYERS];
+int s_iTypeIn = 0, s_iTypeDraw = 0;
+
+void FreeTyping(TypingSet& set)
+{
+	for (int i = 0; i < h9typing::FRAMES; i++)
+		if (set.tex[i] > 0)
+			H9Render_FreeIfStill(set.tex[i], set.name[i]);
+	memset(&set, 0, sizeof(set));
+}
+
+bool TypingStill(const TypingSet& set)
+{
+	for (int i = 0; i < h9typing::FRAMES; i++)
+		if (!H9Render_IsStill(set.tex[i], set.name[i]))
+			return false;
+	return true;
+}
+
+bool MakeTypingPicture(int frame, TypingSet& set)
+{
+	char path[64];
+	if (s_bTypeHd)
+		snprintf(path, sizeof(path), TYPING_HD, frame);
+	else
+		snprintf(path, sizeof(path), "%s", TYPING_SPRITE);
+	int len = 0;
+	byte* data = gEngfuncs.COM_LoadFile(path, 5, &len);
+	if (!data)
+		return false;
+	h9teamsel::Image pic;
+	const bool ok = len > 0 && (s_bTypeHd ? h9teamsel::ReadTga(std::vector<uint8_t>(data, data + len), pic)
+										   : h9typing::ReadFrame(data, (size_t)len, frame, pic.w, pic.h, pic.p));
+	gEngfuncs.COM_FreeFile(data);
+	if (!ok)
+		return false;
+	h9typing::Recolour(h9theme::Held().shift, pic.p);
+	snprintf(set.name[frame], sizeof(set.name[frame]), "h9typing_%d", ++s_iTypeSerial);
+	set.tex[frame] = H9Render_MakeUiTexture(set.name[frame], pic.w, pic.h, pic.p.data());
+	return set.tex[frame] > 0;
+}
+
+// Every frame: the pictures for the player's colour, made one a frame and before anyone writes, so none of it is felt in a fight. A new colour's
+// take the place of the old ones when all are there.
+void PrepareTyping()
+{
+	const int gen = h9theme::Generation();
+	if (h9theme::Held().shift.identity || !H9Render_Ready())
+		return; // the engine draws the sprite as it is
+	char first[64];
+	snprintf(first, sizeof(first), TYPING_HD, 0);
+	const bool hd = H9Render_FindTexture(first) > 0;
+	const bool lost = s_TypeNow.made && !TypingStill(s_TypeNow); // the renderer started again
+	if (gen != s_iTypeGen || hd != s_bTypeHd || lost)
+	{
+		if (lost)
+			FreeTyping(s_TypeNow);
+		FreeTyping(s_TypeNext);
+		s_iTypeGen = gen;
+		s_bTypeHd = hd;
+		s_bTypeFailed = false;
+		s_iTypeStep = 0;
+	}
+	if (s_bTypeFailed || s_iTypeStep >= h9typing::FRAMES)
+		return;
+	if (!MakeTypingPicture(s_iTypeStep, s_TypeNext))
+	{
+		gEngfuncs.Con_DPrintf("H9 chat bubbles: no pictures of %s in the panels' colour; it stays purple\n", TYPING_SPRITE);
+		FreeTyping(s_TypeNext);
+		FreeTyping(s_TypeNow);
+		s_bTypeFailed = true;
+		return;
+	}
+	if (++s_iTypeStep < h9typing::FRAMES)
+		return;
+	FreeTyping(s_TypeNow);
+	s_TypeNow = s_TypeNext;
+	s_TypeNow.made = true;
+	memset(&s_TypeNext, 0, sizeof(s_TypeNext));
+}
 
 class CHudH9ChatBubble : public CHudBase
 {
@@ -1439,6 +1553,7 @@ public:
 	void Think() override
 	{
 		SyncUserinfo();
+		PrepareTyping();
 		// The HUD stopped drawing (hidden, or an intermission): the boxes must not stay up on their own.
 		if (gEngfuncs.GetClientTime() - s_flLastDraw > 0.3f)
 			HideAll();
@@ -1450,6 +1565,7 @@ public:
 		memset(s_iWantedEnt, 0, sizeof(s_iWantedEnt));
 		memset(s_iMarkEnt, 0, sizeof(s_iMarkEnt));
 		memset(s_iTagEnt, 0, sizeof(s_iTagEnt));
+		s_iTypeIn = s_iTypeDraw = 0;
 	}
 };
 CHudH9ChatBubble s_Hud;
@@ -1490,6 +1606,62 @@ void H9ChatBubble_NoteEntity(const struct cl_entity_s* ent, const char* modelnam
 	// The plugin sets the sprite's owner to the player it is over, and the game sends an entity's owner only when it is a player.
 	if (ent->curstate.owner >= 1 && ent->curstate.owner <= MAX_PLAYERS && ent->index > 0)
 		list[ent->curstate.owner] = ent->index;
+}
+
+bool H9ChatBubble_TakeEntity(const struct cl_entity_s* ent, const char* modelname)
+{
+	if (!ent || !modelname || !s_TypeNow.made || 0 != strcmp(modelname, TYPING_SPRITE) || h9theme::Held().shift.identity)
+		return false;
+	if (s_iTypeIn >= MAX_PLAYERS || !gEngfuncs.pTriAPI || !TypingStill(s_TypeNow))
+		return false;
+	TypingSprite& t = s_TypeIn[s_iTypeIn++];
+	VectorCopy(ent->origin, t.at);
+	t.scale = ent->curstate.scale > 0.0f ? ent->curstate.scale : 1.0f; // 0 is a sprite's own size
+	t.alpha = Clamp(ent->curstate.renderamt, 0, 255) / 255.0f;
+	t.frame = Clamp((int)ent->curstate.frame, 0, h9typing::FRAMES - 1);
+	return true;
+}
+
+// The engine empties its scene and fills it again in the same place, and leaves it alone while the game is paused; so does this. It is not emptied
+// as it is drawn: a view in the water's mirror draws the frame's sprites too.
+void H9ChatBubble_CreateEntities()
+{
+	memcpy(s_TypeDraw, s_TypeIn, sizeof(s_TypeDraw));
+	s_iTypeDraw = s_iTypeIn;
+	s_iTypeIn = 0;
+}
+
+void H9ChatBubble_DrawTyping()
+{
+	if (s_iTypeDraw <= 0 || !s_TypeNow.made)
+		return;
+	static const float side[4][2] = {{-1, -1}, {-1, 1}, {1, 1}, {1, -1}};
+	float eye[3], up[3], right[3], forward[3];
+	IEngineStudio.GetViewInfo(eye, up, right, forward); // the camera that draws: v_angles is the player's look in third person
+	triangleapi_s* tri = gEngfuncs.pTriAPI;
+	tri->RenderMode(kRenderTransAlpha);
+	tri->CullFace(TRI_NONE);
+	tri->Brightness(1);
+	for (int k = 0; k < s_iTypeDraw; k++)
+	{
+		const TypingSprite& t = s_TypeDraw[k];
+		if (!H9Render_Bind(s_TypeNow.tex[t.frame]))
+			continue;
+		const float w = TYPING_HALF_W * t.scale, h = TYPING_HALF_H * t.scale;
+		tri->Begin(TRI_QUADS);
+		tri->Color4f(1.0f, 1.0f, 1.0f, t.alpha);
+		for (const float* s : side)
+		{
+			float v[3];
+			for (int a = 0; a < 3; a++)
+				v[a] = t.at[a] + right[a] * s[0] * w + up[a] * s[1] * h;
+			tri->TexCoord2f(s[0] * 0.5f + 0.5f, 0.5f - s[1] * 0.5f);
+			tri->Vertex3fv(v);
+		}
+		tri->End();
+	}
+	tri->RenderMode(kRenderNormal);
+	tri->CullFace(TRI_FRONT);
 }
 
 bool H9_IsCloaked(const struct entity_state_s& state)

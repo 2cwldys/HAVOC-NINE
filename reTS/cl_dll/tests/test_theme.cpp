@@ -193,6 +193,39 @@ int main()
 		}
 	}
 
+	// MoveAny, for the typing bubble: as Move for a purple, and the hues beside them move too (the dark body of its HD frames); a grey stays
+	{
+		const Rgb ink[] = {{44, 43, 51}, {30, 31, 40}, {6, 7, 9}, {45, 42, 50}, {229, 167, 255}, {52, 42, 47}, {14, 13, 11}};
+		const int nInk = (int)(sizeof(ink) / sizeof(ink[0]));
+		const Shift same = ShiftFor(138, 66, 196), green = ShiftFor(60, 200, 90), grey = ShiftFor(128, 128, 128);
+		for (int i = 0; i < nPurples; i++)
+		{
+			int r = kPurples[i].r, g = kPurples[i].g, b = kPurples[i].b, r2 = r, g2 = g, b2 = b;
+			Move(green, r, g, b);
+			MoveAny(green, r2, g2, b2);
+			CHECK(r == r2 && g == g2 && b == b2);
+		}
+		for (int i = 0; i < nInk; i++)
+		{
+			float h0, s0, l0, h, s, l;
+			ToHsl(ink[i].r, ink[i].g, ink[i].b, h0, s0, l0);
+			int r = ink[i].r, g = ink[i].g, b = ink[i].b;
+			MoveAny(same, r, g, b);
+			CHECK(r == ink[i].r && g == ink[i].g && b == ink[i].b);
+			MoveAny(green, r, g, b);
+			ToHsl(r, g, b, h, s, l);
+			CHECK(g >= r && g >= b);
+			CHECK(s < 0.1f || l < 0.1f || HueDiff(h, 132.9f) < 32.0f); // the player's hue, as near as H9's purples are to the band's (a dark colour has few steps)
+			CHECK(l > l0 - 0.01f && l < l0 + 0.01f);
+			r = ink[i].r, g = ink[i].g, b = ink[i].b;
+			MoveAny(grey, r, g, b);
+			CHECK(r == g && g == b);
+		}
+		int r = 128, g = 128, b = 128;
+		MoveAny(green, r, g, b);
+		CHECK(r == 128 && g == 128 && b == 128);
+	}
+
 	printf("%d checks, %d failed\n", g_checks, g_fails);
 	return g_fails ? 1 : 0;
 }

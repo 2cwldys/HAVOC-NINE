@@ -1471,6 +1471,12 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
  yellow and red of a need's bar, a team's colour, the pictures of items, a notice's white. TS's own menus (the team and class menus, the
  scoreboard) take their colours from the text scheme files and are not changed by these cvars; h9_customvgui 0 gives them
  TS 3.0's own (4l).
+ The typing bubble over a player writing (sprites/tsm_typing.spr) follows the colour too, drawn by the client from recoloured pictures of it
+ (h9_typingtint.h; docs\CHAT_BUBBLES.txt, the typing sprite). Of the boxes over heads a speaker's team colour stays on his name and the pointer;
+ cl_h9_chatbubble_teamcolor 0 gives those the panels' colour as well.
+ The say: line at the lower left, the chat's words over it and the console follow it too (h9_contheme.h). The engine draws them in con_color, so
+ the client moves that cvar while it is H9's purple, 190 140 255, or what the purple was moved to. Any other con_color is the player's own and
+ stays; con_color "190 140 255" lets it follow the panels again. Players' names keep their team's colour.
  The cvars are read through a settle time of 0.4 seconds, so a colour typed as three commands is one change, and a change is made once
  (h9theme::Generation counts them). VGUI1 frees no texture, so the old art stays with the engine when a new colour makes it again: no more than twelve
  colours do that in one game, and then the art keeps the colour it has until the game is restarted (the rest follows the cvars as ever).
@@ -1499,7 +1505,8 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
                    (cl_h9_vgui_r, _g and _b apply again once h9_customvgui is 1 or 2).
    The TS HUD      and its crosshair: TS 3.0's own 125 150 165 (its config.cfg's) where hud_r, hud_g and hud_b are H9's purple, 190 160
                    255, which H9XASH's userconfig.cfg sets at every start; a colour a player set is left as it is.
-   The console     and the chat text: Xash's own 240 180 24 where con_color is H9's purple, 190 140 255 (userconfig.cfg's).
+   The console     and the chat text: Xash's own 240 180 24 where con_color is H9's purple, 190 140 255 (userconfig.cfg's), or what the
+                   colour of the panels made of it (4k).
    Not changed     the main menu (the engine's own, H9's mainui), the pictures of items, and everything that is not a colour or a font.
  When: TS's own VGUI is made once, with the viewport, as the game starts, and Xash makes the viewport before it runs config.cfg, so the
  client reads the value saved in config.cfg itself (h9customvgui::StockAtStart): a change shows in the menus and the scoreboard at the next
