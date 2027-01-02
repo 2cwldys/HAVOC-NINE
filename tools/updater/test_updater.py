@@ -560,6 +560,9 @@ def main():
         os.remove(os.path.join(winst, 'ts', 'game.exe')) if running else None
         said = json.loads(read(says))
         check(said['step'] == 'ready' and all(isinstance(v, str) for v in said.values()), 'it says ready %r' % said)
+        told = [said[k] for k in sorted(said) if k.startswith('log')]
+        check(2 <= len(told) <= 6 and any(re.match(r'ts/prep\.bin   \d', t) for t in told) and re.match(r'Everything is here: \d+ files?, \d', told[-1]),
+              'and names the file it downloaded, for the screen %r' % told)
         check(not os.path.exists(os.path.join(winst, 'ts/prep.bin')) and all(read(os.path.join(winst, r)) == d for r, d in before.items()),
               'no file of the game is changed')
         Gated.seen = []

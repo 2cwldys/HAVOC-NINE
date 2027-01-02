@@ -809,7 +809,8 @@ class WebSource(Source):
     are downloaded, each checked against its SHA-256; a download cut short resumes where it
     stopped."""
     kind = 'web'
-    on_fetch = None  # told (bytes done, bytes in all, file, files) as a download goes on (run_prepare)
+    on_fetch = None  # told (bytes done, bytes in all, file, files, its path, its size) as a download goes on (run_prepare)
+    on_have = None   # told how many of the files an earlier try has left in the cache already
 
     def __init__(self, cache, url, name='web'):
         # `name` keeps two of these apart in the cache: the client under web/, the optional
@@ -909,29 +910,35 @@ class WebSource(Source):
     def local_path(self, rel, sha):
         return os.path.join(self.blobs, sha)
 
+    def _cached(self, sha, size):
+        path = xp(self.local_path('', sha))
+        return os.path.isfile(path) and os.path.getsize(path) == size
+
     def fetch(self, items, quiet=False):
         """Downloads the files of these (rel, size, sha256) items that the cache does not hold yet."""
         os.makedirs(self.blobs, exist_ok=True)
         need = {}
-        for _rel, size, sha in items:
-            need[sha] = size
-        todo = [(sha, size) for sha, size in sorted(need.items())
-                if not (os.path.isfile(xp(self.local_path('', sha))) and os.path.getsize(xp(self.local_path('', sha))) == size)]
+        for rel, size, sha in sorted(items, key=lambda x: x[0].lower()):
+            need.setdefault(sha, (size, rel))
+        if self.on_have:
+            self.on_have(sum(1 for sha, (size, _rel) in need.items() if self._cached(sha, size)))
+        todo = [(sha, size, rel) for sha, (size, rel) in need.items() if not self._cached(sha, size)]
         if not todo:
             return
-        total = sum(size for _sha, size in todo)
+        total = sum(size for _sha, size, _rel in todo)
         prog = Progress('downloading') if not quiet else None
         done = [0]
-        for k, (sha, size) in enumerate(todo, 1):
-            def tick(n, k=k):
+        for k, (sha, size, rel) in enumerate(todo, 1):
+            def tick(n, k=k, rel=rel, size=size):
                 done[0] += n
                 if self.on_fetch:
-                    self.on_fetch(done[0], total, k, len(todo))
+                    self.on_fetch(done[0], total, k, len(todo), rel, size)
                 if prog:
                     pct = (done[0] * 100 // total) if total else 100
                     prog.update('%s %3d%%  %d of %d files, %s of %s'
                                 % (paint(bar(done[0], total), 'bar'), pct, k, len(todo),
                                    mb(done[0]), mb(total)))
+            tick(0)
             self._download(sha, size, tick)
         if prog:
             prog.done('%d files, %s, every one matches its SHA-256' % (len(todo), mb(total)), 'ok')
@@ -1226,16 +1233,18 @@ def host_edited(path, rel, owned, known):
         return text_hash(f.read()) not in ((known.get('configs') or {}).get(slashes(rel)) or ())
 
 
-def make_plan(release, install, state, rules, full=False, known=None):
+def make_plan(release, install, state, rules, full=False, known=None, tell=None):
     """What differs between the folder and the release. full (--repair): every file is read, also one whose size and
     time still match what installed.json recorded, so one damaged without a new time is found. A settings file the host
-    edited stays his; known: the versions H9 shipped (the manifest's)."""
+    edited stays his; known: the versions H9 shipped (the manifest's). tell(n, files): how far it is."""
     plan = Plan()
     prog = Progress('comparing with your install')
     n = 0
     for key, (rel, size, sha) in sorted(release.items()):
         n += 1
         prog.update('%d of %d files' % (n, len(release)))
+        if tell:
+            tell(n, len(release))
         target = os.path.join(install, rel)
         owned = state.files.get(key)
         if not os.path.lexists(xp(target)):
@@ -2260,27 +2269,57 @@ def run_prepare(args, install, cache, state_dir):
     """--prepare FILE: the game shows an update on a screen of its own. While it runs, this downloads everything the update
     needs into the cache and changes no file of the game; the update that follows once the game has closed finds it there. FILE
     says how far it is: step (compare, download, ready, none, failed), what (game, hd), done and total in bytes, file and
-    files, error."""
+    files, error; and log1 to log6, the last lines of what was done, the newest last: the files by name."""
     last = [0.0]
+    log = []
+
+    def line(text):
+        if not log or log[-1] != text:
+            log.append(text)
+            del log[:-6]
+
+    def size_text(n):
+        return '%.1f MB' % (n / 1048576.0) if n >= 1048576 else '%d KB' % max(1, (n + 1023) // 1024)
+
+    def file_line(rel, size):
+        rel = rel.replace('\\', '/')
+        line('%s   %s' % (rel if len(rel) <= 60 else '...' + rel[-57:], size_text(size)))
+
+    def count(n, word='file'):
+        return '%d %s%s' % (n, word, '' if n == 1 else 's')
 
     def tell(step, force=True, **more):
         if force or time.monotonic() - last[0] >= 0.2:
             last[0] = time.monotonic()
-            write_small_json(args.prepare, dict(more, format=1, step=step))
+            write_small_json(args.prepare, dict(more, format=1, step=step, **{'log%d' % k: t for k, t in enumerate(log, 1)}))
 
     def one(what, source, rules, release_of, folder, known):
+        line('Asking havoc9.org for the newest %s' % ('HD textures' if what == 'hd' else 'build'))
         tell('compare', what=what)
         source.sync()
         release, rules = release_of(source, rules)
-        plan = make_plan(release, install, State(folder), rules, args.repair, known(source))
+        info, manifest = source.info or {}, getattr(source, 'manifest', None) or {}
+        if what == 'game' and info.get('build'):
+            line('The newest build is %s%s, of %s' % (info['build'], manifest.get('patch') or '', str(info.get('published') or '?')[:10]))
+        plan = make_plan(release, install, State(folder), rules, args.repair, known(source),
+                         lambda n, files: tell('compare', False, what=what, file=n, files=files))
         items, size = plan.add + plan.replace, plan.copy_bytes()
+        line('%s compared: %d new, %d changed, %d to remove' % (count(len(release)), len(plan.add), len(plan.replace), len(plan.remove)))
+        if plan.mine:
+            line('Your own settings stay as they are: %s' % count(len(plan.mine)))
         free = shutil.disk_usage(install).free
         if free < size * 2 + 64 * 1048576:
             raise UpdaterError('not enough free space on the drive of the game: %s needed, %s free' % (mb(size * 2 + 64 * 1048576), mb(free)))
         if items:
             tell('download', what=what, done=0, total=size, file=1, files=len(items))
-            source.on_fetch = lambda done, total, k, n: tell('download', False, what=what, done=done, total=total, file=k, files=n)
+
+            def on_fetch(done, total, k, n, rel, size):
+                file_line(rel, size)
+                tell('download', False, what=what, done=done, total=total, file=k, files=n)
+            source.on_fetch = on_fetch
+            source.on_have = lambda n: line('%s here already, from the last try' % count(n)) if n else None
             source.fetch(items)
+            line('Everything is here: %s, %s' % (count(len(items)), size_text(size)))
         return not plan.empty()
 
     try:
