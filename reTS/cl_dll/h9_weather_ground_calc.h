@@ -92,6 +92,7 @@ struct Step
 	bool paw = false; // no shoe
 	bool left = false;
 	bool own = false;
+	bool soles = true; // false: the model has no feet, a vehicle worn as a player model (h9_feet_calc.h): no print
 	float speed = 0;
 	bool hasPrev = false;
 	V3 prev;          // where the foot before this one came down: a puddle between the two wets the boots too

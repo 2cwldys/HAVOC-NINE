@@ -317,7 +317,7 @@ OVERRIDES.update({
     'arp_h9_treasury_sales': 'The sales tax, in per cent, of a holder whose officers have set none.',
     'arp_h9_treasury_sales_max': 'The most an officer may set the sales tax to (0 to 100).',
     'arp_h9_treasury_stall_max': 'The most an officer may set the stall tax to (0 to 50).',
-    'cl_h9_footprints': 'prints of feet (1): in snow and in sand, both renderers; wet ones for about 10 steps after a rain puddle, a little green from acid rain, carried indoors, dry in about a minute; bloody boots print blood instead. Not under cl_h9_gore',
+    'cl_h9_footprints': 'prints of feet (1): in snow and in sand, both renderers; wet ones for about 10 steps after a rain puddle, a little green from acid rain, carried indoors, dry in about a minute; bloody boots print blood instead. A vehicle worn as a player model (cm_, v_ or veh_ in its name, or no mesh on its feet) leaves none. Not under cl_h9_gore',
     'cl_h9_gore_bodyblood': 'blood on bodies at all (1): where they were hit, splashed on bystanders, on boots and on your own hands, in both renderers; 0 none, the pools, sprays and prints stay',
     'cl_h9_gore_stains': 'seconds blood stays on the living (150), fading only at the end; 0 until washed off or death; rain, water and coming back clean it; shorter under cl_h9_gore_dm',
     'cl_h9_gore_stains_cover': 'the most of one part of a body the blood may cover, percent (35); 5 the least',

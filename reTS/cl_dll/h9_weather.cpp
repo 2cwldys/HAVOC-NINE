@@ -28,6 +28,8 @@ extern playermove_t* pmove; // pm_shared.cpp: the client's player move, the engi
 #include "ref_params.h"
 #include "Exports.h"
 #include "parsemsg.h" // H9Blast
+#include "r_studioint.h"
+#include "h9_rallycar.h" // H9RallyCam_LocalIsCar
 #include "h9_farspot.h"
 #include "ms/ms_charsel.h"
 
@@ -40,6 +42,7 @@ extern playermove_t* pmove; // pm_shared.cpp: the client's player move, the engi
 #include "h9_weather_calc.h"
 #include "h9_weather_glass_calc.h"
 #include "h9_weather_ground_calc.h"
+#include "h9_feet_calc.h" // whose model leaves prints
 #include "h9_weather_sand_calc.h"
 #include "h9_weather_screen_calc.h"
 #include "h9_screencopy.h"
@@ -53,6 +56,7 @@ extern playermove_t* pmove; // pm_shared.cpp: the client's player move, the engi
 #include <math.h>
 #include <memory>
 
+extern engine_studio_api_t IEngineStudio;
 extern float g_flClientSlow;        // ts_powerup_hud.cpp: 1, less in slow motion
 extern bool EV_ShooterIsMech(int idx); // ev_ts.cpp
 
@@ -1240,6 +1244,7 @@ void H9Weather_VidInit()
 {
 	H9ScreenCopy_Reset();
 	FindGround();
+	ForgetSoles();
 	FindBodies();
 	// the window has another size: the same map goes on, only what the engine gave is given anew
 	const char* level = gEngfuncs.pfnGetLevelName();
@@ -1543,7 +1548,7 @@ void H9Weather_Draw()
 
 void H9Weather_Body(struct cl_entity_s* ent, const void* header, float (*bones)[3][4], bool player)
 {
-	GroundBody(ent, player);
+	GroundBody(ent, header, player);
 	CoverBody(ent, header, bones, player);
 	const float show = BreathNow();
 	if (show <= 0 || ent == nullptr || header == nullptr || ent->index <= 0 || ent == gEngfuncs.GetViewModel())
@@ -1600,6 +1605,9 @@ void H9Weather_Shatter(const float* middle)
 	if (s_have)
 		GlassShatters(V3(middle[0], middle[1], middle[2]));
 }
+
+bool H9Weather_LeavesPrints(const struct model_s* model, const void* header, bool player) { return ModelPrints(model, header, player); }
+bool H9Weather_OwnPrints() { return OwnPrints(); }
 
 // For the gore (h9_gore.cpp, h9_gore_wade.h): what falls and lies now, 0 to 1 each; all 0 without weather on this map
 void H9Weather_Amounts(float* rain, float* snow, float* sand, float* water, float* acid, float* snowing)

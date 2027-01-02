@@ -1528,7 +1528,7 @@ void H9Gore_CreateEntities()
 		n->alive = true;
 		const bool ducked = local->curstate.usehull == 1;
 		const V3 feet = Add(o, Vec(0, 0, ducked ? -18.0f : -36.0f));
-		s_show.Walk(local->index, feet, 1.0f, ducked);
+		s_show.Walk(local->index, feet, 1.0f, ducked, false, H9Weather_OwnPrints());
 		State st;
 		const int word = local->index <= MAX_PLAYERS ? s_players[local->index].word : 0;
 		if (UnpackState(word, st) && MayBleed(st.blood))
@@ -1740,7 +1740,7 @@ void NoteBody(cl_entity_t* ent, model_t* model, void* header, Mat* b, int player
 			crawl = high > 1.0f && high < 30.0f; // what drags itself along leaves smears
 		}
 		const V3 feet = Vec(o.x, o.y, feetZ);
-		s_show.Walk(e, feet, size, ent->curstate.usehull == 1 && player > 0, crawl);
+		s_show.Walk(e, feet, size, ent->curstate.usehull == 1 && player > 0, crawl, H9Weather_LeavesPrints(model, header, player > 0));
 		if (told && MayBleed(st.blood))
 		{
 			const BodyStains* bs = StainsOf(e, false);

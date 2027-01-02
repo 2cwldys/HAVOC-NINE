@@ -844,7 +844,8 @@ public:
 	// A body's feet this frame (a living player, monster or NPC): key its entity, `feet` under its soles, size 1 a man (a big monster more:
 	// bigger prints, further apart). A fresh pool or a big fresh splash on the floor under them: a squelch, a few drops kicked up, a smear
 	// through it, rings, and bloody feet; then a print every STRIDE units while the steps last. A clean rain puddle rinses them. crawl: a
-	// creature that drags itself or has no feet that matter leaves smears instead of prints. Speed is from where it is, frame to frame.
+	// creature that drags itself or has no feet that matter leaves smears instead of prints. soles: false for a model without feet, a vehicle worn as
+	// a player model (h9_feet_calc.h), which leaves no prints. Speed is from where it is, frame to frame.
 	// His feet forget everything (bloody boots, the trail): he died, or came back.
 	void Forget(int key)
 	{
@@ -853,7 +854,7 @@ public:
 				f = Feet();
 	}
 
-	void Walk(int key, V3 feet, float size, bool crouch, bool crawl = false)
+	void Walk(int key, V3 feet, float size, bool crouch, bool crawl = false, bool soles = true)
 	{
 		if (!wade)
 			return;
@@ -959,7 +960,7 @@ public:
 			f->steps = Rinse(f->steps);
 		if (f->steps <= 0)
 			return;
-		if (footprints)
+		if (footprints && soles)
 		{
 			if (crawl)
 				LayStreak(f->trail.x == 0 && f->trail.y == 0 ? fall.at : f->trail, fall.at, f->blood, PrintStrength(f->steps) * 0.8f, 2.0f * size);

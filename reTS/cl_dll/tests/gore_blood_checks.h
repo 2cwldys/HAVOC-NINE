@@ -88,6 +88,17 @@ inline void Run()
 		WalkLine(b, 12, Vec(0, 0, 1), Vec(950, 0, 1), 150);
 		CHECK(b.Count(5) > before);
 
+		// a vehicle worn as a player model goes through the pool and on: no print of a foot (h9_feet_calc.h)
+		const int walked = b.Count(5);
+		b.GiveSteps(14, FEET_STEPS, BLOOD_RED);
+		for (int i = 0; i <= 300; i++)
+		{
+			b.now += 1.0f / 60;
+			b.Step(1.0f / 60);
+			b.Walk(14, Vec(100.0f + 3.0f * i, 50, 1), 1.0f, false, false, false);
+		}
+		CHECK(b.StepsOf(14) < FEET_STEPS && b.Count(5) <= walked);
+
 		// he dies (or comes back): his bloody boots are forgotten, and walking on leaves no more blood prints
 		SHOW(d2);
 		d2.host = &room;

@@ -3,8 +3,12 @@
 #include "../h9_weather_ground_calc.h"
 #include "../h9_weather_body_calc.h"
 #include "../h9_weather_glass_calc.h"
+#include "../h9_feet_calc.h"
 
 #include <stdio.h>
+#include <filesystem>
+#include <string>
+#include <vector>
 
 using namespace wxground;
 
@@ -221,8 +225,75 @@ static void Glass()
 	Check("sand gathers, stays a while, and rain washes it off", minute > 0.6f && full > minute && later > 0.6f * full && washed < 0.1f);
 }
 
-int main()
+// A studio model of one part whose mesh hangs on the bone `on` of two: as much of the file as the rule reads.
+static std::vector<unsigned char> Mdl(const char* bone0, const char* bone1, int on, int verts = 30)
 {
+	std::vector<unsigned char> d(244 + 2 * 112 + 76 + 112 + verts, 0);
+	const auto Put = [&](int at, int v) { memcpy(&d[at], &v, 4); };
+	memcpy(&d[0], "IDST", 4);
+	Put(140, 2), Put(144, 244), Put(204, 1), Put(208, 468);
+	strcpy((char*)&d[244], bone0);
+	strcpy((char*)&d[356], bone1);
+	Put(468 + 64, 1), Put(468 + 72, 544);
+	Put(544 + 80, verts), Put(544 + 84, 656);
+	for (int i = 0; i < verts; i++)
+		d[656 + i] = (unsigned char)on;
+	return d;
+}
+
+// Whose model leaves prints (h9_feet_calc.h). `folder`: models/player, counted: every one of them leaves prints but the named ones.
+static void Feet(const char* folder)
+{
+	using namespace h9feet;
+	bool yes = true, no = true;
+	for (const char* n : {"cm_truck", "fcm_sedan", "FCM_Sedan", "xx_cm_a", "v_car", "V_Car", "veh_tank", "my_veh_tank", "old-v_car", "models/player/fcm_x/fcm_x.mdl", "models\\player\\v_x\\v_x.mdl"})
+		if (!VehicleName(n))
+			yes = false, printf("  not taken for a vehicle: %s\n", n);
+	for (const char* n : {"adv_guard", "dev_x", "V-Sniper", "V-NVA1", "vrd_recon", "hel_recon_mud", "gordon", "cmando", "moveh_x", "", "models/player/cm_pack/gordon.mdl", "models/v_x/gordon.mdl"})
+		if (VehicleName(n))
+			no = false, printf("  taken for a vehicle: %s\n", n);
+	Check("a vehicle's name: cm_ anywhere (fcm_ too), v_ and veh_ at the start or after what is no letter, any case", yes);
+	Check("adv_guard, dev_x, V-Sniper and a folder's name are none", no && !VehicleName(nullptr));
+	const auto Leaves = [](const char* name, const std::vector<unsigned char>& d, bool player = true) { return LeavesPrints(name, d.data(), (int)d.size(), player); };
+	const auto man = Mdl("Bip01", "Bip01 L Foot", 1), italian = Mdl("Bip01", "Bip01 SX Piede", 1), car = Mdl("Bip01", "Bip01 L Foot", 0), bike = Mdl("body", "handlebar", 1);
+	Check("a man leaves prints, with English bones and with Italian ones", Leaves("gordon", man) && Leaves("soldier", italian));
+	Check("a car on a man's skeleton leaves none: no mesh on its feet", !Leaves("sedan", car) && !Leaves("bike", bike));
+	Check("a vehicle by its name leaves none, whatever its bones", !Leaves("models/player/fcm_x/fcm_x.mdl", man));
+	Check("a monster is not judged by its bones", Leaves("models/h9/slug.mdl", car, false));
+	auto broken = man;
+	broken[544 + 82] = 0x7f; // far more vertices than the file holds
+	Check("what cannot be read leaves prints as before: no model, a cut one, one without a mesh", LeavesPrints("gordon", nullptr, 0, true) && LeavesPrints("gordon", car.data(), 200, true) &&
+		Leaves("gordon", broken) && Leaves("gordon", Mdl("Bip01", "Bip01 L Foot", 0, 0)));
+	Check("no print in snow, sand or with wet boots then", PrintFor(FOOT_SNOW, false, Leaves("sedan", car)) == -1 && PrintFor(FOOT_SAND, false, Leaves("sedan", car)) == -1 &&
+		PrintFor(FOOT_WET, false, Leaves("sedan", car)) == -1 && PrintFor(FOOT_SNOW, false, Leaves("gordon", man)) == PRINT_SNOW);
+	if (folder == nullptr)
+		return;
+	int models = 0, byName = 0, none = 0, known = 0;
+	for (const auto& dir : std::filesystem::directory_iterator(folder))
+	{
+		const std::string name = dir.path().filename().string();
+		const std::filesystem::path file = dir.path() / (name + ".mdl");
+		FILE* f = std::filesystem::exists(file) ? fopen(file.string().c_str(), "rb") : nullptr;
+		if (f == nullptr)
+			continue;
+		std::vector<unsigned char> d((size_t)std::filesystem::file_size(file));
+		const bool read = fread(d.data(), 1, d.size(), f) == d.size();
+		fclose(f);
+		models += read;
+		byName += VehicleName(name.c_str());
+		if (!read || Leaves(name.c_str(), d))
+			continue;
+		none++;
+		known += name == "MCPDgunship" || name == "sentry";
+		printf("  leaves no prints: %s\n", name.c_str());
+	}
+	printf("  player models: %d, a vehicle by the name %d, without prints %d\n", models, byName, none);
+	Check("of the shipped player models only the gunship and the turret leave none", models > 400 && byName == 0 && none == 2 && known == 2);
+}
+
+int main(int argc, char** argv)
+{
+	Feet(argc > 1 ? argv[1] : nullptr);
 	Bodies();
 	Glass();
 	float white[5], pud[5], last = -1, lastp = -1;

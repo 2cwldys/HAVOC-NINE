@@ -5,6 +5,7 @@
 
 struct ref_params_s;
 struct cl_entity_s;
+struct model_s;
 
 void H9Weather_Init();    // the message, cl_h9_weather (0 none, 1 few, 2 all particles), cl_h9_weather_volume, cl_h9_breath, cl_h9_weather_screen, the userinfo key _h9wx
 void H9Weather_VidInit(); // a map change: the weather of the last map is forgotten
@@ -37,6 +38,10 @@ void H9Weather_Shatter(const float* middle);
 void H9Weather_Amounts(float* rain, float* snow, float* sand, float* water, float* acid, float* snowing);
 bool H9Weather_Sky(const float* point);
 bool H9Weather_Puddle(const float* point);
+// Prints of feet, these and the bloody ones: does this model leave any (h9_feet_calc.h: none from a vehicle worn as a player model)? `header` its
+// studiohdr_t. OwnPrints: this player's, whatever he is drawn as. Cheap: a model is looked at once.
+bool H9Weather_LeavesPrints(const struct model_s* model, const void* header, bool player);
+bool H9Weather_OwnPrints();
 // For the vehicles' dust (h9_vehdust.cpp): what the weather has laid on the ground at a point (false: nothing); the wind, units a second; and
 // drops off a wet ground there, `size` 1 a boot's.
 bool H9Weather_Lies(const float* point, bool* snow, bool* sand, bool* puddle, bool* wet);

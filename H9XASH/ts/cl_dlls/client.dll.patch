@@ -3892,3 +3892,16 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    h9_contheme.h (new), h9_theme.h ConsoleFrame, called from HUD_Frame. tests\test_contheme.cpp.
    BUILT 2027-01-01 (5010432 bytes): client.dll SHA256
    CDAF984892C82F5B3D8F0137316E9CE6D56930C396A1C99F27E6DB9343BA7858.
+
+423. No footprints from a vehicle worn as a player model (2027-01-01)
+   Who wore a car as his player model left prints of boots in snow and sand and wet ones after a puddle, and bloody ones after a pool. None now.
+   h9_feet_calc.h (new), two rules, either is enough. The name: cm_ anywhere in it (so fcm_ too), or v_ or veh_ at the start or after what is no
+   letter, any case; adv_guard is none. The shape: a player model with no mesh on a foot, a lower leg or a hand. Of the 424 player models in
+   ts\models\player none has such a name, and two have no feet: MCPDgunship and sentry. Everybody else's prints are as before; monsters are asked
+   for the name alone. A puddle still splashes.
+   h9_weather_ground.inl: ModelPrints looks at a model once and remembers it until the map changes; OwnPrints, this player's own model in first person
+   too, by his userinfo as the renderer chooses it, and a rally car as he is drawn there. h9_gore_blood.h Walk and h9_gore.cpp ask the same.
+   cl_h9_footprints_debug counts these steps and names the model. tests\weather_ground_test.cpp (with the folder of player models as its
+   argument it goes through them all), tests\gore_blood_checks.h. No new cvar.
+   BUILT 2027-01-01 (5013504 bytes): client.dll SHA256
+   EE598744BE0A79650FD69489945FC531C21280EEDF7D5B5F583BDE2F1FC4F0DA.

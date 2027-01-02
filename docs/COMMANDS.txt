@@ -7601,7 +7601,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  from acid rain, carried indoors, dry in about
                                  a minute. Players, bots and monsters near you.
                                  Bloody boots print blood instead
-                                 (cl_h9_gore_footprints). cl_h9_gore 0 leaves
+                                 (cl_h9_gore_footprints). A vehicle worn as a
+                                 player model leaves none. cl_h9_gore 0 leaves
                                  these. Saved. H9's client.dll
  cl_h9_footprints_debug 0|1|2    why steps leave no print: 1 a report every two seconds, 2 every step too (not saved)
  cl_h9_splashes 0|1              a foot in a rain puddle splashes (1): drops

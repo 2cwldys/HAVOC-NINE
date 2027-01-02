@@ -41,7 +41,7 @@ struct PrintDebug
 	int traced = 0, traceMiss = 0, traceSolid = 0, traceSlope = 0;
 	int playersSeen = 0, playersSolid0 = 0, otherModels = 0;
 	int quads = 0, quadsFaint = 0, bindFailed = 0, drawCalls = 0;
-	int closed = 0, nothingLies = 0, puddle = 0, snow = 0, sand = 0, wetStep = 0, blood = 0, printsOff = 0, printed = 0;
+	int closed = 0, nothingLies = 0, puddle = 0, snow = 0, sand = 0, wetStep = 0, blood = 0, printsOff = 0, noSoles = 0, printed = 0;
 } s_dbg;
 bool Dbg() { return s_cvPrintDebug != nullptr && s_cvPrintDebug->value >= 1.0f; }
 bool DbgEach() { return s_cvPrintDebug != nullptr && s_cvPrintDebug->value >= 2.0f; }
@@ -90,19 +90,98 @@ void ForgetGround()
 		w = wxground::Walker();
 }
 
-// A walker's frame: `at` on his origin, `down` from there to under his feet.
-void Walk(wxground::Walker& w, const V3& at, float over, float down, float size, bool paw, bool own, bool crouch)
+// ---- whose model has feet (h9_feet_calc.h): looked at once a model, then known by its place in memory
+
+struct Soles
+{
+	const model_t* model = nullptr;
+	const void* header = nullptr;
+	bool player = false, prints = true;
+};
+Soles s_soles[64];
+int s_solesNext = 0;
+char s_ownName[MAX_QPATH];      // this player's model as it was last looked up
+model_t* s_ownModel = nullptr;  // ... null: there is no such file
+bool s_ownPrints = true;
+float s_ownNext = 0;            // when that is looked at again
+
+// A map change: the engine's models are in other places.
+void ForgetSoles()
+{
+	for (auto& k : s_soles)
+		k = Soles();
+	s_solesNext = 0;
+	s_ownName[0] = 0;
+	s_ownModel = nullptr;
+	s_ownNext = 0;
+}
+
+bool ModelPrints(const model_t* model, const void* header, bool player)
+{
+	if (model == nullptr)
+		return true;
+	for (const auto& k : s_soles)
+		if (k.model == model && k.header == header && k.player == player)
+			return k.prints;
+	Soles& k = s_soles[s_solesNext++ % ARRAYSIZE(s_soles)];
+	k.model = model;
+	k.header = header;
+	k.player = player;
+	k.prints = h9feet::LeavesPrints(model->name, (const unsigned char*)header, header != nullptr ? ((const studiohdr_t*)header)->length : 0, player);
+	if (Dbg() && !k.prints)
+		gEngfuncs.Con_Printf("footprints: %s leaves none (%s)\n", model->name, h9feet::VehicleName(model->name) ? "a vehicle by its name" : "no mesh on a foot, a leg or a hand");
+	return k.prints;
+}
+
+// This player's own model, in first person too, where nobody draws it: his userinfo's, or the entity's when there is no such file, as the renderer chooses.
+// Its SetupPlayerModel is not asked: it takes the entity being drawn, and between the frames there is none.
+bool OwnPrints()
+{
+	const cl_entity_t* me = gEngfuncs.GetLocalPlayer();
+	if (me == nullptr)
+		return true;
+	if (H9RallyCam_LocalIsCar())
+		return false; // the rally draws him as a car, whatever his model
+	const float now = gEngfuncs.GetClientTime();
+	if (now < s_ownNext && now > s_ownNext - 1.0f)
+		return s_ownPrints;
+	s_ownNext = now + 0.5f;
+	const player_info_t* info = IEngineStudio.PlayerInfo(me->index - 1);
+	const char* name = info != nullptr ? info->model : "";
+	if (0 != strncmp(name, s_ownName, sizeof(s_ownName)))
+	{
+		strncpy(s_ownName, name, sizeof(s_ownName) - 1);
+		s_ownName[sizeof(s_ownName) - 1] = 0;
+		s_ownModel = nullptr;
+		char path[2 * MAX_QPATH + 24];
+		snprintf(path, sizeof(path), "models/player/%s/%s.mdl", s_ownName, s_ownName);
+		int len = 0;
+		byte* file = s_ownName[0] != 0 ? gEngfuncs.COM_LoadFile(path, 5, &len) : nullptr; // never asked for a file that is not there
+		if (file != nullptr)
+		{
+			gEngfuncs.COM_FreeFile(file);
+			s_ownModel = IEngineStudio.Mod_ForName(path, 0);
+		}
+	}
+	model_t* model = s_ownModel != nullptr ? s_ownModel : me->model;
+	const void* header = model != nullptr && model->type == mod_studio ? IEngineStudio.Mod_Extradata(model) : nullptr;
+	s_ownPrints = ModelPrints(model, header, true);
+	return s_ownPrints;
+}
+
+// A walker's frame: `at` on his origin, `down` from there to under his feet. The step that came down, null when none did.
+wxground::Step* Walk(wxground::Walker& w, const V3& at, float over, float down, float size, bool paw, bool own, bool crouch)
 {
 	wxground::Step s;
 	if (!w.Go(at, s_time, size, s))
 	{
 		s_dbg.goNoStep++;
-		return;
+		return nullptr;
 	}
 	if (s_steps >= MAX_STEPS)
 	{
 		s_dbg.queueFull++;
-		return;
+		return nullptr;
 	}
 	s_dbg.queued++;
 	s.who = (int)(&w - s_walker);
@@ -112,7 +191,8 @@ void Walk(wxground::Walker& w, const V3& at, float over, float down, float size,
 	s.down = over + down;
 	s.paw = paw;
 	s.own = own;
-	s_step[s_steps++] = s;
+	s_step[s_steps] = s;
+	return &s_step[s_steps++];
 }
 
 // What his feet had: wet boots, where he was, the step that waits for its trace.
@@ -127,7 +207,7 @@ void ForgetWalker(int who)
 }
 
 // Somebody the studio renderer draws: a living player, or a monster that walks.
-void GroundBody(const cl_entity_t* ent, bool player)
+void GroundBody(const cl_entity_t* ent, const void* header, bool player)
 {
 	if (ent == nullptr || ent->index <= 0 || ent == gEngfuncs.GetViewModel() || ent == gEngfuncs.GetLocalPlayer())
 		return;
@@ -184,13 +264,16 @@ void GroundBody(const cl_entity_t* ent, bool player)
 		*w = wxground::Walker();
 		w->index = ent->index;
 	}
+	wxground::Step* step;
 	if (player)
-		Walk(*w, at, -8, 44, EV_ShooterIsMech(ent->index) ? 2.4f : 1.0f, false, false, ent->curstate.usehull == 1);
+		step = Walk(*w, at, -8, 44, EV_ShooterIsMech(ent->index) ? 2.4f : 1.0f, false, false, ent->curstate.usehull == 1);
 	else
 	{
 		const float wide = ent->curstate.maxs[0] - ent->curstate.mins[0], high = ent->curstate.maxs[2] - ent->curstate.mins[2];
-		Walk(*w, at, 12, 24, Clamp(wide / 32.0f, 0.5f, 2.4f), high < 56.0f, false, false);
+		step = Walk(*w, at, 12, 24, Clamp(wide / 32.0f, 0.5f, 2.4f), high < 56.0f, false, false);
 	}
+	if (step != nullptr) // (this is from the studio renderer, drawing him: what it draws for a player is his model)
+		step->soles = ModelPrints(player ? IEngineStudio.SetupPlayerModel(ent->index - 1) : ent->model, header, player);
 }
 
 // This player, whatever the camera shows.
@@ -212,8 +295,10 @@ void GroundSelf(const struct ref_params_s* pparams)
 	}
 	s_dbg.selfWalks++;
 	s_walker[0].index = me->index;
-	Walk(s_walker[0], V3(pparams->simorg[0], pparams->simorg[1], pparams->simorg[2]), -8, 44, EV_ShooterIsMech(me->index) ? 2.4f : 1.0f, false, true,
+	wxground::Step* step = Walk(s_walker[0], V3(pparams->simorg[0], pparams->simorg[1], pparams->simorg[2]), -8, 44, EV_ShooterIsMech(me->index) ? 2.4f : 1.0f, false, true,
 		me->curstate.usehull == 1);
+	if (step != nullptr)
+		step->soles = OwnPrints();
 }
 
 void PuddleSplash(const V3& at, const wxground::Step& s);
@@ -239,10 +324,10 @@ void PutFoot(const wxground::Step& s, EngineTracer& tr)
 	// the old renderer shows no puddles: nobody steps in one there
 	const int foot = wxground::FootAcross(at.x, at.y, s.hasPrev, s.prev.x, s.prev.y, open, s_lieSnow, s_lieSand, GroundShown() ? s_lieWater : 0.0f, w != nullptr ? w->wet : 0);
 	if (DbgEach())
-		gEngfuncs.Con_Printf("footprint: ent %d at %.0f %.0f %.0f: %s (open %d, lying snow %.2f water %.2f sand %.2f, wet %d, blood steps %d)\n", s.ent, at.x, at.y, at.z,
+		gEngfuncs.Con_Printf("footprint: ent %d at %.0f %.0f %.0f: %s (open %d, lying snow %.2f water %.2f sand %.2f, wet %d, blood steps %d)%s\n", s.ent, at.x, at.y, at.z,
 			foot == wxground::FOOT_NONE ? (open ? "nothing lies there" : "not under the open sky, or its column is not known") : foot == wxground::FOOT_PUDDLE ? "in a puddle" :
 			foot == wxground::FOOT_SNOW ? "snow" : foot == wxground::FOOT_SAND ? "sand" : "wet boots", open, s_lieSnow, GroundShown() ? s_lieWater : 0.0f, s_lieSand, w != nullptr ? w->wet : -1,
-			s.ent > 0 ? H9Gore_BloodySteps(s.ent) : 0);
+			s.ent > 0 ? H9Gore_BloodySteps(s.ent) : 0, s.soles ? "" : ": no print, the model has no feet (a vehicle)");
 	s_dbg.closed += foot == wxground::FOOT_NONE && !open;
 	s_dbg.nothingLies += foot == wxground::FOOT_NONE && open;
 	s_dbg.puddle += foot == wxground::FOOT_PUDDLE;
@@ -251,7 +336,7 @@ void PutFoot(const wxground::Step& s, EngineTracer& tr)
 	s_dbg.wetStep += foot == wxground::FOOT_WET;
 	if (foot == wxground::FOOT_PUDDLE)
 	{
-		if (w != nullptr)
+		if (w != nullptr && s.soles)
 		{
 			w->wet = wxground::WET_STEPS;
 			w->acid = s_lieAcid;
@@ -259,12 +344,13 @@ void PutFoot(const wxground::Step& s, EngineTracer& tr)
 		PuddleSplash(at, s);
 		return;
 	}
-	const int kind = wxground::PrintFor(foot, s.ent > 0 && H9Gore_BloodySteps(s.ent) > 0, PrintsOn());
+	const int kind = wxground::PrintFor(foot, s.ent > 0 && H9Gore_BloodySteps(s.ent) > 0, PrintsOn() && s.soles);
 	const int left = w != nullptr ? w->wet : 0;
 	if (foot == wxground::FOOT_WET && w != nullptr)
 		w->wet--;
 	s_dbg.blood += foot >= 0 && foot != wxground::FOOT_PUDDLE && s.ent > 0 && H9Gore_BloodySteps(s.ent) > 0;
 	s_dbg.printsOff += foot >= 0 && !PrintsOn();
+	s_dbg.noSoles += foot >= 0 && PrintsOn() && !s.soles;
 	if (kind < 0)
 		return;
 	s_dbg.printed++;
@@ -347,10 +433,10 @@ void DebugReport(const struct ref_params_s* pparams)
 		IsMatch(), cell == nullptr ? "unknown" : cell->open ? "open" : "under a roof", cell != nullptr ? cell->floor : 0.0f, cell != nullptr ? cell->top : 0.0f, live, MAX_PRINTS, walkers, s_steps);
 	gEngfuncs.Con_Printf("footprints, since the last line: frames %d (walkers off %d) | self: walks %d, dead %d, spectating %d, in the air %d, in water %d, no player %d | others: drawn %d, off %d, "
 						 "dead or not solid %d, no draw %d, beyond %.0f units %d, no place %d, walks %d | steps: none %d, queued %d, queue full %d | traces %d: in the solid %d, hit nothing %d, "
-						 "too steep %d | feet: not under the sky %d, nothing lies there %d, puddle %d, snow %d, sand %d, wet boots %d, blood's %d, cl_h9_footprints 0 %d | PRINTS MADE %d | drawing: calls %d, quads %d, too faint %d, sprite wx_print.spr not loaded %d | models drawn: other players %d (solid 0 on this client: %d), anything else %d\n",
+						 "too steep %d | feet: not under the sky %d, nothing lies there %d, puddle %d, snow %d, sand %d, wet boots %d, blood's %d, cl_h9_footprints 0 %d, a model without feet (a vehicle) %d | PRINTS MADE %d | drawing: calls %d, quads %d, too faint %d, sprite wx_print.spr not loaded %d | models drawn: other players %d (solid 0 on this client: %d), anything else %d\n",
 		d.frames, d.noWalkers, d.selfWalks, d.selfDead, d.selfSpectator, d.selfAir, d.selfWater, d.selfNoLocal, d.bodySeen, d.bodyOff, d.bodyDeadOrNoSolid, d.bodyNodraw, PRINT_DIST, d.bodyFar,
 		d.bodyNoSlot, d.bodyWalks, d.goNoStep, d.queued, d.queueFull, d.traced, d.traceSolid, d.traceMiss, d.traceSlope, d.closed, d.nothingLies, d.puddle, d.snow, d.sand, d.wetStep, d.blood,
-		d.printsOff, d.printed, d.drawCalls, d.quads, d.quadsFaint, d.bindFailed, d.playersSeen, d.playersSolid0, d.otherModels);
+		d.printsOff, d.noSoles, d.printed, d.drawCalls, d.quads, d.quadsFaint, d.bindFailed, d.playersSeen, d.playersSolid0, d.otherModels);
 	(void)pparams;
 	const float next = s_time + 2.0f;
 	d = PrintDebug();
