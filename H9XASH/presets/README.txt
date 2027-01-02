@@ -74,9 +74,22 @@ the ones every mode shares. Without the file, the server is judged against every
 in step with plugins.<Tag>.ini (the list of files for a tag is made from it), and add an h9_preset.<Tag>.cfg for each
 new tag.
 
+YOUR OWN PLUGINS: NOT IN A PRESET
+---------------------------------
+A preset puts another list in the place of configs\plugins.ini, and so does an
+update of the game: what you wrote in there is replaced. Your own plugins go in
+  ts\addons\amxmodx\configs\plugins-custom.ini
+(copy plugins-custom.ini.example beside it). The server reads it after
+plugins.ini at every map start, whichever preset is in place, and neither
+h9_presets.bat nor an update touches it. A line "imessage.amxx disabled" in it
+switches one of the game's plugins off in every preset. The name needs the
+hyphen: plugins_custom.ini is not read. docs\SERVER_CUSTOM.txt has the rest.
+
 TOGGLING INDIVIDUAL PLUGINS
 ----------------------------
 Separate from presets entirely. The tool's own menu can list every plugin
 line in plugins.ini and flip one on or off at a time -- the same effect as
 hand-editing the leading ";" yourself, for when you want one small change
-without making or picking a whole preset for it.
+without making or picking a whole preset for it. The next preset replaces
+plugins.ini and the change with it; a "disabled" line in plugins-custom.ini
+stays.

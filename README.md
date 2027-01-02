@@ -185,10 +185,17 @@ rules for adding your own. One file has a second job: `h9_preset.<tag>.cfg` beco
 preset in the server's reports to havoc9.org, where the server's plugins are judged against that mode's list of official files
 ([docs/H9_PRESENCE.txt](docs/H9_PRESENCE.txt)).
 
+**Your own plugins.** Write them in `ts\addons\amxmodx\configs\plugins-custom.ini`, not in `plugins.ini`, which every update and
+every preset replaces. Copy `plugins-custom.ini.example`, which is beside it, and put one plugin on a line. `my_plugin.amxx` adds
+yours, and `imessage.amxx disabled` switches one of the game's off. The server reads it after `plugins.ini` at every map start,
+with any preset, and no update or preset touches it. The name needs the hyphen: `plugins_custom.ini` is not read.
+[docs/SERVER_CUSTOM.txt](docs/SERVER_CUSTOM.txt) has the whole load order and says what an update leaves alone.
+
 **Map configs.** Once a map has loaded and its plugins are up, the engine runs `ts\mapconfigs\<mapname>.cfg`, if the map has one.
 It runs after the plugins' own configs, so it can override them for that map. A map's cfg holds for that map only: the next
-map's configs set things back. The shipped maps use it for settings such as `tsm_respawns` and `tsm_roundtime`. The order is the
-plugins' configs in `configs\` (with a preset in place, if you used one), then the map's cfg, which wins. This is a feature of the
+map's configs set things back. The shipped maps use it for settings such as `tsm_respawns` and `tsm_roundtime`. The order is
+`plugins.ini` (with a preset in place, if you used one), `plugins-custom.ini`, the plugins' configs in `configs\`, then the map's cfg,
+which wins. This is a feature of the
 H9XASH engine, and `h9_autoconfig 0` turns it off without removing the files.
 
 ## Adding your own content to the mods page

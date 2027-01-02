@@ -42,6 +42,22 @@ How it is read: at every map change AMX Mod X reads plugins.ini, and then every 
 plugins-<something>.ini. "disabled" counts in all of them, before any plugin is loaded. So your lines are added to the game's,
 and nothing has to be copied from plugins.ini. Change the map after an edit. amx_plugins in the server's console lists what runs.
 
+The name alone makes it load, and it needs the hyphen: plugins_custom.ini, with an underscore, is never read, and nothing says so.
+
+What is loaded when a map starts, in this order:
+
+  1. configs\modules.ini
+  2. every plugin list is read once for its "disabled" lines; no plugin is loaded yet
+  3. the plugins of configs\plugins.ini: the game's, or the preset's that h9_presets.bat put there
+  4. the plugins of configs\plugins-custom.ini, and of any other configs\plugins-<something>.ini
+  5. the plugins of configs\maps\plugins-<map>.ini, then of configs\maps\plugins-<prefix>.ini, if there are such files. The prefix is
+     the map's name up to its first _ : for ts_lobby, plugins-ts_lobby.ini and then plugins-ts.ini
+  6. configs\amxx.cfg and the plugins' own settings
+  7. ts\mapconfigs\<map>.cfg, if the map has one: settings for that map alone, and they win
+
+A preset only changes the list of step 3, so your plugins-custom.ini counts with every preset. A plugin you want on one map only
+goes in a list of step 5 and not in plugins-custom.ini.
+
 Your own version of one of the game's plugins: give it another name, and write two lines.
 
   imessage.amxx disabled
