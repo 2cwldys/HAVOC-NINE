@@ -16,6 +16,11 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# COMMANDS.txt lies in docs\ in the repository, and beside this script in an exported copy.
+if (-not $PSBoundParameters.ContainsKey('Source') -and -not (Test-Path -LiteralPath $Source)) {
+	$Source = Join-Path $PSScriptRoot 'docs\COMMANDS.txt'
+}
+
 $lines = [System.IO.File]::ReadAllLines($Source, [System.Text.Encoding]::ASCII)
 $last = $lines.Length - 1
 while ($last -ge 0 -and $lines[$last].Trim().Length -eq 0)

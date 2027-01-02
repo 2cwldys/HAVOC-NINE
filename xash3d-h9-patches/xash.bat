@@ -292,6 +292,12 @@ if exist "build\c4che\_cache.py" findstr /C:"%FFMPEG%" "build\c4che\engine_cache
 if defined RECONF (
     call "%FWGS%\waf.bat" configure -s "%SDL%" -T release --msvc_prerelease --enable-ffmpeg --enable-ffmpeg-dlopen --ffmpeg-dir="%FFMPEG%" || (popd & exit /b 1)
 )
+REM waf does not look into game.rc for the icon, so a new havoc9.ico alone built no new launcher (2027-01-01: one
+REM with the icon of 2026-12-18 went into H9XASH). The icon's checksum in game.rc makes it a change waf sees.
+set "ICOSUM="
+for /f "skip=1 delims=" %%h in ('certutil -hashfile "game_launch\havoc9.ico" SHA256') do if not defined ICOSUM set "ICOSUM=%%h"
+if not defined ICOSUM (echo [ERROR] no checksum of game_launch\havoc9.ico & popd & exit /b 1)
+findstr /c:"%ICOSUM%" "game_launch\game.rc" >nul || (echo // havoc9.ico %ICOSUM%>>"game_launch\game.rc")
 call "%FWGS%\waf.bat" build -j4 || (popd & exit /b 1)
 if exist "%STAGE%" rmdir /s /q "%STAGE%"
 call "%FWGS%\waf.bat" install -j4 --destdir="%STAGE%" || (popd & exit /b 1)
@@ -342,6 +348,8 @@ if defined FFMPEGMISS (
 )
 
 :ffmpeg_dlls_done
+REM The engine's own list of certificates is older than the one H9 ships: ours goes in first.
+powershell -NoProfile -ExecutionPolicy Bypass -File "%XASH%\extras_certs.ps1" -Pk3 "%STAGE%\valve\extras.pk3" -Certs "%H9%\ts\addons\amxmodx\data\cacert_mozilla.pem" || exit /b 1
 copy /y "%STAGE%\valve\extras.pk3" "%H9%\valve\" >nul || exit /b 1
 REM h9webview.dll: the splash MOTD's web page shown inside the game, hosted by Microsoft Edge
 REM WebView2 (webview\, docs\H9_MOTD.txt). Its own small build beside the engine's, with the
